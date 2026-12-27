@@ -84,13 +84,13 @@ public final class AssistantApprovals {
         return true;
     }
 
-    /** A deleted chat's permission goes with it. */
     /** The user took a terminal of theirs back: shared again, it is asked about again. */
     synchronized void forget(long chatId, int sharedPane) {
         Set<Integer> panes = allowed.get(chatId);
         if (panes != null) panes.remove(sharedPane);
     }
 
+    /** A deleted chat's permission goes with it. */
     synchronized void forgetChat(long chatId) {
         allowed.remove(chatId);
     }

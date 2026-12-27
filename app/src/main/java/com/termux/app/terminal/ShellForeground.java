@@ -73,13 +73,25 @@ public final class ShellForeground {
         return name;
     }
 
-    /** {@link #waitingShell(List)} for process {@code pid}; null too when it cannot be read. */
+    /**
+     * {@link #waitingShell(List)} for process {@code pid}; null too when it cannot be read, or is a job its
+     * shell runs in a copy of itself ("(make; make test)"), which has the very same command line.
+     */
     @Nullable
     public static String waitingShell(int pid) {
-        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/" + pid + "/cmdline"))) {
-            String line = reader.readLine();
-            return line == null ? null : waitingShell(Arrays.asList(line.split("\0")));
-        } catch (IOException | RuntimeException e) {
+        String line = firstLine("/proc/" + pid + "/cmdline"), stat = line == null ? null : firstLine("/proc/" + pid + "/stat");
+        if (stat == null) return null;
+        // State, then the parent.
+        String[] fields = stat.substring(stat.lastIndexOf(')') + 1).trim().split(" ");
+        if (fields.length < 2 || line.equals(firstLine("/proc/" + fields[1] + "/cmdline"))) return null;
+        return waitingShell(Arrays.asList(line.split("\0")));
+    }
+
+    @Nullable
+    private static String firstLine(@NonNull String file) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            return reader.readLine();
+        } catch (IOException e) {
             return null;
         }
     }

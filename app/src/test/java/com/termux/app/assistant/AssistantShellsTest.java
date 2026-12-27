@@ -469,6 +469,7 @@ public class AssistantShellsTest {
     @Test
     public void aSharedTerminalIsCalledWhatItIsCalledNow() {
         share(true, false);
+        assertEquals("~", shells.workspaceOf(1, 1));
         open.set(0, new OpenTerminal(bash, "npm run dev", 2, "Site"));
         assertEquals("npm run dev", shells.workspaceOf(1, 1));
         assertEquals(open, shells.sharedWith(1));
@@ -495,16 +496,28 @@ public class AssistantShellsTest {
     }
 
     /** A pane the Assistant set up is its own already, and is still after the user shared it and took that back. */
+    /** The chat may read and use it already: a chip's "Stop sharing" would not hold for it. */
     @Test
-    public void aPaneItSetUpCanBeSharedToo() {
+    public void aPaneItSetUpIsNotOfferedToShare() {
         panes(1);
         shells.build(1, "Show", java.util.Collections.singletonList("ls"), () -> false);
-        shells.share(1, new OpenTerminal(started.get(0), "~", 1, "Show"));
-        assertEquals(1, shells.sharedWith(1).size());
-        assertFalse(shells.isShared(1, 1));
-        shells.unshare(1, started.get(0));
-        assertTrue(shells.sharedWith(1).isEmpty());
-        assertEquals("Show", shells.workspaceOf(1, 1));
+        open.add(new OpenTerminal(started.get(0), "~", 1, "Show"));
+        assertTrue(shells.toShare(1).isEmpty());
+        assertEquals(open, shells.toShare(2));
+    }
+
+    /** The card shows what is typed, and the shell would run what stands on the line with it. */
+    @Test
+    public void whatIsTypedAtTheUsersPromptRunsAloneAndAKeyDoesNothing() {
+        share(true, false);
+        for (String key : new String[]{"\r", "\u001b[A", "\u0003", "\u0004"}) {
+            assertEquals(AssistantShells.AT_PROMPT, shells.type(1, 1, key, () -> false).problem);
+        }
+        assertEquals("ran ls", shells.type(1, 1, "ls\r", () -> false).output);
+        assertEquals(java.util.Collections.singletonList("ls"), bash.ran);
+        bash.write("serve\r");
+        shells.type(1, 1, "\u0003", () -> false);
+        assertFalse("A program still takes keys", bash.inFront);
     }
 
     /** What fish does not take, it leaves on the line: the next command would be typed behind it. */

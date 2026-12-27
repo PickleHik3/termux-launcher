@@ -308,7 +308,7 @@ public class AssistantTerminalLoopTest {
         assertTrue(asked.isEmpty() && typed.isEmpty());
         for (String safe : new String[]{"[ a != b ]", "! true", "echo hi!", "awk '!seen[$0]++' keys.md"})
             assertFalse(safe, AssistantTerminalTurn.mayCallUpHistory(safe));
-        for (String not : new String[]{"echo !rm", "echo \"it's !rm 'x'\"", "echo '\\'!rm", "echo 'a'!rm"})
+        for (String not : new String[]{"^build^clean", "echo !rm", "echo \"it's !rm 'x'\"", "echo '\\'!rm", "echo 'a'!rm"})
             assertTrue(not, AssistantTerminalTurn.mayCallUpHistory(not));
     }
 
