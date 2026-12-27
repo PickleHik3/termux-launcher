@@ -75,7 +75,7 @@ bootstrapped() { local o; o=$(a shell "run-as $PKG ls files/usr/bin/login" 2>/de
 # the app's resources, so a reworded one is still found. Skip is what older builds said (both OLD.apk).
 WAY_THROUGH="first_launch_showcase_continue setup_continue flow_review_open_home flow_review_open_terminal
     practice_end first_launch_done appearance_reset_card_dismiss trmx_edition_card_dismiss extra_keys_moved_dismiss
-    glass_reset_nudge_decline"
+    glass_reset_nudge_decline action_wallpaper_read_permission_dismiss"
 BUTTONS=()
 buttons() {
     local n b; BUTTONS=(Skip)
@@ -112,7 +112,7 @@ ready() {
     buttons
     a shell cmd locale set-app-locales "$PKG" --locales en-US >/dev/null
     start
-    within 90 bootstrapped || die "no bootstrap after 90 s (it is downloaded from GitHub); see $(shot stuck)"
+    within 240 bootstrapped || die "no bootstrap after 4 minutes (33 MB, downloaded from GitHub); see $(shot stuck)"
     within 180 settled || die "the first-run flow did not clear; see $(shot stuck)"
     clear_home
     echo "ok   ready"
