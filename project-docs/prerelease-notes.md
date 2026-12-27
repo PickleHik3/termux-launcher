@@ -14,67 +14,85 @@ Latest stable: v1.3.0.
 <!-- The whole Discord post: at most five short lines on what users will notice in this drop, in plain
 words, then "Performance and bug fixes" when the drop has changes or fixes. Replace at every drop;
 fact-checked with the rest. -->
-- On Wayland Display, a Linux app no longer pulls you back after you go Home, and Firefox stops flickering in small windows
-- Hold an empty area of the Dock to open Overview
-- Hold an app in the drawer's search results and drag it to Home or the Dock
-- New installs open Linux apps on Wayland Display, each in its own window (Android 13 and later, not on Nix or VAJ)
-- The Guide link opens a new guide, in pictures and short clips
+- Ask the Assistant how the launcher works, or "What did I miss?" to have your notifications summed up
+- With an online model, the Assistant can run commands in a terminal and set up a Workspace for you, asking you first
+- The top bar holds up to three rows, and Now playing can show a scrolling title and hide while nothing plays
+- The cursor can move while it waits: Breathe, Comet, Pixel stack or Echo
+- Search finds actions, settings and help by the words you would use, such as "text too small"
 - Performance and bug fixes
 
 ## New in this drop
 <!-- Only what this drop adds over the one before it; replace the whole list at every drop. -->
-What pre.8 to pre.13 brought is still here unless a line below says otherwise, summed up under Experimental.
+What pre.8 to pre.14 brought is still here unless a line below says otherwise, summed up under Experimental.
 
 Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the look and the layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
 
 ### Please try
-- Linux apps on Wayland Display, if you still open them on X11: choose Wayland in Settings › Workspace › Linux apps › Display server (Android 10 and later). Each app opens in its own window. Tell us on Discord or in an issue what works and what breaks. You can switch back to X11 any time.
+- The Assistant with an online model of your own (Settings › AI features › Online model): ask it to run something, or to make you a dashboard. It asks before it runs a command. Tell us on Discord or in an issue which service and model you used, and what went wrong.
 
 ### New
-- Hold an empty area of the Dock to open Overview. Tapping the Workspace number still does it too.
-- Hold an app in the app drawer's search results and move it to put it on Home or in the Dock.
-- The Guide link, in a new terminal, in Help and in Settings › System › About & help, opens a new guide in pictures and short clips.
-- Programs you install with tlstore run by name in every new terminal, with nothing to set up. One already in `~/.local/bin` now runs before Termux's program of the same name.
-- With a CRT screen effect on, the command palette in a Workspace is part of the same television set as the keyboard and Dock: its results are keys and you type on a small display.
-- With a CRT screen effect on, the keyboard's Opacity in edit mode lets some of the background through its case. If you never set an Opacity the keyboard stays solid; in the Docked style it follows the Dock's.
-- Help shows the command, to run from a computer, that stops Android 12 and 13 from ending Linux apps, ready to copy.
+The Assistant and AI
+- The Assistant answers questions about the launcher with a model on your phone too, instead of saying it can only change settings. This works best in English.
+- Ask "What did I miss?", or tap Summarise on a new chat, and the Assistant sums up your new notifications. An online model gets them only if you allow it.
+- An online model can run commands for you in a terminal of its own. It asks before each one, or once for the whole chat if you choose that, and you see it work on the AI page.
+- Ask an online model for a dashboard and it sets up a Workspace with the programs you want.
+- Share an open terminal with the Assistant from the message box: it reads what the terminal shows, and asks before it types there. It needs an online model that can run commands.
+- Online model takes servers that speak Anthropic Messages too, such as Claude with your own key, and finds the format by itself.
+- The Assistant also answers with online models that can't use tools.
+
+The Dock and Home
+- The top bar can hold up to three rows. Tap the + under it in Edit Dock to add one.
+- Now playing can show the cover and a slowly scrolling title in one row, with sound bars behind it if you turn them on. Hold it to play or pause. One you already have keeps its buttons until you pick Scrolling title on its card in Edit Dock.
+- Now playing can hide when nothing plays, and your apps or the item beside it take its room.
+- The Notifications widget can have its own icon pack, from its card in edit mode.
+
+The terminal and search
+- The cursor can move while it waits: Breathe, Comet, Pixel stack or Echo, in edit mode under Workspace, Terminal.
+- The cursor can show when a command runs, finishes or fails: Settings › Workspace › Command status on the cursor. Bash and zsh need one line from the guide first.
+- The command palette's search finds actions, settings and help by the words you would use, such as "side by side" or "text too small".
+
+The app drawer
+- Two new categories, Devices & Home and Personalisation. A drawer you already have is offered them, with every move shown first.
+- The drawer puts about 2,000 more apps into categories by itself, without a model.
 
 ### Changes
-- New installs on Android 13 and later open Linux apps on Wayland Display, except on the Nix and VAJ editions. Yours stay on the display they use now.
-- On Wayland Display, a Linux app no longer pulls you back once you have gone Home while it starts, and one in a saved Workspace no longer takes you there; a notice says when one you opened is ready, and a tap goes there.
-- A new install's Dock no longer includes the Terminal icon.
-- Help, setup and the example files no longer link to the old documentation pages; the Guide replaces them.
-- The APK file names no longer say android-7. A script of yours that downloads one by its full name needs the new name.
+- AI settings are one page: choose an online or a local model, and see where the Assistant, dictation and the other features run.
+- The AI page is one sheet of dots with a small, calm face, and answers are easier to read, with no box around them.
+- With the keyboard down, a small keyboard with an arrow shows where to tap to bring it back, in place of the thin dash.
+- The command palette, the drawer's category tiles and its Suggestions follow what you use now; opening an old favourite once no longer puts it first.
+- Terminal no longer takes a place in the command palette's tiles, the drawer's Suggestions or Frequent apps, leaving room for the apps you go to from it.
+- A saved AI key stays with the server it was saved for. Changing the address to another server asks first and removes the old key.
+- Getting around explains each move in words. Its recorded clips are gone, which makes the app about 4 MB smaller.
+- "Clean up dictation" in Settings › Keyboard & input › Dictation is now called Tidy dictation, as everywhere else.
 
 ### Fixes
-Home and the Dock
-- Dragging an app out of a Dock folder works again, with Undo when you put it on Home, and no longer leaves its icon stuck on the screen.
-- Icons that come in a shape of their own, as most icon packs' and Linux apps' do, keep it in the Dock instead of being cut to a circle.
-- The Media widget asks for notification access again when Android has taken it away, instead of staying on "Nothing playing", and the Dock's Now playing item leads to it.
-- In the Docked style the clock and icons at the top stay readable on a light top bar.
+The terminal and Workspaces
+- When your chosen shell cannot start, its pane stays open with the reason, and Enter opens Bash.
+- A font you pick in Termux:Styling now shows in the terminal.
+- Colour schemes that set no background, such as Gnometerm, Rydgel and Termux:Styling's Default, now colour the Dock, bars and keyboard too.
+- A blinking cursor blinks in every pane you type in, not only the first, and goes back to the bar or underline you chose after a program that changed it.
+- The handles between panes are the same size everywhere, each centred between the two panes it stands between.
+- The glow round the pane you type in goes all the way round, instead of peeking out at the corners.
+- CRT (Material colours) glows white with a black and white colour scheme, instead of cyan or pink, and on a light scheme the lamps that mark the pane and Workspace in use stand out.
 
-Workspaces and the terminal
-- With Live blur on, the command palette and a floating keyboard are as dark as the rest of a Workspace that has a Wallpaper tint, not as bright as the window under them.
-- The command palette no longer cuts off its heading when an action asks for a value, such as a pane's new name.
-- Typing on a hardware keyboard goes to the terminal again after you close Overview.
-- Holding a word near the top of the screen no longer puts the Copy menu over it.
+Home, the Dock and the drawer
+- The app drawer stays open when you turn the phone, with your search still in it.
+- An opened category in the drawer no longer hides its apps behind the search bar.
+- Suggest categories no longer lists the AI category twice on a drawer that does not have it yet.
+- The drawer's category dialogs show every app and button, also in longer languages, with large text and after you turn the phone.
+- The Notifications and Media widgets, the media panel, the Dock's notifications and the notification history use your icon pack.
+- The sound bars in the media panel are taller and follow the music.
+- In Full screen the Docked top bar uses the space beside the camera, with no empty strip above it.
+- In Full screen with three-button navigation, there is no empty space under the place that brings the keyboard back.
+- With three-button navigation, the buttons of a notice card no longer sit under the system's.
+- The glass shows its lit edges again on Android 13.
 
-Linux apps
-- On Wayland Display, Firefox and other Linux apps no longer flicker in a narrow or floating window.
-- On Wayland Display, a Linux app no longer opens stretched out of shape for a moment.
-- On Wayland Display, an X11 app that cannot open because a part is missing says so every time; a tap installs it, and the app then opens.
-- Start display works again after another app's termux-x11 command is deleted, and the message about such a command says how to switch to the launcher's own.
-
-Text and translations
-- Long names on Dock buttons, in Edit Dock, in the command palette and in app menus are no longer cut off, apart from a very few in the command palette.
-- Edit mode's sections fit in one row in Russian, the Look names are full size in Spanish, and the Dock's Search button is whole in French with large text.
-- Choices in Settings, setting names in edit mode, notice cards and short messages are no longer cut off with large text or a long translation.
-- The terminal's search and rename fields are translated, and the Download buttons use the right word in French, Russian and Portuguese.
-- The search icon in Settings no longer covers the text beside it.
-
-Setup and AI
-- Continue on the Shizuku setup card opens Shizuku's download page when it is not installed yet.
-- The Assistant no longer stays on "Thinking" for minutes when you ask it about a setting.
+Settings and help
+- Fix beside Files and media in Settings opens Android's permission page.
+- Exported settings keep Dock rows two lines tall and the top bar of every Dock.
+- Settings rows that are off no longer show a white arrow.
+- Help's status bar icons can be read in light mode.
+- Search result names in the command palette are no longer cut off when there is room for them.
 
 ## Experimental
 <!-- What is on pre and not yet in a stable, one line each; name the pull request or branch it came from,
@@ -82,6 +100,15 @@ and end the line with its status in an HTML comment: ready, stays: P2, P6 (the c
 or drop: reason (docs/agents/releasing.md, "Promoting from pre to a stable"). -->
 These may change or be dropped before they reach a stable release.
 
+- **New in v2.0.0-pre.15**:
+  - The Assistant as a guide to the launcher, with notification summaries (ADR 0076, fix/assistant-help-on-device, feat/assistant-missed). <!-- stays: P1, P2 -->
+  - The Assistant's own terminal, the Workspaces it sets up and sharing a terminal with it (ADR 0075, feat/assistant-terminal, feat/assistant-workspaces, feat/assistant-shared-terminal). <!-- stays: P1, P2 -->
+  - One AI features page, with Anthropic Messages servers (feat/ai-features-page). <!-- stays: P1, P2 -->
+  - Up to three rows in the top bar, and a Now playing item with a scrolling title that can hide (feat/top-bar-rows-and-player). <!-- stays: P1, P2 -->
+  - Cursor animations and Command status on the cursor (feat/cursor-animations). <!-- stays: P1, P2 -->
+  - Search by plain words (feat/palette-search-phrases). <!-- stays: P1, P2 -->
+  - Devices & Home and Personalisation in the drawer, and ranking by present use (feat/drawer-category-split, fix/drawer-usage-fade). <!-- stays: P1, P2 -->
+  - The small keyboard that marks where the keyboard waits (feat/keyboard-mark). <!-- stays: P1, P2 -->
 - **New in v2.0.0-pre.14**:
   - Wayland Display as the default for new installs from Android 13 up (feat/pre14-ready). <!-- stays: P1, P2 -->
   - Late Linux windows that leave you where you are (fix/linux-window-opens). <!-- stays: P1, P2 -->
@@ -163,10 +190,14 @@ These may change or be dropped before they reach a stable release.
 
 ## Editions
 <!-- Only what is exclusive to the Nix, VAJ or Trmx build of this drop; say so when nothing is. -->
-- Trmx: the Termux edition's features and Termux's own packages, under its own name (`io.trmx.tl`), so it runs beside the Termux app. For 64-bit phones (arm64-v8a and x86_64). Take the `_trmx_` APK from the trmx-v2.0.0-pre.14 release, or in Obtainium turn on Include prereleases and filter APKs by `_trmx_`.
+- Trmx: the Termux edition's features and Termux's own packages, under its own name (`io.trmx.tl`), so it runs beside the Termux app. For 64-bit phones (arm64-v8a and x86_64). Take the `_trmx_` APK from the trmx-v2.0.0-pre.15 release, or in Obtainium turn on Include prereleases and filter APKs by `_trmx_`.
 - Trmx: most guides and scripts written for Termux work as they are. A script that names Termux's own folder runs as Termux and says so; if a command fails over it, tap Made for Termux to run it again. [Following a Termux guide](https://github.com/PickleHik3/termux-launcher/blob/trmx-edition/docs/en/Termux_Guides.md) has the details.
-- Trmx: Termux:API, Termux:Boot and Termux:Widget cannot talk to it yet, a Termux backup cannot be restored into it, and `pacman` is not supported.
+- Trmx: it has add-ons of its own now: [Termux:API](https://github.com/PickleHik3/termux-api/releases?q=trmx&expanded=true), [Termux:Styling](https://github.com/PickleHik3/termux-styling/releases?q=trmx&expanded=true) and [Termux:Boot](https://github.com/PickleHik3/termux-boot/releases?q=trmx&expanded=true). Take the newest `trmx` release of each; Termux:API needs this drop or a later one.
+- Trmx: commands that open apps or talk to the launcher, such as `am start` and `termux-reload-settings`, work now.
+- Trmx: its icon has a small x above the roof, so you can tell it from the Termux edition.
+- Trmx: Termux:Widget cannot talk to it yet, a Termux backup cannot be restored into it, and `pacman` is not supported.
 - Trmx: the store does not have Claude Code, Codex, opencode, dawn, fastfetch or terminal-browser for it yet, nor the sound and graphics add-ons for Linux apps.
 - Nix: setup does not offer Linux apps; add them with nix. New installs keep opening them on X11 Display.
-- Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of the fixes since. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.14.
+- Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of the fixes since. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.15.
 - VAJ: new installs keep opening Linux apps on X11 Display.
+- Nix and VAJ: a card introduces the Trmx edition, once. Both editions retire with version 2.0 and get no updates after that; [Moving to the Trmx edition](https://github.com/PickleHik3/termux-launcher/blob/v2.0.0-pre.15/docs/en/Moving_To_Trmx.md) says how to take your settings and files along.
