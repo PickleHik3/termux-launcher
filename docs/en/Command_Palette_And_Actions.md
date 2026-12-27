@@ -73,6 +73,10 @@ answers (the guide is in English).
 
 As with every result, what you picked for a search comes first the next time.
 
+With no match by name, **Enter** takes the first of these results. **Reset terminal** found by an
+everyday word is the exception: tap it, or move to it with the arrows. **Close pane** asks first,
+as it always does.
+
 ### On Home
 <!-- asked: how do I add a widget from home | my open windows are missing from the list | add widget -->
 

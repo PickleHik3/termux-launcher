@@ -39,6 +39,8 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     /** The shell behind asked for, as running a line there does before it writes. */
     int sessionAsks;
     int contactsRequests;
+    /** Titles of the confirm cards asked for; none is ever confirmed. */
+    final List<String> confirmsAsked = new ArrayList<>();
     /** Whether a wallpaper frost is there to lay (the stored frame). */
     boolean frostLays;
     /** v1's frost asked for, at its own radius. */
@@ -100,7 +102,7 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
 
     @Override public void confirm(@NonNull String title, @NonNull String message,
                                   @NonNull String confirmLabel, @NonNull Runnable onConfirm) {
-        throw new AssertionError("no confirm card behind the fake host");
+        confirmsAsked.add(title);
     }
 
     @Nullable @Override public TerminalSession currentSession() {

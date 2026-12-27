@@ -37,6 +37,13 @@ final class CommandPaletteExtras {
     static final String CATEGORY_GUIDE = "guide";
     /** The one argument of each of those rows. */
     static final String ARG_TARGET = "target";
+    /**
+     * Actions that throw something away and are not confirmed: found by a synonym, they wait for
+     * a tap (or the arrows), since ⏎ on words that are not their name could not have meant them.
+     * The ones that are confirmed ({@link CommandPaletteFilter.Entry#isDestructive}) ask first.
+     */
+    private static final Set<String> RESETS_UNASKED =
+        Collections.singleton(LauncherToolRegistry.TOOL_TERMINAL_RESET);
 
     /** One setting as the search knows it. */
     static final class Setting {
@@ -181,6 +188,11 @@ final class CommandPaletteExtras {
     }
 
     private CommandPaletteExtras() {}
+
+    /** Whether a row added under the direct matches is left for a tap rather than ⏎. */
+    static boolean needsTap(@NonNull CommandPaletteFilter.Entry row) {
+        return RESETS_UNASKED.contains(row.toolName);
+    }
 
     /**
      * {@code direct} with the extra rows for {@code query} under it.

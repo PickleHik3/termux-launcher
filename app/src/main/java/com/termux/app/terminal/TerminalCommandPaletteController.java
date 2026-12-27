@@ -363,8 +363,13 @@ public final class TerminalCommandPaletteController
     private String mQuery = "";
     /** Caret position inside {@link #mQuery}, clamped to [0, length]. */
     private int mQueryCursor;
-    /** The arrows put the selection on the shell's row, for this query. */
-    private boolean mShellPicked;
+    /** Whether the arrows put the selection on a row Enter does not take by itself. */
+    private boolean mHeldRowPicked;
+    /**
+     * Rows this list added under the direct matches that Enter never takes by itself
+     * ({@link CommandPaletteExtras#needsTap}).
+     */
+    private final java.util.Set<CommandPaletteFilter.Entry> mTapOnly = new java.util.HashSet<>();
     private int mFocus = 0;
     @Nullable private CommandPaletteFilter.Entry mPendingEntry;
     private String mCrumb = "";
@@ -1348,6 +1353,7 @@ public final class TerminalCommandPaletteController
     private void rebuildRows() {
         List<CommandPaletteView.Row> rows = new ArrayList<>();
         mRowEntries.clear();
+        mTapOnly.clear();
         mRowIcons.clear();
         switch (mMode) {
             case ARGUMENT:
@@ -1500,12 +1506,15 @@ public final class TerminalCommandPaletteController
             loadExtras();
             return direct;
         }
-        return CommandPaletteExtras.extend(direct, mEntries, index, query.text,
-            query.actionsOnly, new CommandPaletteExtras.Labels(
+        List<CommandPaletteFilter.Entry> rows = CommandPaletteExtras.extend(direct, mEntries,
+            index, query.text, query.actionsOnly, new CommandPaletteExtras.Labels(
                 mUiContext.getString(R.string.palette_hint_settings),
                 mUiContext.getString(R.string.palette_hint_edit_mode),
                 mUiContext.getString(R.string.palette_hint_guide)),
             mQueryMemory.picksFor(mQuery, System.currentTimeMillis()));
+        for (CommandPaletteFilter.Entry row : rows)
+            if (!direct.contains(row) && CommandPaletteExtras.needsTap(row)) mTapOnly.add(row);
+        return rows;
     }
 
     private void loadExtras() {
@@ -1646,18 +1655,21 @@ public final class TerminalCommandPaletteController
             ? null : mRowEntries.get(mFocus);
         // Rows can change under the selection (apps and contacts load late): it never slides onto
         // the shell's row by itself.
-        if (focused == null || (isShell(focused) && !mShellPicked)) mFocus = firstSelectable();
+        if (focused == null || ((isShell(focused) || mTapOnly.contains(focused)) && !mHeldRowPicked))
+            mFocus = firstSelectable();
     }
 
     /**
      * The row a fresh query focuses. Never the allow row, and the shell's only when the line asked
-     * for the shell: an unmatched search leaves nothing for ⏎ to run.
+     * for the shell: an unmatched search leaves nothing for ⏎ to run. Nor anything when the best
+     * row takes a tap: ⏎ does not fall through to the next one.
      */
     private int firstSelectable() {
         boolean shell = CommandPaletteRanking.Query.parse(mQuery).shell;
         for (int i = 0; i < mRowEntries.size(); i++) {
             CommandPaletteFilter.Entry entry = mRowEntries.get(i);
-            if (entry != null && !isContactsAllow(entry) && (shell || !isShell(entry))) return i;
+            if (entry != null && !isContactsAllow(entry) && (shell || !isShell(entry)))
+                return mTapOnly.contains(entry) ? -1 : i;
         }
         return -1;
     }
@@ -1684,7 +1696,8 @@ public final class TerminalCommandPaletteController
         int next = CommandPaletteTiles.step(mFocus, forward, selectable, count);
         if (next == mFocus) return;
         mFocus = next;
-        mShellPicked = mRowEntries.get(next) != null && isShell(mRowEntries.get(next));
+        CommandPaletteFilter.Entry picked = mRowEntries.get(next);
+        mHeldRowPicked = picked != null && (isShell(picked) || mTapOnly.contains(picked));
         mView.setRows(mRows, mFocus);
         aimHeight();
         playTick();
@@ -1933,7 +1946,7 @@ public final class TerminalCommandPaletteController
             return;
         }
         mFocus = -1;
-        mShellPicked = false;
+        mHeldRowPicked = false;
         rebuildRows();
     }
 
