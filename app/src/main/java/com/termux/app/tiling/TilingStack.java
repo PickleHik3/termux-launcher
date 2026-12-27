@@ -357,6 +357,14 @@ public final class TilingStack {
         if (pane != null && pane.floating) pane.raised = ++lastRaised;
     }
 
+    /** Brings Float {@code id}, pressed where it has the focus already, over the others; false when it is in front. */
+    public boolean bringToTop(long id) {
+        TilingPane pane = pane(id);
+        if (pane == null || !pane.floating || (pane.raised > 0 && pane.raised == lastRaised)) return false;
+        raise(pane);
+        return true;
+    }
+
     /** The Floats {@code floats} as they stand over each other, the front one last: each came over the others as it took the focus. */
     @NonNull
     public static List<TilingPane> stacked(@NonNull List<TilingPane> floats) {
@@ -1294,6 +1302,7 @@ public final class TilingStack {
         }
         if (workspace.isEmpty()) return ids;
         for (TilingPane pane : workspace.floats) lastRaised = Math.max(lastRaised, pane.raised);
+        if (workspace.focused != null && workspace.focused.raised == 0) raise(workspace.focused);
         // A copy of a Workspace is a Workspace of its own, whatever the saved form named.
         workspace.uid = TilingWorkspace.nextUid();
         workspace.display = false;

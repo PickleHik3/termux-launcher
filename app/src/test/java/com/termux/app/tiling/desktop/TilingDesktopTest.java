@@ -11230,6 +11230,24 @@ public class TilingDesktopTest {
         assertEquals("Home's own room changed", 1500f - edge, top(floating) + floating.getHeight(), 2f);
     }
 
+    @Test public void aFloatThatHasTheFocusBehindAPinnedOneComesOverItAsItIsPressed() {
+        TilingDesktop desktop = start();
+        TilingStack stack = desktop.stack();
+        long first = stack.openIn(Place.workspace(1), PaneSpec.shell(null), true);
+        long second = stack.openIn(Place.workspace(2), PaneSpec.shell(null), true);
+        stack.setPinned(first, true);
+        stack.setPinned(second, true);
+        stack.goTo(Place.workspace(1));
+        desktop.onRoomChanged();
+        idle();
+        assertEquals(first, stack.focusedPaneId());
+        assertTrue(drawnOver(floatFrame(desktop, second), floatFrame(desktop, first)));
+
+        desktop.onPanePressed(first, TilingDesktop.NO_TOUCH);
+        idle();
+        assertTrue(drawnOver(floatFrame(desktop, first), floatFrame(desktop, second)));
+    }
+
     @Test public void aHomeFloatStaysUnderTheCameraInFullScreen() {
         host.homeLayer = new FrameLayout(activity);
         root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));

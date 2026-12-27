@@ -3611,7 +3611,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mStack.focusedPaneId() == paneId) {
             // Focused already, but the keyboard may have gone back to Home meanwhile: asked again.
             mFollowedPane = TilingStack.NO_PANE;
-            applyFocus();
+            // A pinned Float of another Workspace may stand over it.
+            if (mStack.bringToTop(paneId)) focusChanged();
+            else applyFocus();
             return;
         }
         if (mStack.focusPane(paneId)) {
