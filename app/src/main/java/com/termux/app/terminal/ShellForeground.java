@@ -28,6 +28,28 @@ public final class ShellForeground {
     }
 
     /**
+     * Whether anything the shell started is still there, in front or behind it. Reads every process
+     * of this app that {@code /proc} shows: not for the main thread.
+     */
+    public static boolean hasChildren(int shellPid) {
+        String[] names = new File("/proc").list((dir, name) -> !name.isEmpty() && Character.isDigit(name.charAt(0)));
+        if (names == null) return false;
+        for (String name : names) {
+            try (BufferedReader reader = new BufferedReader(new FileReader("/proc/" + name + "/stat"))) {
+                String line = reader.readLine();
+                int close = line == null ? -1 : line.lastIndexOf(')');
+                if (close < 0) continue;
+                String[] fields = line.substring(close + 1).trim().split(" ");
+                // State, then the parent. A process that ended and waits to be read counts no more.
+                if (fields.length > 1 && !"Z".equals(fields[0]) && fields[1].equals(String.valueOf(shellPid))) return true;
+            } catch (IOException | RuntimeException e) {
+                // It ended between the list and the look.
+            }
+        }
+        return false;
+    }
+
+    /**
      * {@code tpgid} (the 8th field; comm is skipped over since it can itself contain spaces and
      * parentheses) against {@code pid}: equal means the shell is its own foreground.
      */

@@ -7,17 +7,15 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.HostedFloatSlot;
+import com.termux.app.terminal.ShellForeground;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -51,16 +49,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     private static final long LOOK_MS = 100L;
     private static final long READY_MS = 8_000L;
     private static final long MAIN_MS = 5_000L;
-    /** How long a shell that marks no command ends must sit at its prompt before the command counts as ended. */
-    private static final long QUIET_MS = 600L;
-    /** The same for one that marks them, but said nothing this time (another shell was started in it). */
-    private static final long UNMARKED_MS = 2_500L;
-    /** A screen that stands still this long with the cursor after some words is a program's question. */
-    private static final long ASKS_MS = 4_000L;
-    /** A command that prints nothing for this long is reported as running. */
-    private static final long SILENT_MS = 15_000L;
     /** What a program gets to answer typed keys before the screen is read. */
     private static final long KEYS_MS = 700L;
+    /** How long a shell gets to give a new prompt after ctrl+c. */
+    private static final long PROMPT_MS = 1_500L;
 
     /**
      * The first line of a shell of its own: loads the app's prompt marks, which tell where a command
@@ -70,21 +62,41 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
      */
     private static final String FIRST_LINE = " [ -n \"$BASH_VERSION\" ] && . ~/.termux/shell-integration/termux-launcher.bash; "
         + "[ -n \"$ZSH_VERSION\" ] && . ~/.termux/shell-integration/termux-launcher.zsh; printf '\\033[H\\033[2J\\033[3J'\r";
-    /** A shell that can load no marks is ready once it sat at its prompt this long. */
+    /** On the screen from the moment it is typed until it has run. */
+    private static final String FIRST_LINE_WORDS = "[ -n \"$BASH_VERSION\" ]";
+    /** A shell that never shows it is ready once it sat at its prompt this long. */
     private static final long SETTLED_MS = 1_200L;
 
     static final String NOT_READY = "The terminal cannot be opened right now. Nothing ran.";
     static final String BUSY = "A program is still running in the terminal. Nothing ran. Use read_terminal to look, or "
         + "type_in_terminal with ctrl+c to stop it.";
     static final String NONE_OPEN = "Your terminal is not open. run_command opens it.";
-    static final String CLOSED = "The terminal closed.";
+    static final String UNFINISHED = "The command line was not finished: a quote, a bracket or a heredoc is still open. "
+        + "Nothing ran, and the line was dropped. Send the whole command again.";
 
     private static final AssistantShells SHARED = new AssistantShells(new Handler(Looper.getMainLooper()));
 
     private final Handler main;
-    private final Map<Long, TerminalSession> shells = new HashMap<>();
-    /** Shells the user took to a Workspace: a chat still types in its own, but they are the user's to close. */
-    private final Set<TerminalSession> moved = Collections.newSetFromMap(new WeakHashMap<>());
+    private final Map<Long, Shell> shells = new HashMap<>();
+
+    /** A chat's shell and what is known of it. */
+    private static final class Shell {
+        @NonNull final TerminalSession session;
+        /** The user took it to a Workspace: the chat still types in it, but it is the user's to close. */
+        boolean moved;
+        /** It has run its first line. */
+        boolean ready;
+        /** {@link AssistantCommandEnd.Look#line} at a prompt with nothing typed after it. */
+        @Nullable String atPrompt;
+        /** The shell before the chat's last command, until that has ended; null for none. */
+        @Nullable AssistantCommandEnd.Look going;
+        boolean interrupted;
+
+        Shell(@NonNull TerminalSession session) {
+            this.session = session;
+        }
+    }
+
     private WeakReference<Host> hostRef = new WeakReference<>(null);
     @Nullable private Runnable opened;
 
@@ -110,18 +122,25 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     /** The shell of {@code chatId}, running, or null. Main thread. */
     @Override @Nullable
     public TerminalSession shellOf(long chatId) {
-        TerminalSession shell = shells.get(chatId);
-        return shell != null && shell.isRunning() ? shell : null;
+        Shell shell = running(chatId);
+        return shell == null ? null : shell.session;
+    }
+
+    @Nullable
+    private Shell running(long chatId) {
+        Shell shell = shells.get(chatId);
+        return shell != null && shell.session.isRunning() ? shell : null;
     }
 
     /** Whether {@code shell} is the Assistant's: such a shell is never adopted as a window. Main thread. */
     public boolean owns(@Nullable TerminalSession shell) {
-        return shell != null && shells.containsValue(shell) && !moved.contains(shell);
+        for (Shell each : shells.values()) if (each.session == shell) return !each.moved;
+        return false;
     }
 
     /** The user took {@code shell} to a Workspace. Main thread. */
     public void onMovedOut(@NonNull TerminalSession shell) {
-        moved.add(shell);
+        for (Shell each : shells.values()) if (each.session == shell) each.moved = true;
     }
 
     @Override
@@ -149,39 +168,57 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     @Override
     public void endChat(long chatId) {
-        TerminalSession shell = shells.remove(chatId);
+        Shell shell = shells.remove(chatId);
         Host host = hostRef.get();
-        if (shell != null && host != null && !moved.contains(shell)) host.killShell(shell);
+        if (shell != null && host != null && !shell.moved) host.killShell(shell.session);
+    }
+
+    @Override
+    public void endAllChats() {
+        for (long chatId : new ArrayList<>(shells.keySet())) endChat(chatId);
     }
 
     @NonNull
     @Override
     public Result run(long chatId, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled) {
-        TerminalSession shell = open(chatId, cancelled);
-        if (shell == null) return Result.problem(NOT_READY);
-        Look before = look(shell);
+        Shell shell = open(chatId, cancelled);
+        AssistantCommandEnd.Look before = shell == null ? null : look(shell);
         if (before == null) return Result.problem(NOT_READY);
         if (before.busy()) return Result.problem(BUSY);
-        onMain(() -> {
+        if (!before.line.equals(shell.atPrompt)) {
+            // Something may stand on the line, and the command would be added to it.
+            before = freshPrompt(shell, before);
+            if (before == null) return Result.problem(NOT_READY);
+        }
+        AssistantCommandEnd.Look from = before;
+        Boolean typed = onMain(() -> {
+            if (cancelled.getAsBoolean()) return false;
+            shell.going = from;
+            shell.interrupted = false;
             // A command of several lines goes in as one paste, so the shell runs it as one.
-            shell.getEmulator().paste(command);
-            shell.write("\r");
+            shell.session.getEmulator().paste(command);
+            shell.session.write("\r");
             return true;
         });
-        long begun = now(), quietSince = -1L;
-        Still still = new Still();
+        if (!Boolean.TRUE.equals(typed)) return Result.problem(cancelled.getAsBoolean() ? "Stopped by the user." : NOT_READY);
+        AssistantCommandEnd end = new AssistantCommandEnd(before, now());
+        long until = now() + timeoutMs;
         while (true) {
-            if (!sleep(LOOK_MS)) return read(shell, command, before, true);
-            Look is = look(shell);
-            if (is == null || !is.alive) return Result.problem(CLOSED);
-            if (is.ended > before.ended && is.prompts > before.prompts) return read(shell, command, before, false);
-            boolean quiet = Boolean.TRUE.equals(is.idle) && !is.running;
-            if (!quiet) quietSince = -1L;
-            else if (quietSince < 0L) quietSince = now();
-            else if (now() - quietSince >= (is.marks ? UNMARKED_MS : QUIET_MS)) return read(shell, command, before, false);
-            long stood = still.stood(is);
-            if (cancelled.getAsBoolean() || now() - begun >= timeoutMs || stood >= (is.midLine ? ASKS_MS : SILENT_MS)) {
-                return read(shell, command, before, true);
+            boolean slept = sleep(LOOK_MS);
+            AssistantCommandEnd.Look is = look(shell);
+            if (is == null || !is.alive) return Result.closed();
+            switch (end.at(is, now())) {
+                case ENDED:
+                    settle(shell);
+                    return output(shell, command, before, false);
+                case UNFINISHED:
+                    if (freshPrompt(shell, is) == null) return output(shell, command, before, false);
+                    ended(shell);
+                    return Result.problem(UNFINISHED);
+                case RUNNING:
+                    return output(shell, command, before, true);
+                default:
+                    if (!slept || cancelled.getAsBoolean() || now() >= until) return output(shell, command, before, true);
             }
         }
     }
@@ -189,148 +226,223 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @NonNull
     @Override
     public Result type(long chatId, @NonNull String keys, @NonNull BooleanSupplier cancelled) {
-        TerminalSession shell = onMain(() -> shellOf(chatId));
+        Shell shell = onMain(() -> running(chatId));
         if (shell == null) return Result.problem(NONE_OPEN);
-        onMain(() -> {
-            shell.write(keys);
-            return true;
+        Long row = onMain(() -> {
+            long at = AssistantShellText.cursorRow(shell.session.getEmulator());
+            shell.session.write(keys);
+            return at;
         });
+        if (row == null) return Result.closed();
         long until = now() + KEYS_MS;
         while (now() < until && !cancelled.getAsBoolean() && sleep(LOOK_MS)) { }
-        return read(chatId, AssistantTerminalTurn.READ_LINES, 0L, cancelled);
+        return screen(shell, emulator -> AssistantShellText.since(emulator, row, AssistantTerminalTurn.READ_LINES));
     }
 
     @NonNull
     @Override
     public Result read(long chatId, int lines, long waitMs, @NonNull BooleanSupplier cancelled) {
-        TerminalSession shell = onMain(() -> shellOf(chatId));
-        if (shell == null) return Result.problem(NONE_OPEN);
-        Look is = look(shell);
-        long until = now() + waitMs;
-        Still still = new Still();
+        Shell shell = onMain(() -> running(chatId));
+        AssistantCommandEnd.Look is = shell == null ? null : look(shell);
+        if (is == null) return Result.problem(NONE_OPEN);
+        long until = now() + waitMs, stoodSince = now();
+        String place = is.place;
         while (is != null && is.alive && is.busy() && now() < until && !cancelled.getAsBoolean()
-            && !(is.midLine && still.stood(is) >= ASKS_MS) && sleep(LOOK_MS)) {
+            && !(is.midLine && now() - stoodSince >= AssistantCommandEnd.ASKS_MS) && sleep(LOOK_MS)) {
             is = look(shell);
+            if (is == null || is.place.equals(place)) continue;
+            place = is.place;
+            stoodSince = now();
         }
-        String text = onMain(() -> shell.getEmulator() == null ? "" : AssistantShellText.tail(shell.getEmulator(), lines));
-        boolean busy = is != null && is.busy();
-        return new Result(text == null ? "" : text, null, busy);
+        return screen(shell, emulator -> AssistantShellText.tail(emulator, lines));
+    }
+
+    /** What {@code text} finds on the shell's screen, and whether something still runs. */
+    @NonNull
+    private Result screen(@NonNull Shell shell, @NonNull java.util.function.Function<TerminalEmulator, String> text) {
+        AssistantCommandEnd.Look is = look(shell);
+        if (is == null || !is.alive) return Result.closed();
+        AssistantCommandEnd.Look going = shell.going;
+        if (going != null && (is.marks ? is.endedSince(going) : !is.busy())) settle(shell);
+        String found = onMain(() -> text.apply(shell.session.getEmulator()));
+        return new Result(found == null ? "" : found, null, is.busy());
     }
 
     @Override
     public void interrupt(long chatId) {
         onMain(() -> {
-            TerminalSession shell = shellOf(chatId);
-            if (shell != null) shell.write("\u0003");
+            Shell shell = running(chatId);
+            AssistantCommandEnd.Look going = shell == null ? null : shell.going;
+            // Only the chat's own command, and once: at the prompt it would hit what the user types there.
+            if (going == null || shell.interrupted) return false;
+            AssistantCommandEnd.Look is = lookNow(shell);
+            if (is.endedSince(going) || !is.busy()) return false;
+            shell.interrupted = true;
+            shell.session.write("\u0003");
             return true;
         });
     }
 
-    /** The chat's shell at its first prompt, started when it has none; null when none can be. */
+    /**
+     * Drops what stands on the shell's line, however it is quoted, for a new prompt. What the shell
+     * says there; null when no new prompt came.
+     */
     @Nullable
-    private TerminalSession open(long chatId, @NonNull BooleanSupplier cancelled) {
+    private AssistantCommandEnd.Look freshPrompt(@NonNull Shell shell, @NonNull AssistantCommandEnd.Look at) {
+        onMain(() -> {
+            shell.session.write("\u0003");
+            return true;
+        });
+        long until = now() + PROMPT_MS;
+        while (now() < until && sleep(LOOK_MS)) {
+            AssistantCommandEnd.Look is = look(shell);
+            if (is == null || !is.alive) return null;
+            if (is.busy() || (is.marks ? is.prompts <= at.prompts : is.place.equals(at.place))) continue;
+            settle(shell);
+            return look(shell);
+        }
+        return null;
+    }
+
+    /** Waits until the prompt after an ended command is drawn, and keeps what it looks like. */
+    private void settle(@NonNull Shell shell) {
+        AssistantCommandEnd.Look last = null;
+        for (int i = 0; i < 5; i++) {
+            AssistantCommandEnd.Look is = look(shell);
+            if (is == null || is.busy()) return;
+            if (last != null && is.midLine && is.place.equals(last.place)) {
+                onMain(() -> {
+                    shell.atPrompt = is.line;
+                    shell.going = null;
+                    return true;
+                });
+                return;
+            }
+            last = is;
+            if (!sleep(LOOK_MS)) return;
+        }
+        ended(shell);
+    }
+
+    private void ended(@NonNull Shell shell) {
+        onMain(() -> {
+            shell.going = null;
+            return true;
+        });
+    }
+
+    /** The chat's shell at its prompt, started when it has none; null when none can be. */
+    @Nullable
+    private Shell open(long chatId, @NonNull BooleanSupplier cancelled) {
+        Shell there = onMain(() -> running(chatId));
+        if (there == null) endUnused(chatId);
         long until = now() + READY_MS;
-        TerminalSession shell = null;
+        Shell shell = there;
         while (shell == null) {
             shell = onMain(() -> openNow(chatId));
             if (shell == null && (cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS))) return null;
         }
-        // The first prompt: what is typed before it is shown twice.
+        Shell opened = shell;
+        boolean seen = false;
         long idleSince = -1L;
-        while (!cancelled.getAsBoolean() && now() < until) {
-            Look is = look(shell);
+        while (!opened.ready) {
+            if (cancelled.getAsBoolean()) return null;
+            AssistantCommandEnd.Look is = look(opened);
             if (is == null || !is.alive) return null;
-            if (is.prompts > 0) return shell;
+            boolean typed = Boolean.TRUE.equals(onMain(() ->
+                AssistantShellText.tail(opened.session.getEmulator(), AssistantShellText.ROWS_MOST).contains(FIRST_LINE_WORDS)));
+            seen |= typed;
             if (is.busy()) idleSince = -1L;
             else if (idleSince < 0L) idleSince = now();
-            else if (now() - idleSince >= SETTLED_MS) return shell;
-            if (!sleep(LOOK_MS)) return null;
+            // Its end is told by its words being gone: marks also come from the user's own rc file.
+            boolean sits = idleSince >= 0L && now() - idleSince >= (seen && !typed && is.midLine ? LOOK_MS : SETTLED_MS);
+            if (sits || now() >= until) {
+                settle(opened);
+                opened.ready = true;
+            } else if (!sleep(LOOK_MS)) {
+                return null;
+            }
         }
-        return cancelled.getAsBoolean() ? null : shell;
+        return opened;
+    }
+
+    /** Ends the shells of other chats that sit at their prompt with nothing behind them. */
+    private void endUnused(long chatId) {
+        List<Long> idle = onMain(() -> {
+            List<Long> found = new ArrayList<>();
+            Host host = hostRef.get();
+            for (Map.Entry<Long, Shell> each : shells.entrySet()) {
+                TerminalSession session = each.getValue().session;
+                if (each.getKey() == chatId || host == null) continue;
+                if (!session.isRunning() || Boolean.TRUE.equals(host.isShellIdle(session))) found.add(each.getKey());
+            }
+            return found;
+        });
+        if (idle == null) return;
+        for (long id : idle) {
+            Integer pid = onMain(() -> running(id) == null ? 0 : running(id).session.getPid());
+            // A server started with & lives on behind the prompt.
+            if (pid == null || pid > 0 && ShellForeground.hasChildren(pid)) continue;
+            onMain(() -> {
+                endChat(id);
+                return true;
+            });
+        }
     }
 
     @Nullable
-    private TerminalSession openNow(long chatId) {
-        TerminalSession shell = shellOf(chatId);
+    private Shell openNow(long chatId) {
+        Shell shell = running(chatId);
         if (shell != null) return shell;
         Host host = hostRef.get();
         if (host == null || !host.shellsReady()) return null;
-        List<Long> done = new ArrayList<>();
-        for (Map.Entry<Long, TerminalSession> each : shells.entrySet()) {
-            boolean ended = !each.getValue().isRunning();
-            if (ended || Boolean.TRUE.equals(host.isShellIdle(each.getValue()))) done.add(each.getKey());
-        }
-        for (long id : done) endChat(id);
-        shell = host.createShell();
-        if (shell == null) return null;
+        TerminalSession session = host.createShell();
+        if (session == null) return null;
+        // One that ended leaves the service too.
+        endChat(chatId);
+        shell = new Shell(session);
         shells.put(chatId, shell);
-        shell.write(FIRST_LINE);
+        session.write(FIRST_LINE);
         if (opened != null) opened.run();
         return shell;
     }
 
     @NonNull
-    private Result read(@NonNull TerminalSession shell, @NonNull String command, @NonNull Look before, boolean running) {
+    private Result output(@NonNull Shell shell, @NonNull String command, @NonNull AssistantCommandEnd.Look before, boolean running) {
         Result result = onMain(() -> {
-            TerminalEmulator emulator = shell.getEmulator();
-            if (emulator == null) return Result.problem(CLOSED);
+            TerminalEmulator emulator = shell.session.getEmulator();
+            if (emulator == null) return Result.closed();
             // It may have ended since it was looked at: a Stop interrupts it on its own.
-            boolean said = emulator.getCommandsEnded() > before.ended && emulator.getPromptsBegun() > before.prompts;
+            boolean said = lookNow(shell).endedSince(before);
             boolean runs = running && !said;
             int exit = emulator.getLastCommandExitCode();
             return new Result(AssistantShellText.output(emulator, command, !runs),
                 said && exit != TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN ? exit : null, runs);
         });
-        return result == null ? Result.problem(CLOSED) : result;
-    }
-
-    /** How long the screen has stood still. */
-    private static final class Still {
-        @Nullable private String line;
-        private long since;
-
-        long stood(@NonNull Look is) {
-            if (!is.line.equals(line)) {
-                line = is.line;
-                since = now();
-            }
-            return now() - since;
-        }
-    }
-
-    /** What a shell says about itself at one moment. */
-    private static final class Look {
-        boolean alive, marks, running;
-        /** The cursor stands after words on its line, and what the line and its place are. */
-        boolean midLine;
-        @NonNull String line = "";
-        int ended, prompts;
-        @Nullable Boolean idle;
-
-        boolean busy() {
-            return running || Boolean.FALSE.equals(idle);
-        }
+        return result == null ? Result.closed() : result;
     }
 
     @Nullable
-    private Look look(@NonNull TerminalSession shell) {
-        return onMain(() -> {
-            Look is = new Look();
-            is.alive = shell.isRunning();
-            Host host = hostRef.get();
-            is.idle = host == null ? null : host.isShellIdle(shell);
-            TerminalEmulator emulator = shell.getEmulator();
-            if (emulator != null) {
-                is.marks = emulator.hasShellIntegration();
-                is.running = emulator.isShellIntegrationCommandRunning();
-                is.ended = emulator.getCommandsEnded();
-                is.prompts = emulator.getPromptsBegun();
-                is.midLine = emulator.getCursorCol() > 0;
-                is.line = emulator.getContent().historyRows() + " " + emulator.getCursorRow() + " " + emulator.getCursorCol()
-                    + AssistantShellText.tail(emulator, 1);
-            }
-            return is;
-        });
+    private AssistantCommandEnd.Look look(@NonNull Shell shell) {
+        return onMain(() -> lookNow(shell));
+    }
+
+    @NonNull
+    private AssistantCommandEnd.Look lookNow(@NonNull Shell shell) {
+        AssistantCommandEnd.Look is = new AssistantCommandEnd.Look();
+        is.alive = shell.session.isRunning();
+        Host host = hostRef.get();
+        is.idle = host == null ? null : host.isShellIdle(shell.session);
+        TerminalEmulator emulator = shell.session.getEmulator();
+        if (emulator == null) return is;
+        is.marks = emulator.hasShellIntegration();
+        is.running = emulator.isShellIntegrationCommandRunning();
+        is.ended = emulator.getCommandsEnded();
+        is.prompts = emulator.getPromptsBegun();
+        is.midLine = emulator.getCursorCol() > 0;
+        is.line = emulator.getCursorCol() + " " + AssistantShellText.tail(emulator, 1);
+        is.place = AssistantShellText.cursorRow(emulator) + " " + is.line;
+        return is;
     }
 
     /** {@code work}'s answer from the main thread; null when it failed or the thread was too busy. */

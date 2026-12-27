@@ -54,15 +54,20 @@ public class AssistantTerminalLoopTest {
         ChatTransport transport = (body, sink) -> {
             bodies.add(new JSONObject(body));
             Object reply = replies.remove(0);
+            if (reply instanceof Runnable) {
+                ((Runnable) reply).run();
+                reply = "never read";
+            }
+            Object says = reply;
             return new ChatTransport.Call() {
                 @Override public void cancel() { }
 
                 @Override public void await() throws Exception {
-                    if (reply instanceof String[] && ((String[]) reply).length > 2) {
-                        sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("content", ((String[]) reply)[2]))));
+                    if (says instanceof String[] && ((String[]) says).length > 2) {
+                        sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("content", ((String[]) says)[2]))));
                     }
-                    sink.onEvent(reply instanceof String ? FeatureRequest.Event.of(delta(new JSONObject().put("content", reply)))
-                        : call((String[]) reply));
+                    sink.onEvent(says instanceof String ? FeatureRequest.Event.of(delta(new JSONObject().put("content", says)))
+                        : call((String[]) says));
                     sink.onEvent(FeatureRequest.Event.done());
                 }
             };
@@ -86,11 +91,16 @@ public class AssistantTerminalLoopTest {
             }
 
             @Override public void interrupt(long id) {
-                typed.add("interrupt");
+                // Once, as the real one.
+                if (!typed.contains("interrupt")) typed.add("interrupt");
             }
 
             @Override public void endChat(long id) {
                 typed.add("end");
+            }
+
+            @Override public void endAllChats() {
+                typed.add("end all");
             }
         }, approvals);
         engine.addListener(new AssistantEngine.Listener() {
@@ -100,7 +110,7 @@ public class AssistantTerminalLoopTest {
                 if (asks) {
                     asked.add(true);
                     if (word == null) engine.stop();
-                    else approvals.answer(messageId, word);
+                    else approvals.answer(messageId, job.steps.size(), word);
                 }
             }
 
@@ -197,7 +207,7 @@ public class AssistantTerminalLoopTest {
     public void stopWhileItAsksRunsNothingAndSendsNothingMore() throws Exception {
         word = null;
         AssistantMessage answer = ask("clean up", run("rm -r notes"), "never sent");
-        assertTrue(typed.isEmpty());
+        assertFalse(typed.contains("rm -r notes"));
         assertEquals(1, bodies.size());
         assertEquals(AssistantMessage.STATE_STOPPED, answer.state);
     }
@@ -210,6 +220,53 @@ public class AssistantTerminalLoopTest {
         assertEquals(java.util.Arrays.asList("npm start", "interrupt"), typed);
         assertEquals(1, bodies.size());
         assertEquals(AssistantJob.State.STOPPED, AssistantJob.fromJson(answer.job).last().state);
+    }
+
+    /** Most of a long command's life is spent here: handed back as running, with the model reading or thinking. */
+    @Test
+    public void stopWhileTheModelThinksEndsWhatItLeftRunning() throws Exception {
+        result = new AssistantTerminal.Result("compiling", null, true);
+        ask("build it", run("make"), (Runnable) engine::stop);
+        assertEquals(java.util.Arrays.asList("make", "interrupt"), typed);
+    }
+
+    @Test
+    public void whatTheCardCannotShowIsNeverTyped() throws Exception {
+        approvalsForAll();
+        typed.clear();
+        ask("tidy up", run("echo \u202Egpj.exe"), new String[]{"type_in_terminal", new JSONObject().put("text", "\u0012rm").toString()},
+            run("echo a\tb \uD83D\uDC69\u200D\uD83D\uDCBB\npwd"), "Done.");
+        assertTrue(lastToolResult(bodies.size() - 3).contains("U+202E"));
+        assertTrue(lastToolResult(bodies.size() - 2).contains("U+0012"));
+        assertEquals(java.util.Collections.singletonList("echo a\tb \uD83D\uDC69\u200D\uD83D\uDCBB\npwd"), typed);
+    }
+
+    @Test
+    public void aLineTheShellNeverRanIsNotCountedAsRun() throws Exception {
+        approvalsForAll();
+        result = AssistantTerminal.Result.problem("The command line was not finished.");
+        AssistantJob job = AssistantJob.fromJson(ask("say it", run("echo 'open"), "It was open.").job);
+        assertEquals(0, job.ran());
+        assertEquals("", job.last().output);
+        assertTrue(lastToolResult(bodies.size() - 1).contains("not finished"));
+    }
+
+    @Test
+    public void aWordIsForTheCommandItWasReadOn() {
+        approvals.open(9, 1);
+        assertFalse(approvals.answer(9, 2, AssistantApprovals.Answer.RUN));
+        assertTrue(approvals.answer(9, 1, AssistantApprovals.Answer.RUN));
+        assertFalse(approvals.answer(9, 1, AssistantApprovals.Answer.RUN));
+    }
+
+    @Test
+    public void allChatsDeletedWhileACommandWaitsLeavesTheAssistantFree() throws Exception {
+        word = null;
+        ask("clean up", run("rm -r notes"), "never sent");
+        engine.deleteAllChats();
+        assertFalse(engine.isGenerating());
+        assertTrue(typed.contains("end all"));
+        assertTrue(store.listChats(null).isEmpty());
     }
 
     @Test
@@ -228,6 +285,11 @@ public class AssistantTerminalLoopTest {
         answers[answers.length - 1] = "Enough.";
         assertEquals("Enough.", ask("loop", answers).text);
         assertFalse(bodies.get(bodies.size() - 1).has("tools"));
+        typed.clear();
+        answers = new Object[AssistantTerminalTurn.MAX_ROUNDS + 9];
+        java.util.Arrays.fill(answers, run("ls"));
+        ask("loop on", answers);
+        assertEquals("Calls that come with no tools offered are not done", AssistantTerminalTurn.MAX_ROUNDS, typed.size());
     }
 
     @Test

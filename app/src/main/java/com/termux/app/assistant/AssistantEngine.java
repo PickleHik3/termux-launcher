@@ -301,6 +301,16 @@ public final class AssistantEngine implements Conversation.Runner {
         if (shell != null) shell.endChat(chatId);
     }
 
+    /** Deletes every chat, with the answer being written, what it runs and what was allowed. Main thread. */
+    public void deleteAllChats() {
+        stop();
+        approvals.forgetAllChats();
+        AssistantTerminal shell = terminal;
+        if (shell != null) shell.endAllChats();
+        store.deleteAllChats();
+        notifyChats();
+    }
+
     /** The id of the answer being written, or 0. */
     @Override
     public long generatingMessageId() {
@@ -438,6 +448,8 @@ public final class AssistantEngine implements Conversation.Runner {
         controlExecutor.execute(() -> {
             cancelCall(g);
             finish(g, AssistantMessage.STATE_STOPPED, null);
+            AssistantTerminalTurn turn = g.terminal;
+            if (turn != null) turn.onStopped();
         });
     }
 
@@ -714,7 +726,7 @@ public final class AssistantEngine implements Conversation.Runner {
         if (calls.isEmpty()) {
             boolean lost = AssistantTerminalTurn.namesTerminalTool(refused)
                 || (AssistantHelpTurn.isLeakedCall(text) && AssistantTerminalTurn.namesTerminalTool(text));
-            if (!lost || ++g.lostCalls > 2) return null;
+            if (!lost || g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS || ++g.lostCalls > 2) return null;
             resetRound(g);
             return body;
         }
@@ -724,7 +736,8 @@ public final class AssistantEngine implements Conversation.Runner {
             ours |= AssistantTerminalTurn.isTerminalTool(name)
                 || (worked(g) && AssistantHelpTurn.isGuideTool(name));
         }
-        if (!ours) return null;
+        // Some models go on calling with no tools offered: that is the end of it.
+        if (!ours || g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS) return null;
         g.jobRounds++;
         JSONArray sent = new JSONArray();
         JSONArray results = new JSONArray();

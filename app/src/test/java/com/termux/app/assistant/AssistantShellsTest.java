@@ -1,0 +1,171 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.terminal.HostedFloatSlot;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The Assistant's shell, over a real screen and a pretend bash that sends the app's marks. */
+@RunWith(RobolectricTestRunner.class)
+public class AssistantShellsTest {
+
+    /** Reads lines as bash does: an open quote goes on at a second prompt, ctrl+c drops it. */
+    private static final class Bash extends TerminalSession {
+        final TerminalEmulator emulator = new TerminalEmulator(this, false, 60, 20, 10, 20, 2000, null);
+        final List<String> ran = new ArrayList<>();
+        private final StringBuilder line = new StringBuilder();
+        private boolean loaded, inFront;
+
+        Bash(boolean ownMarks) {
+            super("/bin/bash", "/", new String[0], new String[0], 2000, null);
+            loaded = ownMarks;
+            prompt(0);
+        }
+
+        private void print(String text) {
+            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+            emulator.append(bytes, bytes.length);
+        }
+
+        private void prompt(int exit) {
+            print((loaded ? "\033]133;D;" + exit + "\007\033]133;A\007" : "") + "~ $ ");
+        }
+
+        @Override public void write(byte[] data, int offset, int count) {
+            for (char c : new String(data, offset, count, StandardCharsets.UTF_8).toCharArray()) {
+                if (c == 3) {
+                    line.setLength(0);
+                    inFront = false;
+                    print("^C\r\n");
+                    prompt(130);
+                } else if (c != '\r') {
+                    line.append(c);
+                    print(String.valueOf(c));
+                } else if (line.chars().filter(q -> q == '\'').count() % 2 == 1) {
+                    line.append('\n');
+                    print("\r\n> ");
+                } else {
+                    run(line.toString());
+                    line.setLength(0);
+                }
+            }
+        }
+
+        private void run(String command) {
+            print("\r\n" + (loaded ? "\033]133;C\007" : ""));
+            if (command.contains("termux-launcher.bash")) {
+                loaded = true;
+                print("\033[H\033[2J\033[3J");
+            } else {
+                ran.add(command);
+                if (command.startsWith("serve")) {
+                    inFront = true;
+                    print("serving on 3000\r\n");
+                    return;
+                }
+                print("ran " + command + "\r\n");
+            }
+            prompt(0);
+        }
+
+        @Override public void onColorsChanged() { }
+
+        @Override public TerminalEmulator getEmulator() {
+            return emulator;
+        }
+
+        @Override public synchronized boolean isRunning() {
+            return true;
+        }
+    }
+
+    private Bash bash;
+    private final AssistantShells shells = new AssistantShells(new Handler(Looper.getMainLooper()));
+    private final AssistantShells.Host host = new AssistantShells.Host() {
+        @Override public boolean shellsReady() { return true; }
+
+        @Nullable @Override public TerminalSession createShell() { return bash; }
+
+        @Override public void killShell(@NonNull TerminalSession shell) { }
+
+        @Nullable @Override public Boolean isShellIdle(@NonNull TerminalSession shell) { return !((Bash) shell).inFront; }
+
+        @Override public boolean showShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { return false; }
+
+        @Override public void hideShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { }
+
+        @Override public boolean openInWorkspace(@NonNull TerminalSession shell) { return false; }
+    };
+
+    private AssistantTerminal.Result run(String command) {
+        return shells.run(1, command, 300, () -> false);
+    }
+
+    private void open(boolean ownMarks) {
+        bash = new Bash(ownMarks);
+        shells.attach(host);
+    }
+
+    @Test
+    public void aCommandLeftOpenRunsNeitherAloneNorInsideTheNext() {
+        open(false);
+        assertEquals("ran ls", run("ls").output);
+        AssistantTerminal.Result open = shells.run(1, "git commit -m 'don't'", 5_000, () -> false);
+        assertEquals(AssistantShells.UNFINISHED, open.problem);
+        AssistantTerminal.Result next = run("pwd");
+        assertEquals("ran pwd", next.output);
+        assertEquals(Integer.valueOf(0), next.exitCode);
+        assertEquals(java.util.Arrays.asList("ls", "pwd"), bash.ran);
+    }
+
+    /** The user's own rc file may load the marks: the first line's end is not the first command's. */
+    @Test
+    public void theFirstCommandIsToldFromTheShellsOwnFirstLine() {
+        open(true);
+        AssistantTerminal.Result first = run("make");
+        assertEquals("ran make", first.output);
+        assertEquals(Integer.valueOf(0), first.exitCode);
+    }
+
+    @Test
+    public void whatTheUserLeftOnTheLineIsNotRunWithTheCommand() {
+        open(false);
+        run("ls");
+        bash.write("rm -r ");
+        assertEquals("ran pwd", run("pwd").output);
+        assertEquals(java.util.Arrays.asList("ls", "pwd"), bash.ran);
+    }
+
+    @Test
+    public void stopReachesACommandLeftRunningButNothingAtThePrompt() {
+        open(false);
+        AssistantTerminal.Result serves = run("serve");
+        assertTrue(serves.running);
+        assertNull(serves.exitCode);
+        shells.interrupt(1);
+        assertFalse(bash.inFront);
+        int prompts = bash.emulator.getPromptsBegun();
+        shells.interrupt(1);
+        run("ls");
+        shells.interrupt(1);
+        assertEquals(prompts + 1, bash.emulator.getPromptsBegun());
+    }
+}

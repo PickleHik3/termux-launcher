@@ -677,8 +677,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void answerCommand(long messageId, @NonNull AssistantApprovals.Answer answer) {
-        AssistantApprovals.shared().answer(messageId, answer);
+    public void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
+        // Also from the middle of a long command: what it leads to stands at the end.
+        forceFollow |= AssistantApprovals.shared().answer(messageId, step, answer);
     }
 
     @Override

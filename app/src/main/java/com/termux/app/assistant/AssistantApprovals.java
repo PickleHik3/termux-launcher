@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,8 +23,17 @@ public final class AssistantApprovals {
     private static final AssistantApprovals SHARED = new AssistantApprovals();
 
     private final Set<Long> allowedChats = new HashSet<>();
-    /** The answers waiting for a word, by message; null until it comes. */
-    private final Map<Long, Answer> asked = new HashMap<>();
+    /** The commands waiting for a word, by message. */
+    private final Map<Long, Asked> asked = new HashMap<>();
+
+    private static final class Asked {
+        final int step;
+        @Nullable Answer answer;
+
+        Asked(int step) {
+            this.step = step;
+        }
+    }
 
     @NonNull
     public static AssistantApprovals shared() {
@@ -34,19 +44,21 @@ public final class AssistantApprovals {
         return allowedChats.contains(chatId);
     }
 
-    /** A command of message {@code messageId} is about to be asked about: its word may come from now on. */
-    synchronized void open(long messageId) {
-        asked.put(messageId, null);
+    /** Step {@code step} of message {@code messageId} is about to be asked about: its word may come from now on. */
+    synchronized void open(long messageId, int step) {
+        asked.put(messageId, new Asked(step));
     }
 
     /** Waits for the word on message {@code messageId}, opened before; false for no, or when cancelled. */
     synchronized boolean await(long chatId, long messageId, @NonNull BooleanSupplier cancelled) {
+        Asked mine = asked.get(messageId);
+        if (mine == null) return false;
         try {
-            while (asked.get(messageId) == null) {
+            while (mine.answer == null) {
                 if (cancelled.getAsBoolean()) return false;
                 wait(LOOK_MS);
             }
-            Answer answer = asked.get(messageId);
+            Answer answer = mine.answer;
             if (answer == Answer.ALLOW_CHAT) allowedChats.add(chatId);
             return answer != Answer.REFUSE;
         } catch (InterruptedException e) {
@@ -57,10 +69,14 @@ public final class AssistantApprovals {
         }
     }
 
-    /** The user's word; false when nothing waits for it (a second tap, an answer that was stopped). */
-    public synchronized boolean answer(long messageId, @NonNull Answer answer) {
-        if (!asked.containsKey(messageId) || asked.get(messageId) != null) return false;
-        asked.put(messageId, answer);
+    /**
+     * The user's word on step {@code step}, the one they read; false when that one does not wait for it
+     * (a second tap, an answer that was stopped, a command that came after it).
+     */
+    public synchronized boolean answer(long messageId, int step, @NonNull Answer answer) {
+        Asked waits = asked.get(messageId);
+        if (waits == null || waits.step != step || waits.answer != null) return false;
+        waits.answer = answer;
         notifyAll();
         return true;
     }
@@ -68,5 +84,9 @@ public final class AssistantApprovals {
     /** A deleted chat's permission goes with it. */
     synchronized void forgetChat(long chatId) {
         allowedChats.remove(chatId);
+    }
+
+    synchronized void forgetAllChats() {
+        allowedChats.clear();
     }
 }

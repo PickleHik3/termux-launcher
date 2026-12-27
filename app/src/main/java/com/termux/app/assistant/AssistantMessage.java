@@ -115,6 +115,9 @@ public final class AssistantMessage {
      * runtime sees the conversation it holds and does not prefill it all again. Null for none.
      */
     @Nullable public final String guide;
+    /** What this answer did in the Assistant's terminal, as stored JSON ({@link AssistantJob#fromJson}); null for nothing. */
+    @Nullable public final String job;
+    @Nullable private AssistantJob jobRead;
 
     public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
                             @NonNull String state, @Nullable String errorCode, long createdMs,
@@ -124,19 +127,6 @@ public final class AssistantMessage {
         this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
             thinkingMs, card, moodTag, guide, null);
     }
-
-    /** What this answer did in the Assistant's terminal, as stored JSON ({@link AssistantJob#fromJson}); null for nothing. */
-    @Nullable public final String job;
-    @Nullable private AssistantJob jobRead;
-
-    /** {@link #job}, read once. */
-    @NonNull
-    AssistantJob job() {
-        AssistantJob read = jobRead;
-        if (read == null) jobRead = read = AssistantJob.fromJson(job);
-        return read;
-    }
-
 
     public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
                             @NonNull String state, @Nullable String errorCode, long createdMs,
@@ -159,6 +149,14 @@ public final class AssistantMessage {
         this.state = state;
         this.errorCode = errorCode;
         this.createdMs = createdMs;
+    }
+
+    /** {@link #job}, read once. */
+    @NonNull
+    AssistantJob job() {
+        AssistantJob read = jobRead;
+        if (read == null) jobRead = read = AssistantJob.fromJson(job);
+        return read;
     }
 
     /** This message with {@code guide} as the sections it is sent with. */
