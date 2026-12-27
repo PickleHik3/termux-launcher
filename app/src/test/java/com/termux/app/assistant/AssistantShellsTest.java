@@ -37,6 +37,8 @@ public class AssistantShellsTest {
         private int self;
         /** Marks its prompts, and not when a command starts. */
         private boolean silentStarts;
+        /** Killed by the page. */
+        private boolean killed;
         /** Its start-up file runs until then; what is typed meanwhile is echoed and waits. */
         private long startsAt;
         private final StringBuilder waiting = new StringBuilder();
@@ -78,7 +80,7 @@ public class AssistantShellsTest {
                     inFront = false;
                     print("^C\r\n");
                     prompt(130);
-                } else if (c != '\r') {
+                } else if (c != '\r' && c != '\n') {
                     line.append(c);
                     print(String.valueOf(c));
                 } else if (line.chars().filter(q -> q == '\'').count() % 2 == 1) {
@@ -122,7 +124,7 @@ public class AssistantShellsTest {
         }
 
         @Override public synchronized boolean isRunning() {
-            return true;
+            return !killed;
         }
     }
 
@@ -133,7 +135,7 @@ public class AssistantShellsTest {
 
         @Nullable @Override public TerminalSession createShell() { return bash; }
 
-        @Override public void killShell(@NonNull TerminalSession shell) { }
+        @Override public void killShell(@NonNull TerminalSession shell) { ((Bash) shell).killed = true; }
 
         @Nullable @Override public Integer inFront(@NonNull TerminalSession shell) {
             return ((Bash) shell).inFront ? 99 : ((Bash) shell).self;
@@ -209,6 +211,33 @@ public class AssistantShellsTest {
         assertFalse(shells.run(1, "fish", 5_000, () -> false).running);
         assertEquals("ran pwd", run("pwd").output);
         assertEquals(java.util.Arrays.asList("ls", "fish", "pwd"), bash.ran);
+    }
+
+    /** The second line's program stood in front when the first one's prompt was marked, and was taken for the shell. */
+    @Test
+    public void aProgramOfALineTypedAheadIsNotTheShell() {
+        open(false);
+        run("ls");
+        assertTrue(shells.type(1, "cd site\nserve\r", () -> false).running);
+        Bash first = bash;
+        bash = new Bash(false, 0L);
+        shells.run(2, "ls", 300, () -> false);
+        assertFalse(first.killed);
+        shells.interrupt(1);
+        assertFalse(first.inFront);
+        assertEquals("ran pwd", run("pwd").output);
+        assertEquals(java.util.Arrays.asList("ls", "cd site", "serve", "pwd"), first.ran);
+    }
+
+    /** The user typed "exit" in the shell a command had opened, in the Workspace they took it to. */
+    @Test
+    public void aShellLeftByTheUserGivesTheFirstOneBack() {
+        open(false);
+        shells.run(1, "fish", 5_000, () -> false);
+        assertEquals("ran ls", run("ls").output);
+        bash.self = 0;
+        bash.write("\r");
+        assertEquals("ran pwd", run("pwd").output);
     }
 
     /** Taken for a line left open, it got ctrl+c in the middle. */
