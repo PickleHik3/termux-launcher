@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 
 /**
  * Runs Termux's own packages under this edition's application id, which is exactly as long as
@@ -45,15 +46,29 @@ final class RepathTool {
     /** Sourced by login before it starts whichever shell; the user's to edit, so written only once. */
     private static final String LOGIN_HOOK = "etc/termux-login.sh";
 
+    /**
+     * Termux's am calls itself com.termux, which Android refuses from this app: every broadcast and
+     * activity a command asks for, termux-reload-settings, termux-open and the API add-on's among them.
+     */
+    private static final String AM = "bin/am";
+    private static final String AM_ASSET = "am";
+
     /** Asset name, place in the prefix. No package owns any of these places. */
     private static final String[][] FILES = {
         {TOOL_ASSET, TOOL},
         {"libtl-as-termux.so", "lib/libtl-as-termux.so"},
         {"as-termux", "bin/as-termux"},
+        {"am.jar", "libexec/tl-repath/am.jar"},
         {"login.sh", "libexec/tl-repath/login.sh"},
         {"tl-as-termux.sh", "etc/profile.d/tl-as-termux.sh"},
         {"tl-as-termux.fish", "share/fish/vendor_conf.d/tl-as-termux.fish"},
     };
+
+    /**
+     * What the termux-api package calls the API add-on from. One installed before the tool rewrote
+     * the add-on's address is brought along by the next app update.
+     */
+    private static final String[] ADD_ON_CALLERS = {"lib/libtermux-api.so", "libexec/termux-api-broadcast"};
 
     private RepathTool() {}
 
@@ -99,8 +114,13 @@ final class RepathTool {
      */
     static void refreshAtStart(@NonNull Context context) {
         try {
-            if (refresh(TermuxConstants.TERMUX_PREFIX_DIR, stamp(context), assets(context)))
-                Logger.logInfo(LOG_TAG, "Updated tl-repath in the prefix");
+            File prefix = TermuxConstants.TERMUX_PREFIX_DIR;
+            if (!refresh(prefix, prefix.getPath(), stamp(context), assets(context))) return;
+            Logger.logInfo(LOG_TAG, "Updated tl-repath in the prefix");
+            for (String caller : ADD_ON_CALLERS) {
+                File file = new File(prefix, caller);
+                if (file.isFile()) run(new File(prefix, TOOL).getPath(), "--tree", file.getPath());
+            }
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Updating tl-repath in the prefix", e);
         }
@@ -111,18 +131,14 @@ final class RepathTool {
     }
 
     /**
-     * Stands the tool in for {@code staging}'s dpkg-deb, and has login load as-termux's hook. The
-     * diversions, on the paths the prefix will have, keep an upgrade of either package from writing
-     * its own back over them, or from asking about a config file the user never touched.
+     * Stands the tool in for {@code staging}'s dpkg-deb and this app's am for its am, and has login
+     * load as-termux's hook. The diversions, on the paths the prefix will have, keep an upgrade of
+     * their packages from writing its own back over them, or from asking about a config file the user
+     * never touched.
      */
     static void divert(@NonNull File staging, @NonNull String prefixPath, @NonNull Bundled bundled, @NonNull String stamp) throws IOException {
-        for (String path : new String[]{DPKG_DEB, LOGIN_HOOK}) {
-            Files.move(new File(staging, path).toPath(), new File(staging, path + ".distrib").toPath());
-            String diverted = prefixPath + "/" + path;
-            try (FileOutputStream out = new FileOutputStream(new File(staging, "var/lib/dpkg/diversions"), true)) {
-                out.write((diverted + "\n" + diverted + ".distrib\n:\n").getBytes(StandardCharsets.UTF_8));
-            }
-        }
+        for (String path : new String[]{DPKG_DEB, LOGIN_HOOK, AM}) moveAside(staging, prefixPath, path);
+        replace(new File(staging, AM), bundled.read(AM_ASSET));
         replace(new File(staging, DPKG_DEB), bundled.read(TOOL_ASSET));
         Files.write(new File(staging, LOGIN_HOOK).toPath(), ("##\n## This script is sourced by " + prefixPath
             + "/bin/login before executing shell.\n##\n. " + prefixPath + "/libexec/tl-repath/login.sh\n")
@@ -131,15 +147,51 @@ final class RepathTool {
     }
 
     /**
+     * Moves {@code path}'s file to its .distrib name, where dpkg keeps the package's own from then on.
+     * One the user diverted elsewhere stays. dpkg refuses every install when a file is diverted twice.
+     */
+    private static void moveAside(@NonNull File root, @NonNull String prefixPath, @NonNull String path) throws IOException {
+        String diverted = prefixPath + "/" + path;
+        String aside = diverted + ".distrib";
+        File diversions = new File(root, "var/lib/dpkg/diversions");
+        String to = null;
+        if (diversions.isFile()) {
+            // Three lines each: the file, where the package's goes, and the package that asked.
+            List<String> lines = Files.readAllLines(diversions.toPath(), StandardCharsets.UTF_8);
+            for (int i = 0; i + 2 < lines.size(); i += 3) if (lines.get(i).equals(diverted)) to = lines.get(i + 1);
+        }
+        if (to != null && !to.equals(aside)) return;
+        if (to == null) try (FileOutputStream out = new FileOutputStream(diversions, true)) {
+            out.write((diverted + "\n" + aside + "\n:\n").getBytes(StandardCharsets.UTF_8));
+        }
+        Files.move(new File(root, path).toPath(), new File(root, path + ".distrib").toPath());
+    }
+
+    /** Puts this app's am in front of the package's, also in a prefix set up before the app had one. */
+    private static void takeAmOver(@NonNull File prefix, @NonNull String prefixPath, @NonNull Bundled bundled) throws IOException {
+        File am = new File(prefix, AM);
+        File stock = new File(prefix, AM + ".distrib");
+        // Without the package's beside it, it may still be this app's: the package was removed.
+        boolean ours = stock.isFile() || am.isFile()
+            && new String(Files.readAllBytes(am.toPath()), StandardCharsets.ISO_8859_1).contains(AM + ".distrib");
+        if (!ours && am.isFile()) {
+            moveAside(prefix, prefixPath, AM);
+            ours = stock.isFile();
+        }
+        if (ours) replace(am, bundled.read(AM_ASSET));
+    }
+
+    /**
      * Brings an installed prefix's copies up to this app's, once per {@code stamp}. A prefix whose
      * dpkg-deb was never diverted is left alone: overwriting it would lose the real one.
      *
      * @return whether they were replaced
      */
-    static boolean refresh(@NonNull File prefix, @NonNull String stamp, @NonNull Bundled bundled) throws IOException {
+    static boolean refresh(@NonNull File prefix, @NonNull String prefixPath, @NonNull String stamp, @NonNull Bundled bundled) throws IOException {
         if (!new File(prefix, STOCK_DPKG_DEB).isFile() || stamp.equals(readStamp(prefix))) return false;
         place(prefix, bundled);
         replace(new File(prefix, DPKG_DEB), bundled.read(TOOL_ASSET));
+        takeAmOver(prefix, prefixPath, bundled);
         writeStamp(prefix, stamp);
         return true;
     }
@@ -172,8 +224,9 @@ final class RepathTool {
     /** Compiled files come from the ABI's folder; scripts get this edition's id. */
     private static Bundled assets(@NonNull Context context) {
         return name -> {
-            boolean script = name.startsWith("as-termux") || name.endsWith(".sh") || name.endsWith(".fish");
-            byte[] content = read(context, "repath/" + (script ? "" : Build.SUPPORTED_ABIS[0] + "/") + name);
+            boolean script = name.equals(AM_ASSET) || name.startsWith("as-termux") || name.endsWith(".sh") || name.endsWith(".fish");
+            boolean anyAbi = script || name.endsWith(".jar");
+            byte[] content = read(context, "repath/" + (anyAbi ? "" : Build.SUPPORTED_ABIS[0] + "/") + name);
             return script ? new String(content, StandardCharsets.UTF_8).replace(ID_MARK, context.getPackageName())
                 .getBytes(StandardCharsets.UTF_8) : content;
         };

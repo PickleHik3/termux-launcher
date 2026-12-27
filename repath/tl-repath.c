@@ -53,6 +53,12 @@ static int starts(const unsigned char *p, size_t left, const char *s) {
     return left >= n && !memcmp(p, s, n);
 }
 
+// The API add-on's receiver and socket as the termux-api command has them compiled in. A class name
+// goes on with a dot, or has slashes for dots, so neither can be one.
+static int calls_add_on(const unsigned char *p, size_t left) {
+    return starts(p, left, ".api/.") || starts(p, left, ".api://");
+}
+
 static int rewrite(unsigned char *b, size_t n, int text) {
     static const char dir[] = "data/data/", user[] = "data/user/0/", apps[] = "/files/apps/";
     int hits = 0;
@@ -65,6 +71,7 @@ static int rewrite(unsigned char *b, size_t n, int text) {
         if (i >= sizeof(dir) - 1 && !memcmp(p - (sizeof(dir) - 1), dir, sizeof(dir) - 1)) hit = !word(next);
         else if (i >= sizeof(user) - 1 && !memcmp(p - (sizeof(user) - 1), user, sizeof(user) - 1)) hit = !word(next);
         else if (i >= sizeof(apps) - 1 && !memcmp(p - (sizeof(apps) - 1), apps, sizeof(apps) - 1)) hit = 1;
+        else if (!word(prev) && prev != '.' && prev != '/' && calls_add_on(p + N, after)) hit = 1;
         else if (text && !word(prev) && prev != '.' && prev != '/') {
             if (next == '/') hit = 1;
             else if (next != '.') hit = !word(next) && next != '-';
