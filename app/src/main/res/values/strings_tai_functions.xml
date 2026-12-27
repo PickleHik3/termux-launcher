@@ -46,7 +46,6 @@
     <string name="tai_fn_level_light">Light</string>
     <string name="tai_fn_level_polished">Polished</string>
     <string name="tai_fn_background_warning">May close apps running in the background</string>
-    <string name="tai_fn_row_desc">%1$s, %2$s</string>
 
     <!-- Fit lines, used by the picker, Get models and Installed. -->
     <string name="tai_fn_fit_fits">Fits this phone</string>

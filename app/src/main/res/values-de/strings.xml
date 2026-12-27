@@ -1375,7 +1375,6 @@
     <string name="termux_ai_huggingface_token_gated_hint">Zugangsbeschränktes Modell? Ein Token allein reicht nicht: Öffne die Seite des Modells auf huggingface.co und akzeptiere die Bedingungen (tippe auf „Acknowledge access“), bevor du den Download erneut versuchst.</string>
     <string name="termux_ai_huggingface_token_permissions_hint">Mindestumfang des Tokens: Ein klassischer „Read“-Token oder ein feingranularer mit „Contents: Read“ für das Repo genügt.</string>
     <string name="termux_ai_huggingface_token_get_action">Token holen</string>
-    <string name="termux_ai_huggingface_token_saved">Hugging-Face-Token gespeichert</string>
     <string name="termux_ai_import_link_next">Weiter</string>
     <string name="termux_ai_import_link_invalid">Füge einen Link zu einer Modellseite ein, etwa huggingface.co/google/gemma-3-1b-it.</string>
     <string name="termux_ai_import_checking_link">Link wird geprüft…</string>
@@ -2444,7 +2443,6 @@
     <string name="speech_model_accelerator_hint_gpu_model">Für die GPU gebaut: braucht weniger Akku und CPU</string>
     <string name="speech_model_get_more_models">Mehr Modelle holen</string>
     <string name="read_aloud_title">Vorlesen</string>
-    <string name="read_aloud_summary">Stimme und Tempo für gesprochene Antworten</string>
     <string name="speech_model_accelerator_auto">Auto</string>
     <string name="speech_model_accelerator_cpu">CPU</string>
     <string name="speech_model_accelerator_gpu">GPU</string>

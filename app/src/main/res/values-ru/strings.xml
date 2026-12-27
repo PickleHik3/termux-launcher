@@ -1415,7 +1415,6 @@
     <string name="termux_ai_huggingface_token_gated_hint">Модель с ограниченным доступом? Одного токена мало — откройте страницу модели на huggingface.co и примите условия (кнопка «Acknowledge access»), затем повторите скачивание.</string>
     <string name="termux_ai_huggingface_token_permissions_hint">Достаточно классического токена «Read» или детального токена с правом «Contents: Read» на репозиторий.</string>
     <string name="termux_ai_huggingface_token_get_action">Получить токен</string>
-    <string name="termux_ai_huggingface_token_saved">Токен Hugging Face сохранён</string>
     <string name="termux_ai_import_link_next">Далее</string>
     <string name="termux_ai_import_link_invalid">Вставьте ссылку на страницу модели, например huggingface.co/google/gemma-3-1b-it.</string>
     <string name="termux_ai_import_checking_link">Проверка ссылки…</string>
@@ -2514,7 +2513,6 @@
     <string name="speech_model_accelerator_hint_gpu_model">Сделано для GPU: меньше тратит заряд и CPU</string>
     <string name="speech_model_get_more_models">Скачать другие модели</string>
     <string name="read_aloud_title">Чтение вслух</string>
-    <string name="read_aloud_summary">Голос и скорость озвученных ответов</string>
     <string name="speech_model_accelerator_auto">Авто</string>
     <string name="speech_model_accelerator_cpu">CPU</string>
     <string name="speech_model_accelerator_gpu">GPU</string>

@@ -1395,7 +1395,6 @@
     <string name="termux_ai_huggingface_token_gated_hint">Modèle à accès restreint ? Le jeton seul ne suffit pas — ouvrez la page du modèle sur huggingface.co et acceptez ses conditions (« Acknowledge access ») avant de relancer le téléchargement.</string>
     <string name="termux_ai_huggingface_token_permissions_hint">Portée minimale : un jeton classique « Read » ou un jeton précis avec « Contents: Read » sur le dépôt suffit.</string>
     <string name="termux_ai_huggingface_token_get_action">Obtenir un jeton</string>
-    <string name="termux_ai_huggingface_token_saved">Jeton Hugging Face enregistré</string>
     <string name="termux_ai_import_link_next">Suivant</string>
     <string name="termux_ai_import_link_invalid">Collez le lien d’une page de modèle, comme huggingface.co/google/gemma-3-1b-it.</string>
     <string name="termux_ai_import_checking_link">Vérification du lien…</string>
@@ -2479,7 +2478,6 @@
     <string name="speech_model_accelerator_hint_gpu_model">Conçu pour le GPU : consomme moins de batterie et de CPU</string>
     <string name="speech_model_get_more_models">Obtenir d’autres modèles</string>
     <string name="read_aloud_title">Lire à voix haute</string>
-    <string name="read_aloud_summary">La voix et la vitesse des réponses parlées</string>
     <string name="speech_model_accelerator_auto">Auto</string>
     <string name="speech_model_accelerator_cpu">CPU</string>
     <string name="speech_model_accelerator_gpu">GPU</string>
