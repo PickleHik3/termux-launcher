@@ -895,23 +895,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     @Override
-    public void onTerminalCursorStateChange(boolean enabled) {
-        // A program running in a hidden pane (a TUI spinner, an agent) can toggle the cursor twice a
-        // second, and each toggle used to log and stop/restart the blinker. While the activity is not
-        // visible there is nothing to blink and the blinker is already stopped (TermuxTerminalViewClient
-        // .onStop), and onStart starts it again from the emulator's current cursor state.
-        if (!shouldApplyCursorStateChange(mHost.isVisible())) return;
-        // If cursor is to enabled now, then start cursor blinking if blinking is enabled
-        // otherwise stop cursor blinking
-        mHost.focusedView().setTerminalCursorBlinkerState(enabled, false);
-    }
-
-    /** Whether a cursor show/hide from the emulator should touch the blinker: only while the activity is visible. */
-    static boolean shouldApplyCursorStateChange(boolean activityVisible) {
-        return activityVisible;
-    }
-
-    @Override
     public void setTerminalShellPid(@NonNull TerminalSession terminalSession, int pid) {
         TermuxService service = mHost.service();
         if (service == null)
@@ -919,15 +902,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TermuxSession termuxSession = service.getTermuxSessionForTerminalSession(terminalSession);
         if (termuxSession != null)
             termuxSession.getExecutionCommand().mPid = pid;
-    }
-
-    /**
-     * Should be called when onResetTerminalSession() is called
-     */
-    public void onResetTerminalSession() {
-        // Ensure blinker starts again after reset if cursor blinking was disabled before reset like
-        // with "tput civis" which would have called onTerminalCursorStateChange()
-        mHost.focusedView().setTerminalCursorBlinkerState(true, true);
     }
 
     @Override

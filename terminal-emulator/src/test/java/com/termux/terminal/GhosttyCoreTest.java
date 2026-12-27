@@ -300,6 +300,49 @@ public class GhosttyCoreTest extends TerminalTestCase {
         }
     }
 
+    /** A program that leaves with CSI 0 q gives back the shape the user chose, also one chosen since. */
+    public void testTheDefaultCursorStyleIsTheUsers() {
+        if (System.getProperty(GhosttyNative.TEST_LIBRARY_DIR_PROPERTY) == null) return;
+        withTerminalSized(5, 3);
+        userPicksCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR);
+        assertTrue(mTerminal.useGhosttyCore());
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
+        enterString("\033[2 q");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK, mTerminal.getCursorStyle());
+        enterString("\033[0 q");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
+        assertFalse(mTerminal.isCursorStyleFromProgram());
+
+        userPicksCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE);
+        enterString("\033[2 q");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK, mTerminal.getCursorStyle());
+        enterString("\033[0 q");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE, mTerminal.getCursorStyle());
+    }
+
+    /** The library gives a new default only to the screen it shows, and vim's is not the shell's. */
+    public void testACursorStyleChosenOverAFullScreenProgramStaysAfterIt() {
+        if (System.getProperty(GhosttyNative.TEST_LIBRARY_DIR_PROPERTY) == null) return;
+        withTerminalSized(5, 3);
+        assertTrue(mTerminal.useGhosttyCore());
+        enterString("\033[?1049h");
+        userPicksCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR);
+        enterString("vim");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
+        enterString("\033[?1049l");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
+        enterString("$ ");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
+        assertFalse(mTerminal.isCursorStyleFromProgram());
+
+        // vim set to leave with a steady block, as many .vimrc do.
+        enterString("\033[?1049h\033[6 q");
+        userPicksCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE);
+        enterString("\033[2 q\033[?1049l");
+        enterString("$ ");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE, mTerminal.getCursorStyle());
+    }
+
     public void testColorSchemeFlipReportsOnceUnderMode2031() {
         try {
             if (!ghostty(5, 3)) return;

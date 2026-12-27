@@ -357,6 +357,22 @@
         <item>exact</item>
         <item>custom</item>
     </string-array>
+    <string-array name="appearance_editor_cursor_animation_entries">
+        <item>Off</item>
+        <item>Blink</item>
+        <item>Breathe</item>
+        <item>Comet</item>
+        <item>Pixel stack</item>
+        <item>Echo</item>
+    </string-array>
+    <string-array name="appearance_editor_cursor_animation_values">
+        <item>off</item>
+        <item>blink</item>
+        <item>breathe</item>
+        <item>comet</item>
+        <item>pixel_stack</item>
+        <item>echo</item>
+    </string-array>
     <string-array name="appearance_editor_cursor_trail_entries">
         <item>Off</item>
         <item>Default</item>

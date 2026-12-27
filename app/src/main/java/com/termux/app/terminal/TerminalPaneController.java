@@ -300,6 +300,10 @@ public class TerminalPaneController {
             @Override public void onCursorTrailEnabledChanged(@NonNull TerminalView view, boolean enabled) {
                 mMotionOverlay.setCursorTrailEnabled(enabled && arePaneAnimationsEnabled());
             }
+
+            @Override public boolean isCursorTrailFlying(@NonNull TerminalView view) {
+                return view == getActivePaneView() && mMotionOverlay.isCursorTrailFlying();
+            }
         };
 
     /** Reused by {@link #provideCursorTarget}, so the animated pull runs no arrays of its own. */
@@ -345,6 +349,7 @@ public class TerminalPaneController {
         out[1] = y == 0f ? 1f : y;
     }
     private final float[] mCursorOverlayScaleScratch = new float[2];
+    private final RectF mCursorRectScratch = new RectF();
 
     /**
      * {@link PaneMotionOverlayView.CursorTargetProvider}: the focused pane's cursor shape rect, in
@@ -396,8 +401,17 @@ public class TerminalPaneController {
         // bottom, travelling, smooth-scrolled) and starts its rows an ascent's slack down.
         float cellTop = (mCursorViewLocationScratch[1] - mCursorOverlayLocationScratch[1]) * unscaleY
             + view.getRowTopPixels(row);
-        cursorShapeRect(emulator.getCursorStyle(), cellLeft, cellTop, cellWidth * columns,
-            cellHeight * rows, cellWidth, cellHeight, out);
+        RectF cursor = mCursorRectScratch;
+        cursor.set(cellLeft, cellTop, cellLeft + cellWidth, cellTop + cellHeight);
+        if (view.narrowToAnimatedCursor(cursor)) {
+            out.left = cursor.left;
+            out.top = cursor.top;
+            out.right = cursor.right;
+            out.bottom = cursor.bottom;
+        } else {
+            cursorShapeRect(emulator.getCursorStyle(), cellLeft, cellTop, cellWidth * columns,
+                cellHeight * rows, cellWidth, cellHeight, out);
+        }
         out.hasClip = false;
         if (view.getParent() instanceof PaneContentFrame) {
             PaneContentFrame frame = (PaneContentFrame) view.getParent();

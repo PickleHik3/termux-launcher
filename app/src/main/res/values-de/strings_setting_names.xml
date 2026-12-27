@@ -23,6 +23,8 @@
     <string name="setting_scrollback_name">Verlaufslänge</string>
     <string name="setting_scrollback_line">Wie viele Zeilen ein Terminal zum Zurückscrollen behält.</string>
     <string name="setting_bell_line">Was ein Terminal tut, wenn ein Programm seinen Signalton auslöst.</string>
+    <string name="setting_cursor_commands_name">Befehlsstatus am Cursor</string>
+    <string name="setting_cursor_commands_line">Zeigt, wann ein Befehl läuft, fertig ist oder fehlschlägt. Bash und zsh brauchen dafür zuerst eine Zeile aus der Anleitung.</string>
     <string name="setting_terminal_core_name">Terminal-Kern</string>
     <string name="setting_terminal_core_line">Womit neue Terminals laufen.</string>
     <string name="setting_display_server_line">Ob Linux-Apps unter X11 oder Wayland öffnen, jede App in ihrem eigenen Fenster.</string>
