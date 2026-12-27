@@ -7,6 +7,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.Window;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -15,6 +16,9 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.termux.R;
 import com.termux.app.page.PageKind;
@@ -100,6 +104,7 @@ public final class HelpActivity extends AppCompatActivity {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
+        applySystemBars(style);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         tintNavigationIcon(style);
@@ -140,7 +145,7 @@ public final class HelpActivity extends AppCompatActivity {
     @Override public boolean onCreateOptionsMenu(Menu menu) {
         MenuItem search = menu.add(Menu.NONE, MENU_SEARCH, Menu.NONE,
             R.string.help_search_field_hint);
-        search.setIcon(android.R.drawable.ic_menu_search);
+        search.setIcon(R.drawable.ic_symbol_search);
         search.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         tintMenuIcon(search);
         return true;
@@ -277,6 +282,22 @@ public final class HelpActivity extends AppCompatActivity {
         if ("WIDGETS".equals(name)) return PageKind.HOME;
         for (PageKind page : PageKind.values()) if (page.name().equals(name)) return page;
         return PageKind.TERMINAL;
+    }
+
+    /**
+     * The system bars take the page's colour and icons that read on it: the page is dressed from
+     * the launcher's own colours, which the theme's bars know nothing of.
+     */
+    private void applySystemBars(HelpStyle style) {
+        Window window = getWindow();
+        int page = style.pageColor();
+        window.setStatusBarColor(page);
+        window.setNavigationBarColor(page);
+        boolean light = ColorUtils.calculateLuminance(page) > 0.5;
+        WindowInsetsControllerCompat bars =
+            WindowCompat.getInsetsController(window, toolbar);
+        bars.setAppearanceLightStatusBars(light);
+        bars.setAppearanceLightNavigationBars(light);
     }
 
     /** The toolbar is dressed from the launcher's own colours, so its glyphs are dressed too. */
