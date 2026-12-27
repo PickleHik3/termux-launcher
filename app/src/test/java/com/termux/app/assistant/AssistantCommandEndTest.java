@@ -35,7 +35,12 @@ public class AssistantCommandEndTest {
     @Test
     public void theNextPromptEndsACommandHoweverShortItWas() {
         AssistantCommandEnd end = new AssistantCommandEnd(prompt(true, 1), 0);
-        assertEquals(ENDED, end.at(prompt(true, 2), 100));
+        assertEquals(GOING, end.at(prompt(true, 2), 100));
+        assertEquals(ENDED, end.at(prompt(true, 2), 200));
+        // A line typed ahead starts at that prompt.
+        end = new AssistantCommandEnd(prompt(true, 1), 0);
+        end.at(prompt(true, 2), 100);
+        assertEquals(GOING, end.at(program(true, 2, ""), 200));
         AssistantCommandEnd.Look half = prompt(true, 1);
         half.ended = 2;
         assertEquals("The command's end comes before the prompt it is read up to", GOING,
@@ -65,6 +70,14 @@ public class AssistantCommandEndTest {
         open.place = "2 2 >";
         assertEquals(GOING, end.at(open, 100));
         assertEquals(UNFINISHED, end.at(open, 2_700));
+        // Over ssh the program is not seen, and a shell may mark its prompts alone.
+        end = new AssistantCommandEnd(prompt(true, 1), 0);
+        for (int at = 100; at < 8_000; at += 100) {
+            AssistantCommandEnd.Look prints = prompt(true, 1);
+            prints.line = "9 compiling";
+            prints.place = at / 1_000 + " " + prints.line;
+            assertEquals(GOING, end.at(prints, at));
+        }
         AssistantCommandEnd.Look bare = prompt(false, 0);
         bare.line = "2 >";
         end = new AssistantCommandEnd(prompt(false, 0), 0);

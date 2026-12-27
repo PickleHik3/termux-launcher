@@ -28,13 +28,14 @@ public final class ShellForeground {
     }
 
     /**
-     * Whether anything the shell started is still there, in front or behind it. Reads every process
+     * Whether anything the shell started is still there but for {@code besides}, in front or behind it. Reads every process
      * of this app that {@code /proc} shows: not for the main thread.
      */
-    public static boolean hasChildren(int shellPid) {
+    public static boolean hasChildren(int shellPid, int besides) {
         String[] names = new File("/proc").list((dir, name) -> !name.isEmpty() && Character.isDigit(name.charAt(0)));
         if (names == null) return false;
         for (String name : names) {
+            if (name.equals(String.valueOf(besides))) continue;
             try (BufferedReader reader = new BufferedReader(new FileReader("/proc/" + name + "/stat"))) {
                 String line = reader.readLine();
                 int close = line == null ? -1 : line.lastIndexOf(')');

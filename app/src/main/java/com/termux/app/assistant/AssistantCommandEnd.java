@@ -50,6 +50,8 @@ final class AssistantCommandEnd {
         }
     }
 
+    /** A prompt just drawn that stands this long is not followed at once by a line typed ahead. */
+    static final long STILL_MS = 80L;
     /** How long a shell without marks sits at its prompt before the command counts as ended. */
     static final long QUIET_MS = 600L;
     /** How long one with marks sits there, saying nothing, before the line counts as unfinished. */
@@ -73,21 +75,28 @@ final class AssistantCommandEnd {
 
     @NonNull
     Verdict at(@NonNull Look is, long now) {
-        if (is.endedSince(before)) return Verdict.ENDED;
         if (!is.place.equals(place)) {
             place = is.place;
             placeSince = now;
         }
+        // A new prompt, also the first of another shell the command opened. The next line typed ahead may start at it.
+        boolean next = is.marks && is.prompts > before.prompts;
+        if (next) return !is.busy() && now - placeSince >= STILL_MS ? Verdict.ENDED : runs(is, now);
         // At the very prompt it was typed at, with no mark to say so: another shell took this one's place.
         boolean back = Boolean.TRUE.equals(is.idle) && is.line.equals(before.line) && !is.place.equals(before.place);
-        // The command was another shell: its first prompt has no ended command before it.
-        boolean other = is.marks && !is.running && is.prompts > before.prompts;
-        boolean quiet = back || other || Boolean.TRUE.equals(is.idle) && !is.running;
+        boolean quiet = back || Boolean.TRUE.equals(is.idle) && !is.running;
         if (!quiet) quietSince = -1L;
         else if (quietSince < 0L) quietSince = now;
         else if (now - quietSince >= (is.marks ? UNSAID_MS : QUIET_MS)) {
-            return !back && !other && (is.marks || asksForMore(is)) ? Verdict.UNFINISHED : Verdict.ENDED;
+            if (back || !is.marks && !asksForMore(is)) return Verdict.ENDED;
+            // A shell far away (ssh) may mark its prompts alone: what still prints there is no open line.
+            if (!is.marks || is.midLine && now - placeSince >= UNSAID_MS) return Verdict.UNFINISHED;
         }
+        return runs(is, now);
+    }
+
+    @NonNull
+    private Verdict runs(@NonNull Look is, long now) {
         return now - placeSince >= (is.midLine ? ASKS_MS : SILENT_MS) ? Verdict.RUNNING : Verdict.GOING;
     }
 
