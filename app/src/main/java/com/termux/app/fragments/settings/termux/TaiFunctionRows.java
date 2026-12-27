@@ -164,10 +164,12 @@ final class TaiFunctionRows {
 
     /**
      * Why the plan is what it is (decision 10): the user's pick ("Your choice"), a measurement on this
-     * phone, the phone's default ("Suggested for this phone"), or the remote routing.
+     * phone, the phone's default ("Suggested for this phone"), or the remote routing. Empty while
+     * nothing serves the feature: there is no choice to explain.
      */
     @NonNull
     static String reason(@NonNull TaiFeaturePlan plan, @NonNull Labels labels) {
+        if (runsOn(plan) == RunsOn.NOT_SET) return "";
         Msg reason;
         if (plan.isRemote()) {
             reason = plan.whereReason == TaiFeaturePlan.Reason.PICK ? Msg.PLAN_REASON_PICK : Msg.PLAN_REASON_REMOTE;

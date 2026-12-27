@@ -109,12 +109,15 @@ public final class TaiRemoteClient {
         @NonNull public final List<String> ids;
         /** The server has no usable model list; the settings show a free-text model field. */
         public final boolean freeText;
+        /** The server refused the key, or asks for one (401, 403). */
+        public final boolean keyRefused;
         /** Why the list is empty, for the settings row; {@code null} when it is not. */
         @Nullable public final String error;
 
-        ModelList(@NonNull List<String> ids, boolean freeText, @Nullable String error) {
+        ModelList(@NonNull List<String> ids, boolean freeText, boolean keyRefused, @Nullable String error) {
             this.ids = ids;
             this.freeText = freeText;
+            this.keyRefused = keyRefused;
             this.error = error;
         }
     }
@@ -173,7 +176,7 @@ public final class TaiRemoteClient {
         /** Why it failed, in the words the page uses. */
         @NonNull
         public Failure failure() {
-            if (status == 401 || status == 403) return Failure.BAD_KEY;
+            if (refusesKey(status)) return Failure.BAD_KEY;
             if (status == 429) return Failure.LIMIT;
             if ("remote_unreachable".equals(code) || "remote_timeout".equals(code)) return Failure.OFFLINE;
             return Failure.OTHER;
@@ -209,19 +212,19 @@ public final class TaiRemoteClient {
     @NonNull
     public ModelList listModels() {
         UrlVerdict verdict = checkUrl(baseUrl);
-        if (!verdict.allowed()) return new ModelList(Collections.emptyList(), false, urlRefusal(baseUrl, verdict));
+        if (!verdict.allowed()) return new ModelList(Collections.emptyList(), false, false, urlRefusal(baseUrl, verdict));
         long started = System.currentTimeMillis();
         try {
             Reply reply = send("GET", endpoint(baseUrl, "models"), null, 20_000L);
             logExchange("GET", "models", reply.status, System.currentTimeMillis() - started);
             if (reply.status < 200 || reply.status >= 300) {
-                return new ModelList(Collections.emptyList(), modelListMissing(reply.status),
+                return new ModelList(Collections.emptyList(), modelListMissing(reply.status), refusesKey(reply.status),
                     errorMessage(reply.status, reply.body));
             }
             List<String> ids = parseModelIds(reply.body);
-            return new ModelList(ids, ids.isEmpty(), null);
+            return new ModelList(ids, ids.isEmpty(), false, null);
         } catch (IOException e) {
-            return new ModelList(Collections.emptyList(), false, transportMessage(e));
+            return new ModelList(Collections.emptyList(), false, false, transportMessage(e));
         }
     }
 
@@ -636,9 +639,13 @@ public final class TaiRemoteClient {
         return new ArrayList<>(ids);
     }
 
+    static boolean refusesKey(int status) {
+        return status == 401 || status == 403;
+    }
+
     /** A missing or locked model list means "type the model id" rather than "broken". */
     static boolean modelListMissing(int status) {
-        return status == 401 || status == 403 || status == 404 || status == 405 || status == 501;
+        return refusesKey(status) || status == 404 || status == 405 || status == 501;
     }
 
     /** Judges the image probe's reply; see {@link #probeImages}. */

@@ -196,6 +196,7 @@ public class TaiFunctionRowsTest {
     public void aRowSaysWhereItsFunctionRuns() {
         TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
         assertEquals(TaiFunctionRows.RunsOn.NOT_SET, TaiFunctionRows.runsOn(plan(models, TaiFunction.ASSISTANT)));
+        assertEquals("nothing to explain", "", TaiFunctionRows.reason(plan(models, TaiFunction.ASSISTANT), LABELS));
         assertEquals(TaiFunctionRows.RunsOn.OFF, TaiFunctionRows.runsOn(plan(models, TaiFunction.APP_CATEGORIES)));
         installGemma();
         assertEquals(TaiFunctionRows.RunsOn.LOCAL, TaiFunctionRows.runsOn(plan(models, TaiFunction.ASSISTANT)));

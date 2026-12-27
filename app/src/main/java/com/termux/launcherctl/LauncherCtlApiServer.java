@@ -2556,7 +2556,7 @@ public class LauncherCtlApiServer {
             "Parakeet detects the language itself).\n" +
             "tai speak reads text aloud on the phone with the voice model (Local model > Get models >\n" +
             "Read aloud): the text from the command line or stdin, the voice and speed from the options or\n" +
-            "On-device AI settings. Speech starts after the first sentence; Ctrl-C or tai speak --stop stops it.\n" +
+            "Settings > AI features. Speech starts after the first sentence; Ctrl-C or tai speak --stop stops it.\n" +
             "--out file.wav saves the audio instead of playing it.\n" +
             "agent | tai speak speaks piped text sentence by sentence as the lines arrive (colour codes and\n" +
             "markdown marks are dropped); --whole collects everything first, --stream forces streaming.\n" +

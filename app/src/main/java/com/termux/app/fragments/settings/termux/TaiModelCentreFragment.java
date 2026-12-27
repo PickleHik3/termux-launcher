@@ -169,7 +169,8 @@ public class TaiModelCentreFragment extends Fragment
     /** The row ringed right now, until {@link #HIGHLIGHT_MS} passes. */
     @Nullable private String highlightKey;
     @Nullable private RecyclerView listView;
-    @Nullable private String defaultId;
+    /** The model the Assistant answers with now; an online one matches no model here. */
+    @Nullable private String assistantId;
     @Nullable private String voiceId;
     @Nullable private String loadedId;
     private final TaiLoadedModel loadedModel = new TaiLoadedModel(this::isAdded, this::rebuild);
@@ -388,7 +389,7 @@ public class TaiModelCentreFragment extends Fragment
         // Read aloud is offered only with a voice installed; an install or delete here changes that.
         TaiReadAloud.invalidateAvailability();
         TaiSettings settings = new TaiSettings(context);
-        defaultId = settings.getDefaultAssistantModel();
+        assistantId = TaiFunctionModels.forContext(context).resolve(TaiFunction.ASSISTANT).modelId;
         TaiModelSpec active = TaiSpeechModels.chooseActive(settings.getSttModelId(), installedSpeech);
         voiceId = active == null ? null : active.id;
         parallel = settings.getDownloadParallel();
@@ -805,7 +806,7 @@ public class TaiModelCentreFragment extends Fragment
             String action;
             if (speech) action = modelId.equals(voiceId) ? "" : getString(R.string.tai_centre_use_voice);
             else if (spec != null && isEmbedder(spec)) action = ""; // served on demand, never a chat default
-            else action = modelId.equals(defaultId) ? "" : getString(R.string.tai_centre_use_default);
+            else action = modelId.equals(assistantId) ? "" : getString(R.string.tai_centre_use_default);
             String text = getString(R.string.tai_centre_installed_banner, name);
             items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_BANNER, modelId, text + '|' + action,
                 new TaiModelCentreAdapter.Banner(modelId, speech, text, action), true));
@@ -814,21 +815,20 @@ public class TaiModelCentreFragment extends Fragment
 
     private void addInstalled(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items) {
         List<TaiModelSpec> chat = new ArrayList<>(installedChat);
-        // The default first, then by name: the model a person uses most sits on top.
+        // The Assistant's first, then by name: the model a person uses most sits on top.
         Collections.sort(chat, (a, b) -> {
-            boolean ad = a.id.equals(defaultId);
-            boolean bd = b.id.equals(defaultId);
-            if (ad != bd) return ad ? -1 : 1;
+            boolean aa = a.id.equals(assistantId);
+            boolean ba = b.id.equals(assistantId);
+            if (aa != ba) return aa ? -1 : 1;
             return a.displayName.compareToIgnoreCase(b.displayName);
         });
         for (TaiModelSpec spec : chat) {
             TaiModelCentreAdapter.ModelRow row = new TaiModelCentreAdapter.ModelRow(spec.id, false, spec, TaiModelCatalog.get(spec.id));
-            row.title = spec.displayName;
+            row.title = readableName(spec.id, spec.displayName);
             boolean embedder = isEmbedder(spec);
             row.subtitle = embedder ? embeddingKindLine(context, spec.sizeBytes)
                 : kindLine(context, false, spec.sizeBytes, !TaiModelCatalog.entries().containsKey(spec.id));
             row.pillPrimary = embedder ? "" : spec.id.equals(loadedId) ? getString(R.string.tai_centre_pill_in_use) : "";
-            row.pillSecondary = !embedder && spec.id.equals(defaultId) ? getString(R.string.tai_centre_pill_default) : "";
             row.pillBackend = backendPill(spec.backend);
             Double speed = benchmarkSpeeds.get(spec.id);
             row.pillSpeed = speed == null ? "" : getString(R.string.tai_bench_tps, TaiBenchLeaderboard.formatTpsValue(speed));
@@ -1492,7 +1492,7 @@ public class TaiModelCentreFragment extends Fragment
     }
 
     /**
-     * Makes {@code modelId} the default assistant and says so, unless it is an MNN model this phone
+     * Makes the Assistant answer with {@code modelId} and says so, unless it is an MNN model this phone
      * cannot run, which it says instead. Shared with the other screens that host the import flow.
      */
     static boolean saveDefaultAssistant(@NonNull Context context, @NonNull String modelId) {

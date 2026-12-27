@@ -1615,7 +1615,7 @@ public final class TaiManager {
         if (!explicit && !settings.isOpenAiAutoLoadEnabled()) {
             if (resident) return residentAnswer(explicit, spec);
             JSONObject data = error(409, "model_not_loaded",
-                "Model is not loaded. Load it explicitly with tai load or from On-device AI settings.");
+                "Model is not loaded. Load it explicitly with tai load or from Settings > AI features > Local model.");
             data.put("autoLoadEnabled", false);
             return data;
         }

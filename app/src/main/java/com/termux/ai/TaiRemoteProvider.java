@@ -95,6 +95,6 @@ public final class TaiRemoteProvider {
 
     @NonNull
     private static JSONObject notConfigured() throws JSONException {
-        return TaiRemoteClient.source(503, "remote_not_configured", "No remote model is set up.");
+        return TaiRemoteClient.source(503, "remote_not_configured", "No online model is set up.");
     }
 }

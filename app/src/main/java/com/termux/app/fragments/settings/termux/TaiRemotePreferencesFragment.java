@@ -23,6 +23,7 @@ import android.widget.TextView;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
@@ -74,6 +75,12 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     private boolean probing;
     private boolean fetchingModels;
     @Nullable private String testSummary;
+
+    /** One service's own rows: nothing to jump between. */
+    @Override
+    protected boolean wantsSectionChips() {
+        return false;
+    }
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -287,7 +294,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         input.setSingleLine(true);
         input.setHint(R.string.tai_remote_base_url_hint);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setText(inUse != null && inUse.isCustom() ? settings.baseUrl() : "");
+        fill(input, inUse != null && inUse.isCustom() ? settings.baseUrl() : "");
         layout.addView(input);
 
         TextView note = hint(context, null);
@@ -298,8 +305,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         Chip local = new Chip(context);
         local.setText(R.string.tai_remote_preset_local);
         local.setOnClickListener(v -> {
-            input.setText(PRESET_LOCAL);
-            input.setSelection(input.getText().length());
+            fill(input, PRESET_LOCAL);
         });
         shortcuts.addView(local);
         layout.addView(shortcuts);
@@ -335,6 +341,13 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             });
         }));
         dialog.show();
+    }
+
+    /** The field's text with the cursor after it, where the next letter goes. */
+    private static void fill(@NonNull EditText input, @NonNull String text) {
+        input.setText(text);
+        input.setSelection(input.getText().length());
+        input.requestFocus();
     }
 
     /** The line under the address: the unencrypted note, or why the address is refused. */
@@ -381,6 +394,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         String current = inUse ? settings.apiKey() : null;
         input.setText(current == null ? "" : current);
         input.setSelectAllOnFocus(true);
+        input.requestFocus();
         layout.addView(input);
         layout.addView(hint(context, getString(R.string.tai_remote_api_key_dialog_message)));
 
@@ -434,7 +448,9 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
 
     private void offerModels(@NonNull Context context, @NonNull TaiRemoteClient.ModelList list) {
         if (!list.ids.isEmpty()) showModelPicker(context, list.ids);
-        else if (list.freeText) showModelNameDialog(context);
+        else if (list.freeText) showModelNameDialog(context, !list.keyRefused ? R.string.tai_remote_model_free_text_message
+            : new TaiRemoteSettings(context).apiKey() == null ? R.string.tai_remote_model_key_needed
+            : R.string.tai_remote_model_key_refused);
         else AppNotice.show(context, getString(R.string.tai_remote_model_list_failed,
             list.error == null ? "" : list.error), true);
     }
@@ -501,7 +517,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.tai_remote_model_title)
             .setView(layout)
-            .setNeutralButton(R.string.tai_remote_model_type_instead, (d, w) -> showModelNameDialog(context))
+            .setNeutralButton(R.string.tai_remote_model_type_instead, (d, w) -> showModelNameDialog(context, 0))
             .setNegativeButton(android.R.string.cancel, null)
             .create();
         list.setOnItemClickListener((parent, view, position, id) -> {
@@ -512,17 +528,19 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         dialog.show();
     }
 
-    /** The fallback when the server lists no models: type the id it expects. */
-    private void showModelNameDialog(@NonNull Context context) {
+    /** Types the id the server expects. {@code why} says why there is no list to pick from, or is 0. */
+    private void showModelNameDialog(@NonNull Context context, @StringRes int why) {
         LinearLayout layout = dialogLayout(context);
-        TextView message = new TextView(context);
-        message.setText(R.string.tai_remote_model_free_text_message);
-        layout.addView(message);
+        if (why != 0) {
+            TextView message = new TextView(context);
+            message.setText(why);
+            layout.addView(message);
+        }
         EditText input = new EditText(context);
         input.setSingleLine(true);
         input.setHint(R.string.tai_remote_model_free_text_hint);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setText(new TaiRemoteSettings(context).modelId());
+        fill(input, new TaiRemoteSettings(context).modelId());
         layout.addView(input);
         new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.tai_remote_model_free_text_title)

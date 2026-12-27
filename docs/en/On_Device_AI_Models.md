@@ -16,7 +16,7 @@ other embedders) still runs when you add it by link or file.
 | Model | Group | Download | Suggested RAM | Licence | Notes |
 | --- | --- | ---: | ---: | --- | --- |
 | Gemma 4 E2B IT | Assistants | 2.4 GB | 8 GB+ | Apache-2.0 | Recommended chat model. Text, images, audio and tools. Not gated |
-| Gemma 4 E4B IT | Assistants | 3.7 GB | 12 GB+ | Apache-2.0 | Better at code and reasoning, slower. Not gated |
+| Gemma 4 E4B IT | Assistants | 3.4 GB | 12 GB+ | Apache-2.0 | Better at code and reasoning, slower. Not gated |
 | Whisper ACFT Base / Base (English) | Speech | 97 MB | 6 GB+ | Apache-2.0 | Dictation, many languages or English only |
 | Whisper ACFT Small / Small (English) | Speech | 273 MB | 8 GB+ | Apache-2.0 | Dictation, more accurate |
 | Whisper Base GPU | Speech | 277 MB | 6 GB+ | Apache-2.0 | Dictation, many languages, one 30-second window. Runs on the GPU at full precision: faster and much less CPU on phones whose GPU runs it, but it needs a GPU. Always downloadable; the sheet and the picker say whether to try it, and the voice benchmark says whether it is recommended on this phone. If the GPU cannot run it, dictation says so; choosing CPU under Accelerator runs it anyway (slower, more battery) |

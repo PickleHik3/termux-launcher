@@ -47,7 +47,7 @@
     <string name="tai_fn_chain">Se não carregar: %1$s</string>
     <string name="tai_fn_use_for">Usar para…</string>
     <string name="tai_fn_use_for_title">Usar %1$s para</string>
-    <string name="tai_fn_use_for_none">Este modelo não atende nenhuma função neste celular.</string>
+    <string name="tai_fn_use_for_none">Nenhum recurso neste celular pode usar este modelo.</string>
     <string name="tai_fn_delete_in_use">Em uso por %1$s. Se você excluir:</string>
     <string name="tai_fn_empty_installed_summary">Obtenha um modelo em Obter ou cole um link lá.</string>
     <string name="tai_fn_group_assistants">Assistentes</string>
@@ -56,7 +56,7 @@
     <string name="tai_fn_group_search">Buscar</string>
     <string name="tai_fn_get_empty">Todos os modelos do catálogo estão instalados ou a caminho. Cole um link acima para adicionar outro.</string>
     <string name="tai_fn_pill_suggested">Sugestões</string>
-    <string name="tai_fn_sheet_subtitle">Escolha o que esta função usa.</string>
+    <string name="tai_fn_sheet_subtitle">Escolha o modelo que este recurso usa.</string>
     <string name="tai_fn_section_automatic">Automático</string>
     <string name="tai_fn_section_on_phone">Neste celular</string>
     <string name="tai_fn_section_remote">Online</string>
@@ -70,7 +70,7 @@
     <string name="tai_fn_plan_reason_pick">Sua escolha</string>
     <string name="tai_fn_plan_reason_measured">Medido neste celular</string>
     <string name="tai_fn_plan_reason_default">Sugerido para este celular</string>
-    <string name="tai_fn_plan_reason_remote">Online · seu serviço</string>
+    <string name="tai_fn_plan_reason_remote">Quem responde é o seu serviço, não este celular</string>
     <string name="tai_fn_plan_offer">Usar %1$s: %2$s× mais rápido neste celular</string>
     <string name="tai_fn_gpu_wrong">Respostas erradas? Use a CPU</string>
     <string name="tai_fn_gpu_retry">Tentar a GPU de novo</string>

@@ -45,6 +45,8 @@
     <string name="tai_remote_model_search_hint">Search models</string>
     <string name="tai_remote_model_free_text_title">Model name</string>
     <string name="tai_remote_model_free_text_message">This server doesn\'t list its models. Enter the name it expects.</string>
+    <string name="tai_remote_model_key_needed">This address asks for a key. Add it first, or enter the model\'s name.</string>
+    <string name="tai_remote_model_key_refused">This address did not accept your key. Check the key, or enter the model\'s name.</string>
     <string name="tai_remote_model_free_text_hint">gpt-4o-mini</string>
     <string name="tai_remote_model_type_instead">Type a name</string>
     <string name="tai_remote_model_list_failed">Couldn\'t fetch models: %1$s</string>

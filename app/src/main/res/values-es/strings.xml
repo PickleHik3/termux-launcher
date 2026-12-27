@@ -1465,12 +1465,12 @@
     <string name="termux_ai_import_progress_starting">Empezando…</string>
     <string name="termux_ai_import_cancelled">Cancelado. No se añadió nada.</string>
     <string name="termux_ai_import_ready_title">%1$s está listo</string>
-    <string name="termux_ai_import_ready_message">Pruébalo para ver cómo responde o úsalo como modelo predeterminado del chat.</string>
+    <string name="termux_ai_import_ready_message">Pruébalo para ver cómo responde o úsalo para el Asistente.</string>
     <string name="termux_ai_import_ready_embedding_message">Este modelo convierte texto en números para buscar. Se usa automáticamente; no se puede chatear con él.</string>
     <string name="termux_ai_import_ready_image_message">Este modelo dibuja imágenes a partir de una descripción. Úsalo con el comando tai image o desde otras apps; no se puede chatear con él.</string>
     <string name="termux_ai_import_cap_image_generation">Generación de imágenes</string>
     <string name="termux_ai_import_try_action">Probarlo</string>
-    <string name="termux_ai_import_use_default_action">Usar como predeterminado</string>
+    <string name="termux_ai_import_use_default_action">Usar para el Asistente</string>
     <string name="termux_ai_import_done_action">Listo</string>
     <string name="termux_ai_import_loading">Cargando %1$s… la primera vez puede tardar un minuto.</string>
     <string name="termux_ai_import_asking">Pidiéndole que salude…</string>
@@ -1500,8 +1500,7 @@
     <string name="termux_ai_import_err_offline">No se pudo acceder al sitio web. Comprueba la conexión e inténtalo de nuevo.</string>
     <string name="termux_ai_model_loaded">Carga del modelo solicitada</string>
     <string name="termux_ai_model_load_action">Cargar modelo</string>
-    <string name="termux_ai_model_active_action">Predeterminado</string>
-    <string name="termux_ai_model_active_saved">Modelo predeterminado actualizado</string>
+    <string name="termux_ai_model_active_saved">El Asistente usa ahora este modelo</string>
     <string name="termux_ai_model_tune_action">Parámetros</string>
     <string name="termux_ai_model_tune_title">Parámetros de %1$s</string>
     <string name="termux_ai_model_tune_reset_one_action">Usar el global</string>
@@ -1643,11 +1642,10 @@
     <string name="tai_centre_action_more">Más acciones para %1$s</string>
     <string name="tai_centre_action_delete_for">Eliminar %1$s</string>
     <string name="tai_centre_pill_in_use">En uso</string>
-    <string name="tai_centre_pill_default">Predeterminado</string>
     <string name="tai_centre_pill_backend_litert">LiteRT</string>
     <string name="tai_centre_pill_backend_mnn">MNN</string>
     <string name="tai_centre_installed_banner">%1$s instalado</string>
-    <string name="tai_centre_use_default">Usar como predeterminado</string>
+    <string name="tai_centre_use_default">Usar para el Asistente</string>
     <string name="tai_centre_use_voice">Usar para la voz</string>
     <string name="tai_centre_now_voice">El dictado ahora usa %1$s</string>
     <string name="tai_centre_install_queued">%1$s está en la cola de descarga</string>

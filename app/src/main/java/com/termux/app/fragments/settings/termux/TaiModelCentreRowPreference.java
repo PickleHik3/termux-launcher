@@ -14,7 +14,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.termux.R;
 
 /**
- * The TAI main screen's one "Local model" row: "3 installed · 1 downloading", with a thin
+ * The TAI main screen's one "Local model" row: "Gemma 4 E2B · 2 models · 1 downloading", with a thin
  * progress line under it while anything is on its way. The owning fragment feeds it from
  * {@link com.termux.ai.TaiDownloadHub}; a pure progress tick goes straight to the bound bar so
  * the row is not rebound five times a second (a rebind repaints the list, which flickers).
@@ -29,8 +29,8 @@ public final class TaiModelCentreRowPreference extends Preference {
     public TaiModelCentreRowPreference(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         setLayoutResource(R.layout.preference_tai_model_centre_row);
-        // SettingsLayoutUtils skips this row's own layout, so it carries its icon itself.
-        setIcon(R.drawable.ic_ms_model_centre);
+        // SettingsLayoutUtils skips a row with a layout of its own.
+        setWidgetLayoutResource(R.layout.preference_widget_chevron);
         setPersistent(false);
     }
 

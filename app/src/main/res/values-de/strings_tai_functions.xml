@@ -46,7 +46,7 @@
     <string name="tai_fn_chain">Falls es nicht lädt: %1$s</string>
     <string name="tai_fn_use_for">Verwenden für…</string>
     <string name="tai_fn_use_for_title">%1$s verwenden für</string>
-    <string name="tai_fn_use_for_none">Dieses Modell dient auf diesem Handy keiner Funktion.</string>
+    <string name="tai_fn_use_for_none">Keine Funktion auf diesem Handy kann dieses Modell nutzen.</string>
     <string name="tai_fn_delete_in_use">Verwendet von %1$s. Wenn du es löschst:</string>
     <string name="tai_fn_empty_installed_summary">Hol dir ein Modell unter „Holen“ oder füge dort einen Link ein.</string>
     <string name="tai_fn_group_assistants">Assistenten</string>
@@ -55,7 +55,7 @@
     <string name="tai_fn_group_search">Suche</string>
     <string name="tai_fn_get_empty">Jedes Modell im Katalog ist installiert oder unterwegs. Füge oben einen Link ein, um ein anderes hinzuzufügen.</string>
     <string name="tai_fn_pill_suggested">Empfohlen</string>
-    <string name="tai_fn_sheet_subtitle">Wähle, was diese Funktion verwendet.</string>
+    <string name="tai_fn_sheet_subtitle">Wähle das Modell für diese Funktion.</string>
     <string name="tai_fn_section_automatic">Automatisch</string>
     <string name="tai_fn_section_on_phone">Auf diesem Handy</string>
     <string name="tai_fn_section_remote">Online</string>
@@ -69,7 +69,7 @@
     <string name="tai_fn_plan_reason_pick">Deine Wahl</string>
     <string name="tai_fn_plan_reason_measured">Auf diesem Handy gemessen</string>
     <string name="tai_fn_plan_reason_default">Für dieses Handy empfohlen</string>
-    <string name="tai_fn_plan_reason_remote">Online · dein Dienst</string>
+    <string name="tai_fn_plan_reason_remote">Dein Dienst antwortet, nicht dieses Handy</string>
     <string name="tai_fn_plan_offer">%1$s verwenden: %2$s× schneller auf diesem Handy</string>
     <string name="tai_fn_gpu_wrong">Antworten sehen falsch aus? CPU verwenden</string>
     <string name="tai_fn_gpu_retry">GPU erneut versuchen</string>

@@ -1485,12 +1485,12 @@
     <string name="termux_ai_import_progress_starting">Запуск…</string>
     <string name="termux_ai_import_cancelled">Отменено. Ничего не добавлено.</string>
     <string name="termux_ai_import_ready_title">%1$s: готово</string>
-    <string name="termux_ai_import_ready_message">Проверьте, как модель отвечает, или сделайте её моделью чата по умолчанию.</string>
+    <string name="termux_ai_import_ready_message">Проверьте, как модель отвечает, или выберите её для Ассистента.</string>
     <string name="termux_ai_import_ready_embedding_message">Эта модель превращает текст в числа для поиска. Она используется автоматически, беседовать с ней нельзя.</string>
     <string name="termux_ai_import_ready_image_message">Эта модель рисует картинки по описанию. Используйте её командой tai image или из других приложений; беседовать с ней нельзя.</string>
     <string name="termux_ai_import_cap_image_generation">Создание изображений</string>
     <string name="termux_ai_import_try_action">Проверить</string>
-    <string name="termux_ai_import_use_default_action">По умолчанию</string>
+    <string name="termux_ai_import_use_default_action">Для Ассистента</string>
     <string name="termux_ai_import_done_action">Готово</string>
     <string name="termux_ai_import_loading">Загрузка: %1$s… в первый раз может занять минуту.</string>
     <string name="termux_ai_import_asking">Просим модель поздороваться…</string>
@@ -1520,8 +1520,7 @@
     <string name="termux_ai_import_err_offline">Сайт недоступен. Проверьте подключение и повторите.</string>
     <string name="termux_ai_model_loaded">Запрошена загрузка модели</string>
     <string name="termux_ai_model_load_action">Загрузить модель</string>
-    <string name="termux_ai_model_active_action">По умолчанию</string>
-    <string name="termux_ai_model_active_saved">Модель по умолчанию обновлена</string>
+    <string name="termux_ai_model_active_saved">Ассистент теперь использует эту модель</string>
     <string name="termux_ai_model_tune_action">Параметры</string>
     <string name="termux_ai_model_tune_title">Параметры %1$s</string>
     <string name="termux_ai_model_tune_reset_one_action">Общее значение</string>
@@ -1666,11 +1665,10 @@
     <string name="tai_centre_action_more">Другие действия: %1$s</string>
     <string name="tai_centre_action_delete_for">Удалить: %1$s</string>
     <string name="tai_centre_pill_in_use">Используется</string>
-    <string name="tai_centre_pill_default">По умолчанию</string>
     <string name="tai_centre_pill_backend_litert">LiteRT</string>
     <string name="tai_centre_pill_backend_mnn">MNN</string>
     <string name="tai_centre_installed_banner">%1$s: установлено</string>
-    <string name="tai_centre_use_default">По умолчанию</string>
+    <string name="tai_centre_use_default">Для Ассистента</string>
     <string name="tai_centre_use_voice">Для голоса</string>
     <string name="tai_centre_now_voice">Диктовка теперь использует %1$s</string>
     <string name="tai_centre_install_queued">%1$s в очереди на скачивание</string>

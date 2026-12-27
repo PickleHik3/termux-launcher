@@ -166,8 +166,7 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         @NonNull String subtitle = "";
         @NonNull String pillPrimary = "";
         @NonNull TaiModelCentreRows.Tone tonePrimary = TaiModelCentreRows.Tone.ACCENT;
-        @NonNull String pillSecondary = "";
-        /** The row's inference backend ("LiteRT", "MNN"), quieter than pillPrimary/pillSecondary. */
+        /** The row's inference backend ("LiteRT", "MNN"), quieter than pillPrimary. */
         @NonNull String pillBackend = "";
         /** The chat model's best recent writing speed ("21 tok/s"), as quiet as pillBackend; empty with no benchmark result. */
         @NonNull String pillSpeed = "";
@@ -198,7 +197,7 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
 
         @NonNull
         String signature() {
-            return title + '|' + subtitle + '|' + pillPrimary + '|' + tonePrimary + '|' + pillSecondary + '|'
+            return title + '|' + subtitle + '|' + pillPrimary + '|' + tonePrimary + '|'
                 + pillBackend + '|' + pillSpeed + '|' + extra + '|' + installable + '|' + installing + '|' + note + '|' + noteIsError + '|' + dimmed + '|' + tokenAction + '|' + highlighted;
         }
     }
@@ -678,7 +677,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         final TextView pillSpeed;
         final TextView pillBackend;
         final TextView pillPrimary;
-        final TextView pillSecondary;
         final TextView install;
         final CircularProgressIndicator ring;
         final MaterialButton more;
@@ -697,7 +695,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             pillSpeed = view.findViewById(R.id.tai_centre_pill_speed);
             pillBackend = view.findViewById(R.id.tai_centre_pill_backend);
             pillPrimary = view.findViewById(R.id.tai_centre_pill_primary);
-            pillSecondary = view.findViewById(R.id.tai_centre_pill_secondary);
             install = view.findViewById(R.id.tai_centre_install);
             ring = view.findViewById(R.id.tai_centre_install_ring);
             more = view.findViewById(R.id.tai_centre_more);
@@ -708,7 +705,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             noteAction.setOnClickListener(v -> {
                 if (row != null) callbacks.onAddToken(row);
             });
-            tonePill(pillSecondary, TaiModelCentreRows.Tone.NEUTRAL);
             backendPill(pillBackend);
             backendPill(pillSpeed);
             pillSpeed.setOnClickListener(v -> {
@@ -755,7 +751,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             setText(pillBackend, next.pillBackend);
             setText(pillPrimary, next.pillPrimary);
             if (!next.pillPrimary.isEmpty()) tonePill(pillPrimary, next.tonePrimary);
-            setText(pillSecondary, next.pillSecondary);
             install.setVisibility(next.installable && !next.installing ? View.VISIBLE : View.GONE);
             install.setContentDescription(context.getString(R.string.tai_centre_action_install) + " " + next.title);
             ring.setVisibility(next.installing ? View.VISIBLE : View.GONE);

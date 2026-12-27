@@ -55,6 +55,12 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
     private static final String KEY_LOCAL = "tai_model_centre";
     private static final String KEY_USE_FIRST = "tai_remote_routing_row";
 
+    /** The page is short, and its two questions are read together. */
+    @Override
+    protected boolean wantsSectionChips() {
+        return false;
+    }
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     /** Models on this phone for the Local model row; re-read only when a download changes status. */

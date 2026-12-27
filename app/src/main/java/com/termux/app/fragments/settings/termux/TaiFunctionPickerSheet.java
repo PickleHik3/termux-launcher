@@ -306,7 +306,7 @@ public final class TaiFunctionPickerSheet {
             com.google.android.material.R.attr.colorOnSurfaceVariant);
         reason.setText(plan.reason);
         reason.setPadding(0, dp(2), 0, 0);
-        box.addView(reason);
+        if (!plan.reason.isEmpty()) box.addView(reason);
         String offerAccelerator = plan.offerAccelerator;
         if (plan.offer != null && offerAccelerator != null) {
             MaterialButton offer = new MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle);
