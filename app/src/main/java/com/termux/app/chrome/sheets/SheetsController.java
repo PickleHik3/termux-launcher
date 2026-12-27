@@ -561,6 +561,16 @@ public final class SheetsController {
         }
     }
 
+    /** The window took another shape: an open drawer stays open in it ({@code finishAppDrawerTurn}). */
+    public void beginAppDrawerTurn() {
+        if (mAppDrawerController != null) mAppDrawerController.beginTurn();
+    }
+
+    /** The new shape is laid out and not drawn yet. */
+    public void finishAppDrawerTurn() {
+        if (mAppDrawerController != null) mAppDrawerController.finishTurn();
+    }
+
     /** The drawer's plane for the Home exit, without building a drawer nobody opened. */
     @Nullable
     public android.view.View appDrawerExitView() {
