@@ -77,7 +77,7 @@ final class CommandPaletteStrip {
      * The usage the tiles rank by: the palette's own runs ({@code rowUsage}), with each app at the
      * higher of its runs here and its launches anywhere ({@code appUsage}, the launcher's decayed
      * scores by stable id), so an app opened from the Dock, the drawer or Home ranks as one opened
-     * from the palette. Both are {@link com.termux.app.launcher.data.LauncherUsageStatsStore#decayedScore}s.
+     * from the palette. Both are {@link com.termux.app.launcher.data.LauncherUsageStatsStore#faded faded} uses.
      */
     @NonNull
     static Map<String, Double> tileUsage(@NonNull Map<String, Double> rowUsage,

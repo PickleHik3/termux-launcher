@@ -80,11 +80,9 @@ public class LauncherUsageStatsStoreTest {
             + "},\"" + fresh.appRef.stableId() + "\":{\"count\":3,\"last\":" + now + "}}");
         assertEquals(Arrays.asList(fresh, stale), new LauncherUsageStatsStore(context)
             .rankForSuggestions(Arrays.asList(stale, fresh), now));
-        assertEquals(2.5, LauncherUsageStatsStore.decayedScore(10, now - 28L * day, now), 1e-9);
-        assertEquals(3.0, LauncherUsageStatsStore.decayedScore(3, now, now), 1e-9);
+        assertEquals(2.5, LauncherUsageStatsStore.faded(10, now - 28L * day, now), 1e-9);
         // Future launch timestamps clamp to age zero rather than inflating the score.
-        assertEquals(3.0, LauncherUsageStatsStore.decayedScore(3, now + day, now), 1e-9);
-        assertEquals(0.0, LauncherUsageStatsStore.decayedScore(0, now, now), 0.0);
+        assertEquals(3.0, LauncherUsageStatsStore.faded(3, now + day, now), 1e-9);
     }
 
     @Test public void decayedScoresCoverOnlyUsedEntriesAndKeyByStableId() {

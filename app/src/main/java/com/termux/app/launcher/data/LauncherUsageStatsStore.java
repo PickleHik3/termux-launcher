@@ -200,29 +200,14 @@ public final class LauncherUsageStatsStore {
 
     /** {@link #use} of each of the given entries by stable id; never-used entries are omitted. */
     @NonNull
-    public synchronized Map<String, Double> uses(@NonNull List<LauncherAppEntry> entries,
-                                                 long nowEpochMs) {
-        ensureLoaded();
-        Map<String, Double> uses = new HashMap<>();
-        for (LauncherAppEntry entry : entries) {
-            UsageStat stat = usageByStableId.get(entry.appRef.stableId());
-            if (stat == null || !(stat.use > 0.0)) continue;
-            uses.put(entry.appRef.stableId(), faded(stat.use, stat.usedEpochMs, nowEpochMs));
-        }
-        return uses;
-    }
-
-    /** Per-stable-id decayed scores for the given entries; never-used entries are omitted. */
-    @NonNull
     public synchronized Map<String, Double> decayedScores(@NonNull List<LauncherAppEntry> entries,
                                                           long nowEpochMs) {
         ensureLoaded();
         Map<String, Double> scores = new HashMap<>();
         for (LauncherAppEntry entry : entries) {
             UsageStat stat = usageByStableId.get(entry.appRef.stableId());
-            if (stat == null || stat.count <= 0) continue;
-            scores.put(entry.appRef.stableId(),
-                decayedScore(stat.count, stat.lastLaunchEpochMs, nowEpochMs));
+            if (stat == null || !(stat.use > 0.0)) continue;
+            scores.put(entry.appRef.stableId(), faded(stat.use, stat.usedEpochMs, nowEpochMs));
         }
         return scores;
     }
@@ -238,12 +223,18 @@ public final class LauncherUsageStatsStore {
         return stat == null ? 0.0 : faded(stat.use, stat.usedEpochMs, nowEpochMs);
     }
 
-    /** {@code count * 0.5^(daysSinceLastLaunch / 14)}; future timestamps clamp to age zero. */
-    public static double decayedScore(int count, long lastLaunchEpochMs, long nowEpochMs) {
-        return count <= 0 ? 0.0 : faded(count, lastLaunchEpochMs, nowEpochMs);
+    /** What a stored entry starts with when it has a lifetime count and no use of its own yet. */
+    public static double useFromCount(int count) {
+        return Math.max(0.0, Math.min(count, MOST_USE_FROM_COUNT));
     }
 
-    private static double faded(double use, long sinceEpochMs, long nowEpochMs) {
+    /** A use kept from a stored entry: {@code use}, or 0 when it is not a number a use can be. */
+    public static double validUse(double use) {
+        return use >= 0.0 && !Double.isInfinite(use) ? use : 0.0;
+    }
+
+    /** {@code use * 0.5^(daysSince / 14)}; future timestamps clamp to age zero. */
+    public static double faded(double use, long sinceEpochMs, long nowEpochMs) {
         double days = Math.max(0L, nowEpochMs - sinceEpochMs) / MS_PER_DAY;
         return use * Math.pow(0.5, days / DECAY_HALF_LIFE_DAYS);
     }
@@ -268,8 +259,7 @@ public final class LauncherUsageStatsStore {
                 UsageStat stat = new UsageStat();
                 stat.count = Math.max(0, statJson.optInt(FIELD_COUNT, 0));
                 stat.lastLaunchEpochMs = Math.max(0L, statJson.optLong(FIELD_LAST, 0L));
-                double use = statJson.optDouble(FIELD_USE, Math.min(stat.count, MOST_USE_FROM_COUNT));
-                stat.use = use >= 0.0 && !Double.isInfinite(use) ? use : 0.0;
+                stat.use = validUse(statJson.optDouble(FIELD_USE, useFromCount(stat.count)));
                 stat.usedEpochMs = Math.max(0L, statJson.optLong(FIELD_USED, stat.lastLaunchEpochMs));
                 usageByStableId.put(key, stat);
             }
