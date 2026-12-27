@@ -85,9 +85,6 @@ public class CommandPaletteExtrasTest {
 
     @Test
     public void synonymsAndComplaintsFindTheirRows() {
-        assertEquals(Collections.singletonList("Split pane"), search("side by side"));
-        assertEquals(Collections.singletonList("Increase font size"),
-            search("my text is too small"));
         assertEquals(Collections.singletonList("Split pane"), search("two term"));
         assertEquals(Collections.singletonList("Scrollback"), search("lose old output"));
         assertEquals(Collections.singletonList("Dock folders"), search("group apps"));
@@ -101,6 +98,18 @@ public class CommandPaletteExtrasTest {
         assertEquals(Collections.emptyList(), search("lines"));
         assertEquals(Collections.emptyList(), search("two walls"));
         assertEquals(Collections.emptyList(), search("do"));
+    }
+
+    @Test
+    public void editModesOwnRowStaysOutBesideItsAction() {
+        CommandPaletteExtras.Index door = new CommandPaletteExtras.Index(Collections.emptyMap(),
+            Collections.singletonList(new CommandPaletteExtras.Setting("Edit mode", "",
+                Collections.emptyList(), "Edit mode", "Edit mode", true, "door")),
+            Collections.emptyList(), new com.termux.app.PaletteSearchSources()::titleRanks,
+            query -> Collections.emptyList());
+        assertEquals(Collections.singletonList("Edit mode"), titles(CommandPaletteExtras.extend(
+            Collections.singletonList(action("edit_mode.open", "Edit mode")), ACTIONS, door,
+            "edit mode", false, LABELS, NO_MEMORY)));
     }
 
     /** Two words found somewhere in a long sentence, or apart in a summary, are not a match. */

@@ -1524,8 +1524,24 @@ public final class TerminalCommandPaletteController
         CommandPaletteExtraIndex.load(mUiContext, mSources, index -> {
             if (show != mExtrasShow || !mOpen) return;
             mExtras = index;
-            if (mMode == Mode.LIST && !mQuery.trim().isEmpty()) rebuildRows();
+            if (mMode == Mode.LIST && !mQuery.trim().isEmpty()) rebuildAroundPick();
         });
+    }
+
+    /** New rows push the shell row down: a pick of it goes along, and none lands on what took its place. */
+    private void rebuildAroundPick() {
+        boolean shellPicked = mHeldRowPicked && mFocus >= 0 && mFocus < mRowEntries.size()
+            && isShell(mRowEntries.get(mFocus));
+        mHeldRowPicked = false;
+        rebuildRows();
+        for (int i = 0; shellPicked && i < mRowEntries.size(); i++) {
+            CommandPaletteFilter.Entry row = mRowEntries.get(i);
+            if (row == null || !isShell(row)) continue;
+            mFocus = i;
+            mHeldRowPicked = true;
+            mView.setRows(mRows, mFocus);
+            return;
+        }
     }
 
     private void dropExtras() {
@@ -2396,10 +2412,7 @@ public final class TerminalCommandPaletteController
      * tie-breaks and the tiles alike.
      */
     private void recordContactRun(@NonNull CommandPaletteFilter.Entry entry) {
-        boolean place = CommandPaletteExtras.TOOL_OPEN_SETTING.equals(entry.toolName)
-            || CommandPaletteExtras.TOOL_OPEN_GUIDE.equals(entry.toolName);
-        // A setting or a guide page is no tile, so only the query remembers it.
-        if (!place) mStats.recordRun(CommandPaletteActionStats.keyFor(entry));
+        mStats.recordRun(CommandPaletteActionStats.keyFor(entry));
         rememberPick();
     }
 

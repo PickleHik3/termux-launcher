@@ -216,6 +216,10 @@ final class CommandPaletteExtras {
             addSettings(extras, index, needle, words, labels);
             addSections(extras, index, needle, words, labels);
         }
+        // Edit mode's own row is the door its action already is.
+        Set<String> named = new HashSet<>();
+        for (CommandPaletteFilter.Entry row : direct) named.add(row.title);
+        extras.removeIf(row -> row.title.equals(row.hint) && named.contains(row.title));
         nameTwins(extras);
         List<CommandPaletteFilter.Entry> out = new ArrayList<>(direct);
         out.addAll(extras);

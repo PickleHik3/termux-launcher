@@ -86,6 +86,12 @@ public class CommandPaletteEnterTest {
 
     /** The palette with {@code query} typed and its synonym rows in. */
     private TerminalCommandPaletteController search(String query) throws InterruptedException {
+        TerminalCommandPaletteController palette = typed(query);
+        waitForSynonyms(palette);
+        return palette;
+    }
+
+    private TerminalCommandPaletteController typed(String query) {
         TerminalCommandPaletteController palette =
             new TerminalCommandPaletteController(host, () -> "");
         palette.setTrmxHost(new CommandPaletteTrmxHost() {
@@ -95,11 +101,14 @@ public class CommandPaletteEnterTest {
         });
         palette.show();
         for (char c : query.toCharArray()) palette.handleSoftKeyboardCodePoint(c, false);
+        return palette;
+    }
+
+    private static void waitForSynonyms(TerminalCommandPaletteController palette) throws InterruptedException {
         for (int i = 0; i < 500 && ReflectionHelpers.getField(palette, "mExtras") == null; i++) {
             Thread.sleep(10);
             Shadows.shadowOf(Looper.getMainLooper()).idle();
         }
-        return palette;
     }
 
     private static void press(TerminalCommandPaletteController palette, int key) {
@@ -122,6 +131,18 @@ public class CommandPaletteEnterTest {
         press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
         press(palette, KeyEvent.KEYCODE_ENTER);
         assertEquals(1, resets);
+    }
+
+    @Test
+    public void aRowPickedBeforeTheSynonymsArriveIsNotSwappedForAReset() throws InterruptedException {
+        TerminalCommandPaletteController palette = typed("clear screen");
+        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        waitForSynonyms(palette);
+        assertEquals(LauncherToolRegistry.TOOL_TERMINAL_RESET, rows(palette).get(0).toolName);
+
+        press(palette, KeyEvent.KEYCODE_ENTER);
+
+        assertEquals(0, resets);
     }
 
     @Test
