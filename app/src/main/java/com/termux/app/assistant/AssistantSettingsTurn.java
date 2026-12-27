@@ -52,6 +52,21 @@ final class AssistantSettingsTurn {
             + "question. If the user is not asking to change a setting, or nothing listed fits, answer in "
             + "one short sentence and change nothing.";
 
+    /**
+     * The same turn for an on-device model, which gets the guide's parts with the request instead of
+     * tools to read it: what no setting does, it explains. It has no question to ask: offered
+     * {@link #TOOL_ASK}, a small model asks back what the request already said.
+     */
+    private static final String LOCAL_INSTRUCTIONS =
+        "You are the assistant of Trmx Launcher, an Android home screen with a built-in terminal. "
+            + "If one of the settings listed below does exactly what the user asks, call set_settings "
+            + "once with every change, each an id and the new value, and write nothing else. For a "
+            + "relative request (bigger, less, a bit more), use the value up or down. Never change a "
+            + "setting that is only related. If no listed setting does it, do not call anything: tell "
+            + "the user how to do it from the guide parts under the message, in at most two short "
+            + "sentences, naming keys, buttons and menus as they do. If the message is not about the "
+            + "launcher, answer it normally and briefly.";
+
     /** A setting of this turn's shortlist with the value it holds now. */
     static final class Candidate {
         @NonNull final SettingDeclaration declaration;
@@ -192,7 +207,18 @@ final class AssistantSettingsTurn {
     /** The instructions and the shortlist, one line a setting, as the model's system message. */
     @NonNull
     static String instructions(@NonNull Shortlist shortlist) {
-        StringBuilder out = new StringBuilder(INSTRUCTIONS).append("\n\nSettings:");
+        return instructions(INSTRUCTIONS, shortlist);
+    }
+
+    /** {@link #instructions(Shortlist)} for an on-device model. */
+    @NonNull
+    static String localInstructions(@NonNull Shortlist shortlist) {
+        return instructions(LOCAL_INSTRUCTIONS, shortlist);
+    }
+
+    @NonNull
+    private static String instructions(@NonNull String lead, @NonNull Shortlist shortlist) {
+        StringBuilder out = new StringBuilder(lead).append("\n\nSettings:");
         for (Candidate c : shortlist.offered) {
             SettingDeclaration d = c.declaration;
             out.append('\n').append(d.id).append(" | ").append(d.title);
@@ -216,9 +242,9 @@ final class AssistantSettingsTurn {
         }
     }
 
-    /** The tools sent beside the instructions: set_settings over this turn's ids, and ask_user. */
+    /** The tools sent beside the instructions: set_settings over this turn's ids, and ask_user when {@code mayAsk}. */
     @NonNull
-    static JSONArray tools(@NonNull Shortlist shortlist) {
+    static JSONArray tools(@NonNull Shortlist shortlist, boolean mayAsk) {
         try {
             JSONArray ids = new JSONArray();
             for (Candidate c : shortlist.offered) ids.put(c.declaration.id);
@@ -235,6 +261,7 @@ final class AssistantSettingsTurn {
                     .put("properties", new JSONObject().put("changes", new JSONObject().put("type", "array")
                         .put("maxItems", MAX_CHANGES).put("items", change)))
                     .put("required", new JSONArray().put("changes"))));
+            if (!mayAsk) return new JSONArray().put(set);
             JSONObject ask = new JSONObject().put("type", "function").put("function", new JSONObject()
                 .put("name", TOOL_ASK).put("description", "Ask the user one short clarifying question.")
                 .put("parameters", new JSONObject().put("type", "object")

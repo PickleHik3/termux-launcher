@@ -53,7 +53,7 @@ Workspaces keep theirs along the bottom.
 The Dock's size upright is the Apps item's **Icon size** ([Dock](Dock.md)).
 
 ## The camera cutout
-<!-- asked: how do i fix the camera cutout on my phone | the camera cutout is covering my windows | camera cutout custom -->
+<!-- asked: how do i fix the camera cutout on my phone | how do I get rid of the gap at the notch | the camera cutout is covering my windows | camera cutout custom -->
 
 **Settings → Workspace → Camera cutout** keeps the rail, floating panes and Overview clear of the
 camera: **Automatic** uses where the phone reports it, **Custom** where you place it, for a phone

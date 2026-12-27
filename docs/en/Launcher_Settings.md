@@ -18,7 +18,7 @@ pieces your Linux apps are missing. Tap it to finish, or to stop being told.
 reset.
 
 ## Home
-<!-- asked: how do i set a wallpaper | home settings are hidden | wallpaper parallax -->
+<!-- asked: how do i set a wallpaper | home settings are hidden | wallpaper parallax | how do I turn off the AI page | how do I turn on the AI page -->
 
 "Home pages, icons, drawer, notifications and AI page".
 
@@ -122,7 +122,7 @@ settings for the app (**App info**) and tap **Language**. Settings here has no l
 older Android it always follows the phone. Any other language shows English.
 
 ### Backup & restore
-<!-- asked: how do i backup settings | import settings wont work | export settings -->
+<!-- asked: how do i backup settings | how do I back up my settings | import settings wont work | export settings -->
 
 "Move your setup to another phone": **Export settings** saves your launcher setup to one `.zip`
 file (it suggests Downloads), and **Import settings** restores it, on this phone or a new one, on
