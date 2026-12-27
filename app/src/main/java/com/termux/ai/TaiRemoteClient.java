@@ -64,6 +64,8 @@ public final class TaiRemoteClient {
     public static final String RETRY_AT_MS = "retry_at_ms";
     /** The text the model wrote for a call the server refused to parse (Groq's tool_use_failed). */
     public static final String FAILED_GENERATION = "failed_generation";
+    /** The error code of a request refused because it offered tools ({@link #refusesTools}). */
+    public static final String NO_TOOLS = "remote_no_tools";
     private static final int CONNECT_TIMEOUT_CAP_MS = 15_000;
     private static final int MAX_ERROR_BODY_CHARS = 400;
     private static final long PROBE_TIMEOUT_MS = 60_000L;
@@ -1081,8 +1083,26 @@ public final class TaiRemoteClient {
         return redact(message, apiKey);
     }
 
+    /**
+     * Whether a server refused a request because this model, or the server as it was started, takes no
+     * tools: OpenRouter's 404 "No endpoints found that support tool use", Ollama's 400 "... does not
+     * support tools", Groq's 400 "tool calling is not supported with this model", Google's 400
+     * "Function calling is not enabled for models/...", llama.cpp's 500 "tools param requires --jinja
+     * flag". A call the model wrote badly ({@link #FAILED_GENERATION}) is no such refusal.
+     */
+    static boolean refusesTools(int status, @Nullable String body) {
+        if (body == null || status < 400 || status == 401 || status == 403 || status == 429) return false;
+        String text = body.toLowerCase(Locale.ROOT);
+        return !text.contains(FAILED_GENERATION) && TOOLS_REFUSED.matcher(text).find();
+    }
+
+    private static final Pattern TOOLS_REFUSED = Pattern.compile(
+        "support tool use|(?:not|n['’]t) support (?:\\w+ ){0,2}(?:tools?|function)\\b|(?:tools?|tool calling|function calling)\\W{0,3} (?:is|are) not (?:supported|enabled)"
+            + "|tools param requires|tool choice requires");
+
     @NonNull
     static String errorCode(int status, @Nullable String body) {
+        if (refusesTools(status, body)) return NO_TOOLS;
         try {
             JSONObject error = new JSONObject(body == null ? "" : body).optJSONObject("error");
             if (error != null) {

@@ -648,4 +648,22 @@ public class TaiRemoteClientTest {
             done++;
         }
     }
+
+    /** The words are the servers' own, as published. */
+    @Test
+    public void aModelWithoutToolsIsToldFromABadCall() {
+        assertEquals(TaiRemoteClient.NO_TOOLS, TaiRemoteClient.errorCode(404, "{\"error\":{\"message\":\"No endpoints found that support tool use. "
+            + "To learn more about provider routing, visit: https://openrouter.ai/docs/provider-routing\",\"code\":404}}"));
+        assertEquals(TaiRemoteClient.NO_TOOLS, TaiRemoteClient.errorCode(400, "{\"error\":{\"message\":\"registry.ollama.ai/library/gemma:2b "
+            + "does not support tools\",\"type\":\"invalid_request_error\"}}"));
+        assertEquals(TaiRemoteClient.NO_TOOLS, TaiRemoteClient.errorCode(400, "{\"error\":{\"message\":\"`tool calling` is not supported "
+            + "with this model\",\"type\":\"invalid_request_error\",\"param\":\"tool calling\"}}"));
+        assertEquals(TaiRemoteClient.NO_TOOLS, TaiRemoteClient.errorCode(400, "{\"error\":{\"message\":\"Function calling is not enabled for models/gemma-3-27b-it\","
+            + "\"code\":400,\"status\":\"INVALID_ARGUMENT\"}}"));
+        assertEquals(TaiRemoteClient.NO_TOOLS, TaiRemoteClient.errorCode(400, "{\"error\":{\"message\":\"This model doesn't support tools.\"}}"));
+        assertEquals(TaiRemoteClient.NO_TOOLS, TaiRemoteClient.errorCode(500, "{\"error\":{\"code\":500,\"message\":\"tools param requires --jinja flag\"}}"));
+        assertEquals("tool_use_failed", TaiRemoteClient.errorCode(400, "{\"error\":{\"message\":\"Failed to call a function. The model does not "
+            + "support tools well.\",\"code\":\"tool_use_failed\",\"failed_generation\":\"<function=x>\"}}"));
+        assertEquals("404", TaiRemoteClient.errorCode(404, "{\"error\":{\"message\":\"No endpoints found for x/y.\",\"code\":404}}"));
+    }
 }

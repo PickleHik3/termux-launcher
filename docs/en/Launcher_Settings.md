@@ -76,8 +76,10 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
 ## AI features
 <!-- asked: how do i use ai assistant | online assistant wont answer | assistant settings -->
 
-**On-device AI** (models, runtime, the local API and read aloud) and **Use a free online
-assistant**. See [On-device AI](On_Device_AI.md).
+**Where answers come from**: an **Online model**, a **Local model**, and which goes first.
+**What uses it**: the Assistant, dictation, Read aloud and the other features, each with where it runs.
+See [On-device AI](On_Device_AI.md). With an online model the Assistant can also
+[run commands for you](On_Device_AI.md#let-the-assistant-run-commands).
 
 ## Keyboard & input
 <!-- asked: how do i change keyboard layout | keyboard wont show up | key sound -->

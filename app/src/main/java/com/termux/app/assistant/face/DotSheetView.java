@@ -16,6 +16,9 @@ import androidx.annotation.Nullable;
  *
  * <p>The chat says where the face stands ({@link #setPage}, {@link #standAt}); between its two
  * places it goes with the keyboard and lays nothing out.
+ *
+ * <p>A window can open in it ({@link #openWindow}): the dots move aside like water ({@link DotWater})
+ * and what lies under the sheet ({@link SheetWindow}) shows, with the face, small, in its corner.
  */
 public final class DotSheetView extends FrameLayout {
 
@@ -39,7 +42,39 @@ public final class DotSheetView extends FrameLayout {
     /** Whether there is a face with the keyboard up; without one it goes dark on the way there. */
     private boolean faceUp;
     @Nullable private android.animation.ValueAnimator light;
-    private int off = 0x1AFFFFFF;
+    private int off = 0x1AFFFFFF, accent = 0xFF8FD3FF;
+
+    /** The window's side and top margins in the face's room, the room it leaves under it, and its corner, dp. */
+    private static final float WINDOW_SIDE_DP = 14f, WINDOW_TOP_DP = 10f, WINDOW_UNDER_DP = 16f, WINDOW_CORNER_DP = 20f;
+    /** Under this there is no window, dp. */
+    private static final float WINDOW_LEAST_DP = 80f;
+    /** The small face: its pitch at most, and how far it stands from the window's side and top, dp. */
+    private static final float SMALL_CELL_DP = 2.55f, SMALL_SIDE_DP = 12f, SMALL_TOP_DP = 14f;
+    /** How bright the small face's unlit dots are, and the outline's and the mist's. */
+    private static final float SMALL_ALPHA = .24f, RIM_LEAST = .12f, RIM_ALPHA = .55f, MIST_ALPHA = .22f;
+
+    /** Told when the window has opened, or closed, and everything stands still. */
+    public interface WindowListener {
+        void onWindowSettled(boolean open);
+
+        /** The page was laid out with room for a window where it had none, or the other way round. */
+        default void onWindowRoomChanged() { }
+    }
+
+    private final WindowShape windowDown = new WindowShape(), windowUp = new WindowShape(), window = new WindowShape();
+    private final DotSheet.Place small = new DotSheet.Place();
+    /** Whether the page has room for a window with the keyboard down, and with it up. */
+    private boolean roomDown, roomUp;
+    @Nullable private SheetWindow under;
+    @Nullable private WindowListener windowListener;
+    /** The dots while a window is open or on its way; null with the sheet whole. */
+    @Nullable private DotWater water;
+    @Nullable private DotBatch batch;
+    @Nullable private android.animation.ValueAnimator tide;
+    private int stepsDone;
+    /** How far the drawing is between the water's last two steps. */
+    private float between = 1f;
+    private float stoodAt;
 
     public DotSheetView(@NonNull Context context) {
         super(context);
@@ -54,7 +89,9 @@ public final class DotSheetView extends FrameLayout {
         LayoutParams all = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         addView(ground, all);
         addView(bot, new LayoutParams(all));
-        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        ground.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        bot.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
     /** The sheet's colour with its own alpha, and the lit dots' accent. */
@@ -63,7 +100,9 @@ public final class DotSheetView extends FrameLayout {
             off = offColor;
             ground.invalidate();
         }
+        this.accent = accent;
         bot.setAccent(accent);
+        if (water != null) ground.invalidate();
     }
 
     /** Takes the face from {@code d}; null lets it go. */
@@ -72,44 +111,362 @@ public final class DotSheetView extends FrameLayout {
     }
 
     /**
-     * The page as it is with the keyboard down, px: its size, and the face's two places; a cell of
-     * 0 is a place too small for a face. The dots are made again only when one of them changed; the caller stands the face with {@link #standAt} after it.
+     * The page as it is with the keyboard down, px: its size, the face's two places (a cell of 0 is a
+     * place too small for a face), and the face's room, from {@code bandTop} down, as tall as it is with
+     * the keyboard down and with it up: where a window opens. The dots are made again only when the page
+     * or a place changed; the caller stands the face with {@link #standAt} after it.
      */
-    public void setPage(float width, float height, float downY, float downCell, float upY, float upCell) {
-        boolean shown = downCell > 0f, small = shown && upCell > 0f;
+    public void setPage(float width, float height, float downY, float downCell, float upY, float upCell,
+                        float bandTop, float bandDown, float bandUp) {
+        boolean hadRoom = face && roomDown;
+        roomDown = windowIn(windowDown, width, bandTop, bandDown);
+        roomUp = roomDown && upCell > 0f && windowIn(windowUp, width, bandTop, bandUp);
+        if (!roomUp) windowUp.set(windowDown.x, windowDown.y, windowDown.w, windowDown.h, windowDown.r);
+        sizeWindow();
+        // The chat says so while it is laid out, which may be after this view was.
+        if (isLaidOut()) layWindow();
+        boolean shown = downCell > 0f, over = shown && upCell > 0f;
         float cell = shown ? downCell : DotSheet.FLAT_PITCH_DP * density;
         float bend = shown ? DotSheet.bendPx(downCell, density) : 0f;
         DotSheet.Place d = new DotSheet.Place(), u = new DotSheet.Place();
         d.set(width / 2f, shown ? downY : height / 2f, cell, bend);
-        u.set(width / 2f, small ? upY : d.cy, small ? upCell : cell, bend);
+        u.set(width / 2f, over ? upY : d.cy, over ? upCell : cell, bend);
         if (sheet != null && width == pageWidth && height == pageHeight && d.same(down) && u.same(up)
-            && shown == face && small == faceUp) return;
+            && shown == face && over == faceUp) return;
         pageWidth = width;
         pageHeight = height;
         face = shown;
-        faceUp = small;
+        faceUp = over;
         down.set(d);
         up.set(u);
         sheet = DotSheet.build(width, height, down, up);
         points = new float[2 * Math.max(sheet.rest.count, BotRaster.CELLS)];
+        if (water != null) {
+            // Another page: its own dots stand as the old ones were going to.
+            boolean open = water.isOpen() && roomDown;
+            stopTide();
+            water = null;
+            if (open) {
+                settleOpen();
+            } else {
+                dry();
+                post(() -> tellSettled(false));
+            }
+        }
         bot.setBottom(faceBottom());
+        if (hadRoom != (face && roomDown) && windowListener != null) {
+            WindowListener listener = windowListener;
+            post(listener::onWindowRoomChanged);
+        }
         redraw();
     }
 
     /** Stands the face between its place with the keyboard down (0) and with it up (1). */
     public void standAt(float keyboardUp) {
+        stoodAt = keyboardUp;
         float x = now.cx, y = now.cy, c = now.cell, b = now.bend;
         now.between(down, up, keyboardUp);
-        // Gone by half way: the thread's text is over its dots from there.
-        bot.setShade(faceUp ? 1f : Math.max(0f, 1f - 2f * keyboardUp));
-        if (x != now.cx || y != now.cy || c != now.cell || b != now.bend) redraw();
+        shade();
+        boolean moved = x != now.cx || y != now.cy || c != now.cell || b != now.bend;
+        if (water != null) {
+            float wh = window.h, ww = window.w, wy = window.y;
+            placeWindow();
+            if (moved || wh != window.h || ww != window.w || wy != window.y) {
+                water.setPlaces(now, window, small);
+                water.follow();
+                moved = true;
+            }
+            showWindow();
+        }
+        if (moved) redraw();
+    }
+
+    /** Gone by half way where the keyboard leaves no room for the face, or for the open window: the thread is there then. */
+    private void shade() {
+        bot.setShade((isWindowOpen() ? roomUp : faceUp) ? 1f : Math.max(0f, 1f - 2f * stoodAt));
+    }
+
+    // ---- the window -----------------------------------------------------------------------
+
+    /** What shows through the window; it lies under every dot. */
+    public void setWindowView(@NonNull SheetWindow view) {
+        if (under != null) removeView(under);
+        under = view;
+        view.setVisibility(INVISIBLE);
+        addView(view, 0, new LayoutParams(0, 0));
+        sizeWindow();
+    }
+
+    public void setWindowListener(@Nullable WindowListener listener) {
+        windowListener = listener;
+    }
+
+    /** Whether the page has room for a window as the keyboard stands. */
+    public boolean hasWindowRoom() {
+        return under != null && face && roomDown && sheet != null && (roomUp || stoodAt < .5f);
+    }
+
+    /** Keeps the last lines in view in a window lower than the terminal, after it printed. */
+    public void followText() {
+        if (under != null && isWindowOpen()) under.follow();
+    }
+
+    /** Whether a window is open or opening. */
+    public boolean isWindowOpen() {
+        return water != null && water.isOpen();
+    }
+
+    /** Whether it is open and the keyboard leaves it its place. */
+    public boolean isWindowInView() {
+        return isWindowOpen() && (roomUp || stoodAt < .5f);
+    }
+
+    /** Moves the dots aside for the window, or shows it at once without {@code moving}. False with no room for it. */
+    public boolean openWindow(boolean moving) {
+        if (!hasWindowRoom()) return false;
+        if (isWindowOpen()) return true;
+        if (!moving || !isShown() || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            settleOpen();
+            return true;
+        }
+        water(true);
+        return true;
+    }
+
+    /** Brings the dots back over the window, or closes it at once without {@code moving}. */
+    public void closeWindow(boolean moving) {
+        if (water == null) return;
+        if (moving && isShown() && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            if (water.isOpen()) water(false);
+            return;
+        }
+        stopTide();
+        dry();
+        redraw();
+        tellSettled(false);
+    }
+
+    private void settleOpen() {
+        stopTide();
+        if (water == null) makeWater();
+        water.settle(true);
+        between = 1f;
+        shade();
+        showWindow();
+        redraw();
+        tellSettled(true);
+    }
+
+    private void makeWater() {
+        placeWindow();
+        water = new DotWater(sheet, pageWidth, pageHeight, windowDown.length(), density);
+        water.setPlaces(now, window, small);
+        water.settle(false);
+        if (batch == null) batch = new DotBatch(density);
+    }
+
+    private void water(boolean opens) {
+        stopTide();
+        if (water == null) makeWater();
+        water.begin(opens);
+        shade();
+        stepsDone = 0;
+        between = 1f;
+        // Every dot of the page may move, the face's below its usual room too.
+        bot.setBottom(getHeight());
+        float lasts = opens ? DotWater.OPEN_S : DotWater.CLOSE_S;
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, lasts).setDuration(Math.round(1000f * lasts));
+        a.setInterpolator(null);
+        a.addUpdateListener(v -> runTo((float) v.getAnimatedValue()));
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(@NonNull android.animation.Animator animation) {
+                if (tide != animation) return;
+                tide = null;
+                water.settle(opens);
+                between = 1f;
+                if (!opens) dry();
+                showWindow();
+                bot.setBottom(faceBottom());
+                redraw();
+                tellSettled(opens);
+            }
+        });
+        tide = a;
+        a.start();
+    }
+
+    /** The water {@code seconds} after it began; drawn between two of its steps. */
+    private void runTo(float seconds) {
+        DotWater w = water;
+        if (w == null) return;
+        int steps = (int) (seconds / DotWater.STEP_S);
+        for (; stepsDone < steps; stepsDone++) w.step();
+        between = w.moving() ? seconds / DotWater.STEP_S - steps : 1f;
+        showWindow();
+        redraw();
+    }
+
+    private void stopTide() {
+        android.animation.ValueAnimator a = tide;
+        tide = null;
+        if (a != null) a.cancel();
+    }
+
+    private void dry() {
+        water = null;
+        shade();
+        if (under != null) {
+            under.setVisibility(INVISIBLE);
+            under.showThrough(null);
+        }
+        bot.setBottom(faceBottom());
+    }
+
+    private void tellSettled(boolean open) {
+        if (windowListener != null) windowListener.onWindowSettled(open);
+    }
+
+    /** The window that fits this room; false when it is too small for one. */
+    private boolean windowIn(WindowShape into, float width, float top, float room) {
+        float h = room - (WINDOW_TOP_DP + WINDOW_UNDER_DP) * density;
+        if (h < WINDOW_LEAST_DP * density) return false;
+        into.set(WINDOW_SIDE_DP * density, top + WINDOW_TOP_DP * density, width - 2 * WINDOW_SIDE_DP * density, h,
+            WINDOW_CORNER_DP * density);
+        return true;
+    }
+
+    /** The window and the small face as the keyboard stands. */
+    private void placeWindow() {
+        window.between(windowDown, windowUp, stoodAt);
+        float cell = Math.min(SMALL_CELL_DP * density, (window.h - 1.3f * SMALL_TOP_DP * density) / BotRaster.ROWS);
+        small.set(window.x + window.w - SMALL_SIDE_DP * density - cell * BotRaster.COLS / 2f,
+            window.y + SMALL_TOP_DP * density + cell * BotRaster.ROWS / 2f, cell, 0f);
+    }
+
+    private void showWindow() {
+        SheetWindow v = under;
+        DotWater w = water;
+        if (v == null || w == null) return;
+        v.setVisibility(VISIBLE);
+        v.setAlpha(bot.shade() * bot.light());
+        v.place(window, small, w.gathered());
+        v.showThrough(w.moving() ? w : null);
+    }
+
+    /**
+     * The size the window is laid out at, for the next measure: it is the caller's pass. Always the one
+     * with the keyboard down, so a terminal in it keeps its lines; over the keyboard its last ones show.
+     */
+    private void sizeWindow() {
+        if (under == null) return;
+        WindowShape s = windowDown;
+        LayoutParams lp = (LayoutParams) under.getLayoutParams();
+        lp.width = roomDown ? Math.round(s.w) : 0;
+        lp.height = roomDown ? Math.round(s.h) : 0;
+    }
+
+    private void layWindow() {
+        SheetWindow v = under;
+        if (v == null) return;
+        WindowShape s = windowDown;
+        LayoutParams lp = (LayoutParams) v.getLayoutParams();
+        // The chat says where its face stands after this view was measured, in the same pass.
+        if (v.getMeasuredWidth() != lp.width || v.getMeasuredHeight() != lp.height) {
+            v.measure(MeasureSpec.makeMeasureSpec(lp.width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY));
+        }
+        int x = Math.round(s.x), y = Math.round(s.y);
+        v.layout(x, y, x + lp.width, y + lp.height);
+        if (water != null) showWindow();
+    }
+
+    /**
+     * Where the small face has to look to see the point {@code (x, y)} of the window's laid-out
+     * view, px: cells right and down of straight ahead, into {@code out}.
+     */
+    public void lookTo(float x, float y, @NonNull float[] out) {
+        if (under == null) return;
+        float dx = (under.getLeft() + x - small.cx) / density, dy = (under.getTop() + y - under.slide() - small.cy) / density;
+        out[0] = Math.max(-2.7f, Math.min(-1.7f, dx / 82f));
+        out[1] = Math.max(-.8f, Math.min(2.7f, (dy - 60f) / 52f));
+    }
+
+    @Nullable DotWater water() { return water; }
+
+    @NonNull DotBatch batch() { return batch; }
+
+    float between() { return between; }
+
+    @NonNull DotSheet.Place smallPlace() { return small; }
+
+    int offColor() { return off; }
+
+    /** The sheet's own faintness and size of a dot, before the water changes them. */
+    float restAlpha(DotSheet.Dots dots, int k) {
+        return (off >>> 24) / 255f * DotSheet.levelAlpha(dots.level[k]);
+    }
+
+    float restRadius(DotSheet.Dots dots, int k) {
+        float near = Math.min(NEAR_RADIUS_DP * density, NEAR_RADIUS_CELLS * now.cell);
+        return near + (FAR_RADIUS_DP * density - near) * dots.far[k];
+    }
+
+    static float mix(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    /** Every dot but the ones that go with the face, wherever the water has them. */
+    private void drawWater(Canvas canvas, DotWater w) {
+        DotBatch out = batch();
+        out.start(w.count);
+        boolean still = !w.moving();
+        float shade = bot.shade() * bot.light();
+        for (int i = 0; i < w.count; i++) {
+            if (w.goes[i]) continue;
+            boolean cell = i < BotRaster.CELLS;
+            DotSheet.Dots dots = cell ? sheet.face : sheet.rest;
+            int k = cell ? i : i - BotRaster.CELLS;
+            float x = mix(w.wasX[i], w.x[i], between), y = mix(w.wasY[i], w.y[i], between);
+            float look = Math.max(0f, Math.min(1f, mix(w.wasLook[i], w.look[i], between)));
+            float fast = still ? 0f : w.speed(i);
+            float radius = restRadius(dots, k), alpha = restAlpha(dots, k) + .16f * fast;
+            boolean lit = fast > .45f;
+            if (w.hasSlot(i)) {
+                float near = still ? look : look * w.nearSlot(i, x, y), mist = w.mistOf(i), rim = w.rimOf(i);
+                if (w.melts[i]) {
+                    alpha *= 1f - near;
+                    radius *= 1f - .4f * near;
+                } else if (mist > 0f) {
+                    alpha = mix(alpha, mist * MIST_ALPHA * shade, near);
+                    radius = mix(radius, .85f * density, near);
+                } else {
+                    alpha = mix(alpha, (RIM_LEAST + rim * RIM_ALPHA) * shade, near);
+                    radius = mix(radius, (1.5f + .65f * rim) * density, near);
+                    lit |= near > .4f;
+                }
+            } else if (still && w.isUnderWindow(x, y)) {
+                continue;
+            }
+            out.add(x, y, radius, Math.min(.9f, alpha), lit);
+        }
+        out.draw(canvas, off, accent);
+    }
+
+    /** The alpha of a small face's dot that is not lit: it thins out towards the rim. */
+    static float smallAlpha(float gx, float gy) {
+        return SMALL_ALPHA * (1f - DotWater.ease((DotWater.outFrom(gx, gy) - .3f) / .72f));
     }
 
     /** Lights the face, or lets it go dark and leaves the plain sheet, over {@code ms}. */
     public void lightFace(boolean lit, long ms) {
         if (light != null) light.cancel();
         light = android.animation.ValueAnimator.ofFloat(bot.light(), lit ? 1f : 0f).setDuration(ms);
-        light.addUpdateListener(a -> bot.setLight((float) a.getAnimatedValue()));
+        light.addUpdateListener(a -> {
+            bot.setLight((float) a.getAnimatedValue());
+            if (water == null) return;
+            showWindow();
+            ground.invalidate();
+        });
         light.start();
     }
 
@@ -124,7 +481,14 @@ public final class DotSheetView extends FrameLayout {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        bot.setBottom(faceBottom());
+        layWindow();
+        bot.setBottom(tide != null ? getHeight() : faceBottom());
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (tide != null) tide.end();
     }
 
     private void redraw() {
@@ -146,6 +510,10 @@ public final class DotSheetView extends FrameLayout {
 
     private void drawGround(Canvas canvas) {
         if (sheet == null) return;
+        if (water != null) {
+            drawWater(canvas, water);
+            return;
+        }
         // With no room for a face its cells are dots like any other.
         if (!face) drawRun(canvas, sheet.face, null, null, null);
         drawRun(canvas, sheet.rest, null, null, null);

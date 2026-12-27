@@ -33,6 +33,7 @@ import com.termux.ai.FirstUse;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
+import com.termux.terminal.TerminalSession;
 import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
@@ -117,6 +118,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantDictation dictation;
     private final AssistantContextWindow window;
     private final AssistantOffersController offers;
+    private final AssistantTerminalStage stage;
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "assistant-page");
         t.setDaemon(true);
@@ -182,6 +184,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { Snackbar.make(page, message, Snackbar.LENGTH_SHORT).show(); }
         });
+        stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot,
+            AssistantShells.shared(), () -> {
+                chatView.onWindowChanged();
+                // The rows name what the window does not show.
+                scheduleRender();
+            });
         chatView.setListener(this);
         chatView.composer().setListener(this);
         chatsView.setListener(this);
@@ -206,6 +214,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         status.removeObserver(this);
         status.addObserver(this);
         updateFace();
+        stage.onShown();
         conversation.attach();
         render();
         offers.onShown();
@@ -224,6 +233,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void onHidden() {
         if (!shown) return;
         shown = false;
+        stage.onHidden();
         offers.onHidden();
         engine.removeListener(engineListener);
         screen.setDictating(false);
@@ -317,14 +327,21 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.offerE2b = model != null && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
             && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.DOWNLOADING
             && !AssistantModelStatus.sameModel(model.defaultModel.modelId, AssistantModelStatus.MODEL_E2B);
+        // The window first: a row says what it does not show.
+        stage.render(snap.chatId, snap.generatingHere ? snap.generatingId : 0L, snap.job);
+        rc.job = snap.job;
+        rc.asksElsewhere = snap.askingChatId > 0;
+        rc.terminalInView = stage.shows(snap.generatingId);
+        rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
+        rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
-        boolean follow = forceFollow || chatView.atBottom();
+        boolean follow = forceFollow || chatView.followsEnd();
         forceFollow = false;
         chatView.adapter().submit(rows);
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
-        if (follow) chatView.thread().post(chatView::scrollToEnd);
+        if (follow) chatView.thread().post(chatView::followEnd);
         else chatView.updateJump();
         chatView.setNewChatEnabled(!rows.isEmpty());
         chatView.composer().setGenerating(snap.generatingHere);
@@ -342,6 +359,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantModelStatus.Kind kind = model == null ? AssistantModelStatus.Kind.NONE : model.defaultModel.state.kind;
         AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(snap.generatingHere,
             snap.liveEmpty(), kind, snap.phase);
+        stage = AssistantModelPresenter.stage(stage, snap.job);
         String name = model == null ? "" : modelName(model.defaultModel.modelId, false);
         chatView.setAnswerStatus(stage, name);
     }
@@ -400,6 +418,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             botLiveLength = 0;
         }
         if (!snap.contains(id)) return;
+        if (snap.job != null && snap.job.asks()) {
+            // It asked the user something: no glances about, it waits with its eyes on them.
+            bot.setWaiting(false);
+            return;
+        }
         String live = snap.liveText;
         botText(live == null ? 0 : live.length());
     }
@@ -655,6 +678,28 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (AssistantCards.shared().decline(messageId)) {
             render();
         }
+    }
+
+    @Override
+    public void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
+        // Also from the middle of a long command: what it leads to stands at the end.
+        forceFollow |= AssistantApprovals.shared().answer(messageId, step, answer);
+    }
+
+    @Override
+    public void openAskingChat() {
+        long asking = conversation.snapshot().askingChatId;
+        if (asking > 0) openChat(asking);
+    }
+
+    /** The chat's terminal opens in a Workspace; the page lets go of it. */
+    @Override
+    public void openTerminal() {
+        TerminalSession shell = AssistantShells.shared().shellOf(conversation.snapshot().chatId);
+        if (shell == null) return;
+        stage.letGo();
+        AssistantShells.shared().openInWorkspace(shell);
+        render();
     }
 
     @Override

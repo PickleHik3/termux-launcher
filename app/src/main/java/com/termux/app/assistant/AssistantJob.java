@@ -1,0 +1,146 @@
+package com.termux.app.assistant;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * What one answer did in the Assistant's terminal: each command, how it ended and the end of what it
+ * printed. Kept with the answer as JSON, so a reopened chat still shows it. Immutable: every change
+ * is a new job, so the page's thread reads one without a lock.
+ */
+public final class AssistantJob {
+
+    /** Where a step is. {@link #ASKING} waits for the user's word. */
+    public enum State { ASKING, RUNNING, DONE, REFUSED, STOPPED }
+
+    /** The most of a step's output kept with the answer. */
+    static final int KEPT_OUTPUT_CHARS = 2000;
+
+    public static final class Step {
+        @NonNull public final String command;
+        @NonNull public final State state;
+        /** Null while it runs, or when the shell did not say. */
+        @Nullable public final Integer exitCode;
+        @NonNull public final String output;
+
+        Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
+            this.command = command;
+            this.state = state;
+            this.exitCode = exitCode;
+            this.output = output;
+        }
+
+        /** It ended and said that it failed. */
+        public boolean failed() {
+            return state == State.DONE && exitCode != null && exitCode != 0;
+        }
+    }
+
+    static final AssistantJob NONE = new AssistantJob(Collections.emptyList());
+
+    @NonNull public final List<Step> steps;
+
+    private AssistantJob(@NonNull List<Step> steps) {
+        this.steps = Collections.unmodifiableList(steps);
+    }
+
+    public boolean isEmpty() {
+        return steps.isEmpty();
+    }
+
+    /** The newest step, or null. */
+    @Nullable
+    public Step last() {
+        return steps.isEmpty() ? null : steps.get(steps.size() - 1);
+    }
+
+    /** Its newest command waits for the user's word. */
+    boolean asks() {
+        Step last = last();
+        return last != null && last.state == State.ASKING;
+    }
+
+    /** The commands that ran, so not the ones refused or still asked about. */
+    public int ran() {
+        int n = 0;
+        for (Step step : steps) if (step.state != State.REFUSED && step.state != State.ASKING) n++;
+        return n;
+    }
+
+    /** What the page shows of it, so that a change reads as one. */
+    @NonNull
+    String signature() {
+        Step last = last();
+        return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode + " " + last.output.length();
+    }
+
+    @NonNull
+    AssistantJob with(@NonNull String command, @NonNull State state) {
+        List<Step> next = new ArrayList<>(steps);
+        next.add(new Step(command, state, null, ""));
+        return new AssistantJob(next);
+    }
+
+    /** The newest step moved on. */
+    @NonNull
+    AssistantJob lastBecame(@NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
+        if (steps.isEmpty()) return this;
+        List<Step> next = new ArrayList<>(steps);
+        Step step = next.remove(next.size() - 1);
+        String kept = output.length() <= KEPT_OUTPUT_CHARS ? output
+            : output.substring(output.length() - KEPT_OUTPUT_CHARS);
+        next.add(new Step(step.command, state, exitCode, kept));
+        return new AssistantJob(next);
+    }
+
+    /** The job as an ended answer leaves it: nothing still asks or runs. */
+    @NonNull
+    AssistantJob ended() {
+        Step last = last();
+        if (last == null || (last.state != State.ASKING && last.state != State.RUNNING)) return this;
+        return lastBecame(last.state == State.ASKING ? State.REFUSED : State.STOPPED, null, last.output);
+    }
+
+    @Nullable
+    String toJson() {
+        if (steps.isEmpty()) return null;
+        try {
+            JSONArray out = new JSONArray();
+            for (Step step : steps) {
+                JSONObject each = new JSONObject().put("command", step.command)
+                    .put("state", step.state.name()).put("output", step.output);
+                if (step.exitCode != null) each.put("exit", step.exitCode.intValue());
+                out.put(each);
+            }
+            return new JSONObject().put("steps", out).toString();
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** The job of a stored answer; {@link #NONE} for none or one that cannot be read. */
+    @NonNull
+    public static AssistantJob fromJson(@Nullable String json) {
+        if (json == null || json.isEmpty()) return NONE;
+        try {
+            JSONArray stored = new JSONObject(json).getJSONArray("steps");
+            List<Step> steps = new ArrayList<>();
+            for (int i = 0; i < stored.length(); i++) {
+                JSONObject each = stored.getJSONObject(i);
+                steps.add(new Step(each.getString("command"), State.valueOf(each.getString("state")),
+                    each.has("exit") ? each.getInt("exit") : null, each.optString("output", "")));
+            }
+            return new AssistantJob(steps);
+        } catch (JSONException | IllegalArgumentException e) {
+            return NONE;
+        }
+    }
+}

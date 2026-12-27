@@ -57,15 +57,23 @@ final class AssistantSettingsTurn {
      * tools to read it: what no setting does, it explains. It has no question to ask: offered
      * {@link #TOOL_ASK}, a small model asks back what the request already said.
      */
-    private static final String LOCAL_INSTRUCTIONS =
-        "You are the assistant of Trmx Launcher, an Android home screen with a built-in terminal. "
-            + "If one of the settings listed below does exactly what the user asks, call set_settings "
-            + "once with every change, each an id and the new value, and write nothing else. For a "
+    private static final String LOCAL_INSTRUCTIONS = explaining(
+        "call set_settings once with every change, each an id and the new value, and write nothing else. ",
+        "do not call anything");
+    /** {@link #LOCAL_INSTRUCTIONS} for a model that takes no tools: it writes what {@link #lineCalls} reads. */
+    private static final String WRITTEN_INSTRUCTIONS = explaining(
+        "answer with nothing but one line for each change, like this: set_setting terminal.font_size up\n", "write no such line");
+
+    @NonNull
+    private static String explaining(@NonNull String change, @NonNull String changeNothing) {
+        return "You are the assistant of Trmx Launcher, an Android home screen with a built-in terminal. "
+            + "If one of the settings listed below does exactly what the user asks, " + change + "For a "
             + "relative request (bigger, less, a bit more), use the value up or down. Never change a "
-            + "setting that is only related. If no listed setting does it, do not call anything: tell "
+            + "setting that is only related. If no listed setting does it, " + changeNothing + ": tell "
             + "the user how to do it from the guide parts under the message, in at most two short "
             + "sentences, naming keys, buttons and menus as they do. If the message is not about the "
             + "launcher, answer it normally and briefly.";
+    }
 
     /** A setting of this turn's shortlist with the value it holds now. */
     static final class Candidate {
@@ -216,6 +224,12 @@ final class AssistantSettingsTurn {
         return instructions(LOCAL_INSTRUCTIONS, shortlist);
     }
 
+    /** {@link #instructions(Shortlist)} for an online model that takes no tools. */
+    @NonNull
+    static String writtenInstructions(@NonNull Shortlist shortlist) {
+        return instructions(WRITTEN_INSTRUCTIONS, shortlist);
+    }
+
     @NonNull
     private static String instructions(@NonNull String lead, @NonNull Shortlist shortlist) {
         StringBuilder out = new StringBuilder(lead).append("\n\nSettings:");
@@ -304,7 +318,7 @@ final class AssistantSettingsTurn {
             }
         }
         String rest = text == null ? "" : text;
-        if (calls.isEmpty()) rest = looseCalls(rest, calls);
+        if (calls.isEmpty()) rest = looseCalls(named(shortlist, rest), calls);
         calls = oneChangeEach(calls);
         List<SettingsRegistry.Change> changes = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -453,6 +467,43 @@ final class AssistantSettingsTurn {
             Object value = from.opt(key);
             if (value != null && value != JSONObject.NULL) into.put(key, String.valueOf(value));
         }
+    }
+
+    /** Some models leave the call's name out: a line that is an offered setting's id and one word gets it back. */
+    @NonNull
+    private static String named(@NonNull Shortlist shortlist, @NonNull String text) {
+        String[] lines = text.split("\n", -1);
+        boolean found = false;
+        for (int i = 0; i < lines.length; i++) {
+            String line = unquote(lines[i]);
+            if (line.startsWith(TOOL_SET_ONE + " ") && !line.equals(lines[i].trim())) {
+                // The whole line in backticks.
+                lines[i] = line;
+                found = true;
+            }
+            String[] words = lines[i].trim().split("\\s+");
+            if (words.length != 2) continue;
+            for (Candidate c : shortlist.offered) {
+                if (!c.declaration.id.equals(unquote(words[0]))) continue;
+                lines[i] = TOOL_SET_ONE + " " + words[0] + " " + words[1];
+                found = true;
+            }
+        }
+        return found ? String.join("\n", lines) : text;
+    }
+
+    /** Whether {@code text}, as far as it has come, is a change written on a line and no sentence. */
+    static boolean beginsCallLine(@NonNull Shortlist shortlist, @NonNull CharSequence text) {
+        String t = text.toString().trim();
+        while (!t.isEmpty() && "`'\"-* ".indexOf(t.charAt(0)) >= 0) t = t.substring(1);
+        if (t.isEmpty()) return false;
+        String word = t.split("\\s", 2)[0];
+        boolean whole = word.length() < t.length();
+        if (whole ? word.equals(TOOL_SET_ONE) : TOOL_SET_ONE.startsWith(word)) return true;
+        for (Candidate c : shortlist.offered) {
+            if (whole ? word.equals(c.declaration.id) : c.declaration.id.startsWith(word)) return true;
+        }
+        return false;
     }
 
     // ---- loose text: what a model that does not return a proper call writes instead

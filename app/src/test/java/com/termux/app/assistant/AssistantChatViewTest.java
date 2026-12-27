@@ -286,6 +286,81 @@ public class AssistantChatViewTest {
         assertTrue(cell + " " + chat.sheet().cellPx(), chat.sheet().cellPx() > 0.4f * cell);
     }
 
+    private static void drag(View view, int px) {
+        long t = android.os.SystemClock.uptimeMillis();
+        float x = view.getWidth() / 2f, y = view.getHeight() * 0.8f;
+        int[] actions = {android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE,
+            android.view.MotionEvent.ACTION_MOVE, android.view.MotionEvent.ACTION_CANCEL};
+        for (int i = 0; i < actions.length; i++) {
+            android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t + 20L * i, actions[i], x, y - px * Math.min(2, i) / 2f, 0);
+            view.onTouchEvent(e);
+            e.recycle();
+        }
+    }
+
+    /** Seen on a low screen: "Run" stood in view and the command it runs did not. */
+    @Test
+    public void aCommandTallerThanTheRoomIsReadFromItsTop() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d);
+        layout(chat, w, h);
+        StringBuilder command = new StringBuilder("rm -r site");
+        for (int i = 0; i < 30; i++) command.append("\necho ").append(i);
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2;
+        context.job = AssistantJob.NONE.with(command.toString(), AssistantJob.State.ASKING);
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "clean up"),
+            answer(2, "Let me see.", AssistantMessage.STATE_STREAMING, null)), -1, context));
+        layout(chat, w, h);
+        chat.followEnd();
+        layout(chat, w, h);
+        View card = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 1);
+        assertTrue("its top is in view: " + card.getTop(), card.getTop() >= 0);
+        assertFalse("the buttons are further down", chat.atBottom());
+        assertTrue("what the word on it leads to is followed", chat.followsEnd());
+        // Less room, as over a keyboard, keeps the command there.
+        layout(chat, w, h - Math.round(60 * d));
+        assertTrue(card.getTop() >= 0);
+        // Read, and scrolled to its buttons: nothing takes the user back up.
+        for (int i = 0; i < 40 && !chat.atBottom(); i++) drag(chat.thread(), 200);
+        assertTrue(chat.atBottom());
+        layout(chat, w, h);
+        layout(chat, w, h);
+        assertTrue(chat.atBottom());
+    }
+
+    /** Seen on an emulator: one layout pass measured the page at two heights, and the opening was cut to its end. */
+    @Test
+    public void aPageMeasuredTwiceInOnePassLetsAnOpeningWindowMove() {
+        AssistantChatView chat = attached();
+        android.widget.FrameLayout page = new android.widget.FrameLayout(chat.getContext());
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        activity.setContentView(page);
+        ((android.view.ViewGroup) chat.getParent()).removeView(chat);
+        page.addView(chat.sheet());
+        page.addView(chat);
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(392 * d), h = Math.round(692 * d);
+        layout(page, w, h);
+        boolean[] settled = {false};
+        chat.sheet().setWindowView(new com.termux.app.assistant.face.SheetWindow(chat.getContext()));
+        chat.sheet().setWindowListener(open -> settled[0] = true);
+        layout(page, w, h);
+        assertTrue(chat.sheet().openWindow(true));
+        chat.forceLayout();
+        page.forceLayout();
+        for (int tall : new int[] {h - Math.round(24 * d), h}) {
+            page.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(tall, View.MeasureSpec.EXACTLY));
+        }
+        page.layout(0, 0, w, h);
+        assertFalse("it opens still", settled[0]);
+        ShadowLooper.idleMainLooper(6, TimeUnit.SECONDS);
+        assertTrue(settled[0]);
+        assertTrue(chat.sheet().isWindowOpen());
+    }
+
     @Test
     public void aKeyboardThatDoesNotRideMovesTheFaceThoughTheAnswerKeepsGrowing() {
         AssistantChatView chat = attached();

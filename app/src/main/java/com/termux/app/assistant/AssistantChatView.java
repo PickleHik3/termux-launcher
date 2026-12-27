@@ -266,12 +266,25 @@ final class AssistantChatView extends LinearLayout {
         });
         jump.setOnClickListener(v -> {
             int last = adapter.getItemCount() - 1;
+            View card = layout.findViewByPosition(last);
+            if (adapter.askedAtEnd() != null && (card == null || card.getTop() < 0)) {
+                // First to the command; its buttons are the next step.
+                scrollToEnd();
+                return;
+            }
+            readCommand = adapter.askedAtEnd();
             if (last >= 0) thread.smoothScrollToPosition(last);
             AssistantUi.setVisible(jump, false);
         });
         thread.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
                 updateJump();
+            }
+
+            @Override public void onScrollStateChanged(@NonNull RecyclerView rv, int state) {
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING && layout.findViewByPosition(adapter.getItemCount() - 1) != null) {
+                    readCommand = adapter.askedAtEnd();
+                }
             }
         });
         applyPalette(palette);
@@ -335,7 +348,6 @@ final class AssistantChatView extends LinearLayout {
     private final float density;
     private final BotBand.Result bandWanted = new BotBand.Result();
     private final BotBand.Result bandOther = new BotBand.Result();
-    private final BotBand.Result bandApplied = new BotBand.Result();
     private boolean keyboardUp;
     /** The chat's height at rest with the keyboard down, as last measured, and its width then, px (0 unknown). */
     private int downHeightPx;
@@ -350,12 +362,16 @@ final class AssistantChatView extends LinearLayout {
     private int upHeightPx;
     /** The share of the page's height a keyboard is taken to cover before one was seen. */
     private static final float FIRST_RIDE_FRACTION = 0.42f;
+    /** The band an open window has over the keyboard, about four lines of text, and what must stay under it, dp. */
+    private static final float WINDOW_BAND_DP = 122f, UNDER_WINDOW_DP = 190f;
     /** How much more room the face has with the keyboard down than in the band as laid out, px. */
     private int bandMorePx;
     private final Runnable settleFace = () -> {
         stopSettling();
         standFace(keyboardUp ? 1f : 0f);
     };
+    /** The command asked about whose card the user has scrolled. */
+    @Nullable private String readCommand;
     /** Whether {@link #settleFace} waits: an answer that keeps growing measures often, and must not put it off. */
     private boolean settling;
 
@@ -391,16 +407,35 @@ final class AssistantChatView extends LinearLayout {
         BotBand.compute(widthPx / density, downPx / density, keyboardUp, bandWanted);
         BotBand.compute(widthPx / density, downPx / density, !keyboardUp, bandOther);
         BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
-        sheet.setPage(widthPx + getPaddingLeft() + getPaddingRight(), downPx, faceYPx(down),
-            down.cellDp * density, faceYPx(up), up.cellDp * density);
-        bandMorePx = down.visible() && keyboardUp ? Math.round((down.bandDp - up.bandDp) * density) : 0;
-        if (!bandWanted.sameAs(bandApplied)) {
-            bandApplied.set(bandWanted);
-            LayoutParams lp = (LayoutParams) band.getLayoutParams();
-            lp.height = Math.round(bandWanted.bandDp * density);
-        }
+        float upDp = sheet.isWindowOpen() ? Math.max(up.bandDp, windowBandDp(up)) : up.bandDp;
+        bandMorePx = down.visible() && keyboardUp ? Math.round((down.bandDp - upDp) * density) : 0;
+        ((LayoutParams) band.getLayoutParams()).height = Math.round((keyboardUp ? upDp : down.bandDp) * density);
         if (riding || (ease != null && ease.isRunning())) standFace(faceUp);
         else settleFace(heightPx);
+    }
+
+    /**
+     * Tells the sheet its page and the face's places in it. When laid out, not when measured: one
+     * pass may measure the page at two heights, and each new page makes the sheet's dots anew.
+     */
+    private void placeSheet() {
+        if (facePx == 0) return;
+        BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
+        sheet.setPage(getWidth(), facePx, faceYPx(down), down.cellDp * density, faceYPx(up), up.cellDp * density,
+            BotBand.HEADER_DP * density, down.bandDp * density, windowBandDp(up) * density);
+        sheet.standAt(faceUp);
+    }
+
+    /** The band a window gets over the keyboard; 0 on a page too low for one there. */
+    private float windowBandDp(@NonNull BotBand.Result up) {
+        float page = (upHeightPx > 0 ? upHeightPx : (1f - FIRST_RIDE_FRACTION) * facePx) / density;
+        boolean fits = up.visible() && page >= BotBand.HEADER_DP + WINDOW_BAND_DP + UNDER_WINDOW_DP;
+        return fits ? Math.max(up.bandDp, WINDOW_BAND_DP) : 0f;
+    }
+
+    /** The sheet's window opened or closed: over the keyboard it has more room than the face. */
+    void onWindowChanged() {
+        if (keyboardUp) requestLayout();
     }
 
     private float faceYPx(@NonNull BotBand.Result r) {
@@ -490,7 +525,7 @@ final class AssistantChatView extends LinearLayout {
 
     int bandHeightPx() { return ((LayoutParams) band.getLayoutParams()).height; }
 
-    float botCellDp() { return bandApplied.cellDp; }
+    float botCellDp() { return bandWanted.cellDp; }
 
     /** The page's ground: the sheet of dots with the face in it, for the page to put behind this view. */
     @NonNull DotSheetView sheet() { return sheet; }
@@ -570,9 +605,36 @@ final class AssistantChatView extends LinearLayout {
         // that is the question, and the answer read to its end would go out of sight.
         int before = thread.getHeight();
         super.onLayout(changed, l, t, r, b);
+        placeSheet();
         if (stoodAtEnd && thread.getHeight() < before && !atBottom()) thread.scrollBy(0, PAST_THE_END_PX);
+        showAskedCommand();
         cutThread();
         if (footLiftPx != 0) fadeStrips();
+    }
+
+    /**
+     * The command is read before the buttons are reached: a card that asks about one and is taller
+     * than the room stands at its top, until the user scrolls.
+     */
+    private void showAskedCommand() {
+        String asked = adapter.askedAtEnd();
+        if (asked == null || asked.equals(readCommand)) return;
+        View card = layout.findViewByPosition(adapter.getItemCount() - 1);
+        if (card == null) return;
+        // With room for all of it, as after a turn upright, it stands at the end like any other.
+        thread.scrollBy(0, readsCommand() ? card.getTop() - commandTopPx() : PAST_THE_END_PX);
+    }
+
+    private int commandTopPx() {
+        return thread.getVerticalFadingEdgeLength() * 3 / 4;
+    }
+
+    /** Whether the thread's end is a command too tall for the room that the user has not scrolled yet. */
+    private boolean readsCommand() {
+        String asked = adapter.askedAtEnd();
+        if (asked == null || asked.equals(readCommand)) return false;
+        View card = layout.findViewByPosition(adapter.getItemCount() - 1);
+        return card != null && card.getHeight() > thread.getHeight() - thread.getPaddingBottom() - commandTopPx();
     }
 
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
@@ -610,9 +672,13 @@ final class AssistantChatView extends LinearLayout {
             case LOADING_MODEL: line = c.getString(R.string.assistant_status_loading, modelName); break;
             case WAITING: line = c.getString(R.string.assistant_status_waiting); break;
             case THINKING: line = c.getString(R.string.assistant_status_thinking); break;
+            case ASKING: line = c.getString(R.string.assistant_status_asking); break;
+            case WORKING: line = c.getString(R.string.assistant_status_working); break;
             default: line = c.getString(R.string.assistant_status_responding); break;
         }
         AssistantUi.setText(answerStatusText, line);
+        // While it waits for the user nothing goes round.
+        AssistantUi.setVisible(answerSpinner, stage != AssistantModelPresenter.Stage.ASKING);
         AssistantUi.setVisible(answerStatus, true);
     }
 
@@ -840,6 +906,17 @@ final class AssistantChatView extends LinearLayout {
     /** Whether the thread is showing its newest message (or has nothing to scroll). */
     boolean atBottom() {
         return !thread.canScrollVertically(1);
+    }
+
+    /** Whether new rows are followed: the thread is at its end, or stands at a tall command there that is being read. */
+    boolean followsEnd() {
+        return atBottom() || readsCommand();
+    }
+
+    /** To the end after new rows, unless a command there is still being read. */
+    void followEnd() {
+        if (readsCommand()) updateJump();
+        else scrollToEnd();
     }
 
     void scrollToEnd() {

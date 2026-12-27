@@ -112,6 +112,9 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void undoCard(long messageId) { holder[0].undoCard(messageId); }
             @Override public void declineCard(long messageId) { holder[0].declineCard(messageId); }
             @Override public void openSettingsSearch(@NonNull String query) { holder[0].openSettingsSearch(query); }
+            @Override public void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) { holder[0].answerCommand(messageId, step, answer); }
+            @Override public void openAskingChat() { holder[0].openAskingChat(); }
+            @Override public void openTerminal() { holder[0].openTerminal(); }
         });
         chats = new AssistantChatsView(context, palette);
         addView(chat.sheet(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

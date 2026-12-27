@@ -378,7 +378,7 @@ public final class AssistantModelStatus {
 
     // ----------------------------------------------------------------------------------- actions
 
-    /** Makes this the launcher's default assistant model, the pick the Model centre and the API use. */
+    /** Makes this the launcher's default assistant model, the pick the Assistant row and the API use. */
     public void setDefaultAssistantModel(@NonNull String modelId, @Nullable Callback callback) {
         run(() -> actions.setDefaultAssistantModel(modelId), callback);
     }
