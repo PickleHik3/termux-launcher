@@ -65,7 +65,8 @@ final class AssistantTerminalTurn {
     /** And for a model that can work in it. */
     static final String SHARED_WORK =
         " Read more with read_terminal and its pane number. Work in your own terminal; run or type something in theirs only "
-            + "when they ask for it there, or it can only be done there.";
+            + "when they ask for it there, or it can only be done there. If a line stands half typed at a prompt inside ssh "
+            + "or tmux there, ask them to clear it before you type.";
 
     /** {@code shell}: the user's, by name. */
     @NonNull
@@ -184,10 +185,10 @@ final class AssistantTerminalTurn {
         if (!types) wanted = wanted.trim();
         if (wanted.isEmpty()) return "Nothing to run: the " + (types ? "text" : "command") + " was empty.";
         wanted = wanted.replace("\r\n", "\n");
-        // Typed, a tab completes what stands on the line: more would run than was read.
         boolean shared = terminal.isShared(chatId, pane);
-        if (shared && mayCallUpHistory(wanted) && terminal.callsUpHistory(chatId, pane)) return "Nothing ran: in the user's shell a word that begins with ! calls up "
+        if (shared && mayCallUpHistory(wanted) && terminal.callsUpHistory(chatId, pane)) return "Nothing ran: in the user's shell a word that begins with !, or a line that begins with ^, calls up "
             + "an earlier command, which the user could not read here. Write it without.";
+        // Typed, a tab completes what stands on the line: more would run than was read.
         String hidden = types && wanted.indexOf('\t') >= 0 ? "a tab" : hiddenCharacter(wanted);
         if (hidden != null) return "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out.";
         // Ctrl+C stops something the user already let run; it needs no word of its own.
@@ -199,6 +200,8 @@ final class AssistantTerminalTurn {
 
     /** Whether a shell that expands its history would read {@code typed} as another command than it says. */
     static boolean mayCallUpHistory(@NonNull String typed) {
+        // "^build^clean" is the command before, changed.
+        if (typed.startsWith("^") || typed.contains("\n^")) return true;
         // Between single quotes it is plain text; with other quoting beside them it takes a shell to tell.
         if (typed.matches("[^\"\\\\#']*('[^\"\\\\#']*'[^\"\\\\#']*)+")) typed = typed.replaceAll("'[^']*'", "''");
         for (int i = typed.indexOf('!'); i >= 0; i = typed.indexOf('!', i + 1)) {

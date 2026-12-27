@@ -43,4 +43,7 @@ printed, try again. An on-device model gets none of this: help and settings are 
    alone. "Allow for this chat" there is an answer of its own, for that terminal, and ctrl+c asks as
    well, since what it would stop is the user's. The user takes it back in one tap: what runs there runs
    on, and nothing more is read. Offered only while the model can use a terminal; a list to pick from, never
-   "the one in front", so that nothing is sent the user did not point at.
+   "the one in front", so that nothing is sent the user did not point at. Panes the Assistant set
+   up are not in the list: it reads and uses those anyway, so taking them back would do nothing. What is typed at
+   the user's prompt runs as a command does, on a cleared line, and a key there does nothing: the card
+   could not show what it would run.

@@ -124,6 +124,7 @@ final class AssistantComposer extends FrameLayout {
         send = AssistantUi.iconButton(context, R.drawable.ic_assistant_send, R.string.assistant_send, 0, 24f);
         send.setBackground(null);
         share = AssistantUi.iconButton(context, R.drawable.ic_ms_terminal, R.string.assistant_share_terminal, 0, 24f, 44f);
+        share.setBackground(quietDisc());
         share.setOnClickListener(v -> {
             if (listener != null) listener.onShareTerminal();
         });
@@ -274,12 +275,11 @@ final class AssistantComposer extends FrameLayout {
         setPadding(AssistantUi.dp(c, shares ? 6 : idle || composing ? 16 : 8), AssistantUi.dp(c, idle ? 12 : composing ? 8 : 6),
             AssistantUi.dp(c, idle ? 12 : composing ? 8 : 6), AssistantUi.dp(c, idle ? 10 : composing ? 8 : 6));
         int v = AssistantUi.dp(c, 6);
-        int h = idle || composing ? 0 : AssistantUi.dp(c, 4);
+        int h = idle || composing && !shares ? 0 : AssistantUi.dp(c, 4);
         // The button's icon stands where the words over it begin.
         field.setPadding(shares && idle ? AssistantUi.dp(c, 10) : h, v, h, v);
         chips.setPadding(AssistantUi.dp(c, chipsInRow ? 4 : 6), 0, 0, chipsInRow ? 0 : AssistantUi.dp(c, 2));
         field.setMinLines(composing ? 2 : 1);
-        field.setLineSpacing(0f, composing ? 1.4f : 24f / 16f);
         int gap = AssistantUi.dp(c, composing ? 6 : 4);
         if (idle) {
             field.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -297,8 +297,8 @@ final class AssistantComposer extends FrameLayout {
         } else {
             field.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             int micSize = AssistantUi.dp(c, 44), sendSize = AssistantUi.dp(c, 48);
-            // At the foot of the row, level with the two lines the field begins with.
-            int least = composing ? 2 * (field.getLineHeight() + v) : 0;
+            // At the foot of the row, level with the two lines the field begins with; the last has no gap under it.
+            int least = composing ? 2 * (field.getLineHeight() + v) - Math.round(field.getLineSpacingExtra()) : 0;
             LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(micSize, micSize);
             hp.bottomMargin = Math.max(0, (least - micSize) / 2);
             if (chipsInRow) {
@@ -329,13 +329,18 @@ final class AssistantComposer extends FrameLayout {
     void setShares(boolean offered, @NonNull List<OpenTerminal> terminals) {
         List<OpenTerminal> now = offered ? terminals : Collections.emptyList();
         boolean moves = offered != shares || now.isEmpty() != shared.isEmpty(), differs = !now.equals(shared);
+        boolean same = now.size() == shared.size();
+        for (int i = 0; same && i < now.size(); i++) same = now.get(i).shell == shared.get(i).shell;
         shares = offered;
         shared = now;
         if (moves) {
             layoutScreen();
             refreshMic();
         }
-        if (differs) fillChips();
+        if (!differs) return;
+        // A program may give its terminal another title many times a second: the × under a finger stays.
+        if (same) for (int i = 0; i < now.size(); i++) name((ViewGroup) chips.getChildAt(i), now.get(i));
+        else fillChips();
     }
 
     private void fillChips() {
@@ -373,22 +378,28 @@ final class AssistantComposer extends FrameLayout {
         words.setSingleLine(true);
         words.setMaxWidth(AssistantUi.dp(c, 220));
         words.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        android.text.SpannableString said = new android.text.SpannableString(
-            c.getString(R.string.assistant_share_chip, terminal.name, AssistantSharePicker.placeOf(c, terminal)));
-        int from = said.toString().indexOf(terminal.name);
-        if (from >= 0) said.setSpan(new android.text.style.ForegroundColorSpan(palette.onSurface), from,
-            from + terminal.name.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        words.setText(said);
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT);
         wp.setMarginStart(AssistantUi.dp(c, 8));
         chip.addView(words, wp);
         ImageButton off = AssistantUi.iconButton(c, R.drawable.ic_assistant_close, R.string.assistant_share_terminal,
             palette.onSurfaceVariant, 18f, 40f);
-        off.setContentDescription(c.getString(R.string.assistant_share_stop, terminal.name));
         off.setOnClickListener(v -> remove.run());
         chip.addView(off, new LinearLayout.LayoutParams(AssistantUi.dp(c, 40), AssistantUi.dp(c, 40)));
+        name(chip, terminal);
         return chip;
+    }
+
+    /** Puts the terminal's name and place on its chip. */
+    private void name(@NonNull ViewGroup chip, @NonNull OpenTerminal terminal) {
+        Context c = getContext();
+        android.text.SpannableString said = new android.text.SpannableString(
+            c.getString(R.string.assistant_share_chip, terminal.name, AssistantSharePicker.placeOf(c, terminal)));
+        int from = said.toString().indexOf(terminal.name);
+        if (from >= 0) said.setSpan(new android.text.style.ForegroundColorSpan(palette.onSurface), from,
+            from + terminal.name.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ((TextView) chip.getChildAt(1)).setText(said);
+        chip.getChildAt(2).setContentDescription(c.getString(R.string.assistant_share_stop, terminal.name));
     }
 
     /** Sends the field's text when it is not blank and no answer streams: what Send does, and Enter. */
@@ -460,10 +471,20 @@ final class AssistantComposer extends FrameLayout {
             mic.setBackground(AssistantUi.disc(palette.primary));
             AssistantUi.tint(mic, palette.onPrimary);
         } else {
-            mic.setBackground(AssistantUi.rippleBackground(getContext()));
+            mic.setBackground(quietDisc());
             AssistantUi.tint(mic, palette.onSurface);
         }
         mic.setVisibility(generating && screen == Screen.CONVERSATION ? GONE : VISIBLE);
+    }
+
+    /** What a 44 button shows when it is pressed: a disc no wider than itself, whole at the box's edge. */
+    @NonNull
+    private android.graphics.drawable.Drawable quietDisc() {
+        android.graphics.drawable.Drawable pressed = AssistantUi.rippleBackground(getContext());
+        if (pressed instanceof android.graphics.drawable.RippleDrawable) {
+            ((android.graphics.drawable.RippleDrawable) pressed).setRadius(AssistantUi.dp(this, 22));
+        }
+        return pressed;
     }
 
     private void refreshSend() {
