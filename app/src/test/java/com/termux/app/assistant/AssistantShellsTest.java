@@ -33,6 +33,10 @@ public class AssistantShellsTest {
         final List<String> ran = new ArrayList<>();
         private final StringBuilder line = new StringBuilder();
         private boolean loaded, inFront;
+        /** Its process group: 0 for the one the terminal started, another for one that opened in it. */
+        private int self;
+        /** Marks its prompts, and not when a command starts. */
+        private boolean silentStarts;
         /** Its start-up file runs until then; what is typed meanwhile is echoed and waits. */
         private long startsAt;
         private final StringBuilder waiting = new StringBuilder();
@@ -88,13 +92,18 @@ public class AssistantShellsTest {
         }
 
         private void run(String command) {
-            print("\r\n" + (loaded ? "\033]133;C\007" : ""));
+            print("\r\n" + (loaded && !silentStarts ? "\033]133;C\007" : ""));
             if (command.contains("termux-launcher.bash")) {
                 loaded = true;
                 print("\033[H\033[2J\033[3J");
             } else {
                 ran.add(command);
                 if (command.equals("exec bash")) loaded = false;
+                if (command.equals("fish")) {
+                    self++;
+                    print("\033]133;A\007~ $ ");
+                    return;
+                }
                 if (command.startsWith("serve")) {
                     inFront = true;
                     print("serving on 3000\r\n");
@@ -126,7 +135,9 @@ public class AssistantShellsTest {
 
         @Override public void killShell(@NonNull TerminalSession shell) { }
 
-        @Nullable @Override public Boolean isShellIdle(@NonNull TerminalSession shell) { return !((Bash) shell).inFront; }
+        @Nullable @Override public Integer inFront(@NonNull TerminalSession shell) {
+            return ((Bash) shell).inFront ? 99 : ((Bash) shell).self;
+        }
 
         @Override public boolean showShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { return false; }
 
@@ -186,6 +197,28 @@ public class AssistantShellsTest {
         AssistantTerminal.Result next = shells.run(1, "pwd", 5_000, () -> false);
         assertEquals("ran pwd", next.output);
         assertFalse(next.running);
+    }
+
+    /** "fish" as the last line of ~/.bashrc: the shell the user works in is not the one the terminal started. */
+    @Test
+    public void aShellOpenedInTheFirstOneIsNoProgramInFront() {
+        open(false);
+        bash.self = 7;
+        assertEquals(Integer.valueOf(0), run("ls").exitCode);
+        // Nor one that a command opens, whose first prompt comes with no ended command.
+        assertFalse(shells.run(1, "fish", 5_000, () -> false).running);
+        assertEquals("ran pwd", run("pwd").output);
+        assertEquals(java.util.Arrays.asList("ls", "fish", "pwd"), bash.ran);
+    }
+
+    /** Taken for a line left open, it got ctrl+c in the middle. */
+    @Test
+    public void aProgramIsKnownToRunWhereOnlyPromptsAreMarked() {
+        open(false);
+        bash.silentStarts = true;
+        assertTrue(shells.run(1, "serve", 3_500, () -> false).running);
+        assertTrue(bash.inFront);
+        assertEquals(AssistantShells.BUSY, run("ls").problem);
     }
 
     @Test

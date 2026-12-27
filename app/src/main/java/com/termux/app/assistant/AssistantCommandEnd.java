@@ -25,7 +25,7 @@ final class AssistantCommandEnd {
         /** It marks its prompts and commands; one of them runs. */
         boolean marks, running;
         int ended, prompts;
-        /** Whether the shell itself is in front; null when that cannot be read. */
+        /** Whether what is in front is the shell that stood at the prompt; null when that cannot be read. */
         @Nullable Boolean idle;
         /** The cursor stands after words. */
         boolean midLine;
@@ -34,9 +34,8 @@ final class AssistantCommandEnd {
         /** Where on the screen that is, so that anything printed changes it. */
         @NonNull String place = "";
 
-        /** Its marks know better than the process in front: a start-up file may have opened another shell in it. */
         boolean busy() {
-            return marks ? running : Boolean.FALSE.equals(idle);
+            return running || Boolean.FALSE.equals(idle);
         }
 
         /** The last line alone. */
@@ -81,11 +80,13 @@ final class AssistantCommandEnd {
         }
         // At the very prompt it was typed at, with no mark to say so: another shell took this one's place.
         boolean back = Boolean.TRUE.equals(is.idle) && is.line.equals(before.line) && !is.place.equals(before.place);
-        boolean quiet = back || (is.marks ? !is.running : Boolean.TRUE.equals(is.idle));
+        // The command was another shell: its first prompt has no ended command before it.
+        boolean other = is.marks && !is.running && is.prompts > before.prompts;
+        boolean quiet = back || other || Boolean.TRUE.equals(is.idle) && !is.running;
         if (!quiet) quietSince = -1L;
         else if (quietSince < 0L) quietSince = now;
         else if (now - quietSince >= (is.marks ? UNSAID_MS : QUIET_MS)) {
-            return !back && (is.marks || asksForMore(is)) ? Verdict.UNFINISHED : Verdict.ENDED;
+            return !back && !other && (is.marks || asksForMore(is)) ? Verdict.UNFINISHED : Verdict.ENDED;
         }
         return now - placeSince >= (is.midLine ? ASKS_MS : SILENT_MS) ? Verdict.RUNNING : Verdict.GOING;
     }
