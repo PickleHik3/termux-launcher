@@ -160,9 +160,9 @@ public final class AppDrawerSystemRoleResolver {
         app(roles, packageManager, Intent.CATEGORY_APP_MUSIC, AppDrawerCategory.ENTERTAINMENT);
         app(roles, packageManager, Intent.CATEGORY_APP_MAPS, AppDrawerCategory.TRAVEL);
         app(roles, packageManager, "android.intent.category.APP_FITNESS", AppDrawerCategory.HEALTH);
-        app(roles, packageManager, Intent.CATEGORY_HOME, AppDrawerCategory.UTILITIES);
+        app(roles, packageManager, Intent.CATEGORY_HOME, AppDrawerCategory.PERSONALISATION);
         services(roles, packageManager, "android.net.VpnService", AppDrawerCategory.UTILITIES);
-        services(roles, packageManager, "android.view.InputMethod", AppDrawerCategory.UTILITIES);
+        services(roles, packageManager, "android.view.InputMethod", AppDrawerCategory.PERSONALISATION);
         services(roles, packageManager, "android.service.autofill.AutofillService", AppDrawerCategory.UTILITIES);
         activities(roles, packageManager, new Intent(Intent.ACTION_DIAL, Uri.parse("tel:1")),
             AppDrawerCategory.SOCIAL);
@@ -173,7 +173,7 @@ public final class AppDrawerSystemRoleResolver {
         activities(roles, packageManager, new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0")),
             AppDrawerCategory.TRAVEL);
         activities(roles, packageManager, new Intent(AlarmClock.ACTION_SET_ALARM), AppDrawerCategory.UTILITIES);
-        activities(roles, packageManager, new Intent(Intent.ACTION_SET_WALLPAPER), AppDrawerCategory.UTILITIES);
+        activities(roles, packageManager, new Intent(Intent.ACTION_SET_WALLPAPER), AppDrawerCategory.PERSONALISATION);
         return roles;
     }
 

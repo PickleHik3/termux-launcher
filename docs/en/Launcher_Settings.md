@@ -77,7 +77,8 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
 <!-- asked: how do i use ai assistant | online assistant wont answer | assistant settings -->
 
 **On-device AI** (models, runtime, the local API and read aloud) and **Use a free online
-assistant**. See [On-device AI](On_Device_AI.md).
+assistant**. See [On-device AI](On_Device_AI.md). An online assistant can also
+[run commands for you](On_Device_AI.md#let-the-assistant-run-commands).
 
 ## Keyboard & input
 <!-- asked: how do i change keyboard layout | keyboard wont show up | key sound -->

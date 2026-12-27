@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WORKING, WAITING, ERROR, CUTOFF, CARD, UNSURE }
+    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
@@ -55,6 +55,11 @@ public final class AssistantRows {
         @NonNull public final String thinking;
         public final long thinkingMs;
         public final boolean thinkingLive;
+        /** A JOB row's commands, and whether they still go on. */
+        @Nullable public AssistantJob job;
+        public boolean jobLive;
+        /** The page's window shows the terminal; the shell is there to be opened. */
+        public boolean jobInView, jobOpens;
         /** A CARD row's card: the settings changes or links the answer is. */
         @Nullable public SettingsCard card;
         /** What the card looked like when the row was built, so a later state change reads as a change. */
@@ -115,6 +120,17 @@ public final class AssistantRows {
             return row;
         }
 
+        @NonNull
+        static Row ofJob(long messageId, @NonNull AssistantJob job, boolean live, @NonNull Context context) {
+            Row row = new Row(Type.JOB, messageId, live ? context.modelName : "", live, false, false, false, null, false, "j" + messageId);
+            row.job = job;
+            row.jobLive = live;
+            row.jobInView = live && context.terminalInView;
+            row.jobOpens = context.terminalOpens;
+            row.cardSignature = job.signature() + " " + live + " " + row.jobInView + " " + row.jobOpens;
+            return row;
+        }
+
         /** The same row with the model's thinking on it. */
         @NonNull
         Row withThinking(@NonNull String thinking, long thinkingMs, boolean thinkingLive) {
@@ -150,9 +166,20 @@ public final class AssistantRows {
         public boolean offerE2b;
         /** The message whose error still plays its UNSURE face in a status row above the error card, or 0. */
         public long unsureRowId;
+        /** What the running answer has done in the terminal; null for nothing. */
+        @Nullable public AssistantJob job;
+        /** The page's window shows the terminal now; the chat has a shell that can be opened. */
+        public boolean terminalInView, terminalOpens;
+        /** Another chat's answer waits for the user's word, and this one's questions behind it. */
+        public boolean asksElsewhere;
+        /** The model that reads what a command prints. */
+        @NonNull public String modelName = "";
         /** The settings cards of this process's answers, by message; null for none. */
         @Nullable public java.util.Map<Long, SettingsCard> cards;
     }
+
+    /** A WAITING row's text when what it waits for is the user's word in another chat. */
+    static final String ASKS_ELSEWHERE = "asks";
 
     private AssistantRows() {
     }
@@ -186,11 +213,11 @@ public final class AssistantRows {
             boolean thinkingLive = AssistantMessage.STATE_STREAMING.equals(state) && text.isEmpty()
                 && thinkingMs < 0L && !thinking.isEmpty();
             int before = rows.size();
+            AssistantJob job = live && context.job != null ? context.job : live ? m.job() : m.job().ended();
             switch (state) {
                 case AssistantMessage.STATE_STREAMING:
-                    if (text.isEmpty() && thinking.isEmpty()) {
-                        rows.add(new Row(Type.WORKING, m.id, "", true, false, false, false, null, false, "w" + m.id));
-                    } else {
+                    // Before its first word an answer is the line above the composer and the face, no row.
+                    if (!text.isEmpty() || !thinking.isEmpty()) {
                         rows.add(new Row(Type.ANSWER, m.id, text, true, false, false, false, null, false, key));
                     }
                     break;
@@ -212,7 +239,7 @@ public final class AssistantRows {
                         kind == ErrorKind.MEMORY && context.offerE2b, "e" + m.id));
                     break;
                 case AssistantMessage.STATE_WAITING:
-                    rows.add(new Row(Type.WAITING, m.id, "", false, false, false, false, null, false, "q" + m.id));
+                    rows.add(new Row(Type.WAITING, m.id, context.asksElsewhere ? ASKS_ELSEWHERE : "", false, false, false, false, null, false, "q" + m.id));
                     break;
                 default:
                     SettingsCard card = context.cards == null ? null : context.cards.get(m.id);
@@ -221,6 +248,8 @@ public final class AssistantRows {
                             .withCard(card));
                         break;
                     }
+                    // Commands alone are an answer too: their row says so.
+                    if (text.isEmpty() && thinking.isEmpty() && !job.isEmpty()) break;
                     rows.add(new Row(Type.ANSWER, m.id, text, false, false, !text.isEmpty(), newest, null, false, key,
                         speedDuration(m, text), speedTtft(m, text), speedTokens(m)));
                     break;
@@ -231,12 +260,10 @@ public final class AssistantRows {
                     if (r.type == Type.ANSWER) rows.set(j, r.withThinking(thinking, thinkingMs, thinkingLive));
                 }
             }
+            if (!job.isEmpty()) rows.add(Row.ofJob(m.id, job, live, context));
         }
         for (int i = 0; i < context.sending.size(); i++) {
             rows.add(new Row(Type.USER, 0, context.sending.get(i), false, false, false, false, null, false, "s" + i));
-        }
-        if (!context.sending.isEmpty()) {
-            rows.add(new Row(Type.WORKING, 0, "", true, false, false, false, null, false, "sw"));
         }
         return rows;
     }

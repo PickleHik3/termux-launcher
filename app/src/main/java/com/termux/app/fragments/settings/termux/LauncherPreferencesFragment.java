@@ -3,38 +3,26 @@ package com.termux.app.fragments.settings.termux;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
-import androidx.core.app.NotificationManagerCompat;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
-import com.termux.app.TermuxActivity;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.launcher.LauncherLockAccessibilityAccess;
 import com.termux.app.launcher.PinnedAppsEditor;
 import com.termux.app.launcher.data.LauncherUsageStatsStore;
-import com.termux.app.launcher.notifications.LauncherNotificationAccess;
-import com.termux.shared.android.PermissionUtils;
-import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 @Keep
 public class LauncherPreferencesFragment extends MaterialPreferenceFragment {
-
-    private static final String KEY_STORAGE = "app_launcher_storage_access";
-    private static final String KEY_NOTIFICATION_ACCESS = "app_launcher_notification_access";
-    private static final String KEY_ACCESSIBILITY_LOCK = "app_launcher_accessibility_lock_access";
-    private static final String KEY_NOTIFICATION_SETTINGS = "app_launcher_notification_settings";
-    private static final String KEY_APP_PERMISSIONS = "app_launcher_app_permissions";
 
     /**
      * The XML this page inflates. The overview is this class itself; each focused subpage (dock,
@@ -60,8 +48,6 @@ public class LauncherPreferencesFragment extends MaterialPreferenceFragment {
         preferenceManager.setPreferenceDataStore(TermuxStylePreferencesDataStore.getInstance(context));
         setPreferencesFromResource(preferencesXml(), rootKey);
         SettingsLayoutUtils.applyScreenLayout(this);
-        configurePermissionActions(context);
-        updatePermissionSummaries(context);
         updateDrawerLayoutSummary();
         Preference linuxApps = findPreference(TermuxPreferenceConstants.TERMUX_APP.KEY_X11_DRAWER_APPS);
         if (linuxApps != null) {
@@ -156,91 +142,7 @@ public class LauncherPreferencesFragment extends MaterialPreferenceFragment {
         if (getActivity() != null) {
             getActivity().setTitle(titleRes());
         }
-        updatePermissionSummaries(context);
         updateDrawerLayoutSummary();
-    }
-
-    private void configurePermissionActions(@NonNull Context context) {
-        setClickListener(KEY_STORAGE, preference -> {
-            Intent intent = new Intent(context, TermuxActivity.class)
-                .setAction(TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS);
-            startActivity(intent);
-            return true;
-        });
-        setClickListener(KEY_NOTIFICATION_ACCESS, preference -> {
-            openNotificationAccessSettings(context);
-            return true;
-        });
-        setClickListener(KEY_ACCESSIBILITY_LOCK, preference -> {
-            if (!startSettingsIntent(context, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))) {
-                showSettingsUnavailable(context);
-            }
-            return true;
-        });
-        setClickListener(KEY_NOTIFICATION_SETTINGS, preference -> {
-            openNotificationSettings(context);
-            return true;
-        });
-        setClickListener(KEY_APP_PERMISSIONS, preference -> {
-            openAppDetails(context);
-            return true;
-        });
-    }
-
-    private void setClickListener(String key, Preference.OnPreferenceClickListener listener) {
-        Preference preference = findPreference(key);
-        if (preference != null) {
-            preference.setOnPreferenceClickListener(listener);
-        }
-    }
-
-    private void updatePermissionSummaries(@NonNull Context context) {
-        setStatusPill(
-            KEY_STORAGE,
-            PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(context, -1, true, false)
-        );
-        setStatusPill(KEY_NOTIFICATION_ACCESS, LauncherNotificationAccess.isEnabled(context));
-        setStatusPill(KEY_ACCESSIBILITY_LOCK, LauncherLockAccessibilityAccess.isEnabled(context));
-        setStatusPill(KEY_NOTIFICATION_SETTINGS, NotificationManagerCompat.from(context).areNotificationsEnabled());
-    }
-
-    private void setStatusPill(String key, boolean enabled) {
-        Preference preference = findPreference(key);
-        if (preference != null) {
-            preference.setSummary(enabled
-                ? R.string.termux_app_launcher_access_status_on
-                : R.string.termux_app_launcher_access_status_off);
-        }
-    }
-
-    private void openNotificationAccessSettings(Context context) {
-        if (startSettingsIntent(context, LauncherNotificationAccess.detailSettingsIntent(context))) {
-            return;
-        }
-        if (startSettingsIntent(context, LauncherNotificationAccess.listSettingsIntent())) {
-            return;
-        }
-        AppNotice.show(context, R.string.termux_app_launcher_notification_access_unavailable, false);
-    }
-
-    private void openNotificationSettings(@NonNull Context context) {
-        Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
-        if (!startSettingsIntent(context, intent)) {
-            openAppDetails(context);
-        }
-    }
-
-    private void openAppDetails(@NonNull Context context) {
-        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            .setData(Uri.parse("package:" + context.getPackageName()));
-        if (!startSettingsIntent(context, intent)) {
-            showSettingsUnavailable(context);
-        }
-    }
-
-    private void showSettingsUnavailable(@NonNull Context context) {
-        AppNotice.show(context, R.string.termux_app_launcher_permission_settings_unavailable, false);
     }
 
     private void showAccessibilityLockPrompt(Context context) {

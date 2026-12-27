@@ -448,10 +448,14 @@ public final class Windows {
         final float size2;
         /** Where the edge may show, as {@link Placed#clip} for a pane. */
         @NonNull final Box clip;
+        /** What shows of each side's panes, in the order of their ids ({@link GapFaces}), and the stretches they face each other over. */
+        @NonNull private final float[] mFirst;
+        @NonNull private final float[] mSecond;
+        @NonNull private final float[] mFaces;
 
         Edge(int window, @NonNull int[] path, boolean horizontal, float left, float top, float right, float bottom,
              boolean atHome, @NonNull long[] firstIds, @NonNull long[] secondIds, float extent, float size1,
-             float size2, @NonNull Box clip) {
+             float size2, @NonNull Box clip, @NonNull float[] first, @NonNull float[] second) {
             this.window = window;
             this.path = path;
             this.horizontal = horizontal;
@@ -466,6 +470,10 @@ public final class Windows {
             this.size1 = size1;
             this.size2 = size2;
             this.clip = clip;
+            mFirst = first;
+            mSecond = second;
+            mFaces = new float[first.length * second.length / 8];
+            GapFaces.between(horizontal, first, second, shownFrom(), shownTo(), mFaces);
         }
 
         /** Whether {@code other} is the gap between the same two parts of the same window. */
@@ -474,13 +482,32 @@ public final class Windows {
                 && Arrays.equals(firstIds, other.firstIds) && Arrays.equals(secondIds, other.secondIds);
         }
 
-        /** The middle of what shows of the edge along it, and of the gap across it: where its handle stands. */
-        public float handleX() {
-            return horizontal ? (shownFrom() + shownTo()) / 2f : (left + right) / 2f;
+        /** The middle of what shows of the edge along it, and of the gap across it, as its panes are laid out: on whole pixels. */
+        public float middleX() {
+            return horizontal ? (shownFrom() + shownTo()) / 2f : (Math.round(left) + Math.round(right)) / 2f;
         }
 
-        public float handleY() {
-            return horizontal ? (top + bottom) / 2f : (shownFrom() + shownTo()) / 2f;
+        public float middleY() {
+            return horizontal ? (Math.round(top) + Math.round(bottom)) / 2f : (shownFrom() + shownTo()) / 2f;
+        }
+
+        /** How many handles the edge may carry: one for each pane of one side by each of the other. */
+        public int handles() {
+            return mFaces.length / 2;
+        }
+
+        /** The middle of handle {@code h}: of the gap across it, and of the stretch its two panes face each other over. */
+        public float handleX(int h) {
+            return horizontal ? (mFaces[h * 2] + mFaces[h * 2 + 1]) / 2f : middleX();
+        }
+
+        public float handleY(int h) {
+            return horizontal ? middleY() : (mFaces[h * 2] + mFaces[h * 2 + 1]) / 2f;
+        }
+
+        /** How long the stretch of handle {@code h} is, px: 0 where its two panes don't face each other. */
+        public float handleRoom(int h) {
+            return mFaces[h * 2 + 1] - mFaces[h * 2];
         }
 
         /** The stretch of the edge that shows, along it; none ({@code from} to {@code from}) when it does not. */
@@ -510,7 +537,14 @@ public final class Windows {
         public Edge scaledY(float k) {
             if (k == 1f) return this;
             return new Edge(window, path, horizontal, left, top * k, right, bottom * k, atHome, firstIds, secondIds,
-                extent, size1, size2, clip.scaledY(k));
+                extent, size1, size2, clip.scaledY(k), scaledY(mFirst, k), scaledY(mSecond, k));
+        }
+
+        @NonNull
+        private static float[] scaledY(@NonNull float[] rects, float k) {
+            float[] out = rects.clone();
+            for (int i = 1; i < out.length; i += 2) out[i] *= k;
+            return out;
         }
 
         /** Whether {@code id} lies on this edge's first (left or top) side. */
@@ -1321,19 +1355,41 @@ public final class Windows {
         float start = (screenRows ? t : l) - (split.anchorEnd ? grow1 + grow2 : 0f);
         int[] p1 = append(path, 0);
         int[] p2 = append(path, 1);
+        int from = placed.size();
         if (screenRows) {
             lay(split.first, window, p1, l, start, r, start + s1, clip, turned, atHome, m, placed, edges);
             lay(split.second, window, p2, l, start + s1 + m.gap, r, start + s1 + m.gap + s2, clip, turned, atHome, m, placed,
                 edges);
+            long[] first = idsOf(split.first);
             edges.add(new Edge(window, path, true, l, start + s1, r, start + s1 + m.gap, grow1 + grow2 == 0f,
-                idsOf(split.first), idsOf(split.second), extent, s1, s2, clip));
+                first, idsOf(split.second), extent, s1, s2, clip, shownOf(placed, from, from + first.length),
+                shownOf(placed, from + first.length, placed.size())));
         } else {
             lay(split.first, window, p1, start, t, start + s1, b, clip, turned, atHome, m, placed, edges);
             lay(split.second, window, p2, start + s1 + m.gap, t, start + s1 + m.gap + s2, b, clip, turned, atHome, m, placed,
                 edges);
+            long[] first = idsOf(split.first);
             edges.add(new Edge(window, path, false, start + s1, t, start + s1 + m.gap, b, grow1 + grow2 == 0f,
-                idsOf(split.first), idsOf(split.second), extent, s1, s2, clip));
+                first, idsOf(split.second), extent, s1, s2, clip, shownOf(placed, from, from + first.length),
+                shownOf(placed, from + first.length, placed.size())));
         }
+    }
+
+    /** What shows of {@code placed}'s panes from {@code from} to {@code to}, as {@link GapFaces} takes them. */
+    @NonNull
+    private static float[] shownOf(@NonNull List<Placed> placed, int from, int to) {
+        float[] out = new float[(to - from) * 4];
+        for (int i = from; i < to; i++) {
+            Placed p = placed.get(i);
+            Box box = p.clip.meet(p.left, p.top, p.right, p.bottom);
+            int at = (i - from) * 4;
+            // A pane that fills its room has the room's own box for its shown part.
+            out[at] = Math.max(p.left, box.left);
+            out[at + 1] = Math.max(p.top, box.top);
+            out[at + 2] = Math.min(p.right, box.right);
+            out[at + 3] = Math.min(p.bottom, box.bottom);
+        }
+        return out;
     }
 
     // ---- push --------------------------------------------------------------------------------------

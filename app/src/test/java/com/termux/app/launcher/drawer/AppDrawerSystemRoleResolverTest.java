@@ -44,6 +44,16 @@ public class AppDrawerSystemRoleResolverTest {
         assertEquals(AppDrawerCategory.UTILITIES, offMain().get("com.example.tailnet"));
     }
 
+    @Test
+    public void aKeyboardIsPersonalisation() throws Exception {
+        ComponentName keyboard = new ComponentName("com.example.keys", "com.example.keys.Ime");
+        ShadowPackageManager packages = shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
+        packages.addServiceIfNotPresent(keyboard);
+        packages.addIntentFilterForService(keyboard, new IntentFilter("android.view.InputMethod"));
+
+        assertEquals(AppDrawerCategory.PERSONALISATION, offMain().get("com.example.keys"));
+    }
+
     /** The same answer keeps its map, or every drawer open would sort the apps again. */
     @Test
     public void anUnchangedAnswerIsTheSameMap() throws Exception {

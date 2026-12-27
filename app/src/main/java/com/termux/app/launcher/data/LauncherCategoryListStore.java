@@ -16,6 +16,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -34,12 +35,20 @@ public final class LauncherCategoryListStore {
 
     static final String PREFS_KEY_CATEGORY_LIST_V1 = "app_launcher_category_list_v1";
 
-    /** The built-ins an install from before the AI category had: everything but AI. */
+    /** The built-ins an install from before the AI category had: AI and everything newer is pending. */
     private static final String[] BEFORE_AI = {
         "suggestions", "recently_added", "social", "productivity", "utilities", "games",
         "entertainment", "shopping_food", "finance", "health", "photo_video", "travel",
         "information_reading", "desktops", "linux_apps", "other",
     };
+
+    /**
+     * Built-ins that shipped when people could already make categories: a stored one of these slugs
+     * is the built-in only when it says so, and otherwise a category the person made.
+     */
+    private static final List<String> SHIPPED_AFTER_CUSTOM =
+        Arrays.asList(AppDrawerCategory.DEVICES_HOME.slug, AppDrawerCategory.PERSONALISATION.slug);
+    private static final String BUILT_IN_KEY = "builtin";
 
     @Nullable private static volatile AppDrawerCategoryList sCurrent;
     private static volatile int sVersion;
@@ -182,6 +191,8 @@ public final class LauncherCategoryListStore {
                 JSONObject item = new JSONObject();
                 item.put("slug", category.slug);
                 if (category.title != null) item.put("title", category.title);
+                if (category.isBuiltIn() && SHIPPED_AFTER_CUSTOM.contains(category.slug))
+                    item.put(BUILT_IN_KEY, true);
                 String description = list.description(category.slug);
                 if (description != null) item.put("description", description);
                 categories.put(item);
@@ -209,7 +220,9 @@ public final class LauncherCategoryListStore {
                 if (slug.isEmpty()) continue;
                 String title = item.has("title") ? item.optString("title", "").trim() : null;
                 AppDrawerCategory builtIn = AppDrawerCategory.builtInFromSlug(slug);
-                if (builtIn != null) stored.add(builtIn.titled(title));
+                if (builtIn != null && SHIPPED_AFTER_CUSTOM.contains(slug) && !item.optBoolean(BUILT_IN_KEY))
+                    stored.add(AppDrawerCategory.custom(slug, title == null || title.isEmpty() ? slug : title));
+                else if (builtIn != null) stored.add(builtIn.titled(title));
                 else if (title != null && !title.isEmpty()) stored.add(AppDrawerCategory.custom(slug, title));
                 else stored.add(AppDrawerCategory.custom(slug, slug));
                 if (item.has("description")) descriptions.put(slug, item.optString("description", ""));

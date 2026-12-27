@@ -77,6 +77,14 @@ public final class KeyboardHandleDrawable extends Drawable {
         return mPressed;
     }
 
+    int ink() {
+        return mInk;
+    }
+
+    int accent() {
+        return mAccent;
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
         Rect b = getBounds();

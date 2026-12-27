@@ -849,7 +849,7 @@ public class ControlBarFullScreenTest {
         bar.view().setId(View.generateViewId());
         LayoutHost gestures = new LayoutHost() {
             @Override public int keptBottomPx() { return 0; }
-            @Override public int gestureBottomPx() { return 84; }
+            @NonNull @Override public KeyboardHandle.Navigation navigation() { return new KeyboardHandle.Navigation(84, 0); }
         };
         ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, gestures);
         host.addView(bar.view(), layout.firstParams());

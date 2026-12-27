@@ -70,8 +70,10 @@ benchmarked only on the fixed list and its tuned descriptions.
 12. **AI on phones that already sorted.** Shipped defaults are pinned for existing installs, so
     there the AI category arrives as an offer in the row above the categories (decision 16), each
     app shown with where it is now. New installs get it from the start.
-13. **Size limit.** A suggestion stops at about 14 categories in total, and folds groups of one or
-    two apps into a neighbour. There is no limit on categories made by hand.
+13. **Size limit.** A suggestion stops at about 16 categories in total, and folds groups of one or
+    two apps into a neighbour. There is no limit on categories made by hand. (16 is the developer's
+    decision of 27 December 2026, up from 14: with Devices & Home and Personalisation the defaults
+    alone are 14, which left a suggestion nothing to add. Defaults still on offer count towards it.)
 14. **Order.** An accepted suggestion goes where the model places it (for example, AI near Work). A
     category you make goes last, above Other. Dragging headers to reorder works as today.
 15. **The category file.** A new `[section]` in `~/.termux/app-categories.conf` creates that
@@ -98,6 +100,31 @@ benchmarked only on the fixed list and its tuned descriptions.
     the rules are sure belongs in another, is doubtful: it comes first in the review, under "Check
     these", and unticked. The rules know nothing of a category you made or renamed, so a move into or out of
     one is never doubtful, right or wrong.
+
+19. **Utilities is split.** Two more defaults: **Devices & Home** (`devices_home`: headphones and
+    audio gear, watches, smart home, TV remotes, printers, car and camera companions) and
+    **Personalisation** (`personalisation`: launchers, icon packs, wallpapers, widgets, themes,
+    keyboards), after Utilities. Browsers, files, security, VPNs, weather, clocks, calculators,
+    system, developer and root tools stay. The sorting prompt's Work & School gains learning and
+    school, and Travel & Local government and local services.
+20. **Until a phone takes a default, its apps stay where they were.** The known-apps list, the rules
+    and a model answer that names Devices & Home or Personalisation file the app in Utilities
+    (`AppDrawerCategoryList.place`, which also keeps AI apps in Work & School), and Utilities'
+    description still names personalisation. A category you made under one of these names stays yours:
+    nothing is filed in it for you, and that default is not offered. Its name counts in English, US
+    spelling included, and in the phone's language. "AI" in an app's name says nothing until the AI
+    category is there.
+21. **One offer for both, after AI.** The row above the categories offers one thing at a time: the AI
+    category first, then Devices & Home and Personalisation together, each app with where it is and
+    where it would go. "No thanks" is for good. Apps placed by hand, or filed in a category you made,
+    are not listed and do not move; an unticked app is held where it is. A section for one of them
+    typed into `app-categories.conf` takes it, as with AI.
+
+22. **What the split did to the model's accuracy** (27 December). On pong, the app's batched prompt
+    over 114 installed apps, with an answer key written before either run (not the set behind the
+    78.8%, which was not kept, so the figures don't compare with it). On the 97 apps outside the two
+    new categories, old and new prompt tied: Gemma 4 E2B 71 right, E4B 79. On the other 17, the new
+    prompt named the new category for 13 (E2B) and 12 (E4B); the old one said Utilities for 15 and 14.
 
 ## Assumed, confirmed with the design
 

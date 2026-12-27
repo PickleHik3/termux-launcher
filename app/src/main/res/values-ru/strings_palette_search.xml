@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_words_pane_split">бок о бок|разделить экран|два терминала</string>
+    <string name="palette_words_pane_new">бок о бок|новый терминал|ещё один терминал</string>
+    <string name="palette_words_pane_close_focused">закрыть терминал|завершить оболочку|выйти из терминала</string>
+    <string name="palette_words_window_new">новая вкладка|ещё вкладка|новый экран</string>
+    <string name="palette_words_overview_toggle">все пространства|переключение задач|недавние окна</string>
+    <string name="palette_words_workspace_next">следующий рабочий стол|сменить рабочий стол</string>
+    <string name="palette_words_workspace_auto_tile">расставить панели|автоматическая раскладка</string>
+    <string name="palette_words_terminal_font_size_increase">крупнее текст|увеличить шрифт|слишком мелкий текст</string>
+    <string name="palette_words_terminal_font_size_decrease">мельче текст|уменьшить шрифт|слишком крупный текст</string>
+    <string name="palette_words_terminal_search_scrollback">найти в выводе|поиск текста|поиск по истории</string>
+    <string name="palette_words_terminal_hints">открыть ссылку|скопировать путь|выбрать ссылку</string>
+    <string name="palette_words_terminal_select_url">скопировать ссылку|веб-адрес</string>
+    <string name="palette_words_terminal_select_all">выделить всё|отметить всё</string>
+    <string name="palette_words_terminal_share_transcript">экспорт вывода|сохранить журнал|отправить вывод</string>
+    <string name="palette_words_terminal_reset">очистить экран|сломанный терминал|кракозябры</string>
+    <string name="palette_words_terminal_jump_previous_prompt">предыдущая команда|последняя команда</string>
+    <string name="palette_words_clipboard_paste">вставить из буфера</string>
+    <string name="palette_words_keyboard_clipboard">история копирования|скопированное</string>
+    <string name="palette_words_terminal_toggle_soft_keyboard">скрыть клавиатуру|открыть клавиатуру</string>
+    <string name="palette_words_voice_dictate">голосовой ввод|речь в текст|печатать голосом</string>
+    <string name="palette_words_mouse_toggle">тачпад|указатель мыши|курсор мыши</string>
+    <string name="palette_words_appearance_set_wallpaper">сменить фон|сменить обои|фоновая картинка</string>
+    <string name="palette_words_appearance_toggle_wallpaper">убрать обои|чёрный фон</string>
+    <string name="palette_words_appearance_surface_editor">сменить тему|сменить цвета|настроить вид</string>
+    <string name="palette_words_fonts_pick">сменить шрифт|гарнитура</string>
+    <string name="palette_words_app_open_settings">параметры|опции|конфигурация</string>
+    <string name="palette_words_app_open_help">руководство|инструкция|как пользоваться</string>
+    <string name="palette_words_app_open_app_drawer">все приложения|список приложений|установленные приложения</string>
+    <string name="palette_words_wall_widgets">домашний экран|страница виджетов</string>
+    <string name="palette_words_wall_terminal">командная строка|консоль</string>
+    <string name="palette_words_wall_display">рабочий стол linux|графические приложения</string>
+    <string name="palette_words_wall_assistant">чат-бот|спросить ИИ</string>
+    <string name="palette_words_pane_rename_prompt">назвать терминал|изменить название</string>
+    <string name="palette_words_extra_keys_edit">настроить клавиши|кнопки быстрого доступа</string>
+    <string name="palette_words_app_key_inspector">проверить клавиши|какая клавиша нажата</string>
+    <string name="palette_hint_settings">Настройки</string>
+    <string name="palette_hint_edit_mode">Режим правки</string>
+    <string name="palette_hint_guide">Руководство</string>
+</resources>

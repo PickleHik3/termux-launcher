@@ -88,27 +88,24 @@ public class MoodRecipesTest {
         for (float v : d) assertEquals(0f, v, EPS);
     }
 
-    // At rest, one word at strength 1.0 leaves the emotion the word names on top (anxiety reads
-    // below anger, as Kindalive's own weights do).
-    @Test
-    public void atRestTheTopEmotionIsTheWordsOwn() {
-        float[] emotions = new float[MoodProjection.EMOTION_COUNT];
-        float[] want = {0.75f, 0.61f, 0.69f, 0.79f, 0.67f, -1f, 0.79f, 0.65f};
-        for (int e = 0; e < 8; e++) {
-            MoodEngine engine = new MoodEngine();
-            float[] d = new float[8];
-            MoodRecipes.expand(tag("[[mood: " + MoodTag.EMOTIONS[e] + " 1]]"), d);
-            for (int c = 0; c < 8; c++) {
-                if (d[c] != 0f) engine.impulse(c, d[c], 0f, MoodEngine.NO_SOURCE);
-            }
-            MoodProjection.emotions(engine, emotions);
-            if (e == MoodTag.ANXIETY) {
-                assertEquals(MoodTag.ANGER, MoodProjection.dominant(emotions));
-                assertEquals(0.58f, emotions[MoodTag.ANXIETY], 0.01f);
-            } else {
-                assertEquals(MoodTag.EMOTIONS[e], e, MoodProjection.dominant(emotions));
-                assertEquals(MoodTag.EMOTIONS[e], want[e], emotions[e], 0.01f);
-            }
+    /** The face as it is worn with one word at strength 1. */
+    private static float[] face(String word) {
+        MoodEngine engine = new MoodEngine();
+        float[] d = new float[8], mood = new float[MoodProjection.MUSCLE_COUNT], worn = mood.clone();
+        MoodRecipes.expand(tag("[[mood: " + word + " 1]]"), d);
+        for (int c = 0; c < 8; c++) {
+            if (d[c] != 0f) engine.impulse(c, d[c], 0f, MoodEngine.NO_SOURCE);
         }
+        MoodProjection.muscles(engine, mood);
+        com.termux.app.assistant.face.FaceManner.wear(mood, worn);
+        return worn;
+    }
+
+    @Test
+    public void aGladWordSmilesAndASadOneLooksConcerned() {
+        float[] glad = face("happiness"), calm = face("calm"), sad = face("sadness");
+        assertTrue(glad[MoodProjection.LIP_CORNER_PULL] > calm[MoodProjection.LIP_CORNER_PULL]);
+        assertTrue(calm[MoodProjection.LIP_CORNER_PULL] > sad[MoodProjection.LIP_CORNER_PULL] + 0.2f);
+        assertTrue(sad[MoodProjection.BROW_INNER_RAISE] > glad[MoodProjection.BROW_INNER_RAISE] + 0.3f);
     }
 }

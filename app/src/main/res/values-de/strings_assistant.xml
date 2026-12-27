@@ -21,6 +21,7 @@
     <string name="assistant_status_thinking">Denkt nach</string>
     <string name="assistant_status_responding">Antwortet</string>
     <string name="assistant_waiting">Wartet auf das Modell</string>
+    <string name="assistant_waiting_elsewhere">Ein anderer Chat wartet auf deine Antwort</string>
     <string name="assistant_stopped">Gestoppt</string>
     <string name="assistant_speed_tps">%1$s Tok/s</string>
     <string name="assistant_speed_seconds">%1$s s</string>
@@ -47,6 +48,23 @@
     <string name="assistant_card_no_match">Keine passende Einstellung</string>
     <string name="assistant_card_search_settings">Einstellungen durchsuchen</string>
     <string name="assistant_card_find_setting">%1$s in den Einstellungen finden</string>
+    <string name="assistant_terminal">Terminal des Assistenten</string>
+    <string name="assistant_job_ask">Das im Terminal ausführen?</string>
+    <string name="assistant_job_sent">Die Ausgabe wird an %1$s gesendet.</string>
+    <string name="assistant_job_run">Ausführen</string>
+    <string name="assistant_job_refuse">Nicht ausführen</string>
+    <string name="assistant_job_allow_chat">Für diesen Chat erlauben</string>
+    <string name="assistant_job_open">Im Workspace öffnen</string>
+    <string name="assistant_job_show">Anzeigen</string>
+    <string name="assistant_job_hide">Ausblenden</string>
+    <string name="assistant_job_failed">Fehlgeschlagen mit Code %1$d</string>
+    <string name="assistant_job_refused">Nicht ausgeführt</string>
+    <plurals name="assistant_job_ran">
+        <item quantity="one">%1$d Befehl ausgeführt</item>
+        <item quantity="other">%1$d Befehle ausgeführt</item>
+    </plurals>
+    <string name="assistant_status_asking">Wartet auf deine Antwort</string>
+    <string name="assistant_status_working">Arbeitet im Terminal</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_copied">Kopiert</string>
     <string name="assistant_cutoff">Ältere Nachrichten sieht das Modell nicht mehr</string>

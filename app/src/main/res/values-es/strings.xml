@@ -813,8 +813,15 @@
     <string name="app_drawer_category_unfinished_body">La ordenación se detuvo antes de terminar.</string>
     <string name="app_drawer_category_unfinished_dismiss">Descartar</string>
     <string name="app_drawer_category_ai_title">¿Añadir una categoría IA?</string>
-    <string name="app_drawer_category_ai_add">Añadir</string>
-    <string name="app_drawer_category_ai_decline">No, gracias</string>
+    <string name="app_drawer_category_offer_add">Añadir</string>
+    <string name="app_drawer_category_offer_decline">No, gracias</string>
+    <string name="app_drawer_category_add_title">¿Añadir %1$s?</string>
+    <string name="app_drawer_category_add_two_title">¿Añadir %1$s y %2$s?</string>
+    <plurals name="app_drawer_category_new_notice">
+        <item quantity="one">%1$d app encaja en una categoría nueva</item>
+        <item quantity="many">%1$d apps encajan en categorías nuevas</item>
+        <item quantity="other">%1$d apps encajan en categorías nuevas</item>
+    </plurals>
     <string name="app_drawer_category_suggest_notice">Consigue categorías que encajen con tus apps</string>
     <string name="app_drawer_category_suggest_notice_hint">Toca para ver sugerencias</string>
     <string name="app_drawer_category_suggest_title">Sugerir categorías</string>
@@ -872,6 +879,8 @@
     <string name="app_drawer_category_productivity">Trabajo y estudios</string>
     <string name="app_drawer_category_ai">IA</string>
     <string name="app_drawer_category_utilities">Utilidades</string>
+    <string name="app_drawer_category_devices_home">Dispositivos y hogar</string>
+    <string name="app_drawer_category_personalisation">Personalización</string>
     <string name="app_drawer_category_games">Juegos</string>
     <string name="app_drawer_category_entertainment">Multimedia y ocio</string>
     <string name="app_drawer_category_shopping_food">Compras y comida</string>
@@ -1118,7 +1127,7 @@
     <string name="notice_program_done">%1$s ha terminado</string>
     <string name="notice_program_error">%1$s se detuvo con un error</string>
     <string name="notice_keyboard_turned_off">Teclado desactivado. La tecla del teclado lo vuelve a activar.</string>
-    <string name="notice_keyboard_turned_off_dash">Teclado desactivado. Desliza la rayita hacia arriba para recuperarlo.</string>
+    <string name="notice_keyboard_turned_off_mark">Teclado desactivado. Toca el símbolo del teclado para recuperarlo.</string>
     <string name="notice_keyboard_turned_on">Teclado activado</string>
     <string name="shell_notification_channel">Mensajes de programas</string>
     <string name="shell_notification_channel_description">Mensajes que te envía un programa de la terminal.</string>
@@ -2055,8 +2064,6 @@
     <string name="termux_app_launcher_notification_access_message">Los puntos usan el acceso a las notificaciones de Android para saber qué apps tienen notificaciones que se pueden borrar. El contenido no se usa para los puntos.</string>
     <string name="termux_app_launcher_notification_access_enable">Abrir ajustes</string>
     <string name="termux_app_launcher_notification_access_unavailable">Los ajustes de acceso a las notificaciones no están disponibles en este dispositivo.</string>
-    <string name="termux_app_launcher_access_status_on">Permitido</string>
-    <string name="termux_app_launcher_access_status_off">Requiere tu atención</string>
     <string name="termux_app_launcher_notification_access_settings_title">Acceso a las notificaciones</string>
     <string name="termux_app_launcher_permission_settings_unavailable">Los ajustes de permisos no están disponibles en este dispositivo.</string>
     <string name="termux_app_launcher_az_lock_method_off">No</string>
@@ -2811,7 +2818,7 @@
     <string name="help_topic_keyboard_action">Toca una terminal para sacar el teclado; toca su tirador para guardarlo.</string>
     <string name="help_topic_keyboard_step1">Elige qué teclado se abre en Ajustes, Teclado y entrada, Teclado.</string>
     <string name="help_topic_keyboard_step2">Ejecuta Activar o desactivar el teclado en la paleta de comandos para dejarlo cerrado hasta que lo actives de nuevo.</string>
-    <string name="help_topic_keyboard_back">Tira del borde que asoma abajo para recuperarlo.</string>
+    <string name="help_topic_keyboard_back">Toca el símbolo del teclado que hay abajo para recuperarlo.</string>
     <string name="help_topic_keyboard_aliases">teclado, mostrar teclado, ocultar teclado, activar teclado, método de entrada, escribir</string>
     <string name="help_topic_keys_step1">Una tecla puede enviar una tecla, activar Ctrl o Alt, escribir texto o ejecutar una acción.</string>
     <string name="help_topic_keys_step2">Mantén pulsada una tecla para repetirla, o para bloquear Ctrl o Alt.</string>
@@ -2874,10 +2881,10 @@
     <string name="help_topic_display_keys_aliases">teclado, enfoque, volver, atascado, atajos</string>
     <string name="help_topic_kswipe_title">Tirador del teclado</string>
     <string name="help_topic_kswipe_summary">Guarda el teclado y recupéralo con un solo gesto.</string>
-    <string name="help_topic_kswipe_action">Toca o arrastra el tirador de arriba del teclado para guardarlo; toca el borde que asoma, o tira de él, para recuperarlo.</string>
-    <string name="help_topic_kswipe_step1">El tirador y el borde que asoma están en los Workspaces.</string>
-    <string name="help_topic_kswipe_back">Vuelve a tirar del borde que asoma para recuperar el teclado.</string>
-    <string name="help_topic_kswipe_aliases">tirador del teclado, tirador, borde, ocultar teclado, mostrar teclado, guardar teclado, recuperar teclado, abrir teclado, cerrar teclado, deslizar</string>
+    <string name="help_topic_kswipe_action">Toca o arrastra el tirador de arriba del teclado para guardarlo; toca el símbolo del teclado que hay abajo para recuperarlo.</string>
+    <string name="help_topic_kswipe_step1">El tirador y el símbolo del teclado están en los Workspaces.</string>
+    <string name="help_topic_kswipe_back">Toca el símbolo del teclado para recuperarlo.</string>
+    <string name="help_topic_kswipe_aliases">tirador del teclado, tirador, símbolo del teclado, borde, ocultar teclado, mostrar teclado, guardar teclado, recuperar teclado, abrir teclado, cerrar teclado, deslizar</string>
     <string name="help_topic_voice_title">Dictado</string>
     <string name="help_topic_voice_summary">Dicta en lugar de escribir; tu voz se convierte en texto en el teléfono.</string>
     <string name="help_topic_voice_action">Desliza hacia arriba en Intro, o toca Dictado en el Dock, y habla.</string>
@@ -2911,8 +2918,8 @@
     <string name="help_topic_gui_apps_aliases">gui, x11, x11-repo, termux-x11, app de escritorio, app de linux, instalar app, gráfica</string>
     <string name="help_fix_keyboard_title">No puedo escribir</string>
     <string name="help_fix_keyboard_summary">Puede que el teclado esté guardado o desactivado, o que se abra otro teclado.</string>
-    <string name="help_fix_keyboard_action">Toca el borde del teclado que asoma abajo. Si se abre el teclado equivocado, revisa Ajustes, Teclado y entrada, Teclado.</string>
-    <string name="help_fix_keyboard_aliases">no puedo escribir, sin teclado, falta el teclado, tirador del teclado, borde, escribir</string>
+    <string name="help_fix_keyboard_action">Toca el símbolo del teclado que hay abajo. Si se abre el teclado equivocado, revisa Ajustes, Teclado y entrada, Teclado.</string>
+    <string name="help_fix_keyboard_aliases">no puedo escribir, sin teclado, falta el teclado, tirador del teclado, símbolo del teclado, borde, escribir</string>
     <string name="help_fix_dock_title">Al Dock le falta algo</string>
     <string name="help_fix_dock_summary">Puede que una fila del Dock solo se vea con el teclado cerrado o al escribir, o que se haya quitado el elemento.</string>
     <string name="help_fix_dock_action">Abre el modo de edición, toca el Dock y luego Editar Dock; revisa la fila o toca Restablecer este Dock.</string>
@@ -2994,7 +3001,7 @@
     <string name="help_term_editors_title">Modo de edición</string>
     <string name="help_term_editors_definition">Mantén pulsada una parte vacía de Inicio, toca Editar y luego toca lo que quieras cambiar.</string>
     <string name="help_term_keyboard_swipe_title">Tirador del teclado</string>
-    <string name="help_term_keyboard_swipe_definition">Toca o arrastra el tirador de arriba del teclado para guardarlo; tira del borde que asoma para recuperarlo.</string>
+    <string name="help_term_keyboard_swipe_definition">Toca o arrastra el tirador de arriba del teclado para guardarlo; toca el símbolo del teclado que hay abajo para recuperarlo.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">El aspecto del cristal: Nítido, Esmerilado, Tintado, Sólido, Prisma o el tuyo, Propio.</string>
     <string name="help_term_style_title">Acoplado o flotante</string>

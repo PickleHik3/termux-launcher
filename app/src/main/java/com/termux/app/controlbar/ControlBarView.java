@@ -5597,6 +5597,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void drawPillThumb(@NonNull Canvas canvas, @NonNull float[] edges) {
         mPillRect.set(edges[0], edges[1], edges[2], edges[3]);
         float corner = PlaceMorph.cornerPx(mPillRect.width(), mPillRect.height());
+        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+        if (plastic != null) plastic.drawLampRim(canvas, mPillRect, corner);
         mPlaceThumbPaint.setColor(mKit.accent);
         canvas.drawRoundRect(mPillRect, corner, corner, mPlaceThumbPaint);
     }

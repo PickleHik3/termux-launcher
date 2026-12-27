@@ -42,6 +42,49 @@ public class AssistantRowsTest {
         assertEquals(before.get(1).key, after.get(1).key);
     }
 
+    private static AssistantMessage worked(String text, String state, AssistantJob job) {
+        return new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, text, state, null, 2,
+            null, null, null, null, null, null, null, null, job.toJson());
+    }
+
+    @Test
+    public void whatAnAnswerDidInTheTerminalIsARowOfItsOwn() {
+        AssistantJob job = AssistantJob.NONE.with("ls", AssistantJob.State.RUNNING).lastBecame(AssistantJob.State.DONE, 0, "a");
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "look"),
+            worked("Done.", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
+        assertEquals(AssistantRows.Type.ANSWER, rows.get(1).type);
+        assertEquals(AssistantRows.Type.JOB, rows.get(2).type);
+        assertFalse(rows.get(2).jobLive);
+        // Commands without a word are an answer too, not an empty bubble.
+        rows = build(Arrays.asList(user(1, "look"), worked("", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
+        assertEquals(2, rows.size());
+        assertEquals(AssistantRows.Type.JOB, rows.get(1).type);
+    }
+
+    /** Stop ends the answer at once; what the command had printed is known a moment later. */
+    @Test
+    public void whatAStoppedCommandPrintedChangesItsRow() {
+        AssistantJob running = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING);
+        AssistantRows.Context context = new AssistantRows.Context();
+        AssistantRows.Row before = build(Arrays.asList(user(1, "build"),
+            worked("", AssistantMessage.STATE_STOPPED, running)), -1, context).get(2);
+        AssistantRows.Row after = build(Arrays.asList(user(1, "build"), worked("", AssistantMessage.STATE_STOPPED,
+            running.lastBecame(AssistantJob.State.STOPPED, null, "cc main.c"))), -1, context).get(2);
+        assertEquals(before.key, after.key);
+        assertFalse(before.equals(after));
+    }
+
+    @Test
+    public void aJobCutOffByARestartNoLongerAsks() {
+        AssistantJob job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING);
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "clean up"),
+            worked("", AssistantMessage.STATE_STOPPED, job)), -1, new AssistantRows.Context());
+        AssistantRows.Row row = rows.stream().filter(r -> r.type == AssistantRows.Type.JOB).findFirst().get();
+        assertFalse(row.jobLive);
+        assertEquals(AssistantJob.State.REFUSED, row.job.last().state);
+        assertEquals(0, row.job.ran());
+    }
+
     @Test
     public void aFinishedAnswerOffersCopyShareAndTryAgainOnlyWhenNewest() {
         List<AssistantMessage> messages = Arrays.asList(
@@ -56,12 +99,12 @@ public class AssistantRowsTest {
     }
 
     @Test
-    public void anAnswerWithNoTextYetIsTheWorkingLine() {
+    public void anAnswerWithNoTextYetHasNoRow() {
         AssistantRows.Context context = new AssistantRows.Context();
         context.generatingId = 2;
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "q"),
             answer(2, "", AssistantMessage.STATE_STREAMING, null)), -1, context);
-        assertEquals(AssistantRows.Type.WORKING, rows.get(1).type);
+        assertEquals(1, rows.size());
     }
 
     @Test

@@ -35,7 +35,7 @@ public class KeyboardPeekCornersTest {
     @Test public void theCardAndTheKeyboardCoverEveryPixelOnceAsTheKeyboardGoes() {
         KeyboardPeekView card = new KeyboardPeekView(RuntimeEnvironment.getApplication(), KeyboardHandle.Listener.NONE);
         card.setGlass(new ColorDrawable(Color.RED));
-        card.setFoot(LINE, BAND);
+        card.setFoot(LINE, BAND, LINE, 0);
         card.layout(0, 0, W, H);
         for (int above = H; above > 0; above -= 4) {
             boolean owns = KeyboardHandle.peekOwnsStrip(true, true, KeyboardHandle.peekRideTyPx(above, H));

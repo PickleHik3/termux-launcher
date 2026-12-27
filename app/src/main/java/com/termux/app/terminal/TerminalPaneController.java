@@ -193,6 +193,9 @@ public class TerminalPaneController {
         /** Whether a Workspace pane hosts this float. */
         public boolean isWorkspacePaneFloat() { return hostedOwner.isWorkspacePane(); }
 
+        /** Whether the AI page shows this window's shell. */
+        public boolean isAssistantFloat() { return hostedOwner.isAssistant(); }
+
         /** Whose terminal this is. */
         @NonNull public HostedOwner hostedOwner() { return hostedOwner; }
     }

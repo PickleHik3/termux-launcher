@@ -5667,7 +5667,7 @@ public final class TerminalView extends View {
         /** What the cursor says about a command now, and the commands seen so far. */
         @Nullable private CursorAnimation mCommand;
         private int mCommandsStarted;
-        private int mCommandsEnded;
+        private int mCommandsFinished;
         /** What it will say in a moment. */
         @Nullable private CursorAnimation mToSay;
         private long mSayAtMillis;
@@ -5682,7 +5682,7 @@ public final class TerminalView extends View {
             // One that runs already is news to this cursor; one that was typed into or ended is not.
             mCommandsStarted = emulator.getCommandsStarted()
                 - (emulator.isShellIntegrationCommandRunning() && !emulator.isCommandTypedInto() ? 1 : 0);
-            mCommandsEnded = emulator.getCommandsEnded();
+            mCommandsFinished = emulator.getCommandsFinished();
         }
 
         @Override
@@ -5818,8 +5818,8 @@ public final class TerminalView extends View {
                 goOnIn(0);
             }
             if (mToSay == CursorAnimation.RUNNING && !runs) sayLater(null, 0);
-            if (mCommandsEnded != mEmulator.getCommandsEnded()) {
-                mCommandsEnded = mEmulator.getCommandsEnded();
+            if (mCommandsFinished != mEmulator.getCommandsFinished()) {
+                mCommandsFinished = mEmulator.getCommandsFinished();
                 sayLater(CursorAnimation.ofExit(mEmulator.getLastCommandExitCode()), CursorAnimation.ENDED_AFTER_MILLIS);
             }
             if (mCommandsStarted != mEmulator.getCommandsStarted()) {

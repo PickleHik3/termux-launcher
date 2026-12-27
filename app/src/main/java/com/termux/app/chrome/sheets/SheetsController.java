@@ -493,7 +493,7 @@ public final class SheetsController {
     public com.termux.app.terminal.TerminalCommandPaletteController getCommandPaletteController() {
         if (mCommandPalette == null) {
             mCommandPalette = new com.termux.app.terminal.TerminalCommandPaletteController(
-                mHost.newCommandPaletteHost());
+                mHost.newCommandPaletteHost(), new com.termux.app.PaletteSearchSources());
             // Installed from the start: what the palette opens over.
             mCommandPalette.setTrmxHost(mHost.newPaletteTrmxHost());
         }
@@ -559,6 +559,16 @@ public final class SheetsController {
         } finally {
             mHost.flushPendingAccessoryGeometry();
         }
+    }
+
+    /** The window took another shape: an open drawer stays open in it ({@code finishAppDrawerTurn}). */
+    public void beginAppDrawerTurn() {
+        if (mAppDrawerController != null) mAppDrawerController.beginTurn();
+    }
+
+    /** The new shape is laid out and not drawn yet. */
+    public void finishAppDrawerTurn() {
+        if (mAppDrawerController != null) mAppDrawerController.finishTurn();
     }
 
     /** The drawer's plane for the Home exit, without building a drawer nobody opened. */
