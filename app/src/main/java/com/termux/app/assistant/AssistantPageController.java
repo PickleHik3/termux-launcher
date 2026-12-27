@@ -127,6 +127,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantMissedSource notifications;
     private final AssistantMissedOffer missedOffer;
     private final AssistantAppIcons appIcons;
+    /** Whether a summary was being written at the last drawing. */
+    private boolean summed;
     /** The answer whose summary needs something the user went to allow; 0 for none. */
     private long allowsFor;
     /** The page as last drawn had a command waiting for the user's word. */
@@ -216,7 +218,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         });
         sharePicker = new AssistantSharePicker(page);
         notifications = new AssistantMissedSource(app);
-        missedOffer = new AssistantMissedOffer(notifications, io, () -> !this.conversation.snapshot().hasThread(), this::offerSummary);
+        missedOffer = new AssistantMissedOffer(notifications, io, this::offerSummary);
         appIcons = new AssistantAppIcons(AssistantUi.dp(context, AssistantThreadAdapter.APP_ICON_DP), io);
         chatView.setListener(this);
         chatView.composer().setListener(this);
@@ -381,7 +383,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         boolean follow = forceFollow || chatView.followsEnd();
         forceFollow = false;
         chatView.adapter().submit(rows);
-        if (rows.isEmpty() && !chatView.isEmptyWanted()) missedOffer.refresh();
+        // What a summary told is no longer new, before the empty chat shows again.
+        boolean sums = snap.missed != null;
+        if (summed && !sums) missedOffer.count();
+        summed = sums;
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
@@ -413,7 +418,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     // --------------------------------------------------------------------- notifications
 
     /** The empty chat offers to sum up what came, while a model can and an online one was not told no. */
-    private void offerSummary(@Nullable AssistantMissed.Picked fresh) {
+    private void offerSummary() {
+        AssistantMissed.Picked fresh = missedOffer.fresh();
         AssistantModelStatus.Kind kind = snapshot == null ? AssistantModelStatus.Kind.NONE : snapshot.defaultModel.state.kind;
         boolean online = kind == AssistantModelStatus.Kind.REMOTE_READY;
         boolean answers = online ? !Boolean.FALSE.equals(notifications.sends()) : kind == AssistantModelStatus.Kind.READY
@@ -432,6 +438,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void sendNotifications(long messageId, boolean sends) {
         notifications.setSends(sends);
+        offerSummary();
         retry(messageId);
     }
 
@@ -1077,6 +1084,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (sheet != null) sheet.refresh();
         updateChip();
         updateNotice();
+        offerSummary();
         Conversation.Snapshot snap = conversation.snapshot();
         updateAnswerStatus(snap);
         updateFace(snap);

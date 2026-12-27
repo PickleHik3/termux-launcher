@@ -784,8 +784,6 @@ final class AssistantChatView extends LinearLayout {
         applyChip();
     }
 
-    boolean isEmptyWanted() { return emptyWanted; }
-
     boolean isEmptyShown() { return emptyScroll.getVisibility() == VISIBLE; }
 
     boolean isSublineShown() { return emptyScroll.getVisibility() == VISIBLE && subline.getVisibility() == VISIBLE; }

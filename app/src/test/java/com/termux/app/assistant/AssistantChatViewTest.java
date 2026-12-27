@@ -341,7 +341,7 @@ public class AssistantChatViewTest {
         for (int i = 0; i < AssistantMissed.MAX_APPS; i++) apps.add(new AssistantMissed.App("p" + i, "App " + i, "k", "Says something", ""));
         AssistantMessage summed = new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Sara waits for an answer",
             AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null,
-            new AssistantMissed(AssistantMissed.Kind.SUMMARY, apps, Arrays.asList("Clock"), 0L).toJson(), null);
+            new AssistantMissed(AssistantMissed.Kind.SUMMARY, apps, Arrays.asList("Clock")).toJson(), null);
         chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "What did I miss?"), summed), -1, new AssistantRows.Context()));
         layout(chat, w, h);
         chat.followEnd();

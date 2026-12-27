@@ -184,6 +184,7 @@ com.termux.app.assistant.AssistantSettingsLookup.rebuilds()
 com.termux.app.assistant.AssistantSettingsTurn.Answer.dropped
 com.termux.app.assistant.AssistantThreadAdapter.ErrorHolder.actions
 com.termux.app.assistant.ContextFitter.Result.newestTruncated
+com.termux.app.assistant.Conversation.Snapshot.hasThread()
 com.termux.app.assistant.Conversation.Snapshot.title
 com.termux.app.assistant.SettingsCorpus.line(String, String, String, List)
 com.termux.app.assistant.face.BotBand.compute(float, float, boolean)

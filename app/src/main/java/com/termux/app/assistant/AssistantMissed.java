@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.widget.builtin.NotificationsWidgetData;
-import com.termux.launcherctl.LauncherCtlNotificationMasker;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -13,10 +12,12 @@ import org.json.JSONObject;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -72,7 +73,8 @@ final class AssistantMissed {
         /** Notifications, however many messages one holds. */
         int count;
         long oldestMs;
-        long newestMs;
+        /** All that stands in the shade, these and the ones told before ({@link #idOf}). */
+        @NonNull final Set<String> seen = new HashSet<>();
     }
 
     static final int MAX_APPS = 8;
@@ -82,19 +84,16 @@ final class AssistantMissed {
     @NonNull final Kind kind;
     @NonNull final List<App> apps;
     @NonNull final List<String> others;
-    /** It tells what came after this, so asking again covers the same. */
-    final long after;
 
-    AssistantMissed(@NonNull Kind kind, @NonNull List<App> apps, @NonNull List<String> others, long after) {
+    AssistantMissed(@NonNull Kind kind, @NonNull List<App> apps, @NonNull List<String> others) {
         this.kind = kind;
         this.apps = Collections.unmodifiableList(new ArrayList<>(apps));
         this.others = Collections.unmodifiableList(new ArrayList<>(others));
-        this.after = after;
     }
 
     @NonNull
     static AssistantMissed own(@NonNull Kind kind) {
-        return new AssistantMissed(kind, Collections.emptyList(), Collections.emptyList(), 0L);
+        return new AssistantMissed(kind, Collections.emptyList(), Collections.emptyList());
     }
 
     /** Whether anything stands under the answer. What can be done about it is offered at the chat's end only. */
@@ -153,19 +152,32 @@ final class AssistantMissed {
 
     // -------------------------------------------------------------------- what the model gets
 
-    /** Of {@code newestFirst}, by app: those with a message from a person first, then by the newest. */
+    /** One message. Its time alone does not say whether it is new: a message can reach the phone late. */
     @NonNull
-    static Picked pick(@NonNull List<NotificationsWidgetData.Item> newestFirst, @NonNull String ownPackage) {
+    private static String idOf(@NonNull NotificationsWidgetData.Item item) {
+        long id = (long) (item.key + item.time).hashCode() << 32 | (item.who + "\n" + item.text).hashCode() & 0xffffffffL;
+        return Long.toHexString(id);
+    }
+
+    /**
+     * Of {@code newestFirst} what is not in {@code told}, by app: those with a message from a person
+     * first, then by the newest.
+     */
+    @NonNull
+    static Picked pick(@NonNull List<NotificationsWidgetData.Item> newestFirst, @NonNull String ownPackage,
+                       @NonNull Set<String> told) {
         Map<String, List<NotificationsWidgetData.Item>> byApp = new LinkedHashMap<>();
-        java.util.Set<String> keys = new java.util.HashSet<>(), people = new java.util.HashSet<>();
+        Set<String> keys = new HashSet<>(), people = new HashSet<>();
         Picked picked = new Picked();
         for (NotificationsWidgetData.Item item : newestFirst) {
             if (item.packageName.equals(ownPackage)) continue;
+            String id = idOf(item);
+            picked.seen.add(id);
+            if (told.contains(id)) continue;
             byApp.computeIfAbsent(item.packageName, p -> new ArrayList<>()).add(item);
             if (item.person) people.add(item.packageName);
             keys.add(item.key);
             picked.oldestMs = picked.oldestMs == 0L ? item.time : Math.min(picked.oldestMs, item.time);
-            picked.newestMs = Math.max(picked.newestMs, item.time);
         }
         picked.count = keys.size();
         List<String> order = new ArrayList<>(byApp.keySet());
@@ -192,9 +204,13 @@ final class AssistantMissed {
     /** Login codes are hidden whatever the user chose for the history: this goes to a model, and into the chat. */
     @NonNull
     private static String words(@NonNull NotificationsWidgetData.Item item) {
-        String words = item.who.isEmpty() || item.who.equals(item.app) ? item.text
-            : item.text.isEmpty() ? item.who : item.who + ": " + item.text;
-        return String.valueOf(LauncherCtlNotificationMasker.mask(words));
+        String who = item.who, text = item.text;
+        if (AssistantLoginCodes.speaks(who + "\n" + text)) {
+            text = AssistantLoginCodes.hide(text);
+            // A title may be the code. A sender is who it came from, often a number.
+            if (!item.person || AssistantLoginCodes.speaks(who)) who = AssistantLoginCodes.hide(who);
+        }
+        return who.isEmpty() || who.equals(item.app) ? text : text.isEmpty() ? who : who + ": " + text;
     }
 
     /** The notifications, a line for each app, in at most about {@code tokens}. */
@@ -289,7 +305,7 @@ final class AssistantMissed {
             App app = apps.get(i);
             if (whole || read.lines[i] != null) told.add(new App(app.packageName, app.name, app.key, app.newest, read.lines[i]));
         }
-        return new AssistantMissed(kind, told, whole ? others : Collections.emptyList(), after);
+        return new AssistantMissed(kind, told, whole ? others : Collections.emptyList());
     }
 
     /** What a later question's model is told it answered; null when it answered nothing from the notifications. */
@@ -311,17 +327,22 @@ final class AssistantMissed {
                 all.put(new JSONObject().put("package", app.packageName).put("name", app.name).put("key", app.key)
                     .put("newest", app.newest).putOpt("line", app.line));
             }
-            return new JSONObject().put("missed", kind.name()).put("after", after).put("apps", all)
+            return new JSONObject().put("missed", kind.name()).put("apps", all)
                 .put("others", new JSONArray(others)).toString();
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
     }
 
+    /** Whether {@code card} is of this kind, also one that cannot be read. */
+    static boolean isCard(@Nullable String card) {
+        return card != null && card.contains("\"missed\":");
+    }
+
     /** What {@code card} holds of this kind; null for a settings card, or none. */
     @Nullable
     static AssistantMissed fromJson(@Nullable String card) {
-        if (card == null || !card.contains("\"missed\"")) return null;
+        if (!isCard(card)) return null;
         try {
             JSONObject o = new JSONObject(card);
             List<App> apps = new ArrayList<>();
@@ -334,7 +355,7 @@ final class AssistantMissed {
             List<String> others = new ArrayList<>();
             JSONArray more = o.getJSONArray("others");
             for (int i = 0; i < more.length(); i++) others.add(more.getString(i));
-            return new AssistantMissed(Kind.valueOf(o.getString("missed")), apps, others, o.getLong("after"));
+            return new AssistantMissed(Kind.valueOf(o.getString("missed")), apps, others);
         } catch (JSONException | IllegalArgumentException e) {
             return null;
         }

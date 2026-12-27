@@ -10,9 +10,8 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.notifications.LauncherNotificationBadgeStore;
 
 import java.util.concurrent.Executor;
-import java.util.function.BooleanSupplier;
 
-/** Counts what came since the last summary, off the main thread, while the empty chat shows. */
+/** Counts what came since the last summary, off the main thread, while the page shows. */
 final class AssistantMissedOffer {
 
     /** One notification is as quickly read as its summary. */
@@ -20,27 +19,27 @@ final class AssistantMissedOffer {
     /** Several changes in a row, such as a download's progress, are one count. */
     private static final long AFTER_MS = 400L;
 
-    /** Hears the count on the main thread; null while there is nothing to offer. */
-    interface Sink {
-        @MainThread
-        void onCounted(@Nullable AssistantMissed.Picked fresh);
-    }
-
     private final AssistantMissedSource source;
     private final Executor io;
-    private final BooleanSupplier wanted;
-    private final Sink sink;
+    private final Runnable counted;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable count = this::count;
-    private final LauncherNotificationBadgeStore.Listener changed = packages -> refresh();
+    private final LauncherNotificationBadgeStore.Listener changed = packages -> soon();
     private boolean shown;
+    @Nullable private AssistantMissed.Picked fresh;
 
-    AssistantMissedOffer(@NonNull AssistantMissedSource source, @NonNull Executor io, @NonNull BooleanSupplier wanted,
-                         @NonNull Sink sink) {
+    /** @param counted hears each count, on the main thread */
+    AssistantMissedOffer(@NonNull AssistantMissedSource source, @NonNull Executor io, @NonNull Runnable counted) {
         this.source = source;
         this.io = io;
-        this.wanted = wanted;
-        this.sink = sink;
+        this.counted = counted;
+    }
+
+    /** What to offer, as last counted; null for nothing. */
+    @Nullable
+    @MainThread
+    AssistantMissed.Picked fresh() {
+        return fresh;
     }
 
     void onShown() {
@@ -56,19 +55,20 @@ final class AssistantMissedOffer {
     }
 
     /** Any thread. */
-    void refresh() {
+    private void soon() {
         main.removeCallbacks(count);
         main.postDelayed(count, AFTER_MS);
     }
 
-    private void count() {
+    @MainThread
+    void count() {
         main.removeCallbacks(count);
-        if (!shown || !wanted.getAsBoolean()) return;
+        if (!shown) return;
         io.execute(() -> {
-            AssistantMissed.Picked fresh = source.access() ? source.read(source.toldMs()) : null;
-            boolean offers = fresh != null && fresh.count >= LEAST;
+            AssistantMissed.Picked found = source.access() ? source.read(false) : null;
             main.post(() -> {
-                if (shown) sink.onCounted(offers ? fresh : null);
+                fresh = found != null && found.count >= LEAST ? found : null;
+                if (shown) counted.run();
             });
         });
     }

@@ -15,11 +15,12 @@ import com.termux.app.launcher.widget.builtin.NotificationsWidgetView;
 import com.termux.launcherctl.LauncherCtlNotificationListener;
 
 import java.util.Collections;
+import java.util.Set;
 
 /** The phone's side of "What did I miss?": its notifications, what was summed up before, and what may be sent online. */
 class AssistantMissedSource {
 
-    private static final String KEY_TOLD = "missed_told";
+    private static final String KEY_TOLD = "missed_told_ids";
     private static final int LIMIT = 200;
 
     private final Context context;
@@ -47,22 +48,19 @@ class AssistantMissedSource {
         online.setSendsNotifications(sends);
     }
 
-    /** Those still in the shade that came after {@code afterMs}, of the last day at most. */
+    /** Those still in the shade, of the last day at most: all, or the ones no summary told yet. */
     @WorkerThread
     @NonNull
-    AssistantMissed.Picked read(long afterMs) {
-        long since = Math.max(afterMs + 1L, System.currentTimeMillis() - NotificationsWidgetData.WINDOW_MS);
+    AssistantMissed.Picked read(boolean all) {
+        long since = System.currentTimeMillis() - NotificationsWidgetData.WINDOW_MS;
         return AssistantMissed.pick(NotificationsWidgetData.every(NotificationsWidgetView.readRows(context), since, LIMIT,
-            LauncherCtlNotificationListener.activeSilentKeys(), Collections.emptySet()), context.getPackageName());
+            LauncherCtlNotificationListener.activeSilentKeys(), Collections.emptySet()), context.getPackageName(),
+            all ? Collections.emptySet() : prefs.getStringSet(KEY_TOLD, Collections.emptySet()));
     }
 
-    /** When the newest one of the last summary came; 0 before the first. */
-    long toldMs() {
-        return prefs.getLong(KEY_TOLD, 0L);
-    }
-
-    void told(long newestMs) {
-        prefs.edit().putLong(KEY_TOLD, newestMs).apply();
+    /** A summary was written: {@code seen} is no longer new. */
+    void told(@NonNull Set<String> seen) {
+        prefs.edit().putStringSet(KEY_TOLD, seen).apply();
     }
 
     /** The app's language, as its model is told it. */

@@ -11,6 +11,8 @@ import androidx.annotation.Nullable;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.ai.TaiCallerRequests;
+import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.launcher.widget.builtin.NotificationsWidgetData;
 
 import org.json.JSONArray;
@@ -24,7 +26,9 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /** "What did I miss?" through the engine: what it may send, what it answers by itself, and what stays of it. */
 @RunWith(RobolectricTestRunner.class)
@@ -37,7 +41,7 @@ public class AssistantMissedLoopTest {
     private final List<NotificationsWidgetData.Item> shade = new ArrayList<>();
     private boolean access = true;
     @Nullable private Boolean sends;
-    private long told;
+    private Set<String> told = Collections.emptySet();
     private String answers = SUMS_UP;
     private Runnable whileAnswered = () -> { };
     private String model = "remote/openai/gpt-oss-120b";
@@ -66,13 +70,10 @@ public class AssistantMissedLoopTest {
         engine.setMissed(new AssistantMissedSource(ApplicationProvider.getApplicationContext()) {
             @Override boolean access() { return access; }
             @Override Boolean sends() { return sends; }
-            @Override long toldMs() { return told; }
-            @Override void told(long newestMs) { told = newestMs; }
+            @Override void told(@NonNull Set<String> seen) { told = seen; }
 
-            @NonNull @Override AssistantMissed.Picked read(long afterMs) {
-                List<NotificationsWidgetData.Item> found = new ArrayList<>();
-                for (NotificationsWidgetData.Item item : shade) if (item.time > afterMs) found.add(item);
-                return AssistantMissed.pick(found, "p.own");
+            @NonNull @Override AssistantMissed.Picked read(boolean all) {
+                return AssistantMissed.pick(shade, "p.own", all ? Collections.emptySet() : told);
             }
         });
         chat = store.createChat(1L);
@@ -120,7 +121,7 @@ public class AssistantMissedLoopTest {
         ask("What did I miss?");
         assertEquals(1, bodies.size());
         assertFalse(bodies.get(0).contains("split a pane"));
-        assertEquals(500L, told);
+        assertEquals(1, told.size());
         // Asked again with nothing new, it tells what still stands in the shade.
         ask("What did I miss?");
         assertEquals("Sara waits for you", last().text);
@@ -141,6 +142,52 @@ public class AssistantMissedLoopTest {
         assertTrue(bodies.get(1), bodies.get(1).contains("Sara asks about 8 pm"));
     }
 
+    /** An update or a crash ends the process while a summary is written: what is in the store then is all there is. */
+    @Test
+    public void aSummaryCutOffWithTheProcessIsStillKnownAsOne() {
+        model = "gemma-4-e2b";
+        AssistantMessage[] stored = {null};
+        whileAnswered = () -> stored[0] = last();
+        ask("What did I miss?");
+        assertEquals(AssistantMissed.Kind.SUMMARY, stored[0].missed().kind);
+        assertEquals("Sara waits for you", stored[0].text);
+    }
+
+    @Test
+    public void aCardThatCannotBeReadIsNotSentOnlineEither() {
+        model = "gemma-4-e2b";
+        AssistantMessage summary = ask("What did I miss?");
+        store.setCard(summary.id, "{\"missed\":\"LATER_KIND\",\"apps\":[],\"others\":[]}");
+        model = "remote/openai/gpt-oss-120b";
+        bodies.clear();
+        answers = "Hi.";
+        ask("hello");
+        assertFalse(bodies.get(0), bodies.get(0).contains("Sara"));
+    }
+
+    /** Whether they may leave the phone was decided by this model, so no other may get them. */
+    @Test
+    public void theRequestNamesTheModelThatWasJudged() throws Exception {
+        model = "gemma-4-e2b";
+        ask("What did I miss?");
+        assertEquals(model, new JSONObject(bodies.get(0)).getString("model"));
+        bodies.clear();
+        model = null;
+        assertEquals(AssistantMessage.STATE_ERROR, ask("What did I miss?").state);
+        assertTrue(bodies.isEmpty());
+    }
+
+    /** With online second and no model on the phone, the request goes online: it must not pass for one on the phone. */
+    @Test
+    public void aModelThatIsOnlyFallenBackToCountsAsOnline() {
+        android.content.Context context = ApplicationProvider.getApplicationContext();
+        TaiRemoteSettings online = new TaiRemoteSettings(context);
+        online.setBaseUrl("https://api.example.com/v1");
+        online.setModelId("big");
+        online.setRouting(TaiRemoteSettings.ROUTING_LOCAL_FIRST);
+        assertTrue(TaiCallerRequests.isRemoteModel(AssistantEngine.requestModel(context)));
+    }
+
     @Test
     public void withoutAccessOrNotificationsNoModelIsAsked() {
         model = "gemma-4-e2b";
@@ -149,7 +196,7 @@ public class AssistantMissedLoopTest {
         access = true;
         shade.clear();
         assertEquals(AssistantMessage.STATE_COMPLETE, ask("What did I miss?").state);
-        assertTrue(bodies.isEmpty() && told == 0L);
+        assertTrue(bodies.isEmpty() && told.isEmpty());
     }
 
     @Test
@@ -164,6 +211,6 @@ public class AssistantMissedLoopTest {
         AssistantMessage cut = ask("What did I miss?");
         assertEquals("Sara waits for you", cut.text);
         assertEquals(1, cut.missed().apps.size());
-        assertEquals(0L, told);
+        assertTrue(told.isEmpty());
     }
 }

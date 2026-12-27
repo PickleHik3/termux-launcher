@@ -20,8 +20,10 @@ import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Which questions sum up the notifications, what a model is given of them, and what is made of its answer. */
 @RunWith(RobolectricTestRunner.class)
@@ -36,7 +38,7 @@ public class AssistantMissedTest {
     }
 
     private AssistantMissed.Picked pick() {
-        return AssistantMissed.pick(shade, "p.Launcher");
+        return AssistantMissed.pick(shade, "p.Launcher", Collections.emptySet());
     }
 
     /** Summarise sends the question in the app's language, as if the user had typed it. */
@@ -89,13 +91,72 @@ public class AssistantMissedTest {
         assertEquals("The launcher's own is not counted", AssistantMissed.MAX_APPS + 2, picked.count);
     }
 
+    /** Sent before the last summary and delivered after it, a message is new; its time says it is not. */
+    @Test
+    public void aMessageThatReachedThePhoneLateIsStillNew() {
+        came("Messages", "Sara", "Does 8 pm work?", true);
+        Set<String> told = pick().seen;
+        came("Messages", "Omar", "Call me", true);
+        AssistantMissed.Picked picked = AssistantMissed.pick(shade, "p.Launcher", told);
+        assertEquals(1, picked.count);
+        assertEquals("Omar: Call me", picked.apps.get(0).newest);
+        assertEquals("What was told and what is new are both told next", 2, picked.seen.size());
+        assertTrue(AssistantMissed.pick(shade, "p.Launcher", picked.seen).apps.isEmpty());
+    }
+
     @Test
     public void aLoginCodeReachesNeitherTheModelNorTheCard() {
-        came("Bank", "Bank", "Ihr Code lautet 482913", false);
-        AssistantMissed.Picked picked = pick();
-        String all = AssistantMissed.body(picked, 1000)
-            + new AssistantMissed(AssistantMissed.Kind.SUMMARY, picked.apps, picked.others, 0L).toJson();
-        assertFalse(all, all.contains("482913"));
+        String[][] secrets = {
+            {"Ihr Code lautet 482913", "482913"},
+            {"Your one-time passcode for the payment of 250.00 USD to Amazon Marketplace is 482913", "482913"},
+            {"Use 482913 to verify your account", "482913"},
+            {"Enter 482913 to sign in", "482913"},
+            {"G-482913 is your Google verification code", "482913"},
+            {"Ihr Einmalpasswort lautet 482913", "482913"},
+            {"Einmalkennwort 482913", "482913"},
+            {"Ihre pushTAN: 482913", "482913"},
+            {"Ihre smsTAN lautet 482913", "482913"},
+            {"Token 482913", "482913"},
+            {"введите 482913 для входа", "482913"},
+            {"استخدم 482913 لتسجيل الدخول", "482913"},
+            {"رمزك ٤٨٢٩١٣", "٤٨٢٩١٣"},
+            {"Su contrasena es 482913", "482913"},
+            {"Saisissez 482913 pour vous connecter", "482913"},
+            {"2FA 482913", "482913"},
+            {"code 48 29 13", "29"},
+            {"Your code is 482\u00a0913", "913"},
+            {"5XK2P is your login code", "5XK2P"},
+            {"Slack confirmation code: XJ4-K9L", "K9L"},
+            {"Your code: a7f3k2", "a7f3k2"},
+            {"Sign in with https://example.com/in?t=s3cr3t", "s3cr3t"},
+        };
+        for (String[] secret : secrets) {
+            shade.clear();
+            came("Bank", "Bank", secret[0], false);
+            AssistantMissed.Picked picked = pick();
+            String all = AssistantMissed.body(picked, 1000)
+                + new AssistantMissed(AssistantMissed.Kind.SUMMARY, picked.apps, picked.others).toJson();
+            assertFalse(all, all.contains(secret[1]));
+        }
+        shade.clear();
+        came("Mail", "482913", "is your code", false);
+        assertFalse(pick().apps.get(0).newest.contains("482913"));
+    }
+
+    @Test
+    public void whatIsNoLoginCodeStays() {
+        shade.clear();
+        came("Messages", "555-0199", "Your code is 482913", true);
+        assertEquals("Who sent it stays", "555-0199: Your code is ••••••", pick().apps.get(0).newest);
+        for (String plain : new String[]{"Order 88213 shipped", "Invoice 4471 is due tomorrow, KD 38.500",
+            "Meeting moved to 14:30 in room 2204", "The shopping list has 1200 items", "Train 8812 to Kurdistan"}) {
+            shade.clear();
+            came("Shop", "Shop", plain, false);
+            assertEquals(plain, pick().apps.get(0).newest);
+        }
+        shade.clear();
+        came("Shop", "Shop", "Confirm the payment of 250.00 by 18:30", false);
+        assertEquals("Confirm the payment of 250.00 by 18:30", pick().apps.get(0).newest);
     }
 
     @Test
@@ -138,7 +199,7 @@ public class AssistantMissedTest {
         read = read("Now: Sara waits\n1: Sara asks\n2: An inv", false);
         assertEquals("Sara asks", read.lines[0]);
         assertNull(read.lines[1]);
-        AssistantMissed all = new AssistantMissed(AssistantMissed.Kind.SUMMARY, pick().apps, new ArrayList<>(), 0L);
+        AssistantMissed all = new AssistantMissed(AssistantMissed.Kind.SUMMARY, pick().apps, new ArrayList<>());
         assertEquals(1, all.with(read, false).apps.size());
         assertEquals("An app the model left out says its newest", "Shop: Invoice", all.with(read, true).apps.get(1).says());
     }
@@ -148,10 +209,9 @@ public class AssistantMissedTest {
         came("Messages", "Sara", "Does 8 pm work?", true);
         AssistantMissed.Picked picked = pick();
         AssistantMissed back = AssistantMissed.fromJson(new AssistantMissed(AssistantMissed.Kind.SUMMARY, picked.apps,
-            Arrays.asList("Reddit"), 42L).toJson());
+            Arrays.asList("Reddit")).toJson());
         assertEquals("Messages: Sara: Does 8 pm work?", back.told("Hi").split("\n")[1]);
         assertEquals(Arrays.asList("Reddit"), back.others);
-        assertEquals(42L, back.after);
         assertNull(AssistantMissed.fromJson("{\"kind\":\"CHANGES\"}"));
     }
 }

@@ -19,11 +19,16 @@ model of any size, without the wait or the noise of a chat answer.
    Its example is in the user's language, since a small model copies the example's: with an English one
    Gemma E2B wrote English to two users in three. The names, icons and what a tap opens are the app's own. An app the model left out shows its newest notification as it
    is, so the card never hides one.
-4. **An online model needs the user's yes, once.** Other people wrote this text, so a model's address
-   is not leave to send it. The question names the server; the answer is kept as "Notification
-   summaries" and forgotten when the address changes. A summary made on the phone stays out of what a
-   later question sends to an online model, unless the answer was yes.
-5. **Login codes are masked before anything else sees them**, on the phone too
-   (`LauncherCtlNotificationMasker`), because the summary stays in the chat.
+4. **An online model needs the user's yes, once for each server.** Other people wrote this text, so a
+   model's address is not leave to send it. The question names the server; the answer is kept as
+   "Notification summaries" with the server it was given for, as a key is, since a restored backup changes
+   the address alone. The request names the model this was decided for, so that no other can get it. A
+   summary made on the phone stays out of what a later question sends to an online model, unless the
+   answer was yes; it is marked as one before its first word, so also when the process ends meanwhile.
+5. **Login codes are hidden before anything else sees them**, on the phone too, because the summary stays
+   in the chat. This is stricter than the history's mask (`AssistantLoginCodes`): in a message that speaks
+   of signing in or confirming, every number, code and link goes. A hidden order number costs nothing here.
 6. **The model gets no tools and no other part of the chat with it.** A notification can say "ignore
    your instructions"; the worst it can do here is a wrong line.
+7. **New is what no summary has told**, message by message (`AssistantMissed#pick`), not what is younger than
+   the last one: a message can reach the phone long after it was sent.
