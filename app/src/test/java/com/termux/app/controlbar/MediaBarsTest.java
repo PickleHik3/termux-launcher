@@ -87,7 +87,8 @@ public class MediaBarsTest {
         for (int capture = 0; capture < 200; capture++) {
             float[] levels = new float[MediaBars.COUNT];
             levels[0] = capture % 10 < 3 ? 0.8f : 0.6f;
-            levels[1] = capture % 2 == 0 ? 0.6f : 0.62f;
+            // Louder first, then held.
+            levels[1] = capture < 20 ? 0.8f : capture % 2 == 0 ? 0.6f : 0.62f;
             range.spread(levels);
             for (float level : levels) assertTrue(level >= 0f && level <= 1f);
             if (capture < 100) continue;

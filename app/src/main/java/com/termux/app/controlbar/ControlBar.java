@@ -4956,10 +4956,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 if (last != null && notes.sameAs(last)) return;
                 mFeed.notes.set(notes);
             });
-            mNotesFeed.refresh(mView.notesIconPx());
             com.termux.app.launcher.icon.PackageIcons.readAgainOnceListed(mView.getContext(), () -> {
                 if (mNotesFeed != null) mNotesFeed.refresh(mView.notesIconPx());
             });
+            mNotesFeed.refresh(mView.notesIconPx());
         } else if (!wanted && mNotesFeed != null) {
             mNotesFeed.release();
             mNotesFeed = null;

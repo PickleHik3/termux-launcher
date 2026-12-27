@@ -106,8 +106,9 @@ public final class MediaBars {
                     mFloor[i] = Math.max(0f, level - NARROWEST);
                     mCeiling[i] = level <= 0f ? 0f : Math.min(1f, level + NARROWEST);
                 }
-                float floor = mFloor[i] += level < mFloor[i] ? (level - mFloor[i]) * 0.5f
-                    : Math.max(0f, level - UNDER - mFloor[i]) * FLOOR_RISE;
+                // Down halfway to a level below it at once; and always on its way to a little under the level.
+                if (level < mFloor[i]) mFloor[i] += (level - mFloor[i]) * 0.5f;
+                float floor = mFloor[i] += (Math.max(0f, level - UNDER) - mFloor[i]) * FLOOR_RISE;
                 float ceiling = mCeiling[i] = level > mCeiling[i] ? level
                     : mCeiling[i] + (level - mCeiling[i]) * CEILING_SINK;
                 float at = Math.max(0f, Math.min(1f, (level - floor) / Math.max(NARROWEST, ceiling - floor)));
