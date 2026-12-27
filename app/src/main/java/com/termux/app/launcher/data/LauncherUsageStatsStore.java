@@ -48,8 +48,8 @@ public final class LauncherUsageStatsStore {
         return 0; // Collections.sort is stable, so identical labels retain source order.
     };
     private static final Comparator<RankedEntry> SUGGESTION_RANKING_COMPARATOR = (a, b) -> {
-        int scoreComparison = Double.compare(b.decayedScore, a.decayedScore);
-        if (scoreComparison != 0) return scoreComparison;
+        int useComparison = Double.compare(b.use, a.use);
+        if (useComparison != 0) return useComparison;
         int countComparison = Integer.compare(b.count, a.count);
         if (countComparison != 0) return countComparison;
         int lastComparison = Long.compare(b.lastLaunchEpochMs, a.lastLaunchEpochMs);
@@ -174,7 +174,7 @@ public final class LauncherUsageStatsStore {
         return sorted;
     }
 
-    /** Positive-use entries only, ordered by decayed score, count, recency, label, stable id. */
+    /** Used entries only, ordered by {@link #use}, count, recency, label, stable id. */
     @NonNull
     public synchronized List<LauncherAppEntry> rankForSuggestions(
         @NonNull List<LauncherAppEntry> entries) {
@@ -188,14 +188,28 @@ public final class LauncherUsageStatsStore {
         List<RankedEntry> ranked = new ArrayList<>(entries.size());
         for (LauncherAppEntry entry : entries) {
             UsageStat stat = usageByStableId.get(entry.appRef.stableId());
-            if (stat == null || stat.count <= 0) continue;
+            if (stat == null || stat.count <= 0 && !(stat.use > 0.0)) continue;
             ranked.add(new RankedEntry(entry, stat.count, stat.lastLaunchEpochMs,
-                decayedScore(stat.count, stat.lastLaunchEpochMs, nowEpochMs)));
+                faded(stat.use, stat.usedEpochMs, nowEpochMs)));
         }
         Collections.sort(ranked, SUGGESTION_RANKING_COMPARATOR);
         List<LauncherAppEntry> sorted = new ArrayList<>(ranked.size());
         for (RankedEntry item : ranked) sorted.add(item.entry);
         return sorted;
+    }
+
+    /** {@link #use} of each of the given entries by stable id; never-used entries are omitted. */
+    @NonNull
+    public synchronized Map<String, Double> uses(@NonNull List<LauncherAppEntry> entries,
+                                                 long nowEpochMs) {
+        ensureLoaded();
+        Map<String, Double> uses = new HashMap<>();
+        for (LauncherAppEntry entry : entries) {
+            UsageStat stat = usageByStableId.get(entry.appRef.stableId());
+            if (stat == null || !(stat.use > 0.0)) continue;
+            uses.put(entry.appRef.stableId(), faded(stat.use, stat.usedEpochMs, nowEpochMs));
+        }
+        return uses;
     }
 
     /** Per-stable-id decayed scores for the given entries; never-used entries are omitted. */
@@ -293,18 +307,18 @@ public final class LauncherUsageStatsStore {
         final LauncherAppEntry entry;
         final int count;
         final long lastLaunchEpochMs;
-        final double decayedScore;
+        final double use;
 
         RankedEntry(@NonNull LauncherAppEntry entry, int count) {
             this(entry, count, 0L, 0.0);
         }
 
         RankedEntry(@NonNull LauncherAppEntry entry, int count, long lastLaunchEpochMs,
-                    double decayedScore) {
+                    double use) {
             this.entry = entry;
             this.count = count;
             this.lastLaunchEpochMs = lastLaunchEpochMs;
-            this.decayedScore = decayedScore;
+            this.use = use;
         }
     }
 }

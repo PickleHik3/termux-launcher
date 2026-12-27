@@ -8,6 +8,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 
+import com.termux.app.launcher.drawer.AppDrawerCategory;
+import com.termux.app.launcher.drawer.AppDrawerCategoryBucket;
+import com.termux.app.launcher.drawer.AppDrawerCategoryClassifier;
+import com.termux.app.launcher.drawer.AppDrawerCuratedCategoryMap;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.shared.termux.TermuxConstants;
@@ -21,6 +25,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -143,6 +148,30 @@ public class LauncherUsageStatsStoreTest {
         assertEquals(1.0, read.use("x11:linux/mpv", now), 0.01);
         assertEquals(1, read.launchCount(open));
         assertEquals(0, read.launchCount("x11:linux/mpv"));
+    }
+
+    /** The drawer's tiles and Suggestions follow what is used now: launches fade, and a return counts. */
+    @Test public void drawerCategoriesFollowPresentUseAndNotLifetimeLaunches() {
+        LauncherAppEntry old = app("com.example.na", "App a", -1);
+        LauncherAppEntry open = app("com.example.nb", "App b", -1);
+        LauncherAppEntry now = app("com.example.nc", "App c", -1);
+        LauncherAppEntry never = app("com.example.nd", "App d", -1);
+        long today = System.currentTimeMillis();
+        long day = 24L * 60L * 60L * 1000L;
+        put("{\"" + old.appRef.stableId() + "\":{\"count\":900,\"last\":" + (today - 200L * day) + "}}");
+        LauncherUsageStatsStore store = new LauncherUsageStatsStore(context);
+        store.recordLaunch(old.appRef.stableId());
+        for (int i = 0; i < 3; i++) store.recordLaunch(now.appRef.stableId());
+        for (int i = 0; i < 2; i++) store.recordReturn(open.appRef.stableId());
+
+        List<AppDrawerCategoryBucket> buckets = new AppDrawerCategoryClassifier(
+            AppDrawerCuratedCategoryMap.empty()).classify(Arrays.asList(never, old, open, now), store,
+            Collections.emptyMap(), System.currentTimeMillis());
+
+        assertEquals(AppDrawerCategory.SUGGESTIONS, buckets.get(0).category);
+        assertEquals(Arrays.asList(now, open, old), buckets.get(0).entries());
+        assertEquals(AppDrawerCategory.OTHER, buckets.get(1).category);
+        assertEquals(Arrays.asList(now, open, old, never), buckets.get(1).previews());
     }
 
     private void put(String json) { preferences.edit().putString(KEY, json).commit(); }

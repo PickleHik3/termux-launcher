@@ -79,7 +79,7 @@ public final class AppDrawerCategoryClassifier {
                                                    @NonNull Map<String, AppDrawerCategory> roleMap,
                                                    long nowEpochMs) {
         return classify(catalogue, usage.rankForSuggestions(catalogue, nowEpochMs),
-            usage.decayedScores(catalogue, nowEpochMs), roleMap, nowEpochMs,
+            usage.uses(catalogue, nowEpochMs), roleMap, nowEpochMs,
             Build.VERSION.SDK_INT);
     }
 
