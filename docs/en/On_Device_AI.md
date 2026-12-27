@@ -174,6 +174,24 @@ Functions can then pick it ("Remote · model name"), dictation cleanup included
 
 Text you send to a function that uses the remote model leaves the phone for that server.
 
+## Let the Assistant run commands
+<!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | assistant cannot see my terminal -->
+
+With a remote model or a free online assistant, the Assistant can run commands for you. Ask for what
+you want done, such as "build the project in ~/site and fix what fails". An on-device model answers
+questions and offers settings, but runs no commands.
+
+- **It asks first.** Each command is shown with **Run**, **Don't run** and **Allow for this chat**.
+  Allowing lasts for that chat until the launcher restarts.
+- **It has its own terminal**, one for each chat. It does not type in your terminals or read them,
+  but its commands reach the same files yours do, so read a command before you run it.
+- **You see it work.** The terminal opens in the upper part of the AI page while a command runs. On a
+  phone turned on its side there is no room for it, and the chat shows the command instead.
+- **What a command prints is sent** to the model's server.
+- **Stop** in the message box ends the answer and the command.
+- **Show** under an answer lists the commands it ran and what they printed. **Open in Workspace** makes
+  its terminal one of yours; that chat can still use it.
+
 ## Status bar indicator
 <!-- asked: how do i show ai status in the bar | the ai icon stays on too long | status bar icon -->
 

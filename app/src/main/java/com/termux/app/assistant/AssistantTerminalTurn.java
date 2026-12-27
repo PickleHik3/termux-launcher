@@ -90,7 +90,8 @@ final class AssistantTerminalTurn {
                 .put(tool(TOOL_TYPE, "Type at the program running in your terminal, then read the screen. "
                     + "Ends with Enter unless it is a key.", "text", "string",
                     "what to type, or one key: ctrl+c, ctrl+d, enter, esc, up, down"))
-                .put(tool(TOOL_READ, "Read the last lines of your terminal. Waits a while for a program that still runs.", "lines", "integer",
+                .put(tool(TOOL_READ, "Read the last lines of your terminal. Waits a while for a program that "
+                    + "still runs.", "lines", "integer",
                     "how many lines, 60 when left out"));
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -123,7 +124,7 @@ final class AssistantTerminalTurn {
         }
         if (TOOL_READ.equals(name)) {
             int lines = Math.max(1, Math.min(READ_LINES_MOST, args.optInt("lines", READ_LINES)));
-            return told(terminal.read(chatId, lines, READ_WAIT_MS, stopped), false);
+            return told(terminal.read(chatId, lines, READ_WAIT_MS, stopped));
         }
         boolean types = TOOL_TYPE.equals(name);
         String wanted = args.optString(types ? "text" : "command", "");
@@ -150,7 +151,7 @@ final class AssistantTerminalTurn {
         }
         become(job.lastBecame(AssistantJob.State.DONE, result.problem != null ? Integer.valueOf(1) : result.exitCode,
             result.problem != null ? result.problem : result.output));
-        return told(result, true);
+        return told(result);
     }
 
     private void become(@NonNull AssistantJob next) {
@@ -159,14 +160,13 @@ final class AssistantTerminalTurn {
     }
 
     @NonNull
-    private static String told(@NonNull AssistantTerminal.Result result, boolean withState) {
+    private static String told(@NonNull AssistantTerminal.Result result) {
         if (result.problem != null) return result.problem;
         String output = result.output;
         if (output.length() > SENT_OUTPUT_CHARS) {
             output = "(start left out)\n" + output.substring(output.length() - SENT_OUTPUT_CHARS);
         }
         if (output.trim().isEmpty()) output = "(no output)";
-        if (!withState) return output;
         if (result.running) return output + "\n(still running)";
         return result.exitCode == null ? output : output + "\n(exit code " + result.exitCode + ")";
     }

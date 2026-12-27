@@ -59,6 +59,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void answerCommand(long messageId, @NonNull AssistantApprovals.Answer answer) {
         }
 
+        /** Goes to the chat whose answer waits for the user's word. */
+        default void openAskingChat() {
+        }
+
         /** The chat's terminal opens in a Workspace. */
         default void openTerminal() {
         }
@@ -140,7 +144,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         switch (type) {
             case USER: return new UserHolder(context);
             case ANSWER: return new AnswerHolder(context, actions, expandedThinking);
-            case WAITING: return new StatusHolder(context);
+            case WAITING: return new StatusHolder(context, actions);
             case UNSURE: return StatusHolder.unsure(context);
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
@@ -465,35 +469,36 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------ status
 
-    /** The status line, text only: a request queued behind another says so at the end. */
+    /** The status line: a request queued behind another says so at the end, and leads to one that waits for the user. */
     private static final class StatusHolder extends Holder {
         private final TextView text;
 
         /** The error's status row: the unsure mini alone; the error card under it says what went wrong. */
         static StatusHolder unsure(@NonNull Context context) {
-            StatusHolder h = new StatusHolder(context);
+            StatusHolder h = new StatusHolder(context, null);
             h.text.setVisibility(View.GONE);
             h.itemView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             return h;
         }
 
-        StatusHolder(@NonNull Context context) {
+        StatusHolder(@NonNull Context context, @Nullable Actions actions) {
             super(new LinearLayout(context));
             LinearLayout row = (LinearLayout) itemView;
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             text = AssistantUi.text(context);
-            text.setSingleLine(true);
-            text.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            text.setText(R.string.assistant_waiting);
-            row.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                AssistantUi.dp(context, 27)));
-            text.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(text);
+            text.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            if (actions != null) text.setOnClickListener(v -> actions.openAskingChat());
         }
 
         @Override
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
-            AssistantUi.bodySmall(text, p.onSurfaceVariant);
+            boolean leads = AssistantRows.ASKS_ELSEWHERE.equals(row.text);
+            AssistantUi.bodySmall(text, leads ? p.primary : p.onSurfaceVariant);
+            text.setText(leads ? R.string.assistant_waiting_elsewhere : R.string.assistant_waiting);
+            text.setMinHeight(AssistantUi.dp(text.getContext(), leads ? 48 : 27));
+            text.setClickable(leads);
         }
     }
 

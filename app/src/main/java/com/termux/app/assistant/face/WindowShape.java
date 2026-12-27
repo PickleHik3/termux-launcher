@@ -18,10 +18,6 @@ final class WindowShape {
         set(u * a.x + t * b.x, u * a.y + t * b.y, u * a.w + t * b.w, u * a.h + t * b.h, u * a.r + t * b.r);
     }
 
-    boolean same(WindowShape o) {
-        return x == o.x && y == o.y && w == o.w && h == o.h && r == o.r;
-    }
-
     float length() {
         return 2f * (w - 2 * r + h - 2 * r) + 2f * (float) Math.PI * r;
     }

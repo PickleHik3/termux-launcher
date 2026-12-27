@@ -9,7 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.DotSheetView;
-import com.termux.app.page.PageHost;
+import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
@@ -20,12 +20,18 @@ import com.termux.terminal.TerminalSession;
  */
 final class AssistantTerminalStage {
 
-    /** What a page without a terminal has. */
+    /** The chats' shells, as the page needs them. */
     interface Shells {
         @Nullable TerminalSession shellOf(long chatId);
 
         /** Told when a chat's shell has just been started; null to stop. */
         void setOpened(@Nullable Runnable opened);
+
+        /** Draws a shell in {@code slot}; false when a Workspace has it. */
+        boolean show(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot);
+
+        /** Takes it out again; it runs on. */
+        void hide(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot);
     }
 
     /** The finished job stays in view this long. */
@@ -37,7 +43,6 @@ final class AssistantTerminalStage {
     private final DotSheetView sheet;
     private final AssistantTerminalWindow window;
     private final BotDirector bot;
-    private final PageHost host;
     private final Shells shells;
     private final Runnable changed;
     private final AssistantWatch watch;
@@ -51,11 +56,10 @@ final class AssistantTerminalStage {
     @Nullable private AssistantJob job;
 
     AssistantTerminalStage(@NonNull DotSheetView sheet, @NonNull AssistantTerminalWindow window, @NonNull BotDirector bot,
-                           @NonNull PageHost host, @NonNull Shells shells, @NonNull Runnable changed) {
+                           @NonNull Shells shells, @NonNull Runnable changed) {
         this.sheet = sheet;
         this.window = window;
         this.bot = bot;
-        this.host = host;
         this.shells = shells;
         this.changed = changed;
         watch = new AssistantWatch(new AssistantWatch.Face() {
@@ -134,7 +138,7 @@ final class AssistantTerminalStage {
     private void open(boolean moving) {
         TerminalSession shell = shells.shellOf(chatId);
         // The step is told of a moment before its shell is started: that is told as well.
-        if (shell == null || !sheet.hasWindowRoom() || !host.showShell(shell, window)) return;
+        if (shell == null || !sheet.hasWindowRoom() || !shells.show(shell, window)) return;
         window.setShell(shell);
         sheet.openWindow(moving);
         changed.run();
@@ -169,7 +173,7 @@ final class AssistantTerminalStage {
         if (open || sheet.isWindowOpen()) return;
         TerminalSession shell = window.shell();
         window.setShell(null);
-        if (shell != null) host.hideShell(shell, window);
+        if (shell != null) shells.hide(shell, window);
     }
 
     private void look() {

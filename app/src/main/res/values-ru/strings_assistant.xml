@@ -21,6 +21,7 @@
     <string name="assistant_status_thinking">Размышление</string>
     <string name="assistant_status_responding">Отвечает</string>
     <string name="assistant_waiting">Ожидание модели</string>
+    <string name="assistant_waiting_elsewhere">Другой чат ждёт вашего ответа</string>
     <string name="assistant_stopped">Остановлено</string>
     <string name="assistant_speed_tps">%1$s ток/с</string>
     <string name="assistant_speed_seconds">%1$s с</string>

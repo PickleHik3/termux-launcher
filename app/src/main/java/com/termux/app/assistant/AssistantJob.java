@@ -62,6 +62,12 @@ public final class AssistantJob {
         return steps.isEmpty() ? null : steps.get(steps.size() - 1);
     }
 
+    /** Its newest command waits for the user's word. */
+    boolean asks() {
+        Step last = last();
+        return last != null && last.state == State.ASKING;
+    }
+
     /** The commands that ran, so not the ones refused or still asked about. */
     public int ran() {
         int n = 0;

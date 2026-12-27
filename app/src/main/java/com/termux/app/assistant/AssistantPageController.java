@@ -184,7 +184,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { Snackbar.make(page, message, Snackbar.LENGTH_SHORT).show(); }
         });
-        stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot, host,
+        stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot,
             AssistantShells.shared(), chatView::onWindowChanged);
         chatView.setListener(this);
         chatView.composer().setListener(this);
@@ -326,6 +326,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         // The window first: a row says what it does not show.
         stage.render(snap.chatId, snap.generatingHere ? snap.generatingId : 0L, snap.job);
         rc.job = snap.job;
+        rc.asksElsewhere = snap.askingChatId > 0;
         rc.terminalInView = stage.shows(snap.generatingId);
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
@@ -413,8 +414,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             botLiveLength = 0;
         }
         if (!snap.contains(id)) return;
-        AssistantJob.Step step = snap.job == null ? null : snap.job.last();
-        if (step != null && step.state == AssistantJob.State.ASKING) {
+        if (snap.job != null && snap.job.asks()) {
             // It asked the user something: no glances about, it waits with its eyes on them.
             bot.setWaiting(false);
             return;
@@ -681,13 +681,19 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantApprovals.shared().answer(messageId, answer);
     }
 
+    @Override
+    public void openAskingChat() {
+        long asking = conversation.snapshot().askingChatId;
+        if (asking > 0) openChat(asking);
+    }
+
     /** The chat's terminal opens in a Workspace; the page lets go of it. */
     @Override
     public void openTerminal() {
         TerminalSession shell = AssistantShells.shared().shellOf(conversation.snapshot().chatId);
         if (shell == null) return;
         stage.letGo();
-        host.openShellInWorkspace(shell);
+        AssistantShells.shared().openInWorkspace(shell);
         render();
     }
 

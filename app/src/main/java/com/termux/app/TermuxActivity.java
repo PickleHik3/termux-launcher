@@ -1537,36 +1537,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void hidePhoneKeyboard(@NonNull View view) {
             KeyboardUtils.hideSoftKeyboard(TermuxActivity.this, view);
         }
-        @Override public boolean showShell(@NonNull TerminalSession shell,
-                                           @NonNull com.termux.app.terminal.HostedFloatSlot slot) {
-            if (mPaneController == null || mTilingDesktop != null && mTilingDesktop.claimsShell(shell)) return false;
-            com.termux.app.terminal.HostedOwner owner = com.termux.app.terminal.HostedOwner.assistant();
-            com.termux.app.terminal.TerminalPaneController.Window window = mPaneController.hostedFloatFor(owner);
-            // One window for the page: another chat's shell lets go of it and runs on.
-            if (window != null && mPaneController.windowActiveSession(window) != shell) {
-                mPaneController.removeWindow(window);
-                window = null;
-            }
-            if (window == null) window = mPaneController.openHostedFloat(shell, owner);
-            mPaneController.attachHostedFloat(window, slot);
-            return true;
-        }
-        @Override public void hideShell(@NonNull TerminalSession shell,
-                                        @NonNull com.termux.app.terminal.HostedFloatSlot slot) {
-            com.termux.app.terminal.TerminalPaneController.Window window = mPaneController == null ? null : mPaneController.hostedFloatOf(shell);
-            if (window != null && window.isAssistantFloat()) mPaneController.detachHostedFloat(window, slot);
-        }
-        @Override public boolean openShellInWorkspace(@NonNull TerminalSession shell) {
-            if (mPaneController == null || mTilingDesktop == null) return false;
-            if (!mTilingDesktop.claimsShell(shell)) {
-                com.termux.app.terminal.TerminalPaneController.Window window = mPaneController.hostedFloatOf(shell);
-                if (window != null) mPaneController.removeWindow(window);
-                com.termux.app.assistant.AssistantShells.shared().onMovedOut(shell);
-                if (!adoptShellIntoTile(shell, false)) return false;
-                rebuildDrawerSessions();
-            }
-            return terminalHost().goToShell(shell);
-        }
     };
 
     /**
@@ -3010,7 +2980,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Terminal hierarchy actions from launcherctl/agent/MCP need a foreground
         // Activity; they answer 409 activity_not_running while nothing is attached.
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().attach(terminalHost());
-        com.termux.app.assistant.AssistantShells.shared().attach(mAssistantShellHost);
+        com.termux.app.assistant.AssistantShells.shared().attach(mAssistantShells);
         // The last insets snapshot can be from mid-transition out of the previous app (IME still
         // up, nav bars reported hidden) and there is no later dispatch to correct it — a stale
         // lift here renders the dock and keyboard in the top third of the screen. Drop it and
@@ -9663,7 +9633,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxActivityRootView != null) mTermuxActivityRootView.setBottomMarginWriter(null);
         if (mPaneController != null) mPaneController.setGeometryScheduler(null);
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().detach(terminalHost());
-        com.termux.app.assistant.AssistantShells.shared().detach(mAssistantShellHost);
+        com.termux.app.assistant.AssistantShells.shared().detach(mAssistantShells);
         mTerminalFrameMetricsMonitor.stop();
         mManagedWallpaperSource.clear();
         if (mLayeredPhoto != null) mLayeredPhoto.shutdown();
@@ -24877,34 +24847,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** The size a shell starts at when no terminal is there to borrow one from; the first view to show it sets its own. */
-    private static final int LONE_SHELL_COLUMNS = 56, LONE_SHELL_ROWS = 24, LONE_SHELL_CELL_PX = 24;
+    /** The shells the Assistant runs commands in. */
+    private final com.termux.app.assistant.AssistantShellRoom mAssistantShells = new com.termux.app.assistant.AssistantShellRoom(
+            new TerminalWidgetHost(), new com.termux.app.assistant.AssistantShellRoom.Host() {
+        @Override public boolean sizeLikeATerminal(@NonNull TerminalSession shell) { return seedTrmxPaneSize(shell); }
 
-    /** What the Assistant's shells need from the activity; held here, for they hold it weakly. */
-    private final com.termux.app.assistant.AssistantShells.Host mAssistantShellHost =
-            new com.termux.app.assistant.AssistantShells.Host() {
-        private final TerminalWidgetHost mShells = new TerminalWidgetHost();
-
-        @Override public boolean shellsReady() {
-            return mShells.shellsReady();
+        @Override public boolean moveToWorkspace(@NonNull TerminalSession shell) {
+            if (mTilingDesktop == null || !adoptShellIntoTile(shell, false)) return false;
+            rebuildDrawerSessions();
+            return true;
         }
 
-        @Override @Nullable public TerminalSession createShell() {
-            TerminalSession shell = mShells.createShell(null);
-            if (shell != null && !seedTrmxPaneSize(shell)) {
-                shell.updateSize(LONE_SHELL_COLUMNS, LONE_SHELL_ROWS, LONE_SHELL_CELL_PX, 2 * LONE_SHELL_CELL_PX);
-            }
-            return shell;
-        }
-
-        @Override public void killShell(@NonNull TerminalSession shell) {
-            mShells.killShell(shell);
-        }
-
-        @Override @Nullable public Boolean isShellIdle(@NonNull TerminalSession shell) {
-            return mShells.isShellIdle(shell);
-        }
-    };
+        @Override public boolean goTo(@NonNull TerminalSession shell) { return terminalHost().goToShell(shell); }
+    });
 
     // ---- The tiling desktop (#418) ------------------------------------------
 

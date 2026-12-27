@@ -6,6 +6,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
@@ -39,6 +40,12 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         void killShell(@NonNull TerminalSession shell);
         /** Whether the shell sits at its prompt; null when that cannot be read. */
         @Nullable Boolean isShellIdle(@NonNull TerminalSession shell);
+        /** Draws {@code shell} in {@code slot}, at the slot's size; false when a Workspace has it. */
+        boolean showShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot);
+        /** Takes it out of {@code slot}; it runs on. */
+        void hideShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot);
+        /** Makes it a pane of a Workspace, the user's from now on, and goes there. */
+        boolean openInWorkspace(@NonNull TerminalSession shell);
     }
 
     private static final long LOOK_MS = 100L;
@@ -115,6 +122,24 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     /** The user took {@code shell} to a Workspace. Main thread. */
     public void onMovedOut(@NonNull TerminalSession shell) {
         moved.add(shell);
+    }
+
+    @Override
+    public boolean show(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) {
+        Host host = hostRef.get();
+        return host != null && host.showShell(shell, slot);
+    }
+
+    @Override
+    public void hide(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) {
+        Host host = hostRef.get();
+        if (host != null) host.hideShell(shell, slot);
+    }
+
+    /** Takes the chat's shell to a Workspace. Main thread. */
+    void openInWorkspace(@NonNull TerminalSession shell) {
+        Host host = hostRef.get();
+        if (host != null) host.openInWorkspace(shell);
     }
 
     @Override

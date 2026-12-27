@@ -22,6 +22,7 @@
     <string name="assistant_status_thinking">Thinking</string>
     <string name="assistant_status_responding">Responding</string>
     <string name="assistant_waiting">Waiting for the model</string>
+    <string name="assistant_waiting_elsewhere">Another chat is waiting for your answer</string>
     <string name="assistant_stopped">Stopped</string>
     <string name="assistant_speed_tps">%1$s tok/s</string>
     <string name="assistant_speed_seconds">%1$s s</string>

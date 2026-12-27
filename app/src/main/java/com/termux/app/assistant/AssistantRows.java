@@ -170,11 +170,16 @@ public final class AssistantRows {
         @Nullable public AssistantJob job;
         /** The page's window shows the terminal now; the chat has a shell that can be opened. */
         public boolean terminalInView, terminalOpens;
+        /** Another chat's answer waits for the user's word, and this one's questions behind it. */
+        public boolean asksElsewhere;
         /** The model that reads what a command prints. */
         @NonNull public String modelName = "";
         /** The settings cards of this process's answers, by message; null for none. */
         @Nullable public java.util.Map<Long, SettingsCard> cards;
     }
+
+    /** A WAITING row's text when what it waits for is the user's word in another chat. */
+    static final String ASKS_ELSEWHERE = "asks";
 
     private AssistantRows() {
     }
@@ -234,7 +239,7 @@ public final class AssistantRows {
                         kind == ErrorKind.MEMORY && context.offerE2b, "e" + m.id));
                     break;
                 case AssistantMessage.STATE_WAITING:
-                    rows.add(new Row(Type.WAITING, m.id, "", false, false, false, false, null, false, "q" + m.id));
+                    rows.add(new Row(Type.WAITING, m.id, context.asksElsewhere ? ASKS_ELSEWHERE : "", false, false, false, false, null, false, "q" + m.id));
                     break;
                 default:
                     SettingsCard card = context.cards == null ? null : context.cards.get(m.id);

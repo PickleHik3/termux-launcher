@@ -232,10 +232,6 @@ final class DotWater {
         return t < (open ? OPEN_S : CLOSE_S);
     }
 
-    /** Seconds into the last {@link #begin}. */
-    float time() {
-        return t;
-    }
 
     /** All dots at rest on the sheet or, with {@code opened}, round the window. */
     void settle(boolean opened) {

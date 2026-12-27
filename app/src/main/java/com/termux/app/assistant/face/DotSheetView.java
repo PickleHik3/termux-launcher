@@ -108,16 +108,10 @@ public final class DotSheetView extends FrameLayout {
     }
 
     /**
-     * The page as it is with the keyboard down, px: its size, and the face's two places; a cell of
-     * 0 is a place too small for a face. The dots are made again only when one of them changed; the caller stands the face with {@link #standAt} after it.
-     */
-    public void setPage(float width, float height, float downY, float downCell, float upY, float upCell) {
-        setPage(width, height, downY, downCell, upY, upCell, 0f, 0f, 0f);
-    }
-
-    /**
-     * The same with the face's room, from {@code bandTop} down, as tall as it is with the keyboard
-     * down and with it up: where a window opens.
+     * The page as it is with the keyboard down, px: its size, the face's two places (a cell of 0 is a
+     * place too small for a face), and the face's room, from {@code bandTop} down, as tall as it is with
+     * the keyboard down and with it up: where a window opens. The dots are made again only when the page
+     * or a place changed; the caller stands the face with {@link #standAt} after it.
      */
     public void setPage(float width, float height, float downY, float downCell, float upY, float upCell,
                         float bandTop, float bandDown, float bandUp) {
@@ -389,8 +383,6 @@ public final class DotSheetView extends FrameLayout {
     @NonNull DotSheet.Place smallPlace() { return small; }
 
     int offColor() { return off; }
-
-    int accentColor() { return accent; }
 
     /** The sheet's own faintness and size of a dot, before the water changes them. */
     float restAlpha(DotSheet.Dots dots, int k) {

@@ -29,7 +29,6 @@ public class SheetWindow extends FrameLayout {
     private final RectF shown = new RectF();
     private final Paint keep = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint veil = new Paint();
-    private final float density;
     @Nullable private Bitmap mask;
     private final byte[] bytes = new byte[DotWater.MASK_W * DotWater.MASK_H];
     private boolean masked;
@@ -42,7 +41,6 @@ public class SheetWindow extends FrameLayout {
 
     public SheetWindow(@NonNull Context context) {
         super(context);
-        density = context.getResources().getDisplayMetrics().density;
         keep.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         setWillNotDraw(false);
     }
