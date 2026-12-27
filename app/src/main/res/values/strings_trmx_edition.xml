@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The card that introduces the Trmx edition on the Nix and VAJ editions (TrmxEditionCard). -->
+    <string name="trmx_edition_card_title">Try the new Trmx edition</string>
+    <string name="trmx_edition_card_line_nix">The same launcher, with Termux\'s own packages in place of Nix. It installs beside this one, so you can try it before you switch.</string>
+    <string name="trmx_edition_card_line_vaj">The same launcher, with Termux\'s own packages. It installs beside this one, so you can try it before you switch.</string>
+    <string name="trmx_edition_card_retires_nix">The Nix edition retires with version 2.0 and gets no updates after that.</string>
+    <string name="trmx_edition_card_retires_vaj">The VAJ edition retires with version 2.0. Its packages no longer get security fixes.</string>
+    <string name="trmx_edition_card_dismiss">Dismiss</string>
+    <string name="trmx_edition_card_open">Try Trmx</string>
+</resources>
