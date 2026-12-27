@@ -1118,6 +1118,7 @@
     <string name="notice_program_error">%1$s se detuvo con un error</string>
     <string name="notice_keyboard_turned_off">Teclado desactivado. La tecla del teclado lo vuelve a activar.</string>
     <string name="notice_keyboard_turned_on">Teclado activado</string>
+    <string name="notice_keyboard_turned_off_dash">Teclado desactivado. Desliza la rayita hacia arriba para recuperarlo.</string>
     <string name="shell_notification_channel">Mensajes de programas</string>
     <string name="shell_notification_channel_description">Mensajes que te envía un programa de la terminal.</string>
     <string name="shell_notification_channel_urgent">Mensajes urgentes de programas</string>

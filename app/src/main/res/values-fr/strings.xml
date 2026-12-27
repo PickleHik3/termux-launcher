@@ -1118,6 +1118,7 @@
     <string name="notice_program_error">%1$s s’est arrêté sur une erreur</string>
     <string name="notice_keyboard_turned_off">Clavier désactivé. La touche clavier le réactive.</string>
     <string name="notice_keyboard_turned_on">Clavier activé</string>
+    <string name="notice_keyboard_turned_off_dash">Clavier désactivé. Tirez le trait vers le haut pour le faire revenir.</string>
     <string name="shell_notification_channel">Messages des programmes</string>
     <string name="shell_notification_channel_description">Messages envoyés par un programme du terminal.</string>
     <string name="shell_notification_channel_urgent">Messages urgents des programmes</string>

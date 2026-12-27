@@ -1364,7 +1364,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // Off tells how to get it back, which takes a notice's time to read.
         if (off) {
             AppNotice.show(mContext, R.drawable.ic_rl_keyboard,
-                mContext.getString(R.string.notice_keyboard_turned_off), false);
+                mContext.getString(isInAppKeyboardEnabled() && mHost.keyboardHandleShown()
+                    ? R.string.notice_keyboard_turned_off_dash : R.string.notice_keyboard_turned_off), false);
         } else {
             AppNotice.readout(mContext, R.drawable.ic_rl_keyboard,
                 mContext.getString(R.string.notice_keyboard_turned_on));

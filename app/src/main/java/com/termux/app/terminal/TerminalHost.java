@@ -109,6 +109,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Whether the launcher's embedded keyboard — not the system IME — is the input method. */
     boolean isInAppKeyboardEnabled();
 
+    /** Whether the launcher keyboard's handle stands on this page, to pull it back up by. */
+    default boolean keyboardHandleShown() { return false; }
+
     /** Whether a Terminal widget on Home holds the focus (a tap on its terminal put it there). */
     default boolean isHomeTerminalWidgetFocused() { return false; }
 

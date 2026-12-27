@@ -1135,6 +1135,7 @@
     <string name="notice_program_error">%1$s: остановлено с ошибкой</string>
     <string name="notice_keyboard_turned_off">Клавиатура выключена. Кнопка клавиатуры включит её снова.</string>
     <string name="notice_keyboard_turned_on">Клавиатура включена</string>
+    <string name="notice_keyboard_turned_off_dash">Клавиатура выключена. Потяните чёрточку вверх, чтобы вернуть её.</string>
     <string name="shell_notification_channel">Сообщения программ</string>
     <string name="shell_notification_channel_description">Сообщения от программ, работающих в терминале.</string>
     <string name="shell_notification_channel_urgent">Срочные сообщения программ</string>

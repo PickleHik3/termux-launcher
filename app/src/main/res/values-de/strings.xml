@@ -1101,6 +1101,7 @@
     <string name="notice_program_error">%1$s wurde mit einem Fehler beendet</string>
     <string name="notice_keyboard_turned_off">Tastatur aus. Die Tastaturtaste schaltet sie wieder ein.</string>
     <string name="notice_keyboard_turned_on">Tastatur an</string>
+    <string name="notice_keyboard_turned_off_dash">Tastatur aus. Zieh den Strich nach oben, um sie zurückzuholen.</string>
     <string name="shell_notification_channel">Programmnachrichten</string>
     <string name="shell_notification_channel_description">Nachrichten, die dir ein Programm im Terminal sendet.</string>
     <string name="shell_notification_channel_urgent">Dringende Programmnachrichten</string>

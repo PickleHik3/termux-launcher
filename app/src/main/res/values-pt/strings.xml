@@ -1118,6 +1118,7 @@
     <string name="notice_program_error">%1$s parou com um erro</string>
     <string name="notice_keyboard_turned_off">Teclado desligado. A tecla do teclado liga de novo.</string>
     <string name="notice_keyboard_turned_on">Teclado ligado</string>
+    <string name="notice_keyboard_turned_off_dash">Teclado desligado. Puxe o traço para cima para trazê-lo de volta.</string>
     <string name="shell_notification_channel">Mensagens de programas</string>
     <string name="shell_notification_channel_description">Mensagens que um programa no terminal envia para você.</string>
     <string name="shell_notification_channel_urgent">Mensagens urgentes de programas</string>

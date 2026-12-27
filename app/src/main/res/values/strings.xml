@@ -1202,6 +1202,7 @@
     <string name="notice_program_error">%1$s stopped with an error</string>
     <string name="notice_keyboard_turned_off">Keyboard off. The keyboard key turns it back on.</string>
     <string name="notice_keyboard_turned_on">Keyboard on</string>
+    <string name="notice_keyboard_turned_off_dash">Keyboard off. Pull up the dash to bring it back.</string>
     <string name="shell_notification_channel">Program messages</string>
     <string name="shell_notification_channel_description">Messages a program running in the terminal sends you.</string>
     <string name="shell_notification_channel_urgent">Urgent program messages</string>

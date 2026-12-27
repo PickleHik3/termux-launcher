@@ -28006,6 +28006,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mInAppKeyboard != null && mInAppKeyboard.isEnabled();
         }
 
+        @Override public boolean keyboardHandleShown() {
+            return mControlBar != null && mControlBar.keyboardHandleShown();
+        }
+
         @Override public boolean isHomeTerminalWidgetFocused() {
             com.termux.app.terminal.TerminalPaneController.Window w = mPaneController == null
                 ? null : mPaneController.focusedHomeFloat();
