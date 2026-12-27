@@ -3828,6 +3828,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             frame.setAlpha(carriedAlpha());
             frame.animate().alpha(1f).setDuration(duration).withEndAction(() -> {
                 if (mUnfading == carried) mUnfading = NavigationDrop.NO_PANE;
+                frame.haloMoved();
             }).start();
         }
         if (home != null) mLanding.flyHome(pill, home, mMotionKind == StackMotion.Kind.FADE);
@@ -4941,6 +4942,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mSwipeActive = true;
             // A focus fade the stop cuts short leaves its alpha mid-value, and nothing fades it back.
             if (mStrip.getAlpha() != 1f) mStrip.setAlpha(1f);
+            mHaloLayer.animate().cancel();
             if (mHaloLayer.getAlpha() != 1f) mHaloLayer.setAlpha(1f);
             mSwipeStartScroll = -mStrip.getTranslationX();
             float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
@@ -6026,6 +6028,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mTabBar.setGround(dragGroundColour());
                 mTabBar.prepare();
             }
+            haloMoved();
             invalidate();
         }
 
