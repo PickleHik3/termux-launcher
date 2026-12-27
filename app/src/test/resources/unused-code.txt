@@ -159,8 +159,6 @@ com.termux.app.assistant.AssistantChat.createdMs
 com.termux.app.assistant.AssistantChatStore.close()
 com.termux.app.assistant.AssistantChatView.bandHeightPx()
 com.termux.app.assistant.AssistantChatView.botCellDp()
-com.termux.app.assistant.AssistantChatView.botScale()
-com.termux.app.assistant.AssistantChatView.botView()
 com.termux.app.assistant.AssistantChatView.chipText()
 com.termux.app.assistant.AssistantChatView.isEmptyShown()
 com.termux.app.assistant.AssistantChatView.isSublineShown()
@@ -207,13 +205,11 @@ com.termux.app.assistant.face.BotDirector.setIdleLife(boolean)
 com.termux.app.assistant.face.BotDirector.speechJaw()
 com.termux.app.assistant.face.BotRaster.mouthPointY(int)
 com.termux.app.assistant.face.BotRaster.mouthStart
+com.termux.app.assistant.face.DotSheetView.cellPx()
+com.termux.app.assistant.face.DotSheetView.faceY()
 com.termux.app.assistant.mood.MoodChemicals.NAMES
 com.termux.app.assistant.mood.MoodChemicals.parse(String)
 com.termux.app.assistant.mood.MoodEngine.timeSeconds()
-com.termux.app.assistant.mood.MoodProjection.EMOTION_NAMES
-com.termux.app.assistant.mood.MoodProjection.MUSCLE_NAMES
-com.termux.app.assistant.mood.MoodProjection.emotionName(int)
-com.termux.app.assistant.mood.MoodProjection.muscleName(int)
 com.termux.app.assistant.mood.MoodRecipes.delta(int, int)
 com.termux.app.azrail.AzRailModel.inFan()
 com.termux.app.chrome.BackdropLayers.Layer

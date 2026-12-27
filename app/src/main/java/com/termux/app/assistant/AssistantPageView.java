@@ -114,6 +114,8 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void openSettingsSearch(@NonNull String query) { holder[0].openSettingsSearch(query); }
         });
         chats = new AssistantChatsView(context, palette);
+        addView(chat.sheet(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
         addView(chat, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         addView(chats, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -420,7 +422,8 @@ public class AssistantPageView extends PaneContentFrame
             shownDressed = isVisible;
             applyStyle(style);
         }
-        if (bot != null) bot.setActive(isVisible);
+        // Under the Chats list the face is dark: it has nothing to draw.
+        if (bot != null) bot.setActive(isVisible && !controller.chatsOpen());
         if (isVisible) controller.onShown();
         else controller.onHidden();
     }

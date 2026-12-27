@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WORKING, WAITING, ERROR, CUTOFF, CARD, UNSURE }
+    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
@@ -188,9 +188,8 @@ public final class AssistantRows {
             int before = rows.size();
             switch (state) {
                 case AssistantMessage.STATE_STREAMING:
-                    if (text.isEmpty() && thinking.isEmpty()) {
-                        rows.add(new Row(Type.WORKING, m.id, "", true, false, false, false, null, false, "w" + m.id));
-                    } else {
+                    // Before its first word an answer is the line above the composer and the face, no row.
+                    if (!text.isEmpty() || !thinking.isEmpty()) {
                         rows.add(new Row(Type.ANSWER, m.id, text, true, false, false, false, null, false, key));
                     }
                     break;
@@ -234,9 +233,6 @@ public final class AssistantRows {
         }
         for (int i = 0; i < context.sending.size(); i++) {
             rows.add(new Row(Type.USER, 0, context.sending.get(i), false, false, false, false, null, false, "s" + i));
-        }
-        if (!context.sending.isEmpty()) {
-            rows.add(new Row(Type.WORKING, 0, "", true, false, false, false, null, false, "sw"));
         }
         return rows;
     }

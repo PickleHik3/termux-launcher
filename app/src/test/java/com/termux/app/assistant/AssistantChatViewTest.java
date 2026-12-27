@@ -2,7 +2,6 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -17,8 +16,10 @@ import androidx.test.core.app.ApplicationProvider;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.annotation.GraphicsMode;
 
+import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -135,6 +136,14 @@ public class AssistantChatViewTest {
         return new AssistantChatView(context, palette, NO_ACTIONS);
     }
 
+    /** On a window, so that what the view posts runs. */
+    private static AssistantChatView attached() {
+        AssistantChatView chat = newChat();
+        org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(chat);
+        ShadowLooper.idleMainLooper();
+        return chat;
+    }
+
     @Test
     public void idleShowsTheEmptyBlockAndComposingStepsItAside() {
         AssistantChatView chat = newChat();
@@ -151,34 +160,20 @@ public class AssistantChatViewTest {
     }
 
     @Test
-    public void theBandStandsAboveTheThreadAndTheEmptyBlockHoldsNoFace() {
+    public void theFaceStandsInTheRoomTheBandKeepsAboveTheThread() {
         AssistantChatView chat = newChat();
         chat.showEmpty(true);
         layout(chat, 1080, 1800);
-        // Header, band, thread: the band is the second child and the bot is its only one.
-        android.view.ViewGroup band = (android.view.ViewGroup) chat.getChildAt(1);
-        assertEquals(1, band.getChildCount());
-        assertTrue(band.getChildAt(0) instanceof com.termux.app.assistant.face.BotView);
-        assertEquals(chat.getChildAt(1).getBottom(), chat.getChildAt(2).getTop());
+        View band = chat.getChildAt(1);
+        assertEquals(band.getBottom(), chat.getChildAt(2).getTop());
         assertEquals(chat.bandHeightPx(), band.getHeight());
         assertTrue(chat.bandHeightPx() > 0);
-        assertNull("the empty block holds no face", findBot(chat.getChildAt(2)));
-    }
-
-    private static View findBot(View v) {
-        if (v instanceof com.termux.app.assistant.face.BotView) return v;
-        if (!(v instanceof android.view.ViewGroup)) return null;
-        android.view.ViewGroup g = (android.view.ViewGroup) v;
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View f = findBot(g.getChildAt(i));
-            if (f != null) return f;
-        }
-        return null;
+        assertEquals((band.getTop() + band.getBottom()) / 2f, chat.sheet().faceY(), 1f);
     }
 
     @Test
     public void keyboardUpGivesTheBandBotBandsUpSizeAndDownReversesIt() {
-        AssistantChatView chat = newChat();
+        AssistantChatView chat = attached();
         float d = chat.getResources().getDisplayMetrics().density;
         int w = Math.round(360 * d);
         int h = Math.round(760 * d);
@@ -206,40 +201,105 @@ public class AssistantChatViewTest {
     /** Android's keyboard going: one layout measured the page in two rooms, and the face jumped to its new size. */
     @Test
     public void aSecondMeasureInAnotherRoomLeavesTheFaceTheSizeItWasDrawn() {
-        AssistantChatView chat = newChat();
+        AssistantChatView chat = attached();
         float d = chat.getResources().getDisplayMetrics().density;
         int w = Math.round(360 * d);
         int h = Math.round(700 * d);
         layout(chat, w, h);
         chat.setKeyboardUp(true);
         layout(chat, w, h);
-        chat.setRideCutPx(1);
+        chat.setRideCutPx(Math.round(300 * d));
         chat.setRideCutPx(0);
         float drawn = chat.botCellDp();
-        assertEquals(1f, chat.botScale(), 0f);
+        assertEquals(drawn * d, chat.sheet().cellPx(), 0.01f);
 
         chat.setKeyboardUp(false);
         layout(chat, w, h - Math.round(60 * d));
         float first = chat.botCellDp();
         layout(chat, w, h);
         assertTrue("the rooms differ enough to change the face", first != chat.botCellDp());
-        assertEquals(drawn, chat.botCellDp() * chat.botScale(), 0.001f);
+        assertEquals(drawn * d, chat.sheet().cellPx(), 0.01f);
     }
 
     @Test
-    public void aSecondIdenticalAnswerSetsNothingAndALandscapeRoomHasNoBot() {
+    public void aLandscapeRoomHasNoFace() {
         AssistantChatView chat = newChat();
         float d = chat.getResources().getDisplayMetrics().density;
-        layout(chat, Math.round(360 * d), Math.round(760 * d));
-        chat.botView().layout(0, 0, 1, 1);
-        assertFalse(chat.botView().isLayoutRequested());
-        chat.measure(View.MeasureSpec.makeMeasureSpec(Math.round(360 * d), View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(Math.round(760 * d), View.MeasureSpec.EXACTLY));
-        assertFalse("the same answer asks for no layout of the bot", chat.botView().isLayoutRequested());
         // Landscape (760 x 330): the cell would be 2.25 dp, under the floor: no band.
         layout(chat, Math.round(760 * d), Math.round(330 * d));
         assertEquals(0, chat.bandHeightPx());
-        assertEquals(0f, chat.botCellDp(), 0f);
+        assertEquals(0f, chat.sheet().cellPx(), 0f);
+    }
+
+    @Test
+    public void aThreadReadToItsEndStaysThereWhenTheKeyboardTakesItsRoom() {
+        AssistantChatView chat = newChat();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d);
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "fix the links"),
+            answer(2, "A link in keys.md named a page that does not exist. I corrected it, and the site builds again.",
+                AssistantMessage.STATE_COMPLETE, null)), -1, new AssistantRows.Context()));
+        layout(chat, w, Math.round(500 * d));
+        // A ride starts with a layout at the old height without the face's room, and ends with one over the keyboard.
+        chat.setKeyboardUp(true);
+        layout(chat, w, Math.round(500 * d));
+        layout(chat, w, Math.round(210 * d));
+        assertTrue(chat.atBottom());
+    }
+
+    @Test
+    public void aShorterPhoneHasItsFaceWhileTheKeyboardIsDown() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        assertTrue(chat.botCellDp() > 0f);
+        assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
+        // Half that size is too small to read: over the keyboard there is none, and no gap for one.
+        chat.setKeyboardUp(true);
+        layout(chat, Math.round(360 * d), Math.round(290 * d));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals(0, chat.bandHeightPx());
+        assertEquals(0f, chat.sheet().cellPx(), 0f);
+        chat.setKeyboardUp(false);
+        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
+    }
+
+    /** The phone was turned with the keyboard up, so no measure at rest has told the page's height yet. */
+    @Test
+    public void aRideDownTellsThePageItsHeightForTheNextRideUp() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(411 * d), tall = Math.round(700 * d), low = Math.round(400 * d);
+        chat.setKeyboardUp(true);
+        layout(chat, w, low);
+        chat.setRideCutPx(tall - low);
+        chat.setKeyboardUp(false);
+        layout(chat, w, tall);
+        float cell = chat.sheet().cellPx();
+        chat.setRideCutPx(0);
+        chat.setKeyboardUp(true);
+        layout(chat, w, low);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals("half the face of the whole page", chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
+        assertTrue(cell + " " + chat.sheet().cellPx(), chat.sheet().cellPx() > 0.4f * cell);
+    }
+
+    @Test
+    public void aKeyboardThatDoesNotRideMovesTheFaceThoughTheAnswerKeepsGrowing() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(411 * d), h = Math.round(700 * d);
+        layout(chat, w, h);
+        chat.setKeyboardUp(true);
+        for (int i = 0; i < 12; i++) {
+            layout(chat, w, h);
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        }
+        layout(chat, w, h);
+        assertTrue(chat.botCellDp() > 0f);
+        assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
     }
 
     @Test

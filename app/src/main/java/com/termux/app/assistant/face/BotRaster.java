@@ -17,10 +17,12 @@ import static com.termux.app.assistant.mood.MoodProjection.LIP_PUCKER;
 
 /**
  * The bot's face as coverage on a 36 x 30 LED grid: twelve muscles, a blink and a gaze offset go in,
- * {@code float[1080]} of 0..1 per cell come out (row-major). The shapes are Kindalive's (eyes,
- * brows, mouth; 10-bot.md "Numbers ported"); coverage is sampled on a 4 x 4 lattice per cell against
- * the shapes instead of reading a canvas's antialiased alpha. One instance owns all its scratch; a
- * render allocates nothing. Pure Java.
+ * {@code float[1080]} of 0..1 per cell come out (row-major). The shapes are Kindalive's, refined so
+ * that nothing switches: a smile lifts the lower lid instead of turning the eye into an arc, a brow
+ * fades in by how much it says, and the mouth is one line that thickens as it opens. Kindalive
+ * draws a brow's inner end at the outer side, which makes its sad brows look angry; here they are
+ * the right way round. Coverage is sampled on a 4 x 4 lattice per cell against the shapes. One
+ * instance owns all its scratch; a render allocates nothing. Pure Java.
  */
 public final class BotRaster {
 
@@ -34,10 +36,9 @@ public final class BotRaster {
     static final float CX = COLS / 2f;
     private static final int LATTICE = 4;
     private static final float[] SUB = {0.125f, 0.375f, 0.625f, 0.875f};
-    private static final int ARC_SEGMENTS = 8;
     private static final int MOUTH_SEGMENTS = 16;
     private static final int MAX_SHAPES = 5;
-    private static final int MAX_POINTS = 2 * (ARC_SEGMENTS + 1) + 2 * 2 + (MOUTH_SEGMENTS + 1);
+    private static final int MAX_POINTS = 2 * 2 + (MOUTH_SEGMENTS + 1);
 
     private static final int ELLIPSE = 0;
     private static final int CHAIN = 1;
@@ -49,6 +50,10 @@ public final class BotRaster {
     private final float[] ecx = new float[MAX_SHAPES], ecy = new float[MAX_SHAPES];
     private final float[] erx = new float[MAX_SHAPES], ery = new float[MAX_SHAPES];
     private final float[] ecos = new float[MAX_SHAPES], esin = new float[MAX_SHAPES];
+    /** An ellipse's lower lid: nothing of it is drawn below this y (curved up a little to the sides). */
+    private final float[] lidY = new float[MAX_SHAPES];
+    /** How strongly each shape shows; the strongest at a sample counts. */
+    private final float[] strength = new float[MAX_SHAPES];
     private final int[] chainStart = new int[MAX_SHAPES], chainCount = new int[MAX_SHAPES];
     private final float[] chainHalfW = new float[MAX_SHAPES];
     private final float[] pts = new float[2 * MAX_POINTS];
@@ -57,9 +62,8 @@ public final class BotRaster {
 
     // The last render's choices, read by tests.
     float eyeHalfHeight;
-    boolean happyEyes;
-    boolean browsShown;
-    boolean mouthStroked;
+    float browStrength;
+    float mouthHalfThickness;
     float mouthHalfWidth;
     int mouthStart;
 
@@ -88,17 +92,16 @@ public final class BotRaster {
     }
 
     private float coverage(int col, int row, int mask) {
-        int hits = 0;
+        float hits = 0f;
         for (int sy = 0; sy < LATTICE; sy++) {
             float py = row + SUB[sy];
             for (int sx = 0; sx < LATTICE; sx++) {
                 float px = col + SUB[sx];
+                float best = 0f;
                 for (int i = 0; i < shapes; i++) {
-                    if ((mask & (1 << i)) != 0 && inside(i, px, py)) {
-                        hits++;
-                        break;
-                    }
+                    if ((mask & (1 << i)) != 0 && strength[i] > best && inside(i, px, py)) best = strength[i];
                 }
+                hits += best;
             }
         }
         return hits / (float) (LATTICE * LATTICE);
@@ -110,7 +113,7 @@ public final class BotRaster {
             float dy = py - ecy[i];
             float u = (dx * ecos[i] + dy * esin[i]) / erx[i];
             float v = (-dx * esin[i] + dy * ecos[i]) / ery[i];
-            return u * u + v * v <= 1f;
+            return u * u + v * v <= 1f && py <= lidY[i] + 0.05f * dx * dx;
         }
         float hw2 = chainHalfW[i] * chainHalfW[i];
         int start = chainStart[i];
@@ -131,53 +134,44 @@ public final class BotRaster {
     private void buildShapes(float[] m, float blink, float gx, float gy) {
         shapes = 0;
         points = 0;
-        float s = m[LIP_CORNER_PULL] - m[LIP_CORNER_DEPRESS];
+        float smile = m[LIP_CORNER_PULL];
+        float s = smile - m[LIP_CORNER_DEPRESS];
         float openK = Math.max(0.10f, Math.min(1.2f,
                 0.52f + 0.55f * m[EYELID_UPPER_RAISE] - 0.55f * m[EYELID_LOWER_TIGHTEN])) * (1f - blink);
-        happyEyes = s > 0.34f && blink < 0.5f;
-        browsShown = m[BROW_LOWER] > 0.18f || m[BROW_INNER_RAISE] > 0.28f || m[BROW_OUTER_RAISE] > 0.4f;
         eyeHalfHeight = Math.max(0.7f, 1.0f + 3.6f * openK);
+        float lid = Math.max(0f, smile - 0.3f) * 1.5f * (1f - blink);
+        float said = Math.max(m[BROW_LOWER], Math.max(m[BROW_INNER_RAISE], 0.8f * m[BROW_OUTER_RAISE]));
+        browStrength = Math.max(0f, Math.min(1f, (said - 0.07f) / 0.16f));
         float eyeY = EYE_Y + gy;
         for (int side = -1; side <= 1; side += 2) {
             float ex = CX + side * EYE_DX + gx;
-            if (happyEyes) {
+            double rot = -side * m[BROW_LOWER] * 0.45;
+            addEllipse(ex, eyeY, 3.3f, eyeHalfHeight, (float) Math.cos(rot), (float) Math.sin(rot),
+                    lid > 0f ? eyeY + eyeHalfHeight * (1f - lid) : Float.MAX_VALUE);
+            if (browStrength > 0f) {
                 int start = points;
-                float cy = eyeY + 1.8f;
-                for (int k = 0; k <= ARC_SEGMENTS; k++) {
-                    double a = Math.PI * (1.18 + 0.64 * k / ARC_SEGMENTS);
-                    addPoint(ex + 4.0f * (float) Math.cos(a), cy + 4.0f * (float) Math.sin(a));
-                }
-                addChain(start, points - start, 1.1f);
-            } else {
-                double rot = side * m[BROW_LOWER] * 0.45;
-                addEllipse(ex, eyeY, 3.3f, eyeHalfHeight, (float) Math.cos(rot), (float) Math.sin(rot));
-            }
-            if (browsShown) {
-                int start = points;
-                float by = EYE_Y - 5.2f + 0.5f * gy;
-                addPoint(ex - side * 4f, by - 1.3f * m[BROW_OUTER_RAISE]);
-                addPoint(ex + side * 3f, by + 2.6f * m[BROW_LOWER] - 1.6f * m[BROW_INNER_RAISE]);
-                addChain(start, 2, 0.85f);
+                float by = EYE_Y - 5.2f + 0.5f * gy + 0.12f * eyeHalfHeight;
+                addPoint(ex - side * 3f, by + 2.6f * m[BROW_LOWER] - 2.4f * m[BROW_INNER_RAISE]);
+                addPoint(ex + side * 3.4f, by - 1.3f * m[BROW_OUTER_RAISE] + 0.25f * m[BROW_INNER_RAISE]);
+                addChain(start, 2, 0.8f, browStrength);
             }
         }
         float jaw = m[JAW_OPEN];
-        mouthHalfWidth = 7.0f * (1f - 0.3f * m[LIP_PUCKER]);
-        mouthStroked = !(jaw > 0.10f);
-        if (!mouthStroked) {
-            addEllipse(CX, MOUTH_Y + 1.6f * s, mouthHalfWidth, 1.4f + 5.6f * jaw, 1f, 0f);
-        } else {
-            int start = points;
-            mouthStart = start;
-            float x0 = CX - mouthHalfWidth, x2 = CX + mouthHalfWidth;
-            float y0 = MOUTH_Y - 1.6f * s, yc = MOUTH_Y + 5.2f * s;
-            for (int k = 0; k <= MOUTH_SEGMENTS; k++) {
-                float t = k / (float) MOUTH_SEGMENTS;
-                float u = 1f - t;
-                addPoint(u * u * x0 + 2f * u * t * CX + t * t * x2,
-                        u * u * y0 + 2f * u * t * yc + t * t * y0);
-            }
-            addChain(start, MOUTH_SEGMENTS + 1, 1.05f);
+        mouthHalfWidth = 6.2f * (1f - 0.3f * m[LIP_PUCKER]);
+        float opening = Math.max(0f, Math.min(1f, (jaw - 0.04f) / 0.12f));
+        mouthHalfThickness = 1f + opening * (0.4f + 3.4f * jaw);
+        int start = points;
+        mouthStart = start;
+        float mx = CX + 0.45f * gx, my = MOUTH_Y + 0.35f * gy;
+        float x0 = mx - mouthHalfWidth, x2 = mx + mouthHalfWidth;
+        float y0 = my - 1.6f * s, yc = my + 5.2f * s;
+        for (int k = 0; k <= MOUTH_SEGMENTS; k++) {
+            float t = k / (float) MOUTH_SEGMENTS;
+            float u = 1f - t;
+            addPoint(u * u * x0 + 2f * u * t * mx + t * t * x2,
+                    u * u * y0 + 2f * u * t * yc + t * t * y0);
         }
+        addChain(start, MOUTH_SEGMENTS + 1, mouthHalfThickness, 1f);
     }
 
     private void addPoint(float x, float y) {
@@ -186,17 +180,20 @@ public final class BotRaster {
         points++;
     }
 
-    private void addEllipse(float cx, float cy, float rx, float ry, float cos, float sin) {
+    private void addEllipse(float cx, float cy, float rx, float ry, float cos, float sin, float lid) {
         int i = shapes++;
         kind[i] = ELLIPSE;
+        lidY[i] = lid;
+        strength[i] = 1f;
         ecx[i] = cx; ecy[i] = cy; erx[i] = rx; ery[i] = ry; ecos[i] = cos; esin[i] = sin;
         float r = Math.max(rx, ry);
         minX[i] = cx - r; maxX[i] = cx + r; minY[i] = cy - r; maxY[i] = cy + r;
     }
 
-    private void addChain(int start, int count, float halfW) {
+    private void addChain(int start, int count, float halfW, float shown) {
         int i = shapes++;
         kind[i] = CHAIN;
+        strength[i] = shown;
         chainStart[i] = start;
         chainCount[i] = count;
         chainHalfW[i] = halfW;

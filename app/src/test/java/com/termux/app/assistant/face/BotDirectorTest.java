@@ -20,6 +20,8 @@ public class BotDirectorTest {
         final MoodEngine engine;
         final BotDirector director;
         int frames;
+        /** How shut the lids are drawn, and the most they opened from one frame to the next. */
+        float lids, widestLidStep;
         float maxJaw;
 
         /** Without idle life: the event-driven rules alone, so a settled face has nothing pending. */
@@ -36,15 +38,17 @@ public class BotDirectorTest {
         }
 
         @Override
-        public void onBotFrame(float[] coverage, float intensity) {
+        public void onBotFrame(float[] coverage, float lookX, float lookY, float shut) {
             frames++;
+            widestLidStep = Math.max(widestLidStep, lids - shut);
+            lids = shut;
             maxJaw = Math.max(maxJaw, director.speechJaw());
         }
 
         /** Active and past the activation blink: nothing is pending. */
         void settle() {
             director.setActive(true);
-            clock.advance(1300);
+            clock.advance(1500);
             assertEquals("settled", 0, clock.pending());
         }
 
@@ -54,6 +58,12 @@ public class BotDirectorTest {
             engine.impulse(MoodChemicals.SEROTONIN, delta, 0f, MoodEngine.NO_SOURCE);
             director.onMoodChanged();
         }
+    }
+
+    private static void worn(MoodEngine engine, float[] out) {
+        float[] mood = new float[MoodProjection.MUSCLE_COUNT];
+        MoodProjection.muscles(engine, mood);
+        FaceManner.wear(mood, out);
     }
 
     @Test
@@ -67,36 +77,41 @@ public class BotDirectorTest {
     }
 
     @Test
-    public void aMuscleStepStopsSchedulingFramesWithinAboutHalfASecond() {
+    public void aChangeOfMoodStopsSchedulingFramesWithinThreeSeconds() {
         Rig r = new Rig(1f);
         r.settle();
         r.joy(0.5f);
         assertTrue(r.clock.frame != null);
-        r.clock.advance(590);
+        r.clock.advance(3000);
         assertEquals("no frame task (the drift tick is the only thing left)", null, r.clock.frame);
         assertEquals(1, r.clock.pending());
         float[] target = new float[12];
-        MoodProjection.muscles(r.engine, target);
+        worn(r.engine, target);
         for (int i = 0; i < 12; i++) assertEquals(target[i], r.director.muscle(i), 1e-6f);
     }
 
+    /** Twelve muscles that jump at once, or reverse at speed, are what made the face look restless. */
     @Test
-    public void oneFrameMovesTheEaseFractionAndTheTimeConstantIsAboutElevenHundredths() {
+    public void aChangeOfMoodStartsGentlyAndIsMostlyThereWithinItsTime() {
         Rig r = new Rig(1f);
         r.settle();
         r.joy(0.5f);
         float[] target = new float[12];
-        MoodProjection.muscles(r.engine, target);
+        worn(r.engine, target);
         int i = MoodProjection.LIP_CORNER_PULL;
-        float from = r.director.restMuscle(i);
-        r.clock.advance(16);
-        float k = (float) (1 - Math.exp(-(1 / 60.) / 0.11));
-        assertEquals(0.1406f, k, 1e-3f);
-        assertEquals(from + (target[i] - from) * k, r.director.muscle(i), 1e-4f);
-        // About one time constant later (the frames run every 16 ms): 63% of the gap.
-        r.clock.advance(110 - 16);
-        float done = (r.director.muscle(i) - from) / (target[i] - from);
-        assertEquals(0.632f, done, 0.06f);
+        float from = r.director.restMuscle(i), gap = target[i] - from;
+        float before = r.director.muscle(i), most = 0f;
+        r.clock.advance(17);
+        assertTrue("the first frame hardly moves it", Math.abs(r.director.muscle(i) - from) < 0.01f * gap);
+        for (int t = 0; t < 60; t++) {
+            before = r.director.muscle(i);
+            r.clock.advance(17);
+            float step = (r.director.muscle(i) - before) / gap;
+            assertTrue("it never turns back", step >= 0f);
+            most = Math.max(most, step);
+        }
+        assertTrue("no frame takes more than a thirtieth of the way: " + most, most < 1f / 30f);
+        assertTrue("a second later it is there", (r.director.muscle(i) - from) / gap > 0.7f);
     }
 
     @Test
@@ -137,7 +152,7 @@ public class BotDirectorTest {
         r.clock.advance(20);
         assertEquals(draws + 1, r.frames);
         float[] target = new float[12];
-        MoodProjection.muscles(r.engine, target);
+        worn(r.engine, target);
         for (int i = 0; i < 12; i++) assertEquals("no ease", target[i], r.director.muscle(i), 1e-6f);
         // Only the arrival blink and, as the mood is away, the drift tick are pending.
         r.director.setActive(false);
@@ -149,7 +164,7 @@ public class BotDirectorTest {
         Rig r = new Rig(1f);
         r.settle();
         r.joy(0.3f);
-        r.clock.advance(600);
+        r.clock.advance(3000);
         assertEquals(30_000, r.director.driftPeriodMs());
         assertTrue(r.director.driftArmed());
         r.clock.advance(30_000);
@@ -174,9 +189,9 @@ public class BotDirectorTest {
         Rig r = new Rig(MoodEngine.PAGE_HALF_LIFE_SCALE);
         r.settle();
         r.joy(0.5f);
-        r.clock.advance(1000);
+        r.clock.advance(3000);
         int draws = r.frames;
-        r.clock.advance(30_001);
+        r.clock.advance(28_001);
         // The first tick: the dopamine pulse has decayed far more than 0.03 of a muscle: one frame.
         assertEquals(draws + 1, r.frames);
     }
@@ -199,7 +214,7 @@ public class BotDirectorTest {
         q.director.setWaiting(true);
         q.clock.advance(3000);
         q.director.setWaiting(false);
-        q.clock.advance(800);
+        q.clock.advance(2000);
         assertEquals(0, q.clock.pending());
         assertEquals(0f, q.director.gazeX(), 0.02f);
         assertEquals(BotDirector.REST_GAZE_Y, q.director.gazeY(), 0.02f);
@@ -210,11 +225,11 @@ public class BotDirectorTest {
         Rig r = new Rig(1f);
         r.settle();
         r.director.setFieldFocused(true);
-        r.clock.advance(700);
+        r.clock.advance(2000);
         assertEquals(0, r.clock.pending());
         assertEquals(BotDirector.FIELD_GAZE_Y, r.director.gazeY(), 1e-6f);
         r.director.setFieldFocused(false);
-        r.clock.advance(700);
+        r.clock.advance(2000);
         assertEquals(BotDirector.REST_GAZE_Y, r.director.gazeY(), 1e-6f);
         assertEquals(0, r.clock.pending());
     }
@@ -227,7 +242,7 @@ public class BotDirectorTest {
         r.clock.advance(400);
         assertTrue(r.clock.tasks.size() == 1);
         int draws = r.frames;
-        r.clock.advance(1100);
+        r.clock.advance(1300);
         assertTrue(r.frames > draws);
         assertEquals(0, r.clock.pending());
 
@@ -336,7 +351,7 @@ public class BotDirectorTest {
         r.joy(0.5f);
         r.clock.advance(20);
         float[] target = new float[12];
-        MoodProjection.muscles(r.engine, target);
+        worn(r.engine, target);
         for (int i = 0; i < 12; i++) assertEquals(target[i], r.director.muscle(i), 1e-6f);
         assertTrue(r.frames > draws);
         assertEquals(null, r.clock.frame);
@@ -371,10 +386,10 @@ public class BotDirectorTest {
         assertEquals(draws, r.frames);
     }
 
-    // ---- Idle life (face3d.js:208-215) --------------------------------------------------
+    // ---- Idle life --------------------------------------------------
 
     @Test
-    public void idleLifeBlinksAndGlancesOnKindalivesScheduleWhileShown() {
+    public void idleLifeBlinksAndNowAndThenLooksAsideWhileShown() {
         Rig r = new Rig(1f, true);
         r.director.setActive(true);
         r.clock.advance(1300);
@@ -390,8 +405,8 @@ public class BotDirectorTest {
                     r.clock.tasks.size() <= 3);
         }
         int blinks = r.director.blinksStarted() - blinks0;
-        assertTrue("60 s of 2.4-6 s gaps: " + blinks, blinks >= 60 / 6 && blinks <= 60 / 2.4 + 1);
-        assertTrue("glanced both ways: " + minGx + " " + maxGx, minGx < -0.1f && maxGx > 0.1f);
+        assertTrue("60 s of 4-9 s gaps: " + blinks, blinks >= 60 / 9 && blinks <= 60 / 4 + 1);
+        assertTrue("looked aside: " + minGx + " " + maxGx, maxGx - minGx > 0.1f);
         assertTrue(minGx >= -BotDirector.IDLE_GLANCE_X - 1e-4f && maxGx <= BotDirector.IDLE_GLANCE_X + 1e-4f);
         assertTrue("no frame between events most of the time: " + parkedSamples, parkedSamples > 400);
     }
@@ -413,7 +428,7 @@ public class BotDirectorTest {
         assertEquals("back centred", 0f, r.director.gazeX(), 0f);
         int blinks = r.director.blinksStarted();
         r.clock.advance(10_000);
-        assertTrue(r.director.blinksStarted() - blinks >= 2);
+        assertTrue(r.director.blinksStarted() > blinks);
 
         r.director.release();
         assertEquals(0, r.clock.pending());
@@ -450,7 +465,7 @@ public class BotDirectorTest {
         assertEquals(blinks, r.director.blinksStarted());
         assertEquals(0, r.clock.pending());
         r.director.setAsleep(false);
-        r.clock.advance(7_000);
+        r.clock.advance(10_000);
         assertTrue(r.director.blinksStarted() > blinks);
     }
 
@@ -477,27 +492,31 @@ public class BotDirectorTest {
     }
 
     @Test
-    public void sendAndAnswerEndBlinkEvenWhileAnIdleBlinkRuns() {
+    public void aSendDuringABlinkLetsTheLidsOpenSmoothly() {
         Rig r = new Rig(1f, true);
         r.director.setActive(true);
         r.clock.advance(1300);
-        for (int round = 0; round < 2; round++) {
-            int b = r.director.blinksStarted();
-            while (r.director.blinksStarted() == b) r.clock.advance(16);
-            // An idle blink began this step and runs for 160 ms.
-            int running = r.director.blinksStarted();
-            if (round == 0) {
-                r.director.onSend();
-                assertEquals("send blink replaces the running one", running + 1,
-                        r.director.blinksStarted());
-            } else {
-                r.director.onAnswerEnd();
-                r.clock.advance(100);
-                int mid = r.director.blinksStarted();
-                // The answer's blink is due 0.3 s after the call, whatever idle life does between.
-                r.clock.advance(250);
-                assertTrue("answer blink produced", r.director.blinksStarted() > mid);
-            }
-        }
+        int before = r.director.blinksStarted();
+        while (r.director.blinksStarted() == before) r.clock.advance(16);
+        while (r.lids < 0.9f) r.clock.advance(16);
+        r.widestLidStep = 0f;
+        r.director.onSend();
+        r.clock.advance(400);
+        assertTrue("the lids opened again", r.lids < 0.05f);
+        assertTrue("in steps: " + r.widestLidStep, r.widestLidStep < 0.4f);
+    }
+
+    @Test
+    public void sendAndAnswerEndBlink() {
+        Rig r = new Rig(1f, false);
+        r.director.setActive(true);
+        r.clock.advance(1300);
+        int before = r.director.blinksStarted();
+        r.director.onSend();
+        assertEquals(before + 1, r.director.blinksStarted());
+        r.clock.advance(1000);
+        r.director.onAnswerEnd();
+        r.clock.advance(350);
+        assertEquals(before + 2, r.director.blinksStarted());
     }
 }

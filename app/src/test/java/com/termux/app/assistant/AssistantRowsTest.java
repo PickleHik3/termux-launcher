@@ -56,12 +56,12 @@ public class AssistantRowsTest {
     }
 
     @Test
-    public void anAnswerWithNoTextYetIsTheWorkingLine() {
+    public void anAnswerWithNoTextYetHasNoRow() {
         AssistantRows.Context context = new AssistantRows.Context();
         context.generatingId = 2;
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "q"),
             answer(2, "", AssistantMessage.STATE_STREAMING, null)), -1, context);
-        assertEquals(AssistantRows.Type.WORKING, rows.get(1).type);
+        assertEquals(1, rows.size());
     }
 
     @Test
