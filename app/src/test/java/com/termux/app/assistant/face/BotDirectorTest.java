@@ -272,7 +272,7 @@ public class BotDirectorTest {
         r.director.setAsleep(true);
         r.clock.advance(500);
         assertEquals(0, r.clock.pending());
-        // Eyes shut: the height is the blink-1 minimum, so the row above the closed eye is dark.
+        // Eyes shut: only their lower edge is left, as a curve, so the row above it is dark.
         assertEquals(0f, r.director.coverage()[11 * BotRaster.COLS + 13], 0f);
         int draws = r.frames;
         r.director.setAsleep(false);

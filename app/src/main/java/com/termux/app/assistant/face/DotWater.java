@@ -46,7 +46,7 @@ final class DotWater {
     /** Where each dot belongs on the sheet, and with the window open. */
     final float[] homeX, homeY;
     private final float[] openX, openY;
-    /** The dots that stand off the page as it is now, where no stroke is felt: they are left out. */
+    /** The dots that belong off the page as it is now. */
     private final boolean[] outside;
     private final float width, height;
     /** The face's dots that go with it; the others stay and thin out like the sheet's. */
@@ -208,6 +208,11 @@ final class DotWater {
         }
     }
 
+    /** Off the page and staying there, where no stroke is felt. One the outline has or wants still swims. */
+    private boolean isLeftOut(int i) {
+        return outside[i] && !goes[i] && slotOf[i] < 0 && !under[i] && isOutside(x[i], y[i]);
+    }
+
     private boolean isOutside(float px, float py) {
         float m = 24f * density;
         return px < -m || py < -m || px > width + m || py > height + m;
@@ -275,7 +280,12 @@ final class DotWater {
 
     private void letGo() {
         claimed = false;
-        Arrays.fill(slotOf, (short) -1);
+        for (int i = 0; i < count; i++) {
+            if (slotOf[i] < 0) continue;
+            slotOf[i] = -1;
+            // Its place on the outline is no longer where it goes.
+            aim(i, i < BotRaster.CELLS ? i : i - BotRaster.CELLS);
+        }
         Arrays.fill(melts, false);
         Arrays.fill(under, false);
     }
@@ -385,9 +395,10 @@ final class DotWater {
         stroke(q);
         flow(dt);
         for (int i = 0; i < count; i++) {
-            if (outside[i]) {
+            if (isLeftOut(i)) {
                 x[i] = wasX[i] = open ? openX[i] : homeX[i];
                 y[i] = wasY[i] = open ? openY[i] : homeY[i];
+                vx[i] = vy[i] = 0f;
                 continue;
             }
             boolean face = goes[i], slot = slotOf[i] >= 0;
