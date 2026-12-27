@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What people call an action, for the command palette's search (CommandPaletteSynonyms):
+         phrases separated by |, in each language of the app. -->
+    <string name="palette_words_pane_split">side by side|split screen|divide screen|two terminals</string>
+    <string name="palette_words_pane_new">side by side|new terminal|another terminal|another shell</string>
+    <string name="palette_words_pane_close_focused">close terminal|kill shell|quit terminal|exit shell|quit shell</string>
+    <string name="palette_words_window_new">new tab|another tab|new screen</string>
+    <string name="palette_words_overview_toggle">all workspaces|task switcher|switch tasks|recent windows</string>
+    <string name="palette_words_workspace_next">next desktop|switch desktop</string>
+    <string name="palette_words_workspace_auto_tile">arrange panes|automatic layout|tiling</string>
+    <string name="palette_words_terminal_font_size_increase">bigger text|larger font|zoom in|text too small</string>
+    <string name="palette_words_terminal_font_size_decrease">smaller text|smaller font|zoom out|text too big</string>
+    <string name="palette_words_terminal_search_scrollback">find in output|find text|search history|search terminal</string>
+    <string name="palette_words_terminal_hints">open link|copy path|pick link</string>
+    <string name="palette_words_terminal_select_url">copy link|web address</string>
+    <string name="palette_words_terminal_select_all">highlight everything|mark all</string>
+    <string name="palette_words_terminal_share_transcript">export output|save log|send output</string>
+    <string name="palette_words_terminal_reset">clear screen|broken terminal|garbled text</string>
+    <string name="palette_words_terminal_jump_previous_prompt">previous command|last command</string>
+    <string name="palette_words_clipboard_paste">insert clipboard</string>
+    <string name="palette_words_keyboard_clipboard">copy history|copied items</string>
+    <string name="palette_words_terminal_toggle_soft_keyboard">hide keyboard|open keyboard</string>
+    <string name="palette_words_voice_dictate">speech to text|voice typing|talk to type</string>
+    <string name="palette_words_mouse_toggle">touchpad|mouse pointer|mouse cursor</string>
+    <string name="palette_words_appearance_set_wallpaper">change background|change wallpaper|background picture</string>
+    <string name="palette_words_appearance_toggle_wallpaper">hide wallpaper|black background</string>
+    <string name="palette_words_appearance_surface_editor">change theme|change colours|customise look</string>
+    <string name="palette_words_fonts_pick">change font|typeface</string>
+    <string name="palette_words_app_open_settings">preferences|options|configuration</string>
+    <string name="palette_words_app_open_help">user guide|manual|how to use</string>
+    <string name="palette_words_app_open_app_drawer">all apps|list of apps|installed apps</string>
+    <string name="palette_words_wall_widgets">home screen|widgets page</string>
+    <string name="palette_words_wall_terminal">command line|console</string>
+    <string name="palette_words_wall_display">linux desktop|graphical apps</string>
+    <string name="palette_words_wall_assistant">chat bot|ask ai</string>
+    <string name="palette_words_pane_rename_prompt">name terminal|change title</string>
+    <string name="palette_words_extra_keys_edit">customise keys|shortcut buttons</string>
+    <string name="palette_words_app_key_inspector">test keys|what key pressed</string>
+    <string name="palette_hint_settings">Settings</string>
+    <string name="palette_hint_edit_mode">Edit mode</string>
+    <string name="palette_hint_guide">Guide</string>
+</resources>
