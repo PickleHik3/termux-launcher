@@ -512,7 +512,7 @@ public class ControlBarTopSpotTest {
             DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
                 com.termux.app.controlbar.dock.DockAct.key("tab")), 2 * C, 2 * C)));
         items.addAll(rest);
-        float rowDp = StatusPlacement.topBarDp(items);
+        float rowDp = StatusPlacement.topBarDp(Collections.singletonList(DockRow.of(DockRow.Show.TOP, false, items)));
         layer.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             StatusPlacement.topBarHeightPx(rowDp, density)));
         activity.setContentView(layer);

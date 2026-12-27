@@ -156,9 +156,9 @@
     <string name="dock_refusal_not_saved">Не удалось сохранить Dock. Ничего не изменено.</string>
     <string name="dock_refusal_nothing_to_undo">Отменять нечего.</string>
     <string name="dock_refusal_block_twice">Этот блок был бы виден дважды сразу. Оставьте его в одном ряду.</string>
-    <string name="dock_refusal_top_row">Верхний ряд — одна строка на одной странице.</string>
+    <string name="dock_refusal_top_row">На верхней панели до трёх рядов на одной странице.</string>
     <string name="dock_refusal_top_one_page">В верхнем ряду одна страница.</string>
-    <string name="dock_refusal_too_big_for_top">Вверх подходит только ряд в одну строку на одной странице.</string>
+    <string name="dock_refusal_too_big_for_top">Вверху помещается не больше трёх рядов на одной странице.</string>
     <string name="dock_refusal_button_twice">Эта кнопка уже есть на Dock.</string>
     <string name="dock_things_row">Ряд %1$d</string>
     <string name="dock_things_layout">Раскладка: %1$s</string>
@@ -188,6 +188,7 @@
     <string name="dock_board_terminal">Терминал</string>
     <string name="dock_board_display">Дисплей</string>
     <string name="dock_board_top">Верхняя панель</string>
+    <string name="dock_board_top_fill">Коснитесь элемента, чтобы заполнить этот ряд</string>
     <string name="dock_card_group_with">Группировать</string>
     <string name="dock_card_divider">Разделитель</string>
     <string name="dock_card_left">Слева</string>

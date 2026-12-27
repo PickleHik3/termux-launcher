@@ -93,6 +93,12 @@ terminal and others only on Home), and each answer was wrong for someone.
   `bar.<kind>.top` carries whatever the row holds. The top row is drawn by the Dock's own view
   standing in the top spot, so nothing is drawn twice
   (`project-docs/active/top-row-is-a-dock-row-2026-12-10.md`).
+- **The top row holds up to three lines (2026-12-27).** It is still one row of the layout, one to three
+  lines tall (`bar.<kind>.top`, `.top.line.2`, `.top.line.3`), so an item can stand across two of
+  them. Each line is drawn as a row of its own height, 24 dp for readings. A row dragged onto it, or
+  given Shows On top, goes under the lines there in place of the swap, and is refused with no lines
+  left; the top row comes down as a row for each line nothing stands across. A line left empty goes away.
+  On a phone turned on its side two one-line rows share a line, since height is what it lacks.
 - **The A-Z strip stands where the layout says (2026-12-10).** The Dock layout is the one truth for
   where Home's A-Z strip stands. A row's Show may be `left` or `right` (beside the top row's `top`):
   the strip's row stands on Home's left or right edge, never in the Dock grid; only the strip's row

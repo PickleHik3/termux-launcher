@@ -82,6 +82,8 @@ public final class DockButtonRows {
     private final boolean mBoard;
     /** Whether the board keeps a place for a new row over, between and under the Dock's own rows. */
     private boolean mNewRowPlaces;
+    /** Whether the board keeps one under the top bar's rows, for a row more there. */
+    private boolean mNewTopPlace;
 
     /**
      * A layout staged for the Dock editor ({@code DockEditorStage}): placed on its grid in one
@@ -99,6 +101,7 @@ public final class DockButtonRows {
         mCaseTyping = DockPlacement.Case.CHANGED;
         if (layout == null) return;
         mNewRowPlaces = board && com.termux.app.controlbar.dock.DockLimits.takesRow(layout);
+        mNewTopPlace = board && StatusItems.takesLine(layout);
         List<DockRow> rows = layout.rows();
         // The board shows the top row first, over the Dock's own rows (it is the layout's last row).
         for (int k = 0; k < rows.size() + (board ? 1 : 0); k++) {
@@ -110,7 +113,7 @@ public final class DockButtonRows {
             // Off the board a row stands only if the Dock draws something in it (drawn has the same rows).
             if (!onBoard && ((board ? !layout.standsOnBoard(row) : !row.shows(typing)) || (!board && (i >= drawn.rows().size()
                 || !DockPlacement.hasItems(drawn.rows().get(i)))))) continue;
-            float dp = DockPlacement.rowDp(row, layout, place);
+            float dp = onBoard && row.lines() > 1 ? StatusPlacement.boardTopDp(row) : DockPlacement.rowDp(row, layout, place);
             // One state for both: the keyboard is neither raised nor lowered for the editor.
             mGridDown.add(row);
             mGridDownDp.add(dp);
@@ -169,7 +172,7 @@ public final class DockButtonRows {
                 // stands apart above them (splitsTop).
                 boolean apart = splitsTop(typing);
                 return 2 * ControlBarPlacement.PAD_DP + rows + (mBoard && pages(typing) > 1 ? STAGE_LINE_DP : 0f)
-                    + (apart ? TOP_APART_DP : 0f) + newRowRoomDp() * (heights.size() - (apart ? 1 : 0) + 1);
+                    + (apart ? TOP_APART_DP + newTopRoomDp() : 0f) + newRowRoomDp() * (heights.size() - (apart ? 1 : 0) + 1);
             }
             default:
                 throw new IllegalStateException();
@@ -210,6 +213,11 @@ public final class DockButtonRows {
         return mNewRowPlaces ? NEW_ROW_DP + 2f * NEW_ROW_AIR_DP : 0f;
     }
 
+    /** {@link #newRowRoomDp} for the place under the top bar's rows; 0 where the top bar takes none. */
+    public float newTopRoomDp() {
+        return mNewTopPlace ? NEW_ROW_DP + 2f * NEW_ROW_AIR_DP : 0f;
+    }
+
     /** The layout's rows shown while {@code typing}, top to bottom; empty for an empty Dock. */
     @NonNull
     public List<DockRow> gridRows(boolean typing) {
@@ -238,6 +246,7 @@ public final class DockButtonRows {
         Collections.copy(mGridTypingDp, room.mGridTypingDp);
         Collections.copy(mGridDownDp, room.mGridDownDp);
         mNewRowPlaces = room.mNewRowPlaces;
+        mNewTopPlace = room.mNewTopPlace;
         return true;
     }
 
@@ -294,6 +303,24 @@ public final class DockButtonRows {
     @NonNull
     public static DockButtonRows of(@Nullable DockLayout layout, @NonNull ControlBarPlacement.Place place) {
         return layout == null ? NONE : new DockButtonRows(layout, place);
+    }
+
+    /**
+     * {@link #of(DockLayout, ControlBarPlacement.Place)} for the top bar's rows
+     * ({@code StatusItems.topAsDock}): each as tall as the bar gives it
+     * ({@link StatusPlacement#topRowDp}), without the Dock card's inside air.
+     */
+    @NonNull
+    public static DockButtonRows ofTop(@Nullable DockLayout layout, @NonNull ControlBarPlacement.Place place) {
+        if (layout == null) return NONE;
+        DockButtonRows rows = new DockButtonRows(layout, place);
+        for (int i = 0; i < rows.mGridDown.size(); i++) {
+            rows.mGridDownDp.set(i, StatusPlacement.topRowDp(rows.mGridDown.get(i)) - 2f * ControlBarPlacement.INSIDE_AIR_DP);
+        }
+        for (int i = 0; i < rows.mGridTyping.size(); i++) {
+            rows.mGridTypingDp.set(i, StatusPlacement.topRowDp(rows.mGridTyping.get(i)) - 2f * ControlBarPlacement.INSIDE_AIR_DP);
+        }
+        return rows;
     }
 
     /**

@@ -219,6 +219,17 @@ public final class DockEditorController {
         closeEditor();
     }
 
+    /** A row made on top that nothing was put in goes on the way out, in each layout. */
+    private void dropWaitingTopLines() {
+        DockLayouts layouts = layouts();
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            if (kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) continue;
+            DockLayout less = DockEdit.withoutWaitingTopLines(layouts.of(kind));
+            if (less != layouts.of(kind)) layouts = layouts.with(kind, less);
+        }
+        if (layouts != layouts()) mSession.apply(DockEdit.whole(layouts));
+    }
+
     private void closeEditor() {
         if (!isOpen()) {
             mStage.clear();
@@ -227,6 +238,7 @@ public final class DockEditorController {
         // A label still being typed is committed on the way out, while the session can take it; that may
         // reload the store and stage a page, so the stage is cleared after it and nothing stages again.
         closeCardQuietly();
+        dropWaitingTopLines();
         mAddInForm = false;
         mStage.clear();
         mSession = null;
@@ -698,7 +710,11 @@ public final class DockEditorController {
         } else if (group != null) {
             moveGroup(mSelection.group, DockEditorGestures.Drop.NEW_ROW, before, group.first());
         } else if (mSelection.row >= 0) {
-            moveRow(mSelection.row, before > mSelection.row ? before - 1 : before);
+            moveRow(mSelection.row, before == DockEdit.UNDER_TOP
+                ? com.termux.app.controlbar.dock.StatusItems.topIndex(layout()) : before > mSelection.row ? before - 1 : before);
+        } else if (before == DockEdit.UNDER_TOP) {
+            // On top the row is made and waits for the next thing tapped in the sheet.
+            step(DockEdit.addRowBefore(layouts(), mKind, before, DockRow.Show.TOP, 1, 0), null);
         } else {
             say(Say.PICK_FIRST);
         }
@@ -712,7 +728,9 @@ public final class DockEditorController {
         DockEdit.Spot single = mSelection.single();
         DockEdit.Spot at = single != null ? single : mSelection.group;
         if (at == null || !offersNewRow()) return -1;
-        int before = above ? at.row : at.row + 1;
+        boolean top = layout().rows().get(at.row).isTop();
+        if (top && above) return -1;
+        int before = top ? DockEdit.UNDER_TOP : above ? at.row : at.row + 1;
         for (DockEditorStage.NewRow place : geometry().newRows) if (place.before == before) return before;
         return -1;
     }
@@ -730,7 +748,8 @@ public final class DockEditorController {
 
     /** Whether the Dock has room for a row more: the places between its rows then take what is let go or tapped there. */
     public boolean offersNewRow() {
-        return mBoard && isOpen() && !railed() && DockEdit.takesRow(layouts(), mKind);
+        return mBoard && isOpen() && !railed()
+            && (DockEdit.takesRow(layouts(), mKind) || DockEdit.takesTopLine(layouts(), mKind));
     }
 
     /**
@@ -746,7 +765,8 @@ public final class DockEditorController {
         for (DockRow.Show show : DockPlaces.rowShows(layout(), block, mTyping)) {
             DockEdit.Result made = DockEdit.addRowBefore(layouts(), mKind, before, show, 1, on);
             if (made.isOk()) {
-                made = DockEdit.addOnto(made.layouts(), mKind, DockEdit.Spot.of(before, on, first, 0), button, block);
+                DockEdit.Spot at = made.spot();
+                made = DockEdit.addOnto(made.layouts(), mKind, DockEdit.Spot.of(at.row, at.page, first, at.line), button, block);
             }
             if (made.isOk()) return made;
             last = made;
@@ -1403,7 +1423,7 @@ public final class DockEditorController {
         }
         boolean done = placeFirst((base, row, page) -> DockEdit.add(base, mKind, row, page, button),
             (base, row, page) -> DockEdit.addBesideApps(base, mKind, row, page, button, null),
-            () -> newRowFor(button, null, mPage, 0, 0));
+            at -> DockEdit.addOnto(layouts(), mKind, at, button, null), () -> newRowFor(button, null, mPage, 0, 0));
         if (done) closeCardQuietly();
         return done;
     }
@@ -1413,7 +1433,7 @@ public final class DockEditorController {
         if (!isOpen()) return false;
         return placeFirst((base, row, page) -> DockEdit.add(base, mKind, row, page, block),
             (base, row, page) -> DockEdit.addBesideApps(base, mKind, row, page, null, block),
-            () -> newRowFor(null, block, 0, 0, 0));
+            at -> DockEdit.addOnto(layouts(), mKind, at, null, block), () -> newRowFor(null, block, 0, 0, 0));
     }
 
     /**
@@ -1441,8 +1461,12 @@ public final class DockEditorController {
 
     /** {@link #place}, ending the Add a form took on once it places something. */
     private boolean placeFirst(@NonNull Adding adding, @NonNull Adding beside,
+                               @NonNull java.util.function.Function<DockEdit.Spot, DockEdit.Result> at,
                                @NonNull java.util.function.Supplier<DockEdit.Result> newRow) {
-        boolean done = place(adding, beside, newRow);
+        // A row just made on top waits for its first item: the next thing added is that.
+        DockEdit.Spot waiting = mBoard ? DockEdit.waitingTopLine(layout()) : null;
+        DockEdit.Result filled = waiting == null ? null : at.apply(waiting);
+        boolean done = filled != null && filled.isOk() ? step(filled, filled.spot()) : place(adding, beside, newRow);
         if (done) mAddInForm = false;
         return done;
     }

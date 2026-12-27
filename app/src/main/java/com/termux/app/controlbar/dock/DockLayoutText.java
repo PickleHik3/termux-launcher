@@ -161,7 +161,7 @@ public final class DockLayoutText {
     private static final String SHOW_TYPING = "typing";
     private static final String SHOW_LEFT = "left";
     private static final String SHOW_RIGHT = "right";
-    /** Home's top row, a line of its own: {@code bar.home.top = clock*2 battery}. */
+    /** The top row, a line of its own: {@code bar.home.top = clock*2 battery}, its later lines {@code bar.home.top.line.<n>}. */
     private static final String TOP = ".top";
     /** The action of the Switch text size button, which a saved Text size item becomes. */
     public static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
@@ -249,7 +249,7 @@ public final class DockLayoutText {
                 DockRow row = layout.rows().get(r);
                 if (row.isTop()) {
                     // The top row is no row of the Dock: its own line, and none while it is empty.
-                    if (!row.isEmpty() || row.hasTrim()) out.put(prefix + TOP, formatPage(row.pages().get(0), row.trim(0), 0, defined, names));
+                    if (!row.isEmpty() || row.hasTrim()) formatLines(out, prefix + TOP, row, 0, defined, names);
                     continue;
                 }
                 String rowKey = prefix + ROW + number++;
@@ -696,7 +696,7 @@ public final class DockLayoutText {
                 int[] lines = {1};
                 List<DockTrim> trims = new ArrayList<>();
                 List<DockItem> top = readPage(prefix + TOP, grid, lines, trims);
-                if (top != null) rows.add(new DockRow(Collections.singletonList(top), trims, DockRow.Show.TOP, false, 1));
+                if (top != null) rows.add(new DockRow(Collections.singletonList(top), trims, DockRow.Show.TOP, false, lines[0]));
             }
             String keyboard = mLines.get(prefix + KEYBOARD);
             if (keyboard != null) mUsed.add(prefix + KEYBOARD);

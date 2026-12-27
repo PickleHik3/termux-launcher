@@ -996,7 +996,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /**
      * A view for the top spot: the Dock's own drawing and touch for one row, the top row (fed as a
-     * layout of its own, {@code StatusItems.topAsDock}), in a one-line capsule under Android's
+     * layout of its own, {@code StatusItems.topAsDock}), in a card under Android's
      * status bar. No deck pages, no morph, no fold row; it wears the Dock's glass ({@link TopSpot}).
      */
     @NonNull
@@ -1165,7 +1165,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
                     float capsuleTop = contentTopPx() + mApartTop.top;
                     float capsuleBottom = contentTopPx() + mApartTop.bottom;
-                    float half = (capsuleBottom - capsuleTop) / 2f;
+                    // Over several lines its ends follow the items on the first and the last one.
+                    float half = (capsuleBottom - capsuleTop) / 2f / mApartTopLines;
                     mOutlinePath.addRoundRect(mApartTop.left, capsuleTop, mApartTop.right, capsuleBottom,
                         half, half, android.graphics.Path.Direction.CW);
                     outline.setPath(mOutlinePath);
@@ -3004,6 +3005,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The board's top row standing apart (DockButtonRows#splitsTop), content px; empty when it does not. */
     private final RectF mApartTop = new RectF();
+    /** How many lines that top row has. */
+    private int mApartTopLines = 1;
     /** Whether that top row holds anything: it then wears the top bar's capsule, else the editor's dashed outline. */
     private boolean mApartTopHolds;
     /** Where the Dock's card starts under a top row standing apart, content px; NaN when none does. */
@@ -3082,7 +3085,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The board's place for a new row at {@code y}, making row {@code before}; where the next thing starts. */
     private float placeNewRow(float y, float left, float right, int before) {
-        float room = dp(mButtonRows.newRowRoomDp());
+        float room = dp(before == com.termux.app.controlbar.dock.edit.DockEdit.UNDER_TOP ? mButtonRows.newTopRoomDp()
+            : mButtonRows.newRowRoomDp());
         if (room <= 0f) return y;
         float air = dp(DockButtonRows.NEW_ROW_AIR_DP);
         mStageNewRows.add(new RectF(left, y + air, right, y + room - air));
@@ -3228,6 +3232,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (apart && i == 0) {
                 mApartTop.set(left, y - gridRowPx(typing, i), right, y);
                 mApartTopHolds = DockPlacement.hasItems(row);
+                mApartTopLines = Math.max(1, row.lines());
+                y = placeNewRow(y, left, right, com.termux.app.controlbar.dock.edit.DockEdit.UNDER_TOP);
                 y += dp(DockButtonRows.TOP_APART_DP);
                 apartDockTop = y - dp(ControlBarPlacement.PAD_DP);
                 y = placeNewRow(y, left, right, grid.size() > 1 ? mButtonRows.gridRowIndex(typing, 1) : 0);
@@ -5814,11 +5820,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // Every layout stands on its grid; an empty one places nothing (no room).
         if (empty) return;
         if (mTopSpot != null) {
-            // One row, centred in the band under any room behind Android's status bar (Docked),
+            // Its rows, centred in the band under any room behind Android's status bar (Docked),
             // from one end pad to the other.
             float band = topBandPx();
-            float row = mButtonRows.gridRows(false).isEmpty() ? 0f : gridRowPx(false, 0);
-            placeGrid(rows, width, mTopInsetPx + Math.max(0f, (band - row) / 2f), topEndPadPx(),
+            float tall = 0f;
+            for (int i = 0; i < mButtonRows.gridRows(false).size(); i++) tall += gridRowPx(false, i);
+            placeGrid(rows, width, mTopInsetPx + Math.max(0f, (band - tall) / 2f), topEndPadPx(),
                 TopStatusBar.endPadPx(mKit.density));
         } else if (mKit.form.isRail()) {
             placeGridRail(rows, width, height);
@@ -5847,10 +5854,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The corner the card's top is drawn with at rest, px; in the top spot, half its band at most. */
     private float topCornerPx() {
-        float corner = ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topBandPx() : getHeight());
+        float corner = ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topCornerBandPx() : getHeight());
         // Docked, small corners on the top row are none at all: what stands under it is cut straight.
         return mTopSpot != null && mFlush != ControlBarPlacement.FlushEdge.NONE
             ? ControlBarMorph.dockedRowCornerPx(mCornerPx, corner, dp(1f)) : corner;
+    }
+
+    /**
+     * The height the top spot's corners round, px: its band, or with rows under each other the lower of
+     * its first and last, so the pieces at the ends of both stand clear of the curve.
+     */
+    private float topCornerBandPx() {
+        int rows = mButtonRows.gridRows(false).size();
+        float band = topBandPx();
+        return rows < 2 ? band : Math.min(band, Math.min(gridRowPx(false, 0), gridRowPx(false, rows - 1)));
     }
 
     /**

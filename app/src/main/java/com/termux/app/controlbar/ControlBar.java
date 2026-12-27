@@ -2180,8 +2180,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (!item.isBlock()) continue;
             placed.add(item.block());
             topReadings |= item.block().isReading();
-            // The top row is one line: a wide reading there still draws its bars.
-            richHistory |= DockItemForm.readsHistory(item.block(), itemDp(item, null), 1);
+            // A wide reading there still draws its bars.
+            richHistory |= DockItemForm.readsHistory(item.block(), itemDp(item, null), item.height());
+            richHardware |= DockItemForm.readsHardware(item.block(), itemDp(item, null), item.height());
         }
         syncNotes(front, top);
         boolean dockReadings = false;
@@ -2200,18 +2201,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // A Workspace's panes start under its bar: the layout in front off Home, else Terminal's.
         DockLayout workspace = mDockKind == DockLayoutKind.HOME ? dockLayout(DockLayoutKind.TERMINAL) : front;
         boolean workspaceHeld = !com.termux.app.controlbar.dock.StatusItems.top(workspace).isEmpty();
-        float homeDp = StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.top(home));
-        float workspaceDp = StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.top(workspace));
+        // Turned on its side the phone is wide and low: its rows on top share their lines, two to each.
+        boolean sideways = mView.form().isRail();
+        float homeDp = StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.topRows(home, sideways));
+        float workspaceDp = StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.topRows(workspace, sideways));
         boolean topMoved = topHeld != mTopHeld || workspaceHeld != mWorkspaceTopHeld
             || homeDp != mHomeTopDp || workspaceDp != mWorkspaceTopDp;
         mTopHeld = topHeld;
         mWorkspaceTopHeld = workspaceHeld;
         mHomeTopDp = homeDp;
         mWorkspaceTopDp = workspaceDp;
+        mWorkspaceTopEndDp = StatusPlacement.topEndRowDp(com.termux.app.controlbar.dock.StatusItems.topRows(workspace, sideways));
         int sheetBefore = topSheetBottomPx();
         mFrontTopHeld = !top.isEmpty();
         // With no top row in front the bar leaves as it stands: a new height would be a layout for nothing.
-        if (mFrontTopHeld) sizeTopBar(StatusPlacement.topBarDp(top));
+        if (mFrontTopHeld) sizeTopBar(StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.topRows(front, sideways)));
         // A rail starts under it.
         if (sheetBefore != topSheetBottomPx() && mAzRowListener != null) mAzRowListener.run();
         mReadingsOff.clear();
@@ -2230,7 +2234,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The top spot draws the top row as the Dock draws any row.
         if (mTopBar != null) mTopBar.setFrequentKind(mDockKind);
         mFeed.topPinnedLook.set(front == null ? PinnedLook.DEFAULT : front.look());
-        mFeed.topButtonRows.set(DockButtonRows.of(com.termux.app.controlbar.dock.StatusItems.topAsDock(front),
+        mFeed.topButtonRows.set(DockButtonRows.ofTop(com.termux.app.controlbar.dock.StatusItems.topAsDock(front, sideways),
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME)));
         if (mTopBar != null) mTopBar.syncFrequentKind();
         // The top bar came or went: Home's pages start under it.
@@ -4275,7 +4279,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean stands = bar.standsOnTop() && bar.getWidth() > 0;
         int bottom = stands ? Math.round(bar.getTop() + bar.getTranslationY()) + bar.topInsetPx() + row
             : alone.bandTop + row;
-        float corner = ControlBarMorph.topCornerPx(mHost.cornerRadiusPx(), row);
+        float corner = ControlBarMorph.topCornerPx(mHost.cornerRadiusPx(),
+            StatusPlacement.topBarHeightPx(mWorkspaceTopEndDp, density));
         if (mTopBarDocked) corner = ControlBarMorph.dockedRowCornerPx(mHost.cornerRadiusPx(), corner, density);
         int left = stands ? bar.getLeft() - mTopBarLeftClearPx : alone.left;
         int right = stands ? bar.getRight() + mTopBarRightClearPx : alone.right;
@@ -4553,6 +4558,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private float mHomeTopDp = StatusPlacement.MIN_TOP_BAR_DP;
     private float mWorkspaceTopDp = StatusPlacement.MIN_TOP_BAR_DP;
     private float mFrontTopDp = StatusPlacement.MIN_TOP_BAR_DP;
+    /** The height a Workspace's top bar's corners round, dp ({@link StatusPlacement#topEndRowDp}). */
+    private float mWorkspaceTopEndDp = StatusPlacement.MIN_TOP_BAR_DP;
 
     /** The top bar stands {@code dp} tall: the front layout's top row's height; set only when it changes. */
     private void sizeTopBar(float dp) {

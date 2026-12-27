@@ -36,17 +36,30 @@ public final class StatusItems {
         }
     }
 
+    /** The most lines the top row holds: each is a row of the top bar the user sees. */
+    public static final int MAX_TOP_LINES = 3;
+
     /**
-     * Whether {@code row} may be the top row: one line on one page, as any Dock row of that size,
-     * without the A-Z letters (the fan opens away from the screen's edge, and one line is too thin to hold it). The pinned apps stand there as one line of icons, one page, no dots.
+     * Whether {@code row} may be the top row: up to {@link #MAX_TOP_LINES} lines on one page, as any Dock row of that size,
+     * without the A-Z letters (the fan opens away from the screen's edge, and a line on top is too thin to hold it). The pinned apps stand there as one line of icons, one page, no dots.
      */
     public static boolean fitsTop(@NonNull DockRow row) {
         // The A-Z letters stand in the Dock or on a side of Home, never on top: their fan needs room that a one-line capsule at the screen's edge does not leave.
-        if (row.lines() != 1 || row.pages().size() != 1 || row.holdsOnlyAz() || row.holds(DockBlock.AZ)) return false;
+        if (row.lines() < 1 || row.lines() > MAX_TOP_LINES || row.pages().size() != 1 || row.holdsOnlyAz() || row.holds(DockBlock.AZ)) return false;
         for (DockItem item : row.itemsOf(0)) {
             DockBlock block = item.block();
             if (block == DockBlock.AZ) return false;
         }
+        return true;
+    }
+
+    /** Whether the top row takes a line more: it holds something on each of its lines, and has fewer than its most. An empty one is a place itself. */
+    public static boolean takesLine(@NonNull DockLayout layout) {
+        int index = topIndex(layout);
+        if (index < 0) return false;
+        DockRow top = layout.rows().get(index);
+        if (top.lines() >= MAX_TOP_LINES) return false;
+        for (int line = 0; line < top.lines(); line++) if (top.lineIsEmpty(line)) return false;
         return true;
     }
 
@@ -66,16 +79,64 @@ public final class StatusItems {
     }
 
     /**
-     * {@code layout}'s top row as a layout of its own, the row an ordinary one ({@code ALWAYS}), so
-     * the top spot draws it as the Dock draws any row; null when the top row is missing or empty.
+     * {@code layout}'s top row as a layout of its own, its rows ordinary ones ({@code ALWAYS}), so
+     * the top spot draws them as the Dock draws any row ({@link #topRows}); null when the top row is missing or empty.
      */
     @Nullable
+    public static DockLayout topAsDock(@Nullable DockLayout layout, boolean sideways) {
+        List<DockRow> rows = topRows(layout, sideways);
+        return rows.isEmpty() ? null : layout.withRows(rows);
+    }
+
+    /** {@link #topAsDock(DockLayout, boolean)}, the phone upright. */
+    @Nullable
     public static DockLayout topAsDock(@Nullable DockLayout layout) {
+        return topAsDock(layout, false);
+    }
+
+    /**
+     * The rows the top bar draws for {@code layout}'s top row, top to bottom: one for each of its
+     * lines, two or more lines an item or a group stands across staying one; a line with nothing on
+     * it is not drawn. {@code sideways} (the phone turned) each two one-line rows share a line, the
+     * upper one on its left half. None when nothing stands on top.
+     */
+    @NonNull
+    public static List<DockRow> topRows(@Nullable DockLayout layout, boolean sideways) {
         int index = topIndex(layout);
-        if (index < 0) return null;
-        DockRow top = layout.rows().get(index);
-        if (top.itemsOf(0).isEmpty()) return null;
-        return layout.withRows(Collections.singletonList(top.withShow(DockRow.Show.ALWAYS)));
+        if (index < 0) return Collections.emptyList();
+        List<DockRow> rows = new ArrayList<>();
+        // The one-line row last added, while it still has its line to itself.
+        DockRow alone = null;
+        for (DockRow row : layout.rows().get(index).withShow(DockRow.Show.ALWAYS).splitAtOpenLines()) {
+            if (row.isEmpty()) continue;
+            if (sideways && alone != null && row.lines() == 1) {
+                rows.set(rows.size() - 1, beside(alone, row));
+                alone = null;
+            } else {
+                rows.add(row);
+                alone = row.lines() == 1 ? row : null;
+            }
+        }
+        return rows;
+    }
+
+    /** One-line rows {@code left} and {@code right} on one line, each on its half. */
+    @NonNull
+    private static DockRow beside(@NonNull DockRow left, @NonNull DockRow right) {
+        List<DockItem> items = new ArrayList<>(halved(left.itemsOf(0), 0));
+        items.addAll(halved(right.itemsOf(0), DockLayout.UNITS / 2));
+        return DockRow.of(left.show(), false, items)
+            .withTrim(0, left.trim(0).halved(0).plus(right.trim(0).halved(DockLayout.UNITS / 2)));
+    }
+
+    @NonNull
+    private static List<DockItem> halved(@NonNull List<DockItem> items, int from) {
+        List<DockItem> out = new ArrayList<>(items.size());
+        for (DockItem item : items) {
+            int first = item.first() / 2;
+            out.add(item.withFirst(from + first).withWidth(Math.max(1, item.end() / 2 - first)));
+        }
+        return out;
     }
 
     /**
@@ -86,7 +147,9 @@ public final class StatusItems {
     public static DockLayout withTop(@NonNull DockLayout layout, @NonNull List<DockItem> items) {
         List<DockRow> rows = new ArrayList<>(layout.rows().size() + 1);
         for (DockRow row : layout.rows()) if (!row.isTop()) rows.add(row);
-        rows.add(DockRow.of(DockRow.Show.TOP, false, items));
+        int lines = 1;
+        for (DockItem item : items) lines = Math.max(lines, item.lineEnd());
+        rows.add(DockRow.of(DockRow.Show.TOP, false, items).withLines(lines));
         return layout.withRows(rows);
     }
 
@@ -101,7 +164,13 @@ public final class StatusItems {
         int tops = 0;
         for (DockRow row : rows) if (row.isTop()) tops++;
         if (tops == 1 && rows.get(rows.size() - 1).isTop()) return home;
-        return withTop(home, top(home));
+        int at = topIndex(home);
+        if (at < 0) return withTop(home, Collections.<DockItem>emptyList());
+        // The first one stays as it is, its lines, groups and dividers with it.
+        List<DockRow> held = new ArrayList<>(rows.size());
+        for (DockRow row : rows) if (!row.isTop()) held.add(row);
+        held.add(rows.get(at));
+        return home.withRows(held);
     }
 
     /**

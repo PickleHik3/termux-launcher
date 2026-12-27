@@ -4,6 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.StatusItems;
+
 import org.junit.Test;
 
 /** Status in the dock, on top or hidden (#492): the pure answers the views apply. */
@@ -49,18 +57,36 @@ public class StatusPlacementTest {
         // The bar is its row: 32 dp less the Dock card's inside air above and below, 24 dp.
         assertEquals(Math.round(24 * DENSITY), StatusPlacement.topBarHeightPx(StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
         // The bar is as tall as the tallest item's kind asks, held to 32..91 dp; a status-only bar is 32.
-        assertEquals(32f, StatusPlacement.topBarDp(java.util.Collections.<com.termux.app.controlbar.dock.DockItem>emptyList()), 0f);
-        java.util.List<com.termux.app.controlbar.dock.DockItem> status = java.util.Collections.singletonList(
-            com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 420));
-        assertEquals(32f, StatusPlacement.topBarDp(status), 0f);
-        java.util.List<com.termux.app.controlbar.dock.DockItem> button = java.util.Collections.singletonList(
-            com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                com.termux.app.controlbar.dock.DockAct.key("esc")), 0, 420));
-        assertEquals(44f, StatusPlacement.topBarDp(button), 0f);
-        java.util.List<com.termux.app.controlbar.dock.DockItem> apps = java.util.Collections.singletonList(
-            com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 0, 840));
-        assertEquals(68f, StatusPlacement.topBarDp(apps), 0f);
+        assertEquals(32f, StatusPlacement.topBarDp(java.util.Collections.<DockRow>emptyList()), 0f);
+        DockItem cpu = DockItem.block(DockBlock.CPU, 0, 420);
+        DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 0, 840);
+        assertEquals(32f, StatusPlacement.topBarDp(rows(cpu)), 0f);
+        assertEquals(44f, StatusPlacement.topBarDp(rows(DockItem.button(DockButton.of(DockAct.key("esc")), 0, 420))), 0f);
+        assertEquals(68f, StatusPlacement.topBarDp(rows(apps)), 0f);
         assertEquals(91f, StatusPlacement.MAX_TOP_BAR_DP, 0f);
+    }
+
+    private static java.util.List<DockRow> rows(DockItem... items) {
+        return StatusItems.topRows(StatusItems.withTop(DockLayout.of(java.util.Collections.<DockRow>emptyList()),
+            java.util.Arrays.asList(items)), false);
+    }
+
+    /** Each row on top is as tall as its own items, so a row of readings is 24 dp whatever stands under it. */
+    @Test
+    public void rowsOnTopStandEachAtItsOwnHeight() {
+        DockItem cpu = DockItem.block(DockBlock.CPU, 0, 420);
+        DockItem weather = DockItem.block(DockBlock.WEATHER, 0, 420).withLine(1);
+        DockItem battery = DockItem.block(DockBlock.BATTERY, 0, 420).withLine(2);
+        assertEquals(Math.round(48 * DENSITY), StatusPlacement.topBarHeightPx(StatusPlacement.topBarDp(rows(cpu, weather)), DENSITY));
+        assertEquals(Math.round(72 * DENSITY),
+            StatusPlacement.topBarHeightPx(StatusPlacement.topBarDp(rows(cpu, weather, battery)), DENSITY));
+        // Now playing with its buttons is 48 dp, the readings under it still 24.
+        DockItem media = DockItem.block(DockBlock.MEDIA, 0, 840);
+        assertEquals(Math.round(72 * DENSITY), StatusPlacement.topBarHeightPx(StatusPlacement.topBarDp(rows(media, weather)), DENSITY));
+        // An item two rows tall takes the height of the two rows beside it, and no more.
+        DockItem clock = DockItem.block(DockBlock.CLOCK, 1680, 840).withHeight(2);
+        assertEquals(Math.round(48 * DENSITY),
+            StatusPlacement.topBarHeightPx(StatusPlacement.topBarDp(rows(cpu, weather, clock)), DENSITY));
     }
 
     /** At 412 dp with the default 6 dp margin, the app row beside move and search holds 6 apps. */

@@ -120,6 +120,20 @@ public final class DockTrim {
         return of(groups, dividers);
     }
 
+    /** This trim at half its width, from unit {@code from} on: a row sharing its line with another. */
+    @NonNull
+    public DockTrim halved(int from) {
+        if (isEmpty()) return this;
+        List<DockGroup> groups = new ArrayList<>(mGroups.size());
+        for (DockGroup group : mGroups) {
+            int first = group.first() / 2;
+            groups.add(new DockGroup(group.line(), from + first, group.lines(), Math.max(1, group.end() / 2 - first)));
+        }
+        List<DockDivider> dividers = new ArrayList<>(mDividers.size());
+        for (DockDivider divider : mDividers) dividers.add(new DockDivider(divider.line(), from + divider.cell() / 2));
+        return of(groups, dividers);
+    }
+
     /**
      * What stands wholly on lines {@code from} (inclusive) to {@code to} (exclusive), counted from
      * {@code from}.
