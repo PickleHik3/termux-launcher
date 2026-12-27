@@ -3611,7 +3611,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mStack.focusedPaneId() == paneId) {
             // Focused already, but the keyboard may have gone back to Home meanwhile: asked again.
             mFollowedPane = TilingStack.NO_PANE;
-            applyFocus();
+            // A pinned Float of another Workspace may stand over it.
+            if (mStack.bringToTop(paneId)) focusChanged();
+            else applyFocus();
             return;
         }
         if (mStack.focusPane(paneId)) {
@@ -5350,18 +5352,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             TilingWorkspace workspace = mStack.workspace(level);
             if (workspace == null) continue;
             List<TilingPane> own = new ArrayList<>();
-            if (laidOut) for (TilingPane pane : workspace.floats())
+            if (laidOut) for (TilingPane pane : TilingStack.stacked(workspace.floats()))
                 if (!pane.isPinned() && !pane.isMinimised() && !pane.isFullScreen() && pane.id() != mFloatLands) own.add(pane);
             long pageFocus = workspaceFront && level == currentLevel() ? focused : TilingStack.NO_PANE;
             mView.pageAt(level).setFloats(floatSpecs(own, room, pageFocus, shown, level), room);
         }
         List<TilingPane> pinned = new ArrayList<>();
-        if (pinnedOver && laidOut) for (TilingPane pane : mStack.pinnedFloats())
+        if (pinnedOver && laidOut) for (TilingPane pane : TilingStack.stacked(mStack.pinnedFloats()))
             if (!pane.isMinimised() && !pane.isFullScreen() && pane.id() != mFloatLands) pinned.add(pane);
         mView.setPinnedFloats(floatSpecs(pinned, room, focused, shown, PINNED_LEVEL), room);
         ViewGroup layer = mHasHome ? mHost.homeFloatLayer() : null;
+        watchHomeLayer(layer);
         if (layer != null) {
-            FloatGeometry.Room homeRoom = homeFloatRoom(layer, room);
+            FloatGeometry.Room homeRoom = homeFloatRoom(layer);
             List<TilingPane> home = new ArrayList<>();
             boolean homeLive = mHeldLevels.contains(0);
             if (homeLive && homeRoom.width > 0f && homeRoom.height > 0f) {
@@ -5369,7 +5372,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     ? Math.max(0, Math.min(mHost.homePageInFront(), mStack.homePageCount() - 1))
                     : mStack.current().homePage();
                 // While the pinned layer shows, Home's pinned Floats stand in it instead.
-                for (TilingPane pane : mStack.homeFloats(page))
+                for (TilingPane pane : TilingStack.stacked(mStack.homeFloats(page)))
                     if ((!pinnedOver || !pane.isPinned()) && !pane.isMinimised() && !pane.isFullScreen())
                         home.add(pane);
             }
@@ -5415,12 +5418,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return specs;
     }
 
-    /** The Floats of {@code workspace} that opened before Float {@code pane}, which stands over them; all, for a pinned one. */
+    /** The Floats of {@code workspace} that Float {@code pane} stands over ({@link TilingStack#stacked}); all, for a pinned one. */
     @NonNull
     private static Set<Long> floatsBeneath(@Nullable TilingPane pane, @NonNull TilingWorkspace workspace) {
         if (pane == null) return Collections.emptySet();
         Set<Long> beneath = new HashSet<>();
-        for (TilingPane other : workspace.floats()) {
+        for (TilingPane other : TilingStack.stacked(workspace.floats())) {
             if (other == pane && !pane.isPinned()) break;
             beneath.add(other.id());
         }
@@ -5618,36 +5621,43 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Where {@code view} is laid out in the window, across and down: not where a swipe, or another page
-     * in front, has slid it or what holds it.
+     * The room Home's Floats stand in, in dp in their layer {@code layer}: the layer less the air round
+     * it, and under the camera in Full screen ({@link #floatRoom}). Home lays it out clear of Android's bars
+     * and Home's own Dock, and no keyboard moves it. The Workspaces' room is not Home's: they keep the one they had, over a keyboard too, while Home
+     * is in front ({@code ControlBarLayout#workspacesHeld}).
      */
     @NonNull
-    private static int[] laidOutAt(@NonNull View view) {
-        int[] at = {view.getLeft(), view.getTop()};
-        for (android.view.ViewParent up = view.getParent(); up instanceof View; up = up.getParent()) {
-            at[0] += ((View) up).getLeft();
-            at[1] += ((View) up).getTop();
-        }
-        return at;
+    private FloatGeometry.Room homeFloatRoom(@NonNull ViewGroup layer) {
+        float air = TilingDesktopView.EDGE_DP;
+        float top = air;
+        if (mFullScreenTop && mCameraBoxPx != null) top = Math.max(air, (mCameraBoxPx[3] - laidOutTop(layer)) / mDensity);
+        return FloatGeometry.Room.of(layer.getWidth() / mDensity, layer.getHeight() / mDensity, air, top, air, air);
     }
 
-    /**
-     * {@code room} (the Workspaces') as it stands in Home's float layer {@code layer}: the same
-     * place on screen in the layer's own coordinates, as Home rests.
-     */
-    @NonNull
-    private FloatGeometry.Room homeFloatRoom(@NonNull ViewGroup layer, @NonNull FloatGeometry.Room room) {
-        int width = layer.getWidth();
-        int height = layer.getHeight();
-        if (width <= 0 || height <= 0 || room.width <= 0f || room.height <= 0f)
-            return FloatGeometry.Room.of(0f, 0f, 0f, 0f, 0f, 0f);
-        int[] view = laidOutAt(mView);
-        int[] at = laidOutAt(layer);
-        float d = mDensity;
-        float left = (view[0] - at[0]) / d + room.left;
-        float top = (view[1] - at[1]) / d + room.top;
-        return FloatGeometry.Room.of(width / d, height / d, left, top,
-            width / d - left - room.width, height / d - top - room.height);
+    /** Where {@code view} is laid out down the window: not where a swipe, or another page in front, has slid it. */
+    private static int laidOutTop(@NonNull View view) {
+        int top = view.getTop();
+        for (android.view.ViewParent up = view.getParent(); up instanceof View; up = up.getParent())
+            top += ((View) up).getTop();
+        return top;
+    }
+
+    /** Home's float layer, watched for its size; null for none. */
+    @Nullable private ViewGroup mHomeLayer;
+    @NonNull private final View.OnLayoutChangeListener mHomeLayerSized = this::onHomeLayerLaidOut;
+
+    private void onHomeLayerLaidOut(View layer, int left, int top, int right, int bottom,
+                                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+        // The pass that sized it is still running: its Floats are placed after it.
+        if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) mView.post(this::render);
+    }
+
+    /** Home's layer is sized apart from the Workspaces' view: its Floats follow it. */
+    private void watchHomeLayer(@Nullable ViewGroup layer) {
+        if (layer == mHomeLayer) return;
+        if (mHomeLayer != null) mHomeLayer.removeOnLayoutChangeListener(mHomeLayerSized);
+        mHomeLayer = layer;
+        if (layer != null) layer.addOnLayoutChangeListener(mHomeLayerSized);
     }
 
     /**

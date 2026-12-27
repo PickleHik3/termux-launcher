@@ -21,6 +21,8 @@ public final class TilingPane {
     boolean maximised;
     @Nullable FloatGeometry.Box floatBox;
     boolean fullScreen;
+    /** When it last came to the front among the Floats ({@link TilingStack#stacked}); 0 before it first did. */
+    long raised;
     /** Its own colour ({@link PaneHues}), chosen once and kept with it; -1 until it is first asked. */
     int hue = -1;
     /** What runs in a shell, kept and saved with it ({@link PaneProgram}); null for none. */
