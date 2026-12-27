@@ -19,6 +19,7 @@ import android.text.TextUtils;
 import android.util.Pair;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import android.view.WindowManager;
 import com.termux.R;
 import com.termux.shared.file.FileUtils;
@@ -40,6 +41,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -515,8 +518,19 @@ public final class TermuxInstaller {
         TermuxCrashUtils.sendCrashReportNotification(activity, LOG_TAG, title, null, "## " + title + "\n\n" + message + "\n\n" + TermuxUtils.getTermuxDebugMarkdownString(activity), true, false, TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES, true);
     }
 
-    /** Links the phone's shared folders under {@code ~/storage}, once the terminal may read them. */
-    public static void setupStorageSymlinks(final Context context) {
+    /** Links the phone's shared folders under {@code ~/storage}, unless something is there: linking anew empties it. */
+    public static void linkStorageIfMissing(@NonNull Context context) {
+        if (holdsNothing(TermuxConstants.TERMUX_STORAGE_HOME_DIR)) setupStorageSymlinks(context);
+    }
+
+    @VisibleForTesting
+    static boolean holdsNothing(@NonNull File dir) {
+        if (Files.notExists(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) return true;
+        String[] held = Files.isSymbolicLink(dir.toPath()) ? null : dir.list();
+        return held != null && held.length == 0;
+    }
+
+    static void setupStorageSymlinks(final Context context) {
         final String LOG_TAG = "termux-storage";
         final String title = TermuxConstants.TERMUX_APP_NAME + " Setup Storage Error";
         Logger.logInfo(LOG_TAG, "Setting up storage symlinks.");
