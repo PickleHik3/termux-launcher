@@ -167,6 +167,11 @@ public class CursorAnimationTest {
         assertFalse("not for one drawing more", shows(CursorAnimation.RUNNING));
         end(130);
         assertPlainAndStill();
+
+        // Ctrl+Z on a build or an editor.
+        enter("\033]133;C\007\r\n");
+        end(148);
+        assertPlainAndStill();
     }
 
     /** Enter on an empty line: the shell reports the last status again. */
@@ -196,6 +201,38 @@ public class CursorAnimationTest {
         mView.handleKeyCode(android.view.KeyEvent.KEYCODE_ENTER, 0);
         pass(1_000);
         assertPlainAndStill();
+
+        // Home and back, another pane and back: the cursor starts anew, the command does not.
+        mView.setTerminalCursorBlinkerState(true);
+        draw();
+        pass(1_000);
+        assertPlainAndStill();
+    }
+
+    /** The end is shown where the cursor's trail lands, not under it. */
+    @Test
+    public void anEndWaitsForTheTrailToLand() {
+        boolean[] flying = {true};
+        mView.setCursorTrailListener(new TerminalView.CursorTrailListener() {
+            @Override public void onCursorMayHaveMoved(TerminalView view) {}
+            @Override public void onCursorTrailSnap(TerminalView view) {}
+            @Override public void onCursorTrailEnabledChanged(TerminalView view, boolean enabled) {}
+            @Override public boolean isCursorTrailFlying(TerminalView view) { return flying[0]; }
+        });
+        showCommands();
+        enter("\033]133;C\007\r\n");
+        end(0);
+        pass(200);
+        assertFalse(shows(CursorAnimation.DONE));
+        flying[0] = false;
+        pass(60);
+        assertTrue(shows(CursorAnimation.DONE));
+
+        flying[0] = true;
+        enter("\033]133;C\007\r\n");
+        end(0);
+        pass(CursorAnimation.TRAIL_LANDS_WITHIN_MILLIS + 60);
+        assertTrue("one that never lands does not hold it for good", shows(CursorAnimation.DONE));
     }
 
     /** The commands shown on a cursor that does not blink. */

@@ -119,8 +119,9 @@ Their colours are on the Global card's **Colour** tab.
 
 **Settings → Workspace → Command status on the cursor**, off by default, shows how a command is doing
 in the terminal you type in: a line moves in a frame while it runs, the cursor grows once when it has
-worked, and shakes in red when it has failed. The shell has to say when a command starts and ends. fish
-4 does so by itself; for bash or zsh add one line, then open a new shell:
+worked, and shakes in red when it has failed. The line rests too when nothing has been printed for 15
+seconds. The shell has to say when a command starts and ends. fish 4 does so by itself; for bash or zsh
+add one line, then open a new shell:
 
 ```sh
 # in ~/.bashrc

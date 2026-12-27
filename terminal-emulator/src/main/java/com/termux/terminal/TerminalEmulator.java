@@ -720,6 +720,7 @@ public final class TerminalEmulator {
     private boolean mShellIntegrationCommandRunning;
     /** How many commands the shell said it started, and how many of those it said ended. */
     private int mCommandsStarted;
+    private boolean mCommandTypedInto;
     private int mCommandsEnded;
 
     /**
@@ -5108,7 +5109,18 @@ public final class TerminalEmulator {
 
     private void onCommandStarted() {
         mShellIntegrationCommandRunning = true;
+        mCommandTypedInto = false;
         mCommandsStarted++;
+    }
+
+    /** A key was typed: the command that runs, if any, waits for the user and not the user for it. */
+    public void onKeyTyped() {
+        mCommandTypedInto = mShellIntegrationCommandRunning;
+    }
+
+    /** Whether the command that runs was typed into since it started. */
+    public boolean isCommandTypedInto() {
+        return mCommandTypedInto;
     }
 
     /** A shell reports the last status again at every prompt: only one with a command before it is an end. */

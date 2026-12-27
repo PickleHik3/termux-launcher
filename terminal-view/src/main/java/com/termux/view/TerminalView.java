@@ -4747,6 +4747,9 @@ public final class TerminalView extends View {
 
         /** The policy — preference and power state — changed for this pane. */
         void onCursorTrailEnabledChanged(@NonNull TerminalView view, boolean enabled);
+
+        /** Whether a trail is still on its way to this pane's cursor. */
+        boolean isCursorTrailFlying(@NonNull TerminalView view);
     }
 
     public void setUseTransparentFrameClear(boolean useTransparentFrameClear) {
@@ -5625,6 +5628,7 @@ public final class TerminalView extends View {
     private void showCursorForInput() {
         if (mEmulator == null) return;
         mEmulator.setCursorBlinkState(true);
+        mEmulator.onKeyTyped();
         if (mCursorBlinker != null) mCursorBlinker.onTyped();
     }
 
@@ -5665,6 +5669,7 @@ public final class TerminalView extends View {
         private int mCommandsEnded;
         /** What it will say in a moment. */
         @Nullable private CursorAnimation mToSay;
+        private long mSayAtMillis;
         private final Runnable mSay = this::say;
 
         CursorBlinker(@NonNull TerminalEmulator emulator, int blinkRate, @Nullable CursorAnimation animation,
@@ -5673,8 +5678,9 @@ public final class TerminalView extends View {
             mBlinkRate = blinkRate;
             mAnimation = animation;
             mShowsCommands = showsCommands;
-            // One that runs already is news to this cursor; one that ended is not.
-            mCommandsStarted = emulator.getCommandsStarted() - (emulator.isShellIntegrationCommandRunning() ? 1 : 0);
+            // One that runs already is news to this cursor; one that was typed into or ended is not.
+            mCommandsStarted = emulator.getCommandsStarted()
+                - (emulator.isShellIntegrationCommandRunning() && !emulator.isCommandTypedInto() ? 1 : 0);
             mCommandsEnded = emulator.getCommandsEnded();
         }
 
@@ -5818,10 +5824,18 @@ public final class TerminalView extends View {
         private void sayLater(@Nullable CursorAnimation command, long millis) {
             mTerminalCursorBlinkerHandler.removeCallbacks(mSay);
             mToSay = command;
+            mSayAtMillis = SystemClock.uptimeMillis() + millis;
             if (command != null) mTerminalCursorBlinkerHandler.postDelayed(mSay, millis);
         }
 
         private void say() {
+            // An end is shown in the cell the trail is flying to: once it has landed there.
+            if (mToSay != CursorAnimation.RUNNING && mCursorTrailListener != null
+                && mCursorTrailListener.isCursorTrailFlying(TerminalView.this)
+                && SystemClock.uptimeMillis() - mSayAtMillis < CursorAnimation.TRAIL_LANDS_WITHIN_MILLIS) {
+                mTerminalCursorBlinkerHandler.postDelayed(mSay, CursorAnimation.DONE.stepMillis);
+                return;
+            }
             mCommand = mToSay;
             mPicture = 0;
             goOnIn(0);

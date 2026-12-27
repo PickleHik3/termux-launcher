@@ -43,8 +43,10 @@ public enum CursorAnimation {
     static final long REST_AFTER_MILLIS = 15_000;
     /** How long a command runs before the cursor says so: a quick one only says how it ended. */
     static final long RUNNING_AFTER_MILLIS = 300;
-    /** How long after the prompt is back the cursor says how the command ended: its trail has landed by then. */
+    /** How long after the prompt is back the cursor says how the command ended; a trail on its way there lands first. */
     static final long ENDED_AFTER_MILLIS = 120;
+    /** How long an end waits for a trail that does not land. */
+    static final long TRAIL_LANDS_WITHIN_MILLIS = 600;
     /** The picture an animation rests on: all of it lit, nothing moving. */
     static final int STILL = -1;
 
@@ -86,11 +88,20 @@ public enum CursorAnimation {
         return null;
     }
 
-    /** How a command that ended with {@code exitCode} is shown; null for one the user stopped (Ctrl+C) or that says nothing. */
+    /** How a command that ended with {@code exitCode} is shown; null for one that says nothing or that the user stopped. */
     @Nullable
     static CursorAnimation ofExit(int exitCode) {
-        if (exitCode == 0) return DONE;
-        return exitCode == TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN || exitCode == 130 ? null : FAILED;
+        switch (exitCode) {
+            case 0:
+                return DONE;
+            case TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN:
+            case 130: // Ctrl+C
+            case 131: // Ctrl+\
+            case 148: // Ctrl+Z
+                return null;
+            default:
+                return FAILED;
+        }
     }
 
     /**

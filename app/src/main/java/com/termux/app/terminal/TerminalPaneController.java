@@ -297,6 +297,10 @@ public class TerminalPaneController {
             @Override public void onCursorTrailEnabledChanged(@NonNull TerminalView view, boolean enabled) {
                 mMotionOverlay.setCursorTrailEnabled(enabled && arePaneAnimationsEnabled());
             }
+
+            @Override public boolean isCursorTrailFlying(@NonNull TerminalView view) {
+                return view == getActivePaneView() && mMotionOverlay.isCursorTrailFlying();
+            }
         };
 
     /** Reused by {@link #provideCursorTarget}, so the animated pull runs no arrays of its own. */
