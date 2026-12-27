@@ -27,7 +27,7 @@ Workspace 1, 2, 3 …   stacked below Home; an empty one always waits at the end
 - Switching away from a pane leaves its shell or app running. Closing it ends it.
 
 ## Open and close panes
-<!-- asked: how do I open a new pane | the new pane opened in the wrong spot | open new pane -->
+<!-- asked: how do I open a new pane | how do I split the terminal into two panes | how do I close a pane | the new pane opened in the wrong spot | open new pane -->
 
 | To | Keys (after the leader) | Elsewhere |
 |---|---|---|

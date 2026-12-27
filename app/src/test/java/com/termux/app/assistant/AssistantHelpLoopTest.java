@@ -358,12 +358,26 @@ public class AssistantHelpLoopTest {
     }
 
     @Test
-    public void anOnDeviceSettingsTurnCarriesNoSections() throws Exception {
+    public void anOnDeviceRequestGetsItsSettingsAndTheGuideForWhatNoneOfThemDoes() throws Exception {
         model = LOCAL;
-        transport.script = (request, sink) -> calls(sink, toolCall(0, AssistantSettingsTurn.TOOL_SET,
-            "{\"changes\":[{\"id\":\"cutout.inset\",\"value\":\"up\"}]}"));
-        ask(engine(true), "about the camera");
-        assertEquals("about the camera", message(transport.bodies.get(0), -1).getString("content"));
+        transport.script = (request, sink) -> answer(sink, "Pick a photo.");
+        ask(engine(true), "change the background behind the camera");
+        JSONObject body = transport.bodies.get(0);
+        assertEquals("nothing to ask back with", java.util.Collections.singletonList(AssistantSettingsTurn.TOOL_SET),
+            toolNames(body));
+        assertTrue(message(body, 0).getString("content").contains("cutout.inset"));
+        assertTrue(message(body, -1).getString("content").contains("Wallpaper\nPick a photo"));
+    }
+
+    @Test
+    public void anOnDeviceQuestionIsAnsweredFromTheGuideThoughSettingsMatchIt() throws Exception {
+        model = LOCAL;
+        transport.script = (request, sink) -> answer(sink, "Pick a photo.");
+        AssistantMessage answer = ask(engine(true), "how do I change the background behind the camera?");
+        JSONObject body = transport.bodies.get(0);
+        assertFalse(body.has("tools"));
+        assertTrue(message(body, -1).getString("content").contains("Wallpaper\nPick a photo"));
+        assertEquals("Pick a photo.", answer.text);
     }
 
     @Test
@@ -436,7 +450,7 @@ public class AssistantHelpLoopTest {
         assertEquals(1, transport.bodies.size());
         JSONObject body = transport.bodies.get(0);
         assertFalse(body.has("tools"));
-        assertEquals("the system prompt stays the tag line", MoodTagPrompt.TEXT,
+        assertEquals(AssistantHelpTurn.LOCAL_INSTRUCTIONS + "\n\n" + MoodTagPrompt.TEXT,
             message(body, 0).getString("content"));
         String question = message(body, -1).getString("content");
         assertTrue(question, question.startsWith("change my background\n\n" + AssistantHelpTurn.EXCERPTS_LEAD));

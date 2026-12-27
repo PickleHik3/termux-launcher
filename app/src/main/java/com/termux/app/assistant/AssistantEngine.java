@@ -460,7 +460,12 @@ public final class AssistantEngine implements Conversation.Runner {
         String system = null;
         JSONArray tools = null;
         String request = lastUserText(history);
-        if (registrySupplier != null && !request.isEmpty()) {
+        String modelId = modelId();
+        boolean cloud = TaiCallerRequests.isRemoteModel(modelId);
+        AssistantHelpTurn help = request.isEmpty() ? null : help();
+        // Offered settings, a small model answers every question with "I can only change settings".
+        boolean onlyAsks = !cloud && help != null && AssistantAsk.isQuestion(request);
+        if (registrySupplier != null && !request.isEmpty() && !onlyAsks) {
             try {
                 g.registry = registrySupplier.get();
                 AssistantSettingsLookup lookup = settingsLookup;
@@ -472,21 +477,24 @@ public final class AssistantEngine implements Conversation.Runner {
                 g.shortlist = null;
             }
             if (g.shortlist != null && !g.shortlist.offered.isEmpty()) {
-                system = AssistantSettingsTurn.instructions(g.shortlist);
-                tools = AssistantSettingsTurn.tools(g.shortlist);
+                boolean explains = !cloud && help != null;
+                system = explains ? AssistantSettingsTurn.localInstructions(g.shortlist)
+                    : AssistantSettingsTurn.instructions(g.shortlist);
+                tools = AssistantSettingsTurn.tools(g.shortlist, !explains);
                 window = Math.max(window / 2, window - AssistantSettingsTurn.reserveTokens(system, tools));
             }
         }
-        String modelId = modelId();
         boolean settingsTurn = system != null;
         if (!settingsTurn && MoodTagGate.asks(modelId)) {
             // A plain turn's system prompt is the tag line (after the guide's, on a help turn).
             system = MoodTagPrompt.TEXT;
             window = Math.max(window / 2, window - MoodTagPrompt.TOKENS);
         }
-        boolean cloud = TaiCallerRequests.isRemoteModel(modelId);
-        // An on-device settings turn carries no sections, so the guide is not even read for it.
-        AssistantHelpTurn help = request.isEmpty() || (!cloud && settingsTurn) ? null : help();
+        if (!settingsTurn && !cloud && help != null) {
+            system = system == null ? AssistantHelpTurn.LOCAL_INSTRUCTIONS
+                : AssistantHelpTurn.LOCAL_INSTRUCTIONS + "\n\n" + system;
+            window = Math.max(window / 2, window - AssistantHelpTurn.LOCAL_INSTRUCTIONS.length() / 3);
+        }
         g.answerSystem = system;
         g.answerTools = tools;
         if (cloud && !history.isEmpty() && history.get(history.size() - 1).guide != null) {
@@ -507,8 +515,9 @@ public final class AssistantEngine implements Conversation.Runner {
         } else if (!cloud && !history.isEmpty() && history.get(history.size() - 1).isUser()) {
             // An on-device model gets one request: the best sections ride along with the question,
             // and stay with it, so the chat is sent the same way every later turn.
-            String excerpts = help == null || settingsTurn ? null
-                : help.excerpts(request, window / AssistantHelpTurn.EXCERPT_WINDOW_DIVISOR);
+            String excerpts = help == null ? null : help.excerpts(request, window / (settingsTurn
+                ? AssistantHelpTurn.EXCERPT_WINDOW_DIVISOR_WITH_SETTINGS
+                : AssistantHelpTurn.EXCERPT_WINDOW_DIVISOR));
             AssistantMessage question = history.get(history.size() - 1);
             if (!java.util.Objects.equals(question.guide, excerpts)) {
                 store.setGuide(question.id, excerpts);
