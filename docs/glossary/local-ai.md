@@ -9,6 +9,11 @@ it a pane of the user's. The panes of a Workspace it sets up are the user's from
 the user shares with a chat stays theirs: the model reads it, and types there on the user's yes.
 _Avoid_: agent shell, sandbox (nothing walls it off from the user's files)
 
+**Summary** (of notifications):
+What the Assistant answers to "What did I miss?": one line on what waits for the user and a card with a
+line for each app (`AssistantMissed`, ADR 0076). It covers what is in the shade since the last one.
+_Avoid_: digest, briefing
+
 **Default model**:
 The model On-device AI answers with when a program, or the Assistant page, names none: AI features'
 **Assistant** row chooses it. In code it is the `tai_role_default_assistant` role (ADR 0027).

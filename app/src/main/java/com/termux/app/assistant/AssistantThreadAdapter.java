@@ -71,6 +71,22 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void openTerminal() {
         }
 
+        /** A row of the summary: what {@code app} posted last opens, as from the shade. */
+        default void openNotification(@NonNull AssistantMissed.App app) {
+        }
+
+        /** The user's word on sending their notifications to the online service. */
+        default void sendNotifications(long messageId, boolean sends) {
+        }
+
+        /** Where the user can let the summary have the notifications, for the answer {@code messageId}. */
+        default void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) {
+        }
+
+        /** Puts the icon of {@code packageName} in {@code view}. */
+        default void showIcon(@NonNull ImageView view, @NonNull String packageName) {
+        }
+
         /** A card's link: Settings search with {@code query} typed in. */
         default void openSettingsSearch(@NonNull String query) {
         }
@@ -79,6 +95,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     private static final float USER_MAX_FRACTION = 0.84f;
     /** An answer's text stands this far in from the thread's edge, dp. */
     private static final int ANSWER_INSET_DP = 8;
+    /** An app's icon on a summary's card, dp. */
+    static final int APP_ICON_DP = 28;
 
     private final Actions actions;
     private final Asked asked = new Asked();
@@ -154,6 +172,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
             case JOB: return new JobHolder(context, actions, expandedJobs, asked);
+            case MISSED: return new MissedHolder(context, actions);
             default: return new CutoffHolder(context);
         }
     }
@@ -185,7 +204,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         abstract void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p);
     }
 
-    /** Spacing: 24 between messages. */
+    /** Whether the row is the card of the sentence right above it. */
+    private static boolean belongsToAbove(@NonNull List<AssistantRows.Row> list, int position) {
+        return position > 0 && position < list.size() && list.get(position).type == AssistantRows.Type.MISSED
+            && list.get(position - 1).messageId == list.get(position).messageId;
+    }
+
+    /** Spacing: 24 between messages, half of it between a sentence and its card. */
     static final class Gap extends RecyclerView.ItemDecoration {
         private final int gapPx;
         private final int groupedPx;
@@ -201,7 +226,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             int position = parent.getChildAdapterPosition(view);
             boolean grouped = position > 0 && parent.getAdapter() instanceof AssistantThreadAdapter
                 && isLaterInUserGroup(((AssistantThreadAdapter) parent.getAdapter()).rows, position);
-            outRect.top = position == 0 ? 0 : grouped ? groupedPx : gapPx;
+            boolean card = parent.getAdapter() instanceof AssistantThreadAdapter
+                && belongsToAbove(((AssistantThreadAdapter) parent.getAdapter()).rows, position);
+            outRect.top = position == 0 ? 0 : grouped ? groupedPx : card ? gapPx / 2 : gapPx;
         }
     }
 
@@ -817,6 +844,146 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             cp.topMargin = AssistantUi.dp(context, 12);
             lines.addView(change, cp);
+        }
+    }
+
+    // ------------------------------------------------------------------------------ notifications
+
+    /**
+     * What came while the user was away: a row for each app with what it wants, which opens it. Or, before
+     * there is a summary, the question whether the notifications may be sent, or the way to allow it.
+     */
+    private static final class MissedHolder extends Holder {
+        private final Actions actions;
+        private final LinearLayout card;
+        private final LinearLayout apps;
+        private final TextView heading;
+        private final TextView note;
+        private final AssistantAnswerRow answers;
+        private final MaterialButton send;
+        private final MaterialButton keep;
+        private final MaterialButton allow;
+        private AssistantRows.Row row;
+
+        MissedHolder(@NonNull Context context, @NonNull Actions actions) {
+            super(new FrameLayout(context));
+            this.actions = actions;
+            card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.VERTICAL);
+            heading = AssistantUi.text(context);
+            card.addView(heading, wide());
+            note = AssistantUi.text(context);
+            LinearLayout.LayoutParams np = wide();
+            np.topMargin = AssistantUi.dp(context, 6);
+            card.addView(note, np);
+            answers = new AssistantAnswerRow(context);
+            send = CardHolder.pill(context);
+            send.setText(R.string.assistant_missed_send);
+            send.setOnClickListener(v -> actions.sendNotifications(row.messageId, true));
+            keep = CardHolder.pill(context);
+            keep.setText(R.string.assistant_missed_keep);
+            keep.setOnClickListener(v -> actions.sendNotifications(row.messageId, false));
+            answers.addView(send);
+            answers.addView(keep);
+            card.addView(answers, CardHolder.rowParams(context));
+            allow = CardHolder.pill(context);
+            allow.setOnClickListener(v -> actions.allowNotifications(row.messageId, row.missed.kind));
+            card.addView(allow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            apps = new LinearLayout(context);
+            apps.setOrientation(LinearLayout.VERTICAL);
+            card.addView(apps, wide());
+            ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            card.setClipToOutline(true);
+        }
+
+        private static LinearLayout.LayoutParams wide() {
+            return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        @Override
+        void bind(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
+            row = r;
+            Context context = itemView.getContext();
+            AssistantMissed missed = r.missed;
+            if (missed == null) return;
+            boolean summary = missed.kind == AssistantMissed.Kind.SUMMARY, asks = missed.kind == AssistantMissed.Kind.ASKS;
+            if (summary || asks) {
+                GradientDrawable bg = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, 24));
+                bg.setStroke(AssistantUi.dp(context, 1), p.outlineVariant);
+                card.setBackground(bg);
+            } else {
+                card.setBackground(null);
+            }
+            // An app's row is pressed over the card's whole width.
+            int side = asks ? AssistantUi.dp(context, 14) : 0, ends = AssistantUi.dp(context, asks ? 14 : summary ? 6 : 0);
+            card.setPadding(side, ends, side, ends);
+            AssistantUi.setVisible(heading, asks);
+            AssistantUi.setVisible(note, asks && r.retry);
+            AssistantUi.setVisible(answers, asks && r.retry);
+            AssistantUi.setVisible(allow, !summary && !asks);
+            AssistantUi.setVisible(apps, summary);
+            if (asks) {
+                AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
+                heading.setText(r.text);
+                AssistantUi.bodySmall(note, p.onSurfaceVariant);
+                note.setText(R.string.assistant_missed_ask_note);
+                CardHolder.outline(send, p);
+                CardHolder.outline(keep, p);
+            } else if (!summary) {
+                CardHolder.outline(allow, p);
+                allow.setText(missed.kind == AssistantMissed.Kind.NO_ACCESS ? R.string.bw_signals_notifications_allow
+                    : R.string.assistant_missed_change);
+            }
+            apps.removeAllViews();
+            if (!summary) return;
+            for (AssistantMissed.App app : missed.apps) apps.addView(appRow(context, p, app), wide());
+            if (missed.others.isEmpty()) return;
+            TextView more = AssistantUi.text(context);
+            AssistantUi.type(more, 13f, 18f, false, p.onSurfaceVariant);
+            more.setText(context.getResources().getQuantityString(R.plurals.assistant_missed_more, missed.others.size(),
+                missed.others.size(), android.text.TextUtils.join(", ", missed.others)));
+            int h = AssistantUi.dp(context, 14);
+            more.setPadding(h, AssistantUi.dp(context, 6), h, AssistantUi.dp(context, 8));
+            apps.addView(more, wide());
+        }
+
+        @NonNull
+        private View appRow(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull AssistantMissed.App app) {
+            LinearLayout line = new LinearLayout(context);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setMinimumHeight(AssistantUi.dp(context, 48));
+            android.util.TypedValue pressed = new android.util.TypedValue();
+            if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, pressed, true)) {
+                line.setBackgroundResource(pressed.resourceId);
+            }
+            int h = AssistantUi.dp(context, 14), v = AssistantUi.dp(context, 6);
+            line.setPadding(h, v, h, v);
+            ImageView icon = new ImageView(context);
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            actions.showIcon(icon, app.packageName);
+            line.addView(icon, new LinearLayout.LayoutParams(AssistantUi.dp(context, APP_ICON_DP), AssistantUi.dp(context, APP_ICON_DP)));
+            LinearLayout words = new LinearLayout(context);
+            words.setOrientation(LinearLayout.VERTICAL);
+            TextView name = AssistantUi.text(context);
+            AssistantUi.type(name, 13f, 18f, false, p.onSurfaceVariant);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            name.setText(app.name);
+            words.addView(name);
+            TextView says = AssistantUi.text(context);
+            AssistantUi.type(says, 15f, 20f, false, p.onSurface);
+            says.setMaxLines(2);
+            says.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            says.setText(app.says());
+            words.addView(says);
+            LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            wp.setMarginStart(AssistantUi.dp(context, 12));
+            line.addView(words, wp);
+            line.setOnClickListener(x -> actions.openNotification(app));
+            return line;
         }
     }
 

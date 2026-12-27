@@ -118,6 +118,7 @@ public final class AssistantMessage {
     /** What this answer did in the Assistant's terminal, as stored JSON ({@link AssistantJob#fromJson}); null for nothing. */
     @Nullable public final String job;
     @Nullable private AssistantJob jobRead;
+    @Nullable private AssistantMissed missedRead;
 
     public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
                             @NonNull String state, @Nullable String errorCode, long createdMs,
@@ -157,6 +158,13 @@ public final class AssistantMessage {
         AssistantJob read = jobRead;
         if (read == null) jobRead = read = AssistantJob.fromJson(job);
         return read;
+    }
+
+    /** What stands under an answer to "What did I miss?", from {@link #card}, read once; null for any other message. */
+    @Nullable
+    AssistantMissed missed() {
+        if (missedRead == null && card != null) missedRead = AssistantMissed.fromJson(card);
+        return missedRead;
     }
 
     /** This message with {@code guide} as the sections it is sent with. */

@@ -31,6 +31,8 @@ public final class TaiRemoteSettings {
     private static final String KEY_KEY_SERVER = "tai_remote_key_server";
     public static final String KEY_ROUTING = "tai_remote_routing";
     public static final String KEY_CONSENT_SHOWN = "tai_remote_consent_shown";
+    /** Whether the Assistant may send this service the notifications it is asked to sum up; absent until asked. */
+    public static final String KEY_NOTIFICATIONS = "tai_remote_notifications";
     /** The {@link TaiSecretStore} name of the API key. */
     public static final String SECRET_API_KEY = "remote_api_key";
 
@@ -66,7 +68,8 @@ public final class TaiRemoteSettings {
         String value = TaiRemoteClient.normalizeBaseUrl(url);
         if (value.equals(baseUrl())) return;
         // Another server may serve another model under the same id; the probe no longer holds.
-        prefs.edit().putString(KEY_BASE_URL, value).remove(KEY_IMAGES_PROBED)
+        // And the user's word on their notifications was about the one before.
+        prefs.edit().putString(KEY_BASE_URL, value).remove(KEY_IMAGES_PROBED).remove(KEY_NOTIFICATIONS)
             .remove(KEY_FORMAT).remove(KEY_FORMAT_FOUND).apply();
     }
 
@@ -323,6 +326,16 @@ public final class TaiRemoteSettings {
         prefs.edit().putBoolean(KEY_CONSENT_SHOWN, shown).apply();
     }
 
+    /** Whether the Assistant may send this service notifications; {@code null} while the user was not asked. */
+    @Nullable
+    public Boolean sendsNotifications() {
+        return prefs.contains(KEY_NOTIFICATIONS) ? prefs.getBoolean(KEY_NOTIFICATIONS, false) : null;
+    }
+
+    public void setSendsNotifications(boolean sends) {
+        prefs.edit().putBoolean(KEY_NOTIFICATIONS, sends).apply();
+    }
+
     /** Settings → Remove: the key and every remote setting go. */
     public void clearAll() {
         secrets.clear(SECRET_API_KEY);
@@ -336,6 +349,7 @@ public final class TaiRemoteSettings {
             .remove(KEY_FORMAT_FOUND)
             .remove(KEY_ROUTING)
             .remove(KEY_CONSENT_SHOWN)
+            .remove(KEY_NOTIFICATIONS)
             .apply();
     }
 }

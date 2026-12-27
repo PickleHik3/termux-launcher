@@ -180,4 +180,28 @@
     <string name="assistant_no_chats_body">Чаты хранятся на телефоне, пока вы их не удалите.</string>
     <string name="assistant_no_results_title">Нет чатов по запросу «%1$s»</string>
     <string name="assistant_no_results_body">Поиск идёт по названиям и сообщениям.</string>
+    <string name="assistant_missed_question">Что пришло, пока меня не было?</string>
+    <plurals name="assistant_missed_new">
+        <item quantity="one">%1$d новое уведомление</item>
+        <item quantity="few">%1$d новых уведомления</item>
+        <item quantity="many">%1$d новых уведомлений</item>
+        <item quantity="other">%1$d нового уведомления</item>
+    </plurals>
+    <string name="assistant_missed_since">С %1$s</string>
+    <string name="assistant_missed_offer">Кратко</string>
+    <string name="assistant_missed_nothing">Ничего не ждёт вашего внимания.</string>
+    <string name="assistant_missed_none">Новых уведомлений нет.</string>
+    <plurals name="assistant_missed_more">
+        <item quantity="one">И ещё %1$d приложение: %2$s</item>
+        <item quantity="few">И ещё %1$d приложения: %2$s</item>
+        <item quantity="many">И ещё %1$d приложений: %2$s</item>
+        <item quantity="other">И ещё %1$d приложения: %2$s</item>
+    </plurals>
+    <string name="assistant_missed_no_access">Чтобы обобщить уведомления, лаунчеру нужен доступ к ним.</string>
+    <string name="assistant_missed_ask">Отправить ваши уведомления в %1$s?</string>
+    <string name="assistant_missed_ask_note">Уведомления будут прочитаны, чтобы их обобщить. Коды входа скрываются.</string>
+    <string name="assistant_missed_send">Отправить</string>
+    <string name="assistant_missed_keep">Не отправлять</string>
+    <string name="assistant_missed_kept">Ваши уведомления не отправляются в %1$s, поэтому обобщить их нельзя.</string>
+    <string name="assistant_missed_change">Изменить</string>
 </resources>

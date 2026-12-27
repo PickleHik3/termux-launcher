@@ -43,6 +43,9 @@ final class AssistantChatView extends LinearLayout {
         void onChip();
 
         void onOpenRecent(long chatId);
+
+        /** Summarise, on the offer over the recent chats. */
+        void onSumUp();
     }
 
     /** The most Recent chats rows the empty state shows. */
@@ -74,6 +77,8 @@ final class AssistantChatView extends LinearLayout {
     private final TextView subline;
     private final TextView railLabel;
     private final LinearLayout recentRows;
+    private final FrameLayout missedOffer;
+    private String missedTitle = "", missedSince = "";
     private final ScrollView emptyScroll;
     private final FrameLayout band;
     private final DotSheetView sheet;
@@ -196,6 +201,11 @@ final class AssistantChatView extends LinearLayout {
         LayoutParams sp0 = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sp0.setMargins(m16, AssistantUi.dp(context, 10), m16, 0);
         empty.addView(subline, sp0);
+        missedOffer = new FrameLayout(context);
+        missedOffer.setVisibility(GONE);
+        LayoutParams op = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        op.setMargins(m16, AssistantUi.dp(context, 20), m16, 0);
+        empty.addView(missedOffer, op);
         railLabel = AssistantUi.text(context);
         railLabel.setText(R.string.assistant_recent_chats);
         railLabel.setSingleLine(true);
@@ -716,6 +726,7 @@ final class AssistantChatView extends LinearLayout {
         answerSpinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(p.primary));
         applyChip();
         setRecent(recent);
+        fillMissed();
     }
 
     void setTitle(@NonNull String text) {
@@ -763,6 +774,8 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.setVisible(newChat, !(emptyWanted && composing));
         applyChip();
     }
+
+    boolean isEmptyWanted() { return emptyWanted; }
 
     boolean isEmptyShown() { return emptyScroll.getVisibility() == VISIBLE; }
 
@@ -861,49 +874,81 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.setVisible(recentRows, shown > 0);
         for (int i = 0; i < shown; i++) {
             Recent card = cards.get(i);
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            int pad = AssistantUi.dp(context, 14);
-            row.setPadding(pad, AssistantUi.dp(context, 6), pad, AssistantUi.dp(context, 6));
-            row.setMinimumHeight(AssistantUi.dp(context, 56));
-            GradientDrawable bg = AssistantUi.fill(palette.surfaceHigh, AssistantUi.dp(context, 20));
-            bg.setStroke(1, palette.outlineVariant);
-            row.setBackground(bg);
-            LinearLayout col = new LinearLayout(context);
-            col.setOrientation(VERTICAL);
-            TextView t = AssistantUi.text(context);
-            AssistantUi.typeWeight(t, 15f, 20f, 500, palette.onSurface);
-            t.setSingleLine(true);
-            t.setEllipsize(TextUtils.TruncateAt.END);
-            t.setText(card.title);
-            TextView w = AssistantUi.text(context);
-            AssistantUi.meta(w, palette.onSurfaceVariant);
-            w.setSingleLine(true);
-            w.setEllipsize(TextUtils.TruncateAt.END);
-            w.setText(card.when);
-            col.addView(t);
-            LayoutParams wp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            wp.topMargin = AssistantUi.dp(context, 2);
-            col.addView(w, wp);
-            row.addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             android.widget.ImageView chevron = new android.widget.ImageView(context);
             chevron.setImageResource(R.drawable.ic_assistant_chevron_end);
             androidx.core.widget.ImageViewCompat.setImageTintList(chevron,
                 android.content.res.ColorStateList.valueOf(palette.onSurfaceVariant));
             chevron.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             LayoutParams cp = new LayoutParams(AssistantUi.dp(context, 18), AssistantUi.dp(context, 18));
-            cp.setMarginStart(AssistantUi.dp(context, 12));
-            row.addView(chevron, cp);
-            row.setContentDescription(card.title + ", " + card.when);
-            row.setClickable(true);
-            row.setOnClickListener(v -> {
+            LinearLayout row = idleCard(card.title, card.when, chevron, cp, () -> {
                 if (listener != null) listener.onOpenRecent(card.id);
             });
+            row.setContentDescription(card.title + ", " + card.when);
             LayoutParams bp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) bp.topMargin = AssistantUi.dp(context, 8);
             recentRows.addView(row, bp);
         }
+    }
+
+    /** A card of the empty chat: two lines, and what stands at its end. */
+    @NonNull
+    private LinearLayout idleCard(@NonNull String title, @NonNull String under, @NonNull View end,
+                                  @NonNull LayoutParams endSize, @NonNull Runnable tapped) {
+        Context context = getContext();
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = AssistantUi.dp(context, 14);
+        row.setPadding(pad, AssistantUi.dp(context, 6), pad, AssistantUi.dp(context, 6));
+        row.setMinimumHeight(AssistantUi.dp(context, 56));
+        GradientDrawable bg = AssistantUi.fill(palette.surfaceHigh, AssistantUi.dp(context, 20));
+        bg.setStroke(1, palette.outlineVariant);
+        row.setBackground(bg);
+        LinearLayout col = new LinearLayout(context);
+        col.setOrientation(VERTICAL);
+        TextView t = AssistantUi.text(context);
+        AssistantUi.typeWeight(t, 15f, 20f, 500, palette.onSurface);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setText(title);
+        TextView w = AssistantUi.text(context);
+        AssistantUi.meta(w, palette.onSurfaceVariant);
+        w.setSingleLine(true);
+        w.setEllipsize(TextUtils.TruncateAt.END);
+        w.setText(under);
+        col.addView(t);
+        LayoutParams wp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wp.topMargin = AssistantUi.dp(context, 2);
+        col.addView(w, wp);
+        row.addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        endSize.setMarginStart(AssistantUi.dp(context, 12));
+        row.addView(end, endSize);
+        row.setClickable(true);
+        row.setOnClickListener(v -> tapped.run());
+        return row;
+    }
+
+    /** The offer to sum up the new notifications: how many and since when, both empty for none. */
+    void setMissed(@NonNull String title, @NonNull String since) {
+        if (title.equals(missedTitle) && since.equals(missedSince)) return;
+        missedTitle = title;
+        missedSince = since;
+        fillMissed();
+    }
+
+    private void fillMissed() {
+        Context context = getContext();
+        missedOffer.removeAllViews();
+        AssistantUi.setVisible(missedOffer, !missedTitle.isEmpty());
+        if (missedTitle.isEmpty()) return;
+        TextView sums = AssistantUi.text(context);
+        AssistantUi.type(sums, 15f, 20f, true, palette.primary);
+        sums.setSingleLine(true);
+        sums.setText(R.string.assistant_missed_offer);
+        missedOffer.addView(idleCard(missedTitle, missedSince, sums,
+            new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), () -> {
+                if (listener != null) listener.onSumUp();
+            }), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     // ------------------------------------------------------------------------------ scroll

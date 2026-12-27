@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB }
+    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB, MISSED }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
@@ -64,6 +64,8 @@ public final class AssistantRows {
         @Nullable public String jobGoesTo;
         /** The pane there, 0 for the newest. */
         public int jobGoesToPane;
+        /** A MISSED row's apps, or what the launcher asks or offers there; {@link #retry}: it can still be answered. */
+        @Nullable public AssistantMissed missed;
         /** A CARD row's card: the settings changes or links the answer is. */
         @Nullable public SettingsCard card;
         /** What the card looked like when the row was built, so a later state change reads as a change. */
@@ -139,6 +141,15 @@ public final class AssistantRows {
             return row;
         }
 
+        @NonNull
+        static Row ofMissed(long messageId, @NonNull AssistantMissed missed, @NonNull String text, boolean live, boolean newest) {
+            Row row = new Row(Type.MISSED, messageId, missed.kind == AssistantMissed.Kind.ASKS ? text : "", live, false, false,
+                newest, null, false, "m" + messageId);
+            row.missed = missed;
+            row.cardSignature = missed.toJson();
+            return row;
+        }
+
         /** The same row with the model's thinking on it. */
         @NonNull
         Row withThinking(@NonNull String thinking, long thinkingMs, boolean thinkingLive) {
@@ -184,6 +195,8 @@ public final class AssistantRows {
         public boolean asksElsewhere;
         /** The model that reads what a command prints. */
         @NonNull public String modelName = "";
+        /** The summary the running answer is, with the lines that have come; null for any other answer. */
+        @Nullable public AssistantMissed missed;
         /** The settings cards of this process's answers, by message; null for none. */
         @Nullable public java.util.Map<Long, SettingsCard> cards;
     }
@@ -223,6 +236,7 @@ public final class AssistantRows {
             boolean thinkingLive = AssistantMessage.STATE_STREAMING.equals(state) && text.isEmpty()
                 && thinkingMs < 0L && !thinking.isEmpty();
             int before = rows.size();
+            AssistantMissed missed = live ? context.missed : m.missed();
             AssistantJob job = live && context.job != null ? context.job : live ? m.job() : m.job().ended();
             switch (state) {
                 case AssistantMessage.STATE_STREAMING:
@@ -258,6 +272,13 @@ public final class AssistantRows {
                             .withCard(card));
                         break;
                     }
+                    if (missed != null) {
+                        // The card stands for the answer: a question in it, or what the sentence is about.
+                        if (missed.kind != AssistantMissed.Kind.ASKS) {
+                            rows.add(new Row(Type.ANSWER, m.id, text, false, false, false, false, null, false, key));
+                        }
+                        break;
+                    }
                     // Commands alone are an answer too: their row says so.
                     if (text.isEmpty() && thinking.isEmpty() && !job.isEmpty()) break;
                     rows.add(new Row(Type.ANSWER, m.id, text, false, false, !text.isEmpty(), newest, null, false, key,
@@ -271,6 +292,7 @@ public final class AssistantRows {
                 }
             }
             if (!job.isEmpty()) rows.add(Row.ofJob(m.id, job, live, context));
+            if (missed != null && missed.shows(newest)) rows.add(Row.ofMissed(m.id, missed, text, live, newest));
         }
         for (int i = 0; i < context.sending.size(); i++) {
             rows.add(new Row(Type.USER, 0, context.sending.get(i), false, false, false, false, null, false, "s" + i));

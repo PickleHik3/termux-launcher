@@ -56,6 +56,8 @@
 
     <string name="tai_remote_images_title">Понимает изображения</string>
     <string name="tai_remote_images_summary">Позволяет ей смотреть ваши фото</string>
+    <string name="tai_remote_notifications_title">Сводка уведомлений</string>
+    <string name="tai_remote_notifications_summary">Отправляет их в %1$s, когда вы спрашиваете, что пропустили</string>
     <string name="tai_remote_images_checking">Проверяем, понимает ли она изображения…</string>
 
     <string name="tai_remote_test_title">Проверить подключение</string>

@@ -226,6 +226,7 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_open_in_new, "tai_remote_get_key");
         key(R.drawable.ic_ms_smart_toy, "tai_remote_model", "keyboard_voice_polish_model");
         key(R.drawable.ic_ms_image, "tai_remote_images");
+        key(R.drawable.ic_ms_notifications, "tai_remote_notifications");
         key(R.drawable.ic_ms_alt_route, "tai_remote_routing_row");
         key(R.drawable.ic_ms_network_check, "tai_remote_test");
         key(R.drawable.ic_ms_delete, "tai_remote_remove");

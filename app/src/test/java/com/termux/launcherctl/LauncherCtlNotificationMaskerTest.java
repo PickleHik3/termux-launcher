@@ -62,4 +62,14 @@ public class LauncherCtlNotificationMaskerTest {
         assertEquals("", LauncherCtlNotificationMasker.mask(""));
         assertEquals("pin", LauncherCtlNotificationMasker.mask("pin"));
     }
+
+    @Test
+    public void masksCodesInTheAppsOtherLanguagesAndArabic() {
+        for (String text : new String[]{"Ihr Anmeldecode ist %s", "TAN: %s", "Votre mot de passe : %s", "Tu código es %s",
+            "Seu código: %s", "Ваш код: %s", "Пароль %s", "رمز التحقق %s", "كود الدخول: %s"}) {
+            assertEquals(String.format(text, M), LauncherCtlNotificationMasker.mask(String.format(text, "482913")));
+        }
+        assertEquals("رمزك " + M, LauncherCtlNotificationMasker.mask("رمزك ٤٨٢٩١٣"));
+        assertEquals("Наш кодекс 5555", LauncherCtlNotificationMasker.mask("Наш кодекс 5555"));
+    }
 }
