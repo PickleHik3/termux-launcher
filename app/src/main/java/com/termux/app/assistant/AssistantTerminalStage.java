@@ -39,6 +39,7 @@ final class AssistantTerminalStage {
     private final BotDirector bot;
     private final PageHost host;
     private final Shells shells;
+    private final Runnable changed;
     private final AssistantWatch watch;
     private final float[] gaze = new float[2];
     private final Runnable look = this::look;
@@ -50,12 +51,13 @@ final class AssistantTerminalStage {
     @Nullable private AssistantJob job;
 
     AssistantTerminalStage(@NonNull DotSheetView sheet, @NonNull AssistantTerminalWindow window, @NonNull BotDirector bot,
-                           @NonNull PageHost host, @NonNull Shells shells) {
+                           @NonNull PageHost host, @NonNull Shells shells, @NonNull Runnable changed) {
         this.sheet = sheet;
         this.window = window;
         this.bot = bot;
         this.host = host;
         this.shells = shells;
+        this.changed = changed;
         watch = new AssistantWatch(new AssistantWatch.Face() {
             @Override public void lookAt(float col, float row) {
                 TerminalEmulator screen = screen();
@@ -125,7 +127,7 @@ final class AssistantTerminalStage {
 
     /** Whether the window shows the job of this answer. */
     boolean shows(long answer) {
-        return working && messageId == answer && sheet.isWindowOpen();
+        return working && messageId == answer && sheet.isWindowInView();
     }
 
     private void open(boolean moving) {
@@ -134,6 +136,7 @@ final class AssistantTerminalStage {
         if (shell == null || !sheet.hasWindowRoom() || !host.showShell(shell, window)) return;
         window.setShell(shell);
         sheet.openWindow(moving);
+        changed.run();
     }
 
     private void end() {
@@ -153,6 +156,7 @@ final class AssistantTerminalStage {
         bot.setBearing(null);
         if (window.shell() == null) return;
         sheet.closeWindow(moving);
+        changed.run();
     }
 
     /** The shell went to a Workspace: the page lets go of it at once. */

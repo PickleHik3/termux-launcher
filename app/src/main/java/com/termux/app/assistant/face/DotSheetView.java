@@ -60,8 +60,8 @@ public final class DotSheetView extends FrameLayout {
 
     private final WindowShape windowDown = new WindowShape(), windowUp = new WindowShape(), window = new WindowShape();
     private final DotSheet.Place small = new DotSheet.Place();
-    /** Whether the page has room for a window with the keyboard down, and with it up; which one is laid out. */
-    private boolean roomDown, roomUp, laidUp;
+    /** Whether the page has room for a window with the keyboard down, and with it up. */
+    private boolean roomDown, roomUp;
     @Nullable private SheetWindow under;
     @Nullable private WindowListener windowListener;
     /** The dots while a window is open or on its way; null with the sheet whole. */
@@ -112,19 +112,18 @@ public final class DotSheetView extends FrameLayout {
      * 0 is a place too small for a face. The dots are made again only when one of them changed; the caller stands the face with {@link #standAt} after it.
      */
     public void setPage(float width, float height, float downY, float downCell, float upY, float upCell) {
-        setPage(width, height, downY, downCell, upY, upCell, 0f, 0f, 0f, false);
+        setPage(width, height, downY, downCell, upY, upCell, 0f, 0f, 0f);
     }
 
     /**
      * The same with the face's room, from {@code bandTop} down, as tall as it is with the keyboard
-     * down and with it up: where a window opens. {@code keyboardUp}: which of them is laid out.
+     * down and with it up: where a window opens.
      */
     public void setPage(float width, float height, float downY, float downCell, float upY, float upCell,
-                        float bandTop, float bandDown, float bandUp, boolean keyboardUp) {
+                        float bandTop, float bandDown, float bandUp) {
         roomDown = windowIn(windowDown, width, bandTop, bandDown);
         roomUp = roomDown && upCell > 0f && windowIn(windowUp, width, bandTop, bandUp);
         if (!roomUp) windowUp.set(windowDown.x, windowDown.y, windowDown.w, windowDown.h, windowDown.r);
-        laidUp = keyboardUp && roomUp;
         sizeWindow();
         // The chat says so while it is laid out, which may be after this view was.
         if (isLaidOut()) layWindow();
@@ -161,8 +160,7 @@ public final class DotSheetView extends FrameLayout {
         stoodAt = keyboardUp;
         float x = now.cx, y = now.cy, c = now.cell, b = now.bend;
         now.between(down, up, keyboardUp);
-        // Gone by half way: the thread's text is over its dots from there.
-        bot.setShade(faceUp ? 1f : Math.max(0f, 1f - 2f * keyboardUp));
+        shade();
         boolean moved = x != now.cx || y != now.cy || c != now.cell || b != now.bend;
         if (water != null) {
             float wh = window.h, ww = window.w, wy = window.y;
@@ -175,6 +173,11 @@ public final class DotSheetView extends FrameLayout {
             showWindow();
         }
         if (moved) redraw();
+    }
+
+    /** Gone by half way where the keyboard leaves no room for the face, or for the open window: the thread is there then. */
+    private void shade() {
+        bot.setShade((isWindowOpen() ? roomUp : faceUp) ? 1f : Math.max(0f, 1f - 2f * stoodAt));
     }
 
     // ---- the window -----------------------------------------------------------------------
@@ -192,14 +195,19 @@ public final class DotSheetView extends FrameLayout {
         windowListener = listener;
     }
 
-    /** Whether the page has room for a window at all. */
+    /** Whether the page has room for a window as the keyboard stands. */
     public boolean hasWindowRoom() {
-        return under != null && face && roomDown && sheet != null;
+        return under != null && face && roomDown && sheet != null && (roomUp || stoodAt < .5f);
     }
 
     /** Whether a window is open or opening. */
     public boolean isWindowOpen() {
         return water != null && water.isOpen();
+    }
+
+    /** Whether it is open and the keyboard leaves it its place. */
+    public boolean isWindowInView() {
+        return isWindowOpen() && (roomUp || stoodAt < .5f);
     }
 
     /** Moves the dots aside for the window, or shows it at once without {@code moving}. False with no room for it. */
@@ -232,6 +240,7 @@ public final class DotSheetView extends FrameLayout {
         if (water == null) makeWater();
         water.settle(true);
         between = 1f;
+        shade();
         showWindow();
         redraw();
         tellSettled(true);
@@ -249,6 +258,7 @@ public final class DotSheetView extends FrameLayout {
         stopTide();
         if (water == null) makeWater();
         water.begin(opens);
+        shade();
         stepsDone = 0;
         between = 1f;
         // Every dot of the page may move, the face's below its usual room too.
@@ -293,6 +303,7 @@ public final class DotSheetView extends FrameLayout {
 
     private void dry() {
         water = null;
+        shade();
         if (under != null) {
             under.setVisibility(INVISIBLE);
             under.showThrough(null);
@@ -331,10 +342,13 @@ public final class DotSheetView extends FrameLayout {
         v.showThrough(w.moving() ? w : null);
     }
 
-    /** The size the window is laid out at, for the next measure: it is the caller's pass. */
+    /**
+     * The size the window is laid out at, for the next measure: it is the caller's pass. Always the one
+     * with the keyboard down, so a terminal in it keeps its lines; over the keyboard its last ones show.
+     */
     private void sizeWindow() {
         if (under == null) return;
-        WindowShape s = laidUp ? windowUp : windowDown;
+        WindowShape s = windowDown;
         LayoutParams lp = (LayoutParams) under.getLayoutParams();
         lp.width = roomDown ? Math.round(s.w) : 0;
         lp.height = roomDown ? Math.round(s.h) : 0;
@@ -343,7 +357,7 @@ public final class DotSheetView extends FrameLayout {
     private void layWindow() {
         SheetWindow v = under;
         if (v == null) return;
-        WindowShape s = laidUp ? windowUp : windowDown;
+        WindowShape s = windowDown;
         LayoutParams lp = (LayoutParams) v.getLayoutParams();
         // The chat says where its face stands after this view was measured, in the same pass.
         if (v.getMeasuredWidth() != lp.width || v.getMeasuredHeight() != lp.height) {
@@ -361,7 +375,7 @@ public final class DotSheetView extends FrameLayout {
      */
     public void lookTo(float x, float y, @NonNull float[] out) {
         if (under == null) return;
-        float dx = (under.getLeft() + x - small.cx) / density, dy = (under.getTop() + y - small.cy) / density;
+        float dx = (under.getLeft() + x - small.cx) / density, dy = (under.getTop() + y - under.slide() - small.cy) / density;
         out[0] = Math.max(-2.7f, Math.min(-1.7f, dx / 82f));
         out[1] = Math.max(-.8f, Math.min(2.7f, (dy - 60f) / 52f));
     }

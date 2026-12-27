@@ -59,6 +59,11 @@ public class SheetWindow extends FrameLayout {
         return getHeight();
     }
 
+    /** How far the child stands up so that its bottom shows, px. */
+    float slide() {
+        return slide;
+    }
+
     /** Where the window is now, in the parent's px, and the face in its corner. */
     void place(WindowShape s, DotSheet.Place face, float gathered) {
         float left = s.x - getLeft(), top = s.y - getTop();

@@ -335,7 +335,6 @@ final class AssistantChatView extends LinearLayout {
     private final float density;
     private final BotBand.Result bandWanted = new BotBand.Result();
     private final BotBand.Result bandOther = new BotBand.Result();
-    private final BotBand.Result bandApplied = new BotBand.Result();
     private boolean keyboardUp;
     /** The chat's height at rest with the keyboard down, as last measured, and its width then, px (0 unknown). */
     private int downHeightPx;
@@ -350,6 +349,8 @@ final class AssistantChatView extends LinearLayout {
     private int upHeightPx;
     /** The share of the page's height a keyboard is taken to cover before one was seen. */
     private static final float FIRST_RIDE_FRACTION = 0.42f;
+    /** The band an open window has over the keyboard, about four lines of text, and what must stay under it, dp. */
+    private static final float WINDOW_BAND_DP = 122f, UNDER_WINDOW_DP = 190f;
     /** How much more room the face has with the keyboard down than in the band as laid out, px. */
     private int bandMorePx;
     private final Runnable settleFace = () -> {
@@ -391,12 +392,9 @@ final class AssistantChatView extends LinearLayout {
         BotBand.compute(widthPx / density, downPx / density, keyboardUp, bandWanted);
         BotBand.compute(widthPx / density, downPx / density, !keyboardUp, bandOther);
         BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
-        bandMorePx = down.visible() && keyboardUp ? Math.round((down.bandDp - up.bandDp) * density) : 0;
-        if (!bandWanted.sameAs(bandApplied)) {
-            bandApplied.set(bandWanted);
-            LayoutParams lp = (LayoutParams) band.getLayoutParams();
-            lp.height = Math.round(bandWanted.bandDp * density);
-        }
+        float upDp = sheet.isWindowOpen() ? Math.max(up.bandDp, windowBandDp(up)) : up.bandDp;
+        bandMorePx = down.visible() && keyboardUp ? Math.round((down.bandDp - upDp) * density) : 0;
+        ((LayoutParams) band.getLayoutParams()).height = Math.round((keyboardUp ? upDp : down.bandDp) * density);
         if (riding || (ease != null && ease.isRunning())) standFace(faceUp);
         else settleFace(heightPx);
     }
@@ -409,8 +407,20 @@ final class AssistantChatView extends LinearLayout {
         if (facePx == 0) return;
         BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
         sheet.setPage(getWidth(), facePx, faceYPx(down), down.cellDp * density, faceYPx(up), up.cellDp * density,
-            BotBand.HEADER_DP * density, down.bandDp * density, up.bandDp * density, keyboardUp);
+            BotBand.HEADER_DP * density, down.bandDp * density, windowBandDp(up) * density);
         sheet.standAt(faceUp);
+    }
+
+    /** The band a window gets over the keyboard; 0 on a page too low for one there. */
+    private float windowBandDp(@NonNull BotBand.Result up) {
+        float page = (upHeightPx > 0 ? upHeightPx : (1f - FIRST_RIDE_FRACTION) * facePx) / density;
+        boolean fits = up.visible() && page >= BotBand.HEADER_DP + WINDOW_BAND_DP + UNDER_WINDOW_DP;
+        return fits ? Math.max(up.bandDp, WINDOW_BAND_DP) : 0f;
+    }
+
+    /** The sheet's window opened or closed: over the keyboard it has more room than the face. */
+    void onWindowChanged() {
+        if (keyboardUp) requestLayout();
     }
 
     private float faceYPx(@NonNull BotBand.Result r) {
@@ -500,7 +510,7 @@ final class AssistantChatView extends LinearLayout {
 
     int bandHeightPx() { return ((LayoutParams) band.getLayoutParams()).height; }
 
-    float botCellDp() { return bandApplied.cellDp; }
+    float botCellDp() { return bandWanted.cellDp; }
 
     /** The page's ground: the sheet of dots with the face in it, for the page to put behind this view. */
     @NonNull DotSheetView sheet() { return sheet; }

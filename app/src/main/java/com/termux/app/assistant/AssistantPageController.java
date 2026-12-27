@@ -184,7 +184,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { Snackbar.make(page, message, Snackbar.LENGTH_SHORT).show(); }
         });
-        stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot, host, AssistantShells.shared());
+        stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot, host,
+            AssistantShells.shared(), chatView::onWindowChanged);
         chatView.setListener(this);
         chatView.composer().setListener(this);
         chatsView.setListener(this);
