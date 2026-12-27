@@ -56,6 +56,9 @@ public final class DotSheetView extends FrameLayout {
     /** Told when the window has opened, or closed, and everything stands still. */
     public interface WindowListener {
         void onWindowSettled(boolean open);
+
+        /** The page was laid out with room for a window where it had none, or the other way round. */
+        default void onWindowRoomChanged() { }
     }
 
     private final WindowShape windowDown = new WindowShape(), windowUp = new WindowShape(), window = new WindowShape();
@@ -115,6 +118,7 @@ public final class DotSheetView extends FrameLayout {
      */
     public void setPage(float width, float height, float downY, float downCell, float upY, float upCell,
                         float bandTop, float bandDown, float bandUp) {
+        boolean hadRoom = face && roomDown;
         roomDown = windowIn(windowDown, width, bandTop, bandDown);
         roomUp = roomDown && upCell > 0f && windowIn(windowUp, width, bandTop, bandUp);
         if (!roomUp) windowUp.set(windowDown.x, windowDown.y, windowDown.w, windowDown.h, windowDown.r);
@@ -142,10 +146,18 @@ public final class DotSheetView extends FrameLayout {
             boolean open = water.isOpen() && roomDown;
             stopTide();
             water = null;
-            if (open) settleOpen();
-            else if (windowListener != null) post(() -> tellSettled(false));
+            if (open) {
+                settleOpen();
+            } else {
+                dry();
+                post(() -> tellSettled(false));
+            }
         }
         bot.setBottom(faceBottom());
+        if (hadRoom != (face && roomDown) && windowListener != null) {
+            WindowListener listener = windowListener;
+            post(listener::onWindowRoomChanged);
+        }
         redraw();
     }
 
@@ -192,6 +204,11 @@ public final class DotSheetView extends FrameLayout {
     /** Whether the page has room for a window as the keyboard stands. */
     public boolean hasWindowRoom() {
         return under != null && face && roomDown && sheet != null && (roomUp || stoodAt < .5f);
+    }
+
+    /** Keeps the last lines in view in a window lower than the terminal, after it printed. */
+    public void followText() {
+        if (under != null && isWindowOpen()) under.follow();
     }
 
     /** Whether a window is open or opening. */

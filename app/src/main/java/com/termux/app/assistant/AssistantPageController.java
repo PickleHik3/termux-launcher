@@ -185,7 +185,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void say(@NonNull String message) { Snackbar.make(page, message, Snackbar.LENGTH_SHORT).show(); }
         });
         stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot,
-            AssistantShells.shared(), chatView::onWindowChanged);
+            AssistantShells.shared(), () -> {
+                chatView.onWindowChanged();
+                // The rows name what the window does not show.
+                scheduleRender();
+            });
         chatView.setListener(this);
         chatView.composer().setListener(this);
         chatsView.setListener(this);
@@ -331,7 +335,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
-        boolean follow = forceFollow || chatView.atBottom();
+        boolean follow = forceFollow || chatView.followsEnd();
         forceFollow = false;
         chatView.adapter().submit(rows);
         chatView.showEmpty(rows.isEmpty());

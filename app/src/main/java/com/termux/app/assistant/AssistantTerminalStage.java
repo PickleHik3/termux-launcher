@@ -51,6 +51,8 @@ final class AssistantTerminalStage {
     private final Runnable close = () -> close(true);
 
     private boolean shown, wasShown;
+    /** What {@link #shows} last said of the window. */
+    private boolean toldInView;
     private long chatId, messageId;
     private boolean working;
     @Nullable private AssistantJob job;
@@ -79,7 +81,17 @@ final class AssistantTerminalStage {
             }
         });
         sheet.setWindowView(window);
-        sheet.setWindowListener(this::onSettled);
+        sheet.setWindowListener(new DotSheetView.WindowListener() {
+            @Override public void onWindowSettled(boolean open) {
+                onSettled(open);
+            }
+
+            @Override public void onWindowRoomChanged() {
+                // Turned upright with the command still running: the window comes back.
+                if (working) render(chatId, messageId, job);
+                changed.run();
+            }
+        });
     }
 
     @Nullable
@@ -124,15 +136,17 @@ final class AssistantTerminalStage {
         main.removeCallbacks(close);
         if (job.ran() > 0 && !sheet.isWindowOpen()) open(!first);
         if (!sheet.isWindowOpen()) return;
+        sheet.followText();
         watch.onStep(step, screen(), now());
         main.removeCallbacks(look);
         // Between two commands too: the model may read on what still runs.
         if (step.state != AssistantJob.State.ASKING) main.postDelayed(look, LOOK_MS);
     }
 
-    /** Whether the window shows the job of this answer. */
+    /** Whether the window shows the job of this answer; {@link #changed} runs when that is no longer so. */
     boolean shows(long answer) {
-        return working && messageId == answer && sheet.isWindowInView();
+        toldInView = sheet.isWindowInView();
+        return working && messageId == answer && toldInView;
     }
 
     private void open(boolean moving) {
@@ -148,7 +162,10 @@ final class AssistantTerminalStage {
         working = false;
         messageId = 0L;
         main.removeCallbacks(look);
-        if (!sheet.isWindowOpen()) return;
+        if (!sheet.isWindowOpen()) {
+            bot.setBearing(null);
+            return;
+        }
         watch.onEnd();
         main.postDelayed(close, LINGER_MS);
     }
@@ -171,6 +188,8 @@ final class AssistantTerminalStage {
 
     private void onSettled(boolean open) {
         if (open || sheet.isWindowOpen()) return;
+        // Also with no room left for it, the phone on its side: the large face watches nothing.
+        bot.setBearing(null);
         TerminalSession shell = window.shell();
         window.setShell(null);
         if (shell != null) shells.hide(shell, window);
@@ -179,6 +198,9 @@ final class AssistantTerminalStage {
     private void look() {
         TerminalEmulator screen = screen();
         if (screen == null || !shown || !working) return;
+        sheet.followText();
+        // A keyboard may have taken its room, or given it back.
+        if (toldInView != sheet.isWindowInView()) changed.run();
         watch.look(screen, now());
         main.postDelayed(look, LOOK_MS);
     }
