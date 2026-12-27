@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.HostedOwner;
+import com.termux.app.terminal.ShellForeground;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.terminal.TerminalSession;
 
@@ -53,8 +54,8 @@ public final class AssistantShellRoom implements AssistantShells.Host {
     }
 
     @Override @Nullable
-    public Boolean isShellIdle(@NonNull TerminalSession shell) {
-        return service.isShellIdle(shell);
+    public Integer inFront(@NonNull TerminalSession shell) {
+        return shell.getPid() < 1 ? null : ShellForeground.front(shell.getPid());
     }
 
     @Override

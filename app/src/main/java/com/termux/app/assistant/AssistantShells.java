@@ -36,8 +36,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         /** A new login shell with a size, so that it runs with nobody looking; null when none can start. */
         @Nullable TerminalSession createShell();
         void killShell(@NonNull TerminalSession shell);
-        /** Whether the shell sits at its prompt; null when that cannot be read. */
-        @Nullable Boolean isShellIdle(@NonNull TerminalSession shell);
+        /** The process group in front in the shell's terminal, its own pid for the shell; null when that cannot be read. */
+        @Nullable Integer inFront(@NonNull TerminalSession shell);
         /** Draws {@code shell} in {@code slot}, at the slot's size; false when a Workspace has it. */
         boolean showShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot);
         /** Takes it out of {@code slot}; it runs on. */
@@ -90,6 +90,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         boolean moved;
         /** It has run its first line. */
         boolean ready;
+        /** Who stood in front at the last prompt: the shell, or one it opened ("fish" in a start-up file). */
+        int front;
         /** {@link AssistantCommandEnd.Look#line} at a prompt with nothing typed after it. */
         @Nullable String atPrompt;
         /** The shell before the chat's last command, until that has ended; null for none. */
@@ -100,6 +102,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
         Shell(@NonNull TerminalSession session) {
             this.session = session;
+            front = session.getPid();
         }
     }
 
@@ -219,7 +222,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             if (is == null || !is.alive) return Result.closed();
             switch (end.at(is, now())) {
                 case ENDED:
-                    if (is.marks && !is.endedSince(before)) unmarked(shell, is.prompts);
+                    if (is.marks && is.prompts > before.prompts) standsNow(shell);
+                    else if (is.marks) unmarked(shell, is.prompts);
                     settle(shell);
                     return output(shell, command, before, false);
                 case UNFINISHED:
@@ -285,7 +289,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         AssistantCommandEnd.Look is = look(shell);
         if (is == null || !is.alive) return Result.closed();
         AssistantCommandEnd.Look going = shell.going;
-        if (going != null && (is.marks ? is.endedSince(going) : !is.busy())) ended(shell);
+        if (going != null && (is.marks ? is.endedSince(going) : !is.busy())) {
+            if (is.marks) standsNow(shell);
+            ended(shell);
+        }
         String found = onMain(() -> text.apply(shell.session.getEmulator()));
         return new Result(found == null ? "" : found, null, is.busy());
     }
@@ -358,6 +365,15 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         });
     }
 
+    /** A marked prompt stands: who is in front there is the shell from now on. */
+    private void standsNow(@NonNull Shell shell) {
+        onMain(() -> {
+            Integer front = hostRef.get() == null ? null : hostRef.get().inFront(shell.session);
+            if (front != null) shell.front = front;
+            return true;
+        });
+    }
+
     private void ended(@NonNull Shell shell) {
         onMain(() -> {
             shell.going = null;
@@ -387,7 +403,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 AssistantShellText.tail(opened.session.getEmulator(), AssistantShellText.ROWS_MOST).contains(FIRST_LINE_WORDS)));
             seen |= typed;
             // The start-up file may have cleared the screen itself, and work on.
-            if (is.busy() || stood && !typed) idleSince = -1L;
+            boolean atPrompt = !is.busy() || is.marks && !is.running && is.prompts > 0;
+            if (!atPrompt || stood && !typed) idleSince = -1L;
             else if (idleSince < 0L) idleSince = now();
             stood = typed;
             // Its end is told by its words being gone: marks also come from the user's own rc file. While
@@ -395,6 +412,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             long enough = !seen ? SETTLED_MS : !typed ? is.midLine ? LOOK_MS : UNREAD_MS
                 : is.midLine ? UNREAD_MS : Long.MAX_VALUE;
             if (idleSince >= 0L && now() - idleSince >= enough) {
+                if (is.marks && is.prompts > 0) standsNow(opened);
                 settle(opened);
                 opened.ready = true;
             } else if (now() >= until || !sleep(LOOK_MS)) {
@@ -408,17 +426,16 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     private void endUnused(long chatId) {
         List<Long> idle = onMain(() -> {
             List<Long> found = new ArrayList<>();
-            Host host = hostRef.get();
             for (Map.Entry<Long, Shell> each : shells.entrySet()) {
-                TerminalSession session = each.getValue().session;
-                if (each.getKey() == chatId || host == null) continue;
-                if (!session.isRunning() || Boolean.TRUE.equals(host.isShellIdle(session))) found.add(each.getKey());
+                if (each.getKey() == chatId) continue;
+                AssistantCommandEnd.Look is = lookNow(each.getValue());
+                if (!is.alive || Boolean.TRUE.equals(is.idle)) found.add(each.getKey());
             }
             return found;
         });
         if (idle == null) return;
         for (long id : idle) {
-            Integer pid = onMain(() -> running(id) == null ? 0 : running(id).session.getPid());
+            Integer pid = onMain(() -> running(id) == null ? 0 : running(id).front);
             // A server started with & lives on behind the prompt.
             if (pid == null || pid > 0 && ShellForeground.hasChildren(pid)) continue;
             onMain(() -> {
@@ -471,7 +488,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         AssistantCommandEnd.Look is = new AssistantCommandEnd.Look();
         is.alive = shell.session.isRunning();
         Host host = hostRef.get();
-        is.idle = host == null ? null : host.isShellIdle(shell.session);
+        Integer front = host == null ? null : host.inFront(shell.session);
+        is.idle = front == null ? null : front == shell.front;
         TerminalEmulator emulator = shell.session.getEmulator();
         if (emulator == null) return is;
         is.marks = emulator.hasShellIntegration();

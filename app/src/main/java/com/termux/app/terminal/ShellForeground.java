@@ -55,6 +55,18 @@ public final class ShellForeground {
      */
     @Nullable
     static Boolean readIsIdle(@NonNull File stat, int pid) {
+        Integer front = readFront(stat, pid);
+        return front == null ? null : front == pid;
+    }
+
+    /** The process group in front in the shell's terminal, {@code shellPid} for the shell itself; null when it cannot be read. */
+    @Nullable
+    public static Integer front(int shellPid) {
+        return readFront(new File("/proc/" + shellPid + "/stat"), shellPid);
+    }
+
+    @Nullable
+    private static Integer readFront(@NonNull File stat, int pid) {
         String line;
         try (BufferedReader reader = new BufferedReader(new FileReader(stat))) {
             line = reader.readLine();
@@ -68,7 +80,7 @@ public final class ShellForeground {
         if (fields.length < 6) return null;
         try {
             int tpgid = Integer.parseInt(fields[5]);
-            return tpgid == pid || tpgid < 1;
+            return tpgid < 1 ? pid : tpgid;
         } catch (NumberFormatException e) {
             return null;
         }
