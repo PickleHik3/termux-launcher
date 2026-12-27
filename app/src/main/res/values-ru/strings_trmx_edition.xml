@@ -4,7 +4,7 @@
     <string name="trmx_edition_card_line_nix">Тот же лаунчер, но с пакетами Termux вместо Nix. Устанавливается рядом с этим приложением, так что её можно попробовать до перехода.</string>
     <string name="trmx_edition_card_line_vaj">Тот же лаунчер, но с пакетами самого Termux. Устанавливается рядом с этим приложением, так что её можно попробовать до перехода.</string>
     <string name="trmx_edition_card_retires_nix">Поддержка редакции Nix заканчивается с выходом 2.0, после этого обновлений не будет.</string>
-    <string name="trmx_edition_card_retires_vaj">Поддержка редакции VAJ заканчивается с выходом 2.0, после этого обновлений не будет.</string>
+    <string name="trmx_edition_card_retires_vaj">Поддержка редакции VAJ заканчивается с выходом 2.0, после этого обновлений не будет. Её пакеты больше не получают исправлений безопасности.</string>
     <string name="trmx_edition_card_dismiss">Закрыть</string>
     <string name="trmx_edition_card_open">Попробовать</string>
 </resources>
