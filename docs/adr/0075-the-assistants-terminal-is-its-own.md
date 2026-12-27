@@ -11,10 +11,10 @@ app makes on a tap. The developer wants an online model to do whole jobs: run a 
 printed, try again. An on-device model gets none of this: help and settings are what it does well.
 
 1. **One shell a chat, its own.** The first command starts it in the terminal service
-   (`AssistantShells`). It is never a pane of a Workspace and never one of the user's shells, so a
-   job cannot type into what somebody is doing. "Open in Workspace" hands it over: from then on it
-   is the user's to close. A new chat's shell ends the others that sit at their prompt with nothing
-   running behind it.
+   (`AssistantShells`). It is never a pane of a Workspace, and one of the user's shells only when they
+   share it (9), so a job cannot type into what somebody is doing. "Open in Workspace" hands it over:
+   from then on it is the user's to close. A new chat's shell ends the others that sit at their prompt
+   with nothing running behind it.
 2. **Every command asks.** The card shows the whole command, and says that what it prints is sent to
    the model. "Allow for this chat" holds for that chat until the launcher's process ends, and is
    never written down. Text typed at a running program asks the same way.
@@ -31,10 +31,16 @@ printed, try again. An on-device model gets none of this: help and settings are 
 6. **It may set up a Workspace of new panes, asked for as one step.** "Make me a dashboard" is a job
    whose result is the user's to keep, so one card lists every pane's command, and the launcher goes to
    the new Workspace while the panes come (`TilingDesktop#addTo`). The model reaches those panes by
-   number, and no pane it did not open. They are the user's at once: what runs in them outlives the
-   answer and the chat, and Stop ends only the step under way. It does not move, split or close what
-   the user has: for that the Assistant says how, as with any other question.
+   number, and no other pane but one shared with the chat (9). They are the user's at once: what runs
+   in them outlives the answer and the chat, and Stop ends only the step under way. It does not move,
+   split or close what the user has: for that the Assistant says how, as with any other question.
 7. **Away from its page it is a face and Stop.** Over the Workspace it works in stands a small card
    (`AssistantAway`), with words only when it needs the user or has ended.
 8. **The model writes for the shell the user has.** It is told its name, and a line the shell refuses
    is dropped and told as not run (fish leaves it standing at the next prompt).
+9. **The user may share a terminal, from the message box and with one chat.** The model gets it as a
+   pane with a number, and its last lines with each question, unsaved: the chat keeps the question
+   alone. "Allow for this chat" there is an answer of its own, for that terminal, and ctrl+c asks as
+   well, since what it would stop is the user's. The user takes it back in one tap: what runs there runs
+   on, and nothing more is read. Offered only while the model can use a terminal; a list to pick from, never
+   "the one in front", so that nothing is sent the user did not point at.

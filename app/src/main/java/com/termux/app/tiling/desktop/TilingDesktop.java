@@ -2140,7 +2140,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The name of the Workspace in front; null on Home or when it has none. */
     @Nullable
     public String frontName() {
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        return isWorkspaceInFront() ? workspaceName(currentLevel()) : null;
+    }
+
+    /** The name Workspace {@code number} goes by; null when it has none or is gone. */
+    @Nullable
+    public String workspaceName(int number) {
+        TilingWorkspace workspace = mStack.workspace(number);
         if (workspace != null && workspace.isDisplayPlace())
             return mView.getContext().getString(com.termux.R.string.display_place_name);
         return workspace == null ? null : workspace.name();

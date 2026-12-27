@@ -43,6 +43,7 @@ public class AssistantTerminalLoopTest {
     private final List<String> typed = new ArrayList<>();
     private final AssistantApprovals approvals = new AssistantApprovals();
     private final List<Boolean> asked = new ArrayList<>();
+    private final List<AssistantTerminal.Shared> shares = new ArrayList<>();
     private AssistantApprovals.Answer word = AssistantApprovals.Answer.RUN;
     private AssistantTerminal.Result result = new AssistantTerminal.Result("ok", 0, false);
     private final AtomicLong clock = new AtomicLong(1000);
@@ -108,7 +109,23 @@ public class AssistantTerminalLoopTest {
             }
 
             @Override public String workspaceOf(long id, int pane) {
-                return pane == 1 ? "Show" : null;
+                return pane == 1 ? "Show" : pane == 2 && !shares.isEmpty() ? "~/site" : null;
+            }
+
+            @Override public boolean isShared(long id, int pane) {
+                return pane == 2;
+            }
+
+            @Override public boolean callsUpHistory(long id, int pane) {
+                return true;
+            }
+
+            @NonNull @Override public List<Shared> shared(long id) {
+                return shares;
+            }
+
+            @Override public void beginChat(long id) {
+                typed.add("begin");
             }
 
             @NonNull @Override public Result type(long id, int pane, @NonNull String keys, @NonNull BooleanSupplier cancelled) {
@@ -234,6 +251,77 @@ public class AssistantTerminalLoopTest {
         assertEquals("Show", job.steps.get(1).workspace);
         assertEquals(1, job.steps.get(1).pane);
         assertEquals("Each pane's command ran", 3, job.ran());
+    }
+
+    private String sent(int body) throws Exception {
+        return bodies.get(body).getJSONArray("messages").toString();
+    }
+
+    @Test
+    public void whatASharedTerminalShowsGoesWithTheQuestionAndIsNotKept() throws Exception {
+        shares.add(new AssistantTerminal.Shared(2, "~/site", "ERR! missing script: buidl", false));
+        ask("why does this fail?", "A typo.");
+        assertTrue(sent(0), sent(0).contains("why does this fail?") && sent(0).contains("missing script: buidl"));
+        shares.clear();
+        ask("thanks", "Welcome.");
+        assertFalse(sent(1), sent(1).contains("buidl"));
+        shares.add(new AssistantTerminal.Shared(2, "~/site", "ERR! missing script: buidl", false));
+        model = "gemma-4-e2b-it";
+        ask("and now?", "I can't see it.");
+        assertFalse("The page shows nothing shared with a model on the phone", sent(2).contains("buidl"));
+    }
+
+    /** The page showed it as shared when the question was asked; from then on it does not. */
+    @Test
+    public void aModelFoundToTakeNoToolsStillSeesWhatWasSharedForThatQuestion() throws Exception {
+        shares.add(new AssistantTerminal.Shared(2, "~/site", "missing script", false));
+        FeatureRequest.Event refused = FeatureRequest.Event.of(new JSONObject()
+            .put("error", new JSONObject().put("code", TaiRemoteClient.NO_TOOLS).put("message", "no tools"))
+            .put("tai", new JSONObject().put(TaiRemoteClient.REMOTE, true).put("_statusCode", 404)));
+        assertTrue(engine.worksInTerminals());
+        ask("why?", refused, "A typo.");
+        assertTrue(sent(1).contains("missing script"));
+        assertFalse(engine.worksInTerminals());
+        ask("sure?", "Yes.");
+        assertFalse(sent(2).contains("missing script"));
+    }
+
+    @Test
+    public void allowingItsOwnTerminalDoesNotAllowTheUsers() throws Exception {
+        shares.add(new AssistantTerminal.Shared(2, "~/site", "", false));
+        word = AssistantApprovals.Answer.ALLOW_CHAT;
+        String[] inTheirs = {"run_command", "{\"command\":\"ls\",\"pane\":2}"};
+        ask("look", run("ls"), run("pwd"), inTheirs, inTheirs, "Done.");
+        assertEquals(2, asked.size());
+        // Even ctrl+c: what runs there may be theirs.
+        engine.takenBack(chat, 2);
+        ask("stop it", new String[]{"type_in_terminal", "{\"text\":\"ctrl+c\",\"pane\":2}"}, "Done.");
+        assertEquals(3, asked.size());
+    }
+
+    /** The user would say yes to one command and bash would run another. */
+    @Test
+    public void aWordTheUsersShellTakesFromItsHistoryIsNotTyped() throws Exception {
+        shares.add(new AssistantTerminal.Shared(2, "~/site", "", false));
+        ask("run it", new String[]{"run_command", "{\"command\":\"sudo !!\",\"pane\":2}"}, "No.");
+        assertTrue(lastToolResult(1).startsWith("Nothing ran"));
+        assertTrue(asked.isEmpty() && typed.isEmpty());
+        for (String safe : new String[]{"[ a != b ]", "! true", "echo hi!", "awk '!seen[$0]++' keys.md"})
+            assertFalse(safe, AssistantTerminalTurn.mayCallUpHistory(safe));
+        for (String not : new String[]{"echo !rm", "echo \"it's !rm 'x'\"", "echo '\\'!rm", "echo 'a'!rm"})
+            assertTrue(not, AssistantTerminalTurn.mayCallUpHistory(not));
+    }
+
+    @Test
+    public void sharedScreensLeaveRoomForTheQuestion() {
+        String line = "drwx 漢字 0123456789\n";
+        String full = new String(new char[600]).replace("\0", line);
+        List<AssistantTerminal.Shared> two = java.util.Arrays.asList(
+            new AssistantTerminal.Shared(2, "a", full, false), new AssistantTerminal.Shared(3, "b", full + "last", true));
+        String shown = AssistantTerminalTurn.shown(two, 4096);
+        assertTrue(shown.endsWith("last\n]"));
+        assertTrue("" + ContextFitter.estimateTokens(shown), ContextFitter.estimateTokens(shown) < 4096 * 6 / 10);
+        assertNull(AssistantTerminalTurn.shown(new ArrayList<>(), 4096));
     }
 
     /** The card shows a line for each pane: a command of two would read as another one. */

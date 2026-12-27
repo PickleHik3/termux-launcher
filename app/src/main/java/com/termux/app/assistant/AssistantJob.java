@@ -30,19 +30,22 @@ public final class AssistantJob {
         /** Null while it runs, or when the shell did not say. */
         @Nullable public final Integer exitCode;
         @NonNull public final String output;
-        /** The Workspace it works in, by name; null for the Assistant's own terminal. */
+        /** The Workspace, or the user's terminal, it works in, by name; null for the Assistant's own terminal. */
         @Nullable public final String workspace;
         /** The pane of {@link #workspace}, from 1; 0 for all of them: {@link #command} has a line for each. */
         public final int pane;
+        /** {@link #workspace} is a terminal of the user's: the question says so. Not kept. */
+        public final boolean usersOwn;
 
         Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
-             @Nullable String workspace, int pane) {
+             @Nullable String workspace, int pane, boolean usersOwn) {
             this.command = command;
             this.state = state;
             this.exitCode = exitCode;
             this.output = output;
             this.workspace = workspace;
             this.pane = pane;
+            this.usersOwn = usersOwn;
         }
 
         /** Whether it sets a Workspace up. */
@@ -89,10 +92,10 @@ public final class AssistantJob {
         return n;
     }
 
-    /** The Workspace its newest work was in, by name; null while it kept to its own terminal. */
+    /** Its newest step in a Workspace or a terminal of the user's; null while it kept to its own terminal. */
     @Nullable
-    String workspace() {
-        for (int i = steps.size() - 1; i >= 0; i--) if (steps.get(i).workspace != null) return steps.get(i).workspace;
+    Step away() {
+        for (int i = steps.size() - 1; i >= 0; i--) if (steps.get(i).workspace != null) return steps.get(i);
         return null;
     }
 
@@ -104,9 +107,9 @@ public final class AssistantJob {
     }
 
     @NonNull
-    AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane) {
+    AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn));
         return new AssistantJob(next);
     }
 
@@ -118,7 +121,7 @@ public final class AssistantJob {
         Step step = next.remove(next.size() - 1);
         String kept = output.length() <= KEPT_OUTPUT_CHARS ? output
             : output.substring(output.length() - KEPT_OUTPUT_CHARS);
-        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane));
+        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn));
         return new AssistantJob(next);
     }
 
@@ -159,7 +162,7 @@ public final class AssistantJob {
                 JSONObject each = stored.getJSONObject(i);
                 steps.add(new Step(each.getString("command"), State.valueOf(each.getString("state")),
                     each.has("exit") ? each.getInt("exit") : null, each.optString("output", ""),
-                    each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0)));
+                    each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

@@ -23,12 +23,17 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 
+import java.util.Collections;
+import java.util.List;
+
 /**
  * The composer, laid out as the canvas draws it for each {@link Screen}: Idle has the field on top
  * and an accent Dictate under it; Composing has the field (two rows), a quiet Dictate and a round
  * accent Send in one row inside an accent border; Conversation has the field and one 48 button
  * (Send, or a quiet Stop while an answer streams). It grows to six lines (three in landscape) and
  * then scrolls inside. While dictating, the Listening row takes its place at the same height.
+ * With a model that works in terminals a button at its start offers the user's, and the ones they
+ * share stand as chips over the field.
  */
 final class AssistantComposer extends FrameLayout {
 
@@ -43,6 +48,12 @@ final class AssistantComposer extends FrameLayout {
 
         void onDoneDictation();
 
+        /** The user wants to share a terminal with the chat. */
+        default void onShareTerminal() { }
+
+        /** They take the {@code index}th chip back. */
+        default void onUnshare(int index) { }
+
         /** The field took (true) or lost (false) focus, or was tapped: the launcher's keyboard follows. */
         void onFieldFocused(boolean focused);
 
@@ -55,11 +66,16 @@ final class AssistantComposer extends FrameLayout {
 
     private static final int MAX_LINES = 6;
     private static final int MAX_LINES_LANDSCAPE = 3;
+    private static final int CHIP_DP = 40;
 
+    private final android.widget.HorizontalScrollView chipScroll;
+    private final LinearLayout chips;
+    private final LinearLayout column;
     private final LinearLayout idleRow;
     private final LinearLayout actions;
     private final LinearLayout listeningRow;
     private final EditText field;
+    private final ImageButton share;
     private final ImageButton mic;
     private final ImageButton send;
     private final ImageButton cancel;
@@ -72,6 +88,8 @@ final class AssistantComposer extends FrameLayout {
     private boolean generating;
     private boolean listening;
     private boolean applying;
+    private boolean shares;
+    @NonNull private List<OpenTerminal> shared = Collections.emptyList();
     @Nullable private Listener listener;
 
     AssistantComposer(@NonNull Context context, @NonNull AssistantUi.Palette palette) {
@@ -105,7 +123,33 @@ final class AssistantComposer extends FrameLayout {
         mic = AssistantUi.iconButton(context, R.drawable.ic_assistant_mic, R.string.assistant_dictate, 0, 24f);
         send = AssistantUi.iconButton(context, R.drawable.ic_assistant_send, R.string.assistant_send, 0, 24f);
         send.setBackground(null);
-        addView(idleRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        share = AssistantUi.iconButton(context, R.drawable.ic_ms_terminal, R.string.assistant_share_terminal, 0, 24f, 44f);
+        share.setOnClickListener(v -> {
+            if (listener != null) listener.onShareTerminal();
+        });
+        chips = new LinearLayout(context);
+        chipScroll = new android.widget.HorizontalScrollView(context) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                // In the field's row it leaves the field at least as much as it takes.
+                super.onMeasure(getParent() != idleRow ? widthSpec : MeasureSpec.makeMeasureSpec(
+                    MeasureSpec.getSize(widthSpec) / 2, MeasureSpec.AT_MOST), heightSpec);
+            }
+        };
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        chipScroll.setHorizontalFadingEdgeEnabled(true);
+        chipScroll.setFadingEdgeLength(AssistantUi.dp(context, 28));
+        chipScroll.addView(chips);
+        chipScroll.setVisibility(GONE);
+        column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.addView(chipScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout rows = new FrameLayout(context);
+        column.addView(rows, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        rows.addView(idleRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
 
         listeningRow = new LinearLayout(context);
@@ -134,7 +178,7 @@ final class AssistantComposer extends FrameLayout {
             AssistantUi.dp(context, 40));
         dp.setMarginEnd(AssistantUi.dp(context, 4));
         listeningRow.addView(done, dp);
-        addView(listeningRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, size));
+        rows.addView(listeningRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, size));
 
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -193,13 +237,31 @@ final class AssistantComposer extends FrameLayout {
         return screen;
     }
 
+    /** The empty chat's field has its buttons under it; with a terminal over it all stand in one row, no higher than before. */
+    private boolean stacked() {
+        return screen == Screen.IDLE && shared.isEmpty();
+    }
+
+    /** On its side the page is low and wide: what is shared stands in the field's row, not over it. */
+    private boolean chipsInRow() {
+        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE && !shared.isEmpty();
+    }
+
     /** Places the field and buttons for the current screen (sizes from the canvas); not on a measure pass. */
     private void layoutScreen() {
         Context c = getContext();
-        boolean idle = screen == Screen.IDLE;
+        boolean idle = stacked();
         boolean composing = screen == Screen.COMPOSING;
-        // The field is the row's first child for the composer's whole life, so it keeps its focus
-        // across screens; only the buttons around it move.
+        // The field stays in the row for the composer's whole life, so it keeps its focus
+        // across screens; only what is around it moves.
+        if (share.getParent() instanceof ViewGroup) ((ViewGroup) share.getParent()).removeView(share);
+        boolean chipsInRow = chipsInRow();
+        if (chipScroll.getParent() == idleRow) idleRow.removeView(chipScroll);
+        if (chipsInRow) column.removeView(chipScroll);
+        else if (chipScroll.getParent() == null) {
+            column.addView(chipScroll, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         if (field.getParent() != idleRow) {
             idleRow.addView(field, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -209,11 +271,13 @@ final class AssistantComposer extends FrameLayout {
         idleRow.setOrientation(idle ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         idleRow.setGravity(composing ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
         // Padding in dp as the canvas gives it (left, top, right, bottom).
-        setPadding(AssistantUi.dp(c, idle || composing ? 16 : 8), AssistantUi.dp(c, idle ? 12 : composing ? 8 : 6),
+        setPadding(AssistantUi.dp(c, shares ? 6 : idle || composing ? 16 : 8), AssistantUi.dp(c, idle ? 12 : composing ? 8 : 6),
             AssistantUi.dp(c, idle ? 12 : composing ? 8 : 6), AssistantUi.dp(c, idle ? 10 : composing ? 8 : 6));
         int v = AssistantUi.dp(c, 6);
         int h = idle || composing ? 0 : AssistantUi.dp(c, 4);
-        field.setPadding(h, v, h, v);
+        // The button's icon stands where the words over it begin.
+        field.setPadding(shares && idle ? AssistantUi.dp(c, 10) : h, v, h, v);
+        chips.setPadding(AssistantUi.dp(c, chipsInRow ? 4 : 6), 0, 0, chipsInRow ? 0 : AssistantUi.dp(c, 2));
         field.setMinLines(composing ? 2 : 1);
         field.setLineSpacing(0f, composing ? 1.4f : 24f / 16f);
         int gap = AssistantUi.dp(c, composing ? 6 : 4);
@@ -223,21 +287,108 @@ final class AssistantComposer extends FrameLayout {
             LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             ap.topMargin = AssistantUi.dp(c, 6);
+            if (shares) {
+                actions.addView(share, new LinearLayout.LayoutParams(AssistantUi.dp(c, 44), AssistantUi.dp(c, 44)));
+                actions.addView(new View(c), new LinearLayout.LayoutParams(0, 0, 1f));
+            }
             actions.addView(mic, new LinearLayout.LayoutParams(AssistantUi.dp(c, 48), AssistantUi.dp(c, 48)));
             idleRow.addView(actions, ap);
             send.setVisibility(GONE);
         } else {
             field.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            int micSize = AssistantUi.dp(c, 44);
+            int micSize = AssistantUi.dp(c, 44), sendSize = AssistantUi.dp(c, 48);
+            // At the foot of the row, level with the two lines the field begins with.
+            int least = composing ? 2 * (field.getLineHeight() + v) : 0;
+            LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(micSize, micSize);
+            hp.bottomMargin = Math.max(0, (least - micSize) / 2);
+            if (chipsInRow) {
+                int chipHeight = AssistantUi.dp(c, CHIP_DP);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, chipHeight);
+                cp.bottomMargin = Math.max(0, (least - chipHeight) / 2);
+                cp.setMarginEnd(AssistantUi.dp(c, 4));
+                idleRow.addView(chipScroll, 0, cp);
+            }
+            if (shares) idleRow.addView(share, 0, hp);
             LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(micSize, micSize);
             mp.setMarginStart(gap);
+            mp.bottomMargin = hp.bottomMargin;
             idleRow.addView(mic, mp);
-            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(AssistantUi.dp(c, 48), AssistantUi.dp(c, 48));
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(sendSize, sendSize);
             sp.setMarginStart(gap);
+            sp.bottomMargin = Math.max(0, (least - sendSize) / 2);
             idleRow.addView(send, sp);
             send.setVisibility(VISIBLE);
         }
         requestLayout();
+    }
+
+    /**
+     * Whether the user's terminals can be shared with this chat's model, and those that are. Nothing is
+     * laid out for what already shows.
+     */
+    void setShares(boolean offered, @NonNull List<OpenTerminal> terminals) {
+        List<OpenTerminal> now = offered ? terminals : Collections.emptyList();
+        boolean moves = offered != shares || now.isEmpty() != shared.isEmpty(), differs = !now.equals(shared);
+        shares = offered;
+        shared = now;
+        if (moves) {
+            layoutScreen();
+            refreshMic();
+        }
+        if (differs) fillChips();
+    }
+
+    private void fillChips() {
+        chips.removeAllViews();
+        for (int i = 0; i < shared.size(); i++) {
+            int index = i;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd(AssistantUi.dp(this, 6));
+            chips.addView(chip(shared.get(i), () -> {
+                if (listener != null) listener.onUnshare(index);
+            }), lp);
+        }
+        AssistantUi.setVisible(chipScroll, !shared.isEmpty());
+    }
+
+    /** A shared terminal: its name and place, and an × that takes it back. */
+    @NonNull
+    private View chip(@NonNull OpenTerminal terminal, @NonNull Runnable remove) {
+        Context c = getContext();
+        LinearLayout chip = new LinearLayout(c);
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setMinimumHeight(AssistantUi.dp(c, CHIP_DP));
+        int inset = AssistantUi.dp(c, 3);
+        chip.setBackground(new android.graphics.drawable.InsetDrawable(
+            AssistantUi.fill(palette.surfaceHighest, AssistantUi.dp(c, 17)), 0, inset, 0, inset));
+        // After the background, which sets one of its own.
+        chip.setPadding(AssistantUi.dp(c, 12), 0, 0, 0);
+        android.widget.ImageView icon = new android.widget.ImageView(c);
+        icon.setImageResource(R.drawable.ic_ms_terminal);
+        androidx.core.widget.ImageViewCompat.setImageTintList(icon, android.content.res.ColorStateList.valueOf(palette.primary));
+        chip.addView(icon, new LinearLayout.LayoutParams(AssistantUi.dp(c, 18), AssistantUi.dp(c, 18)));
+        TextView words = AssistantUi.text(c);
+        AssistantUi.type(words, 14f, 20f, false, palette.onSurfaceVariant);
+        words.setSingleLine(true);
+        words.setMaxWidth(AssistantUi.dp(c, 220));
+        words.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        android.text.SpannableString said = new android.text.SpannableString(
+            c.getString(R.string.assistant_share_chip, terminal.name, AssistantSharePicker.placeOf(c, terminal)));
+        int from = said.toString().indexOf(terminal.name);
+        if (from >= 0) said.setSpan(new android.text.style.ForegroundColorSpan(palette.onSurface), from,
+            from + terminal.name.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        words.setText(said);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        wp.setMarginStart(AssistantUi.dp(c, 8));
+        chip.addView(words, wp);
+        ImageButton off = AssistantUi.iconButton(c, R.drawable.ic_assistant_close, R.string.assistant_share_terminal,
+            palette.onSurfaceVariant, 18f, 40f);
+        off.setContentDescription(c.getString(R.string.assistant_share_stop, terminal.name));
+        off.setOnClickListener(v -> remove.run());
+        chip.addView(off, new LinearLayout.LayoutParams(AssistantUi.dp(c, 40), AssistantUi.dp(c, 40)));
+        return chip;
     }
 
     /** Sends the field's text when it is not blank and no answer streams: what Send does, and Enter. */
@@ -262,6 +413,8 @@ final class AssistantComposer extends FrameLayout {
         field.setHintTextColor(p.onSurfaceVariant);
         field.setHighlightColor(androidx.core.graphics.ColorUtils.setAlphaComponent(p.primary, 90));
         refreshMic();
+        AssistantUi.tint(share, p.onSurface);
+        fillChips();
         AssistantUi.tint(cancel, p.onSurface);
         AssistantUi.body(listeningText, p.onSurfaceVariant);
         AssistantUi.labelSmall(done, p.onSecondaryContainer);
@@ -275,6 +428,7 @@ final class AssistantComposer extends FrameLayout {
     protected void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applyLineCap(newConfig);
+        if (!shared.isEmpty()) layoutScreen();
     }
 
     private void applyLineCap(@NonNull Configuration config) {
@@ -298,7 +452,7 @@ final class AssistantComposer extends FrameLayout {
 
     /** Idle's Dictate is a 48 accent disc; elsewhere it is a quiet 44 target, gone while Stop shows. */
     private void refreshMic() {
-        boolean idle = screen == Screen.IDLE;
+        boolean idle = stacked();
         int touch = AssistantUi.dp(this, idle ? 48 : 44);
         int pad = (touch - AssistantUi.dp(this, idle ? 22 : 24)) / 2;
         mic.setPadding(pad, pad, pad, pad);

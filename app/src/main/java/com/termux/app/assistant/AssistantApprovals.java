@@ -11,7 +11,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The user's word before a command runs. The answer's thread waits here while the page asks. "Allow
- * for this chat" lasts until the launcher's process ends, and never reaches another chat.
+ * for this chat" lasts until the launcher's process ends, and never reaches another chat, nor a terminal
+ * of the user's: one they share is allowed by itself.
  */
 public final class AssistantApprovals {
 
@@ -22,7 +23,8 @@ public final class AssistantApprovals {
 
     private static final AssistantApprovals SHARED = new AssistantApprovals();
 
-    private final Set<Long> allowedChats = new HashSet<>();
+    /** Where a chat may run commands unasked: 0 for the terminals it opened, else the pane the user shares. */
+    private final Map<Long, Set<Integer>> allowed = new HashMap<>();
     /** The commands waiting for a word, by message. */
     private final Map<Long, Asked> asked = new HashMap<>();
 
@@ -40,8 +42,9 @@ public final class AssistantApprovals {
         return SHARED;
     }
 
-    synchronized boolean isAllowed(long chatId) {
-        return allowedChats.contains(chatId);
+    synchronized boolean isAllowed(long chatId, int sharedPane) {
+        Set<Integer> panes = allowed.get(chatId);
+        return panes != null && panes.contains(sharedPane);
     }
 
     /** Step {@code step} of message {@code messageId} is about to be asked about: its word may come from now on. */
@@ -50,7 +53,7 @@ public final class AssistantApprovals {
     }
 
     /** Waits for the word on message {@code messageId}, opened before; false for no, or when cancelled. */
-    synchronized boolean await(long chatId, long messageId, @NonNull BooleanSupplier cancelled) {
+    synchronized boolean await(long chatId, int sharedPane, long messageId, @NonNull BooleanSupplier cancelled) {
         Asked mine = asked.get(messageId);
         if (mine == null) return false;
         try {
@@ -59,7 +62,7 @@ public final class AssistantApprovals {
                 wait(LOOK_MS);
             }
             Answer answer = mine.answer;
-            if (answer == Answer.ALLOW_CHAT) allowedChats.add(chatId);
+            if (answer == Answer.ALLOW_CHAT) allowed.computeIfAbsent(chatId, id -> new HashSet<>()).add(sharedPane);
             return answer != Answer.REFUSE;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -82,11 +85,17 @@ public final class AssistantApprovals {
     }
 
     /** A deleted chat's permission goes with it. */
+    /** The user took a terminal of theirs back: shared again, it is asked about again. */
+    synchronized void forget(long chatId, int sharedPane) {
+        Set<Integer> panes = allowed.get(chatId);
+        if (panes != null) panes.remove(sharedPane);
+    }
+
     synchronized void forgetChat(long chatId) {
-        allowedChats.remove(chatId);
+        allowed.remove(chatId);
     }
 
     synchronized void forgetAllChats() {
-        allowedChats.clear();
+        allowed.clear();
     }
 }

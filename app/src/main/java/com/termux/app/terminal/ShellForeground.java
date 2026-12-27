@@ -7,14 +7,22 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Whether a pane's shell sits at its prompt or has a program in front of it, from the shell's own
  * {@code /proc/<pid>/stat}. That needs no privileged backend: the shell is this app's child, so
  * {@code hidepid} does not hide it. Only the foreground process group is compared with the shell's
  * pid; no process name is read, so a wrapper ({@code proot-distro}, {@code sh}) cannot mislead it.
+ * {@link #waitingShell} alone goes by name.
  */
 public final class ShellForeground {
+
+    private static final Set<String> SHELLS = new HashSet<>(Arrays.asList("sh", "bash", "dash", "ash",
+        "zsh", "fish", "ksh", "mksh", "tcsh", "nu", "elvish", "xonsh", "login"));
 
     private ShellForeground() {}
 
@@ -48,6 +56,32 @@ public final class ShellForeground {
             }
         }
         return false;
+    }
+
+    public static boolean isShell(@NonNull String name) {
+        return SHELLS.contains(name);
+    }
+
+    /** The name of the shell {@code line}, a process's command line, starts with nothing given to run; null for anything else. */
+    @Nullable
+    public static String waitingShell(@NonNull List<String> line) {
+        // "/data/.../bin/fish" and a login shell's "-fish" are both fish.
+        String name = line.isEmpty() ? "" : line.get(0).substring(line.get(0).lastIndexOf('/') + 1);
+        if (name.startsWith("-")) name = name.substring(1);
+        if (!isShell(name)) return null;
+        for (String word : line.subList(1, line.size())) if (word.equals("-c") || !word.startsWith("-")) return null;
+        return name;
+    }
+
+    /** {@link #waitingShell(List)} for process {@code pid}; null too when it cannot be read. */
+    @Nullable
+    public static String waitingShell(int pid) {
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/" + pid + "/cmdline"))) {
+            String line = reader.readLine();
+            return line == null ? null : waitingShell(Arrays.asList(line.split("\0")));
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     /**

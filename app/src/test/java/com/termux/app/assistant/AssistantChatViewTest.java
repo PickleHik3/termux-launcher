@@ -309,7 +309,7 @@ public class AssistantChatViewTest {
         for (int i = 0; i < 30; i++) command.append("\necho ").append(i);
         AssistantRows.Context context = new AssistantRows.Context();
         context.generatingId = 2;
-        context.job = AssistantJob.NONE.with(command.toString(), AssistantJob.State.ASKING, null, 0);
+        context.job = AssistantJob.NONE.with(command.toString(), AssistantJob.State.ASKING, null, 0, false);
         chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "clean up"),
             answer(2, "Let me see.", AssistantMessage.STATE_STREAMING, null)), -1, context));
         layout(chat, w, h);

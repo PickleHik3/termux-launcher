@@ -88,6 +88,10 @@ final class Conversation {
             return null;
         }
 
+        /** The first question of a new chat is about to go out. */
+        default void chatBegun(long chatId) {
+        }
+
         /** A chat was deleted for good: what was kept for it goes. */
         default void chatDeleted(long chatId) {
         }
@@ -472,6 +476,7 @@ final class Conversation {
                     sent(text, false);
                     return;
                 }
+                runner.chatBegun(id);
                 switchTo(id);
                 dispatch(id, text);
             });

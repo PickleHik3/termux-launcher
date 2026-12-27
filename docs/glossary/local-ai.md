@@ -5,7 +5,8 @@ Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 **Assistant's terminal**:
 The shell an online model runs commands in, one a chat, apart from the user's own (`AssistantShells`,
 ADR 0075). While it works the AI page shows it in a window among the dots; "Open in Workspace" makes
-it a pane of the user's. The panes of a Workspace it sets up are the user's from the start.
+it a pane of the user's. The panes of a Workspace it sets up are the user's from the start. A terminal
+the user shares with a chat stays theirs: the model reads it, and types there on the user's yes.
 _Avoid_: agent shell, sandbox (nothing walls it off from the user's files)
 
 **Default model**:

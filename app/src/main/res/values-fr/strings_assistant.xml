@@ -48,10 +48,16 @@
     <string name="assistant_card_no_match">Aucun paramètre correspondant</string>
     <string name="assistant_card_search_settings">Rechercher dans les Paramètres</string>
     <string name="assistant_card_find_setting">Trouver %1$s dans les Paramètres</string>
+    <string name="assistant_share_terminal">Partager un terminal</string>
+    <string name="assistant_share_sent">%1$s lit ce qu’il affiche et demande avant d’y écrire.</string>
+    <string name="assistant_share_none">Aucun autre terminal n’est ouvert.</string>
+    <string name="assistant_share_chip">%1$s · %2$s</string>
+    <string name="assistant_share_stop">Ne plus partager %1$s</string>
     <string name="assistant_terminal">Terminal de l’Assistant</string>
     <string name="assistant_job_ask">Exécuter ceci dans le terminal ?</string>
     <string name="assistant_job_ask_build">Préparer le Workspace « %1$s » ?</string>
     <string name="assistant_job_ask_in">Exécuter ceci dans « %1$s » ?</string>
+    <string name="assistant_job_ask_yours">Exécuter ceci dans votre terminal « %1$s » ?</string>
     <string name="assistant_job_sent">Ce qu’elle affiche est envoyé à %1$s.</string>
     <string name="assistant_job_run">Exécuter</string>
     <string name="assistant_job_refuse">Ne pas exécuter</string>

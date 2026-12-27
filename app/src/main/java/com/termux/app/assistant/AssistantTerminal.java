@@ -7,8 +7,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The terminals a chat works in: one shell of its own, opened by its first command and shown on the AI
- * page (pane 0), and the panes of the Workspaces it set up, counted from 1. Every call blocks and is
- * made off the main thread. The user's own terminals are out of its reach.
+ * page (pane 0), and by number, from 1, the panes of the Workspaces it set up and the user's terminals shared
+ * with it. Every call blocks and is made off the main thread. No other terminal of the user's is in its reach.
  */
 interface AssistantTerminal {
 
@@ -47,6 +47,29 @@ interface AssistantTerminal {
         static Result closed() {
             return new Result("", null, false, "The terminal closed.", true);
         }
+
+        /** The user no longer shares the terminal: what runs there runs on, unread. */
+        @NonNull
+        static Result takenBack() {
+            return new Result("", null, false, "The user stopped sharing this terminal. What was started there may still be running.", true);
+        }
+    }
+
+    /** A terminal of the user's that they share with the chat. */
+    final class Shared {
+        final int pane;
+        @NonNull final String name;
+        /** The end of what it shows and printed before. */
+        @NonNull final String shows;
+        /** A program is in front of its shell. */
+        final boolean running;
+
+        Shared(int pane, @NonNull String name, @NonNull String shows, boolean running) {
+            this.pane = pane;
+            this.name = name;
+            this.shows = shows;
+            this.running = running;
+        }
     }
 
     /**
@@ -75,15 +98,31 @@ interface AssistantTerminal {
     @NonNull
     Result build(long chatId, @NonNull String name, @NonNull java.util.List<String> commands, @NonNull BooleanSupplier cancelled);
 
-    /** The Workspace pane {@code pane} is in, by the name it was set up with, 0 for the newest one open; null when it is gone. */
+    /**
+     * The Workspace pane {@code pane} is in, by the name it was set up with, or a shared terminal's name; 0 for
+     * the newest Workspace that is open. Null when it is gone.
+     */
     @Nullable
     String workspaceOf(long chatId, int pane);
+
+    /** Whether {@code pane} is a terminal of the user's, shared with the chat; not one the Assistant set up. */
+    boolean isShared(long chatId, int pane);
+
+    /** Whether what reads the line in shared {@code pane} may take a word that begins with ! for an earlier command. */
+    boolean callsUpHistory(long chatId, int pane);
+
+    /** The user's terminals shared with the chat, as they stand now. */
+    @NonNull
+    java.util.List<Shared> shared(long chatId);
 
     /** Ctrl+C for the chat's own command, once; nothing when that has ended. */
     void interrupt(long chatId);
 
     /** The chat was deleted: its shell ends. Called on the main thread. */
     void endChat(long chatId);
+
+    /** The question being written began this chat: what was shared for it goes along. */
+    void beginChat(long chatId);
 
     /** Every chat was deleted. Called on the main thread. */
     void endAllChats();

@@ -40,6 +40,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         void killShell(@NonNull TerminalSession shell);
         /** The process group in front in the shell's terminal, its own pid for the shell; null when that cannot be read. */
         @Nullable Integer inFront(@NonNull TerminalSession shell);
+        /** The name of the shell that process {@code pid} is, with nothing given to run; null for a program. */
+        @Nullable String shellAt(int pid);
+        /** The user's terminals, the one they looked at last first. */
+        @NonNull List<OpenTerminal> openTerminals();
         /** Draws {@code shell} in {@code slot}, at the slot's size; false when a Workspace has it. */
         boolean showShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot);
         /** Takes it out of {@code slot}; it runs on. */
@@ -100,16 +104,25 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         + "type_in_terminal with ctrl+c to stop it.";
     private static final String STOPPED = "Stopped by the user.";
     static final String NONE_OPEN = "Your terminal is not open. run_command opens it.";
-    static final String FULL = "No more terminals can be opened: the user has as many open as the launcher allows. Nothing ran. Ask them to close some.";
+    static final String FULL = "Another terminal could not be opened: the user may have as many open as the launcher allows. "
+        + "Nothing ran. Tell them; closing some may help.";
     static final String REFUSED = "The shell refused the command line: it is not in its syntax. Nothing ran, and the line was dropped.";
     static final String UNFINISHED = "The command line was not finished: a quote, a bracket or a heredoc is still open. "
         + "Nothing ran, and the line was dropped. Send the whole command again.";
+
+    /** Stands for the chat that begins with the question being written. */
+    static final long NEW_CHAT = -1L;
+    /** Of a shared terminal, what goes with a question. */
+    private static final int SHARED_LINES = 120;
 
     private static final AssistantShells SHARED = new AssistantShells(new Handler(Looper.getMainLooper()));
 
     private final Handler main;
     private final Map<Long, Shell> shells = new HashMap<>();
-    /** The panes of the Workspaces a chat set up, in order: the first is pane 1. One that was closed keeps its number, as null. */
+    /**
+     * The panes of the Workspaces a chat set up and the user's terminals shared with it, in the order they
+     * came: the first is pane 1. One that was closed keeps its number, as null.
+     */
     private final Map<Long, List<Shell>> panes = new HashMap<>();
     /** Shells started for a Workspace and not in it yet. */
     private final List<Shell> building = new ArrayList<>();
@@ -138,8 +151,16 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         boolean interrupted;
         /** The prompts counted when a shell without marks took this one's place ("exec bash"); -1 for never. */
         int unmarkedSince = -1;
-        /** The name of the Workspace it was set up in; null for a chat's own. */
+        /** The name of the Workspace it was set up in, or of the user's terminal; null for a chat's own. */
         @Nullable String workspace;
+        /** Every such name it had, since a terminal is called what runs in it. */
+        final java.util.Set<String> names = new java.util.HashSet<>();
+        /** A terminal of the user's, shared with the chat; where it stands. */
+        @Nullable OpenTerminal shared;
+        /** The Assistant set it up, and may use it unshared too. */
+        boolean setUp;
+        /** The user shared it and took it back: it is as good as closed. */
+        boolean takenBack;
         /** Its pane's number, from 1; 0 for a chat's own. */
         int number;
 
@@ -147,10 +168,22 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             this.session = session;
             front = session.getPid();
         }
+
+        void name(@NonNull String name) {
+            workspace = name;
+            names.add(name);
+        }
+
+        /** The user's own, and only shared. */
+        boolean usersOwn() {
+            return shared != null && !setUp;
+        }
     }
 
     private WeakReference<Host> hostRef = new WeakReference<>(null);
     @Nullable private Runnable opened;
+    /** The page shows what is shared: a terminal of the user's got another name or closed. */
+    @Nullable private Runnable sharedChanged;
     /** The last shell asked for was refused: as many are open as there may be. */
     private volatile boolean full;
 
@@ -202,13 +235,13 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         return shell == null ? null : shell.session;
     }
 
-    /** The shell of {@code pane}, 0 for the newest one that is open. */
+    /** The shell of {@code pane}, 0 for the newest one it set up that is open. */
     @Nullable
     private Shell placed(long chatId, int pane) {
         if (pane > 0) return running(chatId, pane);
         for (int i = panes.getOrDefault(chatId, java.util.Collections.emptyList()).size(); i > 0; i--) {
             Shell shell = running(chatId, i);
-            if (shell != null) return shell;
+            if (shell != null && shell.setUp) return shell;
         }
         return null;
     }
@@ -239,10 +272,150 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @Override @Nullable
     public String workspaceOf(long chatId, int pane) {
         return onMain(() -> {
-            forgetClosed();
+            sharedShells(chatId);
             Shell shell = placed(chatId, pane);
             return shell == null ? null : shell.workspace;
         });
+    }
+
+    /** Whether the chat did work in {@code pane} under the name {@code workspace}, and it is still there. */
+    boolean stillThere(long chatId, int pane, @NonNull String workspace) {
+        Shell shell = placed(chatId, pane);
+        return shell != null && shell.names.contains(workspace);
+    }
+
+    // ------------------------------------------------------------------- the user's terminals
+
+    /** The terminals the user could share with the chat now. Main thread. */
+    @NonNull
+    List<OpenTerminal> toShare(long chatId) {
+        Host host = hostRef.get();
+        List<OpenTerminal> open = new ArrayList<>(host == null ? java.util.Collections.emptyList() : host.openTerminals());
+        TerminalSession own = shellOf(chatId);
+        List<OpenTerminal> shared = sharedWith(chatId);
+        open.removeIf(each -> {
+            for (OpenTerminal one : shared) if (one.shell == each.shell) return true;
+            return each.shell == own;
+        });
+        return open;
+    }
+
+    /** The user lets the chat read {@code terminal}, and ask to type in it. Main thread. */
+    void share(long chatId, @NonNull OpenTerminal terminal) {
+        List<Shell> all = panes.computeIfAbsent(chatId, id -> new ArrayList<>());
+        for (Shell each : all) {
+            if (each == null || each.session != terminal.shell) continue;
+            each.shared = terminal;
+            return;
+        }
+        Shell shell = new Shell(terminal.shell);
+        shell.moved = true;
+        shell.ready = true;
+        shell.shared = terminal;
+        shell.name(terminal.name);
+        all.add(shell);
+        shell.number = all.size();
+    }
+
+    /** The user takes it back; its pane's number, 0 for none. A pane the Assistant set up stays known to it. Main thread. */
+    int unshare(long chatId, @NonNull TerminalSession shell) {
+        List<Shell> all = panes.getOrDefault(chatId, java.util.Collections.emptyList());
+        for (int i = 0; i < all.size(); i++) {
+            Shell each = all.get(i);
+            if (each == null || each.session != shell) continue;
+            each.shared = null;
+            if (!each.setUp) {
+                each.takenBack = true;
+                all.set(i, null);
+            }
+            return i + 1;
+        }
+        return 0;
+    }
+
+    /** What the user shares with the chat, in the order they did. Main thread. */
+    @NonNull
+    List<OpenTerminal> sharedWith(long chatId) {
+        List<OpenTerminal> shared = new ArrayList<>();
+        for (Shell each : sharedShells(chatId)) shared.add(each.shared);
+        return shared;
+    }
+
+    /** They, with the names and places they have now. */
+    @NonNull
+    private List<Shell> sharedShells(long chatId) {
+        forgetClosed();
+        List<Shell> shared = new ArrayList<>();
+        for (Shell each : panes.getOrDefault(chatId, java.util.Collections.emptyList())) {
+            if (each != null && each.shared != null) shared.add(each);
+        }
+        Host host = shared.isEmpty() ? null : hostRef.get();
+        if (host == null) return shared;
+        for (OpenTerminal open : host.openTerminals()) {
+            for (Shell each : shared) {
+                if (each.session != open.shell) continue;
+                each.shared = open;
+                if (!each.setUp) each.name(open.name);
+            }
+        }
+        return shared;
+    }
+
+    void setSharedChanged(@Nullable Runnable changed) {
+        sharedChanged = changed;
+    }
+
+    /** {@code shell} got another title or ended. Main thread. */
+    public void onChanged(@NonNull TerminalSession shell) {
+        if (sharedChanged == null) return;
+        for (List<Shell> all : panes.values()) {
+            for (Shell each : all) {
+                if (each == null || each.shared == null || each.session != shell) continue;
+                sharedChanged.run();
+                return;
+            }
+        }
+    }
+
+    /** Main thread. */
+    @Override
+    public void beginChat(long chatId) {
+        List<Shell> waiting = panes.remove(NEW_CHAT);
+        if (waiting != null) panes.putIfAbsent(chatId, waiting);
+    }
+
+    @Override
+    public boolean isShared(long chatId, int pane) {
+        return Boolean.TRUE.equals(onMain(() -> {
+            sharedShells(chatId);
+            Shell shell = pane == 0 ? null : running(chatId, pane);
+            return shell != null && shell.usersOwn();
+        }));
+    }
+
+    @Override
+    public boolean callsUpHistory(long chatId, int pane) {
+        return !Boolean.FALSE.equals(onMain(() -> {
+            Shell shell = running(chatId, pane);
+            Host host = hostRef.get();
+            Integer front = shell == null || host == null ? null : host.inFront(shell.session);
+            return front == null || !"fish".equals(host.shellAt(front));
+        }));
+    }
+
+    @NonNull
+    @Override
+    public List<Shared> shared(long chatId) {
+        List<Shared> all = onMain(() -> {
+            List<Shared> found = new ArrayList<>();
+            for (Shell each : sharedShells(chatId)) {
+                TerminalEmulator emulator = each.session.getEmulator();
+                found.add(new Shared(each.number, each.shared.name,
+                    emulator == null ? "" : AssistantShellText.tail(emulator, SHARED_LINES), lookNow(each).busy()));
+            }
+            return found;
+        });
+        return all == null ? java.util.Collections.emptyList() : all;
     }
 
     /** Whether {@code shell} is the Assistant's: such a shell is never adopted as a window. Main thread. */
@@ -347,7 +520,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         while (true) {
             boolean slept = sleep(LOOK_MS);
             AssistantCommandEnd.Look is = look(shell);
-            if (is == null || !is.alive) return Result.closed();
+            if (is == null || !is.alive) return shell.takenBack ? Result.takenBack() : Result.closed();
             switch (end.at(is, now())) {
                 case ENDED:
                     if (is.refused(before, command)) {
@@ -434,7 +607,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @NonNull
     private Result screen(@NonNull Shell shell, @NonNull java.util.function.Function<TerminalEmulator, String> text) {
         AssistantCommandEnd.Look is = look(shell);
-        if (is == null || !is.alive) return Result.closed();
+        if (is == null || !is.alive) return shell.takenBack ? Result.takenBack() : Result.closed();
         AssistantCommandEnd.Look going = shell.going;
         if (going != null && !is.busy() && (!is.marks || is.endedSince(going))) ended(shell);
         String found = onMain(() -> text.apply(shell.session.getEmulator()));
@@ -486,7 +659,11 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             settle(shell);
             return look(shell);
         }
-        return null;
+        if (!shell.moved) return null;
+        // Where the user works too, the clean prompt may be one nobody has seen: in another folder, say.
+        settle(shell);
+        AssistantCommandEnd.Look is = look(shell);
+        return is == null || !is.alive || is.busy() || !is.line.equals(shell.atPrompt) ? null : is;
     }
 
     /** Takes a line that did not run off the prompt. */
@@ -639,7 +816,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @NonNull
     private AssistantCommandEnd.Look lookNow(@NonNull Shell shell) {
         AssistantCommandEnd.Look is = new AssistantCommandEnd.Look();
-        is.alive = shell.session.isRunning();
+        is.alive = shell.session.isRunning() && !shell.takenBack;
         Host host = hostRef.get();
         Integer front = host == null ? null : host.inFront(shell.session);
         TerminalEmulator emulator = shell.session.getEmulator();
@@ -664,7 +841,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             shell.front = front;
             shell.frontPrompts = is.prompts;
         }
-        is.idle = front == null ? null : front == shell.front;
+        // The user may have started anything in theirs, before it was shared as well.
+        is.idle = front == null ? null : shell.usersOwn() ? (Boolean) (host.shellAt(front) != null) : (Boolean) (front == shell.front);
         return is;
     }
 
@@ -753,7 +931,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 return null;
             }
             Shell shell = new Shell(session);
-            shell.workspace = workspace;
+            shell.name(workspace);
+            shell.setUp = true;
             made.add(shell);
         }
         for (Shell each : made) each.session.write(FIRST_LINE);

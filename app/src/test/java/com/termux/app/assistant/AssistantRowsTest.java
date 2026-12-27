@@ -49,7 +49,7 @@ public class AssistantRowsTest {
 
     @Test
     public void whatAnAnswerDidInTheTerminalIsARowOfItsOwn() {
-        AssistantJob job = AssistantJob.NONE.with("ls", AssistantJob.State.RUNNING, null, 0).lastBecame(AssistantJob.State.DONE, 0, "a");
+        AssistantJob job = AssistantJob.NONE.with("ls", AssistantJob.State.RUNNING, null, 0, false).lastBecame(AssistantJob.State.DONE, 0, "a");
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "look"),
             worked("Done.", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
         assertEquals(AssistantRows.Type.ANSWER, rows.get(1).type);
@@ -64,7 +64,7 @@ public class AssistantRowsTest {
     /** Stop ends the answer at once; what the command had printed is known a moment later. */
     @Test
     public void whatAStoppedCommandPrintedChangesItsRow() {
-        AssistantJob running = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0);
+        AssistantJob running = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false);
         AssistantRows.Context context = new AssistantRows.Context();
         AssistantRows.Row before = build(Arrays.asList(user(1, "build"),
             worked("", AssistantMessage.STATE_STOPPED, running)), -1, context).get(2);
@@ -76,7 +76,7 @@ public class AssistantRowsTest {
 
     @Test
     public void aJobCutOffByARestartNoLongerAsks() {
-        AssistantJob job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0);
+        AssistantJob job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false);
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "clean up"),
             worked("", AssistantMessage.STATE_STOPPED, job)), -1, new AssistantRows.Context());
         AssistantRows.Row row = rows.stream().filter(r -> r.type == AssistantRows.Type.JOB).findFirst().get();
@@ -88,11 +88,11 @@ public class AssistantRowsTest {
     /** The way back to a dashboard, for as long as that Workspace is open. */
     @Test
     public void aJobLeadsToTheWorkspaceItSetUpWhileThatIsOpen() {
-        AssistantJob job = AssistantJob.NONE.with("htop", AssistantJob.State.DONE, "Show", 0);
+        AssistantJob job = AssistantJob.NONE.with("htop", AssistantJob.State.DONE, "Show", 0, false);
         AssistantRows.Context context = new AssistantRows.Context();
         List<AssistantMessage> messages = Arrays.asList(user(1, "a dashboard"), worked("Ready.", AssistantMessage.STATE_COMPLETE, job));
         AssistantRows.Row closed = build(messages, -1, context).get(2);
-        context.workspaceOpen = "Show";
+        context.stillThere = (pane, name) -> pane == 0 && name.equals("Show");
         AssistantRows.Row open = build(messages, -1, context).get(2);
         assertEquals("Show", open.jobGoesTo);
         assertEquals(null, closed.jobGoesTo);

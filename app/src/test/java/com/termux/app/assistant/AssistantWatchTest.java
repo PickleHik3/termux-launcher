@@ -53,7 +53,7 @@ public class AssistantWatchTest {
     }
 
     private static AssistantJob.Step step(AssistantJob.State state, Integer exit) {
-        return new AssistantJob.Step("npm run build", state, exit, "", null, 0);
+        return new AssistantJob.Step("npm run build", state, exit, "", null, 0, false);
     }
 
     /** Ten lines a second scroll by for {@code seconds}; how often the eyes went back down. */

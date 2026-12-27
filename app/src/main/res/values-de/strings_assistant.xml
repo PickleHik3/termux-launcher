@@ -48,10 +48,16 @@
     <string name="assistant_card_no_match">Keine passende Einstellung</string>
     <string name="assistant_card_search_settings">Einstellungen durchsuchen</string>
     <string name="assistant_card_find_setting">%1$s in den Einstellungen finden</string>
+    <string name="assistant_share_terminal">Ein Terminal teilen</string>
+    <string name="assistant_share_sent">%1$s liest, was es zeigt, und fragt, bevor es darin tippt.</string>
+    <string name="assistant_share_none">Kein weiteres Terminal ist offen.</string>
+    <string name="assistant_share_chip">%1$s · %2$s</string>
+    <string name="assistant_share_stop">%1$s nicht mehr teilen</string>
     <string name="assistant_terminal">Terminal des Assistenten</string>
     <string name="assistant_job_ask">Das im Terminal ausführen?</string>
     <string name="assistant_job_ask_build">Workspace „%1$s“ einrichten?</string>
     <string name="assistant_job_ask_in">Das in „%1$s“ ausführen?</string>
+    <string name="assistant_job_ask_yours">Das in deinem Terminal „%1$s“ ausführen?</string>
     <string name="assistant_job_sent">Die Ausgabe wird an %1$s gesendet.</string>
     <string name="assistant_job_run">Ausführen</string>
     <string name="assistant_job_refuse">Nicht ausführen</string>

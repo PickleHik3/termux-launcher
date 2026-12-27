@@ -136,7 +136,7 @@ final class AssistantAway {
         if (!away) return;
         long answer = runner.generatingMessageId(), now = SystemClock.uptimeMillis();
         AssistantJob job = answer <= 0L ? null : runner.liveJob(answer);
-        boolean works = job != null && job.workspace() != null;
+        boolean works = job != null && job.away() != null;
         if (works) {
             chatId = runner.generatingChatId();
             step = job.last();
