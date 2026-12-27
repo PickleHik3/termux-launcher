@@ -3650,16 +3650,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @Nullable private Page mOffFloor;
 
     /**
-     * Shell pane {@code id} of page {@code level} switches off and then closes: true when a pane beside
+     * Shell pane {@code id} of page {@code level} switches off and then closes: its frame stays black for
+     * as long as it is seen without its terminal ({@link PaneFrame#drawOffScreen}). True when a pane beside
      * it in its window takes its room in one slide ({@link #armSplitSlide}), its frame going with it and
-     * carrying the line it is down to ({@link PaneFrame#drawOffScreen}).
+     * carrying the line it is down to; the others play to the end where they stand.
      */
     boolean carriesOffLine(int level, long id) {
         Page page = mPages.get(level);
-        PaneFrame frame = page == null || page.mFullScreen || !page.isShown() || !panesSlide() ? null
-            : page.mFrames.get(id);
-        if (frame == null || !page.sharesWindow(id)) return false;
+        PaneFrame frame = page == null ? null : page.mFrames.get(id);
+        if (frame == null) return false;
         frame.mSwitchedOff = true;
+        if (page.mFullScreen || !page.isShown() || !panesSlide() || !page.sharesWindow(id)) return false;
         frame.mOffLine = 1f;
         return true;
     }
