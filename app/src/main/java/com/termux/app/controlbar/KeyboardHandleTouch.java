@@ -36,6 +36,8 @@ public final class KeyboardHandleTouch {
     private boolean mDragging;
     /** Whether the finger went past the slop sideways at any point: no tap, no swipe. */
     private boolean mAside;
+    /** Whether the touch began where a swipe is Android's: only a tap counts. */
+    private boolean mTapOnly;
     @Nullable private VelocityTracker mVelocity;
     /** The finger that went down on the handle; only it moves the keyboard. */
     private int mPointerId = MotionEvent.INVALID_POINTER_ID;
@@ -78,6 +80,11 @@ public final class KeyboardHandleTouch {
         return mTracking;
     }
 
+    /** The touch about to go down is a tap or nothing ({@code tapOnly}): it began where a swipe is Android's. */
+    void setTapOnly(boolean tapOnly) {
+        mTapOnly = tapOnly;
+    }
+
     /**
      * Takes a touch event on {@code view}; a touch is taken from its down, which the caller hands
      * over only when it starts on the handle.
@@ -115,6 +122,8 @@ public final class KeyboardHandleTouch {
                 float dy = rawY(ev, index) - mDownY;
                 mLongPress.moved(rawX(ev, index) - mDownX, dy, mTouchSlop);
                 if (Math.abs(rawX(ev, index) - mDownX) > mTouchSlop) mAside = true;
+                if (mTapOnly && Math.abs(dy) > mTouchSlop) mAside = true;
+                if (mTapOnly && mAside) setPressed(false);
                 if (!mDragAsked && !mAside && Math.abs(dy) > mTouchSlop) {
                     mDragAsked = true;
                     mDragging = mListener.onDragBegin(dy < 0f) > 0;
@@ -161,7 +170,8 @@ public final class KeyboardHandleTouch {
                 // whether or not a move came before it.
                 boolean moved = mDragAsked || Math.abs(dy) > mTouchSlop;
                 // A sideways drag past the slop is neither a tap nor a swipe.
-                boolean aside = !mDragAsked && (mAside || Math.abs(rawX(ev, index) - mDownX) > mTouchSlop);
+                boolean aside = !mDragAsked && (mAside || Math.abs(rawX(ev, index) - mDownX) > mTouchSlop
+                    || mTapOnly && moved);
                 KeyboardHandle.Swipe swipe = aside ? KeyboardHandle.Swipe.NONE : moved ? KeyboardHandle.release(dy, vy, mDensity)
                     : KeyboardHandle.tap(mPeek);
                 if (swipe != KeyboardHandle.Swipe.NONE) {

@@ -63,7 +63,7 @@ Also check:
 - **Settings → Keyboard & input → Hardware keyboard → Hide on-screen keyboard**, which hides it while a
   hardware keyboard is connected;
 - whether the keyboard was switched off with the **Keyboard on/off** action, so a tap no longer
-  raises it: pull up the dash at the bottom of the screen, or tap the Dock's **Keyboard** button, to
+  raises it: tap the keyboard mark at the bottom of the screen, or the Dock's **Keyboard** button, to
   turn it back on;
 - **Settings → Workspace → Clipboard & compatibility → Keyboard resize workaround** for Android-keyboard overlap;
   and

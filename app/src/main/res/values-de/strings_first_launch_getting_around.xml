@@ -11,7 +11,7 @@
     <string name="fl_around_keyboard_title">Tastatur</string>
     <string name="fl_around_keyboard_line">So blendest du die Tastatur aus und wieder ein</string>
     <string name="fl_around_keyboard_1">Weg: Tippe auf den Griff am oberen Rand der Tastatur.</string>
-    <string name="fl_around_keyboard_2">Zurück: Ziehe den Rand hoch, der unten am Bildschirm hervorschaut.</string>
+    <string name="fl_around_keyboard_2">Zurück: Tippe auf das Tastatursymbol unten am Bildschirm.</string>
     <string name="fl_around_hold_title">Home anpassen</string>
     <string name="fl_around_hold_line">Halte eine leere Stelle, um das Hintergrundbild zu ändern, Widgets hinzuzufügen oder ein schwebendes Terminal zu öffnen</string>
     <string name="fl_around_hold_edit_1">Halte eine leere Stelle auf Home für „Bearbeiten“, „Widgets“, „Hintergrundbild“, „Schwebendes Terminal“ und „Einstellungen“.</string>
