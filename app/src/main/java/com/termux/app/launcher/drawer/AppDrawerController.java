@@ -1199,7 +1199,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (!presentsCategories()) return;
         // The row above the categories is about something the person asked: nothing else beside it.
         if (mCategoryNotice != AppDrawerCategoryNotice.NONE
-            && mCategoryNotice != AppDrawerCategoryNotice.AI_CATEGORY) return;
+            && mCategoryNotice != AppDrawerCategoryNotice.CATEGORY_OFFER) return;
         Context context = mHost.context();
         LauncherCategoryPendingApps.countWaitingAsync(context,
             LauncherAppDataProvider.getInstance(context).getAllApps(), waiting -> {
@@ -1245,7 +1245,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerCategoryNotice now = content.refreshCategoryNotice();
         mCategoryNotice = now;
         // Default's Categories page is a swipe away from its Apps page, with no new open between.
-        if (presentsCategories() || content.isDefaultPagesActive()) content.lookForAiApps();
+        if (presentsCategories() || content.isDefaultPagesActive()) content.lookForOfferedApps();
         if (before != AppDrawerCategoryNotice.SORTING || now == before || !mOpen || !presentsCategories()) return;
         Context context = mHost.context();
         if (now == AppDrawerCategoryNotice.REVIEW) {

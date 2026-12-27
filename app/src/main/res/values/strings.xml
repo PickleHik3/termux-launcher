@@ -863,8 +863,14 @@
     <string name="app_drawer_category_unfinished_body">The sort stopped before it finished.</string>
     <string name="app_drawer_category_unfinished_dismiss">Dismiss</string>
     <string name="app_drawer_category_ai_title">Add an AI category?</string>
-    <string name="app_drawer_category_ai_add">Add</string>
-    <string name="app_drawer_category_ai_decline">No thanks</string>
+    <string name="app_drawer_category_offer_add">Add</string>
+    <string name="app_drawer_category_offer_decline">No thanks</string>
+    <string name="app_drawer_category_add_title">Add %1$s?</string>
+    <string name="app_drawer_category_add_two_title">Add %1$s and %2$s?</string>
+    <plurals name="app_drawer_category_new_notice">
+        <item quantity="one">%1$d app fits a new category</item>
+        <item quantity="other">%1$d apps fit new categories</item>
+    </plurals>
     <string name="app_drawer_category_suggest_notice">Get categories that fit your apps</string>
     <string name="app_drawer_category_suggest_notice_hint">Tap to see suggestions</string>
     <string name="app_drawer_category_suggest_title">Suggest categories</string>
@@ -922,6 +928,8 @@
     <string name="app_drawer_category_productivity">Work &amp; School</string>
     <string name="app_drawer_category_ai">AI</string>
     <string name="app_drawer_category_utilities">Utilities</string>
+    <string name="app_drawer_category_devices_home">Devices &amp; Home</string>
+    <string name="app_drawer_category_personalisation">Personalisation</string>
     <string name="app_drawer_category_games">Games</string>
     <string name="app_drawer_category_entertainment">Media &amp; Entertainment</string>
     <string name="app_drawer_category_shopping_food">Shopping &amp; Food</string>

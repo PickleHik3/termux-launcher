@@ -901,9 +901,9 @@ public final class AppDrawerContentView extends FrameLayout
         return mCategoryEditing.showNotice(mCategoryView);
     }
 
-    /** Looks for apps the AI category would take, when it is on offer; the row says so if any. */
-    void lookForAiApps() {
-        mCategoryEditing.lookForAiApps();
+    /** Looks for apps a category on offer would take; the row says so if any. */
+    void lookForOfferedApps() {
+        mCategoryEditing.lookForOfferedApps();
     }
 
     /** The drawer offered "Suggest categories": it does not again. */

@@ -88,7 +88,7 @@ public final class LauncherCategorySuggestions {
             return new Change(Type.MERGE, slug, null, null, null, into, Collections.emptyList());
         }
 
-        /** A shipped default this phone has not taken yet (the AI category). */
+        /** A shipped default this phone has not taken yet. */
         @NonNull
         public static Change adopt(@NonNull String slug) {
             return new Change(Type.ADOPT, slug, null, null, null, null, Collections.emptyList());

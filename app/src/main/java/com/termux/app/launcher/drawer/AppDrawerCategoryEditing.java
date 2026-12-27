@@ -226,7 +226,7 @@ final class AppDrawerCategoryEditing {
 
     /**
      * Puts what waits for the person in the row above the categories: a sort at work, moves to
-     * review, a sort to ask again, or the AI category. The row stays until it is answered.
+     * review, a sort to ask again, or newer categories on offer. The row stays until it is answered.
      *
      * @return what the row says now
      */
@@ -235,9 +235,10 @@ final class AppDrawerCategoryEditing {
         LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(context);
         LauncherCategoryMoves.Review review = store.pending();
         LauncherCategoryAsk ask = store.asked();
-        int aiApps = aiOnOffer() ? aiMoves.size() : 0;
+        LauncherCategoryPendingApps.Offer offered = offer != null && offer.stands(list.current()) ? offer : null;
+        int offeredApps = offered == null ? 0 : offered.moves.size();
         AppDrawerCategoryNotice notice = AppDrawerCategoryNotice.of(LauncherCategorySortService.isProposing(),
-            LauncherCategorySortService.isRunning(), review != null, ask != null, aiApps);
+            LauncherCategorySortService.isRunning(), review != null, ask != null, offeredApps);
         Resources resources = context.getResources();
         switch (notice) {
             case SORTING:
@@ -252,9 +253,12 @@ final class AppDrawerCategoryEditing {
                 view.setNotice(resources.getString(R.string.app_drawer_category_notice_unfinished),
                     resources.getString(R.string.app_drawer_category_notice_try_again), this::offerAgain);
                 break;
-            case AI_CATEGORY:
-                view.setNotice(resources.getQuantityString(R.plurals.app_drawer_category_ai_notice, aiApps, aiApps),
-                    resources.getString(R.string.app_drawer_category_notice_review), this::offerAi);
+            case CATEGORY_OFFER:
+                int text = offered.categories.contains(AppDrawerCategory.AI)
+                    ? R.plurals.app_drawer_category_ai_notice : R.plurals.app_drawer_category_new_notice;
+                LauncherCategoryPendingApps.Offer shown = offered;
+                view.setNotice(resources.getQuantityString(text, offeredApps, offeredApps),
+                    resources.getString(R.string.app_drawer_category_notice_review), () -> showOffer(shown));
                 break;
             default:
                 view.setNotice(null, null, null);
@@ -279,93 +283,94 @@ final class AppDrawerCategoryEditing {
             .show();
     }
 
-    // ------------------------------------------------------------------ the AI category
+    // ------------------------------------------------------------------ newer categories on offer
 
-    /** The apps, by id, and the file's state {@link #aiMoves} was worked out for; null to do it again. */
-    @Nullable private List<String> aiCheckedIds;
-    /** What the AI category would take on a phone from before it, each from where it is now. */
-    @NonNull private List<LauncherCategoryMoves.Move> aiMoves = Collections.emptyList();
+    /** The apps, list and file state {@link #offer} was worked out for; null to do it again. */
+    @Nullable private List<String> offerCheckedIds;
+    /** What a phone from before some default is offered, each app from where it is now. */
+    @Nullable private LauncherCategoryPendingApps.Offer offer;
 
-    /** This phone has no AI category and has not turned it down. */
-    private boolean aiOnOffer() {
-        return list.current().pending().contains(AppDrawerCategory.AI.slug);
-    }
-
-    /** A category or a placement changed: which apps the AI category would take is out of date. */
+    /** A category or a placement changed: which apps an offer would take is out of date. */
     void categoriesChanged() {
-        aiCheckedIds = null;
-        lookForAiApps();
+        offerCheckedIds = null;
+        lookForOfferedApps();
     }
 
     /**
-     * Works out what the AI category would take, off the main thread, when it is on offer and the
+     * Works out what there is to offer, off the main thread, when the phone lacks a default and the
      * apps are not the ones already looked at; the drawer hears when that is known.
      */
-    void lookForAiApps() {
-        if (!aiOnOffer()) return;
+    void lookForOfferedApps() {
+        if (list.current().pending().isEmpty()) return;
         List<LauncherAppEntry> catalogue = new ArrayList<>(host.catalogue());
-        // Keyed on the apps, not the list: the provider hands out a new list when any app is hidden.
+        // Keyed on the apps, not the catalogue list: the provider hands out a new one when any app is hidden.
         List<String> ids = new ArrayList<>(catalogue.size());
         for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
-        // A sort or a review writes the file, from Settings too, and moves where the apps are now.
+        // A sort or a review writes the file, from Settings too, and moves where the apps are now;
+        // answering one offer brings on the next.
         java.io.File file = LauncherCategoryFile.defaultFile();
-        ids.add(file.lastModified() + ":" + file.length());
-        if (ids.equals(aiCheckedIds)) return;
-        aiCheckedIds = ids;
+        ids.add(file.lastModified() + ":" + file.length() + ":" + LauncherCategoryListStore.version());
+        if (ids.equals(offerCheckedIds)) return;
+        offerCheckedIds = ids;
         Context app = context.getApplicationContext();
         IO.execute(() -> {
-            List<LauncherCategoryMoves.Move> found;
+            LauncherCategoryPendingApps.Offer found;
             try {
-                found = LauncherCategoryPendingApps.movesInto(app, catalogue, AppDrawerCategory.AI);
+                found = LauncherCategoryPendingApps.offer(app, catalogue);
             } catch (RuntimeException e) {
-                found = Collections.emptyList();
+                found = null;
             }
-            List<LauncherCategoryMoves.Move> moves = found;
+            LauncherCategoryPendingApps.Offer result = found;
             main.post(() -> {
-                if (aiCheckedIds != ids) return;
-                aiMoves = moves;
+                if (offerCheckedIds != ids) return;
+                offer = result;
                 host.noticeChanged();
             });
         });
     }
 
-    /** Takes the AI category or turns it down for good; each app is shown with where it is now. */
-    private void offerAi() {
-        List<LauncherCategoryMoves.Move> moves = aiMoves;
-        boolean[] ticked = AppDrawerCategoryMovesDialog.firstTicks(moves);
-        AppDrawerCategoryMovesDialog.moves(context, list.current().adopting(AppDrawerCategory.AI.slug),
-                context.getString(R.string.app_drawer_category_ai_title), moves, ticked)
-            .setPositiveButton(R.string.app_drawer_category_ai_add, (d, which) -> addAi(moves, ticked))
-            .setNegativeButton(R.string.app_drawer_category_ai_decline, (d, which) -> {
-                list.write(list.current().declining(AppDrawerCategory.AI.slug));
+    /** Takes the offered categories or turns them down for good; each app is shown with where it is now. */
+    private void showOffer(@NonNull LauncherCategoryPendingApps.Offer shown) {
+        boolean[] ticked = AppDrawerCategoryMovesDialog.firstTicks(shown.moves);
+        AppDrawerCategoryList with = list.current();
+        for (AppDrawerCategory category : shown.categories) with = with.adopting(category.slug);
+        AppDrawerCategoryMovesDialog.moves(context, with, offerTitle(shown.categories), shown.moves, ticked)
+            .setPositiveButton(R.string.app_drawer_category_offer_add, (d, which) -> accept(shown, ticked))
+            .setNegativeButton(R.string.app_drawer_category_offer_decline, (d, which) -> {
+                LauncherCategoryPendingApps.decline(context.getApplicationContext(), shown);
+                host.reclassify();
                 host.noticeChanged();
             })
             .setNeutralButton(R.string.app_drawer_category_review_later, null)
             .show();
     }
 
-    /**
-     * Takes the AI category and files each app the person was shown: a ticked one under it (a
-     * model's older answer in the file would keep it where it was), the others where they are (the
-     * drawer's rules would move them now that the category exists).
-     */
-    private void addAi(@NonNull List<LauncherCategoryMoves.Move> shown, @NonNull boolean[] ticked) {
-        List<LauncherCategoryMoves.Move> filed = new ArrayList<>();
-        for (int i = 0; i < ticked.length; i++) {
-            LauncherCategoryMoves.Move move = shown.get(i);
-            filed.add(ticked[i] ? move : new LauncherCategoryMoves.Move(move.packageName, move.label,
-                move.fromSlug, move.fromSlug));
-        }
+    @NonNull
+    private String offerTitle(@NonNull List<AppDrawerCategory> categories) {
+        if (categories.contains(AppDrawerCategory.AI))
+            return context.getString(R.string.app_drawer_category_ai_title);
+        Resources resources = context.getResources();
+        return categories.size() == 1
+            ? context.getString(R.string.app_drawer_category_add_title, categories.get(0).label(resources))
+            : context.getString(R.string.app_drawer_category_add_two_title,
+                categories.get(0).label(resources), categories.get(1).label(resources));
+    }
+
+    private void accept(@NonNull LauncherCategoryPendingApps.Offer shown, @NonNull boolean[] ticked) {
         Context app = context.getApplicationContext();
         IO.execute(() -> {
+            boolean ok = true;
             try {
-                new LauncherCategoryReviewStore(app).file(filed);
-            } catch (Exception ignored) {
-                // The rules already place the curated AI apps; a file that cannot be written leaves
-                // only a model's older answers where they were.
+                LauncherCategoryPendingApps.accept(app, shown, ticked);
+            } catch (Exception e) {
+                ok = false;
             }
+            boolean done = ok;
             main.post(() -> {
-                list.write(list.current().adopting(AppDrawerCategory.AI.slug));
+                if (!done) {
+                    AppNotice.show(app, app.getString(R.string.app_drawer_category_review_failed), false);
+                    return;
+                }
                 host.reclassify();
                 host.noticeChanged();
             });

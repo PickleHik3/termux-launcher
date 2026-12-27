@@ -101,6 +101,23 @@ benchmarked only on the fixed list and its tuned descriptions.
     these", and unticked. The rules know nothing of a category you made or renamed, so a move into or out of
     one is never doubtful, right or wrong.
 
+19. **Utilities is split.** Two more defaults: **Devices & Home** (`devices_home`: headphones and
+    audio gear, watches, smart home, TV remotes, printers, car and camera companions) and
+    **Personalisation** (`personalisation`: launchers, icon packs, wallpapers, widgets, themes,
+    keyboards), after Utilities. Browsers, files, security, VPNs, weather, clocks, calculators,
+    system, developer and root tools stay. The sorting prompt's Work & School gains learning and
+    school, and Travel & Local government and local services.
+20. **Until a phone takes a default, its apps stay where they were.** The known-apps list, the rules
+    and a model answer that names Devices & Home or Personalisation file the app in Utilities
+    (`AppDrawerCategoryList.place`, which also keeps AI apps in Work & School), and Utilities'
+    description still names personalisation. A category you made under one of these names stays yours:
+    nothing is filed in it for you, and that default is not offered.
+21. **One offer for both, after AI.** The row above the categories offers one thing at a time: the AI
+    category first, then Devices & Home and Personalisation together, each app with where it is and
+    where it would go. "No thanks" is for good. Apps placed by hand, or filed in a category you made,
+    are not listed and do not move; an unticked app is held where it is. A section for one of them
+    typed into `app-categories.conf` takes it, as with AI.
+
 ## Assumed, confirmed with the design
 
 - Suggestions, Recently added, Linux apps, Desktops and Other stay fixed: they can't be renamed or

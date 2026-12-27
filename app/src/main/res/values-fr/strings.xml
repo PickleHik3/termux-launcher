@@ -813,8 +813,15 @@
     <string name="app_drawer_category_unfinished_body">Le classement s’est arrêté avant la fin.</string>
     <string name="app_drawer_category_unfinished_dismiss">Ignorer</string>
     <string name="app_drawer_category_ai_title">Ajouter une catégorie IA ?</string>
-    <string name="app_drawer_category_ai_add">Ajouter</string>
-    <string name="app_drawer_category_ai_decline">Non merci</string>
+    <string name="app_drawer_category_offer_add">Ajouter</string>
+    <string name="app_drawer_category_offer_decline">Non merci</string>
+    <string name="app_drawer_category_add_title">Ajouter %1$s ?</string>
+    <string name="app_drawer_category_add_two_title">Ajouter %1$s et %2$s ?</string>
+    <plurals name="app_drawer_category_new_notice">
+        <item quantity="one">%1$d appli a sa place dans une nouvelle catégorie</item>
+        <item quantity="many">%1$d applis ont leur place dans de nouvelles catégories</item>
+        <item quantity="other">%1$d applis ont leur place dans de nouvelles catégories</item>
+    </plurals>
     <string name="app_drawer_category_suggest_notice">Des catégories adaptées à vos applis</string>
     <string name="app_drawer_category_suggest_notice_hint">Appuyez pour voir les suggestions</string>
     <string name="app_drawer_category_suggest_title">Suggestions</string>
@@ -872,6 +879,8 @@
     <string name="app_drawer_category_productivity">Travail et études</string>
     <string name="app_drawer_category_ai">IA</string>
     <string name="app_drawer_category_utilities">Utilitaires</string>
+    <string name="app_drawer_category_devices_home">Appareils et maison</string>
+    <string name="app_drawer_category_personalisation">Personnalisation</string>
     <string name="app_drawer_category_games">Jeux</string>
     <string name="app_drawer_category_entertainment">Médias et divertissement</string>
     <string name="app_drawer_category_shopping_food">Achats et repas</string>

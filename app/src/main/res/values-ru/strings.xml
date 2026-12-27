@@ -825,8 +825,16 @@
     <string name="app_drawer_category_unfinished_body">Сортировка остановилась, не закончив.</string>
     <string name="app_drawer_category_unfinished_dismiss">Закрыть</string>
     <string name="app_drawer_category_ai_title">Добавить категорию «ИИ»?</string>
-    <string name="app_drawer_category_ai_add">Добавить</string>
-    <string name="app_drawer_category_ai_decline">Нет, спасибо</string>
+    <string name="app_drawer_category_offer_add">Добавить</string>
+    <string name="app_drawer_category_offer_decline">Нет, спасибо</string>
+    <string name="app_drawer_category_add_title">Добавить «%1$s»?</string>
+    <string name="app_drawer_category_add_two_title">Добавить «%1$s» и «%2$s»?</string>
+    <plurals name="app_drawer_category_new_notice">
+        <item quantity="one">%1$d приложение подходит для новой категории</item>
+        <item quantity="few">%1$d приложения подходят для новых категорий</item>
+        <item quantity="many">%1$d приложений подходят для новых категорий</item>
+        <item quantity="other">%1$d приложения подходят для новых категорий</item>
+    </plurals>
     <string name="app_drawer_category_suggest_notice">Категории под ваши приложения</string>
     <string name="app_drawer_category_suggest_notice_hint">Нажмите, чтобы увидеть варианты</string>
     <string name="app_drawer_category_suggest_title">Подбор категорий</string>
@@ -884,6 +892,8 @@
     <string name="app_drawer_category_productivity">Работа и учёба</string>
     <string name="app_drawer_category_ai">ИИ</string>
     <string name="app_drawer_category_utilities">Инструменты</string>
+    <string name="app_drawer_category_devices_home">Устройства и дом</string>
+    <string name="app_drawer_category_personalisation">Персонализация</string>
     <string name="app_drawer_category_games">Игры</string>
     <string name="app_drawer_category_entertainment">Медиа и развлечения</string>
     <string name="app_drawer_category_shopping_food">Покупки и еда</string>
