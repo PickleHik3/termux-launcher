@@ -42,7 +42,9 @@ import java.util.Set;
  * </pre>
  *
  * <p>The ids are {@code bar.<home|terminal|linux_apps>.row.N},
- * {@code .row.N.show}, {@code .row.N.page.M} (N from 1, M from 2), {@code bar.button.<name>} and
+ * {@code .row.N.show}, {@code .row.N.page.M} (N from 1, M from 2), {@code .top} for the top bar, a
+ * {@code .line.L} (L from 2) after a row, a page or the top bar with more lines than one,
+ * {@code bar.button.<name>} and
  * {@code bar.linux_apps}, whose value is {@code follow} (Terminal's arrangement) or {@code own}.
  *
  * <p><b>One draft per change.</b> Every change is made on a draft: the lines of all three layouts
@@ -56,7 +58,7 @@ import java.util.Set;
  * {@code bar.linux_apps.} while it follows gives it its own copy of Terminal's first.
  *
  * <p>{@code default} removes a line: a row with its show line and pages (a row only while no later
- * one stands), a page with the pages after it (but not one the same file sets), a button (only
+ * one stands), a page with the pages after it and a line with the lines after it (but not one the same file sets), a button (only
  * while no row uses it); a number goes back to its default, and on {@code bar.linux_apps} the whole
  * layout goes back to shipped. Removing a row or page the layout does not have changes nothing. A
  * value equal to the shipped layout is not kept as the user's own. Linking Linux apps drops its
@@ -64,7 +66,7 @@ import java.util.Set;
  *
  * <p>{@link #overrides} is true only for the lines of a layout the user has stored (and for buttons,
  * which only the user defines), so an export carries nothing for an untouched Dock. A stored layout
- * also lists the rows it lacks, up to the most a layout can show, and the page after each row's
+ * also lists the rows it lacks, up to the most a layout can show, and the page and the line after each row's
  * last, as {@link #removed}: an export writes them as {@code default}, so the file brings back an
  * empty or shorter layout on a Dock that has more rows or pages.
  *
@@ -76,7 +78,7 @@ import java.util.Set;
 public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
     /** What an id names. */
-    private enum Type { BUTTON, LINUX_APPS, KEYBOARD, REFLECTION, OUTLINE, FREQUENT, ROW, SHOW, PAGE, TOP }
+    private enum Type { BUTTON, LINUX_APPS, KEYBOARD, REFLECTION, OUTLINE, FREQUENT, ROW, SHOW, PAGE, TOP, LINE }
 
     private static final String PREFIX = "bar.";
     private static final String BUTTON_PREFIX = "bar.button.";
@@ -85,6 +87,8 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     private static final String FOLLOW = "follow";
     private static final String FOLLOW_TERMINAL = "follow terminal";
     private static final String OWN = "own";
+    /** A row's later lines, after the id of the row, the page or the top bar they belong to. */
+    private static final String LINE = ".line.";
     /** The longest row or page number a line can name: 999. */
     private static final int MAX_NUMBER_DIGITS = 3;
     private static final int MOST_ROWS = DockLimits.MOST_ROWS;
@@ -94,15 +98,23 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         @NonNull final Type type;
         @Nullable final DockLayoutKind kind;
         @NonNull final String name;
+        /** The Dock row's number; 0 for the top bar. */
         final int row;
         final int page;
+        /** The line inside the row, from 2; 0 for the row's own id, its first line. */
+        final int line;
 
         Target(@NonNull Type type, @Nullable DockLayoutKind kind, @NonNull String name, int row, int page) {
+            this(type, kind, name, row, page, 0);
+        }
+
+        Target(@NonNull Type type, @Nullable DockLayoutKind kind, @NonNull String name, int row, int page, int line) {
             this.type = type;
             this.kind = kind;
             this.name = name;
             this.row = row;
             this.page = page;
+            this.line = line;
         }
     }
 
@@ -185,8 +197,14 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         if (tail.equals("reflection")) return new Target(Type.REFLECTION, kind, "", 0, 0);
         if (tail.equals("outline")) return new Target(Type.OUTLINE, kind, "", 0, 0);
         if (tail.equals("frequent")) return new Target(Type.FREQUENT, kind, "", 0, 0);
-        // Home's top row: the status items at the top of the screen.
-        if (tail.equals("top")) return kind == DockLayoutKind.HOME ? new Target(Type.TOP, kind, "", 0, 0) : null;
+        int under = tail.lastIndexOf(LINE);
+        if (under > 0) {
+            Target of = parse(id.substring(0, id.length() - tail.length() + under));
+            int line = number(tail.substring(under + LINE.length()), 2);
+            boolean holdsLines = of != null && (of.type == Type.TOP || of.type == Type.ROW || of.type == Type.PAGE);
+            return line < 0 || !holdsLines ? null : new Target(Type.LINE, kind, "", of.row, of.page, line);
+        }
+        if (tail.equals("top")) return new Target(Type.TOP, kind, "", 0, 0);
         if (!tail.startsWith("row.")) return null;
         String[] parts = tail.substring("row.".length()).split("\\.", -1);
         int row = number(parts[0], 1);
@@ -250,9 +268,15 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
                     "The buttons and blocks on row " + target.row + " of the " + layout + " Dock, left to right.")
                     .shownAs("keys, buttons and blocks; . is an empty cell", "not set");
             case TOP:
-                return declaration.described("Home top row",
-                    "The status items at the top of Home, left to right.")
-                    .shownAs("status items; . is an empty cell", "not set");
+                return declaration.described(layout + " top bar",
+                    "The items in the " + layout + " Dock's top bar, left to right.")
+                    .shownAs("keys, buttons and blocks; . is an empty cell", "not set");
+            case LINE:
+                String of = target.row == 0 ? layout + " top bar" : layout + " Dock row " + target.row
+                    + (target.page == 0 ? "" : " page " + target.page);
+                return declaration.described(of + " line " + target.line,
+                    "The buttons and blocks on line " + target.line + ", left to right.")
+                    .shownAs("keys, buttons and blocks; . is an empty cell", "not set");
             case SHOW:
                 return declaration.described(layout + " Dock row " + target.row + " shown",
                     "When row " + target.row + " of the " + layout + " Dock shows.")
@@ -298,18 +322,29 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
             List<DockRow> rows = dockRows(layouts.of(kind));
             // The page after each row's last: taking it away takes every later page of the reader's.
             for (int row = 1; row <= rows.size(); row++) {
-                add(all, prefix + ".row." + row + ".page." + (rows.get(row - 1).pages().size() + 1));
+                String id = prefix + ".row." + row;
+                int pages = rows.get(row - 1).pages().size();
+                int next = rows.get(row - 1).lines() + 1;
+                for (int page = 1; page <= pages; page++) add(all, (page == 1 ? id : id + ".page." + page) + LINE + next);
+                add(all, id + ".page." + (pages + 1));
             }
             for (int row = rows.size() + 1; row <= MOST_ROWS; row++) {
                 add(all, prefix + ".row." + row);
             }
             // An empty top row is listed too, so an export takes another Dock's away.
-            if (kind == DockLayoutKind.HOME && !lines.containsKey(prefix + ".top")) add(all, prefix + ".top");
+            boolean topHolds = lines.containsKey(prefix + ".top");
+            add(all, topHolds ? prefix + ".top" + LINE + (topLines(layouts.of(kind)) + 1) : prefix + ".top");
         }
         return all;
     }
 
-    /** The rows that are numbered: every row but Home's top row, which has a line of its own. */
+    /** How many lines the top bar has; at least 1. */
+    private static int topLines(@NonNull DockLayout layout) {
+        for (DockRow row : layout.rows()) if (row.isTop()) return Math.max(1, row.lines());
+        return 1;
+    }
+
+    /** The rows that are numbered: every row but the top row, which has lines of its own. */
     @NonNull
     private static List<DockRow> dockRows(@NonNull DockLayout layout) {
         List<DockRow> rows = new ArrayList<>(layout.rows().size());
@@ -323,22 +358,26 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     }
 
     /**
-     * A row a stored layout does not have, or a page past a row's last, listed so an export can
+     * A row a stored layout does not have, or a page or a line past a row's last, listed so an export can
      * take it away from another Dock.
      */
     @Override
     public boolean removed(@NonNull SettingDeclaration declaration) {
         Target target = parse(declaration.id);
         if (target == null || target.kind == null) return false;
-        if (target.type == Type.TOP) {
-            return mStore.isStored(target.kind)
-                && com.termux.app.controlbar.dock.StatusItems.top(mStore.current().of(target.kind)).isEmpty();
-        }
-        if (target.type != Type.ROW && target.type != Type.PAGE) return false;
-        if (target.row > MOST_ROWS || !mStore.isStored(target.kind)) return false;
+        boolean counted = target.type == Type.ROW || target.type == Type.PAGE || target.type == Type.LINE
+            || target.type == Type.TOP;
+        if (!counted || target.row > MOST_ROWS || !mStore.isStored(target.kind)) return false;
         DockLayouts layouts = mStore.current();
         if (target.kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) return false;
+        if (target.type == Type.TOP) {
+            return com.termux.app.controlbar.dock.StatusItems.top(layouts.of(target.kind)).isEmpty();
+        }
+        if (target.type == Type.LINE && target.row == 0) return target.line > topLines(layouts.of(target.kind));
         List<DockRow> rows = dockRows(layouts.of(target.kind));
+        if (target.type == Type.LINE) {
+            return target.row <= rows.size() && target.line > rows.get(target.row - 1).lines();
+        }
         if (target.type == Type.ROW) return target.row > rows.size();
         return target.row <= rows.size() && target.page > rows.get(target.row - 1).pages().size();
     }
@@ -626,23 +665,40 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
                 draft.lines.remove(id);
                 draft.lines.remove(id + ".show");
                 for (Iterator<String> it = draft.lines.keySet().iterator(); it.hasNext(); ) {
-                    if (it.next().startsWith(id + ".page.")) it.remove();
+                    String each = it.next();
+                    if (each.startsWith(id + ".page.") || each.startsWith(id + LINE)) it.remove();
                 }
                 break;
             case PAGE:
-                // A page goes with the pages after it, but not with one this draft wrote.
-                String pages = id.substring(0, id.lastIndexOf('.') + 1);
+                removeFrom(draft, id, target.page);
+                break;
+            case LINE:
+                removeFrom(draft, id, target.line);
+                break;
+            case TOP:
                 draft.lines.remove(id);
-                for (Iterator<String> it = draft.lines.keySet().iterator(); it.hasNext(); ) {
-                    String each = it.next();
-                    if (!each.startsWith(pages) || draft.written.contains(each)) continue;
-                    if (number(each.substring(pages.length()), 2) > target.page) it.remove();
-                }
+                removeFrom(draft, id + LINE + 2, 2);
                 break;
             default:
                 draft.lines.remove(id);
         }
         return null;
+    }
+
+    /**
+     * Takes the page or line {@code id}, its family's number {@code number}, out of {@code draft} with the
+     * ones after it, but not with one this draft wrote.
+     */
+    private static void removeFrom(@NonNull Draft draft, @NonNull String id, int number) {
+        String family = id.substring(0, id.lastIndexOf('.') + 1);
+        for (Iterator<String> it = draft.lines.keySet().iterator(); it.hasNext(); ) {
+            String each = it.next();
+            if (!each.startsWith(family) || draft.written.contains(each)) continue;
+            // A page's own lines go with it: "2.line.3" counts as page 2.
+            String rest = each.substring(family.length());
+            int dot = rest.indexOf('.');
+            if (number(dot < 0 ? rest : rest.substring(0, dot), 2) >= number) it.remove();
+        }
     }
 
     /** Linux apps follows Terminal; its own arrangement is dropped for good. */
