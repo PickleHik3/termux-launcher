@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -104,22 +105,25 @@ public final class AppDrawerCategoryMovesDialog {
     }
 
     /**
-     * A long list leaves stacked buttons (long words, large text) a strip that hides the last one:
-     * the list gives back what the buttons are short. Call after {@code show}.
+     * A long list leaves stacked buttons (long words, large text) a strip that hides the last one: the
+     * panel they scroll in is told their whole height, and the list scrolls instead. Told again when the
+     * dialog is laid out anew, as after a turn. Call after {@code show}.
      */
     static void keepButtonsWhole(@NonNull AlertDialog dialog) {
-        ListView list = dialog.getListView();
         Button last = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
-        if (list == null || last == null) return;
-        // The buttons sit in a bar inside a panel that scrolls when it is given less than the bar.
-        View bar = (View) last.getParent();
+        if (last == null) return;
+        LinearLayout bar = (LinearLayout) last.getParent();
         View panel = (View) bar.getParent();
-        panel.post(() -> {
-            int missing = bar.getHeight() - panel.getHeight();
-            if (missing <= 0 || list.getHeight() <= missing) return;
-            list.getLayoutParams().height = list.getHeight() - missing;
-            list.requestLayout();
-        });
+        Runnable tell = () -> {
+            // Never so much that a low screen has no room for the list.
+            int most = bar.getResources().getDisplayMetrics().heightPixels / 3;
+            int whole = bar.getOrientation() == LinearLayout.VERTICAL ? Math.min(bar.getHeight(), most) : 0;
+            if (panel.getMinimumHeight() == whole) return;
+            panel.setMinimumHeight(whole);
+            panel.requestLayout();
+        };
+        bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> bar.post(tell));
+        bar.post(tell);
     }
 
     /** Move is there to press once something is ticked: every move may be a doubtful one. */
