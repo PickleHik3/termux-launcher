@@ -334,6 +334,13 @@ public class GhosttyCoreTest extends TerminalTestCase {
         enterString("$ ");
         assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
         assertFalse(mTerminal.isCursorStyleFromProgram());
+
+        // vim set to leave with a steady block, as many .vimrc do.
+        enterString("\033[?1049h\033[6 q");
+        userPicksCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE);
+        enterString("\033[2 q\033[?1049l");
+        enterString("$ ");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE, mTerminal.getCursorStyle());
     }
 
     public void testColorSchemeFlipReportsOnceUnderMode2031() {

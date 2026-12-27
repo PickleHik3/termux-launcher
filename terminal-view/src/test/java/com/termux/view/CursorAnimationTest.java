@@ -258,6 +258,18 @@ public class CursorAnimationTest {
         assertTrue(shows(CursorAnimation.DONE));
     }
 
+    @Test
+    public void anEndIsNotShownOnTheNextCommand() {
+        showCommands();
+        enter("\033]133;C\007\r\n");
+        draw();
+        enter("\033]133;D;0\007\033]133;A\007$ ");
+        draw();
+        mView.handleKeyCode(android.view.KeyEvent.KEYCODE_DEL, 0);
+        pass(CursorAnimation.ENDED_AFTER_MILLIS + 10);
+        assertPlainAndStill();
+    }
+
     /** With the screen full each line it prints leaves the cursor where it was. */
     @Test
     public void aBuildThatPrintsIsShownRunningForAsLongAsItTakes() {

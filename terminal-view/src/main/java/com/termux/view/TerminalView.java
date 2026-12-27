@@ -5801,7 +5801,8 @@ public final class TerminalView extends View {
             if (!mShown && !mWallOffScreen) invalidate();
             mShown = true;
             // The program that runs is being typed into: it waits for the user, not the user for it.
-            if (mToSay == CursorAnimation.RUNNING) sayLater(null, 0);
+            // And how the last command ended is no longer news once the next one is being typed.
+            if (mToSay != null) sayLater(null, 0);
             if (mCommand == CursorAnimation.RUNNING) {
                 forgetCommand();
                 goOnIn(0);

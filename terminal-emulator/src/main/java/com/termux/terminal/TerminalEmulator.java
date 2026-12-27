@@ -2168,9 +2168,10 @@ public final class TerminalEmulator {
         int shape = state[GhosttyNative.STATE_CURSOR_STYLE];
         if (mGhosttyMainMissedStyle && mScreen == mMainBuffer) {
             mGhosttyMainMissedStyle = false;
-            // The next sync tells whether a program had given this screen a shape of its own.
             core.setDefaultCursorStyle(mUserCursorStyle);
-            shape = GhosttyCore.shapeOf(mUserCursorStyle);
+            // The shape this screen still has is the one from before the pick, not a program's.
+            mCursorStyle = mUserCursorStyle;
+            mGhosttyCursorShape = shape;
         }
         if (mGhosttyCursorShape >= 0 && shape != mGhosttyCursorShape) {
             mCursorStyle = shape == GhosttyNative.CURSOR_BAR ? TERMINAL_CURSOR_STYLE_BAR
