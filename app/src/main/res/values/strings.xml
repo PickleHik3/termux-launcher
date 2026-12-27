@@ -1653,7 +1653,7 @@
         <string name="termux_ai_runtime_action_failed">On-device AI runtime action failed</string>
         <string name="termux_ai_runtime_cancel_requested">Cancel requested</string>
         <string name="termux_ai_runtime_unloaded">Runtime unloaded</string>
-        <string name="termux_ai_model_delete_message">Remove the downloaded or imported On-device AI model entry and any app-private downloaded files for this model.</string>
+        <string name="termux_ai_model_delete_message">Its files are deleted from this phone.</string>
         <string name="termux_ai_model_delete_action">Delete</string>
         <string name="termux_ai_model_delete_action_loaded">Delete (unload first)</string>
         <string name="termux_ai_model_delete_loaded_warning">Unload the model before deleting it.</string>

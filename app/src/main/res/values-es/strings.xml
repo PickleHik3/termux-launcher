@@ -1511,7 +1511,7 @@
     <string name="termux_ai_runtime_action_failed">Falló la acción del motor de IA</string>
     <string name="termux_ai_runtime_cancel_requested">Cancelación solicitada</string>
     <string name="termux_ai_runtime_unloaded">Motor descargado de la memoria</string>
-    <string name="termux_ai_model_delete_message">Quita el modelo de IA descargado o importado y los archivos privados que la app descargó para él.</string>
+    <string name="termux_ai_model_delete_message">Sus archivos se eliminan de este teléfono.</string>
     <string name="termux_ai_model_delete_action">Eliminar</string>
     <string name="termux_ai_model_delete_action_loaded">Eliminar (se descarga antes de la memoria)</string>
     <string name="termux_ai_model_delete_loaded_warning">Descarga el modelo de la memoria antes de eliminarlo.</string>

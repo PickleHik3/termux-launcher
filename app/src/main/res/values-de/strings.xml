@@ -1491,7 +1491,7 @@
     <string name="termux_ai_runtime_action_failed">Aktion der KI-Laufzeit fehlgeschlagen</string>
     <string name="termux_ai_runtime_cancel_requested">Abbruch angefordert</string>
     <string name="termux_ai_runtime_unloaded">Laufzeit entladen</string>
-    <string name="termux_ai_model_delete_message">Entfernt den Eintrag des heruntergeladenen oder importierten KI-Modells und alle dafür heruntergeladenen privaten Dateien der App.</string>
+    <string name="termux_ai_model_delete_message">Seine Dateien werden von diesem Handy gelöscht.</string>
     <string name="termux_ai_model_delete_action">Löschen</string>
     <string name="termux_ai_model_delete_action_loaded">Löschen (vorher entladen)</string>
     <string name="termux_ai_model_delete_loaded_warning">Entlade das Modell, bevor du es löschst.</string>

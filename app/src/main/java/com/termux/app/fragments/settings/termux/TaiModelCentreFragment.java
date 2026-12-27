@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.View;
@@ -1065,7 +1066,7 @@ public class TaiModelCentreFragment extends Fragment
 
     @Override
     public void onLinkMore(@NonNull View anchor) {
-        PopupMenu menu = new PopupMenu(anchor.getContext(), anchor);
+        PopupMenu menu = new PopupMenu(anchor.getContext(), anchor, Gravity.END);
         menu.getMenu().add(Menu.NONE, 1, Menu.NONE, R.string.tai_centre_link_folder);
         menu.setOnMenuItemClickListener(item -> {
             importFlow.startFolder();
@@ -1321,7 +1322,7 @@ public class TaiModelCentreFragment extends Fragment
         Context context = getContext();
         TaiModelSpec spec = row.installed;
         if (context == null || spec == null) return;
-        PopupMenu menu = new PopupMenu(context, anchor);
+        PopupMenu menu = new PopupMenu(context, anchor, Gravity.END);
         Menu items = menu.getMenu();
         if (row.image) {
             // Served on demand by the image routes: nothing to load, make default, tune or bench.
@@ -1541,7 +1542,7 @@ public class TaiModelCentreFragment extends Fragment
 
     private void confirmDeleteChat(@NonNull Context context, @NonNull TaiModelSpec spec) {
         new MaterialAlertDialogBuilder(context)
-            .setTitle(getString(R.string.tai_centre_delete_chat_title, spec.displayName))
+            .setTitle(getString(R.string.tai_centre_delete_chat_title, readableName(spec.id, spec.displayName)))
             .setMessage(deleteMessage(context, getString(R.string.termux_ai_model_delete_message), spec.id))
             .setPositiveButton(R.string.termux_ai_model_delete_action, (dialog, which) -> deleteModel(context, spec.id, null))
             .setNegativeButton(android.R.string.cancel, null)

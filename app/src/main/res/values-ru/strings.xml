@@ -1531,7 +1531,7 @@
     <string name="termux_ai_runtime_action_failed">Действие ИИ на устройстве не выполнено</string>
     <string name="termux_ai_runtime_cancel_requested">Запрошена отмена</string>
     <string name="termux_ai_runtime_unloaded">Среда выгружена</string>
-    <string name="termux_ai_model_delete_message">Удалить скачанную или импортированную модель ИИ на устройстве и её файлы в приложении.</string>
+    <string name="termux_ai_model_delete_message">Её файлы удаляются с этого телефона.</string>
     <string name="termux_ai_model_delete_action">Удалить</string>
     <string name="termux_ai_model_delete_action_loaded">Удалить (сначала выгрузить)</string>
     <string name="termux_ai_model_delete_loaded_warning">Выгрузите модель, прежде чем удалять.</string>

@@ -1511,7 +1511,7 @@
     <string name="termux_ai_runtime_action_failed">Échec de l’action de l’IA sur l’appareil</string>
     <string name="termux_ai_runtime_cancel_requested">Annulation demandée</string>
     <string name="termux_ai_runtime_unloaded">Exécution déchargée</string>
-    <string name="termux_ai_model_delete_message">Supprime le modèle téléchargé ou importé de l’IA sur l’appareil et ses fichiers conservés par l’appli.</string>
+    <string name="termux_ai_model_delete_message">Ses fichiers sont supprimés de ce téléphone.</string>
     <string name="termux_ai_model_delete_action">Supprimer</string>
     <string name="termux_ai_model_delete_action_loaded">Supprimer (décharger d’abord)</string>
     <string name="termux_ai_model_delete_loaded_warning">Déchargez le modèle avant de le supprimer.</string>
