@@ -57,8 +57,7 @@ public final class SettingsRowIcons {
 
     static {
         // Notes: a row that only explains.
-        key(R.drawable.ic_ms_info, "gui_apps_hint", "tai_lan_note", "tai_remote_free_plan",
-            "tai_remote_consent", "terminal_dynamic_colors_hint", "x11_window_manager_hint",
+        key(R.drawable.ic_ms_info, "gui_apps_hint", "tai_lan_note", "terminal_dynamic_colors_hint", "x11_window_manager_hint",
             "linux_display_backend_hint",
             "speech_model_empty", "speech_output_missing", "about", "about_support");
 
@@ -220,19 +219,16 @@ public final class SettingsRowIcons {
         // On-device AI
         key(R.drawable.ic_ms_share, "tai_share_diagnostics");
         key(R.drawable.ic_ms_bolt, "tai_openai_auto_load");
-        key(R.drawable.ic_ms_key, "tai_api_auth_required", "tai_remote_api_key", "tai_huggingface_token",
+        key(R.drawable.ic_ms_key, "tai_api_auth_required", "tai_remote_api_key",
             "keyboard_docs_keys");
         key(R.drawable.ic_ms_wifi, "tai_lan_enabled");
-        key(R.drawable.ic_ms_cloud, "tai_remote_provider_row", "tai_remote_provider");
+        key(R.drawable.ic_ms_cloud, "tai_remote_provider");
         key(R.drawable.ic_ms_open_in_new, "tai_remote_get_key");
         key(R.drawable.ic_ms_smart_toy, "tai_remote_model", "keyboard_voice_polish_model");
         key(R.drawable.ic_ms_image, "tai_remote_images");
         key(R.drawable.ic_ms_alt_route, "tai_remote_routing_row");
         key(R.drawable.ic_ms_network_check, "tai_remote_test");
         key(R.drawable.ic_ms_delete, "tai_remote_remove");
-        key(R.drawable.ic_ms_stop_circle, "tai_runtime_stop");
-        key(R.drawable.ic_ms_eject, "tai_runtime_unload");
-        key(R.drawable.ic_ms_play_circle, "tai_runtime_controls");
         key(R.drawable.ic_ms_mic, "tai_voice_input", "keyboard_sub_voice");
         key(R.drawable.ic_ms_api, "tai_local_api", "pane_agent_api");
 

@@ -13,6 +13,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -31,7 +32,6 @@ import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.termux.R;
 import com.termux.ai.TaiDownloadHub;
-import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiModelCatalog;
 import com.termux.ai.TaiModelSpec;
 
@@ -41,7 +41,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The Model centre's list: link bar, Downloads, follow-up banners, the segmented control, the
+ * The Local model page's list: the model in memory, link bar, Downloads, follow-up banners, the segmented control, the
  * segment's rows and the simultaneous-downloads setting, as one RecyclerView. The fragment
  * rebuilds the whole item list on every hub push and hands it to {@link #submit}; DiffUtil keeps
  * every row whose content is unchanged bound as it is, and a row whose content changed is rebound
@@ -58,10 +58,10 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
     static final int TYPE_SETTING = 7;
     /** The device line on top of every segment. */
     static final int TYPE_HEADER = 8;
-    /** One Functions row. */
-    static final int TYPE_FUNCTION = 9;
-    /** The "Check the GPU" row, last in the Functions list while the GPU is unconfirmed. */
-    static final int TYPE_GPU_CHECK = 10;
+    /** A card that opens something ({@link Action}). */
+    static final int TYPE_ACTION = 9;
+    /** The model in memory, while there is one ({@link Loaded}). */
+    static final int TYPE_LOADED = 10;
 
     /** What a tap on the list asks the fragment to do. */
     interface Callbacks {
@@ -85,17 +85,10 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         void onBannerAction(@NonNull Banner banner);
         void onBannerDismiss(@NonNull Banner banner);
         void onParallelSelected(int parallel);
-        /** A Functions row was tapped: open that function's picker sheet. */
-        void onFunctionClicked(@NonNull TaiFunction function);
-        /** A Functions row's "Check how it runs on this phone" was tapped. */
-        default void onFunctionCheckOffer(@NonNull TaiFunction function) {
-        }
-        /** The "Check the GPU" row was tapped. */
-        default void onGpuCheck() {
-        }
-        /** A Functions row's offer was dismissed with "Not now". */
-        default void onFunctionCheckOfferDismissed(@NonNull TaiFunction function) {
-        }
+        /** A card that opens something was tapped, by its {@link Action#id}. */
+        void onAction(@NonNull String id);
+        /** The loaded model's Stop or Unload. */
+        void onLoadedAction();
     }
 
     /** One entry of the list. {@link #signature} is what DiffUtil compares for "same content". */
@@ -235,6 +228,30 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         }
     }
 
+    /** A card that opens something: Check the GPU, the Hugging Face token. */
+    static final class Action {
+        @NonNull final String id;
+        @NonNull final String title;
+        @NonNull final String summary;
+
+        Action(@NonNull String id, @NonNull String title, @NonNull String summary) {
+            this.id = id;
+            this.title = title;
+            this.summary = summary;
+        }
+    }
+
+    /** The model in memory. */
+    static final class Loaded {
+        @NonNull final String name;
+        @NonNull final TaiLoadedModel.Card card;
+
+        Loaded(@NonNull String name, @NonNull TaiLoadedModel.Card card) {
+            this.name = name;
+            this.card = card;
+        }
+    }
+
     static final class Segments {
         final int selected;
         @NonNull final CharSequence[] labels;
@@ -305,8 +322,8 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             case TYPE_SEGMENTS: return new SegmentsHolder(inflater.inflate(R.layout.item_tai_centre_segments, parent, false));
             case TYPE_MODEL: return new ModelHolder(inflater.inflate(R.layout.item_tai_centre_model, parent, false));
             case TYPE_HEADER: return new HeaderHolder(inflater.inflate(R.layout.item_tai_centre_header, parent, false));
-            case TYPE_FUNCTION: return new FunctionHolder(inflater.inflate(R.layout.item_tai_centre_function, parent, false));
-            case TYPE_GPU_CHECK: return new GpuCheckHolder(inflater.inflate(R.layout.item_tai_centre_function, parent, false));
+            case TYPE_ACTION: return new ActionHolder(inflater.inflate(R.layout.item_tai_centre_action, parent, false));
+            case TYPE_LOADED: return new LoadedHolder(inflater.inflate(R.layout.item_tai_centre_loaded, parent, false));
             case TYPE_SETTING: return new SettingHolder(inflater.inflate(R.layout.item_tai_centre_setting, parent, false));
             default: return new EmptyHolder(inflater.inflate(R.layout.item_tai_centre_empty, parent, false));
         }
@@ -323,7 +340,8 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         else if (holder instanceof ModelHolder) ((ModelHolder) holder).bind((ModelRow) item.data);
         else if (holder instanceof SettingHolder) ((SettingHolder) holder).bind((Integer) item.data);
         else if (holder instanceof HeaderHolder) ((HeaderHolder) holder).bind((Header) item.data);
-        else if (holder instanceof FunctionHolder) ((FunctionHolder) holder).bind((TaiFunctionRows.FunctionRow) item.data);
+        else if (holder instanceof ActionHolder) ((ActionHolder) holder).bind((Action) item.data);
+        else if (holder instanceof LoadedHolder) ((LoadedHolder) holder).bind((Loaded) item.data);
         else if (holder instanceof EmptyHolder) ((EmptyHolder) holder).bind((Empty) item.data);
         if (item.arrive && arrived.add(item.type + ":" + item.key)) {
             View target = holder.itemView.findViewById(item.type == TYPE_BANNER ? R.id.tai_centre_banner : R.id.tai_centre_shell);
@@ -771,57 +789,43 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         }
     }
 
-    private final class FunctionHolder extends RecyclerView.ViewHolder {
-        final View core;
-        final TextView name;
-        final TextView badge;
+    private final class ActionHolder extends RecyclerView.ViewHolder {
+        final TextView title;
         final TextView summary;
-        final TextView reason;
-        final TextView warning;
-        final View offerBar;
-        final TextView offer;
-        @Nullable TaiFunctionRows.FunctionRow row;
+        @NonNull String id = "";
 
-        FunctionHolder(@NonNull View view) {
+        ActionHolder(@NonNull View view) {
             super(view);
-            core = view.findViewById(R.id.tai_centre_shell);
-            name = view.findViewById(R.id.tai_fn_name);
-            badge = view.findViewById(R.id.tai_fn_badge);
-            summary = view.findViewById(R.id.tai_fn_summary);
-            reason = view.findViewById(R.id.tai_fn_reason);
-            warning = view.findViewById(R.id.tai_fn_warning);
-            offerBar = view.findViewById(R.id.tai_fn_offer_bar);
-            offer = view.findViewById(R.id.tai_fn_offer);
-            view.findViewById(R.id.tai_fn_offer_dismiss).setOnClickListener(v -> {
-                if (row != null) callbacks.onFunctionCheckOfferDismissed(row.function);
-            });
-            core.setOnClickListener(v -> {
-                if (row != null) callbacks.onFunctionClicked(row.function);
-            });
-            offer.setOnClickListener(v -> {
-                if (row != null) callbacks.onFunctionCheckOffer(row.function);
-            });
+            title = view.findViewById(R.id.tai_action_title);
+            summary = view.findViewById(R.id.tai_action_summary);
+            view.findViewById(R.id.tai_centre_shell).setOnClickListener(v -> callbacks.onAction(id));
         }
 
-        void bind(@NonNull TaiFunctionRows.FunctionRow next) {
-            row = next;
-            setText(name, next.name);
-            setText(badge, next.badge);
-            setText(summary, next.summary);
-            setText(reason, next.reason);
-            warning.setVisibility(next.warnBackground ? View.VISIBLE : View.GONE);
-            offerBar.setVisibility(next.offerCheck ? View.VISIBLE : View.GONE);
-            core.setContentDescription(itemView.getContext().getString(R.string.tai_fn_row_desc, next.name, next.summary));
+        void bind(@NonNull Action action) {
+            id = action.id;
+            setText(title, action.title);
+            setText(summary, action.summary);
         }
     }
 
-    /** The "Check the GPU" row: the Functions row's card with a title and one line, opening the feature check. */
-    private final class GpuCheckHolder extends RecyclerView.ViewHolder {
-        GpuCheckHolder(@NonNull View view) {
+    private final class LoadedHolder extends RecyclerView.ViewHolder {
+        final TextView name;
+        final TextView line;
+        final Button action;
+
+        LoadedHolder(@NonNull View view) {
             super(view);
-            ((TextView) view.findViewById(R.id.tai_fn_name)).setText(R.string.tai_fn_gpu_check);
-            ((TextView) view.findViewById(R.id.tai_fn_summary)).setText(R.string.tai_fn_gpu_check_summary);
-            view.findViewById(R.id.tai_centre_shell).setOnClickListener(v -> callbacks.onGpuCheck());
+            name = view.findViewById(R.id.tai_loaded_name);
+            line = view.findViewById(R.id.tai_loaded_line);
+            action = view.findViewById(R.id.tai_loaded_action);
+            action.setOnClickListener(v -> callbacks.onLoadedAction());
+        }
+
+        void bind(@NonNull Loaded loaded) {
+            setText(name, loaded.name);
+            setText(line, loaded.card.line);
+            action.setText(loaded.card.stop ? R.string.assistant_stop : R.string.assistant_model_unload);
+            action.setEnabled(loaded.card.enabled);
         }
     }
 

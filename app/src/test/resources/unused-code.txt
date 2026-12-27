@@ -908,7 +908,6 @@ com.termux.app.fragments.settings.termux.TaiBenchSession.downloadedIds
 com.termux.app.fragments.settings.termux.TaiImportCard.quoteFor(String, String)
 com.termux.app.fragments.settings.termux.TaiModelCentreAdapter.BannerHolder.icon
 com.termux.app.fragments.settings.termux.TaiModelCentreAdapter.BannerHolder.strip
-com.termux.app.fragments.settings.termux.TaiModelCentreFragment.tidyLevel
 com.termux.app.fragments.settings.termux.TaiModelCentreRows.Summary.failed
 com.termux.app.fragments.settings.termux.TaiOverridesPreference.itemCount()
 com.termux.app.fragments.settings.trmx.TrmxSettingsSearch.entries()

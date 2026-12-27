@@ -21,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.DefaultItemAnimator;
@@ -36,7 +37,6 @@ import com.termux.ai.TaiDownloadHub;
 import com.termux.ai.TaiRuntimePresence;
 import com.termux.ai.TaiDownloadQueue;
 import com.termux.ai.TaiFeatureCheckRunner;
-import com.termux.ai.TaiFeatureCheckStore;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
@@ -55,7 +55,6 @@ import com.termux.ai.TaiReadAloud;
 import com.termux.ai.TaiTtsModels;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.notice.AppNotice;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -74,11 +73,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The Model centre: one screen that shows what each function uses and gets, downloads and manages
- * every model (tai-device-tiers spec §4). A device line on top, the live Downloads with pause,
- * resume, "start now", retry and cancel, then one list under a Functions | Installed | Get models
- * segmented control: a row per function that opens its picker sheet, what is on the phone with the
- * functions that use it, and what the catalogue offers (with the link bar for any other model).
+ * AI features › Local model: gets, downloads and manages every model on this phone (tai-device-tiers
+ * spec §4). A device line on top, the model in memory with Stop or Unload, the live Downloads with
+ * pause, resume, "start now", retry and cancel, then one list under an Installed | Get models
+ * segmented control: what is on the phone with the functions that use it, and what the catalogue
+ * offers (with the link bar for any other model). Which function uses what is chosen on AI features.
  *
  * <p>A plain {@link Fragment} over a RecyclerView rather than a preference screen: the rows are
  * nested cards with several live controls each (a bar, two round buttons, a pill), the top has a
@@ -97,19 +96,19 @@ public class TaiModelCentreFragment extends Fragment
     implements TaiDownloadHub.Listener, TaiImportFlow.Host, TaiModelCentreAdapter.Callbacks {
 
     /** Deep-link segments, passed as {@link SettingsActivity#EXTRA_INITIAL_PLACE}. */
-    public static final String SEGMENT_FUNCTIONS = "functions";
     public static final String SEGMENT_INSTALLED = "installed";
     public static final String SEGMENT_GET = "get";
     /** The old Chat and Speech segments are one Get models segment now; the names still open it. */
     public static final String SEGMENT_CHAT = SEGMENT_GET;
     public static final String SEGMENT_SPEECH = SEGMENT_GET;
-    private static final String[] SEGMENTS = {SEGMENT_FUNCTIONS, SEGMENT_INSTALLED, SEGMENT_GET};
-    private static final int SEGMENT_FUNCTIONS_INDEX = 0;
-    private static final int SEGMENT_INSTALLED_INDEX = 1;
-    private static final int SEGMENT_GET_INDEX = 2;
+    private static final int SEGMENT_INSTALLED_INDEX = 0;
+    private static final int SEGMENT_GET_INDEX = 1;
+    /** The cards that open something. */
+    private static final String ACTION_GPU_CHECK = "gpu-check";
+    private static final String ACTION_TOKEN = "huggingface-token";
     /** How long a row brought into view by a deep link keeps its ring. */
     private static final long HIGHLIGHT_MS = 2400L;
-    private static final String STATE_SEGMENT = "tai_centre_segment";
+    private static final String STATE_SEGMENT = "tai_centre_place";
     private static final String STATE_LINK = "tai_centre_link";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -154,10 +153,9 @@ public class TaiModelCentreFragment extends Fragment
     @Nullable private TaiModelSpec installedLayered;
     /** Installed speech-output (voice) models; shown under Installed and never as chat or speech-to-text. */
     @NonNull private List<TaiModelSpec> installedVoice = Collections.emptyList();
-    /** The resolver for this phone's picks, rebuilt with the installed models; the Functions rows read it. */
+    /** The resolver for this phone's picks, rebuilt with the installed models. */
     @Nullable private TaiFunctionModels functionModels;
     @NonNull private String deviceLine = "";
-    @NonNull private List<TaiFunctionRows.FunctionRow> functionRows = Collections.emptyList();
     /** The feature the "Check the GPU" row opens the check for; null hides the row (the GPU is confirmed or not offered). */
     @Nullable private TaiFunction gpuCheckFeature;
     /** "Used by: ..." per installed model id, empty text for a model no function uses. */
@@ -166,7 +164,6 @@ public class TaiModelCentreFragment extends Fragment
     @NonNull private Map<String, String> deleteWarnings = Collections.emptyMap();
     /** Bumped per {@link #loadFunctions}, so only the newest read is applied. */
     private int functionsGeneration;
-    @NonNull private String tidyLevel = "polished";
     /** A model row a deep link asked for: scrolled to and ringed on the next {@link #rebuild}, then cleared. */
     @Nullable private String pendingScrollKey;
     /** The row ringed right now, until {@link #HIGHLIGHT_MS} passes. */
@@ -175,6 +172,7 @@ public class TaiModelCentreFragment extends Fragment
     @Nullable private String defaultId;
     @Nullable private String voiceId;
     @Nullable private String loadedId;
+    private final TaiLoadedModel loadedModel = new TaiLoadedModel(this::isAdded, this::rebuild);
     /** Model availability tells us the runtime loaded or unloaded something: the "In use" pill follows. */
     private final ModelAvailability.Listener loadedListener = () -> {
         Context current = getContext();
@@ -183,6 +181,8 @@ public class TaiModelCentreFragment extends Fragment
     /** Best ranked writing speed per model id, for the quiet speed pill; refreshed on {@link #onStart}. */
     @NonNull private Map<String, Double> benchmarkSpeeds = Collections.emptyMap();
     private int parallel = TaiDownloadQueue.DEFAULT_PARALLEL;
+    /** A Hugging Face token is saved. */
+    private boolean tokenSet;
     private long deviceMemoryBytes = -1L;
 
     /** Arguments that open the centre on one segment. */
@@ -208,11 +208,10 @@ public class TaiModelCentreFragment extends Fragment
         }
     }
 
-    /** The segment a deep link names; the old "chat" and "speech" are Get models, anything else Functions. */
+    /** The segment a deep link names; the old "chat" and "speech" are Get models, anything else Installed. */
     static int segmentIndex(@Nullable String segment) {
-        if (SEGMENT_INSTALLED.equals(segment)) return SEGMENT_INSTALLED_INDEX;
-        if (SEGMENT_GET.equals(segment) || "chat".equals(segment) || "speech".equals(segment)) return SEGMENT_GET_INDEX;
-        return SEGMENT_FUNCTIONS_INDEX;
+        return SEGMENT_GET.equals(segment) || "chat".equals(segment) || "speech".equals(segment)
+            ? SEGMENT_GET_INDEX : SEGMENT_INSTALLED_INDEX;
     }
 
     @Override
@@ -282,7 +281,7 @@ public class TaiModelCentreFragment extends Fragment
     /**
      * The GPU probe runs in {@code :tai_runtime} as it starts; while this phone has none on file, the
      * page starts the runtime for it, on a thread of its own (the wait can be seconds), and reloads
-     * the Functions rows when the facts land. Nothing happens once the facts are known.
+     * what each model is used for when the facts land. Nothing happens once the facts are known.
      */
     private void requestGpuProbe(@NonNull Context context) {
         Context app = context.getApplicationContext();
@@ -325,6 +324,7 @@ public class TaiModelCentreFragment extends Fragment
         Context context = getContext();
         if (context != null) TaiDownloadHub.get(context).removeListener(this);
         if (context != null) ModelAvailability.get(context).removeListener(loadedListener);
+        loadedModel.stop();
         super.onStop();
     }
 
@@ -338,6 +338,7 @@ public class TaiModelCentreFragment extends Fragment
     @Override
     public void onDestroy() {
         executor.shutdownNow();
+        loadedModel.shutdown();
         super.onDestroy();
     }
 
@@ -391,13 +392,14 @@ public class TaiModelCentreFragment extends Fragment
         TaiModelSpec active = TaiSpeechModels.chooseActive(settings.getSttModelId(), installedSpeech);
         voiceId = active == null ? null : active.id;
         parallel = settings.getDownloadParallel();
+        tokenSet = !settings.getHuggingFaceToken().trim().isEmpty();
         loadFunctions(context);
     }
 
     /**
-     * The Functions rows, the device line, the "Used by" lines and the delete warnings: resolved once
-     * per change of what is installed, never on a progress tick. Each row and warning is the function's
-     * feature load plan, so the Centre says what a load does; the plans read the model store, the
+     * The device line, the "Used by" lines and the delete warnings: resolved once
+     * per change of what is installed, never on a progress tick. Each warning is the function's
+     * feature load plan, so the page says what a load does; the plans read the model store, the
      * settings and the evidence files, so this runs off the main thread and the newest read wins.
      */
     private void loadFunctions(@NonNull Context context) {
@@ -413,10 +415,6 @@ public class TaiModelCentreFragment extends Fragment
             TaiFeaturePlans plans = TaiFeaturePlans.forContext(app, models);
             TaiFunctionRows.Planner planner = plans::plan;
             TaiFunctionLabels labels = new TaiFunctionLabels(app, installed);
-            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
-            String level = prefs == null ? "polished" : prefs.getInAppKeyboardVoicePolishLevel();
-            List<TaiFunctionRows.FunctionRow> rows = withCheckOffers(app, plans,
-                TaiFunctionRows.functionRows(models, planner, labels, level));
             TaiFunction gpuCheck = null;
             if (offersGpuCheck(gpuProbed, models.env())) {
                 try {
@@ -446,8 +444,6 @@ public class TaiModelCentreFragment extends Fragment
             handler.post(() -> {
                 if (!isAdded() || generation != functionsGeneration) return;
                 functionModels = models;
-                tidyLevel = level;
-                functionRows = rows;
                 gpuCheckFeature = gpuCheckFor;
                 deviceLine = device;
                 usedBy = used;
@@ -477,6 +473,7 @@ public class TaiModelCentreFragment extends Fragment
                 if (!isAdded()) return;
                 boolean changed = !java.util.Objects.equals(loadedId, finalId);
                 loadedId = finalId;
+                loadedModel.follow(app, finalId);
                 if (changed || !onlyIfChanged) rebuild();
             });
         });
@@ -509,7 +506,7 @@ public class TaiModelCentreFragment extends Fragment
         if (context == null) return;
         // A deep link's row is ringed from the rebuild that shows it; the ring clears itself after a moment.
         String scrollTarget = null;
-        if (pendingScrollKey != null && segment != SEGMENT_FUNCTIONS_INDEX) {
+        if (pendingScrollKey != null) {
             scrollTarget = pendingScrollKey;
             highlightKey = pendingScrollKey;
             pendingScrollKey = null;
@@ -522,35 +519,67 @@ public class TaiModelCentreFragment extends Fragment
         items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_HEADER, "header", "header|" + deviceLine,
             new TaiModelCentreAdapter.Header(deviceLine), false));
 
+        TaiLoadedModel.Card loaded = loadedModel.card();
+        if (loaded != null) {
+            String name = new TaiFunctionLabels(context, installedAll).modelName(loaded.modelId);
+            items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_LOADED, "loaded",
+                name + "|" + loaded.signature(), new TaiModelCentreAdapter.Loaded(name, loaded), false));
+        }
+
         Set<String> busy = addDownloads(context, items);
         addBanners(context, items);
 
         CharSequence[] labels = {
-            getString(R.string.tai_fn_segment_functions),
             getString(R.string.tai_centre_segment_installed),
             getString(R.string.tai_fn_segment_get)};
         items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_SEGMENTS, "segments", "segments|" + segment,
             new TaiModelCentreAdapter.Segments(segment, labels), false));
-        switch (segment) {
-            case SEGMENT_INSTALLED_INDEX:
-                addInstalled(context, items);
-                break;
-            case SEGMENT_GET_INDEX:
-                // The import bar leads the segment: a link or a file is how any model outside the catalogue arrives.
-                items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_LINK, "link",
-                    "link|" + linkText + "|" + linkError, new TaiModelCentreAdapter.LinkBar(linkText, linkError), false));
-                addGetModels(context, items, busy);
-                break;
-            default:
-                addFunctions(items);
-                break;
-        }
-        if (segment != SEGMENT_FUNCTIONS_INDEX) {
+        if (segment == SEGMENT_INSTALLED_INDEX) {
+            if (gpuCheckFeature != null) {
+                addAction(items, ACTION_GPU_CHECK, R.string.tai_fn_gpu_check, R.string.tai_fn_gpu_check_summary);
+            }
+            addInstalled(context, items);
+        } else {
+            // The import bar leads the segment: a link or a file is how any model outside the catalogue arrives.
+            items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_LINK, "link",
+                "link|" + linkText + "|" + linkError, new TaiModelCentreAdapter.LinkBar(linkText, linkError), false));
+            addGetModels(context, items, busy);
             items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_SETTING, "parallel", "parallel|" + parallel,
                 parallel, false));
+            addAction(items, ACTION_TOKEN, R.string.termux_ai_huggingface_token_title,
+                tokenSet ? R.string.tai_token_saved_summary : R.string.tai_token_summary);
         }
         adapter.submit(items);
         if (scrollTarget != null) scrollToModel(scrollTarget);
+    }
+
+    private void addAction(@NonNull List<TaiModelCentreAdapter.Item> items, @NonNull String id, @StringRes int title,
+                           @StringRes int summary) {
+        TaiModelCentreAdapter.Action action = new TaiModelCentreAdapter.Action(id, getString(title), getString(summary));
+        items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_ACTION, id,
+            id + "|" + action.summary, action, false));
+    }
+
+    @Override
+    public void onAction(@NonNull String id) {
+        Context context = getContext();
+        if (context == null) return;
+        if (ACTION_GPU_CHECK.equals(id)) {
+            // The feature check's result settles the GPU verdict.
+            if (gpuCheckFeature != null) TaiBenchHomeFragment.openFeatureCheck(getActivity(), gpuCheckFeature);
+        } else {
+            TaiHuggingFaceTokenDialog.show(context, () -> {
+                if (!isAdded()) return;
+                loadInstalled(context);
+                rebuild();
+            });
+        }
+    }
+
+    @Override
+    public void onLoadedAction() {
+        Context context = getContext();
+        if (context != null) loadedModel.act(context);
     }
 
     /** The catalogue as the Get models grouping reads it (what each entry is, by capability). */
@@ -677,24 +706,6 @@ public class TaiModelCentreFragment extends Fragment
     }
 
     /** One row per function the platform allows; a tap opens that function's picker sheet. */
-    private void addFunctions(@NonNull List<TaiModelCentreAdapter.Item> items) {
-        for (TaiFunctionRows.FunctionRow row : functionRows) {
-            items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_FUNCTION, row.function.name(),
-                row.signature(), row, false));
-        }
-        if (gpuCheckFeature != null) {
-            items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_GPU_CHECK, "gpu-check", "gpu-check",
-                null, false));
-        }
-    }
-
-    /** "Check the GPU": opens the feature check, whose result settles the GPU verdict. */
-    @Override
-    public void onGpuCheck() {
-        TaiFunction feature = gpuCheckFeature;
-        if (feature != null) TaiBenchHomeFragment.openFeatureCheck(getActivity(), feature);
-    }
-
     /** Brings a deep-linked model row to the top of the list once it is there. */
     private void scrollToModel(@NonNull String modelId) {
         RecyclerView list = listView;
@@ -1083,7 +1094,7 @@ public class TaiModelCentreFragment extends Fragment
 
     @Override
     public void onSegmentSelected(int index) {
-        if (index < 0 || index >= SEGMENTS.length || index == segment) return;
+        if (index == segment) return;
         segment = index;
         rebuild();
     }
@@ -1415,88 +1426,7 @@ public class TaiModelCentreFragment extends Fragment
             .show();
     }
 
-    /**
-     * The feature check's one-time offer (decision 5) on the first row whose feature runs a model on this phone
-     * that has never been checked for it, until the offer is taken or dismissed; the next row's offer follows
-     * once this one is handled, so an upgrade never shows them all at once. Reads the results file: off the
-     * main thread.
-     */
-    @NonNull
-    private static List<TaiFunctionRows.FunctionRow> withCheckOffers(@NonNull Context app, @NonNull TaiFeaturePlans plans,
-                                                                     @NonNull List<TaiFunctionRows.FunctionRow> rows) {
-        List<TaiFunctionRows.FunctionRow> out = new ArrayList<>(rows.size());
-        try {
-            List<TaiFunction> inUse = TaiFeatureCheckRunner.featuresInUse(plans);
-            List<org.json.JSONObject> records = TaiFeatureCheckStore.in(app.getFilesDir()).records();
-            TaiSettings settings = new TaiSettings(app);
-            for (TaiFunctionRows.FunctionRow row : rows) {
-                String model = inUse.contains(row.function) ? plans.plan(row.function).modelId : null;
-                boolean offer = model != null && !settings.isFeatureCheckOffered(row.function, model)
-                    && !checked(records, row.function, model);
-                out.add(row.withOffer(offer));
-            }
-        } catch (RuntimeException e) {
-            return rows;
-        }
-        return firstOfferOnly(out);
-    }
-
-    /** The rows with only the first offer left on: one offer at a time, the next after this one is handled. */
-    @NonNull
-    static List<TaiFunctionRows.FunctionRow> firstOfferOnly(@NonNull List<TaiFunctionRows.FunctionRow> rows) {
-        List<TaiFunctionRows.FunctionRow> out = new ArrayList<>(rows.size());
-        boolean offered = false;
-        for (TaiFunctionRows.FunctionRow row : rows) {
-            out.add(row.withOffer(row.offerCheck && !offered));
-            offered |= row.offerCheck;
-        }
-        return out;
-    }
-
-    /** Whether any check of {@code feature} on {@code modelId} is on file. */
-    private static boolean checked(@NonNull List<org.json.JSONObject> records, @NonNull TaiFunction feature, @NonNull String modelId) {
-        String base = com.termux.ai.TaiFeatureCheck.baseModelId(modelId);
-        for (org.json.JSONObject record : records) {
-            if (feature.id().equals(record.optString("feature", ""))
-                && base.equals(com.termux.ai.TaiFeatureCheck.baseModelId(record.optString("modelId", "")))) return true;
-        }
-        return false;
-    }
-
-    /** "Check how it runs on this phone": taken once, then the benchmark opens with that feature's check ready. */
-    @Override
-    public void onFunctionCheckOffer(@NonNull TaiFunction function) {
-        if (markCheckOfferHandled(function, false)) TaiBenchHomeFragment.openFeatureCheck(getActivity(), function);
-    }
-
-    /** "Not now" on the offer: it is not made again for this feature, and the next feature's offer shows. */
-    @Override
-    public void onFunctionCheckOfferDismissed(@NonNull TaiFunction function) {
-        markCheckOfferHandled(function, true);
-    }
-
-    /** Remembers the offer as handled off the main thread; {@code reload} then redraws the rows. False without a context. */
-    private boolean markCheckOfferHandled(@NonNull TaiFunction function, boolean reload) {
-        Context context = getContext();
-        TaiFunctionModels models = functionModels;
-        if (context == null || models == null || executor.isShutdown()) return false;
-        Context app = context.getApplicationContext();
-        executor.execute(() -> {
-            String model = TaiFeaturePlans.forContext(app, models).plan(function).modelId;
-            if (model != null) new TaiSettings(app).markFeatureCheckOffered(function, model);
-            if (reload) handler.post(() -> {
-                if (isAdded()) loadFunctions(app);
-            });
-        });
-        return true;
-    }
-
-    @Override
-    public void onFunctionClicked(@NonNull TaiFunction function) {
-        TaiFunctionPickerSheet.show(this, function, changed -> onFunctionChanged());
-    }
-
-    /** A pick changed in the sheet: the Functions rows and the "Used by" lines follow. */
+    /** A pick changed in the sheet: the "Used by" lines follow. */
     private void onFunctionChanged() {
         Context context = getContext();
         if (context == null || !isAdded()) return;
@@ -1798,6 +1728,6 @@ public class TaiModelCentreFragment extends Fragment
     @VisibleForTesting
     @NonNull
     String currentSegment() {
-        return SEGMENTS[segment];
+        return segment == SEGMENT_GET_INDEX ? SEGMENT_GET : SEGMENT_INSTALLED;
     }
 }

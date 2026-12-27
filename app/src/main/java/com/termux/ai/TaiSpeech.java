@@ -453,7 +453,7 @@ public final class TaiSpeech {
             return manager.openAiRequestError(400, "tts_model_not_installed", "Model '" + modelId + "' is not installed.", "model");
         }
         return manager.openAiRequestError(400, "tts_model_not_installed",
-            "No voice model is installed. Get one in On-device AI settings > Model centre > Get models > Read aloud.", "model");
+            "No voice model is installed. Get one in Settings > AI features > Local model > Get models > Read aloud.", "model");
     }
 
     /** The runtime-process body: the parsed request with the resolved spec riding along. */
@@ -551,7 +551,7 @@ public final class TaiSpeech {
         String modelId = speechModelIdFor(request);
         if (modelId.isEmpty()) {
             return manager.openAiRequestError(400, "stt_model_not_configured",
-                "No speech-to-text model is installed. Get one in On-device AI settings > Model centre > Speech.", "model");
+                "No speech-to-text model is installed. Get one in Settings > AI features > Local model > Get models > Speech.", "model");
         }
         TaiModelSpec spec = manager.resolveModel(request, modelId);
         if (spec == null) return manager.openAiRequestError(404, "model_not_found", "Unknown model: " + modelId, "model");

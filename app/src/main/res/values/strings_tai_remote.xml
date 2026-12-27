@@ -1,47 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TAI settings → Remote model: a bring-your-own-key, OpenAI-compatible server. -->
+<!-- Settings › AI features › Online model: a service with the user's own key, or an address of their own. -->
 <resources>
-    <!-- The row on the On-device AI page -->
-    <string name="tai_remote_row_title">Remote model</string>
-    <string name="tai_remote_row_summary_off">Use a model from Google, OpenRouter, Groq, Mistral or your own server</string>
-    <string name="tai_remote_row_summary_on">%1$s on %2$s</string>
+    <!-- The Online model page and its row on AI features -->
+    <string name="tai_remote_screen_title">Online model</string>
+    <string name="tai_remote_row_summary_off">Not set up</string>
 
-    <!-- The Remote model screen -->
-    <string name="tai_remote_screen_title">Remote model</string>
-    <string name="tai_remote_server_header">Server</string>
-    <string name="tai_remote_model_header">Model</string>
-    <string name="tai_remote_actions_header">Manage</string>
-
-    <string name="tai_remote_provider_title">Provider</string>
-    <string name="tai_remote_provider_summary_none">Choose a provider</string>
+    <string name="tai_remote_service_header">Service</string>
     <string name="tai_remote_provider_custom">Custom</string>
-    <string name="tai_remote_get_key_title">Get a key</string>
-    <string name="tai_remote_get_key_summary">Create one on %1$s</string>
-    <string name="tai_remote_free_plan_note">The free plan may use what you send to improve its models.</string>
+    <string name="tai_remote_note_groq">Fast, with a few hundred requests a day.</string>
+    <string name="tai_remote_note_google">Google may read what you send and use it to improve its products. Not allowed in the EU, UK or Switzerland.</string>
+    <string name="tai_remote_note_openrouter">About 50 requests a day for free.</string>
+    <string name="tai_remote_note_mistral">The free plan may use what you send to improve its models.</string>
+    <string name="tai_remote_note_nvidia">Strong models. Signing up needs a phone number it accepts.</string>
 
-    <string name="tai_remote_base_url_title">Server address</string>
+    <string name="tai_remote_get_free_key_title">Get a free key</string>
+    <string name="tai_remote_get_key_title">Get a key</string>
+    <string name="tai_remote_get_key_summary">Opens %1$s in your browser</string>
+
+    <string name="tai_remote_base_url_title">Address</string>
     <string name="tai_remote_base_url_summary_none">Not set</string>
     <string name="tai_remote_base_url_summary_unencrypted">%1$s · Unencrypted</string>
     <string name="tai_remote_base_url_hint">https://api.openai.com/v1</string>
-    <string name="tai_remote_preset_openai">OpenAI</string>
     <string name="tai_remote_preset_local">Server on this phone or LAN</string>
     <string name="tai_remote_url_unencrypted_note">Unencrypted. Allowed only for this phone and your own network.</string>
     <string name="tai_remote_url_bad_scheme">Use an address that starts with https:// or http://.</string>
     <string name="tai_remote_url_public_http">Use https for servers on the internet. Plain http works only for this phone and your own network.</string>
     <string name="tai_remote_url_malformed">Enter an address such as https://api.openai.com/v1.</string>
 
-    <string name="tai_remote_api_key_title">API key</string>
-    <string name="tai_remote_api_key_summary_none">Not set. A server on this phone or your network usually needs none.</string>
+    <string name="tai_remote_api_key_title">Your key</string>
+    <string name="tai_remote_api_key_dialog_title">Your %1$s key</string>
+    <string name="tai_remote_api_key_hint">Paste the key here</string>
+    <string name="tai_remote_api_key_summary_none">No key yet</string>
+    <string name="tai_remote_api_key_summary_optional">Optional</string>
     <string name="tai_remote_api_key_summary_set">Saved</string>
-    <string name="tai_remote_api_key_dialog_message">Paste the key from your provider\'s dashboard. It is stored encrypted on this phone.</string>
-    <string name="tai_remote_api_key_save_failed">Couldn\'t store the key on this phone</string>
-    <string name="tai_remote_api_key_saved">API key saved</string>
-    <string name="tai_remote_consent">Text and, for the wallpaper creator, two small JPEGs of your photo are sent to this address.</string>
+    <string name="tai_remote_api_key_dialog_message">It is stored encrypted on this phone.</string>
+    <string name="tai_remote_api_key_save_failed">Could not save the key. Try again.</string>
+    <string name="tai_remote_api_key_saved">Key saved</string>
 
     <string name="tai_remote_model_title">Model</string>
     <string name="tai_remote_model_summary_none">Choose a model</string>
-    <string name="tai_remote_model_needs_server">Set the server address first</string>
-    <string name="tai_remote_model_needs_provider">Choose a provider first</string>
+    <string name="tai_remote_model_needs_key">Add your key first</string>
+    <string name="tai_remote_model_needs_server">Set the address first</string>
     <string name="tai_remote_model_loading">Fetching models…</string>
     <string name="tai_remote_model_search_hint">Search models</string>
     <string name="tai_remote_model_free_text_title">Model name</string>
@@ -51,27 +50,27 @@
     <string name="tai_remote_model_list_failed">Couldn\'t fetch models: %1$s</string>
 
     <string name="tai_remote_images_title">Understands images</string>
-    <string name="tai_remote_images_yes">Understands images</string>
-    <string name="tai_remote_images_no">Text only</string>
-    <string name="tai_remote_images_checked">%1$s · checked automatically</string>
-    <string name="tai_remote_images_by_you">%1$s · set by you</string>
-    <string name="tai_remote_images_unchecked">%1$s · not checked</string>
+    <string name="tai_remote_images_summary">Lets it look at your photos</string>
     <string name="tai_remote_images_checking">Checking whether it understands images…</string>
 
-    <string name="tai_remote_routing_title">When to use it</string>
-    <string name="tai_remote_routing_prefer_remote">Prefer remote</string>
-    <string name="tai_remote_routing_local_first">Only when no local model fits</string>
-
     <string name="tai_remote_test_title">Test connection</string>
-    <string name="tai_remote_test_summary">Send one short message and time the answer</string>
+    <string name="tai_remote_test_summary">Send one short message</string>
     <string name="tai_remote_test_running">Testing…</string>
-    <string name="tai_remote_test_ok">Answered in %1$d ms</string>
-    <string name="tai_remote_test_needs_setup">Set a server address and a model first</string>
+    <string name="tai_remote_test_ok">Works · checked just now</string>
+    <string name="tai_remote_test_needs_model">Choose a model first</string>
+    <string name="tai_remote_test_bad_key">%1$s did not accept this key. Copy it again and paste it here.</string>
+    <string name="tai_remote_test_limit">The limit with %1$s is reached for now. Try again later.</string>
+    <string name="tai_remote_test_offline">Could not reach %1$s. Check your connection.</string>
+    <string name="tai_remote_test_failed">No answer. Try again in a moment.</string>
 
     <string name="tai_remote_remove_title">Remove</string>
-    <string name="tai_remote_remove_summary">Forget the address, key and model</string>
-    <string name="tai_remote_remove_confirm_title">Remove the remote model?</string>
-    <string name="tai_remote_remove_confirm_message">The server address, API key and model are deleted from this phone.</string>
-    <string name="tai_remote_remove_action">Remove</string>
-    <string name="tai_remote_removed">Remote model removed</string>
+    <string name="tai_remote_remove_confirm_title">Remove the online model?</string>
+    <string name="tai_remote_remove_confirm_message">The address, your key and the model are deleted from this phone.</string>
+    <string name="tai_remote_removed">Online model removed</string>
+
+    <string name="tai_remote_replace_title">Switch the online model?</string>
+    <string name="tai_remote_replace_message">You use %1$s now. Saving switches to %2$s and removes the old key.</string>
+    <string name="tai_remote_replace">Switch</string>
+    <string name="tai_remote_footnote_service">What you ask is sent to %1$s. Your key stays on this phone.</string>
+    <string name="tai_remote_footnote_custom">What you ask is sent to this address.</string>
 </resources>

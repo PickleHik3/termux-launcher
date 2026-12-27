@@ -2,9 +2,12 @@ package com.termux.ai;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import java.util.Objects;
 
 /**
  * The remote provider's settings: base URL, model, image capability, routing and the one-time
@@ -14,8 +17,6 @@ import androidx.annotation.Nullable;
  */
 public final class TaiRemoteSettings {
     public static final String KEY_BASE_URL = "tai_remote_base_url";
-    /** The chosen {@link TaiRemotePresets} id; absent on installs from before providers existed. */
-    public static final String KEY_PRESET = "tai_remote_preset";
     public static final String KEY_MODEL = "tai_remote_model";
     /** The probe's answer; absent until a probe finished. */
     public static final String KEY_IMAGES_PROBED = "tai_remote_images_probed";
@@ -61,41 +62,99 @@ public final class TaiRemoteSettings {
         prefs.edit().putString(KEY_BASE_URL, value).remove(KEY_IMAGES_PROBED).apply();
     }
 
-    /**
-     * The chosen provider: the stored one, else the one the saved address reads as
-     * ({@link TaiRemotePresets#forBaseUrl}); {@code null} when neither says anything.
-     */
+    /** The service in use, by its address: Custom for one of the user's own, {@code null} for none. */
     @Nullable
     public TaiRemotePresets.Preset preset() {
-        TaiRemotePresets.Preset stored = TaiRemotePresets.byId(prefs.getString(KEY_PRESET, null));
-        return stored != null ? stored : TaiRemotePresets.forBaseUrl(baseUrl());
+        return TaiRemotePresets.forBaseUrl(baseUrl());
+    }
+
+    /** The service in use as people call it: its name, or the host of the user's own address; empty for none. */
+    @NonNull
+    public String serviceName() {
+        TaiRemotePresets.Preset service = preset();
+        if (service == null) return "";
+        if (!service.isCustom()) return service.displayName;
+        String host = Uri.parse(baseUrl()).getHost();
+        return host != null ? host : baseUrl();
     }
 
     /**
-     * Stores the provider. A different provider takes its own address (Custom keeps the current
-     * one to edit) and forgets the model and the key, which belonged to the old one: a key is
-     * never sent to a provider it was not made for. The first choice keeps a key pasted before it.
+     * Puts {@code service} in use with the user's {@code key}, on the model it starts with; the
+     * service already in use keeps its model. Another service's model and key go first, whatever
+     * follows, so a refused new key never leaves the old one beside the new address. False when
+     * the key could not be stored.
      */
-    public void choosePreset(@NonNull TaiRemotePresets.Preset preset) {
+    public boolean use(@NonNull TaiRemotePresets.Preset service, @NonNull String key) {
+        if (service != preset()) {
+            forgetModelAndKey();
+            setBaseUrl(service.baseUrl);
+        }
+        if (modelId().isEmpty()) setModelId(service.model);
+        return setApiKey(key);
+    }
+
+    /**
+     * Puts an address typed by hand in use. The model and the key stay when a server of the user's
+     * own only moved; coming from or going to a named service they belonged to the old one, and a
+     * key is never sent to a service it was not made for.
+     */
+    public void useAddress(@NonNull String typed) {
+        String value = TaiRemoteClient.normalizeBaseUrl(typed);
+        if (value.equals(baseUrl())) return;
+        TaiRemotePresets.Preset from = preset();
+        if (from != null && from != TaiRemotePresets.forBaseUrl(value)) forgetModelAndKey();
+        setBaseUrl(value);
+    }
+
+    /**
+     * What {@code service} would take the place of ({@link #serviceName}), or {@code null} when
+     * nothing is set up or it is in use already.
+     */
+    @Nullable
+    public String replacedBy(@Nullable TaiRemotePresets.Preset service) {
         TaiRemotePresets.Preset current = preset();
-        prefs.edit().putString(KEY_PRESET, preset.id).apply();
-        if (current != null && current.id.equals(preset.id)) return;
-        if (!preset.isCustom()) setBaseUrl(preset.baseUrl);
-        if (current == null) return;
+        if (current == null || current == service || (modelId().isEmpty() && !hasApiKey())) return null;
+        return serviceName();
+    }
+
+    private void forgetModelAndKey() {
         setModelId("");
         secrets.clear(SECRET_API_KEY);
     }
 
     /**
-     * Saves an address typed by hand. The same address as now changes nothing, so saving an unedited
-     * dialog never forgets the model and key; a different one is Custom's, stored before the address
-     * so it is never read as a provider switch.
+     * The address, the key and the model as they stand together now. A request takes them in one
+     * go, so it never pairs a new key with an old address, and its answer counts only while they
+     * are still the saved ones ({@link Connection#equals}).
      */
-    public void saveTypedBaseUrl(@NonNull String typed) {
-        String value = TaiRemoteClient.normalizeBaseUrl(typed);
-        if (value.equals(baseUrl())) return;
-        choosePreset(TaiRemotePresets.CUSTOM);
-        setBaseUrl(value);
+    @NonNull
+    public Connection connection() {
+        return new Connection(baseUrl(), apiKey(), modelId());
+    }
+
+    /** What one request goes out with. */
+    public static final class Connection {
+        @NonNull public final String baseUrl;
+        @Nullable public final String apiKey;
+        @NonNull public final String modelId;
+
+        Connection(@NonNull String baseUrl, @Nullable String apiKey, @NonNull String modelId) {
+            this.baseUrl = baseUrl;
+            this.apiKey = apiKey;
+            this.modelId = modelId;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            if (!(other instanceof Connection)) return false;
+            Connection that = (Connection) other;
+            return baseUrl.equals(that.baseUrl) && Objects.equals(apiKey, that.apiKey) && modelId.equals(that.modelId);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(baseUrl, apiKey, modelId);
+        }
     }
 
     @NonNull
@@ -143,10 +202,6 @@ public final class TaiRemoteSettings {
         else prefs.edit().putBoolean(KEY_IMAGES_PROBED, understands).apply();
     }
 
-    public boolean imagesOverridden() {
-        return prefs.contains(KEY_IMAGES_OVERRIDE);
-    }
-
     /** {@code null} clears the override, so the probe decides again. */
     public void setImagesOverride(@Nullable Boolean understands) {
         if (understands == null) prefs.edit().remove(KEY_IMAGES_OVERRIDE).apply();
@@ -185,7 +240,6 @@ public final class TaiRemoteSettings {
         secrets.clear(SECRET_API_KEY);
         prefs.edit()
             .remove(KEY_BASE_URL)
-            .remove(KEY_PRESET)
             .remove(KEY_MODEL)
             .remove(KEY_IMAGES_PROBED)
             .remove(KEY_IMAGES_OVERRIDE)

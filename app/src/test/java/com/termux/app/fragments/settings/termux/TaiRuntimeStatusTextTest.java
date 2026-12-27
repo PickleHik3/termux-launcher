@@ -2,6 +2,7 @@ package com.termux.app.fragments.settings.termux;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.R;
@@ -51,62 +52,45 @@ public class TaiRuntimeStatusTextTest {
             .put("loadedModelId", JSONObject.NULL));
     }
 
-    @Test
-    public void theHeadlineNamesWhatTheRuntimeIsDoing() throws JSONException {
-        assertHeadline(R.string.termux_ai_status_loaded, true, loadedOnGpu());
-        assertHeadline(R.string.termux_ai_status_generating, true, generating());
-        assertHeadline(R.string.termux_ai_status_loading, true, loading());
-        assertHeadline(R.string.termux_ai_status_stopping, true, stopping());
-        assertHeadline(R.string.termux_ai_status_none, false, unloaded());
-        assertHeadline(R.string.termux_ai_status_unavailable, false, null);
-        assertHeadline(R.string.termux_ai_status_unavailable, false, new JSONObject());
-    }
-
-    private static void assertHeadline(int label, boolean active, JSONObject status) {
-        TaiRuntimeStatusText.Headline headline = TaiRuntimeStatusText.headline(status);
-        assertEquals(label, headline.label);
-        assertEquals(active, headline.active);
+    private static TaiLoadedModel.Card card(JSONObject status) {
+        return TaiRuntimeStatusText.card(RuntimeEnvironment.getApplication(), status, "asked-for");
     }
 
     @Test
-    public void theBriefSaysWhatIsLoadedWhereAndWhenItUnloads() throws JSONException {
-        assertEquals("gemma-3n-e2b · litert-lm · gpu\nUnloads in 2m 5s\nModel loaded.",
-            TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), loadedOnGpu()));
+    public void theCardSaysWhereTheModelRunsAndWhenItUnloads() throws JSONException {
+        TaiLoadedModel.Card idle = card(loadedOnGpu());
+        assertEquals("gemma-3n-e2b", idle.modelId);
+        assertEquals("Model loaded · GPU · Unloads in 2m 5s", idle.line);
+        assertFalse("an idle model is unloaded", idle.stop);
+        assertTrue(idle.enabled);
+        JSONObject warm = loadedOnGpu();
+        warm.getJSONObject("runtime").put("keepWarmRemainingMs", 30_000L);
+        assertEquals("Model loaded · GPU · Kept warm for 30s", card(warm).line);
     }
 
     @Test
-    public void keepingWarmWinsOverTheIdleCountdown() throws JSONException {
-        JSONObject status = loadedOnGpu();
-        status.getJSONObject("runtime").put("keepWarmRemainingMs", 30_000L).remove("status");
-        assertEquals("gemma-3n-e2b · litert-lm · gpu\nKept warm for 30s", TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), status));
+    public void theCardStopsALoadOrAReplyAndWaitsForTheStop() throws JSONException {
+        assertTrue(card(generating()).line.startsWith("Writing a reply"));
+        assertTrue(card(generating()).stop);
+        TaiLoadedModel.Card loading = card(loading());
+        assertEquals("Loading model", loading.line);
+        assertEquals("the one being loaded", "asked-for", loading.modelId);
+        assertTrue(loading.stop);
+        assertFalse(card(stopping()).enabled);
     }
 
     @Test
-    public void aModelWithNoResidentEntryShowsNoProcessor() throws JSONException {
-        assertEquals("gemma-3n-e2b · litert-lm", TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), generating()));
-    }
-
-    @Test
-    public void theBriefIsEmptyWhenNothingIsLoaded() throws JSONException {
-        assertEquals("", TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), unloaded()));
-        assertEquals("", TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), null));
-    }
-
-    @Test
-    public void theBriefCarriesTheLastCrashAndItsFallback() throws JSONException {
-        JSONObject status = unloaded().put("lastRuntimeCrash", new JSONObject()
-            .put("modelId", "qwen3-4b").put("accelerator", "npu").put("suggestedFallback", "Try GPU."));
-        assertEquals("AI runtime crashed while loading qwen3-4b on npu\nTry GPU.",
-            TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), status));
-        JSONObject bare = unloaded().put("lastRuntimeCrash", new JSONObject());
-        assertEquals("AI runtime crashed while loading a model\nTry CPU or a smaller model.",
-            TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), bare));
+    public void thereIsNoCardWithNoModelInMemory() throws JSONException {
+        assertNull(card(unloaded()));
+        assertNull(card(null));
+        assertNull(card(new JSONObject()));
     }
 
     @Test
     public void pollingContinuesOnlyWhileSomethingWillChange() throws JSONException {
         assertTrue(TaiRuntimeStatusText.keepPolling(loadedOnGpu()));
         assertTrue(TaiRuntimeStatusText.keepPolling(generating()));
+        assertTrue(TaiRuntimeStatusText.keepPolling(loading()));
         assertFalse(TaiRuntimeStatusText.keepPolling(unloaded()));
         assertFalse(TaiRuntimeStatusText.keepPolling(null));
         JSONObject warm = unloaded();
@@ -121,15 +105,5 @@ public class TaiRuntimeStatusTextTest {
         assertFalse(TaiRuntimeStatusText.stopEnabled(loadedOnGpu()));
         assertFalse(TaiRuntimeStatusText.stopEnabled(unloaded()));
         assertFalse(TaiRuntimeStatusText.stopEnabled(null));
-    }
-
-    @Test
-    public void unloadIsOfferedForAnIdleOrLoadingModel() throws JSONException {
-        assertTrue(TaiRuntimeStatusText.unloadEnabled(loadedOnGpu()));
-        assertTrue(TaiRuntimeStatusText.unloadEnabled(loading()));
-        assertFalse("not while a reply is being written", TaiRuntimeStatusText.unloadEnabled(generating()));
-        assertFalse("not while stopping", TaiRuntimeStatusText.unloadEnabled(stopping()));
-        assertFalse(TaiRuntimeStatusText.unloadEnabled(unloaded()));
-        assertFalse(TaiRuntimeStatusText.unloadEnabled(null));
     }
 }

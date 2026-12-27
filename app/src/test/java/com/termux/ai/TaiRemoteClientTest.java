@@ -21,6 +21,22 @@ import java.util.List;
 public class TaiRemoteClientTest {
 
     @Test
+    public void aFailedTestSaysWhy() throws Exception {
+        assertEquals(TaiRemoteClient.Failure.BAD_KEY, refused(401, "invalid_api_key"));
+        assertEquals(TaiRemoteClient.Failure.BAD_KEY, refused(403, "forbidden"));
+        assertEquals(TaiRemoteClient.Failure.LIMIT, refused(429, "rate_limit_exceeded"));
+        assertEquals(TaiRemoteClient.Failure.OFFLINE, refused(502, "remote_unreachable"));
+        assertEquals(TaiRemoteClient.Failure.OFFLINE, refused(504, "remote_timeout"));
+        assertEquals(TaiRemoteClient.Failure.OTHER, refused(500, "server_error"));
+    }
+
+    /** As the request path reports a failure: the test's answer keeps its status and code. */
+    private static TaiRemoteClient.Failure refused(int status, String code) throws Exception {
+        return TaiRemoteClient.failedTest(
+            TaiManager.openAiError(TaiRemoteClient.source(status, code, "said"))).failure();
+    }
+
+    @Test
     public void modelSearchMatchesAnywhereInTheIdIgnoringCase() {
         List<String> ids = Arrays.asList("anthropic/claude-sonnet-5-5", "openai/gpt-5", "Qwen/Qwen3-32B-Instruct", "qwen/qwen3-8b");
         assertEquals(Collections.singletonList("anthropic/claude-sonnet-5-5"), TaiRemoteClient.matchingModelIds(ids, "sonnet"));

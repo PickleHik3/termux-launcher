@@ -170,7 +170,7 @@ public final class AssistantModelStatus {
 
         /**
          * The Assistant's remote model when its request goes there (a remote pick, or Automatic with
-         * "Prefer remote"), or is set to it but not set up; null when it runs on the phone. Same rule
+         * online going first), or is set to it but not set up; null when it runs on the phone. Same rule
          * as a Feature request.
          */
         @Nullable

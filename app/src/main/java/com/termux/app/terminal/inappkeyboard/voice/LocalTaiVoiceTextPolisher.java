@@ -29,12 +29,12 @@ import org.json.JSONObject;
  *
  * <p><b>Model.</b> Cleanup's {@link TaiFeaturePlan} decides it (the "Cleanup model" keyboard setting is
  * its entry in the picker sheet): the TIDY_DICTATION pick, the remote provider when the pick or the
- * "When to use it" routing says so, or nothing. Light and Polished differ only in the prompt.
+ * "Use first" routing says so, or nothing. Light and Polished differ only in the prompt.
  * Automatic is Gemma 4 E2B on Tier 2 and 3 (the 2026-09-27 benchmark on pong: E2B cleans a 111 s
  * dictation in ~10 s and keeps the speaker's words, E4B is three times slower), and raw text on
  * Tier 1. A remote plan never loads a model; a raw-text plan skips polishing. With nothing
  * installed the session stays as heard and the log says {@code fallback:no_model}. With the routing
- * "Only when no local model fits", a local model that cannot load hands the session to the provider.
+ * local first, a local model that cannot load hands the session to the provider.
  * Resolution happens in {@link #warm}, off the main thread, because the plan reads files.
  *
  * <p><b>While listening.</b> Parts are cleaned during the dictation only with a remote model or a
@@ -213,7 +213,7 @@ public final class LocalTaiVoiceTextPolisher implements VoiceTextPolisher {
     }
 
     /**
-     * "Only when no local model fits": a local model that has no room hands the session to the remote
+     * Local goes first: a local model that has no room hands the session to the remote
      * provider, once. True when it did.
      */
     private boolean useRemoteFallback(@NonNull String code) {

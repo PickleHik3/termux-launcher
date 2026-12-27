@@ -624,7 +624,6 @@
     <string name="settings_keypress_sound_title">Son des touches</string>
     <string name="settings_key_popup_title">Aperçu des touches</string>
     <string name="settings_connected_services_header">Services connectés</string>
-    <string name="settings_tai_service_title">IA sur l’appareil</string>
     <string name="settings_shizuku_service_title">Shizuku</string>
     <string name="settings_termux_api_service_title">Termux:API</string>
     <string name="settings_service_connect_manage_summary">Connectez ou gérez l’accès privilégié.</string>
@@ -868,7 +867,7 @@
     <string name="settings_app_drawer_category_sort_cancelled">Arrêté après %1$d applis</string>
     <string name="settings_app_drawer_category_sort_stopped">Arrêté après %1$d applis. %2$s</string>
     <string name="settings_app_drawer_category_sort_stalled">Classement arrêté : le modèle ne répond plus. %1$d applis classées.</string>
-    <string name="settings_app_drawer_category_sort_remote_failed">Le modèle distant n’a pas répondu.</string>
+    <string name="settings_app_drawer_category_sort_remote_failed">Le modèle en ligne n’a pas répondu.</string>
     <string name="settings_app_drawer_category_sort_done">%1$d applis classées dans %2$d catégories</string>
     <string name="settings_app_drawer_category_sort_failed">Échec du classement : %1$s</string>
     <string name="folder_capacity_reached">Le dossier est plein</string>
@@ -1384,12 +1383,7 @@
     <string name="termux_in_app_keyboard_font_reset">Utiliser la police du système</string>
     <string name="termux_in_app_keyboard_font_error">Impossible de lire ce fichier comme police.</string>
     <string name="termux_privileged_access_preferences_title">Shizuku et root</string>
-    <string name="termux_ai_preferences_title">IA sur l’appareil</string>
-    <string name="termux_ai_zone_runtime_title">Exécution</string>
-    <string name="termux_ai_zone_models_title">Modèles et voix</string>
     <string name="termux_ai_zone_advanced_title">Avancé</string>
-    <string name="termux_ai_runtime_status_title">État de l’exécution</string>
-    <string name="termux_ai_runtime_status_summary">Rien n’est chargé. Les modèles se chargent quand une fonction en a besoin.</string>
     <string name="termux_ai_runtime_logs_title">Journaux</string>
     <string name="termux_ai_runtime_logs_copied">Journaux d’exécution copiés</string>
     <string name="termux_ai_catalog_backend_all">Tous</string>
@@ -1397,8 +1391,6 @@
     <string name="termux_ai_catalog_filter_usable">Utilisables</string>
     <string name="termux_ai_model_primary_action_desc">Bouton d’action du modèle</string>
     <string name="termux_ai_huggingface_token_title">Jeton Hugging Face</string>
-    <string name="termux_ai_huggingface_token_summary">Facultatif. Conservé dans les préférences privées de l’appli et utilisé uniquement pour les téléchargements Hugging Face qui demandent une authentification.</string>
-    <string name="termux_ai_huggingface_token_set_summary">Jeton enregistré. Il ne sera envoyé, comme jeton Bearer, qu’aux URL de téléchargement Hugging Face.</string>
     <string name="termux_ai_huggingface_token_dialog_message">Collez un jeton d’accès Hugging Face après vous être connecté et avoir accepté les conditions du modèle. L’appli ne l’envoie qu’aux URL de téléchargement Hugging Face.</string>
     <string name="termux_ai_huggingface_token_gated_hint">Modèle à accès restreint ? Le jeton seul ne suffit pas — ouvrez la page du modèle sur huggingface.co et acceptez ses conditions (« Acknowledge access ») avant de relancer le téléchargement.</string>
     <string name="termux_ai_huggingface_token_permissions_hint">Portée minimale : un jeton classique « Read » ou un jeton précis avec « Contents: Read » sur le dépôt suffit.</string>
@@ -1598,10 +1590,7 @@
     <string name="termux_ai_openai_auto_load_title">Charger les modèles automatiquement</string>
     <string name="termux_ai_openai_auto_load_summary_off">Les requêtes reçoivent model_not_loaded tant que vous n’avez pas chargé de modèle.</string>
     <string name="termux_ai_openai_auto_load_summary_on">Charge le modèle demandé par une requête, après vérification.</string>
-    <string name="tai_model_centre_title">Centre de modèles</string>
-    <string name="tai_model_centre_row_summary">%1$d installés</string>
-    <string name="tai_model_centre_row_summary_busy">%1$d installés · %2$d en téléchargement</string>
-    <string name="tai_model_centre_row_summary_paused">%1$d installés · %2$d en pause</string>
+    <string name="tai_model_centre_title">Modèle local</string>
     <string name="tai_centre_link_hint">Collez un lien Hugging Face…</string>
     <string name="tai_centre_link_file">Fichier</string>
     <string name="tai_centre_link_add">Ajouter</string>
@@ -1760,7 +1749,7 @@
     <string name="tai_bench_row_desc">%1$s, ouvrir son résultat</string>
     <string name="tai_bench_section_installed">Installé</string>
     <string name="tai_bench_section_downloads">À télécharger</string>
-    <string name="tai_bench_empty_installed">Aucun modèle de chat installé. Choisissez-en un sous À télécharger ou dans le Centre de modèles.</string>
+    <string name="tai_bench_empty_installed">Aucun modèle de chat installé. Choisissez-en un sous À télécharger ou dans Modèle local.</string>
     <string name="tai_bench_processors_cpu">CPU</string>
     <string name="tai_bench_processors_both">CPU + GPU</string>
     <string name="tai_bench_row_download">télécharger</string>
@@ -1939,7 +1928,7 @@
     <string name="tai_bench_voice_fell_back">GPU indisponible, exécuté sur CPU</string>
     <string name="tai_bench_voice_wrong_text">Texte erroné</string>
     <string name="tai_bench_voice_choose_hint">Chaque modèle s’exécute sur le CPU, et sur le GPU si ce téléphone le permet, avec trois enregistrements (59 s de parole).</string>
-    <string name="tai_bench_voice_empty_installed">Aucun modèle de parole installé. Prenez-en un dans le Centre de modèles, sous Parole.</string>
+    <string name="tai_bench_voice_empty_installed">Aucun modèle de parole installé. Prenez-en un dans Modèle local, sous Parole.</string>
     <string name="tai_bench_phase_voice">extraits</string>
     <string name="tai_bench_voice_result_speed">Vitesse</string>
     <string name="tai_bench_voice_result_wer">Erreurs de mots</string>
@@ -2462,7 +2451,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Joue un son au début et à la fin de l’écoute.</string>
     <string name="settings_keyboard_voice_model_title">Modèle de parole</string>
     <string name="speech_model_empty_title">Aucun modèle de parole installé</string>
-    <string name="speech_model_empty_summary">La dictée utilise la reconnaissance d’Android tant que vous n’en prenez pas un dans le Centre de modèles.</string>
+    <string name="speech_model_empty_summary">La dictée utilise la reconnaissance d’Android tant que vous n’en prenez pas un dans Modèle local.</string>
     <string name="speech_model_in_use">Utilisé</string>
     <string name="speech_model_window_summary">fenêtre de %1$d secondes</string>
     <string name="speech_model_size_label">Taille</string>
@@ -2504,7 +2493,8 @@
     <string name="speech_gpu_advice_recommended">Recommandé</string>
     <string name="speech_gpu_advice_slower">Plus lent sur ce téléphone</string>
     <string name="speech_output_missing_title">Pas encore de voix</string>
-    <string name="speech_output_missing_summary">Téléchargez le modèle vocal dans le Centre de modèles pour écouter des textes</string>
+    <string name="speech_output_missing_summary">Téléchargez le modèle vocal dans Modèle local pour écouter des textes</string>
+    <string name="speech_output_model_title">Modèle vocal</string>
     <string name="speech_output_voice_title">Voix</string>
     <string name="speech_output_speed_title">Vitesse</string>
     <string name="speech_output_speed_summary">%1$s× · vitesse de lecture de la voix</string>
@@ -2905,9 +2895,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, magasin, installer, programmes, binaires, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">IA sur l’appareil</string>
     <string name="help_topic_ai_summary">Les modèles tournent sur le téléphone, et les programmes du terminal y accèdent comme à tout service compatible OpenAI.</string>
-    <string name="help_topic_ai_action">Ouvrez Paramètres, Fonctions d’IA, IA sur l’appareil, pour télécharger un modèle et le charger.</string>
+    <string name="help_topic_ai_action">Ouvrez Paramètres, Fonctions d’IA, Modèle local, pour télécharger un modèle et le charger.</string>
     <string name="help_topic_ai_step1">Lancez tai dans un terminal pour parler au modèle chargé.</string>
-    <string name="help_topic_ai_step2">Le Centre de modèles liste ce qui est téléchargé et ce qui est chargé.</string>
+    <string name="help_topic_ai_step2">Modèle local liste ce qui est téléchargé et ce qui est chargé.</string>
     <string name="help_topic_ai_aliases">ia, ia sur l’appareil, modèle, llm, tai, local, point d’accès, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">Applis graphiques</string>
     <string name="help_topic_gui_apps_summary">Les applis graphiques du dépôt termux-x11 s’ouvrent dans la fenêtre d’affichage.</string>

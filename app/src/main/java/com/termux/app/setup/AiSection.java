@@ -12,8 +12,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
-import com.termux.ai.FreeAssistantProviders;
 import com.termux.ai.ModelSize;
+import com.termux.ai.TaiRemotePresets;
 import com.termux.app.setup.FirstTimeSetupPlan.Ai;
 
 import java.util.EnumMap;
@@ -73,8 +73,8 @@ final class AiSection implements SetupSection {
         if (picks.ai == Ai.KEY && picks.keptService != null && FirstTimeSetupPlan.keepsService(picks))
             return picks.keptService;
         if (picks.ai == Ai.KEY)
-            for (FreeAssistantProviders.Provider provider : FreeAssistantProviders.load(context))
-                if (provider.id.equals(picks.assistantProvider)) return shortName(provider);
+            for (TaiRemotePresets.Preset service : TaiRemotePresets.FIRST_LAUNCH)
+                if (service.id.equals(picks.assistantProvider)) return service.displayName;
         return name(context, picks.ai);
     }
 
@@ -103,10 +103,9 @@ final class AiSection implements SetupSection {
 
     /** The services, the key to paste and the page that gives one. */
     private static void addKey(@NonNull Context context, @NonNull LinearLayout into, @NonNull FlowPicks picks) {
-        List<FreeAssistantProviders.Provider> providers = FreeAssistantProviders.load(context);
-        if (providers.isEmpty()) return;
+        List<TaiRemotePresets.Preset> providers = TaiRemotePresets.FIRST_LAUNCH;
         boolean known = false;
-        for (FreeAssistantProviders.Provider provider : providers)
+        for (TaiRemotePresets.Preset provider : providers)
             known |= provider.id.equals(picks.assistantProvider);
         if (!known && !FirstTimeSetupPlan.keepsService(picks)) picks.assistantProvider = providers.get(0).id;
         LinearLayout strips = FlowRows.page(context);
@@ -133,7 +132,7 @@ final class AiSection implements SetupSection {
         renderProviders(strips, providers, picks, show);
         TextView page = link(context, into);
         page.setText(R.string.first_setup_key_page);
-        page.setOnClickListener(view -> openKeyPage(context, providers, picks.assistantProvider));
+        page.setOnClickListener(view -> openKeyPage(context, picks.assistantProvider));
     }
 
     @NonNull
@@ -169,7 +168,7 @@ final class AiSection implements SetupSection {
 
     /** The services, two to a line. */
     private static void renderProviders(@NonNull LinearLayout strips,
-                                        @NonNull List<FreeAssistantProviders.Provider> providers,
+                                        @NonNull List<TaiRemotePresets.Preset> providers,
                                         @NonNull FlowPicks picks, @NonNull Runnable changed) {
         Context context = strips.getContext();
         strips.removeAllViews();
@@ -179,7 +178,7 @@ final class AiSection implements SetupSection {
         for (int start = 0; start < providers.size(); start += 2) {
             int end = Math.min(providers.size(), start + 2);
             CharSequence[] labels = new CharSequence[end - start];
-            for (int i = start; i < end; i++) labels[i - start] = shortName(providers.get(i));
+            for (int i = start; i < end; i++) labels[i - start] = providers.get(i).displayName;
             final int base = start;
             View strip = FlowRows.pills(context, labels, picked >= start && picked < end ? picked - start : -1,
                 index -> {
@@ -193,23 +192,15 @@ final class AiSection implements SetupSection {
         }
     }
 
-    @NonNull
-    static String shortName(@NonNull FreeAssistantProviders.Provider provider) {
-        return "google".equals(provider.id) ? "Google" : provider.name;
-    }
-
-    private static void openKeyPage(@NonNull Context context,
-                                    @NonNull List<FreeAssistantProviders.Provider> providers, @NonNull String id) {
-        for (FreeAssistantProviders.Provider provider : providers) {
-            if (!provider.id.equals(id)) continue;
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(provider.keyPage));
-                if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(intent);
-            } catch (RuntimeException noBrowser) {
-                // The page is a convenience.
-            }
-            return;
+    private static void openKeyPage(@NonNull Context context, @NonNull String id) {
+        TaiRemotePresets.Preset service = TaiRemotePresets.byId(id);
+        if (service == null || service.isCustom()) return;
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(service.keyPageUrl));
+            if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        } catch (RuntimeException noBrowser) {
+            // The page is a convenience.
         }
     }
 }

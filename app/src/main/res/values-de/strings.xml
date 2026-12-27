@@ -618,7 +618,6 @@
     <string name="settings_keypress_sound_title">Tastenton</string>
     <string name="settings_key_popup_title">Tastenvorschau</string>
     <string name="settings_connected_services_header">Verbundene Dienste</string>
-    <string name="settings_tai_service_title">KI auf dem Gerät</string>
     <string name="settings_shizuku_service_title">Shizuku</string>
     <string name="settings_termux_api_service_title">Termux:API</string>
     <string name="settings_service_connect_manage_summary">Privilegierten Zugriff verbinden oder verwalten.</string>
@@ -855,7 +854,7 @@
     <string name="settings_app_drawer_category_sort_cancelled">Nach %1$d Apps gestoppt</string>
     <string name="settings_app_drawer_category_sort_stopped">Nach %1$d Apps gestoppt. %2$s</string>
     <string name="settings_app_drawer_category_sort_stalled">Sortieren gestoppt: Das Modell antwortet nicht mehr. %1$d Apps sortiert.</string>
-    <string name="settings_app_drawer_category_sort_remote_failed">Das Remote-Modell hat nicht geantwortet.</string>
+    <string name="settings_app_drawer_category_sort_remote_failed">Das Online-Modell hat nicht geantwortet.</string>
     <string name="settings_app_drawer_category_sort_done">%1$d Apps in %2$d Kategorien sortiert</string>
     <string name="settings_app_drawer_category_sort_failed">Sortieren fehlgeschlagen: %1$s</string>
     <string name="folder_capacity_reached">Der Ordner ist voll</string>
@@ -1364,12 +1363,7 @@
     <string name="termux_in_app_keyboard_font_reset">Systemstandard verwenden</string>
     <string name="termux_in_app_keyboard_font_error">Diese Datei konnte nicht als Schrift gelesen werden.</string>
     <string name="termux_privileged_access_preferences_title">Shizuku und Root</string>
-    <string name="termux_ai_preferences_title">KI auf dem Gerät</string>
-    <string name="termux_ai_zone_runtime_title">Laufzeit</string>
-    <string name="termux_ai_zone_models_title">Modelle &amp; Sprache</string>
     <string name="termux_ai_zone_advanced_title">Erweitert</string>
-    <string name="termux_ai_runtime_status_title">Laufzeitstatus</string>
-    <string name="termux_ai_runtime_status_summary">Nichts ist geladen. Modelle laden, wenn eine Funktion sie braucht.</string>
     <string name="termux_ai_runtime_logs_title">Protokolle</string>
     <string name="termux_ai_runtime_logs_copied">Laufzeitprotokolle kopiert</string>
     <string name="termux_ai_catalog_backend_all">Alle</string>
@@ -1377,8 +1371,6 @@
     <string name="termux_ai_catalog_filter_usable">Nutzbar</string>
     <string name="termux_ai_model_primary_action_desc">Aktionstaste des Modells</string>
     <string name="termux_ai_huggingface_token_title">Hugging-Face-Token</string>
-    <string name="termux_ai_huggingface_token_summary">Optional. Wird in den privaten App-Einstellungen gespeichert und nur für Modelldownloads von Hugging Face verwendet, die eine Anmeldung brauchen.</string>
-    <string name="termux_ai_huggingface_token_set_summary">Token gespeichert. Er wird als Bearer-Token nur an Download-URLs von Hugging Face gesendet.</string>
     <string name="termux_ai_huggingface_token_dialog_message">Füge einen Zugriffstoken von Hugging Face ein, nachdem du dich angemeldet und eventuelle Modellbedingungen akzeptiert hast. Die App sendet ihn nur an Download-URLs von Hugging Face.</string>
     <string name="termux_ai_huggingface_token_gated_hint">Zugangsbeschränktes Modell? Ein Token allein reicht nicht: Öffne die Seite des Modells auf huggingface.co und akzeptiere die Bedingungen (tippe auf „Acknowledge access“), bevor du den Download erneut versuchst.</string>
     <string name="termux_ai_huggingface_token_permissions_hint">Mindestumfang des Tokens: Ein klassischer „Read“-Token oder ein feingranularer mit „Contents: Read“ für das Repo genügt.</string>
@@ -1575,10 +1567,7 @@
     <string name="termux_ai_openai_auto_load_title">Modelle automatisch laden</string>
     <string name="termux_ai_openai_auto_load_summary_off">Anfragen erhalten model_not_loaded, bis du selbst ein Modell lädst.</string>
     <string name="termux_ai_openai_auto_load_summary_on">Lädt das Modell, das eine Anfrage verlangt, nach einer Prüfung.</string>
-    <string name="tai_model_centre_title">Modellzentrale</string>
-    <string name="tai_model_centre_row_summary">%1$d installiert</string>
-    <string name="tai_model_centre_row_summary_busy">%1$d installiert · %2$d werden geladen</string>
-    <string name="tai_model_centre_row_summary_paused">%1$d installiert · %2$d pausiert</string>
+    <string name="tai_model_centre_title">Lokales Modell</string>
     <string name="tai_centre_link_hint">Hugging-Face-Link einfügen…</string>
     <string name="tai_centre_link_file">Datei</string>
     <string name="tai_centre_link_add">Hinzufügen</string>
@@ -1736,7 +1725,7 @@
     <string name="tai_bench_row_desc">%1$s, Ergebnis öffnen</string>
     <string name="tai_bench_section_installed">Installiert</string>
     <string name="tai_bench_section_downloads">Einen Download wert</string>
-    <string name="tai_bench_empty_installed">Kein Chat-Modell installiert. Wähle eines unter „Einen Download wert“ oder hol dir eines in der Modellzentrale.</string>
+    <string name="tai_bench_empty_installed">Kein Chat-Modell installiert. Wähle eines unter „Einen Download wert“ oder hol dir eines unter „Lokales Modell“.</string>
     <string name="tai_bench_processors_cpu">CPU</string>
     <string name="tai_bench_processors_both">CPU + GPU</string>
     <string name="tai_bench_row_download">Download</string>
@@ -1909,7 +1898,7 @@
     <string name="tai_bench_voice_fell_back">GPU nicht verfügbar, lief auf der CPU</string>
     <string name="tai_bench_voice_wrong_text">Falscher Text</string>
     <string name="tai_bench_voice_choose_hint">Jedes Modell läuft auf der CPU und, wo dieses Handy es bietet, auf der GPU, mit drei Aufnahmen (59 s Sprache).</string>
-    <string name="tai_bench_voice_empty_installed">Kein Sprachmodell installiert. Hol dir eines in der Modellzentrale unter „Sprache“.</string>
+    <string name="tai_bench_voice_empty_installed">Kein Sprachmodell installiert. Hol dir eines unter „Lokales Modell“, Abschnitt „Sprache“.</string>
     <string name="tai_bench_phase_voice">Aufnahmen</string>
     <string name="tai_bench_voice_result_speed">Tempo</string>
     <string name="tai_bench_voice_result_wer">Wortfehler</string>
@@ -2427,7 +2416,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Spielt einen Ton, wenn das Zuhören beginnt oder endet.</string>
     <string name="settings_keyboard_voice_model_title">Sprachmodell</string>
     <string name="speech_model_empty_title">Kein Sprachmodell installiert</string>
-    <string name="speech_model_empty_summary">Das Diktat nutzt die Android-Erkennung, bis du eines in der Modellzentrale holst.</string>
+    <string name="speech_model_empty_summary">Das Diktat nutzt die Android-Erkennung, bis du eines unter „Lokales Modell“ holst.</string>
     <string name="speech_model_in_use">In Verwendung</string>
     <string name="speech_model_window_summary">%1$d-Sekunden-Fenster</string>
     <string name="speech_model_size_label">Größe</string>
@@ -2469,7 +2458,8 @@
     <string name="speech_gpu_advice_recommended">Empfohlen</string>
     <string name="speech_gpu_advice_slower">Langsamer auf diesem Handy</string>
     <string name="speech_output_missing_title">Noch keine Stimme</string>
-    <string name="speech_output_missing_summary">Hol dir das Stimmenmodell in der Modellzentrale, um dir Text vorlesen zu lassen</string>
+    <string name="speech_output_missing_summary">Hol dir das Stimmenmodell unter „Lokales Modell“, um dir Text vorlesen zu lassen</string>
+    <string name="speech_output_model_title">Stimmenmodell</string>
     <string name="speech_output_voice_title">Stimme</string>
     <string name="speech_output_speed_title">Tempo</string>
     <string name="speech_output_speed_summary">%1$s× · wie schnell die Stimme liest</string>
@@ -2870,9 +2860,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, store, installieren, programme, binaries, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">KI auf dem Gerät</string>
     <string name="help_topic_ai_summary">Modelle laufen auf dem Handy, und Programme im Terminal erreichen sie wie jeden OpenAI-kompatiblen Dienst.</string>
-    <string name="help_topic_ai_action">Öffne Einstellungen, KI-Funktionen, KI auf dem Gerät, um ein Modell herunterzuladen und zu laden.</string>
+    <string name="help_topic_ai_action">Öffne Einstellungen, KI-Funktionen, Lokales Modell, um ein Modell herunterzuladen und zu laden.</string>
     <string name="help_topic_ai_step1">Führe tai in einem Terminal aus, um mit dem geladenen Modell zu sprechen.</string>
-    <string name="help_topic_ai_step2">Die Modellzentrale zeigt, was heruntergeladen und was geladen ist.</string>
+    <string name="help_topic_ai_step2">„Lokales Modell“ zeigt, was heruntergeladen und was geladen ist.</string>
     <string name="help_topic_ai_aliases">ki, ai, ki auf dem gerät, modell, llm, tai, lokal, endpunkt, gemma</string>
     <string name="help_topic_gui_apps_title">GUI-Apps</string>
     <string name="help_topic_gui_apps_summary">Grafische Apps aus dem termux-x11-Repository öffnen im Display-Fenster.</string>

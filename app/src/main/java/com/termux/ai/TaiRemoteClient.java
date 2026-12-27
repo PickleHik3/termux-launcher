@@ -151,24 +151,43 @@ public final class TaiRemoteClient {
     /** {@link #testConnection}'s answer: the round trip in ms, or the error message, status and code. */
     public static final class TestResult {
         public final boolean ok;
-        public final long latencyMs;
         @Nullable public final String error;
         /** The HTTP status of a failed answer (502 or 504 when the server was not reached), or 0. */
         public final int status;
         /** A failed answer's error code ({@code remote_unreachable}, {@code remote_timeout}, the server's), or null. */
         @Nullable public final String code;
 
-        TestResult(boolean ok, long latencyMs, @Nullable String error) {
-            this(ok, latencyMs, error, 0, null);
+        TestResult(boolean ok, @Nullable String error) {
+            this(ok, error, 0, null);
         }
 
-        TestResult(boolean ok, long latencyMs, @Nullable String error, int status, @Nullable String code) {
+        TestResult(boolean ok, @Nullable String error, int status, @Nullable String code) {
             this.ok = ok;
-            this.latencyMs = latencyMs;
             this.error = error;
             this.status = status;
             this.code = code;
         }
+
+        /** Why it failed, in the words the page uses. */
+        @NonNull
+        public Failure failure() {
+            if (status == 401 || status == 403) return Failure.BAD_KEY;
+            if (status == 429) return Failure.LIMIT;
+            if ("remote_unreachable".equals(code) || "remote_timeout".equals(code)) return Failure.OFFLINE;
+            return Failure.OTHER;
+        }
+    }
+
+    /** Why a connection test failed. */
+    public enum Failure {
+        /** The service refused the key (401, 403). */
+        BAD_KEY,
+        /** The plan's limit is reached for now (429). */
+        LIMIT,
+        /** The service could not be reached, or did not answer in time. */
+        OFFLINE,
+        /** Anything else. */
+        OTHER
     }
 
     @Nullable private final Context context;
@@ -359,30 +378,28 @@ public final class TaiRemoteClient {
 
     /** A failed {@link #testConnection} answer from the error {@link #chatCompletions} gave. */
     @NonNull
-    static TestResult failedTest(@NonNull JSONObject reply, long latencyMs) {
+    static TestResult failedTest(@NonNull JSONObject reply) {
         JSONObject source = reply.optJSONObject("tai");
         int status = reply.optInt("_statusCode", source == null ? 0 : source.optInt("_statusCode", 0));
         String code = source != null && source.has("error") ? source.optString("error")
             : reply.has("code") ? reply.optString("code") : null;
-        return new TestResult(false, latencyMs, reply.optString("message", "The server did not answer."),
+        return new TestResult(false, reply.optString("message", "The server did not answer."),
             status, code);
     }
 
-    /** One tiny chat call; reports the round trip or the error. Never throws. */
+    /** One tiny chat call: it answered, or why not. Never throws. */
     @NonNull
     public TestResult testConnection(@NonNull String model) {
-        long started = System.currentTimeMillis();
         try {
             JSONObject body = new JSONObject()
                 .put("model", model)
                 .put("max_tokens", 8)
                 .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", "Reply with OK.")));
             JSONObject reply = chatCompletions(body.toString(), 30_000L);
-            long latency = System.currentTimeMillis() - started;
-            if (reply.has("choices")) return new TestResult(true, latency, null);
-            return failedTest(reply, latency);
+            if (reply.has("choices")) return new TestResult(true, null);
+            return failedTest(reply);
         } catch (JSONException e) {
-            return new TestResult(false, System.currentTimeMillis() - started, e.getMessage());
+            return new TestResult(false, e.getMessage());
         }
     }
 

@@ -80,7 +80,7 @@ final class TaiFunctionPickerModel {
         final boolean suggested;
         /** File size, for a download entry; 0 elsewhere. */
         final long sizeBytes;
-        /** The Remote section's "Set up a remote model" link rather than a pick. */
+        /** The Remote section's "Set up an online model" link rather than a pick. */
         final boolean setupLink;
 
         Entry(@NonNull Section section, @NonNull String value, @NonNull String title, @NonNull String detail,
@@ -118,7 +118,7 @@ final class TaiFunctionPickerModel {
      */
     static final class PlanLine {
         @NonNull final String line;
-        /** "Your choice", "Measured on this phone", "Suggested for this phone" or "Remote · your provider". */
+        /** "Your choice", "Measured on this phone", "Suggested for this phone" or "Online · your service". */
         @NonNull final String reason;
         /** "Use GPU: 2.5× faster on this phone", or null when nothing measured faster than the pick. */
         @Nullable final String offer;
@@ -285,7 +285,7 @@ final class TaiFunctionPickerModel {
 
     /**
      * The plan as one line and its reason (decision 10): the model, where it runs and the speed-up when
-     * measured; "Remote · gpt-x"; or what the function does without a model.
+     * measured; "Online · gpt-x"; or what the function does without a model.
      */
     @NonNull
     static PlanLine planLine(@NonNull TaiFeaturePlan plan, @NonNull TaiFunctionRows.Labels labels) {

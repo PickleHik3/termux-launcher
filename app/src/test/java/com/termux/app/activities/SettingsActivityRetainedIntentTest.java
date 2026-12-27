@@ -156,7 +156,7 @@ public class SettingsActivityRetainedIntentTest {
     public void plainReentryWithinRetainWindowRestoresTheSavedScreenAndTitle() {
         seedSavedBackStack(System.currentTimeMillis(), new SettingsBackStackState.Entry(
             BenignPreferencesFragment.class.getName(),
-            R.string.termux_ai_preferences_title, null, null, null));
+            R.string.trmx_settings_group_ai, null, null, null));
         SettingsActivity.setLastClosedAtMs(android.os.SystemClock.elapsedRealtime());
 
         Intent plainIntent = new Intent(ApplicationProviderHolder.context(), SettingsActivity.class);
@@ -167,7 +167,7 @@ public class SettingsActivityRetainedIntentTest {
 
             Fragment fragment = activity.getSupportFragmentManager().findFragmentById(R.id.settings);
             assertTrue(fragment instanceof BenignPreferencesFragment);
-            assertEquals(activity.getString(R.string.termux_ai_preferences_title),
+            assertEquals(activity.getString(R.string.trmx_settings_group_ai),
                 activity.getTitle().toString());
         }
     }
@@ -177,7 +177,7 @@ public class SettingsActivityRetainedIntentTest {
         long staleStoppedAt = System.currentTimeMillis() - SettingsBackStackState.RETAIN_WINDOW_MS - 1000;
         seedSavedBackStack(staleStoppedAt, new SettingsBackStackState.Entry(
             BenignPreferencesFragment.class.getName(),
-            R.string.termux_ai_preferences_title, null, null, null));
+            R.string.trmx_settings_group_ai, null, null, null));
 
         Intent plainIntent = new Intent(ApplicationProviderHolder.context(), SettingsActivity.class);
         try (ActivityController<SettingsActivity> controller =
@@ -191,7 +191,7 @@ public class SettingsActivityRetainedIntentTest {
     @Test
     public void plainReentryWithAnInvalidSavedClassFallsBackToRoot() {
         seedSavedBackStack(System.currentTimeMillis(), new SettingsBackStackState.Entry(
-            "com.termux.removed.SomeOldFragment", R.string.termux_ai_preferences_title,
+            "com.termux.removed.SomeOldFragment", R.string.trmx_settings_group_ai,
             null, null, null));
 
         Intent plainIntent = new Intent(ApplicationProviderHolder.context(), SettingsActivity.class);
@@ -213,13 +213,13 @@ public class SettingsActivityRetainedIntentTest {
             PAGES + "X11DisplayPreferencesFragment", "x11_display_autostart"));
         assertEquals(PAGES + "LauncherLockPreferencesFragment", SettingsActivity.redirectLegacyPage(
             PAGES + "LauncherPreferencesFragment", "app_launcher_az_lock_method"));
-        assertEquals(PAGES + "TaiRuntimePreferencesFragment", SettingsActivity.redirectLegacyPage(
+        assertEquals(PAGES + "TaiModelCentreFragment", SettingsActivity.redirectLegacyPage(
             PAGES + "TaiPreferencesFragment", "tai_runtime_unload"));
         assertEquals(PAGES + "TaiApiPreferencesFragment", SettingsActivity.redirectLegacyPage(
             PAGES + "TaiPreferencesFragment", "tai_lan_enabled"));
         assertEquals(PAGES + "TaiAdvancedPreferencesFragment", SettingsActivity.redirectLegacyPage(
             PAGES + "TaiPreferencesFragment", "tai_memory_limits"));
-        assertEquals("the remote model row stays on the overview", PAGES + "TaiPreferencesFragment",
+        assertEquals("the online model's row stays on the page", PAGES + "TaiPreferencesFragment",
             SettingsActivity.redirectLegacyPage(PAGES + "TaiPreferencesFragment", "tai_remote_provider"));
     }
 

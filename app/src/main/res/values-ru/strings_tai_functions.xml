@@ -1,22 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tai_fn_segment_functions">Функции</string>
+    <!-- AI features: where answers come from, and what uses them. -->
+    <string name="tai_sources_header">Откуда берутся ответы</string>
+    <string name="tai_features_header">Где используется ИИ</string>
+    <string name="tai_more_header">Ещё</string>
+    <string name="tai_use_first_title">Сначала</string>
+    <string name="tai_answer_online">Онлайн</string>
+    <string name="tai_answer_local">Локально</string>
+    <string name="tai_answer_not_set">Не задано</string>
+    <string name="tai_local_none">Моделей пока нет</string>
+    <string name="tai_local_downloading">скачивается: %1$d</string>
+    <string name="tai_local_paused">приостановлено: %1$d</string>
+    <string name="tai_token_summary">Для моделей, которым нужен вход в Hugging Face</string>
+    <string name="tai_token_saved_summary">Сохранён</string>
+    <plurals name="tai_local_count">
+        <item quantity="one">%d модель</item>
+        <item quantity="few">%d модели</item>
+        <item quantity="many">%d моделей</item>
+        <item quantity="other">%d модели</item>
+    </plurals>
     <string name="tai_fn_segment_get">Скачать</string>
-    <string name="tai_fn_segments_desc">Показать, что использует каждая функция, установленные модели или доступные</string>
-    <string name="tai_fn_name_assistant">Модель по умолчанию</string>
+    <string name="tai_fn_segments_desc">Показать установленные модели или доступные</string>
+    <string name="tai_fn_name_assistant">Ассистент</string>
     <string name="tai_fn_name_voice_typing">Диктовка</string>
     <string name="tai_fn_name_tidy_dictation">Чистка диктовки</string>
     <string name="tai_fn_name_read_aloud">Чтение вслух</string>
     <string name="tai_fn_name_app_categories">Категории приложений</string>
-    <string name="tai_fn_name_embeddings">Связь с заметками Dawn</string>
+    <string name="tai_fn_name_embeddings">Заметки Dawn</string>
     <string name="tai_fn_automatic">Автоматически (%1$s)</string>
     <string name="tai_fn_automatic_bare">Автоматически</string>
     <string name="tai_fn_rules_only">Только правила</string>
     <string name="tai_fn_raw_text">Необработанный текст</string>
     <string name="tai_fn_off">Выкл.</string>
     <string name="tai_fn_not_set">Не задано · Добавьте модель</string>
-    <string name="tai_fn_remote">Удалённо · %1$s</string>
-    <string name="tai_fn_remote_setup">Настроить удалённую модель</string>
+    <string name="tai_fn_remote">Онлайн · %1$s</string>
+    <string name="tai_fn_remote_setup">Настроить онлайн-модель</string>
     <string name="tai_fn_gpu">GPU</string>
     <string name="tai_fn_cpu">CPU</string>
     <string name="tai_fn_level_light">Лёгкая</string>
@@ -42,7 +60,7 @@
     <string name="tai_fn_sheet_subtitle">Выберите, что использует эта функция.</string>
     <string name="tai_fn_section_automatic">Автоматически</string>
     <string name="tai_fn_section_on_phone">На этом телефоне</string>
-    <string name="tai_fn_section_remote">Удалённо</string>
+    <string name="tai_fn_section_remote">Онлайн</string>
     <string name="tai_fn_section_without">Без модели</string>
     <string name="tai_fn_section_get">Скачать модель</string>
     <string name="tai_fn_section_extras">Настройки</string>
@@ -53,7 +71,7 @@
     <string name="tai_fn_plan_reason_pick">Ваш выбор</string>
     <string name="tai_fn_plan_reason_measured">Измерено на телефоне</string>
     <string name="tai_fn_plan_reason_default">Рекомендуется для этого телефона</string>
-    <string name="tai_fn_plan_reason_remote">Удалённо · ваш провайдер</string>
+    <string name="tai_fn_plan_reason_remote">Онлайн · ваш сервис</string>
     <string name="tai_fn_plan_offer">Взять %1$s: на этом телефоне в %2$s× быстрее</string>
     <string name="tai_fn_gpu_wrong">Ответы неверны? Используйте CPU</string>
     <string name="tai_fn_gpu_retry">Снова попробовать GPU</string>

@@ -10,7 +10,7 @@
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Окна, терминалы и приложения Linux</string>
     <string name="trmx_settings_group_ai">Функции ИИ</string>
-    <string name="trmx_settings_group_ai_summary">Модели на устройстве, диктовка, чтение вслух и тесты</string>
+    <string name="trmx_settings_group_ai_summary">Онлайн- и локальные модели и где они используются</string>
     <string name="trmx_settings_group_keyboard">Клавиатура и ввод</string>
     <string name="trmx_settings_group_keyboard_summary">Клавиатуры, доп. клавиши и диктовка</string>
     <string name="trmx_settings_group_system">Система</string>
@@ -57,7 +57,6 @@
     <string name="trmx_settings_fonts_summary">Шрифт терминалов</string>
     <string name="trmx_settings_tool_colours_summary">Цвета для программ со своей темой</string>
     <string name="trmx_settings_graphics_summary">Быстрая графика для приложений Linux</string>
-    <string name="trmx_settings_on_device_ai_summary">Модели, среда, локальный API и чтение вслух</string>
     <string name="trmx_settings_keyboard_style_summary">Тема, цвета клавиш и шрифт</string>
     <string name="trmx_settings_display_input_summary">Клавиатура и касания в приложении Linux</string>
     <string name="trmx_settings_icon_pack_title">Набор значков</string>

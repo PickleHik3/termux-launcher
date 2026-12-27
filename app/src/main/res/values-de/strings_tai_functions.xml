@@ -1,22 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tai_fn_segment_functions">Funktionen</string>
+    <!-- AI features: where answers come from, and what uses them. -->
+    <string name="tai_sources_header">Woher Antworten kommen</string>
+    <string name="tai_features_header">Was KI nutzt</string>
+    <string name="tai_more_header">Mehr</string>
+    <string name="tai_use_first_title">Zuerst nutzen</string>
+    <string name="tai_answer_online">Online</string>
+    <string name="tai_answer_local">Lokal</string>
+    <string name="tai_answer_not_set">Nicht festgelegt</string>
+    <string name="tai_local_none">Noch keine Modelle</string>
+    <string name="tai_local_downloading">%1$d werden geladen</string>
+    <string name="tai_local_paused">%1$d pausiert</string>
+    <string name="tai_token_summary">Für Modelle, die eine Anmeldung bei Hugging Face verlangen</string>
+    <string name="tai_token_saved_summary">Gespeichert</string>
+    <plurals name="tai_local_count">
+        <item quantity="one">%d Modell</item>
+        <item quantity="other">%d Modelle</item>
+    </plurals>
     <string name="tai_fn_segment_get">Holen</string>
-    <string name="tai_fn_segments_desc">Zeigt, was jede Funktion nutzt, die installierten Modelle oder weitere zum Holen</string>
-    <string name="tai_fn_name_assistant">Standardmodell</string>
+    <string name="tai_fn_segments_desc">Zeigt die installierten Modelle oder weitere zum Holen</string>
+    <string name="tai_fn_name_assistant">Assistent</string>
     <string name="tai_fn_name_voice_typing">Diktat</string>
     <string name="tai_fn_name_tidy_dictation">Diktat glätten</string>
     <string name="tai_fn_name_read_aloud">Vorlesen</string>
     <string name="tai_fn_name_app_categories">App-Kategorien</string>
-    <string name="tai_fn_name_embeddings">Dawn-notes-Integration</string>
+    <string name="tai_fn_name_embeddings">Dawn notes</string>
     <string name="tai_fn_automatic">Automatisch (%1$s)</string>
     <string name="tai_fn_automatic_bare">Automatisch</string>
     <string name="tai_fn_rules_only">Nur Regeln</string>
     <string name="tai_fn_raw_text">Rohtext</string>
     <string name="tai_fn_off">Aus</string>
     <string name="tai_fn_not_set">Nicht festgelegt · Modell hinzufügen</string>
-    <string name="tai_fn_remote">Remote · %1$s</string>
-    <string name="tai_fn_remote_setup">Remote-Modell einrichten</string>
+    <string name="tai_fn_remote">Online · %1$s</string>
+    <string name="tai_fn_remote_setup">Online-Modell einrichten</string>
     <string name="tai_fn_gpu">GPU</string>
     <string name="tai_fn_cpu">CPU</string>
     <string name="tai_fn_level_light">Leicht</string>
@@ -42,7 +58,7 @@
     <string name="tai_fn_sheet_subtitle">Wähle, was diese Funktion verwendet.</string>
     <string name="tai_fn_section_automatic">Automatisch</string>
     <string name="tai_fn_section_on_phone">Auf diesem Handy</string>
-    <string name="tai_fn_section_remote">Remote</string>
+    <string name="tai_fn_section_remote">Online</string>
     <string name="tai_fn_section_without">Ohne Modell</string>
     <string name="tai_fn_section_get">Modell holen</string>
     <string name="tai_fn_section_extras">Einstellungen</string>
@@ -53,7 +69,7 @@
     <string name="tai_fn_plan_reason_pick">Deine Wahl</string>
     <string name="tai_fn_plan_reason_measured">Auf diesem Handy gemessen</string>
     <string name="tai_fn_plan_reason_default">Für dieses Handy empfohlen</string>
-    <string name="tai_fn_plan_reason_remote">Remote · dein Anbieter</string>
+    <string name="tai_fn_plan_reason_remote">Online · dein Dienst</string>
     <string name="tai_fn_plan_offer">%1$s verwenden: %2$s× schneller auf diesem Handy</string>
     <string name="tai_fn_gpu_wrong">Antworten sehen falsch aus? CPU verwenden</string>
     <string name="tai_fn_gpu_retry">GPU erneut versuchen</string>

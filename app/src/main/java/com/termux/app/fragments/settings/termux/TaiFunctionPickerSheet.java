@@ -21,6 +21,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.ModelAvailability;
 import com.termux.ai.TaiFeaturePlans;
+import com.termux.ai.TaiFeatureCheckRunner;
 import com.termux.ai.TaiFeaturePlan;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
@@ -100,6 +101,8 @@ public final class TaiFunctionPickerSheet {
         /** The installed Whisper model voice typing uses, when it has a second window to switch to. */
         @Nullable TaiModelSpec windowSpec;
         int otherWindow;
+        /** The function runs a model on this phone, so its check can be run. */
+        boolean checkable;
     }
 
     private final FragmentActivity activity;
@@ -144,8 +147,10 @@ public final class TaiFunctionPickerSheet {
         // A download started here stays listed, marked Downloading; once it lands it moves to On this phone.
         Set<String> busy = new HashSet<>();
         // The plan as a load has it: the picks, the Parameters values, and this phone's measurements.
-        TaiFeaturePlan plan = TaiFeaturePlans.forContext(app, models).plan(function);
+        TaiFeaturePlans plans = TaiFeaturePlans.forContext(app, models);
+        TaiFeaturePlan plan = plans.plan(function);
         loaded.main = TaiFunctionPickerModel.build(function, models, remote, catalogue, busy, loaded.labels, plan);
+        loaded.checkable = TaiFeatureCheckRunner.featuresInUse(plans).contains(function);
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
         if (prefs != null) loaded.tidyLevel = prefs.getInAppKeyboardVoicePolishLevel();
         TaiSettings settings = new TaiSettings(app);
@@ -249,7 +254,7 @@ public final class TaiFunctionPickerSheet {
         ((TextView) view.findViewById(R.id.tai_fn_sheet_subtitle)).setText(R.string.tai_fn_sheet_subtitle);
         LinearLayout body = view.findViewById(R.id.tai_fn_sheet_body);
         body.removeAllViews();
-        addPlan(body, loaded.main.plan);
+        addPlan(body, loaded.main.plan, loaded.checkable);
         renderModel(body, loaded.main, loaded);
 
         TextView chain = view.findViewById(R.id.tai_fn_sheet_chain);
@@ -286,9 +291,9 @@ public final class TaiFunctionPickerSheet {
     /**
      * How the function runs now (its feature load plan): one line, the reason under it, and when this
      * phone measured a faster setup than the pick, a one-tap offer of it. The texts wrap, so a large
-     * font scale never clips them.
+     * font scale never clips them. {@code checkable} adds the check of the model on this phone.
      */
-    private void addPlan(@NonNull LinearLayout into, @NonNull TaiFunctionPickerModel.PlanLine plan) {
+    private void addPlan(@NonNull LinearLayout into, @NonNull TaiFunctionPickerModel.PlanLine plan, boolean checkable) {
         addHeader(into, R.string.tai_fn_plan_header);
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -309,6 +314,17 @@ public final class TaiFunctionPickerSheet {
             offer.setText(plan.offer);
             offer.setOnClickListener(v -> applyAccelerator(offerAccelerator));
             box.addView(offer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        if (checkable) {
+            MaterialButton check = new MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle);
+            check.setAllCaps(false);
+            check.setText(R.string.tai_fn_check_offer);
+            check.setOnClickListener(v -> {
+                if (dialog != null) dialog.dismiss();
+                TaiBenchHomeFragment.openFeatureCheck(activity, function);
+            });
+            box.addView(check, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         into.addView(box);

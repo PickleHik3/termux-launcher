@@ -678,7 +678,6 @@
     <string name="settings_keypress_sound_title">Key sound</string>
     <string name="settings_key_popup_title">Key preview</string>
     <string name="settings_connected_services_header">Connected services</string>
-    <string name="settings_tai_service_title">On-device AI</string>
     <string name="settings_shizuku_service_title">Shizuku</string>
     <string name="settings_termux_api_service_title">Termux:API</string>
     <string name="settings_service_connect_manage_summary">Connect or manage privileged access.</string>
@@ -917,7 +916,7 @@
     <string name="settings_app_drawer_category_sort_cancelled">Stopped after %1$d apps</string>
     <string name="settings_app_drawer_category_sort_stopped">Stopped after %1$d apps. %2$s</string>
     <string name="settings_app_drawer_category_sort_stalled">Sorting stopped: the model stopped responding. %1$d apps sorted.</string>
-    <string name="settings_app_drawer_category_sort_remote_failed">The remote model didn\'t answer.</string>
+    <string name="settings_app_drawer_category_sort_remote_failed">The online model didn\'t answer.</string>
     <string name="settings_app_drawer_category_sort_done">Sorted %1$d apps into %2$d categories</string>
     <string name="settings_app_drawer_category_sort_failed">Categorization failed: %1$s</string>
     <string name="folder_capacity_reached">Folder is full</string>
@@ -1518,12 +1517,7 @@
 
         <string name="termux_privileged_access_preferences_title">Shizuku and root</string>
 
-        <string name="termux_ai_preferences_title">On-device AI</string>
-        <string name="termux_ai_zone_runtime_title">Runtime</string>
-        <string name="termux_ai_zone_models_title">Models &amp; voice</string>
         <string name="termux_ai_zone_advanced_title">Advanced</string>
-        <string name="termux_ai_runtime_status_title">Runtime status</string>
-        <string name="termux_ai_runtime_status_summary">Nothing is loaded. Models load when a feature needs them.</string>
         <string name="termux_ai_runtime_logs_title">Logs</string>
         <string name="termux_ai_runtime_logs_copied">Runtime logs copied</string>
         <string name="termux_ai_catalog_backend_all">All</string>
@@ -1531,8 +1525,6 @@
         <string name="termux_ai_catalog_filter_usable">Usable</string>
         <string name="termux_ai_model_primary_action_desc">Model action button</string>
         <string name="termux_ai_huggingface_token_title">Hugging Face token</string>
-        <string name="termux_ai_huggingface_token_summary">Optional. Stored in app-private preferences and used only for Hugging Face model downloads that need authentication.</string>
-        <string name="termux_ai_huggingface_token_set_summary">Token saved. It will be sent as a Bearer token only to Hugging Face download URLs.</string>
         <string name="termux_ai_huggingface_token_dialog_message">Paste a Hugging Face access token after signing in and accepting any model terms. The app sends it only to Hugging Face download URLs.</string>
         <string name="termux_ai_huggingface_token_gated_hint">Gated model? A token alone is not enough — open the model\'s huggingface.co page and accept its terms (tap \"Acknowledge access\") before retrying the download.</string>
         <string name="termux_ai_huggingface_token_permissions_hint">Minimal token scope: a classic \"Read\" token, or a fine-grained token with \"Contents: Read\" on the repo, is enough.</string>
@@ -1742,10 +1734,7 @@
         <string name="termux_ai_openai_auto_load_summary_on">Load the model a request asks for, after a clean check.</string>
 
         <!-- Model centre (D2): one screen that gets, downloads and manages every model. -->
-        <string name="tai_model_centre_title">Model centre</string>
-        <string name="tai_model_centre_row_summary">%1$d installed</string>
-        <string name="tai_model_centre_row_summary_busy">%1$d installed · %2$d downloading</string>
-        <string name="tai_model_centre_row_summary_paused">%1$d installed · %2$d paused</string>
+        <string name="tai_model_centre_title">Local model</string>
         <string name="tai_centre_link_hint">Paste a Hugging Face link…</string>
         <string name="tai_centre_link_file">File</string>
         <string name="tai_centre_link_add">Add</string>
@@ -1912,7 +1901,7 @@
         <!-- Choose -->
         <string name="tai_bench_section_installed">Installed</string>
         <string name="tai_bench_section_downloads">Worth a download</string>
-        <string name="tai_bench_empty_installed">No chat model is installed. Pick one under Worth a download, or get one in the Model centre.</string>
+        <string name="tai_bench_empty_installed">No chat model is installed. Pick one under Worth a download, or get one in Local model.</string>
         <string name="tai_bench_processors_cpu">CPU</string>
         <string name="tai_bench_processors_both">CPU + GPU</string>
         <string name="tai_bench_row_download">download</string>
@@ -2093,7 +2082,7 @@
         <string name="tai_bench_voice_fell_back">GPU unavailable, ran on CPU</string>
         <string name="tai_bench_voice_wrong_text">Wrong text</string>
         <string name="tai_bench_voice_choose_hint">Each model runs on the CPU, and on the GPU where this phone offers it, over three recorded clips (59 s of speech).</string>
-        <string name="tai_bench_voice_empty_installed">No speech model is installed. Get one in the Model centre under Speech.</string>
+        <string name="tai_bench_voice_empty_installed">No speech model is installed. Get one in Local model under Speech.</string>
         <string name="tai_bench_phase_voice">clips</string>
         <string name="tai_bench_voice_result_speed">Speed</string>
         <string name="tai_bench_voice_result_wer">Word errors</string>
@@ -2688,7 +2677,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Play a sound when listening starts or stops.</string>
     <string name="settings_keyboard_voice_model_title">Speech model</string>
     <string name="speech_model_empty_title">No speech model installed</string>
-    <string name="speech_model_empty_summary">Dictation uses the Android recognizer until you get one in Model centre.</string>
+    <string name="speech_model_empty_summary">Dictation uses the Android recognizer until you get one in Local model.</string>
     <string name="speech_model_in_use">In use</string>
     <string name="speech_model_window_summary">%1$d-second window</string>
     <string name="speech_model_size_label">Size</string>
@@ -2730,7 +2719,8 @@
     <string name="speech_gpu_advice_recommended">Recommended</string>
     <string name="speech_gpu_advice_slower">Slower on this phone</string>
     <string name="speech_output_missing_title">No voice yet</string>
-    <string name="speech_output_missing_summary">Get the voice model in Model centre to hear text read aloud</string>
+    <string name="speech_output_missing_summary">Get the voice model in Local model to hear text read aloud</string>
+    <string name="speech_output_model_title">Voice model</string>
     <string name="speech_output_voice_title">Voice</string>
     <string name="speech_output_speed_title">Speed</string>
     <string name="speech_output_speed_summary">%1$s× · how fast the voice reads</string>
@@ -3174,9 +3164,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, store, install, binaries, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">On-device AI</string>
     <string name="help_topic_ai_summary">Models run on the phone, and programs in the terminal reach them like any OpenAI-compatible service.</string>
-    <string name="help_topic_ai_action">Open Settings, AI features, On-device AI, to download a model and load it.</string>
+    <string name="help_topic_ai_action">Open Settings, AI features, Local model, to download a model and load it.</string>
     <string name="help_topic_ai_step1">Run tai in a terminal to talk to the model that is loaded.</string>
-    <string name="help_topic_ai_step2">The Model centre lists what is downloaded and what is loaded.</string>
+    <string name="help_topic_ai_step2">Local model lists what is downloaded and what is loaded.</string>
     <string name="help_topic_ai_aliases">ai, on-device ai, model, llm, tai, local, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">GUI apps</string>
     <string name="help_topic_gui_apps_summary">Graphical apps from the termux-x11 repository open in the display window.</string>

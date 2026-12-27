@@ -190,80 +190,55 @@ public class TaiFunctionRowsTest {
         assertEquals("REMOTE[gpt-x]", TaiFunctionRows.summary(plan(models, TaiFunction.ASSISTANT), LABELS));
     }
 
-    // ------------------------------------------------------------------------------ the rows
+    // ------------------------------------------------------------------------- where a function runs
 
     @Test
-    public void thereIsOneRowPerFunctionAndNoneForImageGeneration() {
+    public void aRowSaysWhereItsFunctionRuns() {
+        TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
+        assertEquals(TaiFunctionRows.RunsOn.NOT_SET, TaiFunctionRows.runsOn(plan(models, TaiFunction.ASSISTANT)));
+        assertEquals(TaiFunctionRows.RunsOn.OFF, TaiFunctionRows.runsOn(plan(models, TaiFunction.APP_CATEGORIES)));
         installGemma();
-        List<TaiFunctionRows.FunctionRow> rows = TaiFunctionRows.functionRows(models(env(12, 34, GpuPath.YES)), PLANNER, LABELS, "polished");
-        List<TaiFunction> functions = new ArrayList<>();
-        for (TaiFunctionRows.FunctionRow row : rows) functions.add(row.function);
-        assertEquals(Arrays.asList(TaiFunction.ASSISTANT, TaiFunction.VOICE_TYPING, TaiFunction.TIDY_DICTATION,
-            TaiFunction.READ_ALOUD, TaiFunction.APP_CATEGORIES, TaiFunction.EMBEDDINGS), functions);
-    }
-
-    @Test
-    public void theBackgroundWarningFollowsTheResolvedModelsSize() {
-        installGemma();
-        // E2B (assistant, categories) is 21 % of 12 GB: does not warn; at 8 GB it is 32 %: warns.
-        List<TaiFunctionRows.FunctionRow> rows = TaiFunctionRows.functionRows(models(env(12, 34, GpuPath.YES)), PLANNER, LABELS, "polished");
-        assertFalse(row(rows, TaiFunction.APP_CATEGORIES).warnBackground);
-        assertFalse(row(rows, TaiFunction.ASSISTANT).warnBackground);
-        List<TaiFunctionRows.FunctionRow> eight = TaiFunctionRows.functionRows(models(env(8, 34, GpuPath.YES)), PLANNER, LABELS, "polished");
-        assertTrue(row(eight, TaiFunction.ASSISTANT).warnBackground);
-    }
-
-    @Test
-    public void tidyDictationCarriesItsLevelAsABadgeAndNoOtherRowDoes() {
-        installGemma();
-        List<TaiFunctionRows.FunctionRow> rows = TaiFunctionRows.functionRows(models(env(12, 34, GpuPath.YES)), PLANNER, LABELS, "light");
-        assertEquals("LEVEL_LIGHT", row(rows, TaiFunction.TIDY_DICTATION).badge);
-        assertEquals("", row(rows, TaiFunction.ASSISTANT).badge);
-        assertEquals("LEVEL_POLISHED", row(TaiFunctionRows.functionRows(models(env(12, 34, GpuPath.YES)), PLANNER, LABELS, "polished"),
-            TaiFunction.TIDY_DICTATION).badge);
+        assertEquals(TaiFunctionRows.RunsOn.LOCAL, TaiFunctionRows.runsOn(plan(models, TaiFunction.ASSISTANT)));
+        remoteConfigured = true;
+        models.set(TaiFunction.ASSISTANT, "remote/gpt-x");
+        assertEquals(TaiFunctionRows.RunsOn.ONLINE, TaiFunctionRows.runsOn(plan(models, TaiFunction.ASSISTANT)));
+        assertEquals("only what was picked", TaiFunctionRows.RunsOn.LOCAL,
+            TaiFunctionRows.runsOn(plan(models, TaiFunction.APP_CATEGORIES)));
     }
 
     /**
-     * A row says what a load does: the plan's accelerator and its reason, so a measurement on this
-     * phone shows in the Centre exactly as in the picker, not the tier's default.
+     * The words follow what a load does: the plan's accelerator and its reason, so a measurement on
+     * this phone shows, not the tier's default.
      */
     @Test
-    public void aRowReadsTheFeatureLoadPlan() {
+    public void theWordsReadTheFeatureLoadPlan() {
         installGemma();
         TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
-        List<TaiFunctionRows.FunctionRow> rows = TaiFunctionRows.functionRows(models, PLANNER, LABELS, "polished");
-        assertEquals("AUTOMATIC[" + E2B + "] · GPU", row(rows, TaiFunction.APP_CATEGORIES).summary);
-        assertEquals("PLAN_REASON_DEFAULT", row(rows, TaiFunction.APP_CATEGORIES).reason);
+        TaiFeaturePlan sorting = plan(models, TaiFunction.APP_CATEGORIES);
+        assertEquals("AUTOMATIC[" + E2B + "] · GPU", TaiFunctionRows.summary(sorting, LABELS));
+        assertEquals("PLAN_REASON_DEFAULT", TaiFunctionRows.reason(sorting, LABELS));
         // Voice typing and the others run on the CPU and say only their model.
         install(TaiTierPolicy.WHISPER_SMALL, 300L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
-        rows = TaiFunctionRows.functionRows(models, PLANNER, LABELS, "polished");
-        assertEquals("AUTOMATIC[" + TaiTierPolicy.WHISPER_SMALL + "]", row(rows, TaiFunction.VOICE_TYPING).summary);
+        assertEquals("AUTOMATIC[" + TaiTierPolicy.WHISPER_SMALL + "]",
+            TaiFunctionRows.summary(plan(models, TaiFunction.VOICE_TYPING), LABELS));
 
-        // The GPU failed to load E2B on this phone: the row says CPU, measured, as a load would run.
+        // The GPU failed to load E2B on this phone: CPU, measured, as a load would run.
         TaiEvidence.InMemory failed = new TaiEvidence.InMemory().failure(E2B, TaiModelSpec.BACKEND_LITERT_LM, "gpu");
-        TaiFunctionRows.Planner measured = (function, picks) -> TaiFeaturePlan.of(function, picks, failed,
+        sorting = TaiFeaturePlan.of(TaiFunction.APP_CATEGORIES, models, failed,
             Collections.<TaiResidency.Entry>emptyList(), 0L, false);
-        TaiFunctionRows.FunctionRow sorting = row(TaiFunctionRows.functionRows(models, measured, LABELS, "polished"),
-            TaiFunction.APP_CATEGORIES);
-        assertEquals("AUTOMATIC[" + E2B + "] · CPU", sorting.summary);
-        assertEquals("PLAN_REASON_MEASURED", sorting.reason);
+        assertEquals("AUTOMATIC[" + E2B + "] · CPU", TaiFunctionRows.summary(sorting, LABELS));
+        assertEquals("PLAN_REASON_MEASURED", TaiFunctionRows.reason(sorting, LABELS));
 
         // A pick reads as the user's choice; a measured speed-up joins the line.
         models.set(TaiFunction.ASSISTANT, E2B);
         models.setAcceleratorPick(TaiFunction.ASSISTANT, "cpu");
-        assertEquals("PLAN_REASON_PICK", row(TaiFunctionRows.functionRows(models, PLANNER, LABELS, "polished"),
-            TaiFunction.ASSISTANT).reason);
+        assertEquals("PLAN_REASON_PICK", TaiFunctionRows.reason(plan(models, TaiFunction.ASSISTANT), LABELS));
         models.setAcceleratorPick(TaiFunction.ASSISTANT, "");
         TaiEvidence.InMemory bench = new TaiEvidence.InMemory()
             .chat(new TaiEvidence.ChatResult(E2B, TaiModelSpec.BACKEND_LITERT_LM, "gpu", false, 20.0, true))
             .chat(new TaiEvidence.ChatResult(E2B, TaiModelSpec.BACKEND_LITERT_LM, "cpu", false, 10.0, true));
         assertEquals(E2B + " · GPU · PLAN_FASTER[2.0]", TaiFunctionRows.summary(TaiFeaturePlan.of(TaiFunction.ASSISTANT,
             models, bench, Collections.<TaiResidency.Entry>emptyList(), 0L, false), LABELS));
-    }
-
-    private static TaiFunctionRows.FunctionRow row(List<TaiFunctionRows.FunctionRow> rows, TaiFunction function) {
-        for (TaiFunctionRows.FunctionRow row : rows) if (row.function == function) return row;
-        throw new AssertionError("no row for " + function);
     }
 
     // ------------------------------------------------------------------------ used by, delete

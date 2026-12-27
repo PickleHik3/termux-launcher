@@ -28,5 +28,4 @@
     </plurals>
     <string name="tai_check_phase_feature">echte Nutzung</string>
     <string name="tai_fn_check_offer">Prüfen, wie es auf diesem Handy läuft</string>
-    <string name="tai_fn_check_offer_dismiss">Nicht jetzt</string>
 </resources>
