@@ -57,8 +57,6 @@
     <string name="tai_fn_pill_suggested">Empfohlen</string>
     <string name="tai_fn_sheet_subtitle">Wähle das Modell für diese Funktion.</string>
     <string name="tai_fn_section_automatic">Automatisch</string>
-    <string name="tai_fn_section_on_phone">Auf diesem Handy</string>
-    <string name="tai_fn_section_remote">Online</string>
     <string name="tai_fn_section_without">Ohne Modell</string>
     <string name="tai_fn_section_get">Modell holen</string>
     <string name="tai_fn_section_extras">Einstellungen</string>

@@ -58,8 +58,6 @@
     <string name="tai_fn_pill_suggested">Suggestions</string>
     <string name="tai_fn_sheet_subtitle">Choisissez le modèle qu’utilise cette fonctionnalité.</string>
     <string name="tai_fn_section_automatic">Automatique</string>
-    <string name="tai_fn_section_on_phone">Sur ce téléphone</string>
-    <string name="tai_fn_section_remote">En ligne</string>
     <string name="tai_fn_section_without">Sans modèle</string>
     <string name="tai_fn_section_get">Obtenir un modèle</string>
     <string name="tai_fn_section_extras">Paramètres</string>

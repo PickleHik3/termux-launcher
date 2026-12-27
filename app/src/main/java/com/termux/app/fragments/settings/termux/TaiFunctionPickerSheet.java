@@ -578,8 +578,8 @@ public final class TaiFunctionPickerSheet {
 
     private int sectionTitle(@NonNull TaiFunctionPickerModel.Section section) {
         switch (section) {
-            case ON_PHONE: return R.string.tai_fn_section_on_phone;
-            case REMOTE: return R.string.tai_fn_section_remote;
+            case ON_PHONE: return R.string.tai_answer_local;
+            case REMOTE: return R.string.tai_answer_online;
             case WITHOUT: return R.string.tai_fn_section_without;
             case GET: return R.string.tai_fn_section_get;
             default: return R.string.tai_fn_section_automatic;

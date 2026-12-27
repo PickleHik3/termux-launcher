@@ -59,8 +59,6 @@
     <string name="tai_fn_pill_suggested">Рекомендуем</string>
     <string name="tai_fn_sheet_subtitle">Выберите модель для этой функции.</string>
     <string name="tai_fn_section_automatic">Автоматически</string>
-    <string name="tai_fn_section_on_phone">На этом телефоне</string>
-    <string name="tai_fn_section_remote">Онлайн</string>
     <string name="tai_fn_section_without">Без модели</string>
     <string name="tai_fn_section_get">Скачать модель</string>
     <string name="tai_fn_section_extras">Настройки</string>

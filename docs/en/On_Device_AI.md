@@ -116,7 +116,7 @@ feature runs now: **Local**, **Online**, **Off** or **Not set**.
 settings together. The others open a picker with up to five sections:
 
 - **Automatic**: the pick for this phone's tier, with "If it can't load:" naming the fallbacks.
-- **On this phone**: each installed model that can serve the feature.
+- **Local**: each installed model that can serve the feature.
 - **Online**: the online model, shown as "Online · model name", or **Set up an online model**.
 - **Without a model**: **Raw text** for Tidy dictation, **Off** for App categories.
 - **Get a model**: catalogue models that would serve it, with a **Get** button.

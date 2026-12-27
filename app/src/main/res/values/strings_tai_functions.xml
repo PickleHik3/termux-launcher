@@ -75,8 +75,6 @@
     <!-- The picker sheet. -->
     <string name="tai_fn_sheet_subtitle">Choose the model this feature uses.</string>
     <string name="tai_fn_section_automatic">Automatic</string>
-    <string name="tai_fn_section_on_phone">On this phone</string>
-    <string name="tai_fn_section_remote">Online</string>
     <string name="tai_fn_section_without">Without a model</string>
     <string name="tai_fn_section_get">Get a model</string>
     <string name="tai_fn_section_extras">Settings</string>
