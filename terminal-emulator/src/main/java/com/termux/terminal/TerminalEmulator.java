@@ -1377,7 +1377,10 @@ public final class TerminalEmulator {
         else
             mCursorStyle = cursorStyle;
         mUserCursorStyle = mCursorStyle;
-        if (mGhostty != null) mGhostty.setDefaultCursorStyle(mUserCursorStyle);
+        if (mGhostty != null) {
+            mGhostty.setDefaultCursorStyle(mUserCursorStyle);
+            mGhosttyMainMissedStyle = isAlternateBufferActive();
+        }
     }
 
     /** Whether a program has given the cursor another shape than the user's. */
@@ -1659,6 +1662,8 @@ public final class TerminalEmulator {
     private final int[] mGhosttyColors = new int[TextStyle.NUM_INDEXED_COLORS];
     /** The cursor shape Ghostty reported last; only a change made by the program moves ours. */
     private int mGhosttyCursorShape = -1;
+    /** The user picked a shape while a full screen program was open; the library told only that screen. */
+    private boolean mGhosttyMainMissedStyle;
     /** The OSC 22 pointer shape Ghostty reported last; as with the cursor, only a change moves ours. */
     private int mGhosttyMouseShape = -1;
     /** Gives Ghostty rows this session's OSC 8 link ids; null exactly when {@link #mGhostty} is. */
@@ -2160,6 +2165,12 @@ public final class TerminalEmulator {
         applyGhosttyHold((flags & GhosttyNative.FLAG_HELD) != 0, (flags & GhosttyNative.FLAG_HOLD_BEGAN) != 0);
         mGhosttyKeyboardFlags = state[GhosttyNative.STATE_KITTY_FLAGS];
         int shape = state[GhosttyNative.STATE_CURSOR_STYLE];
+        if (mGhosttyMainMissedStyle && mScreen == mMainBuffer) {
+            mGhosttyMainMissedStyle = false;
+            // The next sync tells whether a program had given this screen a shape of its own.
+            core.setDefaultCursorStyle(mUserCursorStyle);
+            shape = GhosttyCore.shapeOf(mUserCursorStyle);
+        }
         if (mGhosttyCursorShape >= 0 && shape != mGhosttyCursorShape) {
             mCursorStyle = shape == GhosttyNative.CURSOR_BAR ? TERMINAL_CURSOR_STYLE_BAR
                 : shape == GhosttyNative.CURSOR_UNDERLINE ? TERMINAL_CURSOR_STYLE_UNDERLINE

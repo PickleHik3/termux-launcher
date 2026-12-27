@@ -320,6 +320,22 @@ public class GhosttyCoreTest extends TerminalTestCase {
         assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE, mTerminal.getCursorStyle());
     }
 
+    /** The library gives a new default only to the screen it shows, and vim's is not the shell's. */
+    public void testACursorStyleChosenOverAFullScreenProgramStaysAfterIt() {
+        if (System.getProperty(GhosttyNative.TEST_LIBRARY_DIR_PROPERTY) == null) return;
+        withTerminalSized(5, 3);
+        assertTrue(mTerminal.useGhosttyCore());
+        enterString("\033[?1049h");
+        userPicksCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR);
+        enterString("vim");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
+        enterString("\033[?1049l");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
+        enterString("$ ");
+        assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
+        assertFalse(mTerminal.isCursorStyleFromProgram());
+    }
+
     public void testColorSchemeFlipReportsOnceUnderMode2031() {
         try {
             if (!ghostty(5, 3)) return;

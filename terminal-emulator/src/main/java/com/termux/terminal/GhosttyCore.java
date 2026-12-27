@@ -216,10 +216,14 @@ final class GhosttyCore implements GhosttyNative.Sink, GhosttyMirror.HistorySour
     /** The user's cursor shape ({@code TERMINAL_CURSOR_STYLE_*}), which {@code CSI 0 q} brings back. */
     void setDefaultCursorStyle(int style) {
         if (mHandle == 0) return;
-        GhosttyNative.nativeSetDefaultCursorStyle(mHandle,
-            style == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR ? GhosttyNative.CURSOR_BAR
-                : style == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE ? GhosttyNative.CURSOR_UNDERLINE
-                : GhosttyNative.CURSOR_BLOCK);
+        GhosttyNative.nativeSetDefaultCursorStyle(mHandle, shapeOf(style));
+    }
+
+    /** The library's number for a {@code TERMINAL_CURSOR_STYLE_*}. */
+    static int shapeOf(int style) {
+        return style == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR ? GhosttyNative.CURSOR_BAR
+            : style == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE ? GhosttyNative.CURSOR_UNDERLINE
+            : GhosttyNative.CURSOR_BLOCK;
     }
 
     /** End a render hold (mode 2026) the program has not ended; the next sync takes a fresh frame. */
