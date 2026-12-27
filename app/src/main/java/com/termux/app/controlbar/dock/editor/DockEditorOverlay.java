@@ -733,6 +733,7 @@ final class DockEditorOverlay extends View {
         List<com.termux.app.controlbar.dock.DockRow> layoutRows = mController.layout().rows();
         for (Row row : geometry.rows) {
             if (mBoard && row.index >= 0 && row.index < layoutRows.size() && layoutRows.get(row.index).isTop()) {
+                mTopLabel = getContext().getString(R.string.dock_board_top);
                 mTopLabelShown = row.items.isEmpty();
                 mTopRow = row.index;
                 mTopLabelX = row.bounds.centerX();
@@ -743,6 +744,8 @@ final class DockEditorOverlay extends View {
                     float corner = Math.min(CELL_RADIUS_DP * mDensity, row.bounds.height() / 2f);
                     mTopLine.addRoundRect(row.bounds.left + air, row.bounds.top + air, row.bounds.right - air,
                         row.bounds.bottom - air, corner, corner, android.graphics.Path.Direction.CW);
+                } else {
+                    outlineWaitingLine(row, DockEdit.waitingTopLine(mController.layout()));
                 }
             }
             RectF rowRect = rect(row.bounds);
@@ -834,11 +837,11 @@ final class DockEditorOverlay extends View {
             info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                 R.id.dock_editor_action_remove_row, context.getString(R.string.dock_editor_remove_row)));
         }
-        if (mController.isOpen() && mController.newRowBeside(true) >= 0) {
+        if (mController.isOpen() && mController.newRowBeside(true) != -1) {
             info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                 R.id.dock_editor_action_new_row_above, context.getString(R.string.dock_editor_new_row_above)));
         }
-        if (mController.isOpen() && mController.newRowBeside(false) >= 0) {
+        if (mController.isOpen() && mController.newRowBeside(false) != -1) {
             info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                 R.id.dock_editor_action_new_row_below, context.getString(R.string.dock_editor_new_row_below)));
         }
@@ -869,8 +872,8 @@ final class DockEditorOverlay extends View {
         }
         if (action == R.id.dock_editor_action_new_row_above || action == R.id.dock_editor_action_new_row_below) {
             int before = mController.newRowBeside(action == R.id.dock_editor_action_new_row_above);
-            if (before >= 0) mController.tapNewRow(before);
-            return before >= 0;
+            if (before != -1) mController.tapNewRow(before);
+            return before != -1;
         }
         DockEdit.Spot single = mController.selection().single();
         DockItem item = mController.itemAt(single);
@@ -1188,6 +1191,21 @@ final class DockEditorOverlay extends View {
         WidgetEditChrome.handleBar(handle, mSingle, length, thickness, mScratch);
         float r = thickness / 2f;
         canvas.drawRoundRect(mScratch, r, r, mHandlePaint);
+    }
+
+    /** A row just made on top, still empty, stands as a dashed outline that says what fills it. */
+    private void outlineWaitingLine(@NonNull Row row, @Nullable DockEdit.Spot waiting) {
+        if (waiting == null) return;
+        mTopLabel = getContext().getString(R.string.dock_board_top_fill);
+        int lines = Math.max(1, mController.layout().rows().get(row.index).lines());
+        float height = row.bounds.height() / lines;
+        float air = com.termux.app.controlbar.DockButtonRows.ITEM_AIR_DP * mDensity;
+        float top = row.bounds.top + waiting.line * height;
+        float corner = Math.min(CELL_RADIUS_DP * mDensity, height / 2f - air);
+        mTopLine.addRoundRect(row.bounds.left + air, top + air, row.bounds.right - air, top + height - air, corner, corner,
+            android.graphics.Path.Direction.CW);
+        mTopLabelShown = true;
+        mTopLabelY = top + height / 2f - (mTopLabelPaint.ascent() + mTopLabelPaint.descent()) / 2f;
     }
 
     /** Works out what is drawn for the places between the rows: once per change of the geometry. */

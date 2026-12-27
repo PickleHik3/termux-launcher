@@ -147,7 +147,7 @@ Future runtime work:
 - isolate GPU probing/loading so native GPU initialization failures cannot crash the main launcher process
 - add benchmark counters
 - expand multimodal and tool-calling support when there is a clear API boundary
-- the model centre screen over `TaiDownloadHub` (pause, resume, start now and cancel already exist in the engine, the API and the notification)
+- the Local model screen over `TaiDownloadHub` (pause, resume, start now and cancel already exist in the engine, the API and the notification)
 
 Reference material:
 

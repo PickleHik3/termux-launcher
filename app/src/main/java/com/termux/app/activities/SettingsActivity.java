@@ -232,7 +232,7 @@ public class SettingsActivity extends AppCompatActivity implements
             if (intent.getBooleanExtra(EXTRA_OPEN_TAI_SETTINGS, false)) {
                 intent.putExtra(EXTRA_INITIAL_FRAGMENT,
                     "com.termux.app.fragments.settings.termux.TaiPreferencesFragment");
-                intent.putExtra(EXTRA_INITIAL_TITLE_RES, R.string.termux_ai_preferences_title);
+                intent.putExtra(EXTRA_INITIAL_TITLE_RES, R.string.trmx_settings_group_ai);
             }
             // A plain re-entry (no deep link) within the retain window means the previous
             // instance of this task was killed (process death, not a deliberate exit) while the
@@ -349,7 +349,7 @@ public class SettingsActivity extends AppCompatActivity implements
         if (intent.getBooleanExtra(EXTRA_OPEN_TAI_SETTINGS, false)) {
             intent.putExtra(EXTRA_INITIAL_FRAGMENT,
                 "com.termux.app.fragments.settings.termux.TaiPreferencesFragment");
-            intent.putExtra(EXTRA_INITIAL_TITLE_RES, R.string.termux_ai_preferences_title);
+            intent.putExtra(EXTRA_INITIAL_TITLE_RES, R.string.trmx_settings_group_ai);
         }
         boolean plainEntry = isPlainEntryIntent(intent);
         if (plainEntry && !SettingsReopenPolicy.shouldReset(

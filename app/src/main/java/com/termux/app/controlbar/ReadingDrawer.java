@@ -578,8 +578,7 @@ final class ReadingDrawer {
      */
     private void drawMedia(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form,
                            @Nullable ReadingGlyphs glyphs, @NonNull String clock, int waiting) {
-        com.termux.app.statusbar.TopPaneMediaState state = glyphs == null ? null : glyphs.mediaState();
-        if (state == null) state = mSampleMedia;
+        com.termux.app.statusbar.TopPaneMediaState state = mediaShown(glyphs);
         if (state == null) {
             // Nothing plays: the item draws nothing. The Layout board shows its note, so the item can be found and moved.
             releaseCover();
@@ -591,7 +590,10 @@ final class ReadingDrawer {
         DockMediaLayout layout = mMediaLayout;
         layout.place(form, cell, mKit.density, wordsHeight(titleSize, mKit.readingFace),
             wordsHeight(captionSize, mKit.labelFace));
-        if (!layout.cover.isEmpty()) drawCover(canvas, layout.cover, state, form == DockItemForm.Form.MEDIA_COVER);
+        if (!layout.cover.isEmpty()) {
+            drawCover(canvas, layout.cover, Math.min(dp(8f), layout.cover.width() / 4f), state,
+                form == DockItemForm.Form.MEDIA_COVER);
+        }
         if (!layout.title.isEmpty()) {
             String named = state.title == null || state.title.isEmpty() ? state.artist : state.title;
             String whole = named == null ? "" : named;
@@ -630,12 +632,12 @@ final class ReadingDrawer {
     private static final int PAUSED_COVER_ALPHA = 150;
 
     /**
-     * The cover in {@code box}, cropped to a square, or the note on a quiet tile when the session
-     * gives none. {@code marked} (the cover alone) shows a paused track by dimming it under the play glyph.
+     * The cover in {@code box}, cropped to a square with this {@code corner}, or the note on a quiet tile
+     * when the session gives none. {@code marked} (no play button beside it) shows a paused track by
+     * dimming it under the play glyph.
      */
-    private void drawCover(@NonNull Canvas canvas, @NonNull RectF box,
+    private void drawCover(@NonNull Canvas canvas, @NonNull RectF box, float corner,
                            @NonNull com.termux.app.statusbar.TopPaneMediaState state, boolean marked) {
-        float corner = Math.min(dp(8f), box.width() / 4f);
         boolean dim = marked && !state.playing;
         android.graphics.Bitmap copy = coverCopy(state, Math.round(Math.min(box.width(), MOST_COVER_PX)));
         if (copy != null) {
@@ -655,13 +657,69 @@ final class ReadingDrawer {
         if (dim) mTools.drawIcon(canvas, mMediaPlay, box, Math.min(box.width() * 0.4f, dp(24f)), mKit.ink);
     }
 
+    /** The shade over a paused cover this small, and its play mark's share of it: white reads on it in light and dark. */
+    private static final int PAUSED_SHADE = 0x8C0A0E0E;
+    private static final float PAUSED_MARK = 0.62f;
+
+    /**
+     * The cover as the circle at the start of a scrolling title ({@link MediaTitleItem}): paused, it
+     * is shaded under a play mark; with no cover the mark stands in for the note.
+     */
+    void drawRoundCover(@NonNull Canvas canvas, @NonNull RectF box,
+                        @NonNull com.termux.app.statusbar.TopPaneMediaState state) {
+        float half = box.width() / 2f;
+        boolean covered = coverCopy(state, Math.round(Math.min(box.width(), MOST_COVER_PX))) != null;
+        if (state.playing || covered) drawCover(canvas, box, half, state, false);
+        if (state.playing) return;
+        mKit.fill.setColor(covered ? PAUSED_SHADE : ColorUtils.setAlphaComponent(mKit.ink, PLAY_DISC_ALPHA));
+        canvas.drawCircle(box.centerX(), box.centerY(), half, mKit.fill);
+        mTools.drawIcon(canvas, mMediaPlay, box, box.width() * PAUSED_MARK, covered ? android.graphics.Color.WHITE : mKit.ink);
+    }
+
+    /** What Now playing shows: what plays, or the sample song in the widget list's picture; null when nothing does. */
+    @Nullable
+    com.termux.app.statusbar.TopPaneMediaState mediaShown(@Nullable ReadingGlyphs glyphs) {
+        com.termux.app.statusbar.TopPaneMediaState state = glyphs == null ? null : glyphs.mediaState();
+        if (mPlayerLeaves && state != null) mLastMedia = state;
+        if (state != null) return state;
+        return mLastMedia != null && !mBoard ? mLastMedia : mSampleMedia;
+    }
+
+    /** What Now playing last showed, kept only while its item leaves the bar when nothing plays. */
+    @Nullable private com.termux.app.statusbar.TopPaneMediaState mLastMedia;
+    private boolean mPlayerLeaves;
+
+    /** Whether the bar's Now playing goes away while nothing plays: until it does it shows what played last. */
+    void setPlayerLeaves(boolean leaves) {
+        mPlayerLeaves = leaves;
+        if (!leaves) mLastMedia = null;
+    }
+
+    /** Now playing's note alone in {@code cell}, for the Layout board while nothing plays; nothing on the Dock itself. */
+    void drawNoMedia(@NonNull Canvas canvas, @NonNull RectF cell) {
+        if (mBoard) drawIdleNote(canvas, cell);
+    }
+
+    private boolean mKeepsCover;
+
+    /** While the bar draws what is on its way out: the cover is the one last drawn, whatever plays now. */
+    void keepCover(boolean keep) {
+        mKeepsCover = keep;
+    }
+
     /**
      * The cover of what plays as a square copy {@code px} a side, made from the feed's picture when
      * the cover or the size changed; null when the session gives none (what was kept then goes).
      */
     @Nullable
     private android.graphics.Bitmap coverCopy(@NonNull com.termux.app.statusbar.TopPaneMediaState state, int px) {
+        if (mKeepsCover) return mCoverCopy;
         com.termux.app.statusbar.TopPaneMediaState live = com.termux.app.statusbar.TopPaneFeed.getMedia();
+        if (live == null && mLastMedia != null) {
+            // Its app has just closed it: the cover stays as long as the song does.
+            mCoverDrawn = true;
+            return mCoverCopy;
+        }
         android.graphics.Bitmap art = live == null || !java.util.Objects.equals(live.title, state.title)
             || live.sessionKey != state.sessionKey ? null : live.art;
         if (art == null || art.isRecycled() || art.getWidth() <= 0 || art.getHeight() <= 0 || px <= 0
@@ -878,8 +936,8 @@ final class ReadingDrawer {
                 break;
             case MEDIA: {
                 float pad = dp(ITEM_PAD_DP);
-                String title = glyphs == null ? "" : glyphs.mediaTitle();
-                if (title.isEmpty() && mSampleMedia != null) title = mSampleMedia.title;
+                com.termux.app.statusbar.TopPaneMediaState media = mediaShown(glyphs);
+                String title = media != null ? media.title : glyphs == null ? "" : glyphs.mediaTitle();
                 // Nothing plays: the item draws nothing, but for its note on the Layout board.
                 if (title.isEmpty()) {
                     if (mBoard) drawIdleNote(canvas, cell);
@@ -910,8 +968,7 @@ final class ReadingDrawer {
                   @Nullable ReadingGlyphs glyphs) {
         switch (block) {
             case MEDIA:
-                return mBoard || mSampleMedia != null
-                    || (glyphs != null && (glyphs.mediaState() != null || !glyphs.mediaTitle().isEmpty()));
+                return mBoard || mediaShown(glyphs) != null || (glyphs != null && !glyphs.mediaTitle().isEmpty());
             case NOTIFICATIONS:
                 return !mNotes.items.isEmpty() || DockItemForm.of(block, widthDp, lines) != DockItemForm.Form.NOTE_LIST;
             default:

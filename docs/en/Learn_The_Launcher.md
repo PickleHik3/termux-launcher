@@ -55,7 +55,7 @@ From top to bottom:
 - **Android's status bar** keeps the clock and notifications. The launcher no longer draws a
   status bar of its own: CPU, battery, weather, the clock and the rest are items you place in the
   Dock.
-- **The top row** (optional): one row of the Dock standing at the top of the screen. See
+- **The top row** (optional): up to three rows of the Dock standing at the top of the screen. See
   [The Dock](Dock.md#the-top-row).
 - **The page**: a Home page, or the window you are on.
 - **The Dock**: one bar at the bottom of every place, riding on the keyboard when it is up. It
@@ -152,7 +152,7 @@ None of these are needed for the launcher and terminal:
   font picker is **Settings → Workspace → Terminal fonts**; see [Terminal fonts](Terminal_Fonts.md).
 - **Shizuku** or root: optional privileged access, used for example by double-tap to lock. See
   [Permissions and Shizuku](Shizuku.md).
-- **On-device AI**: local models under **Settings → AI features → On-device AI**. See
+- **AI features**: online and local models under **Settings → AI features**. See
   [On-device AI](On_Device_AI.md).
 - **`tlstore`**: the launcher's tool store, for extras such as fastfetch, the sigye clock, Claude
   Code and kitten. See [tlstore](Tlstore.md).

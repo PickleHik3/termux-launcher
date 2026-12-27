@@ -148,6 +148,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         /** The More page opened or closed: the processes are listed only while it is open. */
         default void onProcesses(boolean open) { }
 
+        /** The Media tab came in front of the open popover, or left it. */
+        default void onMediaShown(boolean shown) { }
+
         /** Whether the weather waits for the phone's location to be allowed. */
         default boolean weatherNeedsLocation() { return false; }
 
@@ -1649,10 +1652,17 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         updateLive();
     }
 
+    /** Whether the Media page was on screen when the bar was last told ({@link Listener#onMediaShown}). */
+    private boolean mMediaShown;
+
     /** The Media tab is live (bars capturing, times moving) only while it is open, chosen and playing. */
     private void updateLive() {
         TopPaneMediaState media = TopPaneFeed.getMedia();
-        mMedia.setLive(isOpen() && mTab == StatusPopoverPage.MEDIA_TAB && media != null && media.playing);
+        boolean shown = isOpen() && mTab == StatusPopoverPage.MEDIA_TAB && media != null;
+        mMedia.setLive(shown && media.playing);
+        if (shown == mMediaShown) return;
+        mMediaShown = shown;
+        mListener.onMediaShown(shown);
     }
 
     @Override

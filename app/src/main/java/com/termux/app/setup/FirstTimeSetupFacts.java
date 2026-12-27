@@ -10,7 +10,6 @@ import com.termux.ai.TaiDeviceTier;
 import com.termux.ai.TaiTierPolicy;
 import com.termux.ai.TaiDownloadHub;
 import com.termux.ai.TaiDownloadQueue;
-import com.termux.ai.FreeAssistantProviders;
 import com.termux.ai.TaiRemotePresets;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.AppEdition;
@@ -63,13 +62,9 @@ final class FirstTimeSetupFacts {
         }
         TaiRemoteSettings remote = new TaiRemoteSettings(context);
         if (remote.isConfigured() && (remote.prefersRemote() || !FirstTimeSetupPlan.assistantHere(facts))) {
-            FreeAssistantProviders.Provider service =
-                FreeAssistantProviders.current(FreeAssistantProviders.load(context), remote);
-            TaiRemotePresets.Preset preset = service == null ? remote.preset() : null;
-            String host = android.net.Uri.parse(remote.baseUrl()).getHost();
-            facts.serviceId = service == null ? "" : service.id;
-            facts.service = service != null ? AiSection.shortName(service)
-                : preset != null && !preset.isCustom() ? preset.displayName : host != null ? host : remote.baseUrl();
+            TaiRemotePresets.Preset service = remote.preset();
+            facts.serviceId = TaiRemotePresets.FIRST_LAUNCH.contains(service) ? service.id : "";
+            facts.service = remote.serviceName();
         }
         for (TaiDownloadHub.Snapshot download : TaiDownloadHub.get(context).snapshot())
             if (download.isLive() || TaiDownloadQueue.continuesByItself(download.record))

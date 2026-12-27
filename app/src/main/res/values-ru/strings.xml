@@ -630,7 +630,6 @@
     <string name="settings_keypress_sound_title">Звук клавиш</string>
     <string name="settings_key_popup_title">Всплывающая клавиша</string>
     <string name="settings_connected_services_header">Подключённые службы</string>
-    <string name="settings_tai_service_title">ИИ на устройстве</string>
     <string name="settings_shizuku_service_title">Shizuku</string>
     <string name="settings_termux_api_service_title">Termux:API</string>
     <string name="settings_service_connect_manage_summary">Подключение и управление привилегированным доступом.</string>
@@ -881,7 +880,7 @@
     <string name="settings_app_drawer_category_sort_cancelled">Остановлено, разложено приложений: %1$d</string>
     <string name="settings_app_drawer_category_sort_stopped">Остановлено, разложено приложений: %1$d. %2$s</string>
     <string name="settings_app_drawer_category_sort_stalled">Сортировка остановлена: модель перестала отвечать. Разложено приложений: %1$d.</string>
-    <string name="settings_app_drawer_category_sort_remote_failed">Удалённая модель не ответила.</string>
+    <string name="settings_app_drawer_category_sort_remote_failed">Онлайн-модель не ответила.</string>
     <string name="settings_app_drawer_category_sort_done">Разложено приложений: %1$d, категорий: %2$d</string>
     <string name="settings_app_drawer_category_sort_failed">Не удалось разложить: %1$s</string>
     <string name="folder_capacity_reached">Папка заполнена</string>
@@ -1404,12 +1403,7 @@
     <string name="termux_in_app_keyboard_font_reset">Вернуть системный</string>
     <string name="termux_in_app_keyboard_font_error">Этот файл не удалось прочитать как шрифт.</string>
     <string name="termux_privileged_access_preferences_title">Shizuku и root</string>
-    <string name="termux_ai_preferences_title">ИИ на устройстве</string>
-    <string name="termux_ai_zone_runtime_title">Среда выполнения</string>
-    <string name="termux_ai_zone_models_title">Модели и голос</string>
     <string name="termux_ai_zone_advanced_title">Дополнительно</string>
-    <string name="termux_ai_runtime_status_title">Состояние среды</string>
-    <string name="termux_ai_runtime_status_summary">Ничего не загружено. Модели загружаются, когда нужны какой-то функции.</string>
     <string name="termux_ai_runtime_logs_title">Журналы</string>
     <string name="termux_ai_runtime_logs_copied">Журналы среды скопированы</string>
     <string name="termux_ai_catalog_backend_all">Все</string>
@@ -1417,8 +1411,6 @@
     <string name="termux_ai_catalog_filter_usable">Подходящие</string>
     <string name="termux_ai_model_primary_action_desc">Кнопка действия с моделью</string>
     <string name="termux_ai_huggingface_token_title">Токен Hugging Face</string>
-    <string name="termux_ai_huggingface_token_summary">Необязательно. Хранится в закрытых настройках приложения и нужен только для скачивания моделей Hugging Face, требующих входа.</string>
-    <string name="termux_ai_huggingface_token_set_summary">Токен сохранён. Он отправляется как Bearer-токен только на адреса скачивания Hugging Face.</string>
     <string name="termux_ai_huggingface_token_dialog_message">Вставьте токен доступа Hugging Face, предварительно войдя и приняв условия модели. Приложение отправляет его только на адреса скачивания Hugging Face.</string>
     <string name="termux_ai_huggingface_token_gated_hint">Модель с ограниченным доступом? Одного токена мало — откройте страницу модели на huggingface.co и примите условия (кнопка «Acknowledge access»), затем повторите скачивание.</string>
     <string name="termux_ai_huggingface_token_permissions_hint">Достаточно классического токена «Read» или детального токена с правом «Contents: Read» на репозиторий.</string>
@@ -1493,12 +1485,12 @@
     <string name="termux_ai_import_progress_starting">Запуск…</string>
     <string name="termux_ai_import_cancelled">Отменено. Ничего не добавлено.</string>
     <string name="termux_ai_import_ready_title">%1$s: готово</string>
-    <string name="termux_ai_import_ready_message">Проверьте, как модель отвечает, или сделайте её моделью чата по умолчанию.</string>
+    <string name="termux_ai_import_ready_message">Проверьте, как модель отвечает, или выберите её для Ассистента.</string>
     <string name="termux_ai_import_ready_embedding_message">Эта модель превращает текст в числа для поиска. Она используется автоматически, беседовать с ней нельзя.</string>
     <string name="termux_ai_import_ready_image_message">Эта модель рисует картинки по описанию. Используйте её командой tai image или из других приложений; беседовать с ней нельзя.</string>
     <string name="termux_ai_import_cap_image_generation">Создание изображений</string>
     <string name="termux_ai_import_try_action">Проверить</string>
-    <string name="termux_ai_import_use_default_action">По умолчанию</string>
+    <string name="termux_ai_import_use_default_action">Для Ассистента</string>
     <string name="termux_ai_import_done_action">Готово</string>
     <string name="termux_ai_import_loading">Загрузка: %1$s… в первый раз может занять минуту.</string>
     <string name="termux_ai_import_asking">Просим модель поздороваться…</string>
@@ -1528,8 +1520,7 @@
     <string name="termux_ai_import_err_offline">Сайт недоступен. Проверьте подключение и повторите.</string>
     <string name="termux_ai_model_loaded">Запрошена загрузка модели</string>
     <string name="termux_ai_model_load_action">Загрузить модель</string>
-    <string name="termux_ai_model_active_action">По умолчанию</string>
-    <string name="termux_ai_model_active_saved">Модель по умолчанию обновлена</string>
+    <string name="termux_ai_model_active_saved">Ассистент теперь использует эту модель</string>
     <string name="termux_ai_model_tune_action">Параметры</string>
     <string name="termux_ai_model_tune_title">Параметры %1$s</string>
     <string name="termux_ai_model_tune_reset_one_action">Общее значение</string>
@@ -1540,7 +1531,7 @@
     <string name="termux_ai_runtime_action_failed">Действие ИИ на устройстве не выполнено</string>
     <string name="termux_ai_runtime_cancel_requested">Запрошена отмена</string>
     <string name="termux_ai_runtime_unloaded">Среда выгружена</string>
-    <string name="termux_ai_model_delete_message">Удалить скачанную или импортированную модель ИИ на устройстве и её файлы в приложении.</string>
+    <string name="termux_ai_model_delete_message">Её файлы удаляются с этого телефона.</string>
     <string name="termux_ai_model_delete_action">Удалить</string>
     <string name="termux_ai_model_delete_action_loaded">Удалить (сначала выгрузить)</string>
     <string name="termux_ai_model_delete_loaded_warning">Выгрузите модель, прежде чем удалять.</string>
@@ -1621,10 +1612,7 @@
     <string name="termux_ai_openai_auto_load_title">Загружать модели автоматически</string>
     <string name="termux_ai_openai_auto_load_summary_off">Запросы получают model_not_loaded, пока вы сами не загрузите модель.</string>
     <string name="termux_ai_openai_auto_load_summary_on">Загружает модель, указанную в запросе, после проверки.</string>
-    <string name="tai_model_centre_title">Центр моделей</string>
-    <string name="tai_model_centre_row_summary">Установлено: %1$d</string>
-    <string name="tai_model_centre_row_summary_busy">Установлено: %1$d · скачивается: %2$d</string>
-    <string name="tai_model_centre_row_summary_paused">Установлено: %1$d · приостановлено: %2$d</string>
+    <string name="tai_model_centre_title">Локальная модель</string>
     <string name="tai_centre_link_hint">Вставьте ссылку Hugging Face…</string>
     <string name="tai_centre_link_file">Файл</string>
     <string name="tai_centre_link_add">Добавить</string>
@@ -1677,11 +1665,10 @@
     <string name="tai_centre_action_more">Другие действия: %1$s</string>
     <string name="tai_centre_action_delete_for">Удалить: %1$s</string>
     <string name="tai_centre_pill_in_use">Используется</string>
-    <string name="tai_centre_pill_default">По умолчанию</string>
     <string name="tai_centre_pill_backend_litert">LiteRT</string>
     <string name="tai_centre_pill_backend_mnn">MNN</string>
     <string name="tai_centre_installed_banner">%1$s: установлено</string>
-    <string name="tai_centre_use_default">По умолчанию</string>
+    <string name="tai_centre_use_default">Для Ассистента</string>
     <string name="tai_centre_use_voice">Для голоса</string>
     <string name="tai_centre_now_voice">Диктовка теперь использует %1$s</string>
     <string name="tai_centre_install_queued">%1$s в очереди на скачивание</string>
@@ -1784,7 +1771,7 @@
     <string name="tai_bench_row_desc">%1$s, открыть результат</string>
     <string name="tai_bench_section_installed">Установлено</string>
     <string name="tai_bench_section_downloads">Стоит скачать</string>
-    <string name="tai_bench_empty_installed">Моделей чата нет. Выберите в разделе «Стоит скачать» или в Центре моделей.</string>
+    <string name="tai_bench_empty_installed">Моделей чата нет. Выберите в разделе «Стоит скачать» или скачайте в «Локальной модели».</string>
     <string name="tai_bench_processors_cpu">CPU</string>
     <string name="tai_bench_processors_both">CPU + GPU</string>
     <string name="tai_bench_row_download">скачать</string>
@@ -1969,7 +1956,7 @@
     <string name="tai_bench_voice_fell_back">GPU недоступен, работало на CPU</string>
     <string name="tai_bench_voice_wrong_text">Неверный текст</string>
     <string name="tai_bench_voice_choose_hint">Каждая модель обрабатывает три записи (59 с речи) на CPU, а если телефон позволяет — и на GPU.</string>
-    <string name="tai_bench_voice_empty_installed">Речевых моделей нет. Скачайте в Центре моделей, раздел «Речь».</string>
+    <string name="tai_bench_voice_empty_installed">Речевых моделей нет. Скачайте в «Локальной модели», раздел «Речь».</string>
     <string name="tai_bench_phase_voice">записи</string>
     <string name="tai_bench_voice_result_speed">Скорость</string>
     <string name="tai_bench_voice_result_wer">Ошибки в словах</string>
@@ -2484,8 +2471,8 @@
     <string name="settings_keyboard_voice_language_title">Язык голоса</string>
     <string name="settings_keyboard_voice_language_auto">Определять автоматически</string>
     <string name="settings_keyboard_voice_polish_title">Чистка диктовки</string>
-    <string name="settings_keyboard_voice_polish_summary">Проверка местных исправлений перед вставкой; нужна модель чистки.</string>
-    <string name="settings_keyboard_voice_polish_model_title">Модель чистки</string>
+    <string name="settings_keyboard_voice_polish_summary">Проверка местных исправлений перед вставкой; нужна модель.</string>
+    <string name="settings_keyboard_voice_polish_model_title">Модель</string>
     <string name="settings_keyboard_voice_polish_level_title">Уровень</string>
     <string name="settings_keyboard_voice_pause_title">Пауза между фразами</string>
     <string name="settings_keyboard_voice_silence_timeout_title">Остановка после тишины</string>
@@ -2497,7 +2484,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Звук в начале и в конце прослушивания.</string>
     <string name="settings_keyboard_voice_model_title">Речевая модель</string>
     <string name="speech_model_empty_title">Речевая модель не установлена</string>
-    <string name="speech_model_empty_summary">Диктовка использует распознавание Android, пока вы не скачаете модель в Центре моделей.</string>
+    <string name="speech_model_empty_summary">Диктовка использует распознавание Android, пока вы не скачаете модель в «Локальной модели».</string>
     <string name="speech_model_in_use">Используется</string>
     <string name="speech_model_window_summary">окно %1$d с</string>
     <string name="speech_model_size_label">Размер</string>
@@ -2539,7 +2526,8 @@
     <string name="speech_gpu_advice_recommended">Рекомендуется</string>
     <string name="speech_gpu_advice_slower">Медленнее на этом телефоне</string>
     <string name="speech_output_missing_title">Голоса пока нет</string>
-    <string name="speech_output_missing_summary">Скачайте голосовую модель в Центре моделей, чтобы слушать тексты вслух</string>
+    <string name="speech_output_missing_summary">Скачайте голосовую модель в «Локальной модели», чтобы слушать тексты вслух</string>
+    <string name="speech_output_model_title">Голосовая модель</string>
     <string name="speech_output_voice_title">Голос</string>
     <string name="speech_output_speed_title">Скорость</string>
     <string name="speech_output_speed_summary">%1$s× · скорость чтения</string>
@@ -2940,9 +2928,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, магазин, установить, программы, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">ИИ на устройстве</string>
     <string name="help_topic_ai_summary">Модели работают на телефоне, а программы в терминале обращаются к ним как к любому сервису, совместимому с OpenAI.</string>
-    <string name="help_topic_ai_action">Откройте «Настройки», «Функции ИИ», «ИИ на устройстве», чтобы скачать и загрузить модель.</string>
+    <string name="help_topic_ai_action">Откройте «Настройки», «Функции ИИ», «Локальная модель», чтобы скачать и загрузить модель.</string>
     <string name="help_topic_ai_step1">Выполните tai в терминале, чтобы поговорить с загруженной моделью.</string>
-    <string name="help_topic_ai_step2">В Центре моделей видно, что скачано и что загружено.</string>
+    <string name="help_topic_ai_step2">В «Локальной модели» видно, что скачано и что загружено.</string>
     <string name="help_topic_ai_aliases">ии, ai, ии на устройстве, модель, llm, tai, локальный, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">Графические приложения</string>
     <string name="help_topic_gui_apps_summary">Графические приложения из репозитория termux-x11 открываются в окне дисплея.</string>

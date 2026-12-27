@@ -23,6 +23,7 @@ import android.widget.TextView;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
@@ -32,59 +33,78 @@ import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.TaiRemoteClient;
+import com.termux.ai.TaiRemoteFormat;
 import com.termux.ai.TaiRemotePresets;
+import com.termux.ai.TaiRemoteProvider;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.notice.AppNotice;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 
 /**
- * TAI settings → Remote model: the bring-your-own-key server. Every network call (model list,
- * image probe, connection test) runs on one background thread and lands back here only while the
- * fragment is attached. All state lives in {@link TaiRemoteSettings}; this screen only shows it.
+ * AI features › Online model: the services as chips, then the shown one's key, model and test. A chip
+ * only shows a service; the one in use changes when a key (or Custom's address) is saved. Every
+ * network call runs on one background thread and lands back here only while the fragment is
+ * attached and the answer is still about what is saved. All state lives in {@link TaiRemoteSettings}.
  */
 @Keep
 public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
-    private static final String KEY_PROVIDER = "tai_remote_provider_row";
+    private static final String KEY_SERVICE = "tai_remote_service";
     private static final String KEY_GET_KEY = "tai_remote_get_key";
-    private static final String KEY_FREE_PLAN = "tai_remote_free_plan";
     private static final String KEY_BASE_URL = "tai_remote_base_url";
+    private static final String KEY_FORMAT = "tai_remote_format_row";
     private static final String KEY_API_KEY = "tai_remote_api_key";
     private static final String KEY_MODEL = "tai_remote_model";
     private static final String KEY_IMAGES = "tai_remote_images";
-    private static final String KEY_ROUTING = "tai_remote_routing_row";
+    private static final String KEY_ACTIONS = "tai_remote_actions";
     private static final String KEY_TEST = "tai_remote_test";
     private static final String KEY_REMOVE = "tai_remote_remove";
+    private static final String KEY_FOOTNOTE = "tai_remote_footnote";
+    private static final String STATE_SHOWN = "tai_remote_shown";
 
-    /** Address shortcuts in Custom's address dialog; the named providers are {@link TaiRemotePresets}. */
-    static final String PRESET_OPENAI = "https://api.openai.com/v1";
+    /** The address shortcut in Custom's address dialog. */
     static final String PRESET_LOCAL = "http://127.0.0.1:11434/v1";
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
+    /** The chip tapped, until something is saved for it; {@code null} shows the service in use. */
+    @Nullable private TaiRemotePresets.Preset picked;
     private boolean probing;
     private boolean fetchingModels;
+    /** What the newest request for the models wants them for. */
+    @Nullable private BiConsumer<Context, TaiRemoteClient.ModelList> withModels;
     @Nullable private String testSummary;
+
+    /** One service's own rows: nothing to jump between. */
+    @Override
+    protected boolean wantsSectionChips() {
+        return false;
+    }
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         Context context = getContext();
         if (context == null) return;
+        if (savedInstanceState != null) picked = TaiRemotePresets.byId(savedInstanceState.getString(STATE_SHOWN));
         setPreferencesFromResource(R.xml.tai_remote_preferences, rootKey);
         SettingsLayoutUtils.applyScreenLayout(this);
-        onClick(KEY_PROVIDER, this::showProviderDialog);
+        TaiServicePreference service = findPreference(KEY_SERVICE);
+        if (service != null) service.setListener(tapped -> {
+            picked = tapped;
+            refresh();
+        });
         onClick(KEY_GET_KEY, this::openKeyPage);
         onClick(KEY_BASE_URL, this::showBaseUrlDialog);
+        onClick(KEY_FORMAT, this::showFormatDialog);
         onClick(KEY_API_KEY, this::showApiKeyDialog);
-        onClick(KEY_MODEL, this::chooseModel);
-        onClick(KEY_ROUTING, this::showRoutingDialog);
+        onClick(KEY_MODEL, ui -> fetchModels(ui, false));
         onClick(KEY_TEST, this::testConnection);
         onClick(KEY_REMOVE, this::confirmRemove);
         SwitchPreferenceCompat images = findPreference(KEY_IMAGES);
@@ -93,6 +113,12 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             return true;
         });
         refresh();
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (picked != null) outState.putString(STATE_SHOWN, picked.id);
     }
 
     @Override
@@ -117,6 +143,13 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     }
 
     @Override
+    public void onStop() {
+        // "Checked just now" is only true while the page stays open.
+        testSummary = null;
+        super.onStop();
+    }
+
+    @Override
     public void onDestroy() {
         worker.shutdownNow();
         super.onDestroy();
@@ -138,29 +171,33 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         return context == null ? null : new TaiRemoteSettings(context);
     }
 
-    /** Redraws every row's summary and enabled state from the saved settings. */
+    /** The service the rows are about: the chip tapped, else the one in use, else the first. */
+    @NonNull
+    private TaiRemotePresets.Preset shown(@NonNull TaiRemoteSettings settings) {
+        if (picked != null) return picked;
+        TaiRemotePresets.Preset inUse = settings.preset();
+        return inUse != null ? inUse : TaiRemotePresets.ALL.get(0);
+    }
+
+    /** Redraws every row from the saved settings, for the service shown. */
     private void refresh() {
         TaiRemoteSettings settings = settings();
         if (settings == null) return;
-        String baseUrl = settings.baseUrl();
-        boolean hasServer = TaiRemoteClient.checkUrl(baseUrl).allowed();
-        String model = settings.modelId();
-        TaiRemotePresets.Preset preset = settings.preset();
-        boolean custom = preset != null && preset.isCustom();
-        boolean named = preset != null && !custom;
+        TaiRemotePresets.Preset shown = shown(settings);
+        boolean custom = shown.isCustom();
+        // What is saved belongs to the service in use; another one has nothing yet.
+        boolean inUse = shown == settings.preset();
+        String baseUrl = inUse ? settings.baseUrl() : "";
+        String model = inUse ? settings.modelId() : "";
 
-        Preference provider = findPreference(KEY_PROVIDER);
-        if (provider != null) {
-            provider.setSummary(preset == null ? getString(R.string.tai_remote_provider_summary_none)
-                : presetLabel(preset));
-        }
+        TaiServicePreference service = findPreference(KEY_SERVICE);
+        if (service != null) service.show(shown, noteOf(shown));
         Preference getKey = findPreference(KEY_GET_KEY);
         if (getKey != null) {
-            getKey.setVisible(named);
-            if (named) getKey.setSummary(getString(R.string.tai_remote_get_key_summary, preset.displayName));
+            getKey.setVisible(!custom);
+            getKey.setTitle(shown.freeKey ? R.string.tai_remote_get_free_key_title : R.string.tai_remote_get_key_title);
+            getKey.setSummary(getString(R.string.tai_remote_get_key_summary, shown.displayName));
         }
-        Preference freePlan = findPreference(KEY_FREE_PLAN);
-        if (freePlan != null) freePlan.setVisible(named && preset.freePlanTrains);
         Preference url = findPreference(KEY_BASE_URL);
         if (url != null) {
             url.setVisible(custom);
@@ -168,112 +205,121 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
                 : TaiRemoteClient.isUnencrypted(baseUrl)
                 ? getString(R.string.tai_remote_base_url_summary_unencrypted, baseUrl) : baseUrl);
         }
+        Preference format = findPreference(KEY_FORMAT);
+        if (format != null) {
+            format.setVisible(custom && inUse);
+            format.setSummary(formatSummary(settings));
+        }
         Preference key = findPreference(KEY_API_KEY);
         if (key != null) {
-            // "Usually needs none" is about a server of your own; a provider always wants its key.
-            key.setSummary(settings.hasApiKey() ? R.string.tai_remote_api_key_summary_set
-                : named ? R.string.tai_remote_base_url_summary_none : R.string.tai_remote_api_key_summary_none);
+            // A key is stored for an address: Custom needs its own first.
+            key.setEnabled(inUse || !custom);
+            key.setSummary(inUse && settings.hasApiKey() ? R.string.tai_remote_api_key_summary_set
+                : custom ? R.string.tai_remote_api_key_summary_optional : R.string.tai_remote_api_key_summary_none);
         }
         Preference modelRow = findPreference(KEY_MODEL);
         if (modelRow != null) {
-            modelRow.setEnabled(hasServer);
-            if (fetchingModels) modelRow.setSummary(R.string.tai_remote_model_loading);
-            else if (!hasServer) modelRow.setSummary(preset == null ? R.string.tai_remote_model_needs_provider
-                : R.string.tai_remote_model_needs_server);
+            modelRow.setEnabled(inUse);
+            if (!inUse) modelRow.setSummary(custom ? R.string.tai_remote_model_needs_server
+                : R.string.tai_remote_model_needs_key);
+            else if (fetchingModels) modelRow.setSummary(R.string.tai_remote_model_loading);
             else modelRow.setSummary(model.isEmpty() ? getString(R.string.tai_remote_model_summary_none) : model);
         }
         SwitchPreferenceCompat images = findPreference(KEY_IMAGES);
         if (images != null) {
             images.setVisible(!model.isEmpty());
-            boolean understands = settings.understandsImages();
-            images.setChecked(understands);
-            String state = getString(understands ? R.string.tai_remote_images_yes : R.string.tai_remote_images_no);
-            if (probing) images.setSummary(R.string.tai_remote_images_checking);
-            else if (settings.imagesOverridden()) images.setSummary(getString(R.string.tai_remote_images_by_you, state));
-            else if (settings.probedImages() != null) images.setSummary(getString(R.string.tai_remote_images_checked, state));
-            else images.setSummary(getString(R.string.tai_remote_images_unchecked, state));
+            images.setChecked(settings.understandsImages());
+            images.setSummary(probing ? R.string.tai_remote_images_checking : R.string.tai_remote_images_summary);
         }
-        Preference routing = findPreference(KEY_ROUTING);
-        if (routing != null) {
-            routing.setSummary(settings.prefersRemote() ? R.string.tai_remote_routing_prefer_remote
-                : R.string.tai_remote_routing_local_first);
-        }
+        Preference actions = findPreference(KEY_ACTIONS);
+        if (actions != null) actions.setVisible(inUse);
         Preference test = findPreference(KEY_TEST);
         if (test != null) {
-            test.setSummary(testSummary != null ? testSummary : getString(R.string.tai_remote_test_summary));
+            test.setEnabled(settings.isConfigured());
+            test.setSummary(!settings.isConfigured() ? getString(R.string.tai_remote_test_needs_model)
+                : testSummary != null ? testSummary : getString(R.string.tai_remote_test_summary));
         }
-        Preference remove = findPreference(KEY_REMOVE);
-        if (remove != null) remove.setEnabled(!baseUrl.isEmpty() || !model.isEmpty() || settings.hasApiKey());
+        Preference footnote = findPreference(KEY_FOOTNOTE);
+        if (footnote != null) footnote.setSummary(custom ? getString(R.string.tai_remote_footnote_custom)
+            : getString(R.string.tai_remote_footnote_service, shown.displayName));
     }
 
-    // ---------------------------------------------------------------- provider
+    // ---------------------------------------------------------------- service
 
-    @NonNull
-    private String presetLabel(@NonNull TaiRemotePresets.Preset preset) {
-        return preset.isCustom() ? getString(R.string.tai_remote_provider_custom) : preset.displayName;
-    }
-
-    /** The four providers and Custom; a different one takes its own address and forgets model and key. */
-    private void showProviderDialog(@NonNull Context context) {
-        TaiRemoteSettings settings = new TaiRemoteSettings(context);
-        TaiRemotePresets.Preset current = settings.preset();
-        List<TaiRemotePresets.Preset> presets = TaiRemotePresets.ALL;
-        CharSequence[] labels = new CharSequence[presets.size()];
-        int checked = -1;
-        for (int i = 0; i < presets.size(); i++) {
-            labels[i] = presetLabel(presets.get(i));
-            if (presets.get(i) == current) checked = i;
+    /** The line about a service's free plan; {@code null} for one without. */
+    @Nullable
+    private String noteOf(@NonNull TaiRemotePresets.Preset service) {
+        switch (service.id) {
+            case TaiRemotePresets.ID_GROQ: return getString(R.string.tai_remote_note_groq);
+            case TaiRemotePresets.ID_GOOGLE: return getString(R.string.tai_remote_note_google);
+            case TaiRemotePresets.ID_OPENROUTER: return getString(R.string.tai_remote_note_openrouter);
+            case TaiRemotePresets.ID_MISTRAL: return getString(R.string.tai_remote_note_mistral);
+            case TaiRemotePresets.ID_NVIDIA: return getString(R.string.tai_remote_note_nvidia);
+            default: return null;
         }
-        new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.tai_remote_provider_title)
-            .setSingleChoiceItems(labels, checked, (d, which) -> {
-                d.dismiss();
-                TaiRemotePresets.Preset picked = presets.get(which);
-                if (picked == current) return;
-                settings.choosePreset(picked);
-                testSummary = null;
-                refresh();
-                // Custom needs an address before anything else works; ask for it straight away.
-                if (picked.isCustom() && settings.baseUrl().isEmpty()) showBaseUrlDialog(context);
-            })
-            .setNegativeButton(android.R.string.cancel, null)
-            .show();
     }
 
     private void openKeyPage(@NonNull Context context) {
-        TaiRemotePresets.Preset preset = new TaiRemoteSettings(context).preset();
-        if (preset == null || preset.keyPageUrl.isEmpty()) return;
+        TaiRemotePresets.Preset service = shown(new TaiRemoteSettings(context));
+        if (service.keyPageUrl.isEmpty()) return;
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(preset.keyPageUrl));
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(service.keyPageUrl));
             if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
         } catch (Exception e) {
             // No browser: the address itself is the next best thing.
-            AppNotice.show(context, preset.keyPageUrl, true);
+            AppNotice.show(context, service.keyPageUrl, true);
         }
+    }
+
+    /** Saves at once, or after asking when that takes the place of {@code replaced} and its key. */
+    private void confirmReplace(@NonNull Context context, @Nullable String replaced,
+                                @NonNull String name, @NonNull Runnable save) {
+        if (replaced == null) {
+            save.run();
+            return;
+        }
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.tai_remote_replace_title)
+            .setMessage(getString(R.string.tai_remote_replace_message, replaced, name))
+            .setPositiveButton(R.string.tai_remote_replace, (d, w) -> save.run())
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
+    /** Something was saved: the page shows the service in use, and an earlier test says nothing of it. */
+    private void saved() {
+        picked = null;
+        testSummary = null;
+        refresh();
     }
 
     // ---------------------------------------------------------------- server address
 
     private void showBaseUrlDialog(@NonNull Context context) {
         TaiRemoteSettings settings = new TaiRemoteSettings(context);
+        TaiRemotePresets.Preset inUse = settings.preset();
         LinearLayout layout = dialogLayout(context);
 
         EditText input = new EditText(context);
         input.setSingleLine(true);
         input.setHint(R.string.tai_remote_base_url_hint);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setText(settings.baseUrl());
+        fill(input, inUse != null && inUse.isCustom() ? settings.baseUrl() : "");
         layout.addView(input);
 
         TextView note = hint(context, null);
         layout.addView(note);
 
-        ChipGroup presets = new ChipGroup(context);
-        presets.setPadding(0, dp(context, 8), 0, 0);
-        addPreset(context, presets, R.string.tai_remote_preset_openai, PRESET_OPENAI, input);
-        addPreset(context, presets, R.string.tai_remote_preset_local, PRESET_LOCAL, input);
-        layout.addView(presets);
+        ChipGroup shortcuts = new ChipGroup(context);
+        shortcuts.setPadding(0, dp(context, 8), 0, 0);
+        Chip local = new Chip(context);
+        local.setText(R.string.tai_remote_preset_local);
+        local.setOnClickListener(v -> {
+            fill(input, PRESET_LOCAL);
+        });
+        shortcuts.addView(local);
+        layout.addView(shortcuts);
 
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -292,35 +338,33 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             .create();
         // Save stays open on a refused address, so the user sees why and can fix it.
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String value = TaiRemoteClient.normalizeBaseUrl(input.getText().toString());
-            if (!value.isEmpty() && !TaiRemoteClient.checkUrl(value).allowed()) {
+            String typed = input.getText().toString();
+            String value = TaiRemoteClient.normalizeBaseUrl(typed);
+            if (!TaiRemoteClient.checkUrl(value).allowed()) {
                 showUrlNote(context, note, value, true);
                 return;
             }
-            // Typed here, the address is Custom's even when it matches a provider's; unchanged, it is left alone.
-            settings.saveTypedBaseUrl(value);
-            testSummary = null;
             dialog.dismiss();
-            refresh();
+            confirmReplace(context, settings.replacedByAddress(value), value, () -> {
+                settings.useAddress(typed);
+                saved();
+                startServer(context);
+            });
         }));
         dialog.show();
     }
 
-    private void addPreset(@NonNull Context context, @NonNull ChipGroup group, int labelRes, @NonNull String url,
-                           @NonNull EditText input) {
-        Chip chip = new Chip(context);
-        chip.setText(labelRes);
-        chip.setOnClickListener(v -> {
-            input.setText(url);
-            input.setSelection(input.getText().length());
-        });
-        group.addView(chip);
+    /** The field's text with the cursor after it, where the next letter goes. */
+    private static void fill(@NonNull EditText input, @NonNull String text) {
+        input.setText(text);
+        input.setSelection(input.getText().length());
+        input.requestFocus();
     }
 
-    /** The line under the address: the unencrypted note, or why the address is refused. */
+    /** The line under the address: which servers it takes, the unencrypted note, or why it is refused. */
     private void showUrlNote(@NonNull Context context, @NonNull TextView note, @NonNull String url, boolean afterSave) {
         TaiRemoteClient.UrlVerdict verdict = TaiRemoteClient.checkUrl(url);
-        int text;
+        int text = R.string.tai_remote_base_url_note;
         switch (verdict) {
             case OK_UNENCRYPTED:
                 text = R.string.tai_remote_url_unencrypted_note;
@@ -333,93 +377,167 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
                 break;
             case MALFORMED:
                 // While typing, an unfinished address is not an error yet.
-                text = afterSave || looksFinished(url) ? R.string.tai_remote_url_malformed : 0;
+                if (afterSave || looksFinished(url)) text = R.string.tai_remote_url_malformed;
                 break;
             default:
-                text = 0;
         }
-        note.setVisibility(text == 0 ? View.GONE : View.VISIBLE);
-        if (text != 0) note.setText(text);
+        note.setText(text);
     }
 
     private static boolean looksFinished(@NonNull String url) {
         return url.contains("://") && url.indexOf("://") + 3 < url.length() && url.contains(".");
     }
 
-    // ---------------------------------------------------------------- API key
+    // ---------------------------------------------------------------- format
 
-    /** Modelled on {@link TaiHuggingFaceTokenDialog}: masked field, Save, Cancel. */
-    private void showApiKeyDialog(@NonNull Context context) {
-        LinearLayout layout = dialogLayout(context);
-        TextView message = new TextView(context);
-        message.setText(R.string.tai_remote_api_key_dialog_message);
-        layout.addView(message);
+    @NonNull
+    private String formatSummary(@NonNull TaiRemoteSettings settings) {
+        TaiRemoteFormat chosen = settings.chosenFormat();
+        if (chosen != null) return getString(formatName(chosen));
+        TaiRemoteFormat found = settings.foundFormat();
+        return found == null ? getString(R.string.tai_fn_automatic_bare)
+            : getString(R.string.tai_remote_format_found, getString(formatName(found)));
+    }
 
-        EditText input = new EditText(context);
-        input.setSingleLine(true);
-        input.setHint(R.string.tai_remote_api_key_title);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        String current = new TaiRemoteSettings(context).apiKey();
-        input.setText(current == null ? "" : current);
-        input.setSelectAllOnFocus(true);
-        layout.addView(input);
-        layout.addView(hint(context, getString(R.string.tai_remote_consent)));
+    @StringRes
+    private static int formatName(@NonNull TaiRemoteFormat format) {
+        return format == TaiRemoteFormat.MESSAGES ? R.string.tai_remote_format_messages
+            : R.string.tai_remote_format_openai;
+    }
 
+    private void showFormatDialog(@NonNull Context context) {
+        TaiRemoteFormat[] formats = {null, TaiRemoteFormat.OPENAI, TaiRemoteFormat.MESSAGES};
+        String[] names = new String[formats.length];
+        int checked = 0;
+        TaiRemoteFormat chosen = new TaiRemoteSettings(context).chosenFormat();
+        for (int i = 0; i < formats.length; i++) {
+            names[i] = getString(formats[i] == null ? R.string.tai_fn_automatic_bare : formatName(formats[i]));
+            if (formats[i] == chosen) checked = i;
+        }
         new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.tai_remote_api_key_title)
-            .setView(scroll(context, layout))
-            .setPositiveButton(R.string.termux_ai_dialog_save, (d, w) -> {
-                String key = input.getText().toString().trim();
+            .setTitle(R.string.tai_remote_format_title)
+            .setSingleChoiceItems(names, checked, (dialog, which) -> {
+                dialog.dismiss();
                 TaiRemoteSettings settings = new TaiRemoteSettings(context);
-                boolean saved = settings.setApiKey(key);
-                testSummary = null;
-                if (!saved) AppNotice.show(context, R.string.tai_remote_api_key_save_failed, true);
-                else if (!key.isEmpty()) AppNotice.show(context, R.string.tai_remote_api_key_saved, false);
-                refresh();
-                // A provider's key arrives without a model: start from the provider's own pick.
-                TaiRemotePresets.Preset preset = settings.preset();
-                if (saved && !key.isEmpty() && preset != null && !preset.model.isEmpty() && settings.modelId().isEmpty()) {
-                    fetchModels(context, preset.model);
-                }
+                settings.chooseFormat(formats[which]);
+                saved();
+                startServer(context);
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
     }
 
+    // ---------------------------------------------------------------- API key
+
+    /** Modelled on {@link TaiHuggingFaceTokenDialog}: masked field, Save, Cancel. */
+    private void showApiKeyDialog(@NonNull Context context) {
+        TaiRemoteSettings settings = new TaiRemoteSettings(context);
+        TaiRemotePresets.Preset service = shown(settings);
+        boolean inUse = service == settings.preset();
+        LinearLayout layout = dialogLayout(context);
+        EditText input = new EditText(context);
+        input.setSingleLine(true);
+        input.setHint(R.string.tai_remote_api_key_hint);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        String current = inUse ? settings.apiKey() : null;
+        input.setText(current == null ? "" : current);
+        input.setSelectAllOnFocus(true);
+        input.requestFocus();
+        layout.addView(input);
+        layout.addView(hint(context, getString(R.string.tai_remote_api_key_dialog_message)));
+
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(service.isCustom() ? getString(R.string.tai_remote_api_key_title)
+                : getString(R.string.tai_remote_api_key_dialog_title, service.displayName))
+            .setView(scroll(context, layout))
+            .setPositiveButton(R.string.termux_ai_dialog_save, (d, w) -> {
+                String key = input.getText().toString().trim();
+                // An empty field takes the saved key away; for a service not in use there is none.
+                if (key.isEmpty() && !inUse) return;
+                confirmReplace(context, settings.replacedBy(service), service.displayName, () -> saveKey(context, service, key));
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
+    private void saveKey(@NonNull Context context, @NonNull TaiRemotePresets.Preset service, @NonNull String key) {
+        TaiRemoteSettings settings = new TaiRemoteSettings(context);
+        boolean stored = service.isCustom() ? settings.setApiKey(key) : settings.use(service, key);
+        saved();
+        if (!stored) AppNotice.show(context, R.string.tai_remote_api_key_save_failed, true);
+        else if (!key.isEmpty()) {
+            AppNotice.show(context, R.string.tai_remote_api_key_saved, false);
+            startModel(context);
+        }
+    }
+
     // ---------------------------------------------------------------- model
 
-    private void chooseModel(@NonNull Context context) {
-        fetchModels(context, null);
+    /**
+     * The model a service starts with, or had, is tested when the service lists it or lists
+     * nothing (the test then says why); without one, or with one the service no longer has, the
+     * user picks.
+     */
+    private void startModel(@NonNull Context context) {
+        listModels(context, (ui, list) -> {
+            String model = new TaiRemoteSettings(ui).modelId();
+            boolean listed = TaiRemotePresets.listedModel(list.ids, model) != null;
+            if (!model.isEmpty() && (listed || list.ids.isEmpty())) pickModel(ui, model);
+            else offerModels(ui, list);
+        });
     }
 
     /**
-     * Fetches {@code /models} off the main thread, then the picker or the free-text field. With a
-     * provider's {@code preferred} model, a list that carries it stores it without asking; one
-     * that does not, or no list at all, opens the picker rather than storing a dead id.
+     * After an address or a format: asking the server finds its format and shows whether the one
+     * set is right. One that needs no key lists its models right away; a model kept from before is
+     * tested, or picked again when this server does not have it.
      */
-    private void fetchModels(@NonNull Context context, @Nullable String preferred) {
+    private void startServer(@NonNull Context context) {
+        if (new TaiRemoteSettings(context).modelId().isEmpty()) fetchModels(context, true);
+        else startModel(context);
+    }
+
+    /** The picker, or the free-text field. {@code quietly}: a server that lists none says nothing. */
+    private void fetchModels(@NonNull Context context, boolean quietly) {
+        listModels(context, (ui, list) -> {
+            if (!quietly || !list.ids.isEmpty()) offerModels(ui, list);
+        });
+    }
+
+    private void offerModels(@NonNull Context context, @NonNull TaiRemoteClient.ModelList list) {
+        if (!list.ids.isEmpty()) showModelPicker(context, list.ids);
+        else if (list.freeText) showModelNameDialog(context, !list.keyRefused ? R.string.tai_remote_model_free_text_message
+            : new TaiRemoteSettings(context).apiKey() == null ? R.string.tai_remote_model_key_needed
+            : R.string.tai_remote_model_key_refused);
+        else AppNotice.show(context, getString(R.string.tai_remote_model_list_failed,
+            list.error == null ? "" : list.error), true);
+    }
+
+    /**
+     * Asks the server in use for its models. One request at a time: when another server or key was
+     * saved meanwhile, the answer is dropped and that one is asked instead.
+     */
+    private void listModels(@NonNull Context context,
+                            @NonNull BiConsumer<Context, TaiRemoteClient.ModelList> then) {
+        withModels = then;
         if (fetchingModels) return;
-        TaiRemoteSettings settings = new TaiRemoteSettings(context);
-        if (!TaiRemoteClient.checkUrl(settings.baseUrl()).allowed()) return;
+        TaiRemoteSettings.Connection connection = new TaiRemoteSettings(context).connection();
         fetchingModels = true;
         refresh();
         Context app = context.getApplicationContext();
         runInBackground(() -> {
-            TaiRemoteSettings background = new TaiRemoteSettings(app);
-            TaiRemoteClient.ModelList list = new TaiRemoteClient(app, background.baseUrl(), background.apiKey()).listModels();
+            TaiRemoteClient.ModelList list = TaiRemoteProvider.clientFor(app, connection).listModels();
             handler.post(() -> {
                 fetchingModels = false;
                 Context ui = getContext();
                 if (!isAdded() || ui == null) return;
-                refresh();
-                String listed = preferred == null ? null : TaiRemotePresets.listedModel(list.ids, preferred);
-                if (listed != null) pickModel(ui, listed);
-                else if (!list.ids.isEmpty()) showModelPicker(ui, list.ids);
-                else if (list.freeText) showModelNameDialog(ui);
-                else {
-                    AppNotice.show(ui, getString(R.string.tai_remote_model_list_failed,
-                        list.error == null ? "" : list.error), true);
+                TaiRemoteSettings.Connection now = new TaiRemoteSettings(ui).connection();
+                if (!now.baseUrl.isEmpty() && !connection.asksSameServer(now)) {
+                    listModels(ui, withModels);
+                    return;
                 }
+                refresh();
+                if (!now.baseUrl.isEmpty()) withModels.accept(ui, list);
             });
         });
     }
@@ -466,7 +584,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.tai_remote_model_title)
             .setView(layout)
-            .setNeutralButton(R.string.tai_remote_model_type_instead, (d, w) -> showModelNameDialog(context))
+            .setNeutralButton(R.string.tai_remote_model_type_instead, (d, w) -> showModelNameDialog(context, 0))
             .setNegativeButton(android.R.string.cancel, null)
             .create();
         list.setOnItemClickListener((parent, view, position, id) -> {
@@ -477,17 +595,19 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         dialog.show();
     }
 
-    /** The fallback when the server lists no models: type the id it expects. */
-    private void showModelNameDialog(@NonNull Context context) {
+    /** Types the id the server expects. {@code why} says why there is no list to pick from, or is 0. */
+    private void showModelNameDialog(@NonNull Context context, @StringRes int why) {
         LinearLayout layout = dialogLayout(context);
-        TextView message = new TextView(context);
-        message.setText(R.string.tai_remote_model_free_text_message);
-        layout.addView(message);
+        if (why != 0) {
+            TextView message = new TextView(context);
+            message.setText(why);
+            layout.addView(message);
+        }
         EditText input = new EditText(context);
         input.setSingleLine(true);
         input.setHint(R.string.tai_remote_model_free_text_hint);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setText(new TaiRemoteSettings(context).modelId());
+        fill(input, new TaiRemoteSettings(context).modelId());
         layout.addView(input);
         new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.tai_remote_model_free_text_title)
@@ -500,26 +620,26 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             .show();
     }
 
-    /** Saves the model and, in the background, asks it about images. */
+    /** Saves the model, tests it and asks it about images. */
     private void pickModel(@NonNull Context context, @NonNull String model) {
         TaiRemoteSettings settings = new TaiRemoteSettings(context);
-        boolean changed = !model.equals(settings.modelId());
         settings.setModelId(model);
-        testSummary = null;
-        if (!changed && settings.probedImages() != null) {
-            refresh();
-            return;
-        }
+        testConnection(context);
+        if (settings.probedImages() == null) probeImages(context);
+    }
+
+    private void probeImages(@NonNull Context context) {
+        TaiRemoteSettings.Connection connection = new TaiRemoteSettings(context).connection();
         probing = true;
         refresh();
         Context app = context.getApplicationContext();
         runInBackground(() -> {
-            TaiRemoteSettings background = new TaiRemoteSettings(app);
-            TaiRemoteClient.ImageVerdict verdict = new TaiRemoteClient(app, background.baseUrl(), background.apiKey())
-                .probeImages(model);
-            // A later pick replaced this model while the probe ran: its answer no longer applies.
-            if (model.equals(background.modelId())) {
-                background.setProbedImages(verdict == TaiRemoteClient.ImageVerdict.IMAGES ? Boolean.TRUE
+            TaiRemoteClient.ImageVerdict verdict = TaiRemoteProvider.clientFor(app, connection)
+                .probeImages(connection.modelId);
+            TaiRemoteSettings now = new TaiRemoteSettings(app);
+            // Something else was saved while the probe ran: its answer no longer applies.
+            if (connection.equals(now.connection())) {
+                now.setProbedImages(verdict == TaiRemoteClient.ImageVerdict.IMAGES ? Boolean.TRUE
                     : verdict == TaiRemoteClient.ImageVerdict.TEXT_ONLY ? Boolean.FALSE : null);
             }
             handler.post(() -> {
@@ -538,57 +658,50 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         handler.post(this::refresh);
     }
 
-    // ---------------------------------------------------------------- routing, test, remove
-
-    private void showRoutingDialog(@NonNull Context context) {
-        TaiRemoteSettings settings = new TaiRemoteSettings(context);
-        String[] values = {TaiRemoteSettings.ROUTING_PREFER_REMOTE, TaiRemoteSettings.ROUTING_LOCAL_FIRST};
-        CharSequence[] labels = {getString(R.string.tai_remote_routing_prefer_remote),
-            getString(R.string.tai_remote_routing_local_first)};
-        int checked = settings.prefersRemote() ? 0 : 1;
-        new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.tai_remote_routing_title)
-            .setSingleChoiceItems(labels, checked, (d, which) -> {
-                settings.setRouting(values[which]);
-                d.dismiss();
-                refresh();
-            })
-            .setNegativeButton(android.R.string.cancel, null)
-            .show();
-    }
+    // ---------------------------------------------------------------- test, remove
 
     private void testConnection(@NonNull Context context) {
-        TaiRemoteSettings settings = new TaiRemoteSettings(context);
-        if (!settings.isConfigured()) {
-            testSummary = getString(R.string.tai_remote_test_needs_setup);
-            refresh();
-            return;
-        }
+        TaiRemoteSettings.Connection connection = new TaiRemoteSettings(context).connection();
         testSummary = getString(R.string.tai_remote_test_running);
         refresh();
         Context app = context.getApplicationContext();
         runInBackground(() -> {
-            TaiRemoteSettings background = new TaiRemoteSettings(app);
-            TaiRemoteClient.TestResult result = new TaiRemoteClient(app, background.baseUrl(), background.apiKey())
-                .testConnection(background.modelId());
+            TaiRemoteClient.TestResult result = TaiRemoteProvider.clientFor(app, connection)
+                .testConnection(connection.modelId);
             handler.post(() -> {
-                if (!isAdded()) return;
-                testSummary = result.ok ? getString(R.string.tai_remote_test_ok, (int) result.latencyMs)
-                    : (result.error == null ? "" : result.error);
+                Context ui = getContext();
+                if (!isAdded() || ui == null) return;
+                TaiRemoteSettings settings = new TaiRemoteSettings(ui);
+                if (!connection.equals(settings.connection())) return;
+                testSummary = result.ok ? getString(R.string.tai_remote_test_ok)
+                    : failureText(result, settings);
                 refresh();
             });
         });
+    }
+
+    /** What a failed test says: the key refused, the limit, no connection, or the server's own words. */
+    @NonNull
+    private String failureText(@NonNull TaiRemoteClient.TestResult result, @NonNull TaiRemoteSettings settings) {
+        String name = settings.serviceName();
+        switch (result.failure()) {
+            case BAD_KEY: return settings.hasApiKey() ? getString(R.string.tai_remote_test_bad_key, name)
+                : getString(R.string.tai_remote_test_needs_key);
+            case LIMIT: return getString(R.string.tai_remote_test_limit, name);
+            case OFFLINE: return getString(R.string.tai_remote_test_offline, name);
+            default: return result.error == null || result.error.trim().isEmpty()
+                ? getString(R.string.tai_remote_test_failed) : result.error;
+        }
     }
 
     private void confirmRemove(@NonNull Context context) {
         new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.tai_remote_remove_confirm_title)
             .setMessage(R.string.tai_remote_remove_confirm_message)
-            .setPositiveButton(R.string.tai_remote_remove_action, (d, w) -> {
+            .setPositiveButton(R.string.tai_remote_remove_title, (d, w) -> {
                 new TaiRemoteSettings(context).clearAll();
-                testSummary = null;
                 AppNotice.show(context, R.string.tai_remote_removed, false);
-                refresh();
+                saved();
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
@@ -604,18 +717,14 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         }
     }
 
-    /** "gpt-4o on api.openai.com" for the row on the On-device AI page; {@code null} when unset. */
+    /** "Groq · gpt-oss-120b" for the row on AI features; {@code null} when unset. */
     @Nullable
     static String rowSummary(@NonNull Context context) {
         TaiRemoteSettings settings = new TaiRemoteSettings(context);
         if (!settings.isConfigured()) return null;
-        String host;
-        try {
-            host = new URI(settings.baseUrl()).getHost();
-        } catch (Exception e) {
-            host = settings.baseUrl();
-        }
-        return context.getString(R.string.tai_remote_row_summary_on, settings.modelId(), host);
+        String model = settings.modelId();
+        // A service's ids lead with their maker ("openai/gpt-oss-120b"), which the row has no room for.
+        return settings.serviceName() + " · " + model.substring(model.lastIndexOf('/') + 1);
     }
 
     @NonNull

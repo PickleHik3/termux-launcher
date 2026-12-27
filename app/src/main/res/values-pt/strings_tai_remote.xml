@@ -1,65 +1,82 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tai_remote_row_title">Modelo remoto</string>
-    <string name="tai_remote_row_summary_off">Use um modelo do Google, OpenRouter, Groq, Mistral ou do seu próprio servidor</string>
-    <string name="tai_remote_row_summary_on">%1$s em %2$s</string>
-    <string name="tai_remote_screen_title">Modelo remoto</string>
-    <string name="tai_remote_server_header">Servidor</string>
-    <string name="tai_remote_model_header">Modelo</string>
-    <string name="tai_remote_actions_header">Gerenciar</string>
-    <string name="tai_remote_provider_title">Provedor</string>
-    <string name="tai_remote_provider_summary_none">Escolha um provedor</string>
+    <string name="tai_remote_screen_title">Modelo online</string>
+    <string name="tai_remote_row_summary_off">Não configurado</string>
+
+    <string name="tai_remote_service_header">Serviço</string>
     <string name="tai_remote_provider_custom">Personalizado</string>
+    <string name="tai_remote_note_groq">Rápido, com algumas centenas de pedidos por dia.</string>
+    <string name="tai_remote_note_google">O Google pode ler o que você envia e usar para melhorar seus produtos. Não permitido na UE, no Reino Unido nem na Suíça.</string>
+    <string name="tai_remote_note_openrouter">Cerca de 50 pedidos grátis por dia.</string>
+    <string name="tai_remote_note_mistral">O plano gratuito pode usar o que você envia para melhorar os modelos.</string>
+    <string name="tai_remote_note_nvidia">Modelos fortes. O cadastro exige um número de telefone aceito por eles.</string>
+
+    <string name="tai_remote_get_free_key_title">Obter uma chave grátis</string>
     <string name="tai_remote_get_key_title">Obter uma chave</string>
-    <string name="tai_remote_get_key_summary">Crie uma em %1$s</string>
-    <string name="tai_remote_free_plan_note">O plano gratuito pode usar o que você envia para melhorar os modelos.</string>
-    <string name="tai_remote_base_url_title">Endereço do servidor</string>
+    <string name="tai_remote_get_key_summary">Abre %1$s no navegador</string>
+
+    <string name="tai_remote_base_url_title">Endereço</string>
     <string name="tai_remote_base_url_summary_none">Não definido</string>
     <string name="tai_remote_base_url_summary_unencrypted">%1$s · Sem criptografia</string>
     <string name="tai_remote_base_url_hint">https://api.openai.com/v1</string>
-    <string name="tai_remote_preset_openai">OpenAI</string>
     <string name="tai_remote_preset_local">Servidor neste celular ou na rede local</string>
     <string name="tai_remote_url_unencrypted_note">Sem criptografia. Permitido só para este celular e a sua rede.</string>
     <string name="tai_remote_url_bad_scheme">Use um endereço que comece com https:// ou http://.</string>
     <string name="tai_remote_url_public_http">Use https para servidores na internet. O http simples só funciona para este celular e a sua rede.</string>
     <string name="tai_remote_url_malformed">Informe um endereço como https://api.openai.com/v1.</string>
-    <string name="tai_remote_api_key_title">Chave de API</string>
-    <string name="tai_remote_api_key_summary_none">Não definida. Um servidor neste celular ou na sua rede geralmente não precisa.</string>
+    <string name="tai_remote_base_url_note">Funciona com servidores compatíveis com OpenAI e Anthropic Messages.</string>
+
+    <string name="tai_remote_format_title">Formato</string>
+    <string name="tai_remote_format_openai">Compatível com OpenAI</string>
+    <string name="tai_remote_format_found">%1$s · detectado automaticamente</string>
+
+    <string name="tai_remote_api_key_title">Sua chave</string>
+    <string name="tai_remote_api_key_dialog_title">Sua chave do %1$s</string>
+    <string name="tai_remote_api_key_hint">Cole a chave aqui</string>
+    <string name="tai_remote_api_key_summary_none">Ainda sem chave</string>
+    <string name="tai_remote_api_key_summary_optional">Opcional</string>
     <string name="tai_remote_api_key_summary_set">Salva</string>
-    <string name="tai_remote_api_key_dialog_message">Cole a chave do painel do seu provedor. Ela é guardada com criptografia neste celular.</string>
-    <string name="tai_remote_api_key_save_failed">Não foi possível guardar a chave neste celular</string>
-    <string name="tai_remote_api_key_saved">Chave de API salva</string>
-    <string name="tai_remote_consent">O texto e, para o criador de papel de parede, dois JPEGs pequenos da sua foto são enviados a este endereço.</string>
+    <string name="tai_remote_api_key_dialog_message">Ela é guardada com criptografia neste celular.</string>
+    <string name="tai_remote_api_key_save_failed">Não foi possível salvar a chave. Tente de novo.</string>
+    <string name="tai_remote_api_key_saved">Chave salva</string>
+
     <string name="tai_remote_model_title">Modelo</string>
     <string name="tai_remote_model_summary_none">Escolha um modelo</string>
-    <string name="tai_remote_model_needs_server">Defina antes o endereço do servidor</string>
-    <string name="tai_remote_model_needs_provider">Escolha antes um provedor</string>
+    <string name="tai_remote_model_needs_key">Adicione antes a sua chave</string>
+    <string name="tai_remote_model_needs_server">Defina antes o endereço</string>
     <string name="tai_remote_model_loading">Buscando modelos…</string>
     <string name="tai_remote_model_search_hint">Buscar modelos</string>
     <string name="tai_remote_model_free_text_title">Nome do modelo</string>
     <string name="tai_remote_model_free_text_message">Este servidor não lista os modelos. Informe o nome que ele espera.</string>
+    <string name="tai_remote_model_key_needed">Este endereço pede uma chave. Adicione-a primeiro ou digite o nome do modelo.</string>
+    <string name="tai_remote_model_key_refused">Este endereço não aceitou sua chave. Confira a chave ou digite o nome do modelo.</string>
     <string name="tai_remote_model_free_text_hint">gpt-4o-mini</string>
     <string name="tai_remote_model_type_instead">Digitar um nome</string>
     <string name="tai_remote_model_list_failed">Não foi possível buscar os modelos: %1$s</string>
+
     <string name="tai_remote_images_title">Entende imagens</string>
-    <string name="tai_remote_images_yes">Entende imagens</string>
-    <string name="tai_remote_images_no">Só texto</string>
-    <string name="tai_remote_images_checked">%1$s · verificado automaticamente</string>
-    <string name="tai_remote_images_by_you">%1$s · definido por você</string>
-    <string name="tai_remote_images_unchecked">%1$s · não verificado</string>
+    <string name="tai_remote_images_summary">Permite que ele veja suas fotos</string>
     <string name="tai_remote_images_checking">Verificando se entende imagens…</string>
-    <string name="tai_remote_routing_title">Quando usar</string>
-    <string name="tai_remote_routing_prefer_remote">Preferir o remoto</string>
-    <string name="tai_remote_routing_local_first">Só quando nenhum modelo local serve</string>
+
     <string name="tai_remote_test_title">Testar conexão</string>
-    <string name="tai_remote_test_summary">Envia uma mensagem curta e mede o tempo da resposta</string>
+    <string name="tai_remote_test_summary">Envia uma mensagem curta</string>
     <string name="tai_remote_test_running">Testando…</string>
-    <string name="tai_remote_test_ok">Respondeu em %1$d ms</string>
-    <string name="tai_remote_test_needs_setup">Defina antes o endereço do servidor e o modelo</string>
+    <string name="tai_remote_test_ok">Funciona · verificado agora</string>
+    <string name="tai_remote_test_needs_model">Escolha antes um modelo</string>
+    <string name="tai_remote_test_bad_key">%1$s não aceitou esta chave. Copie de novo e cole aqui.</string>
+    <string name="tai_remote_test_needs_key">Este endereço pede uma chave. Adicione a sua antes.</string>
+    <string name="tai_remote_test_limit">O limite do %1$s foi atingido por enquanto. Tente mais tarde.</string>
+    <string name="tai_remote_test_offline">Não foi possível acessar %1$s. Verifique a conexão.</string>
+    <string name="tai_remote_test_failed">Sem resposta. Tente de novo daqui a pouco.</string>
+
     <string name="tai_remote_remove_title">Remover</string>
-    <string name="tai_remote_remove_summary">Esquecer o endereço, a chave e o modelo</string>
-    <string name="tai_remote_remove_confirm_title">Remover o modelo remoto?</string>
-    <string name="tai_remote_remove_confirm_message">O endereço do servidor, a chave de API e o modelo são excluídos deste celular.</string>
-    <string name="tai_remote_remove_action">Remover</string>
-    <string name="tai_remote_removed">Modelo remoto removido</string>
+    <string name="tai_remote_remove_confirm_title">Remover o modelo online?</string>
+    <string name="tai_remote_remove_confirm_message">O endereço, a sua chave e o modelo são excluídos deste celular.</string>
+    <string name="tai_remote_removed">Modelo online removido</string>
+
+    <string name="tai_remote_replace_title">Trocar o modelo online?</string>
+    <string name="tai_remote_replace_message">Você usa %1$s agora. Salvar troca para %2$s e remove a chave antiga.</string>
+    <string name="tai_remote_replace">Trocar</string>
+    <string name="tai_remote_footnote_service">O que você pergunta é enviado a %1$s. Sua chave fica neste celular.</string>
+    <string name="tai_remote_footnote_custom">O que você pergunta é enviado a este endereço.</string>
 </resources>

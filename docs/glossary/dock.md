@@ -278,11 +278,13 @@ up. Code: `controlbar/DockSwipePolicy` decides, `tiling/ScreenDrag` moves, `tili
 _Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Natural** (named Follow the finger until 2026-12-14), the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Directional** (once Point the way) steps one pane the way the finger went, once, without following it. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._
 _Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick on the four-arrow button, or a Directional swipe, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
 
-**Top row** (2026-12-10: a Dock row standing on top):
+**Top row** (2026-12-10: a Dock row standing on top; 2026-12-27: up to three lines):
 The row of a **Dock layout** that stands at the top of the screen, under Android's status bar: Home's
-over Home, Terminal's over a Workspace's windows. It is a Dock row like any other, one line on one
-page: buttons, tools, **status items**, groups and dividers (the pinned apps are too tall for it). A layout has one; a row
-dragged onto it by its handle swaps with it, and it comes down into the Dock the same way. An item
-stands once across the top and the Dock. It is drawn by the Dock's own view standing in the top spot.
-Code: `DockRow.Show.TOP`, `StatusItems.topAsDock`, `ControlBarView.topSpot`, `TopSpot`.
-_Avoid_: status bar (Android's own bar), top bar, status row
+over Home, Terminal's over a Workspace's windows. It is a Dock row like any other, one to three lines on
+one page: buttons, tools, **status items**, groups and dividers. A layout has one; a row
+dragged onto it by its handle goes under the lines there, and it comes down into the Dock as a row for
+each line. The user reads each line as a row of the **top bar**. Turned on its side the phone puts two
+of them on one line. An item stands once across the top and the Dock. It is drawn by the Dock's own view
+standing in the top spot.
+Code: `DockRow.Show.TOP`, `StatusItems.topRows`, `StatusItems.topAsDock`, `ControlBarView.topSpot`, `TopSpot`.
+_Avoid_: status bar (Android's own bar), status row

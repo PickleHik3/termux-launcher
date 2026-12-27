@@ -9,6 +9,8 @@ import androidx.preference.Preference;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
+import com.termux.ai.TaiFunction;
+import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiModelStore;
 import com.termux.ai.TaiReadAloud;
 import com.termux.ai.TaiSettings;
@@ -26,6 +28,7 @@ import com.termux.app.notice.AppNotice;
 @Keep
 public class ReadAloudPreferencesFragment extends MaterialPreferenceFragment {
     private static final String KEY_OUTPUT_MISSING = "speech_output_missing";
+    private static final String KEY_OUTPUT_MODEL = "speech_output_model";
     private static final String KEY_OUTPUT_VOICE = "speech_output_voice";
     private static final String KEY_OUTPUT_SPEED = "speech_output_speed";
     private static final String KEY_OUTPUT_SAMPLE = "speech_output_sample";
@@ -66,6 +69,13 @@ public class ReadAloudPreferencesFragment extends MaterialPreferenceFragment {
             TaiModelCentreFragment.open(getActivity(), TaiModelCentreFragment.SEGMENT_SPEECH);
             return true;
         });
+        Preference model = findPreference(KEY_OUTPUT_MODEL);
+        if (model != null) model.setOnPreferenceClickListener(preference -> {
+            TaiFunctionPickerSheet.show(this, TaiFunction.READ_ALOUD, changed -> {
+                if (isAdded()) refresh(context);
+            });
+            return true;
+        });
         Preference voice = findPreference(KEY_OUTPUT_VOICE);
         if (voice != null) voice.setOnPreferenceClickListener(preference -> {
             showVoiceDialog(context);
@@ -84,7 +94,13 @@ public class ReadAloudPreferencesFragment extends MaterialPreferenceFragment {
     }
 
     private void refreshVoiceOutput(@NonNull Context context, @NonNull TaiModelStore store, @NonNull TaiSettings settings) {
-        boolean installed = TaiTtsModels.resolveActive(context, store) != null;
+        TaiModelSpec active = TaiTtsModels.resolveActive(context, store);
+        boolean installed = active != null;
+        Preference model = findPreference(KEY_OUTPUT_MODEL);
+        if (model != null) {
+            model.setVisible(installed);
+            if (installed) model.setSummary(new TaiFunctionLabels(context, store.getInstalledUserModels()).modelName(active.id));
+        }
         Preference missing = findPreference(KEY_OUTPUT_MISSING);
         if (missing != null) missing.setVisible(!installed);
         Preference voice = findPreference(KEY_OUTPUT_VOICE);

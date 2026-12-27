@@ -152,9 +152,9 @@
     <string name="dock_refusal_not_saved">Das Dock konnte nicht gespeichert werden. Nichts wurde geändert.</string>
     <string name="dock_refusal_nothing_to_undo">Es gibt nichts rückgängig zu machen.</string>
     <string name="dock_refusal_block_twice">Dieser Block wäre zweimal gleichzeitig sichtbar. Lass ihn in einer Reihe.</string>
-    <string name="dock_refusal_top_row">Die obere Reihe ist eine Zeile auf einer Seite.</string>
+    <string name="dock_refusal_top_row">Die obere Leiste fasst bis zu drei Reihen auf einer Seite.</string>
     <string name="dock_refusal_top_one_page">Die obere Reihe zeigt eine Seite.</string>
-    <string name="dock_refusal_too_big_for_top">Oben passt nur eine Reihe mit einer Zeile und einer Seite.</string>
+    <string name="dock_refusal_too_big_for_top">Oben passen höchstens drei Reihen auf einer Seite.</string>
     <string name="dock_refusal_button_twice">Diese Taste ist schon im Dock.</string>
     <string name="dock_things_row">Reihe %1$d</string>
     <string name="dock_things_layout">Anordnung: %1$s</string>
@@ -168,6 +168,12 @@
     <string name="dock_frequent_show_again">%s wieder zeigen</string>
     <string name="dock_frequent_menu">App-Menü</string>
     <string name="dock_frequent_hidden_notice">%s aus den häufigen Apps ausgeblendet</string>
+    <string name="dock_media_title">Lauftext</string>
+    <string name="dock_media_buttons">Tasten</string>
+    <string name="dock_media_bars">Klangbalken</string>
+    <string name="dock_media_bars_note">Bewegen sich zur Musik hinter dem Titel. Dafür ist der Mikrofonzugriff nötig.</string>
+    <string name="dock_media_hides">Ohne Wiedergabe ausblenden</string>
+    <string name="dock_media_hides_note">Das Element daneben nimmt den Platz ein.</string>
     <string name="dock_apps_reflection">Spiegelung</string>
     <string name="dock_apps_background">Hintergrund</string>
     <string name="dock_editor_wider">Breiter machen</string>
@@ -184,6 +190,7 @@
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
     <string name="dock_board_top">Obere Leiste</string>
+    <string name="dock_board_top_fill">Tippe auf ein Element, um diese Reihe zu füllen</string>
     <string name="dock_card_group_with">Gruppieren mit</string>
     <string name="dock_card_divider">Trennlinie</string>
     <string name="dock_card_left">Links</string>

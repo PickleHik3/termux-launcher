@@ -76,8 +76,9 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
 ## AI features
 <!-- asked: how do i use ai assistant | online assistant wont answer | assistant settings -->
 
-**On-device AI** (models, runtime, the local API and read aloud) and **Use a free online
-assistant**. See [On-device AI](On_Device_AI.md). An online assistant can also
+**Where answers come from**: an **Online model**, a **Local model**, and which goes first.
+**What uses it**: the Assistant, dictation, Read aloud and the other features, each with where it runs.
+See [On-device AI](On_Device_AI.md). With an online model the Assistant can also
 [run commands for you](On_Device_AI.md#let-the-assistant-run-commands).
 
 ## Keyboard & input
@@ -161,7 +162,7 @@ an export that was cut short.
 **Import AI models** adds them back, on this phone or a new one: pick the `Termux Launcher models`
 folder (or one model's folder inside it). Each model returns under its own name with its
 settings, so the features that used it pick it up again. A model already on the phone is left as
-it is. The same folder import is in the Model centre, under the link bar's menu.
+it is. The same folder import is under **AI features → Local model**, in the link bar's menu.
 
 Import your settings first, then your models.
 

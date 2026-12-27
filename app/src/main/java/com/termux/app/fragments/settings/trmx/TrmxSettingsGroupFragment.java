@@ -63,7 +63,6 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             case HOME: return Home.class.getName();
             case GESTURES: return Gestures.class.getName();
             case WORKSPACE: return Workspace.class.getName();
-            case AI: return Ai.class.getName();
             case KEYBOARD: return KeyboardInput.class.getName();
             case SYSTEM: return SystemGroup.class.getName();
             default: throw new IllegalArgumentException(group.name());
@@ -367,10 +366,6 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
 
     @Keep public static final class Workspace extends TrmxSettingsGroupFragment {
         @NonNull @Override protected TrmxSettingsTree.Group group() { return TrmxSettingsTree.Group.WORKSPACE; }
-    }
-
-    @Keep public static final class Ai extends TrmxSettingsGroupFragment {
-        @NonNull @Override protected TrmxSettingsTree.Group group() { return TrmxSettingsTree.Group.AI; }
     }
 
     @Keep public static final class KeyboardInput extends TrmxSettingsGroupFragment {

@@ -30,7 +30,7 @@ down and three while typing. Nothing rearranges itself: every part can be moved,
 removed, the whole Dock included.
 
 ## What it can hold
-<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list | how do I make the dock icons bigger -->
+<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list | how do I make the dock icons bigger | show the song title on the dock | hide the music player when nothing is playing | now playing disappeared from the dock -->
 
 - **Buttons.** A button does one thing on a tap: sends a key or a combination such as `Ctrl+C`,
   arms a modifier, types text, runs a command (text and Enter into the pane in front), runs a
@@ -44,6 +44,10 @@ removed, the whole Dock included.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.
 - **Status items.** CPU, Memory, GPU, Battery, Weather, Notifications, Clock and Now playing.
+- **Now playing.** On one row it shows the cover and a title that scrolls slowly when it is long. Tap it for the player's card, hold it to play or pause. In edit mode the item's card sets how it looks:
+  - **Look** picks **Scrolling title** or **Buttons**: the title beside previous, play and next.
+  - **Sound bars** move with the music behind the scrolling title. They need the microphone permission and are off until you turn them on.
+  - **Hide when nothing plays** takes the item away with no music, a minute after you pause, and gives its room to your apps or whatever stands beside it. Music brings it back.
 - **Tools.** Search, Keyboard, Trackpad, Navigation (the four-arrow button), New terminal, Overview,
   the drawer, the window menu and more.
 
@@ -149,13 +153,16 @@ width (three cells at the least).
 - Pressing Search and sliding up raises the same A–Z over the Dock on your thumb's side.
 
 ## The top row
-<!-- asked: how do I put a dock row at the top | dock item is stuck at the top | top dock row -->
+<!-- asked: how do I put a dock row at the top | dock item is stuck at the top | top dock row | how do I add more rows to the top bar -->
 
-One row of a layout can stand at the top of the screen, under Android's status bar: Home's over
-Home, Terminal's over a Workspace. It is a Dock row like any other, one line tall, holding buttons,
-tools, status items, groups and dividers (pinned apps are too tall for it). An item stands once,
-either at the top or in the Dock. Drag an item onto the top bar in Edit Dock, or choose **On top**
-on a row's card to move the whole row there.
+Up to three rows of a layout can stand at the top of the screen, under Android's status bar: Home's
+over Home, Terminal's over a Workspace. They are Dock rows like any other, holding buttons, tools,
+status items, groups and dividers; the A–Z letters and a row's further pages stay in the Dock. An item
+stands once, either at the top or in the Dock.
+
+In Edit Dock, drag an item onto the top bar, or choose **On top** on a row's card to move the whole
+row there. Tap the **+** under the top bar for another row, then tap what goes in it. A row left
+empty goes away. With the phone on its side, two rows share one line.
 
 ## Pane tabs above the Dock
 <!-- asked: how do I use dock tabs with the keyboard up | what are the pills above the dock | keyboard dock tabs -->

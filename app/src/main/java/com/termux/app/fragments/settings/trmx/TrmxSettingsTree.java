@@ -176,24 +176,19 @@ public final class TrmxSettingsTree {
         return "terl_heading_" + R.string.trmx_settings_heading_linux_apps;
     }
 
-    /** The page v1 already has for a group, opened as the group's own page; null for every group now. */
+    /** The page v1 already has for a group, opened as the group's own page: AI features, for AI. */
     @Nullable
     public static String hostedPage(@NonNull Group group) {
-        return null;
+        return group == Group.AI ? PAGES + "TaiPreferencesFragment" : null;
     }
 
     /** Trmx's own page under Keyboard &amp; input (not one of v1's): each action's key after the leader. */
     public static final String BINDINGS_PAGE =
         "com.termux.app.fragments.settings.trmx.TrmxKeyBindingsFragment";
 
-    /** Trmx's own page under AI: a free online assistant, its key and a Test. */
-    public static final String FREE_ASSISTANT_PAGE =
-        "com.termux.app.fragments.settings.trmx.TrmxFreeAssistantFragment";
-
     /** Trmx's own pages, linked from a group as v1's are, each with its title. */
     public static boolean isTrmxPage(@Nullable String page) {
-        return BINDINGS_PAGE.equals(page) || FREE_ASSISTANT_PAGE.equals(page)
-            || TrmxChangedFragment.class.getName().equals(page);
+        return BINDINGS_PAGE.equals(page) || TrmxChangedFragment.class.getName().equals(page);
     }
 
     private static final Map<Group, List<Item>> ITEMS = new EnumMap<>(Group.class);
@@ -370,12 +365,8 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.CUTOUT_MODE.id, R.array.trmx_settings_cutout_labels);
         row(SettingDeclarations.CUTOUT_INSET.id);
 
-        // AI: the Assistant and its models (v1's On-device AI pages as they are), and a free
-        // online assistant.
+        // AI: the group is the AI features page itself.
         group(Group.AI);
-        link(PAGES + "TaiPreferencesFragment", R.string.trmx_settings_on_device_ai_summary);
-        link(FREE_ASSISTANT_PAGE, R.string.trmx_free_assistant_title,
-            R.string.trmx_free_assistant_summary);
 
         // Keyboard & input: every keyboard setting, the shortcuts and the keyboard over the display.
         group(Group.KEYBOARD);

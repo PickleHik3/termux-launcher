@@ -45,7 +45,7 @@ public final class SettingsTree {
         APPEARANCE(R.string.settings_section_look, "look"),
         KEYBOARD(R.string.settings_destination_keyboard_input, "keyboard_input"),
         NOTIFICATIONS(R.string.settings_destination_notifications, "notifications"),
-        AI(R.string.settings_tai_service_title, "on_device_ai"),
+        AI(R.string.trmx_settings_group_ai, "on_device_ai"),
         GENERAL(R.string.settings_section_general, "general");
 
         @StringRes public final int titleRes;
@@ -208,9 +208,7 @@ public final class SettingsTree {
         page(notifications, PAGES + "NotificationHistoryFragment", R.string.notif_history_title, 0);
 
         String ai = PAGES + "TaiPreferencesFragment";
-        section(Section.AI, ai, R.string.termux_ai_preferences_title, R.xml.termux_ai_preferences);
-        page(ai, PAGES + "TaiRuntimePreferencesFragment", R.string.termux_ai_runtime_screen_title,
-            R.xml.tai_runtime_preferences);
+        section(Section.AI, ai, R.string.trmx_settings_group_ai, R.xml.termux_ai_preferences);
         page(ai, PAGES + "TaiApiPreferencesFragment", R.string.termux_ai_local_api_title, R.xml.tai_api_preferences);
         page(ai, PAGES + "TaiAdvancedPreferencesFragment", R.string.termux_ai_zone_advanced_title,
             R.xml.tai_advanced_preferences);
@@ -239,6 +237,10 @@ public final class SettingsTree {
         // The Speech model screen folded into Dictation; its Voice output rows became Read aloud.
         ALIASES.put(PAGES + "SpeechModelPreferencesFragment", voice);
         ALIASES.put(PAGES + "AppBehaviorPreferencesFragment", general);
+        // One page for the online model; the runtime's controls sit by the model in memory; AI is one page.
+        ALIASES.put(SETTINGS + "trmx.TrmxFreeAssistantFragment", PAGES + "TaiRemotePreferencesFragment");
+        ALIASES.put(PAGES + "TaiRuntimePreferencesFragment", PAGES + "TaiModelCentreFragment");
+        ALIASES.put(SETTINGS + "trmx.TrmxSettingsGroupFragment$Ai", ai);
         // Battery & performance is a section of System; its rows are there or in edit mode.
         ALIASES.put(PAGES + "PerformancePreferencesFragment", SYSTEM);
         ALIASES.put(PAGES + "LauncherDockPreferencesFragment", dock);
@@ -460,13 +462,12 @@ public final class SettingsTree {
             case "TaiPreferencesFragment":
                 switch (key) {
                     case "tai_runtime_actions": case "tai_runtime_stop": case "tai_runtime_unload":
-                    case "tai_runtime_logs":
-                        return "TaiRuntimePreferencesFragment";
+                        return "TaiModelCentreFragment";
                     case "tai_server_category": case "tai_openai_auto_load": case "tai_endpoint_copy":
                     case "tai_api_auth_required": case "tai_lan_enabled":
                         return "TaiApiPreferencesFragment";
                     case "tai_advanced_category": case "tai_parameters_defaults": case "tai_runtime_overrides":
-                    case "tai_memory_limits": case "tai_share_diagnostics":
+                    case "tai_memory_limits": case "tai_share_diagnostics": case "tai_runtime_logs":
                         return "TaiAdvancedPreferencesFragment";
                     default:
                         return null; // tai_remote_category and tai_remote_provider stay on the overview.

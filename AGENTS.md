@@ -16,7 +16,8 @@ glossary file to read for it.
   pixels sits behind a bounded store (`KittyImageStore.FrameBudget`, `LauncherIconStore`); count the
   pixels a drawable holds, not its declared size. See
   [`docs/agents/performance.md`](docs/agents/performance.md) for per-frame, at-rest and start-up work.
-- **Feel.** No continuously repainting animations and no layout work per frame. "Janky" from the
+- **Feel.** No continuously repainting animations and no layout work per frame; the one exception is
+  Now playing's scrolling title and sound bars (`MediaTitleItem`, ADR 0051). "Janky" from the
   developer means it looks wrong, not that it dropped frames.
 - **Finish.** A change that shows on screen is done when it looks like part of a current first-party
   app: aligned, evenly spaced, at home beside its neighbours. Working but tacked on is unfinished.

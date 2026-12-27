@@ -88,10 +88,6 @@
     <string name="leader_not_a_key">\"%1$s\" is not a key a leader can use.</string>
     <string name="termux_ai_status_kept_warm">Kept warm for %1$s</string>
     <string name="termux_ai_status_unloads_in">Unloads in %1$s</string>
-    <string name="trmx_free_assistant_note_groq">Fast, with a few hundred requests a day.</string>
-    <string name="trmx_free_assistant_note_openrouter">About 50 requests a day for free.</string>
-    <string name="trmx_free_assistant_note_nvidia">Strong models. Signing up needs a phone number it accepts.</string>
-    <string name="trmx_free_assistant_note_google">Google may read what you send and use it to improve its products. Not allowed in the EU, UK or Switzerland.</string>
     <string name="file_receiver_error_content">Unable to handle shared content:\n\n%1$s</string>
     <string name="file_receiver_error_name">The file name is empty</string>
     <string name="file_receiver_error_folder">Cannot create the folder %1$s</string>

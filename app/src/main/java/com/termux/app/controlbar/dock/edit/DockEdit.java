@@ -226,7 +226,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         if (block == null) return Result.refused(DockRefusal.NO_LAYOUT);
-        return addItem(layouts, kind, row, page, block.addWidth(), DockItem.block(block, 0, block.addWidth()));
+        return addItem(layouts, kind, row, page, block.addWidth(), DockItem.added(block, 0, block.addWidth()));
     }
 
     /**
@@ -354,7 +354,7 @@ public final class DockEdit {
         if (at == null || (button == null) == (block == null)) return Result.refused(DockRefusal.NO_LAYOUT);
         DockItem template;
         if (block != null) {
-            template = DockItem.block(block, 0, block.addWidth());
+            template = DockItem.added(block, 0, block.addWidth());
         } else {
             DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
             layouts = named.layouts;
@@ -457,6 +457,12 @@ public final class DockEdit {
         List<DockRow> rows = new ArrayList<>(layout.rows());
         DockRow band = rows.get(spot.row);
         while (band.lines() < item.line() + height) {
+            if (band.isTop()) {
+                // Nothing stands under the top row: it takes a line more, up to its most.
+                if (band.lines() >= StatusItems.MAX_TOP_LINES) return Result.refused(DockRefusal.BAD_TOP_ROW);
+                band = band.withLines(band.lines() + 1);
+                continue;
+            }
             int below = spot.row + 1;
             if (below >= rows.size() || rows.get(below).holdsOnlyAz()) return Result.refused(DockRefusal.NO_ROW_UNDER);
             // An empty row turns nothing, so only its Show must match; it takes the band's marks.
@@ -492,7 +498,7 @@ public final class DockEdit {
         if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
         DockItem item = pageOf(layout, spot.row, spot.page).get(at);
         DockRow band = layout.rows().get(spot.row);
-        if (height <= item.height()) {
+        if (height <= item.height() || band.isTop()) {
             return withoutEmptied(setHeight(layouts, kind, spot, height), layouts, kind);
         }
         DockLayouts base = layouts;
@@ -512,7 +518,7 @@ public final class DockEdit {
      * an item crossed in {@code before} and none crosses now: the step every change ends with, so a
      * band holds together only while something spans it. Bands are matched by index, which a change
      * of items keeps; a change of rows (added, removed, joined by a growing item) takes no crossing
-     * away and settles nothing: no path both removes a crossing and changes the row count (the
+     * away and settles nothing (nor does the top row, one row whatever its lines hold): no path both removes a crossing and changes the row count (the
      * row-count paths, addRow, removeRow and a join by growing, leave every other band's items alone).
      * Null when nothing splits.
      */
@@ -524,7 +530,7 @@ public final class DockEdit {
         for (int r = 0; r < next.rows().size(); r++) {
             DockRow was = before.rows().get(r);
             DockRow now = next.rows().get(r);
-            List<DockRow> cut = was.lines() != now.lines() ? Collections.singletonList(now)
+            List<DockRow> cut = was.lines() != now.lines() || now.isTop() ? Collections.singletonList(now)
                 : now.splitAt(line -> was.crosses(line) && !now.crosses(line));
             split |= cut.size() > 1;
             parts.add(cut);
@@ -1175,8 +1181,7 @@ public final class DockEdit {
         DockGroup group = groupAt(layout, spot);
         if (group == null) return Result.refused(DockRefusal.NOT_GROUPED);
         DockRow target = row(layout, toRow);
-        // The top row is one line: a group taller than that does not fit there.
-        if (target == null || target.holdsOnlyAz() || (target.isTop() && group.lines() > 1)) {
+        if (target == null || target.holdsOnlyAz()) {
             return Result.refused(target == null ? DockRefusal.NO_ROW : DockRefusal.NO_ROOM_THERE);
         }
         if (toLine < 0 || toLine >= target.lines() || toFirst < 0 || toFirst + group.width() > DockLayout.UNITS) {
@@ -1400,7 +1405,7 @@ public final class DockEdit {
             template = DockItem.button(named.button, 0, Math.min(old.width(), REPLACING_BUTTON_MAX_WIDTH));
         } else {
             int width = Math.max(block.leastWidth(), old.width());
-            template = DockItem.block(block, 0, width);
+            template = DockItem.added(block, 0, width);
         }
         int first = Math.max(0, Math.min(old.first(), DockLayout.UNITS - template.width()));
         DockItem placed = template.withFirst(first).withLine(old.line());
@@ -1431,13 +1436,59 @@ public final class DockEdit {
         return finish(layouts, kind, layout.withRows(rows), Spot.of(afterRow + 1, 0, 0));
     }
 
+    /** In place of a row's index: the place for a new line under the top row's last ({@link #addRowBefore}, {@link #moveToNewRow}). */
+    public static final int UNDER_TOP = -2;
+
+    /** Whether the top bar takes a line more under its last one ({@link StatusItems#takesLine}). */
+    public static boolean takesTopLine(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind) {
+        return guard(layouts, kind) == null && StatusItems.takesLine(layouts.of(kind));
+    }
+
+    /** The first line on top that waits empty for its first item, below or over others; null with none. */
+    @Nullable
+    public static Spot waitingTopLine(@NonNull DockLayout layout) {
+        int top = StatusItems.topIndex(layout);
+        if (top < 0 || layout.rows().get(top).isEmpty()) return null;
+        for (int line = 0; line < layout.rows().get(top).lines(); line++) {
+            if (layout.rows().get(top).lineIsEmpty(line)) return Spot.of(top, 0, 0, line);
+        }
+        return null;
+    }
+
+    /** {@code layout} without the lines on top that still wait empty: what leaving Edit Dock keeps. The same layout with none. */
+    @NonNull
+    public static DockLayout withoutWaitingTopLines(@NonNull DockLayout layout) {
+        for (Spot waiting = waitingTopLine(layout); waiting != null; waiting = waitingTopLine(layout)) {
+            DockRow row = layout.rows().get(waiting.row);
+            DockRow less = row.withoutLine(waiting.line);
+            if (less == row) break;
+            layout = setRow(layout, waiting.row, less);
+        }
+        return layout;
+    }
+
+    /** {@code lines} empty lines under the top row's last; the spot is the first of them. */
+    @NonNull
+    private static Result addTopLines(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, int lines) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        int top = StatusItems.topIndex(layout);
+        if (top < 0) return Result.refused(DockRefusal.NO_ROW);
+        DockRow row = layout.rows().get(top);
+        return check(layouts.with(kind, setRow(layout, top, row.withLines(row.lines() + Math.max(1, lines)))),
+            Spot.of(top, 0, 0, row.lines()));
+    }
+
     /**
      * An empty row before row {@code before}, {@code lines} lines tall and with pages up to {@code page}:
      * what a place between the rows makes. The rows from {@code before} on are one further down after it.
+     * {@link #UNDER_TOP} makes the lines under the top row's last instead, and no row moves.
      */
     @NonNull
     public static Result addRowBefore(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, int before,
                                       @Nullable DockRow.Show show, int lines, int page) {
+        if (before == UNDER_TOP) return addTopLines(layouts, kind, lines);
         Result made = addRow(layouts, kind, before - 1, show);
         if (!made.isOk()) return made;
         DockLayout layout = made.layouts().of(kind);
@@ -1471,6 +1522,14 @@ public final class DockEdit {
         DockItem item = group ? null : pageOf(layout, spot.row, spot.page).get(at);
         DockRow from = layout.rows().get(spot.row);
         int lines = group ? plate.lines() : item.height();
+        if (before == UNDER_TOP) {
+            Result made = addTopLines(layouts, kind, lines);
+            if (!made.isOk()) return made;
+            Spot at0 = made.spot();
+            Result moved = group ? moveGroup(made.layouts(), kind, spot, at0.row, at0.line, toFirst)
+                : move(made.layouts(), kind, spot, at0.row, 0, toFirst, at0.line);
+            return withoutEmptied(moved, made.layouts(), kind);
+        }
         if (!from.isTop() && standsAlone(from, spot.page, plate, item)) {
             // Alone in its row, the row itself moves: it keeps all it is set to, and no row is made.
             int to = before > spot.row ? before - 1 : before;
@@ -1509,14 +1568,15 @@ public final class DockEdit {
      * {@code step} without the rows it left empty: those empty now that were not waiting empty in
      * {@code before}, except the top row and the last row the Dock has. Rows are told by their lines:
      * a step joins and parts rows, so their numbers change, but it keeps every line in its order. A row
-     * it adds goes on top; one made anywhere else is in {@code before} too.
+     * it adds goes on top; one made anywhere else is in {@code before} too. The top row stays, without the
+     * lines it was left empty on.
      */
     @NonNull
     public static Result withoutEmptied(@NonNull Result step, @NonNull DockLayouts before, @NonNull DockLayoutKind kind) {
         if (!step.isOk()) return step;
         List<Boolean> waiting = new ArrayList<>();
         for (DockRow row : before.of(kind).rows()) {
-            for (int line = 0; line < row.lines(); line++) waiting.add(row.isEmpty());
+            for (int line = 0; line < row.lines(); line++) waiting.add(row.isTop() ? row.lineIsEmpty(line) : row.isEmpty());
         }
         List<DockRow> rows = step.layouts().of(kind).rows();
         // From the last line up, so a row taken out moves none still to come.
@@ -1525,10 +1585,30 @@ public final class DockEdit {
             DockRow row = rows.get(r);
             int first = end - row.lines();
             boolean waited = first >= 0 && !waiting.subList(first, end).contains(false);
-            if (row.isEmpty() && !row.isTop() && !waited) step = withoutRow(step, kind, r);
+            if (row.isTop()) step = withoutTopLines(step, kind, r, first, waiting);
+            else if (row.isEmpty() && !waited) step = withoutRow(step, kind, r);
             end = Math.max(0, first);
         }
         return step;
+    }
+
+    /** {@code step} without the lines of its top row {@code top} that are empty and did not wait so: {@code waiting} from {@code from} on. */
+    @NonNull
+    private static Result withoutTopLines(@NonNull Result step, @NonNull DockLayoutKind kind, int top, int from,
+                                          @NonNull List<Boolean> waiting) {
+        DockLayout layout = step.layouts().of(kind);
+        DockRow row = layout.rows().get(top);
+        Spot spot = step.spot();
+        for (int line = row.lines() - 1; line >= 0; line--) {
+            boolean waited = from + line >= 0 && from + line < waiting.size() && waiting.get(from + line);
+            if (waited || !row.lineIsEmpty(line)) continue;
+            DockRow less = row.withoutLine(line);
+            if (less == row) continue;
+            row = less;
+            if (spot != null && spot.row == top && spot.line > line) spot = Spot.of(top, spot.page, spot.first, spot.line - 1);
+        }
+        return row == layout.rows().get(top) ? step
+            : Result.ok(step.layouts().with(kind, setRow(layout, top, row)), spot);
     }
 
     /** {@code step} without row {@code row}; the step itself while no other row stands on the board. */
@@ -1607,9 +1687,9 @@ public final class DockEdit {
     }
 
     /**
-     * Row {@code from} of the Dock goes on top, whole, with its groups and dividers; the row that
-     * stood there comes down into the Dock where {@code from} was (an empty one just goes). One
-     * row stands on top, and only one a line tall on one page fits there.
+     * Row {@code from} of the Dock goes on top, whole, with its groups and dividers, under the lines
+     * that stand there; refused with no lines left for it ({@link StatusItems#MAX_TOP_LINES}). Only a
+     * row on one page fits there.
      */
     @NonNull
     private static Result toTop(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull DockLayout layout,
@@ -1619,17 +1699,20 @@ public final class DockEdit {
         if (!StatusItems.fitsTop(up)) return Result.refused(DockRefusal.TOO_BIG_FOR_TOP);
         int top = StatusItems.topIndex(layout);
         List<DockRow> rows = new ArrayList<>(layout.rows());
-        DockRow down = top < 0 ? null : rows.get(top);
-        rows.set(from, down == null || isBare(down) ? null : down.withShow(DockRow.Show.ALWAYS));
-        if (top >= 0) rows.set(top, null);
-        rows.removeAll(Collections.singleton((DockRow) null));
+        DockRow stood = top < 0 || isBare(rows.get(top)) ? null : rows.get(top);
+        if (stood != null && stood.lines() + up.lines() > StatusItems.MAX_TOP_LINES) {
+            return Result.refused(DockRefusal.BAD_TOP_ROW);
+        }
+        if (top >= 0) rows.remove(top);
+        rows.remove(from);
         // The top row is held last (StatusItems.withTopRow).
-        rows.add(up.withShow(DockRow.Show.TOP));
+        DockRow goes = up.withShow(DockRow.Show.TOP).withEveryPage(false);
+        rows.add(stood != null ? stood.joinedWith(goes) : goes);
         return check(layouts.with(kind, layout.withRows(rows)), spot);
     }
 
     /**
-     * The top row comes down into the Dock as row {@code to} (showing {@code show}, or in both
+     * The top row comes down into the Dock as row {@code to} and on, a row for each line nothing stands across (showing {@code show}, or in both
      * keyboard states), and the top is left empty. An empty top row has nothing to bring down.
      */
     @NonNull
@@ -1640,14 +1723,14 @@ public final class DockEdit {
         if (isBare(row)) return Result.refused(DockRefusal.NO_ITEM);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         rows.remove(top);
-        rows.add(Math.min(to, rows.size()), row.withShow(show == null ? DockRow.Show.ALWAYS : show));
+        rows.addAll(Math.min(to, rows.size()), row.withShow(show == null ? DockRow.Show.ALWAYS : show).splitAtOpenLines());
         rows.add(DockRow.of(DockRow.Show.TOP, false, Collections.<DockItem>emptyList()));
         return check(layouts.with(kind, layout.withRows(rows)), null);
     }
 
     /**
      * Where each row index of {@code layout} goes when {@link #moveRow} moves row {@code from} to
-     * {@code to} (-1: gone), so a selection follows its row. A move onto or off the top swaps.
+     * {@code to} (-1: gone), so a selection follows its row. A row moved on top joins the top row.
      */
     @NonNull
     public static java.util.function.IntUnaryOperator rowsAfterMove(@NonNull DockLayout layout, int from, int to) {
@@ -1673,17 +1756,15 @@ public final class DockEdit {
         return r -> r;
     }
 
-    /** {@link #toTop}'s indexes: a swap with the top row, or, when that is bare, the row going last and the top gone. */
+    /** {@link #toTop}'s indexes: the row goes into the top row, held last. */
     @NonNull
     private static java.util.function.IntUnaryOperator rowsAfterTop(@NonNull DockLayout layout, int from) {
         int top = StatusItems.topIndex(layout);
         int last = layout.rows().size() - 1;
-        if (top >= 0 && !isBare(layout.rows().get(top))) {
-            return row -> row == from ? top : row == top ? from : row;
-        }
+        boolean bare = top >= 0 && isBare(layout.rows().get(top));
         return row -> {
             if (row == from) return top >= 0 ? last - 1 : last;
-            if (row == top) return -1;
+            if (row == top) return bare ? -1 : last - 1;
             int shift = (row > from ? 1 : 0) + (top >= 0 && row > top ? 1 : 0);
             return row - shift;
         };
@@ -1694,10 +1775,11 @@ public final class DockEdit {
     private static java.util.function.IntUnaryOperator rowsAfterDown(@NonNull DockLayout layout, int to) {
         int top = StatusItems.topIndex(layout);
         int at = Math.min(to, layout.rows().size() - 1);
+        int parts = layout.rows().get(top).splitAtOpenLines().size();
         return row -> {
             if (row == top) return at;
             int left = row > top ? row - 1 : row;
-            return left >= at ? left + 1 : left;
+            return left >= at ? left + parts : left;
         };
     }
 
@@ -1827,6 +1909,20 @@ public final class DockEdit {
         if (guard != null) return guard;
         boolean usual = show == com.termux.app.controlbar.dock.FrequentShow.usual(kind);
         return finish(layouts, kind, layouts.of(kind).withFrequent(usual ? null : show), null);
+    }
+
+    /** How the Now playing item at {@code spot} looks and behaves. */
+    @NonNull
+    public static Result setMediaLook(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                      @Nullable Spot spot, @NonNull com.termux.app.controlbar.dock.MediaLook look) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        int at = indexOf(layout, spot);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
+        List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
+        items.set(at, items.get(at).withMedia(look));
+        return finish(layouts, kind, setPage(layout, spot.row, spot.page, items), spot);
     }
 
     /** Linux apps follows Terminal's arrangement again; its own is dropped. */
