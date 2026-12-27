@@ -978,6 +978,7 @@
     <string name="title_share_selected_text_with">Ausgewählten Text senden an:</string>
     <string name="action_reset_terminal">Zurücksetzen</string>
     <string name="msg_terminal_reset">Terminal zurückgesetzt</string>
+    <string name="terminal_shell_never_started">Diese Shell konnte nicht starten - drück Enter, um Bash zu öffnen</string>
     <string name="msg_shell_killed_by_signal">%1$s wurde beendet (Signal %2$d). Die Eingabetaste schließt es.</string>
     <string name="msg_shell_killed_shell">Eine Shell</string>
     <string name="msg_shell_killed_phantom_hint">Das Prozesslimit von Android? Entwickleroptionen → Einschränkungen für untergeordnete Prozesse deaktivieren</string>
@@ -1100,6 +1101,7 @@
     <string name="notice_program_done">%1$s ist fertig</string>
     <string name="notice_program_error">%1$s wurde mit einem Fehler beendet</string>
     <string name="notice_keyboard_turned_off">Tastatur aus. Die Tastaturtaste schaltet sie wieder ein.</string>
+    <string name="notice_keyboard_turned_off_dash">Tastatur aus. Zieh den Strich nach oben, um sie zurückzuholen.</string>
     <string name="notice_keyboard_turned_on">Tastatur an</string>
     <string name="shell_notification_channel">Programmnachrichten</string>
     <string name="shell_notification_channel_description">Nachrichten, die dir ein Programm im Terminal sendet.</string>

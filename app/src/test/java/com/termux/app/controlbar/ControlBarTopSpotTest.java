@@ -261,8 +261,9 @@ public class ControlBarTopSpotTest {
     }
 
     /**
-     * In Full screen, Floating, the top spot rises to the screen's top past the camera: its glass a
-     * card each side of the camera's gap, the far one worn by the view behind it. Docked it stays.
+     * In Full screen the top spot rises to the screen's top past the camera. Floating, its glass is
+     * a card each side of the camera's gap, the far one worn by the view behind it; Docked, one card
+     * stays behind the camera and only the items rise.
      */
     @Test public void inFullScreenTheTopSpotRisesAndSplitsRoundTheCamera() {
         ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
@@ -303,10 +304,11 @@ public class ControlBarTopSpotTest {
         assertEquals(bar.getRight(), far.getRight());
         assertEquals(bar.getTranslationY(), far.getTranslationY(), 0f);
 
-        // Docked, the bar already wears the band behind the camera: it stays one card.
+        // Docked: one card from the screen's top, its items under the same air as Floating's.
         spot.setDocked(true);
         ShadowLooper.idleMainLooper();
-        assertFalse(spot.rises());
+        assertTrue(spot.rises());
+        assertEquals(StatusPlacement.topBarTopPx(0, 0, density), bar.topInsetPx());
         assertEquals(View.GONE, far.getVisibility());
         assertFalse(bar.getBackground() instanceof CardGlass);
 

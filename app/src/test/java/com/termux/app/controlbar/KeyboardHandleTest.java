@@ -30,6 +30,15 @@ public class KeyboardHandleTest {
         assertEquals(KeyboardHandle.Swipe.NONE, KeyboardHandle.release(40f * D, -900f * D, D));
     }
 
+    /** A Galaxy A16 at 450 dpi with three buttons kept 135 px clear under the dash in Full screen. */
+    @Test
+    public void aHiddenButtonBarLeavesOnlyAndroidsSwipeUnderTheDash() {
+        float density = 450f / 160f;
+        assertEquals(68, KeyboardHandle.gestureBottomPx(135, 135, false, density));
+        assertEquals("the buttons show", 135, KeyboardHandle.gestureBottomPx(135, 135, true, density));
+        assertEquals("gesture navigation", 90, KeyboardHandle.gestureBottomPx(90, 0, false, density));
+    }
+
     @Test
     public void aTurnedOffKeyboardStillGetsItsPeekCard() {
         assertTrue(KeyboardHandle.applies(true, true, false, false));

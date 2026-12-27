@@ -35,6 +35,7 @@ pkg update
 pkg upgrade
 ```
 
+If the shell you chose cannot start, its pane stays open and shows why: press Enter there to open Bash.
 If the terminal cannot start at all, long-press the app icon and use the **Failsafe** shortcut. A
 failsafe shell avoids normal startup files so you can repair `.bashrc`, `.zshrc`, Fish config, or
 other shell initialisation.
@@ -62,7 +63,7 @@ Also check:
 - **Settings → Keyboard & input → Hardware keyboard → Hide on-screen keyboard**, which hides it while a
   hardware keyboard is connected;
 - whether the keyboard was switched off with the **Keyboard on/off** action, so a tap no longer
-  raises it: pull its edge up from the bottom of the screen, or tap the Dock's **Keyboard** button, to
+  raises it: pull up the dash at the bottom of the screen, or tap the Dock's **Keyboard** button, to
   turn it back on;
 - **Settings → Workspace → Clipboard & compatibility → Keyboard resize workaround** for Android-keyboard overlap;
   and

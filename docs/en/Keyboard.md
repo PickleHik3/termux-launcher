@@ -24,8 +24,8 @@ your system keyboard in other apps is unchanged.
 - **Keyboard on/off** in the [command palette](Command_Palette_And_Actions.md) keeps the keyboard
   shut until you turn it back on.
 
-**Tapping a terminal no longer brings the keyboard up?** It is switched off. Pull the keyboard's
-edge up from the bottom of the screen, tap that edge, or tap the Dock's **Keyboard** button: each
+**Tapping a terminal no longer brings the keyboard up?** It is switched off. Pull up the dash
+at the bottom of the screen, tap it, or tap the Dock's **Keyboard** button: each
 turns it back on.
 
 **Settings → Keyboard & input → Keyboard** chooses **Trmx's** (the default), **Your phone's** or

@@ -5,6 +5,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.WindowInsetsCompat;
 
 /**
  * The keyboard's grab handle and its peek card (spec "The tiling wall", The keyboard; ADR 0048
@@ -149,6 +150,26 @@ public final class KeyboardHandle {
      */
     public static int keyboardTopPaddingPx(int innerTopPx, int bandPx) {
         return Math.max(Math.max(0, innerTopPx), Math.max(0, bandPx));
+    }
+
+    /** How far in from the screen's edge Android takes a swipe as its own, dp. */
+    static final float ANDROID_SWIPE_DP = 24f;
+
+    /** {@link #gestureBottomPx(int, int, boolean, float)} for a window's {@code insets}. */
+    public static int gestureBottomPx(@NonNull WindowInsetsCompat insets, float density) {
+        return gestureBottomPx(insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
+            insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom,
+            insets.isVisible(WindowInsetsCompat.Type.navigationBars()), density);
+    }
+
+    /**
+     * The room at the screen's bottom that is Android's gesture: {@code mandatoryPx}. A button bar's
+     * is as tall as its buttons ({@code tappablePx}, 0 with gesture navigation), also while Full
+     * screen hides it; then only a swipe from the edge, which brings the buttons back, is Android's.
+     */
+    public static int gestureBottomPx(int mandatoryPx, int tappablePx, boolean navigationShown, float density) {
+        if (navigationShown || tappablePx <= 0) return Math.max(0, mandatoryPx);
+        return Math.min(Math.max(0, mandatoryPx), Math.round(ANDROID_SWIPE_DP * density));
     }
 
     /**

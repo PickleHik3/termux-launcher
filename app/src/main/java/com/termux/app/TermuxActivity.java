@@ -2272,7 +2272,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // cutout place (#492); posted out of the dispatch, and the wall sets it only when it moved.
             v.post(this::applyHomeTopInset);
             // The full-screen handle stands above Android's bottom gesture, which no app can claim.
-            int mandatory = insetsCompat.getInsets(Type.mandatorySystemGestures()).bottom;
+            int mandatory = com.termux.app.controlbar.KeyboardHandle.gestureBottomPx(
+                insetsCompat, getResources().getDisplayMetrics().density);
             if (mandatory != mGestureBottomPx) {
                 mGestureBottomPx = mandatory;
                 syncControlBarPlacement();
@@ -26312,16 +26313,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!held || insets == null) return 0;
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
             && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
-        // Risen past the camera in Full screen, the bar stands under no cutout (TopSpot.follow).
-        cutout = com.termux.app.controlbar.TopBarCamera.cutoutUnderPx(
-            mControlBar != null && mControlBar.topBarRises(), cutout);
         // The status bar as it shows, as the top bar itself reads it (TopSpot.follow).
         int statusBar = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, anyView)
             .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
         float barDp = mControlBar != null ? mControlBar.topBarDp(home)
             : com.termux.app.controlbar.StatusPlacement.MIN_TOP_BAR_DP;
         return com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true, isDockedForm(),
-            statusBar, cutout, barDp, getResources().getDisplayMetrics().density);
+            mControlBar != null && mControlBar.topBarRises(), statusBar, cutout, barDp, getResources().getDisplayMetrics().density);
     }
 
     /**
@@ -28008,6 +28006,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mInAppKeyboard != null && mInAppKeyboard.isEnabled();
         }
 
+        @Override public boolean keyboardHandleShown() {
+            return mControlBar != null && mControlBar.keyboardHandleShown();
+        }
+
         @Override public boolean isHomeTerminalWidgetFocused() {
             com.termux.app.terminal.TerminalPaneController.Window w = mPaneController == null
                 ? null : mPaneController.focusedHomeFloat();
@@ -28366,6 +28368,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void adoptShellQuietly(TerminalSession session) {
             if (canBecomeTile(session)) adoptShellIntoTile(session, false);
+        }
+
+        @Override public boolean restartPane(@NonNull TerminalSession ended,
+                @NonNull com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells shells) {
+            return mTilingDesktop != null && mTilingDesktop.restartPane(ended, shells);
         }
 
         @Override public boolean resetCurrentSession() {

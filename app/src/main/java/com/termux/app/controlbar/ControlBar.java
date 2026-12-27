@@ -3990,6 +3990,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             });
             spot.setFarCard(far);
             spot.setCameraBox(mTopBarCameraBox);
+            bar.setScreenCornerPx(mScreenCornerPx);
             // Risen past the camera, or back under it: Home's pages and the panes follow its band.
             spot.setRiseListener(() -> {
                 if (mTopHeldListener != null) mTopHeldListener.run();
@@ -4234,17 +4235,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
             && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
         layer.getLocationInWindow(mTitleLineLayerAt);
-        cutout = forRow ? TopBarCamera.cutoutUnderPx(workspaceRowRises(layer.getWidth(), status, density), cutout)
+        cutout = forRow ? rowCutoutPx(workspaceRowRises(layer.getWidth(), status, density), status, cutout, density)
             : TitleLine.cutoutOverPx(mTopBarCameraBox, mTopBarDocked, layer.getWidth(), mTopBarSidePx,
                 mTitleLineHeightPx, cutout, mScreenCornerPx, density);
         return TitleLine.aloneAtTop(mTopBarDocked, layer.getWidth(), mTopBarSidePx, status, cutout,
             mTitleLineLayerAt[1], mTitleLineHeightPx, mHost.cornerRadiusPx(), density);
     }
 
+    /** The room a Workspace's top row will keep over itself for the camera, px ({@link TopSpot} follows the same). */
+    private int rowCutoutPx(boolean rises, int statusPx, int cutoutPx, float density) {
+        return mTopBarDocked ? TopStatusBar.dockedInsetPx(statusPx, cutoutPx, rises, density)
+            : TopBarCamera.cutoutUnderPx(rises, cutoutPx);
+    }
+
     /** Whether a Workspace's top row will rise past the camera, by the rule the bar in front follows ({@link TopSpot}). */
     private boolean workspaceRowRises(int layerWidth, int statusPx, float density) {
         int top = StatusPlacement.topBarTopPx(statusPx, 0, density);
-        return TopBarCamera.answer(mTopBarCameraBox, mTopBarDocked, mTopBarSidePx, layerWidth - mTopBarSidePx, top,
+        return TopBarCamera.answer(mTopBarCameraBox, mTopBarSidePx, layerWidth - mTopBarSidePx, top,
             top + StatusPlacement.topBarHeightPx(mWorkspaceTopDp, density),
             com.termux.app.chrome.CameraHoleGeometry.minSidePx(mHost.cornerRadiusPx(), density)).rises;
     }
@@ -4519,7 +4526,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * The camera's keep-out box, window px, while Full screen hides Android's bars (null otherwise):
-     * the Floating top bar, or with none a lone window's title line, rises to the screen's top past
+     * the top bar's items, or with none a lone window's title line, rise to the screen's top past
      * it where it can ({@link TopBarCamera}). {@code screenCornerPx} is the screen's top corner radius.
      */
     public void setTopBarCameraBox(@Nullable int[] box, float screenCornerPx) {
@@ -4527,6 +4534,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mTopBarCameraBox = box == null ? null : box.clone();
         TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
         if (spot != null) spot.setCameraBox(mTopBarCameraBox);
+        if (mTopBar != null) mTopBar.setScreenCornerPx(mScreenCornerPx);
         placeTitleLine();
     }
 

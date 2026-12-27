@@ -110,6 +110,9 @@ public class TerminalSession extends TerminalOutput {
     /** The same without the terminal's own answers to what its programs ask it, such as its size or colours. */
     private volatile long mLastTypedUptimeMs;
 
+    /** When the process started and ended, {@link SystemClock#uptimeMillis}; 0 until then. */
+    private volatile long mStartedUptimeMs, mEndedUptimeMs;
+
     /** The thread that is feeding output to the emulator now: what it writes meanwhile are answers. */
     private volatile Thread mAnswering;
 
@@ -234,6 +237,7 @@ public class TerminalSession extends TerminalOutput {
         int[] processId = new int[1];
         mTerminalFileDescriptor = JNI.createSubprocess(mShellPath, mCwd, mArgs, mEnv, processId, rows, columns, cellWidthPixels, cellHeightPixels);
         mShellPid = processId[0];
+        mStartedUptimeMs = SystemClock.uptimeMillis();
         mClient.setTerminalShellPid(this, mShellPid);
         final FileDescriptor terminalFileDescriptorWrapped = wrapFileDescriptor(mTerminalFileDescriptor, mClient);
         new Thread("TermSessionInputReader[pid=" + mShellPid + "]") {
@@ -459,6 +463,7 @@ public class TerminalSession extends TerminalOutput {
         synchronized (this) {
             mShellPid = -1;
             mShellExitStatus = exitStatus;
+            mEndedUptimeMs = SystemClock.uptimeMillis();
         }
         // Stop the reader and writer threads, and close the I/O streams
         mTerminalToProcessIOQueue.close();
@@ -490,7 +495,8 @@ public class TerminalSession extends TerminalOutput {
                 // Negated signal.
                 exitDescription += " (signal " + (-exitCode) + ")";
             }
-            mEmulator.appendExitLine(exitDescription + " - press Enter]");
+            String own = mClient.exitLine(this);
+            mEmulator.appendExitLine(own != null ? "\r\n[" + own + "]" : exitDescription + " - press Enter]");
         }
         // A finished pane that stays compresses its history like any quiet one.
         onGhosttyOutput();
@@ -594,6 +600,12 @@ public class TerminalSession extends TerminalOutput {
     /** Whether the process ended because {@link #finishIfRunning()} asked it to. */
     public boolean isFinishRequested() {
         return mFinishRequested;
+    }
+
+    /** How long the process ran, ms; so far, while it runs. */
+    public long getLifetimeMs() {
+        long ended = mEndedUptimeMs;
+        return (ended == 0L ? SystemClock.uptimeMillis() : ended) - mStartedUptimeMs;
     }
 
     /**

@@ -1006,6 +1006,7 @@
     <string name="title_share_selected_text_with">Отправить выделенный текст:</string>
     <string name="action_reset_terminal">Сбросить</string>
     <string name="msg_terminal_reset">Терминал сброшен</string>
+    <string name="terminal_shell_never_started">Эта оболочка не запустилась - нажмите Enter, чтобы открыть Bash</string>
     <string name="msg_shell_killed_by_signal">%1$s: процесс убит (сигнал %2$d). Enter закрывает.</string>
     <string name="msg_shell_killed_shell">Оболочка</string>
     <string name="msg_shell_killed_phantom_hint">Лимит процессов Android? Для разработчиков → Отключить ограничения дочерних процессов</string>
@@ -1134,6 +1135,7 @@
     <string name="notice_program_done">%1$s: готово</string>
     <string name="notice_program_error">%1$s: остановлено с ошибкой</string>
     <string name="notice_keyboard_turned_off">Клавиатура выключена. Кнопка клавиатуры включит её снова.</string>
+    <string name="notice_keyboard_turned_off_dash">Клавиатура выключена. Потяните чёрточку вверх, чтобы вернуть её.</string>
     <string name="notice_keyboard_turned_on">Клавиатура включена</string>
     <string name="shell_notification_channel">Сообщения программ</string>
     <string name="shell_notification_channel_description">Сообщения от программ, работающих в терминале.</string>
