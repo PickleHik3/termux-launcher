@@ -37,6 +37,7 @@ final class MediaBarsView extends View {
     private final RectF mRect = new RectF();
     private final float[] mTarget = new float[MediaBars.COUNT];
     private final float[] mShown = new float[MediaBars.COUNT];
+    private final MediaBars.Range mRange = new MediaBars.Range();
     private final float mDensity;
     @Nullable private Visualizer mVisualizer;
     private boolean mLive;
@@ -151,6 +152,7 @@ final class MediaBarsView extends View {
             } catch (Throwable ignored) {
             }
         }
+        mRange.reset();
         boolean raised = false;
         for (int i = 0; i < mShown.length; i++) {
             if (mShown[i] != 0f) raised = true;
@@ -161,6 +163,7 @@ final class MediaBarsView extends View {
 
     private void onCapture(@NonNull byte[] fft) {
         MediaBars.levels(fft, fft.length, mTarget);
+        mRange.spread(mTarget);
         boolean moved = false;
         for (int i = 0; i < mShown.length; i++) {
             float next = MediaBars.ease(mShown[i], mTarget[i]);

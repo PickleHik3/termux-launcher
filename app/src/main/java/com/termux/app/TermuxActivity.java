@@ -23995,11 +23995,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return com.termux.launcherctl.LauncherCtlNotificationListener.findActive(key);
         }
         @Nullable @Override public Drawable appIcon(@NonNull String packageName) {
-            try {
-                return getPackageManager().getApplicationIcon(packageName);
-            } catch (Exception e) {
-                return null;
-            }
+            return com.termux.app.launcher.icon.PackageIcons.artwork(TermuxActivity.this, packageName);
         }
         @Nullable @Override public CharSequence appLabel(@NonNull String packageName) {
             try {

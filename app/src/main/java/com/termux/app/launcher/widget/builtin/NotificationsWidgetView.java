@@ -40,6 +40,7 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.termux.NotificationHistoryFragment;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.icon.PackageIcons;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.launcher.notifications.LauncherNotificationBadgeStore;
@@ -102,6 +103,14 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         services.main().postDelayed(reload, DEBOUNCE_MS);
     };
 
+    /** The icons in the rows are the launcher's: another icon pack redraws them. Held here, since the provider holds it weakly. */
+    private final LauncherAppDataProvider.IconArtworkListener iconsChanged =
+        new LauncherAppDataProvider.IconArtworkListener() {
+            @Override public void onIconArtworkInvalidated() { reload(); }
+
+            @Override public void onAppIconsUpdated() { reload(); }
+        };
+
     @Nullable private FrameLayout frame;
     /** The rows the card was last drawn from, for the icons and taps laid over its plan. */
     @NonNull private List<NotificationsWidgetData.Group> shownGroups = new ArrayList<>();
@@ -140,12 +149,16 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     @Override protected void onStart() {
         generation++;
         LauncherNotificationBadgeStore.addListener(badgeListener);
+        LauncherAppDataProvider.getInstance(getContext()).addIconArtworkListener(iconsChanged);
+        PackageIcons.readAgainOnceListed(getContext(), reload);
         reload();
     }
 
     @Override protected void onStop() {
         generation++;
         LauncherNotificationBadgeStore.removeListener(badgeListener);
+        LauncherAppDataProvider apps = LauncherAppDataProvider.peekInstance();
+        if (apps != null) apps.removeIconArtworkListener(iconsChanged);
         services.main().removeCallbacks(reload);
         closeReply();
     }
