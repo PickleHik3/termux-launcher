@@ -70,7 +70,7 @@ import static com.termux.shared.termux.TermuxConstants.TERMUX_STAGING_PREFIX_DIR
  * <p/>
  * (5.2) For every other zip entry, extract it into $STAGING_PREFIX and set execute permissions if necessary.
  */
-final class TermuxInstaller {
+public final class TermuxInstaller {
 
     private static final String LOG_TAG = "TermuxInstaller";
     /** How long the download may go without a connection, or without a byte, before it fails. */
@@ -515,7 +515,8 @@ final class TermuxInstaller {
         TermuxCrashUtils.sendCrashReportNotification(activity, LOG_TAG, title, null, "## " + title + "\n\n" + message + "\n\n" + TermuxUtils.getTermuxDebugMarkdownString(activity), true, false, TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES, true);
     }
 
-    static void setupStorageSymlinks(final Context context) {
+    /** Links the phone's shared folders under {@code ~/storage}, once the terminal may read them. */
+    public static void setupStorageSymlinks(final Context context) {
         final String LOG_TAG = "termux-storage";
         final String title = TermuxConstants.TERMUX_APP_NAME + " Setup Storage Error";
         Logger.logInfo(LOG_TAG, "Setting up storage symlinks.");
