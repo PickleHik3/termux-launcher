@@ -568,7 +568,7 @@ public final class LauncherAppDataProvider {
 
     /**
      * {@link #invalidateIconArtwork()}, optionally keeping the parsed packs (a pack's name map,
-     * no pixels; at most two are held, and a pack whose version moved is parsed again when it is
+     * no pixels; a few are held, and a pack whose version moved is parsed again when it is
      * next asked for). The Icons mode parses the chosen pack off the main thread first
      * ({@link #warmIconPack}) and then switches with this, so the dock's redraw on the main thread
      * finds the parse waiting.

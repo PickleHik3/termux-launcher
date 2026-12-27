@@ -56,7 +56,10 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The notifications in the shade, newest first: a bell with a count at 1×1, the newest message
@@ -100,6 +103,14 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     /** A dismissed row that is still there this long after it left is brought back. */
     private static final long DISMISS_BACKSTOP_MS = 800L;
 
+    /**
+     * Where icons of a widget's own pack are drawn, gone when idle: a large pack takes long to read
+     * the first time, and the widgets' own thread answers their taps meanwhile.
+     */
+    private static final ThreadPoolExecutor PACK_ICONS =
+        new ThreadPoolExecutor(1, 1, 15L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+    static { PACK_ICONS.allowCoreThreadTimeOut(true); }
+
     private final PackageIcons icons = new PackageIcons(ICON_BUDGET_BYTES);
     private final Runnable reload = this::reload;
     private final LauncherNotificationBadgeStore.Listener badgeListener = packages -> {
@@ -126,6 +137,8 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     @Nullable private PopupWindow replyPopup;
     /** A tile drew the bell for want of an icon; the card asks once for the icons its rows need. */
     private boolean iconMissing, iconsAsked;
+    /** Icons were drawn since the card was. */
+    private boolean iconsUndrawn;
     /** When the card was last drawn, for the rows' times. */
     private long renderedAtMs;
 
@@ -218,7 +231,6 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         final int iconRows = getHeight() <= 0 ? ICON_ROWS_MAX : Math.min(ICON_ROWS_MAX,
             NotificationsLayoutPlanner.maxRows(getHeight() / style().density));
         final String iconPack = configString(KEY_ICON_PACK, "");
-        final boolean nothingShown = snapshot == null;
         try {
             services.io().execute(() -> {
                 NotificationsWidgetData.Snapshot next =
@@ -227,25 +239,41 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
                         LauncherCtlNotificationListener.replyableKeys());
                 List<String> packages = next.iconPackages(iconRows);
                 PackageIcons.Pack pack = PackageIcons.Pack.of(context, iconPack);
-                if (pack != null && nothingShown) {
-                    // A large pack takes seconds to read the first time: the rows come before it.
-                    loadIcons(context, packages, icons, iconPx, null);
-                    services.main().post(() -> apply(ticket, next, true));
-                }
-                boolean drawnNew = loadIcons(context, packages, icons, iconPx, pack);
+                // Rows with no icon yet show Home's until the pack's are drawn.
+                boolean drawnNew = loadIcons(context, pack == null ? packages : iconless(packages), icons, iconPx, null);
                 services.main().post(() -> apply(ticket, next, drawnNew));
+                if (pack != null) PACK_ICONS.execute(() -> {
+                    boolean packDrawn = loadIcons(context, packages, icons, iconPx, pack);
+                    services.main().post(() -> packIconsRead(iconPack, packDrawn));
+                });
             });
         } catch (RejectedExecutionException ignored) {
             // The page is going away.
         }
     }
 
+    /** The packages with no icon held, of any look. */
+    @NonNull private List<String> iconless(@NonNull List<String> packages) {
+        List<String> none = new ArrayList<>();
+        for (String pkg : packages) if (icons.peek(pkg) == null) none.add(pkg);
+        return none;
+    }
+
+    /** The icons of {@code iconPack} are in, for a rebuilt card too: they are held by the view. */
+    private void packIconsRead(@NonNull String iconPack, boolean drawn) {
+        iconsUndrawn |= drawn;
+        // Another choice came while the pack was read: its icons may lie under this one's.
+        if (!iconPack.equals(configString(KEY_ICON_PACK, ""))) reload();
+        else if (iconsUndrawn && isStarted()) render();
+    }
+
     private void apply(int ticket, @NonNull NotificationsWidgetData.Snapshot next,
                        boolean iconsDrawn) {
+        iconsUndrawn |= iconsDrawn;
         if (ticket != generation || !isStarted()) return;
         // The times on the rows age, so a quiet shade is still redrawn about once a minute.
         iconsAsked = false;
-        boolean changed = !access || iconsDrawn || !next.sameAs(snapshot)
+        boolean changed = !access || iconsUndrawn || !next.sameAs(snapshot)
             || System.currentTimeMillis() - renderedAtMs >= TIME_REFRESH_MS;
         access = true;
         snapshot = next;
@@ -513,6 +541,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         if (target == null) return;
         target.removeAllViews();
         renderedAtMs = System.currentTimeMillis();
+        iconsUndrawn = false;
         BuiltinWidgetUi ui = ui();
         NotificationsWidgetData.Snapshot data = snapshot == null
             ? NotificationsWidgetData.Snapshot.EMPTY : snapshot;
