@@ -15,7 +15,7 @@ import androidx.annotation.Nullable;
  * Android's status bar and cutout ({@link TopStatusBar#topInLayerPx}), wears the Dock's glass while
  * it is shown and sized, and lets the glass go when hidden. The view calls in from its own hooks.
  *
- * <p>In Full screen, Floating, it rises past the camera ({@link TopBarCamera}): its items stand
+ * <p>In Full screen it rises past the camera ({@link TopBarCamera}): its items stand
  * either side of the camera's gap and its glass becomes a card each side, the far one worn by a
  * plain view behind it, as large as that card ({@link #setFarCard}), since one view wears one
  * glass. The far view's place and glass are set in a posted step, never inside a layout pass.
@@ -51,6 +51,8 @@ final class TopSpot {
     @NonNull private final java.util.function.IntConsumer mInset;
     /** Whether Global's Form is Docked: the spot then runs from the screen's top, square there. */
     private boolean mDocked;
+    /** The room it reaches up by, as last handed to {@link #mInset}, px. */
+    private int mInsetPx;
     /** Whether a bare window's title line is joined under the spot's left and its right end: square there. */
     private boolean mLineBelowLeft;
     private boolean mLineBelowRight;
@@ -139,6 +141,11 @@ final class TopSpot {
         return mWornToPx;
     }
 
+    /** Whether it stands as a card each side of the camera's gap; a Docked bar stays one behind the camera. */
+    boolean standsAsCards() {
+        return !mDocked && mCardsGap && (mCardBefore || mCardAfter);
+    }
+
     /** Whether the glass service's glass is worn. */
     boolean wearsGlass() {
         return mGlassWorn;
@@ -157,7 +164,7 @@ final class TopSpot {
         float corner = (float) mCornerPx.getAsDouble();
         Drawable glass = source.glass(corner, mView);
         mGlassWorn = glass != null;
-        boolean cards = glass != null && !mDocked && mCardsGap && (mCardBefore || mCardAfter);
+        boolean cards = glass != null && standsAsCards();
         int width = mView.getWidth();
         Drawable worn;
         if (cards) {
@@ -311,8 +318,8 @@ final class TopSpot {
 
     /** Whether the spot stands at the screen's top past the camera rather than under it. */
     boolean rises() {
-        // Out of Full screen, or Docked, it never rises, even while hidden and not yet followed.
-        return mCameraBox != null && !mDocked && mCamera.rises;
+        // Out of Full screen it never rises, even while hidden and not yet followed.
+        return mCameraBox != null && mCamera.rises;
     }
 
     /** Lets the glass go: its entry, and the background back to none; the far card's too. */
@@ -378,8 +385,8 @@ final class TopSpot {
 
     /**
      * Stands under Android's status bar and cutout (Floating), or from the screen's top with that
-     * band as its room above the items (Docked); hidden or before insets, nothing moves. Floating
-     * in Full screen it stands past the camera where it can ({@link TopBarCamera#answer}).
+     * band as its room above the items (Docked); hidden or before insets, nothing moves. In Full
+     * screen its items stand past the camera where it can ({@link TopBarCamera#answer}).
      */
     void follow() {
         if (mView.getVisibility() != View.VISIBLE) return;
@@ -402,7 +409,8 @@ final class TopSpot {
         mCamera = camera;
         int under = TopBarCamera.cutoutUnderPx(camera.rises, cutout);
         float top = mDocked ? -layerTop : TopStatusBar.topInLayerPx(status, under, layerTop, mDensity);
-        mInset.accept(mDocked ? TopStatusBar.dockedInsetPx(status, cutout) : 0);
+        mInsetPx = mDocked ? TopStatusBar.dockedInsetPx(status, cutout, camera.rises, mDensity) : 0;
+        mInset.accept(mInsetPx);
         if (mView.getTranslationY() != top) mView.setTranslationY(top);
         if (mGapSink != null) mGapSink.gap(camera.gapFromPx, camera.gapToPx);
         if (mFar != null && mFar.getVisibility() == View.VISIBLE) postFar();
@@ -413,14 +421,14 @@ final class TopSpot {
     @NonNull
     private TopBarCamera.Answer camera(int statusPx) {
         int[] box = mCameraBox;
-        if (box == null || mDocked || mView.getWidth() <= 0 || mView.getHeight() <= 0) {
+        if (box == null || mView.getWidth() <= 0 || mView.getHeight() <= 0) {
             return TopBarCamera.Answer.STAYS;
         }
         mView.getLocationInWindow(mViewAt);
         int risenTop = StatusPlacement.topBarTopPx(statusPx, 0, mDensity);
         int minSide = com.termux.app.chrome.CameraHoleGeometry.minSidePx(
             (float) mCornerPx.getAsDouble(), mDensity);
-        return TopBarCamera.answer(box, false, mViewAt[0], mViewAt[0] + mView.getWidth(), risenTop,
-            risenTop + mView.getHeight(), minSide);
+        return TopBarCamera.answer(box, mViewAt[0], mViewAt[0] + mView.getWidth(), risenTop,
+            risenTop + mView.getHeight() - mInsetPx, minSide);
     }
 }

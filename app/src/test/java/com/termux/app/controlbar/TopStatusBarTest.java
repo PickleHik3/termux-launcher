@@ -80,6 +80,17 @@ public class TopStatusBarTest {
         // pong, Docked: under its 126 px status bar, the band Home's and a Workspace's top read.
         int gap = Math.round(StatusPlacement.TOP_GAP_DP * DENSITY);
         assertEquals(126 + Math.round(24f * DENSITY) + gap,
-            ControlBarPlacement.statusTopBandPx(true, true, 126, 126, StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
+            ControlBarPlacement.statusTopBandPx(true, true, false, 126, 126, StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
+    }
+
+    /** In Full screen a Docked bar's items rise beside the camera, on the line a Floating bar's stand on. */
+    @Test
+    public void risenPastTheCameraBothFormsKeepNoStripUnderIt() {
+        int gap = Math.round(StatusPlacement.TOP_GAP_DP * DENSITY);
+        assertEquals("the items' room over them", gap, TopStatusBar.dockedInsetPx(0, 126, true, DENSITY));
+        assertEquals("beside no camera, as before", 126, TopStatusBar.dockedInsetPx(0, 126, false, DENSITY));
+        assertEquals("the pages start under the same line",
+            ControlBarPlacement.statusTopBandPx(true, false, true, 0, 126, StatusPlacement.MIN_TOP_BAR_DP, DENSITY),
+            ControlBarPlacement.statusTopBandPx(true, true, true, 0, 126, StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
     }
 }

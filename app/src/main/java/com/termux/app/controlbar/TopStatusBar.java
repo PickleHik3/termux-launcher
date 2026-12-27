@@ -39,6 +39,14 @@ public final class TopStatusBar {
     }
 
     /**
+     * {@link #dockedInsetPx(int, int)}, or in Full screen with the items risen past the camera
+     * ({@link TopBarCamera}) the air a Floating bar keeps above it: both forms' items stand on one line.
+     */
+    public static int dockedInsetPx(int statusBarPx, int cutoutBottomPx, boolean rises, float density) {
+        return rises ? StatusPlacement.topBarTopPx(statusBarPx, 0, density) : dockedInsetPx(statusBarPx, cutoutBottomPx);
+    }
+
+    /**
      * How far the bar stands below the top of the layer that holds it, px: {@link
      * StatusPlacement#topBarTopPx} from the window's top, less where the layer starts in it.
      * Android's status bar and cutout do not move with the keyboard, so neither does the bar.

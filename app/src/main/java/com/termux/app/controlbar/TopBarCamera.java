@@ -6,11 +6,10 @@ import androidx.annotation.Nullable;
 import com.termux.app.chrome.CameraHoleGeometry;
 
 /**
- * How the Floating top bar meets the camera in Full screen, pure. With Android's status bar hidden
- * the bar rises to the screen's top and gives way to the camera's keep-out box ({@link
+ * How the top bar meets the camera in Full screen, pure. With Android's status bar hidden the bar rises to the screen's top and gives way to the camera's keep-out box ({@link
  * CameraHoleGeometry}): two cards with the camera between them, or one card on the side with room
- * when the camera stands near an end. A Docked bar already wears the band behind the camera, and a
- * bar too narrow beside the camera stays where it stood, under it.
+ * when the camera stands near an end. A Docked bar's items rise the same way, on its one card behind the
+ * camera. A bar too narrow beside the camera stays where it stood, under it.
  */
 public final class TopBarCamera {
 
@@ -63,15 +62,15 @@ public final class TopBarCamera {
     /**
      * How the bar from {@code barLeftPx} to {@code barRightPx} (window px), risen to stand from
      * {@code risenTopPx} to {@code risenBottomPx}, meets the camera's {@code box} (window px, null
-     * outside Full screen or with no camera). Docked, or with no box, it stays: nothing to rise
-     * past. Beside the box, or below it, it rises clear; across it, it rises with the box as its
-     * gap, the whole bar on one side when the other is narrower than {@code minSidePx}; covered,
-     * with no side wide enough, it stays.
+     * outside Full screen or with no camera). With no box it stays: nothing to rise past. Beside
+     * the box, or below it, it rises clear; across it, it rises with the box as its gap, the whole
+     * bar on one side when the other is narrower than {@code minSidePx}; covered, with no side wide
+     * enough, it stays.
      */
     @NonNull
-    public static Answer answer(@Nullable int[] box, boolean docked, int barLeftPx, int barRightPx,
-                                int risenTopPx, int risenBottomPx, int minSidePx) {
-        if (box == null || docked || barRightPx <= barLeftPx) return Answer.STAYS;
+    public static Answer answer(@Nullable int[] box, int barLeftPx, int barRightPx, int risenTopPx,
+                                int risenBottomPx, int minSidePx) {
+        if (box == null || barRightPx <= barLeftPx) return Answer.STAYS;
         CameraHoleGeometry.Split split = CameraHoleGeometry.split(box, barLeftPx, risenTopPx,
             barRightPx, risenBottomPx, minSidePx);
         int width = barRightPx - barLeftPx;

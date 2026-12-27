@@ -6380,7 +6380,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (tintAlpha != 0) {
             mTintPaint.setColor(mTint);
             mTintPaint.setAlpha(tintAlpha);
-            if (mTopSpot != null && mGapToPx > mGapFromPx && (mCardBefore || mCardAfter)) {
+            if (mTopSpot != null && mTopSpot.standsAsCards()) {
                 // Split round the camera: the tint lies on the cards only, as their glass does.
                 float corner = topCornerPx();
                 if (mCardBefore) canvas.drawRoundRect(0f, 0f, mGapFromPx, getHeight(), corner, corner, mTintPaint);

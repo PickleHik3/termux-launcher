@@ -26312,16 +26312,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!held || insets == null) return 0;
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
             && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
-        // Risen past the camera in Full screen, the bar stands under no cutout (TopSpot.follow).
-        cutout = com.termux.app.controlbar.TopBarCamera.cutoutUnderPx(
-            mControlBar != null && mControlBar.topBarRises(), cutout);
         // The status bar as it shows, as the top bar itself reads it (TopSpot.follow).
         int statusBar = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, anyView)
             .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
         float barDp = mControlBar != null ? mControlBar.topBarDp(home)
             : com.termux.app.controlbar.StatusPlacement.MIN_TOP_BAR_DP;
         return com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true, isDockedForm(),
-            statusBar, cutout, barDp, getResources().getDisplayMetrics().density);
+            mControlBar != null && mControlBar.topBarRises(), statusBar, cutout, barDp, getResources().getDisplayMetrics().density);
     }
 
     /**
