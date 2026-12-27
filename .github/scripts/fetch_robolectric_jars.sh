@@ -17,8 +17,7 @@ JARS="5.0.2_r3-robolectric-r0-i6
 11-robolectric-6757853-i6
 12-robolectric-7732740-i6
 13-robolectric-9030017-i6
-14-robolectric-10818077-i6
-15-robolectric-13954326-i7"
+14-robolectric-10818077-i6"
 
 grep -q "org.robolectric:robolectric:$LIST_IS_FOR\"" app/build.gradle ||
     { echo "app/build.gradle no longer has Robolectric $LIST_IS_FOR: update the list in $0" >&2; exit 1; }

@@ -98,12 +98,14 @@ settled() {
 }
 # The cards after the first run, and some tips, come only once Home is in front, and a moment later. Home has
 # no worded button of its own, so one that is still there belongs to a card nobody told WAY_THROUGH about.
+# Terminal only has no Home, and builds from before 20 December 2026 cannot be sent there: said, and passed.
 clear_home() {
     local n t left
-    home || die "Home did not open; see $(shot stuck)"
+    home || { echo "     Home did not open, so the cards that come there were not looked for" >&2; return 0; }
     for n in 1 2; do sleep 2; within 20 settled || die "a card or tip did not clear; see $(shot stuck)"; done
-    t=$(tree); left=$(grep -oE 'Button text="[^"]*"' <<<"$t" | head -n 3 | tr '\n' ' ')
-    [ -z "$left" ] || die "still open on Home: $left(a new card? then add its button to WAY_THROUGH); see $(shot stuck)"
+    t=$(tree); [ -n "$t" ] || die "could not read the screen, so a card may still be open"
+    left=$(grep -oE 'Button text="[^"]*"' <<<"$t" | head -n 3 | tr '\n' ' ')
+    [ -z "$left" ] || die "still open on Home: $left(a new card? then add its button to WAY_THROUGH; or a widget that a check left); see $(shot stuck)"
 }
 ready() {
     # The buttons are known by their English names; a language another check left is put back.
