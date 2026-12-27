@@ -118,6 +118,12 @@ benchmarked only on the fixed list and its tuned descriptions.
     are not listed and do not move; an unticked app is held where it is. A section for one of them
     typed into `app-categories.conf` takes it, as with AI.
 
+22. **What the split did to the model's accuracy** (27 December). On pong, the app's batched prompt
+    over 114 installed apps, with an answer key written before either run (not the set behind the
+    78.8%, which was not kept, so the figures don't compare with it). On the 97 apps outside the two
+    new categories, old and new prompt tied: Gemma 4 E2B 71 right, E4B 79. On the other 17, the new
+    prompt named the new category for 13 (E2B) and 12 (E4B); the old one said Utilities for 15 and 14.
+
 ## Assumed, confirmed with the design
 
 - Suggestions, Recently added, Linux apps, Desktops and Other stay fixed: they can't be renamed or
