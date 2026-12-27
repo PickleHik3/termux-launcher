@@ -70,8 +70,10 @@ benchmarked only on the fixed list and its tuned descriptions.
 12. **AI on phones that already sorted.** Shipped defaults are pinned for existing installs, so
     there the AI category arrives as an offer in the row above the categories (decision 16), each
     app shown with where it is now. New installs get it from the start.
-13. **Size limit.** A suggestion stops at about 14 categories in total, and folds groups of one or
-    two apps into a neighbour. There is no limit on categories made by hand.
+13. **Size limit.** A suggestion stops at about 16 categories in total, and folds groups of one or
+    two apps into a neighbour. There is no limit on categories made by hand. (16 is the developer's
+    decision of 27 December 2026, up from 14: with Devices & Home and Personalisation the defaults
+    alone are 14, which left a suggestion nothing to add.)
 14. **Order.** An accepted suggestion goes where the model places it (for example, AI near Work). A
     category you make goes last, above Other. Dragging headers to reorder works as today.
 15. **The category file.** A new `[section]` in `~/.termux/app-categories.conf` creates that

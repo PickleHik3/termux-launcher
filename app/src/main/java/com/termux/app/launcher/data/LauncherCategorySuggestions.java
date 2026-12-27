@@ -32,7 +32,7 @@ import java.util.Set;
 public final class LauncherCategorySuggestions {
 
     /** A suggestion stops at this many categories, counting every one a person may change. */
-    public static final int MAX_CATEGORIES = 14;
+    public static final int MAX_CATEGORIES = 16;
     /** A new category below this many apps is folded into a neighbour instead. */
     public static final int MIN_APPS = 3;
 
