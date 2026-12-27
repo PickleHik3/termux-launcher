@@ -425,6 +425,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private boolean mTextFieldFocusPending;
     /** The system keyboard's top edge in host coordinates while it is up over the plane; 0 when not. */
     private float mImePinTopPx;
+    /** The inset {@link #mImePinTopPx} was worked out from. */
+    private int mImeBottomPx;
     /** The rectangle the content is currently laid out in; the open rect less any keyboard. */
     @Nullable private Frame mContentRect;
     private boolean mHostClipped;
@@ -732,8 +734,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
-     * Drops the drawer with no animation, for {@code onStop}, HOME and configuration changes, where
-     * a settling spring would otherwise be resumed against geometry that no longer exists.
+     * Drops the drawer with no animation, for {@code onStop}, HOME and a new look, where a settling
+     * spring would otherwise be resumed against geometry that no longer exists. A turn of the phone
+     * keeps an open drawer ({@link #beginTurn}).
      */
     public void closeImmediate() {
         closeImmediate(false);
@@ -781,6 +784,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     public void finishTurn() {
         if (!mTurning) return;
         mTurning = false;
+        // The keyboard's inset came before the new layout: its top edge is known only now.
+        mImePinTopPx = resolveImePinTopPx(mImeBottomPx);
+        // The glass service was told of the old card; the next frame tells it of this one.
+        mGlassCovering = false;
         if (!captureGeometry(true)) {
             closeImmediate();
             return;
@@ -1376,6 +1383,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * @param imeBottomPx the keyboard's height above the window's bottom edge; 0 when hidden
      */
     public void onImeInsetChanged(int imeBottomPx) {
+        mImeBottomPx = imeBottomPx;
         float pin = resolveImePinTopPx(imeBottomPx);
         if (pin == mImePinTopPx) return;
         mImePinTopPx = pin;
@@ -3054,6 +3062,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mSystemImeScrolledAway = false;
             endTextFieldSearchIfBegun();
             mImePinTopPx = 0f;
+            mImeBottomPx = 0;
             mContentRect = null;
             if (mHostLayout != null && mHostClipped) {
                 mHostLayout.setClipBounds(null);

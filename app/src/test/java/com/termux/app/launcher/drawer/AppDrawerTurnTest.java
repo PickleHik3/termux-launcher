@@ -48,7 +48,6 @@ public class AppDrawerTurnTest {
         dock = new View(activity);
         dock.setId(R.id.control_bar);
         root.addView(dock);
-        activity.setContentView(root);
         layOut(400, 800);
         SharedPreferences raw = activity.getSharedPreferences("drawer-turn", Context.MODE_PRIVATE);
         raw.edit().clear().commit();
@@ -80,6 +79,16 @@ public class AppDrawerTurnTest {
             assertEquals(content.getWidth(), pill.getWidth(), 40f);
             assertEquals("c", controller.getSearchController().query());
         }
+    }
+
+    /** The keyboard's inset is told before the new layout, so its top edge waits for that. */
+    @Test public void theSystemKeyboardsTopIsWorkedOutInTheNewShape() {
+        controller.beginTurn();
+        controller.onImeInsetChanged(150);
+        layOut(800, 400);
+        controller.finishTurn();
+
+        assertEquals(250f, (float) ReflectionHelpers.getField(controller, "mImePinTopPx"), 0f);
     }
 
     @Test public void aDrawerOnItsWayOutIsGoneAfterTheTurn() {
