@@ -493,7 +493,7 @@ public final class SheetsController {
     public com.termux.app.terminal.TerminalCommandPaletteController getCommandPaletteController() {
         if (mCommandPalette == null) {
             mCommandPalette = new com.termux.app.terminal.TerminalCommandPaletteController(
-                mHost.newCommandPaletteHost());
+                mHost.newCommandPaletteHost(), new com.termux.app.PaletteSearchSources());
             // Installed from the start: what the palette opens over.
             mCommandPalette.setTrmxHost(mHost.newPaletteTrmxHost());
         }

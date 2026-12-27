@@ -287,4 +287,12 @@ public class HelpActivityTest {
         assertEquals(HelpNavigation.Screen.TOPIC, activity.navigation().screen());
         assertEquals(entry.id, activity.navigation().id());
     }
+    @Test public void aGuideSectionOpensAsItsOwnPageAndBackLeaves() {
+        open(HelpActivity.guideIntent(org.robolectric.RuntimeEnvironment.getApplication(),
+            "Dock.md#the-dock"));
+        assertEquals("The Dock", activity.title());
+        activity.onBackPressed();
+        assertTrue(activity.isFinishing());
+    }
+
 }

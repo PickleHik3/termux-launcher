@@ -20,6 +20,9 @@ tap outside, or once the action is done. Leaving the page puts away the keyboard
 
 - Type to filter. Matching is fuzzy and also looks at action ids and shortcuts, so `split`,
   `pane.split` and `ctrl+alt+enter` all find **New pane**.
+- Actions are also found by everyday words, in the app's language: `side by side` finds
+  **New pane** and **Split pane**, `text too small` finds **Increase font size**. See
+  [Settings and help](#settings-and-help).
 - Actions, apps and contacts share one list, ordered by how well they match: an exact name first,
   then names that start with what you typed, then a word that does, then anything containing it,
   then looser matches. Among equally good matches, what you use more often comes first, and with
@@ -28,7 +31,7 @@ tap outside, or once the action is done. Leaving the page puts away the keyboard
   first, whatever else matches; if you picked different rows for it, the latest one leads.
 - Start with `>` to search actions only, without apps or contacts: `>split` lists just the pane
   actions, and `>` alone lists every action by category. **Enter** never sends a `>` search to
-  the shell.
+  the shell. `>` searches never list settings or the guide.
 - What you type shows on the palette's bottom line, beside the keyboard. Results are one column
   of rows over it: the best match is the row right above that line, and the rest stack upward.
 - **Enter** runs the selected row, which starts as the best match. **Up** selects the row above
@@ -55,6 +58,20 @@ Besides the actions, the palette has three sections of its own:
   [Custom keybindings](Custom_Keybindings.md#bind-from-the-palette)).
 - **Keyboard**: once you cycle through more than one layout, a row per layout, with the one in use
   marked.
+
+### Settings and help
+<!-- asked: can search find a setting | find a setting from the command palette | search the user guide | open help from search -->
+
+Under the matches by name, a search also lists up to three settings and two sections of this
+guide, when your words clearly mean them. A setting is found by its name, its description and
+what people say when they want it changed; a guide section by its heading and the questions it
+answers (the guide is in English).
+
+- A result ending in **Settings** opens that setting's page. Nothing changes until you change it.
+- A result ending in **Edit mode** opens edit mode on the card with that control.
+- A result ending in **Guide** opens the section to read, without a connection.
+
+As with every result, what you picked for a search comes first the next time.
 
 ### On Home
 <!-- asked: how do I add a widget from home | my open windows are missing from the list | add widget -->

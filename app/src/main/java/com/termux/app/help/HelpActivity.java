@@ -48,6 +48,9 @@ public final class HelpActivity extends AppCompatActivity {
     /** Point at it and play its gesture. */
     public static final String ACTION_SHOW_GESTURE = "show_gesture";
 
+    /** A user-guide section to read, {@code Page.md#anchor}. */
+    private static final String EXTRA_GUIDE = "com.termux.app.help.extra.GUIDE";
+
     private static final String STATE_NAVIGATION = "help_navigation";
     private static final int MENU_SEARCH = 1;
 
@@ -59,6 +62,11 @@ public final class HelpActivity extends AppCompatActivity {
         if (topicId != null) intent.putExtra(EXTRA_TOPIC, topicId);
         if (navigation != null) intent.putExtra(EXTRA_NAVIGATION, navigation);
         return intent;
+    }
+
+    /** The user guide's section at {@code target}, on the help screen. */
+    public static Intent guideIntent(Context context, String target) {
+        return new Intent(context, HelpActivity.class).putExtra(EXTRA_GUIDE, target);
     }
 
     private final HelpNavigation navigation = new HelpNavigation();
@@ -104,7 +112,9 @@ public final class HelpActivity extends AppCompatActivity {
         Intent intent = getIntent();
         PageKind place = place(intent == null ? null : intent.getStringExtra(EXTRA_PLACE));
         String topicId = intent == null ? null : intent.getStringExtra(EXTRA_TOPIC);
-        if (topicId != null && HelpTopics.entry(topicId) != null) navigation.openTopic(place, topicId);
+        String guide = intent == null ? null : intent.getStringExtra(EXTRA_GUIDE);
+        if (guide != null) navigation.openGuide(place, guide);
+        else if (topicId != null && HelpTopics.entry(topicId) != null) navigation.openTopic(place, topicId);
         else navigation.open(place);
     }
 

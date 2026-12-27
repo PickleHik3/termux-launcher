@@ -53,6 +53,12 @@ public final class SettingsSearchIndex {
             this.titleLower = title.toLowerCase(Locale.ROOT);
             this.summaryLower = summary == null ? "" : summary.toLowerCase(Locale.ROOT);
         }
+
+        /** The words of the row's summary, lower case; empty for a page. */
+        @NonNull
+        public String summaryWords() {
+            return summaryLower;
+        }
     }
 
     @NonNull private final List<Entry> mEntries;
