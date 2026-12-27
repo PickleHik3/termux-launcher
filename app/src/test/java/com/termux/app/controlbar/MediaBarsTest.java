@@ -98,6 +98,7 @@ public class MediaBarsTest {
         }
         assertTrue("moved " + (high - low), high - low > 0.5f);
         assertTrue("a steady sound moved " + (noiseHigh - noiseLow), noiseHigh - noiseLow < 0.15f);
+        assertTrue("and stands, unlike silence: " + noiseLow, noiseLow > 0.2f);
     }
 
     @Test public void silenceRestsTheBarsAfterMusicToo() {

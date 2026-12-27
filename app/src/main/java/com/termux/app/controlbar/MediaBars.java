@@ -84,6 +84,8 @@ public final class MediaBars {
         static final float CEILING_SINK = 0.02f;
         /** The narrowest range spread over a bar: less than this is a steady sound, not a beat. */
         static final float NARROWEST = 0.25f;
+        /** How far under a steady sound the floor stops, so a held note keeps its bar standing. */
+        static final float UNDER = NARROWEST / 2f;
         /** The share of the height a band has however quiet it is beside the others. */
         private static final float QUIET_SHARE = 0.35f;
 
@@ -104,7 +106,8 @@ public final class MediaBars {
                     mFloor[i] = Math.max(0f, level - NARROWEST);
                     mCeiling[i] = level <= 0f ? 0f : Math.min(1f, level + NARROWEST);
                 }
-                float floor = mFloor[i] += (level - mFloor[i]) * (level < mFloor[i] ? 0.5f : FLOOR_RISE);
+                float floor = mFloor[i] += level < mFloor[i] ? (level - mFloor[i]) * 0.5f
+                    : Math.max(0f, level - UNDER - mFloor[i]) * FLOOR_RISE;
                 float ceiling = mCeiling[i] = level > mCeiling[i] ? level
                     : mCeiling[i] + (level - mCeiling[i]) * CEILING_SINK;
                 float at = Math.max(0f, Math.min(1f, (level - floor) / Math.max(NARROWEST, ceiling - floor)));
