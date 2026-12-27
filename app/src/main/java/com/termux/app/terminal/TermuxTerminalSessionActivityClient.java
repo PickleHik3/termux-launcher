@@ -38,6 +38,7 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 import com.termux.terminal.TextStyle;
+import com.termux.view.TerminalView;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -901,10 +902,22 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // visible there is nothing to blink and the blinker is already stopped (TermuxTerminalViewClient
         // .onStop), and onStart starts it again from the emulator's current cursor state.
         if (!shouldApplyCursorStateChange(mHost.isVisible())) return;
+        // Every pane's program reports here without saying which; only the focused one's cursor blinks.
+        TerminalView pane = mHost.focusedView();
+        TerminalEmulator emulator = pane == null ? null : pane.mEmulator;
+        if (emulator == null) return;
+        boolean shown = emulator.isCursorEnabled();
+        if (emulator == mCursorReportedBy && shown == mCursorReportedShown) return;
+        mCursorReportedBy = emulator;
+        mCursorReportedShown = shown;
         // If cursor is to enabled now, then start cursor blinking if blinking is enabled
         // otherwise stop cursor blinking
-        mHost.focusedView().setTerminalCursorBlinkerState(enabled, false);
+        pane.setTerminalCursorBlinkerState(shown, false);
     }
+
+    /** The focused terminal whose cursor was last found shown or hidden, so another pane's program changes nothing here. */
+    @Nullable private TerminalEmulator mCursorReportedBy;
+    private boolean mCursorReportedShown;
 
     /** Whether a cursor show/hide from the emulator should touch the blinker: only while the activity is visible. */
     static boolean shouldApplyCursorStateChange(boolean activityVisible) {

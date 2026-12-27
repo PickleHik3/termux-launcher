@@ -27830,6 +27830,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mTerminalView = v;
                 if (mTermuxTerminalExtraKeys != null)
                     mTermuxTerminalExtraKeys.setTerminalView(v);
+                if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.onFocusedPaneChanged();
             }
             mCurrentTabPrimary = mPaneController.getActiveSession();
         }

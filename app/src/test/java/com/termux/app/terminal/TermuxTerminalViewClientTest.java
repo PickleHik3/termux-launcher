@@ -279,6 +279,44 @@ public class TermuxTerminalViewClientTest {
         assertFalse(host.calls.contains("finishActivityIfNotFinishing"));
     }
 
+    // ---- The blinking cursor --------------------------------------------------------------------
+
+    @Test
+    public void theBlinkGoesWithTheFocusToAnotherPane() throws Exception {
+        FakeTerminalHost host = host("terminal-cursor-blink-rate=600");
+        TerminalView first = paneWithEmulator(), second = paneWithEmulator();
+        host.focusedView = first;
+        TermuxTerminalViewClient client = client(host);
+        client.setTerminalCursorBlinkerState(true);
+        assertTrue(first.mEmulator.isCursorBlinkingEnabled());
+
+        host.focusedView = second;
+        client.onFocusedPaneChanged();
+
+        assertTrue("the pane typed in blinks", second.mEmulator.isCursorBlinkingEnabled());
+        assertFalse("the one left does not", first.mEmulator.isCursorBlinkingEnabled());
+    }
+
+    @Test
+    public void aProgramInAnotherPaneLeavesTheBlinkAlone() throws Exception {
+        FakeTerminalHost host = host("terminal-cursor-blink-rate=600");
+        TerminalView typedIn = paneWithEmulator();
+        host.focusedView = typedIn;
+        client(host).setTerminalCursorBlinkerState(true);
+
+        // It hides its cursor; the report does not say which pane it came from.
+        new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host).onTerminalCursorStateChange(false);
+
+        assertTrue(typedIn.mEmulator.isCursorBlinkingEnabled());
+    }
+
+    private static TerminalView paneWithEmulator() {
+        TerminalView pane = new TerminalView(FakeTerminalHost.testContext(), null);
+        pane.setTerminalViewClient(new com.termux.shared.termux.terminal.TermuxTerminalViewClientBase());
+        pane.mEmulator = shellWithEmulator().getEmulator();
+        return pane;
+    }
+
     // ---- A tap on a terminal raises the in-app keyboard ----------------------------------------
 
     /**

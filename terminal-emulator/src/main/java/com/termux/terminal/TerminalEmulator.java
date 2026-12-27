@@ -1476,6 +1476,11 @@ public final class TerminalEmulator {
         return mCursorBlinkingEnabled ? mCursorBlinkState : true;
     }
 
+    /** Whether the cursor may blink now: off while the blinker is stopped, and after a program asked for a steady one. */
+    public boolean isCursorBlinkingEnabled() {
+        return mCursorBlinkingEnabled;
+    }
+
     public void setCursorBlinkingEnabled(boolean cursorBlinkingEnabled) {
         this.mCursorBlinkingEnabled = cursorBlinkingEnabled;
     }
