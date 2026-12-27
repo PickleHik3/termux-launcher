@@ -2980,6 +2980,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Terminal hierarchy actions from launcherctl/agent/MCP need a foreground
         // Activity; they answer 409 activity_not_running while nothing is attached.
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().attach(terminalHost());
+        com.termux.app.assistant.AssistantShells.shared().attach(mAssistantShellHost);
         // The last insets snapshot can be from mid-transition out of the previous app (IME still
         // up, nav bars reported hidden) and there is no later dispatch to correct it — a stale
         // lift here renders the dock and keyboard in the top third of the screen. Drop it and
@@ -9632,6 +9633,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxActivityRootView != null) mTermuxActivityRootView.setBottomMarginWriter(null);
         if (mPaneController != null) mPaneController.setGeometryScheduler(null);
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().detach(terminalHost());
+        com.termux.app.assistant.AssistantShells.shared().detach(mAssistantShellHost);
         mTerminalFrameMetricsMonitor.stop();
         mManagedWallpaperSource.clear();
         if (mLayeredPhoto != null) mLayeredPhoto.shutdown();
@@ -19509,7 +19511,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean canBecomeTile(@Nullable TerminalSession shell) {
         return shell != null
             && com.termux.app.terminal.ServiceShellAdoption.canBecomeTile(shell.mSessionName,
-                mTerminalWidgets.isWidgetShell(shell),
+                mTerminalWidgets.isWidgetShell(shell)
+                    || com.termux.app.assistant.AssistantShells.shared().owns(shell),
                 mPaneController != null && mPaneController.windowOf(shell) != null);
     }
 
@@ -24529,8 +24532,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new Throwable("activateSessionInPanes"));
         }
         com.termux.app.terminal.TerminalPaneController.Window w = mPaneController.windowOf(session);
-        if (w != null && w.isTerminalWidgetFloat()) {
-            // A Terminal widget's shell takes focus by a tap on its widget and no other way: a
+        if (w != null && (w.isTerminalWidgetFloat() || w.isAssistantFloat())) {
+            // A Terminal widget's shell, or the Assistant's, takes focus by a tap on it and no other way: a
             // return to the launcher (whose fallback is the newest shell, often a widget's) never
             // hands the keyboard to a widget, least of all one off the page in view.
             return false;
@@ -24843,6 +24846,35 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 .TERMINAL.id.equals(record.builtinKind);
         }
     }
+
+    /** The size a shell starts at when no terminal is there to borrow one from; the first view to show it sets its own. */
+    private static final int LONE_SHELL_COLUMNS = 56, LONE_SHELL_ROWS = 24, LONE_SHELL_CELL_PX = 24;
+
+    /** What the Assistant's shells need from the activity; held here, for they hold it weakly. */
+    private final com.termux.app.assistant.AssistantShells.Host mAssistantShellHost =
+            new com.termux.app.assistant.AssistantShells.Host() {
+        private final TerminalWidgetHost mShells = new TerminalWidgetHost();
+
+        @Override public boolean shellsReady() {
+            return mShells.shellsReady();
+        }
+
+        @Override @Nullable public TerminalSession createShell() {
+            TerminalSession shell = mShells.createShell(null);
+            if (shell != null && !seedTrmxPaneSize(shell)) {
+                shell.updateSize(LONE_SHELL_COLUMNS, LONE_SHELL_ROWS, LONE_SHELL_CELL_PX, 2 * LONE_SHELL_CELL_PX);
+            }
+            return shell;
+        }
+
+        @Override public void killShell(@NonNull TerminalSession shell) {
+            mShells.killShell(shell);
+        }
+
+        @Override @Nullable public Boolean isShellIdle(@NonNull TerminalSession shell) {
+            return mShells.isShellIdle(shell);
+        }
+    };
 
     // ---- The tiling desktop (#418) ------------------------------------------
 
@@ -27839,7 +27871,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mTilingDesktop != null) mTilingDesktop.onHostedShellEnded(owner.paneId());
                 return;
             }
-            mTerminalWidgets.onShellEnded(owner.widgetKey());
+            // The Assistant finds its shell gone at its next look; its window goes with the shell.
+            if (owner.isTerminalWidget()) mTerminalWidgets.onShellEnded(owner.widgetKey());
         }
 
         @Override public boolean onHostedFloatSwitchesOff(@NonNull com.termux.app.terminal.HostedOwner owner) {

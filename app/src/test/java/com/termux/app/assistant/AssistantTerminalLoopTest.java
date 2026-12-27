@@ -85,6 +85,10 @@ public class AssistantTerminalLoopTest {
             @Override public void interrupt(long id) {
                 typed.add("interrupt");
             }
+
+            @Override public void endChat(long id) {
+                typed.add("end");
+            }
         }, approvals);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {

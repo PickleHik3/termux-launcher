@@ -58,4 +58,7 @@ interface AssistantTerminal {
 
     /** Ctrl+C for what the chat's shell runs now; nothing when it runs nothing. */
     void interrupt(long chatId);
+
+    /** The chat was deleted: its shell ends. Called on the main thread. */
+    void endChat(long chatId);
 }

@@ -87,6 +87,10 @@ final class Conversation {
         @Nullable default AssistantJob liveJob(long messageId) {
             return null;
         }
+
+        /** A chat was deleted for good: what was kept for it goes. */
+        default void chatDeleted(long chatId) {
+        }
     }
 
 
@@ -595,6 +599,7 @@ final class Conversation {
             AssistantCards.shared().forget(store.messages(id));
             store.deleteChat(id);
         });
+        runner.chatDeleted(id);
         loadRecent();
         changed(Change.LISTS);
     }

@@ -1,0 +1,271 @@
+package com.termux.app.assistant;
+
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
+
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+/**
+ * The shells behind {@link AssistantTerminal}: one a chat, started by its first command and living
+ * in the terminal service like any other. A new chat's shell takes the place of the others that sit
+ * at their prompt, so chats leave no row of shells behind. The activity lends what it alone can do
+ * ({@link Host}); a call waits a moment for one to be there. State is the main thread's.
+ */
+public final class AssistantShells implements AssistantTerminal {
+
+    /** What the shells need from the activity. All on the main thread. */
+    public interface Host {
+        /** Whether shells may be started: the service is bound and the start has settled. */
+        boolean shellsReady();
+        /** A new login shell with a size, so that it runs with nobody looking; null when none can start. */
+        @Nullable TerminalSession createShell();
+        void killShell(@NonNull TerminalSession shell);
+        /** Whether the shell sits at its prompt; null when that cannot be read. */
+        @Nullable Boolean isShellIdle(@NonNull TerminalSession shell);
+    }
+
+    private static final long LOOK_MS = 100L;
+    private static final long READY_MS = 8_000L;
+    private static final long MAIN_MS = 5_000L;
+    /** How long a shell that marks no command ends must sit at its prompt before the command counts as ended. */
+    private static final long QUIET_MS = 600L;
+    /** The same for one that marks them, but said nothing this time (another shell was started in it). */
+    private static final long UNMARKED_MS = 2_500L;
+    /** What a program gets to answer typed keys before the screen is read. */
+    private static final long KEYS_MS = 700L;
+
+    static final String NOT_READY = "The terminal cannot be opened right now. Nothing ran.";
+    static final String BUSY = "A program is still running in the terminal. Nothing ran. Use read_terminal to look, or "
+        + "type_in_terminal with ctrl+c to stop it.";
+    static final String NONE_OPEN = "Your terminal is not open. run_command opens it.";
+    static final String CLOSED = "The terminal closed.";
+
+    private static final AssistantShells SHARED = new AssistantShells(new Handler(Looper.getMainLooper()));
+
+    private final Handler main;
+    private final Map<Long, TerminalSession> shells = new HashMap<>();
+    private WeakReference<Host> hostRef = new WeakReference<>(null);
+
+    AssistantShells(@NonNull Handler main) {
+        this.main = main;
+    }
+
+    @NonNull
+    public static AssistantShells shared() {
+        return SHARED;
+    }
+
+    /** The activity on screen now. */
+    public void attach(@NonNull Host host) {
+        hostRef = new WeakReference<>(host);
+    }
+
+    /** The activity goes; one that took its place already stays. */
+    public void detach(@NonNull Host host) {
+        if (hostRef.get() == host) hostRef = new WeakReference<>(null);
+    }
+
+    /** The shell of {@code chatId}, running, or null. Main thread. */
+    @Nullable
+    public TerminalSession shellOf(long chatId) {
+        TerminalSession shell = shells.get(chatId);
+        return shell != null && shell.isRunning() ? shell : null;
+    }
+
+    /** Whether {@code shell} is the Assistant's: such a shell is never adopted as a window. Main thread. */
+    public boolean owns(@Nullable TerminalSession shell) {
+        return shell != null && shells.containsValue(shell);
+    }
+
+    @Override
+    public void endChat(long chatId) {
+        TerminalSession shell = shells.remove(chatId);
+        Host host = hostRef.get();
+        if (shell != null && host != null) host.killShell(shell);
+    }
+
+    @NonNull
+    @Override
+    public Result run(long chatId, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled) {
+        TerminalSession shell = open(chatId, cancelled);
+        if (shell == null) return Result.problem(NOT_READY);
+        Look before = look(shell);
+        if (before == null) return Result.problem(NOT_READY);
+        if (before.busy()) return Result.problem(BUSY);
+        onMain(() -> {
+            // A command of several lines goes in as one paste, so the shell runs it as one.
+            shell.getEmulator().paste(command);
+            shell.write("\r");
+            return true;
+        });
+        long begun = now(), quietSince = -1L;
+        while (true) {
+            if (!sleep(LOOK_MS)) return read(shell, command, before, true);
+            Look is = look(shell);
+            if (is == null || !is.alive) return Result.problem(CLOSED);
+            if (is.ended > before.ended && is.prompts > before.prompts) return read(shell, command, before, false);
+            boolean quiet = Boolean.TRUE.equals(is.idle) && !is.running;
+            if (!quiet) quietSince = -1L;
+            else if (quietSince < 0L) quietSince = now();
+            else if (now() - quietSince >= (is.marks ? UNMARKED_MS : QUIET_MS)) return read(shell, command, before, false);
+            if (cancelled.getAsBoolean() || now() - begun >= timeoutMs) return read(shell, command, before, true);
+        }
+    }
+
+    @NonNull
+    @Override
+    public Result type(long chatId, @NonNull String keys, @NonNull BooleanSupplier cancelled) {
+        TerminalSession shell = onMain(() -> shellOf(chatId));
+        if (shell == null) return Result.problem(NONE_OPEN);
+        onMain(() -> {
+            shell.write(keys);
+            return true;
+        });
+        long until = now() + KEYS_MS;
+        while (now() < until && !cancelled.getAsBoolean() && sleep(LOOK_MS)) { }
+        return read(chatId, AssistantTerminalTurn.READ_LINES);
+    }
+
+    @NonNull
+    @Override
+    public Result read(long chatId, int lines) {
+        TerminalSession shell = onMain(() -> shellOf(chatId));
+        if (shell == null) return Result.problem(NONE_OPEN);
+        Look is = look(shell);
+        String text = onMain(() -> shell.getEmulator() == null ? "" : AssistantShellText.tail(shell.getEmulator(), lines));
+        return new Result(text == null ? "" : text, null, is != null && is.busy());
+    }
+
+    @Override
+    public void interrupt(long chatId) {
+        onMain(() -> {
+            TerminalSession shell = shellOf(chatId);
+            if (shell != null) shell.write("\u0003");
+            return true;
+        });
+    }
+
+    /** The chat's shell at its first prompt, started when it has none; null when none can be. */
+    @Nullable
+    private TerminalSession open(long chatId, @NonNull BooleanSupplier cancelled) {
+        long until = now() + READY_MS;
+        TerminalSession shell = null;
+        while (shell == null) {
+            shell = onMain(() -> openNow(chatId));
+            if (shell == null && (cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS))) return null;
+        }
+        // The first prompt: what is typed before it is shown twice.
+        while (!cancelled.getAsBoolean() && now() < until) {
+            Look is = look(shell);
+            if (is == null || !is.alive) return null;
+            if (is.prompts > 0 || (now() > until - READY_MS / 2 && !is.busy())) return shell;
+            if (!sleep(LOOK_MS)) return null;
+        }
+        return cancelled.getAsBoolean() ? null : shell;
+    }
+
+    @Nullable
+    private TerminalSession openNow(long chatId) {
+        TerminalSession shell = shellOf(chatId);
+        if (shell != null) return shell;
+        Host host = hostRef.get();
+        if (host == null || !host.shellsReady()) return null;
+        List<Long> done = new ArrayList<>();
+        for (Map.Entry<Long, TerminalSession> each : shells.entrySet()) {
+            boolean ended = !each.getValue().isRunning();
+            if (ended || Boolean.TRUE.equals(host.isShellIdle(each.getValue()))) done.add(each.getKey());
+        }
+        for (long id : done) endChat(id);
+        shell = host.createShell();
+        if (shell == null) return null;
+        shells.put(chatId, shell);
+        return shell;
+    }
+
+    @NonNull
+    private Result read(@NonNull TerminalSession shell, @NonNull String command, @NonNull Look before, boolean running) {
+        Result result = onMain(() -> {
+            TerminalEmulator emulator = shell.getEmulator();
+            if (emulator == null) return Result.problem(CLOSED);
+            boolean said = !running && emulator.getCommandsEnded() > before.ended;
+            int exit = emulator.getLastCommandExitCode();
+            return new Result(AssistantShellText.output(emulator, command, !running),
+                said && exit != TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN ? exit : null, running);
+        });
+        return result == null ? Result.problem(CLOSED) : result;
+    }
+
+    /** What a shell says about itself at one moment. */
+    private static final class Look {
+        boolean alive, marks, running;
+        int ended, prompts;
+        @Nullable Boolean idle;
+
+        boolean busy() {
+            return running || Boolean.FALSE.equals(idle);
+        }
+    }
+
+    @Nullable
+    private Look look(@NonNull TerminalSession shell) {
+        return onMain(() -> {
+            Look is = new Look();
+            is.alive = shell.isRunning();
+            Host host = hostRef.get();
+            is.idle = host == null ? null : host.isShellIdle(shell);
+            TerminalEmulator emulator = shell.getEmulator();
+            if (emulator != null) {
+                is.marks = emulator.hasShellIntegration();
+                is.running = emulator.isShellIntegrationCommandRunning();
+                is.ended = emulator.getCommandsEnded();
+                is.prompts = emulator.getPromptsBegun();
+            }
+            return is;
+        });
+    }
+
+    /** {@code work}'s answer from the main thread; null when it failed or the thread was too busy. */
+    @Nullable
+    private <T> T onMain(@NonNull Callable<T> work) {
+        FutureTask<T> task = new FutureTask<>(work);
+        if (Looper.myLooper() == main.getLooper()) task.run();
+        else main.post(task);
+        try {
+            return task.get(MAIN_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            android.util.Log.w("AssistantShells", "Terminal call failed: " + e);
+            return null;
+        }
+    }
+
+    private static long now() {
+        return System.nanoTime() / 1_000_000L;
+    }
+
+    private static boolean sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+}

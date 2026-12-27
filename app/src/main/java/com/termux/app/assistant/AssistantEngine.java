@@ -218,6 +218,7 @@ public final class AssistantEngine implements Conversation.Runner {
                 () -> SettingsCorpusAsset.read(app),
                 new java.io.File(app.getFilesDir(), "assistant/settings-vectors.bin"));
             sInstance.helpSupplier = () -> loadHelp(app);
+            sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
         }
         return sInstance;
     }
@@ -289,6 +290,13 @@ public final class AssistantEngine implements Conversation.Runner {
             AssistantTerminalTurn turn = current == null || current.messageId != messageId ? null : current.terminal;
             return turn == null ? null : turn.job();
         }
+    }
+
+    @Override
+    public void chatDeleted(long chatId) {
+        approvals.forgetChat(chatId);
+        AssistantTerminal shell = terminal;
+        if (shell != null) shell.endChat(chatId);
     }
 
     /** The id of the answer being written, or 0. */
