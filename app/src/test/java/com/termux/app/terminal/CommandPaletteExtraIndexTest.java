@@ -76,5 +76,12 @@ public class CommandPaletteExtraIndexTest {
         }
         assertFinds(search(index, "leader"), "Leader");
         assertFinds(search(index, "leader"), "The leader");
+        // The registry's complaint words, a control's everyday words beside its title, a plural.
+        assertFinds(search(index, "dark mode"), "Theme");
+        assertFinds(search(index, "see through dock"), "Dock opacity");
+        assertFinds(search(index, "rounded corners"), "Corner radius");
+        // A heading the query starts, however long it goes on.
+        assertFinds(search(index, "my keyboard is missing"),
+            "The keyboard is missing or the wrong keyboard opens");
     }
 }

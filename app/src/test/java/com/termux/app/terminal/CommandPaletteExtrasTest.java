@@ -103,6 +103,26 @@ public class CommandPaletteExtrasTest {
         assertEquals(Collections.emptyList(), search("do"));
     }
 
+    /** Two words found somewhere in a long sentence, or apart in a summary, are not a match. */
+    @Test
+    public void wordsLostInALongSentenceMatchNothing() {
+        CommandPaletteExtras.Index prose = new CommandPaletteExtras.Index(Collections.emptyMap(),
+            Collections.singletonList(setting("One Linux app at a time",
+                "Opens each app full size. You can still split or float it yourself.",
+                "stop putting linux apps side by side")),
+            Arrays.asList(
+                section("Fitting characters",
+                    "why are chinese characters bigger than the english text"),
+                section("Runtime notes", "the AI is too slow on my device")),
+            new com.termux.app.PaletteSearchSources()::titleRanks,
+            query -> Collections.emptyList());
+        for (String query : Arrays.asList("side by side", "bigger text", "too slow",
+            "opens yourself")) {
+            assertEquals(query, Collections.emptyList(), titles(CommandPaletteExtras.extend(
+                Collections.emptyList(), ACTIONS, prose, query, false, LABELS, NO_MEMORY)));
+        }
+    }
+
     @Test
     public void anActionAlreadyListedIsNotListedAgain() {
         assertEquals(Collections.singletonList("Split pane"), search("two terminals", SPLIT));

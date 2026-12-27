@@ -8,10 +8,12 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 import androidx.fragment.app.FragmentActivity;
 
+import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.SettingsSearchIndex;
 import com.termux.app.fragments.settings.termux.SettingsEditorDoors;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import org.json.JSONException;
@@ -91,6 +93,11 @@ public final class PaletteSettings {
         for (TrmxSettingsSearch.Entry entry : TrmxSettingsSearch.unique(entries, Integer.MAX_VALUE)) {
             SettingDeclaration declaration =
                 entry.id == null ? null : registry.declaration(entry.id);
+            // Edit mode's Theme control carries no setting id, so it is given its declaration's
+            // words here.
+            if (declaration == null && entry.kind == TrmxSettingsSearch.Kind.EDIT_MODE
+                && entry.title.equals(context.getString(R.string.edit_mode_theme)))
+                declaration = SettingDeclarations.THEME_MODE;
             String summary;
             if (entry.kind == TrmxSettingsSearch.Kind.PAGE_ROW) {
                 // The row's words there are its path; its summary is in v1's index.

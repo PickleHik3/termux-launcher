@@ -13,8 +13,10 @@ import java.util.Set;
 /**
  * How strongly a typed query names a plain-language phrase: an action's synonyms, a setting's
  * words, a guide section's "asked as" lines. Strict on purpose: a weak match shows nothing.
- * Words are compared without case or accents, by their beginnings, so a word still being typed
- * counts. Pure, so it is unit-tested without the app.
+ * Words found apart in a sentence have to be more than half of it, so two words somewhere in a
+ * long one are not a match; a single word has to be at least half of the phrase it starts. Words
+ * are compared without case or accents, by their beginnings, so a word still being typed counts.
+ * Pure, so it is unit-tested without the app.
  */
 final class CommandPalettePhrases {
 
@@ -32,7 +34,8 @@ final class CommandPalettePhrases {
     /** Words that say nothing about what is meant, in the app's six languages. */
     private static final Set<String> STOP_WORDS = new HashSet<>(Arrays.asList(
         ("a an the is are my me i you your it its this that of to do does can could how what "
-            + "please "
+            + "please why when where so than for with from and or if be been there then very "
+            + "some any get cant dont isnt wont doesnt "
             + "o os um uma de da das dos meu minha como "
             + "le la les un une des du mon ma mes comment je "
             + "el los las una del mi mis "
@@ -44,7 +47,9 @@ final class CommandPalettePhrases {
     /** The words of {@code text} that carry meaning: lower case, accents dropped. */
     @NonNull
     static List<String> words(@NonNull String text) {
-        String folded = Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+        // "can't" is one word, not "can" and a "t" that begins "text".
+        String folded = Normalizer.normalize(
+            text.toLowerCase(Locale.ROOT).replaceAll("n['’]t\\b", "nt"), Normalizer.Form.NFD);
         List<String> words = new ArrayList<>();
         StringBuilder word = new StringBuilder();
         for (int i = 0; i <= folded.length(); i++) {
@@ -71,9 +76,10 @@ final class CommandPalettePhrases {
     static int score(@NonNull List<String> query, @NonNull List<String> phrase) {
         if (query.isEmpty() || phrase.isEmpty() || letters(query) < MIN_QUERY_LETTERS) return NONE;
         if (query.equals(phrase)) return EXACT;
-        if (startsAs(query, phrase)) return START;
+        if ((query.size() >= 2 || phrase.size() <= 2) && startsAs(query, phrase)) return START;
         // One word alone names a phrase only by being how it starts, which the line above tried.
-        if (query.size() >= 2 && allBegin(query, phrase)) return WORDS;
+        if (query.size() >= 2 && query.size() * 2 > phrase.size() && allBegin(query, phrase))
+            return WORDS;
         // "my text is too small" holds the whole of "too small".
         if (phrase.size() >= 2 && query.containsAll(phrase)) return WORDS;
         return NONE;
@@ -86,10 +92,16 @@ final class CommandPalettePhrases {
         return best;
     }
 
+    /** Whether {@code wanted} is how {@code word} begins; a plural also finds its singular. */
+    static boolean begins(@NonNull String word, @NonNull String wanted) {
+        return word.startsWith(wanted) || (wanted.length() == word.length() + 1
+            && word.length() >= 3 && wanted.endsWith("s") && wanted.startsWith(word));
+    }
+
     private static boolean startsAs(@NonNull List<String> query, @NonNull List<String> phrase) {
         if (query.size() > phrase.size()) return false;
         for (int i = 0; i < query.size(); i++)
-            if (!phrase.get(i).startsWith(query.get(i))) return false;
+            if (!begins(phrase.get(i), query.get(i))) return false;
         return true;
     }
 
@@ -99,7 +111,7 @@ final class CommandPalettePhrases {
         for (String wanted : query) {
             int found = -1;
             for (int i = 0; i < words.size(); i++) {
-                if (taken[i] || !words.get(i).startsWith(wanted)) continue;
+                if (taken[i] || !begins(words.get(i), wanted)) continue;
                 if (words.get(i).equals(wanted)) {
                     found = i;
                     break;
@@ -110,6 +122,14 @@ final class CommandPalettePhrases {
             taken[found] = true;
         }
         return true;
+    }
+
+    /** Whether the query's words begin words of {@code text} one right after the other. */
+    static boolean beginRun(@NonNull List<String> query, @NonNull List<String> text) {
+        for (int at = 0; at + query.size() <= text.size(); at++) {
+            if (startsAs(query, text.subList(at, text.size()))) return true;
+        }
+        return false;
     }
 
     /** Each of {@code texts} as its words, the ones without any left out. */

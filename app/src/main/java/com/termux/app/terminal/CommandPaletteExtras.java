@@ -51,7 +51,7 @@ final class CommandPaletteExtras {
         @NonNull final String identity;
         @NonNull private final String titleLower;
         @NonNull private final List<String> titleWords;
-        @NonNull private final List<String> allWords;
+        @NonNull private final List<String> summaryWords;
         @NonNull private final List<List<String>> phrases;
 
         Setting(@NonNull String title, @NonNull String summary, @NonNull List<String> phrases,
@@ -64,8 +64,7 @@ final class CommandPaletteExtras {
             this.identity = identity;
             this.titleLower = title.toLowerCase(Locale.ROOT);
             this.titleWords = CommandPalettePhrases.words(title);
-            this.allWords = new ArrayList<>(titleWords);
-            this.allWords.addAll(CommandPalettePhrases.words(summary));
+            this.summaryWords = CommandPalettePhrases.words(summary);
             this.phrases = CommandPalettePhrases.phrases(phrases);
         }
 
@@ -80,10 +79,23 @@ final class CommandPaletteExtras {
                 return 300;
             int phrase = CommandPalettePhrases.best(query, phrases);
             if (phrase != CommandPalettePhrases.NONE) return 200 + phrase;
-            // The summary is prose: it takes two words of the query to mean this row.
-            if (query.size() >= 2 && query.stream().allMatch(word -> word.length() >= 3)
-                && CommandPalettePhrases.allBegin(query, allWords)) return 100;
-            return 0;
+            return namesWithSummary(query) ? 100 : 0;
+        }
+
+        /**
+         * Whether two or more words name this row between its title and its summary. The summary
+         * is prose and words scattered through it say nothing, so those the title does not hold
+         * have to stand together in it: "see through" beside a title that says "Dock".
+         */
+        private boolean namesWithSummary(@NonNull List<String> query) {
+            if (query.size() < 2) return false;
+            List<String> rest = new ArrayList<>();
+            for (String word : query) {
+                if (word.length() < 3) return false;
+                if (titleWords.stream().noneMatch(
+                    titled -> CommandPalettePhrases.begins(titled, word))) rest.add(word);
+            }
+            return rest.isEmpty() || CommandPalettePhrases.beginRun(rest, summaryWords);
         }
     }
 
@@ -124,8 +136,9 @@ final class CommandPaletteExtras {
             if (heading != CommandPalettePhrases.NONE) return 300 + heading;
             int phrase = CommandPalettePhrases.best(query, asked);
             if (phrase != CommandPalettePhrases.NONE) return 200 + phrase;
-            if (query.size() >= 2 && query.stream().allMatch(word -> word.length() >= 3)
-                && CommandPalettePhrases.allBegin(query, pathWords)) return 100;
+            // Words from the headings above, taken together with its own.
+            if (CommandPalettePhrases.score(query, pathWords) != CommandPalettePhrases.NONE)
+                return 100;
             return 0;
         }
     }
@@ -208,7 +221,8 @@ final class CommandPaletteExtras {
 
     /**
      * A result chip shows its title and its end's words alone, so two rows alike in both say where
-     * each one leads: "Edit mode · Dock" and "Edit mode · Global".
+     * each one leads: "Edit mode · Dock" and "Edit mode · Global". Two that would still read the
+     * same are two doors to one place, and the first stands for both.
      */
     private static void nameTwins(@NonNull List<CommandPaletteFilter.Entry> rows) {
         Map<String, Integer> seen = new HashMap<>();
@@ -221,6 +235,8 @@ final class CommandPaletteExtras {
             String place = row.subtitle.substring(row.subtitle.lastIndexOf('›') + 1).trim();
             rows.set(i, row.withHint(row.hint + " · " + place));
         }
+        Set<String> listed = new HashSet<>();
+        rows.removeIf(row -> !listed.add(row.title + '\n' + row.hint));
     }
 
     /** The enabled row of {@code rows} picked most for the query, or null. */
