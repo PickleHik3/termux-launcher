@@ -899,6 +899,40 @@ public class TilingStackTest {
     }
 
     @Test
+    public void theFloatSeenNextTakesTheFocusOnAWorkspaceAsTheFrontOneGoes() {
+        for (boolean closes : new boolean[]{true, false}) {
+            TilingStack stack = TilingStack.empty(1);
+            openInto(stack, 1);
+            stack.openIn(Place.workspace(1), SHELL, true);
+            long b = stack.openIn(Place.workspace(1), SHELL, true);
+            long c = stack.openIn(Place.workspace(1), SHELL, true);
+            stack.focusPane(c);
+            stack.focusPane(b);
+
+            if (closes) stack.close(b);
+            else stack.setMinimised(b, true);
+            assertEquals(closes ? "closed" : "minimised", c, stack.focusedPaneId());
+        }
+    }
+
+    @Test
+    public void theFocusedFloatIsInFrontAfterAnUpdateFromAVersionThatKeptNoOrder() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/data/home");
+        long a = stack.openIn(Place.home(0), PaneSpec.shell(null), true);
+        long b = stack.openIn(Place.home(0), PaneSpec.shell(null), true);
+        long c = stack.openIn(Place.workspace(1), PaneSpec.shell(null), true);
+        long d = stack.openIn(Place.workspace(1), PaneSpec.shell(null), true);
+        stack.focusPane(a);
+        stack.focusPane(c);
+
+        String saved = stack.toJson().toString().replaceAll(",\"raised\":\\d+", "");
+        assertFalse(saved.contains("raised"));
+        TilingStack back = TilingStack.fromJson(new JSONObject(saved));
+        assertEquals(Arrays.asList(b, a), ids(TilingStack.stacked(back.homeFloats(0))));
+        assertEquals(Arrays.asList(d, c), ids(TilingStack.stacked(back.workspace(1).floats())));
+    }
+
+    @Test
     public void aFloatsBoxIsKeptWithItsPaneAndSurvivesTheSavedForm() throws Exception {
         TilingStack stack = TilingStack.empty(1);
         long tile = openInto(stack, 1);

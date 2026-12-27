@@ -5620,14 +5620,24 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * The room Home's Floats stand in, in dp in their layer {@code layer}: the layer less the air round
-     * it. Home lays it out clear of Android's bars, the camera and Home's own Dock, and no keyboard moves
-     * it. The Workspaces' room is not Home's: they keep the one they had, over a keyboard too, while Home
+     * it, and under the camera in Full screen ({@link #floatRoom}). Home lays it out clear of Android's bars
+     * and Home's own Dock, and no keyboard moves it. The Workspaces' room is not Home's: they keep the one they had, over a keyboard too, while Home
      * is in front ({@code ControlBarLayout#workspacesHeld}).
      */
     @NonNull
     private FloatGeometry.Room homeFloatRoom(@NonNull ViewGroup layer) {
         float air = TilingDesktopView.EDGE_DP;
-        return FloatGeometry.Room.of(layer.getWidth() / mDensity, layer.getHeight() / mDensity, air, air, air, air);
+        float top = air;
+        if (mFullScreenTop && mCameraBoxPx != null) top = Math.max(air, (mCameraBoxPx[3] - laidOutTop(layer)) / mDensity);
+        return FloatGeometry.Room.of(layer.getWidth() / mDensity, layer.getHeight() / mDensity, air, top, air, air);
+    }
+
+    /** Where {@code view} is laid out down the window: not where a swipe, or another page in front, has slid it. */
+    private static int laidOutTop(@NonNull View view) {
+        int top = view.getTop();
+        for (android.view.ViewParent up = view.getParent(); up instanceof View; up = up.getParent())
+            top += ((View) up).getTop();
+        return top;
     }
 
     /** Home's float layer, watched for its size; null for none. */

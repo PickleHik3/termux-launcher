@@ -11230,6 +11230,18 @@ public class TilingDesktopTest {
         assertEquals("Home's own room changed", 1500f - edge, top(floating) + floating.getHeight(), 2f);
     }
 
+    @Test public void aHomeFloatStaysUnderTheCameraInFullScreen() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onFloatBoxChanged(id, new com.termux.app.tiling.FloatGeometry.Box(0f, 0f, 300f, 300f));
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        idle();
+        assertEquals(CAMERA[3], top(floatFrame(desktop, id)), 2f);
+    }
+
     @Test public void aPressedHomeFloatComesOverTheOthersAndTheNextOneIsInFrontAsItCloses() {
         host.homeLayer = new FrameLayout(activity);
         root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));

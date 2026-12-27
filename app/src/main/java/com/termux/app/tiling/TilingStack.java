@@ -1085,8 +1085,8 @@ public final class TilingStack {
         if (count > 0) {
             // A focused Float that moves keeps focus: always when its page was in front, else
             // when the page it lands on had nothing focused.
-            if (shownFocus != null) homeFocus.set(count - 1, shownFocus);
-            else if (homeFocus.get(count - 1) == null && anyFocus != null) homeFocus.set(count - 1, anyFocus);
+            if (shownFocus != null) focusOnHome(count - 1, shownFocus);
+            else if (homeFocus.get(count - 1) == null && anyFocus != null) focusOnHome(count - 1, anyFocus);
         }
         homePage = Math.min(homePage, Math.max(0, count - 1));
         if (count == 0 && current < 0) current = 0;
@@ -1153,6 +1153,7 @@ public final class TilingStack {
         homeFloats.addAll(pages);
         homeFocus.clear();
         homeFocus.addAll(focus);
+        if (!orphans.isEmpty()) raise(focus.get(last));
         homePageIds.clear();
         for (Integer id : ids) homePageIds.add(id == null ? NO_PAGE_ID : id);
         homePage = front >= 0 ? front : Math.min(homePage, last);
@@ -1228,6 +1229,10 @@ public final class TilingStack {
                 TilingPane pane = stack.pane(id);
                 if (pane != null) stack.lastRaised = Math.max(stack.lastRaised, pane.raised);
             }
+            // Saved before the order was kept: a focused Float comes over the others here as well.
+            for (TilingPane pane : stack.homeFocus) if (pane != null && pane.raised == 0) stack.raise(pane);
+            for (TilingWorkspace workspace : stack.workspaces)
+                if (workspace.focused != null && workspace.focused.raised == 0) stack.raise(workspace.focused);
             stack.nextId = Math.max(json.optLong("nextId", 1), maxId + 1);
             JSONObject at = json.optJSONObject("current");
             int lastPage = Math.max(0, stack.homeFloats.size() - 1);
