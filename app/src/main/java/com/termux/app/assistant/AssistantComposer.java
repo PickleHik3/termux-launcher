@@ -297,8 +297,8 @@ final class AssistantComposer extends FrameLayout {
         } else {
             field.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             int micSize = AssistantUi.dp(c, 44), sendSize = AssistantUi.dp(c, 48);
-            // At the foot of the row, level with the two lines the field begins with.
-            int least = composing ? 2 * (field.getLineHeight() + v) : 0;
+            // At the foot of the row, level with the two lines the field begins with; the last has no gap under it.
+            int least = composing ? 2 * (field.getLineHeight() + v) - Math.round(field.getLineSpacingExtra()) : 0;
             LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(micSize, micSize);
             hp.bottomMargin = Math.max(0, (least - micSize) / 2);
             if (chipsInRow) {
