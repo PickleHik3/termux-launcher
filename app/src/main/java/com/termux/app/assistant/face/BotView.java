@@ -46,6 +46,8 @@ final class BotView extends View implements BotDirector.Sink {
     private float leanX, leanY, blink;
     /** 1 with the face lit, 0 with its dots like any other's. */
     private float light = 1f;
+    /** The same for a place with no room for a face ({@link DotSheetView#standAt}). */
+    private float shade = 1f;
     private int accent = 0xFF8FD3FF;
     @Nullable private BotDirector director;
 
@@ -76,6 +78,15 @@ final class BotView extends View implements BotDirector.Sink {
         invalidate();
     }
 
+    @androidx.annotation.VisibleForTesting
+    float shade() { return shade; }
+
+    void setShade(float s) {
+        if (shade == s) return;
+        shade = s;
+        invalidate();
+    }
+
     void bind(@Nullable BotDirector d) {
         if (director == d) return;
         if (director != null) director.setSink(null);
@@ -89,7 +100,7 @@ final class BotView extends View implements BotDirector.Sink {
         leanX = LEAN * lookX;
         leanY = LEAN * lookY;
         blink = shut;
-        invalidate();
+        if (shade > 0f) invalidate();
     }
 
     @Override
@@ -105,7 +116,7 @@ final class BotView extends View implements BotDirector.Sink {
             float dy = leanY * near[c] - (dots.gy[c] - eyeRow) * 0.4f * lid[c] * blink;
             xs[c] = dots.x(c, at) + dx * at.cell;
             ys[c] = dots.y(c, at) + dy * at.cell;
-            float v = cov == null ? 0f : cov[c] * light;
+            float v = cov == null ? 0f : cov[c] * light * shade;
             int step = v > LIT_MIN ? Math.min(STEPS - 1, (int) (v * STEPS)) : -1;
             stepOf[c] = (byte) step;
             if (step >= 0) stepEnd[step]++;

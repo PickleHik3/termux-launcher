@@ -149,6 +149,20 @@ final class AssistantChatView extends LinearLayout {
             // Lifted with the foot, it fades where its room starts, not at its own top above that.
             @Override protected int getTopPaddingOffset() { return footLiftPx + threadTopPx() - getPaddingTop(); }
             @Override protected int getBottomPaddingOffset() { return getPaddingBottom(); }
+            // As strong as what is hidden there is tall: a message that is hardly cut is hardly faded.
+            @Override protected float getTopFadingEdgeStrength() {
+                View first = getChildAt(0);
+                if (first == null) return 0f;
+                return getChildAdapterPosition(first) > 0 ? 1f : hidden(footLiftPx + threadTopPx() - first.getTop());
+            }
+            @Override protected float getBottomFadingEdgeStrength() {
+                View last = getChildAt(getChildCount() - 1);
+                if (last == null) return 0f;
+                return getChildAdapterPosition(last) < adapter.getItemCount() - 1 ? 1f : hidden(last.getBottom() - getHeight());
+            }
+            private float hidden(int px) {
+                return Math.max(0f, Math.min(1f, px / (float) getVerticalFadingEdgeLength()));
+            }
         };
         thread.setVerticalFadingEdgeEnabled(true);
         thread.setFadingEdgeLength(AssistantUi.dp(context, 32));
@@ -272,6 +286,10 @@ final class AssistantChatView extends LinearLayout {
     private final int[] stripBottomMarginsPx = new int[3];
     private final int[] stripPx = new int[3];
     private final boolean[] stripShown = new boolean[3];
+    /** Further than any thread is long: the list stops at its end, whose place it only guesses while it is not laid out. */
+    private static final int PAST_THE_END_PX = 1 << 24;
+    /** Whether the thread was read to its end when this pass began. */
+    private boolean stoodAtEnd;
     /** The chat's room and what always stands in it at the last measure, px. */
     private int roomPx;
     private int fixedPx;
@@ -286,6 +304,8 @@ final class AssistantChatView extends LinearLayout {
      */
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        // Asked before the list has its new height; a second measure in the same pass is too late.
+        if (layout.getHeight() == thread.getHeight()) stoodAtEnd = atBottom();
         if (strips == null) {
             strips = new View[] {offers, notice, answerStatus};
             for (int i = 0; i < strips.length; i++)
@@ -317,9 +337,11 @@ final class AssistantChatView extends LinearLayout {
     private final BotBand.Result bandOther = new BotBand.Result();
     private final BotBand.Result bandApplied = new BotBand.Result();
     private boolean keyboardUp;
-    /** The chat's height and width the last time it was measured with the keyboard down, px. */
+    /** The chat's height at rest with the keyboard down, as last measured, and its width then, px (0 unknown). */
     private int downHeightPx;
     private int downWidthPx;
+    /** The height the face's two places are worked out for, px. */
+    private int facePx;
     /** Where the face stands between its two places: 0 the keyboard-down one, 1 the keyboard-up one. */
     private float faceUp;
     private boolean facePlaced;
@@ -330,10 +352,17 @@ final class AssistantChatView extends LinearLayout {
     private static final float FIRST_RIDE_FRACTION = 0.42f;
     /** How much more room the face has with the keyboard down than in the band as laid out, px. */
     private int bandMorePx;
-    private final Runnable settleFace = () -> standFace(keyboardUp ? 1f : 0f);
+    private final Runnable settleFace = () -> {
+        stopSettling();
+        standFace(keyboardUp ? 1f : 0f);
+    };
+    /** Whether {@link #settleFace} waits: an answer that keeps growing measures often, and must not put it off. */
+    private boolean settling;
 
     /** How long the face waits for the keyboard's ride, or the news that it is gone, before it goes by itself. */
     private static final long FACE_SETTLE_MS = 900L;
+    private static final long FACE_EASE_MS = 220L;
+    @Nullable private android.animation.ValueAnimator ease;
 
     /**
      * Whether the keyboard is up, as the page's host says; read by the next measure, which is the
@@ -346,32 +375,31 @@ final class AssistantChatView extends LinearLayout {
     /**
      * Writes the band's height and the bot's pitch when {@link BotBand}'s answer for this room
      * differs from the last one written; params in place and the pitch before the children
-     * measure, so no second pass is asked for. The keyboard-down height is the one last measured
-     * with the keyboard down (a ride lays the page out at it), or this room's before there is one.
+     * measure, so no second pass is asked for. The keyboard-down height is the one last measured at
+     * rest: a ride may lay the page out taller (a Dock row that is hidden while typing), which must
+     * not move the face. Before there is one it is this room's.
      */
     private void applyBand(int widthPx, int heightPx) {
-        if (!keyboardUp) {
-            downHeightPx = heightPx;
-            downWidthPx = widthPx;
-        } else if (downWidthPx != widthPx) {
+        if (downWidthPx != widthPx) {
             downHeightPx = 0;
             upHeightPx = 0;
             downWidthPx = widthPx;
         }
-        int downPx = keyboardUp ? Math.max(downHeightPx, heightPx) : heightPx;
+        if (!keyboardUp && !riding) downHeightPx = heightPx;
+        facePx = downHeightPx > 0 ? downHeightPx : heightPx;
+        int downPx = facePx;
         BotBand.compute(widthPx / density, downPx / density, keyboardUp, bandWanted);
         BotBand.compute(widthPx / density, downPx / density, !keyboardUp, bandOther);
         BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
-        boolean shown = down.visible() && up.visible();
         sheet.setPage(widthPx + getPaddingLeft() + getPaddingRight(), downPx, faceYPx(down),
-            shown ? down.cellDp * density : 0f, faceYPx(up), shown ? up.cellDp * density : 0f);
-        bandMorePx = shown && keyboardUp ? Math.round((down.bandDp - up.bandDp) * density) : 0;
+            down.cellDp * density, faceYPx(up), up.cellDp * density);
+        bandMorePx = down.visible() && keyboardUp ? Math.round((down.bandDp - up.bandDp) * density) : 0;
         if (!bandWanted.sameAs(bandApplied)) {
             bandApplied.set(bandWanted);
             LayoutParams lp = (LayoutParams) band.getLayoutParams();
             lp.height = Math.round(bandWanted.bandDp * density);
         }
-        if (riding) standFace(faceUp);
+        if (riding || (ease != null && ease.isRunning())) standFace(faceUp);
         else settleFace(heightPx);
     }
 
@@ -387,18 +415,43 @@ final class AssistantChatView extends LinearLayout {
         float rest = keyboardUp ? 1f : 0f;
         if (!facePlaced || Math.abs(faceUp - rest) < 0.5f || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
             facePlaced = true;
-            if (keyboardUp && heightPx < 0.9f * downHeightPx) upHeightPx = heightPx;
+            stopSettling();
+            if (keyboardUp && heightPx < 0.9f * facePx) upHeightPx = heightPx;
             standFace(rest);
             return;
         }
         standFace(faceUp);
-        removeCallbacks(settleFace);
+        if (settling) return;
+        settling = true;
         postDelayed(settleFace, FACE_SETTLE_MS);
+    }
+
+    /**
+     * The first ride only guesses how far the keyboard comes, so it may land with the face short of its
+     * place: it goes the rest of the way from {@code from}, not in one frame.
+     */
+    private void easeFace(float from) {
+        easeEnd();
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(from, faceUp).setDuration(FACE_EASE_MS);
+        a.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        a.addUpdateListener(v -> standFace((float) v.getAnimatedValue()));
+        ease = a;
+        a.start();
+    }
+
+    private void easeEnd() {
+        if (ease != null) ease.cancel();
+        ease = null;
+    }
+
+    private void stopSettling() {
+        settling = false;
+        removeCallbacks(settleFace);
     }
 
     /** Draws the face there, and the thread's top as far down as the face still needs its room. */
     private void standFace(float up) {
-        if (up == 0f || up == 1f) removeCallbacks(settleFace);
         faceUp = up;
         sheet.standAt(up);
         cutThread();
@@ -413,12 +466,15 @@ final class AssistantChatView extends LinearLayout {
         if (cutPx <= 0) {
             if (!riding) return;
             riding = false;
+            float landed = faceUp;
             settleFace(roomPx);
+            if (faceUp != landed) easeFace(landed);
             return;
         }
         riding = true;
-        removeCallbacks(settleFace);
-        int down = Math.max(downHeightPx, roomPx);
+        stopSettling();
+        easeEnd();
+        int down = facePx;
         float span = upHeightPx > 0 && upHeightPx < down ? down - upHeightPx : FIRST_RIDE_FRACTION * down;
         standFace(Math.max(0f, Math.min(1f, (down - roomPx + cutPx) / span)));
     }
@@ -426,7 +482,8 @@ final class AssistantChatView extends LinearLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        removeCallbacks(settleFace);
+        stopSettling();
+        easeEnd();
     }
 
     int bandHeightPx() { return ((LayoutParams) band.getLayoutParams()).height; }
@@ -507,7 +564,11 @@ final class AssistantChatView extends LinearLayout {
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        // The list keeps its place by a message that starts in the room it has left: with a short answer
+        // that is the question, and the answer read to its end would go out of sight.
+        int before = thread.getHeight();
         super.onLayout(changed, l, t, r, b);
+        if (stoodAtEnd && thread.getHeight() < before && !atBottom()) thread.scrollBy(0, PAST_THE_END_PX);
         cutThread();
         if (footLiftPx != 0) fadeStrips();
     }

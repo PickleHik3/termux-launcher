@@ -23,6 +23,8 @@ public final class DotSheetView extends FrameLayout {
     private static final float NEAR_RADIUS_DP = 1.6f;
     private static final float FAR_RADIUS_DP = 1.15f;
     private static final float NEAR_RADIUS_CELLS = 0.21f;
+    /** Room under the face's cells for a look down and the glow, in cells. */
+    private static final float FACE_ROOM_CELLS = 5f;
 
     private final float density;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -34,6 +36,8 @@ public final class DotSheetView extends FrameLayout {
     private final DotSheet.Place down = new DotSheet.Place(), up = new DotSheet.Place();
     private final DotSheet.Place now = new DotSheet.Place();
     private boolean face;
+    /** Whether there is a face with the keyboard up; without one it goes dark on the way there. */
+    private boolean faceUp;
     @Nullable private android.animation.ValueAnimator light;
     private int off = 0x1AFFFFFF;
 
@@ -68,25 +72,27 @@ public final class DotSheetView extends FrameLayout {
     }
 
     /**
-     * The page as it is with the keyboard down, px: its size, and the face's two places. The dots
-     * are made again only when one of them changed; the caller stands the face with {@link #standAt} after it.
+     * The page as it is with the keyboard down, px: its size, and the face's two places; a cell of
+     * 0 is a place too small for a face. The dots are made again only when one of them changed; the caller stands the face with {@link #standAt} after it.
      */
     public void setPage(float width, float height, float downY, float downCell, float upY, float upCell) {
-        boolean shown = downCell > 0f && upCell > 0f;
+        boolean shown = downCell > 0f, small = shown && upCell > 0f;
         float cell = shown ? downCell : DotSheet.FLAT_PITCH_DP * density;
         float bend = shown ? DotSheet.bendPx(downCell, density) : 0f;
         DotSheet.Place d = new DotSheet.Place(), u = new DotSheet.Place();
         d.set(width / 2f, shown ? downY : height / 2f, cell, bend);
-        u.set(width / 2f, shown ? upY : height / 2f, shown ? upCell : cell, bend);
+        u.set(width / 2f, small ? upY : d.cy, small ? upCell : cell, bend);
         if (sheet != null && width == pageWidth && height == pageHeight && d.same(down) && u.same(up)
-            && shown == face) return;
+            && shown == face && small == faceUp) return;
         pageWidth = width;
         pageHeight = height;
         face = shown;
+        faceUp = small;
         down.set(d);
         up.set(u);
         sheet = DotSheet.build(width, height, down, up);
         points = new float[2 * Math.max(sheet.rest.count, BotRaster.CELLS)];
+        bot.setBottom(faceBottom());
         redraw();
     }
 
@@ -94,6 +100,8 @@ public final class DotSheetView extends FrameLayout {
     public void standAt(float keyboardUp) {
         float x = now.cx, y = now.cy, c = now.cell, b = now.bend;
         now.between(down, up, keyboardUp);
+        // Gone by half way: the thread's text is over its dots from there.
+        bot.setShade(faceUp ? 1f : Math.max(0f, 1f - 2f * keyboardUp));
         if (x != now.cx || y != now.cy || c != now.cell || b != now.bend) redraw();
     }
 
@@ -103,6 +111,20 @@ public final class DotSheetView extends FrameLayout {
         light = android.animation.ValueAnimator.ofFloat(bot.light(), lit ? 1f : 0f).setDuration(ms);
         light.addUpdateListener(a -> bot.setLight((float) a.getAnimatedValue()));
         light.start();
+    }
+
+    /**
+     * The face's view ends under the face at its larger place, so a frame of it (a blink, a word)
+     * draws that much of the page again and not all of it.
+     */
+    private int faceBottom() {
+        return face ? Math.min(getHeight(), Math.round(down.cy + (BotRaster.ROWS / 2f + FACE_ROOM_CELLS) * down.cell)) : 0;
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        bot.setBottom(faceBottom());
     }
 
     private void redraw() {
@@ -117,7 +139,7 @@ public final class DotSheetView extends FrameLayout {
     @Nullable DotSheet.Dots faceDots() { return sheet == null ? null : sheet.face; }
 
     /** The face's pitch as it is drawn, px; 0 with no face. */
-    public float cellPx() { return face ? now.cell : 0f; }
+    public float cellPx() { return face && bot.shade() > 0f ? now.cell : 0f; }
 
     /** Where the face's centre is drawn, px from the top. */
     public float faceY() { return now.cy; }

@@ -16,8 +16,10 @@ import androidx.test.core.app.ApplicationProvider;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.annotation.GraphicsMode;
 
+import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -134,6 +136,14 @@ public class AssistantChatViewTest {
         return new AssistantChatView(context, palette, NO_ACTIONS);
     }
 
+    /** On a window, so that what the view posts runs. */
+    private static AssistantChatView attached() {
+        AssistantChatView chat = newChat();
+        org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(chat);
+        ShadowLooper.idleMainLooper();
+        return chat;
+    }
+
     @Test
     public void idleShowsTheEmptyBlockAndComposingStepsItAside() {
         AssistantChatView chat = newChat();
@@ -163,7 +173,7 @@ public class AssistantChatViewTest {
 
     @Test
     public void keyboardUpGivesTheBandBotBandsUpSizeAndDownReversesIt() {
-        AssistantChatView chat = newChat();
+        AssistantChatView chat = attached();
         float d = chat.getResources().getDisplayMetrics().density;
         int w = Math.round(360 * d);
         int h = Math.round(760 * d);
@@ -191,7 +201,7 @@ public class AssistantChatViewTest {
     /** Android's keyboard going: one layout measured the page in two rooms, and the face jumped to its new size. */
     @Test
     public void aSecondMeasureInAnotherRoomLeavesTheFaceTheSizeItWasDrawn() {
-        AssistantChatView chat = newChat();
+        AssistantChatView chat = attached();
         float d = chat.getResources().getDisplayMetrics().density;
         int w = Math.round(360 * d);
         int h = Math.round(700 * d);
@@ -219,6 +229,57 @@ public class AssistantChatViewTest {
         layout(chat, Math.round(760 * d), Math.round(330 * d));
         assertEquals(0, chat.bandHeightPx());
         assertEquals(0f, chat.sheet().cellPx(), 0f);
+    }
+
+    @Test
+    public void aThreadReadToItsEndStaysThereWhenTheKeyboardTakesItsRoom() {
+        AssistantChatView chat = newChat();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d);
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "fix the links"),
+            answer(2, "A link in keys.md named a page that does not exist. I corrected it, and the site builds again.",
+                AssistantMessage.STATE_COMPLETE, null)), -1, new AssistantRows.Context()));
+        layout(chat, w, Math.round(500 * d));
+        // A ride starts with a layout at the old height without the face's room, and ends with one over the keyboard.
+        chat.setKeyboardUp(true);
+        layout(chat, w, Math.round(500 * d));
+        layout(chat, w, Math.round(210 * d));
+        assertTrue(chat.atBottom());
+    }
+
+    @Test
+    public void aShorterPhoneHasItsFaceWhileTheKeyboardIsDown() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        assertTrue(chat.botCellDp() > 0f);
+        assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
+        // Half that size is too small to read: over the keyboard there is none, and no gap for one.
+        chat.setKeyboardUp(true);
+        layout(chat, Math.round(360 * d), Math.round(290 * d));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals(0, chat.bandHeightPx());
+        assertEquals(0f, chat.sheet().cellPx(), 0f);
+        chat.setKeyboardUp(false);
+        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
+    }
+
+    @Test
+    public void aKeyboardThatDoesNotRideMovesTheFaceThoughTheAnswerKeepsGrowing() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(411 * d), h = Math.round(700 * d);
+        layout(chat, w, h);
+        chat.setKeyboardUp(true);
+        for (int i = 0; i < 12; i++) {
+            layout(chat, w, h);
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        }
+        layout(chat, w, h);
+        assertTrue(chat.botCellDp() > 0f);
+        assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
     }
 
     @Test
