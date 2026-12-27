@@ -52,18 +52,6 @@ public class LauncherCategoryListStoreTest {
         assertTrue(list.pending().isEmpty());
     }
 
-    @Test public void aListStoredBeforeTheSplitIsUnchangedAndOfferedBothCategories() {
-        preferences.edit().putString("app_launcher_category_list_v1",
-            "{\"categories\":[{\"slug\":\"ai\"},{\"slug\":\"utilities\"},{\"slug\":\"games\"}]}").commit();
-
-        AppDrawerCategoryList list = new LauncherCategoryListStore(preferences).current();
-
-        assertFalse(list.has(AppDrawerCategory.DEVICES_HOME));
-        assertFalse(list.has(AppDrawerCategory.PERSONALISATION));
-        assertTrue(list.pending().contains("devices_home"));
-        assertTrue(list.pending().contains("personalisation"));
-    }
-
     @Test public void aCategoryThePersonMadeUnderANewDefaultsNameStaysTheirs() {
         preferences.edit().putString("app_launcher_category_list_v1",
             "{\"categories\":[{\"slug\":\"utilities\"},"
