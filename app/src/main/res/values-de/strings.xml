@@ -2605,7 +2605,7 @@
     <string name="weather_card_location_ask">Sieh die Vorhersage für deinen Ort. Das Wetter nutzt deinen ungefähren Standort oder einen Ort, den du im Widget „Wetter“ wählst.</string>
     <string name="weather_card_allow_location">Standort erlauben</string>
     <string name="open_guide_title">Zurechtfinden</string>
-    <string name="open_guide_summary">Kurze Vorführungen, wie du dich in Trmx bewegst.</string>
+    <string name="open_guide_summary">Geführte Übung und wie du dich in Trmx bewegst.</string>
     <string name="termux_ai_import_profile">Formateinstellungen des Modells</string>
     <string name="termux_ai_import_profile_help">Verwende die Werte, die mit dieser Modelldatei geliefert wurden. Lass Unbekanntes leer.</string>
     <string name="termux_ai_import_profile_reset">Standards verwenden</string>

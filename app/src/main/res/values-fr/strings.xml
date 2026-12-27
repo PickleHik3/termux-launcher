@@ -2639,7 +2639,7 @@
     <string name="weather_card_location_ask">Consultez les prévisions là où vous êtes. La météo utilise votre position approximative, ou un lieu choisi sur le widget Météo.</string>
     <string name="weather_card_allow_location">Autoriser la position</string>
     <string name="open_guide_title">Se déplacer</string>
-    <string name="open_guide_summary">De courtes démos pour se déplacer dans Trmx.</string>
+    <string name="open_guide_summary">Un exercice guidé, et comment se déplacer dans Trmx.</string>
     <string name="termux_ai_import_profile">Réglages du format du modèle</string>
     <string name="termux_ai_import_profile_help">Utilisez les réglages fournis avec ce fichier de modèle. Laissez vide ce que vous ignorez.</string>
     <string name="termux_ai_import_profile_reset">Valeurs par défaut</string>

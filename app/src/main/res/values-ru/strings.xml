@@ -2673,7 +2673,7 @@
     <string name="weather_card_location_ask">Смотрите прогноз для вашего места. Погода использует примерное местоположение или место, выбранное в виджете «Погода».</string>
     <string name="weather_card_allow_location">Разрешить местоположение</string>
     <string name="open_guide_title">Как перемещаться</string>
-    <string name="open_guide_summary">Короткие показы перемещения по Trmx.</string>
+    <string name="open_guide_summary">Практика с подсказками и перемещение по Trmx.</string>
     <string name="termux_ai_import_profile">Настройки формата модели</string>
     <string name="termux_ai_import_profile_help">Укажите настройки, приложенные к файлу модели. Неизвестное оставьте пустым.</string>
     <string name="termux_ai_import_profile_reset">По умолчанию</string>

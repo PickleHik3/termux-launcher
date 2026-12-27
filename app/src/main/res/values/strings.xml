@@ -2887,7 +2887,7 @@
 
     <!-- Settings: About & help, open the Getting around card -->
     <string name="open_guide_title">Getting around</string>
-    <string name="open_guide_summary">Short demos of moving about Trmx.</string>
+    <string name="open_guide_summary">Guided practice, and how to move about Trmx.</string>
 
     <string name="termux_ai_import_profile">Model format settings</string>
     <string name="termux_ai_import_profile_help">Use the settings supplied with this model file. Leave unknown values empty.</string>

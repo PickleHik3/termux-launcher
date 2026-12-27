@@ -14,8 +14,6 @@
     <string name="fl_around_keyboard_2">Вернуть: потяните вверх край, выглядывающий внизу экрана.</string>
     <string name="fl_around_hold_title">Настроить главный экран</string>
     <string name="fl_around_hold_line">Удерживайте пустое место, чтобы сменить обои, добавить виджеты или открыть плавающий терминал</string>
-    <string name="fl_around_hold_edit_pill">Изменить</string>
-    <string name="fl_around_hold_float_pill">Плавающий терминал</string>
     <string name="fl_around_hold_edit_1">Удерживайте пустое место на главном экране: «Изменить», «Виджеты», «Обои», «Плавающий терминал» и «Настройки».</string>
     <string name="fl_around_hold_edit_2">«Изменить»: нажмите на что угодно, чтобы сменить вид или место.</string>
     <string name="fl_around_hold_float_1">«Плавающий терминал»: оболочка в окне поверх этой страницы.</string>
@@ -37,10 +35,6 @@
     <string name="fl_around_overview_4">Новый Workspace: перетащите карточку в пунктирный ряд.</string>
     <string name="fl_around_panes_title">Работа с панелями</string>
     <string name="fl_around_panes_line">Делить, закрывать, складывать, перемещать и менять размер</string>
-    <string name="fl_around_panes_split_pill">Разделить, закрыть</string>
-    <string name="fl_around_panes_minimise_pill">Свернуть</string>
-    <string name="fl_around_panes_stack_pill">Сложить</string>
-    <string name="fl_around_panes_move_pill">Переместить, размер</string>
     <string name="fl_around_panes_split_1">Разделить: клавиша Trmx, затем Enter делит панель пополам.</string>
     <string name="fl_around_panes_split_2">Закрыть: клавиша Trmx, затем W.</string>
     <string name="fl_around_panes_minimise_1">На главном экране нажмите пилюлю плавающей панели, затем минус. Чтобы вернуть её, нажмите пилюлю над Dock.</string>
@@ -50,10 +44,7 @@
     <string name="fl_around_panes_move_2">Размер: потяните разделитель между двумя панелями.</string>
     <string name="fl_around_palette_title">Палитра команд</string>
     <string name="fl_around_palette_line">Единый поиск: приложения, действия, открытые окна</string>
-    <string name="fl_around_palette_workspace_pill">Workspace</string>
-    <string name="fl_around_palette_home_pill">Главный экран</string>
-    <string name="fl_around_palette_workspace_1">Проведите по пробелу вверх. Введите текст, и Enter выполнит лучшее совпадение.</string>
-    <string name="fl_around_palette_workspace_2">Начните с &gt;, чтобы видеть только действия.</string>
-    <string name="fl_around_palette_home_1">Нажмите лупу на Dock. Введите текст, и Enter выполнит лучшее совпадение.</string>
-    <string name="fl_around_palette_home_2">Начните с &gt;, чтобы видеть только действия.</string>
+    <string name="fl_around_palette_workspace">В Workspace: проведите по пробелу вверх.</string>
+    <string name="fl_around_palette_home">На главном экране: нажмите лупу на Dock.</string>
+    <string name="fl_around_palette_run">Введите текст, и Enter выполнит лучшее совпадение. Начните с &gt;, чтобы видеть только действия.</string>
 </resources>
