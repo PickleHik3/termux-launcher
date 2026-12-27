@@ -2272,7 +2272,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // cutout place (#492); posted out of the dispatch, and the wall sets it only when it moved.
             v.post(this::applyHomeTopInset);
             // The full-screen handle stands above Android's bottom gesture, which no app can claim.
-            int mandatory = insetsCompat.getInsets(Type.mandatorySystemGestures()).bottom;
+            int mandatory = com.termux.app.controlbar.KeyboardHandle.gestureBottomPx(
+                insetsCompat, getResources().getDisplayMetrics().density);
             if (mandatory != mGestureBottomPx) {
                 mGestureBottomPx = mandatory;
                 syncControlBarPlacement();
