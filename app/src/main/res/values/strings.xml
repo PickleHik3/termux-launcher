@@ -1070,6 +1070,7 @@
 
     <string name="action_reset_terminal">Reset</string>
     <string name="msg_terminal_reset">Terminal reset</string>
+    <string name="terminal_shell_never_started">This shell could not start - press Enter to open Bash</string>
     <string name="msg_shell_killed_by_signal">%1$s was killed (signal %2$d). Enter closes it.</string>
     <string name="msg_shell_killed_shell">A shell</string>
     <string name="msg_shell_killed_phantom_hint">Android\'s process limit? Developer options → Disable child process restrictions</string>
@@ -1201,8 +1202,8 @@
     <string name="notice_program_done">%1$s is done</string>
     <string name="notice_program_error">%1$s stopped with an error</string>
     <string name="notice_keyboard_turned_off">Keyboard off. The keyboard key turns it back on.</string>
-    <string name="notice_keyboard_turned_on">Keyboard on</string>
     <string name="notice_keyboard_turned_off_dash">Keyboard off. Pull up the dash to bring it back.</string>
+    <string name="notice_keyboard_turned_on">Keyboard on</string>
     <string name="shell_notification_channel">Program messages</string>
     <string name="shell_notification_channel_description">Messages a program running in the terminal sends you.</string>
     <string name="shell_notification_channel_urgent">Urgent program messages</string>

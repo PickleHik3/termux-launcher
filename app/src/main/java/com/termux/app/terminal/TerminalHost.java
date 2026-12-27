@@ -422,6 +422,12 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** A shell a plug-in or script started opens as a tile without taking the focus ("keep current session"). */
     default void adoptShellQuietly(TerminalSession session) {}
 
+    /** Starts one of {@code shells} in the pane of {@code ended}; false when it is in no tile. */
+    default boolean restartPane(@NonNull TerminalSession ended,
+                                @NonNull com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells shells) {
+        return false;
+    }
+
     boolean resetCurrentSession();
 
     void toggleOverview();

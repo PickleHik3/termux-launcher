@@ -28370,6 +28370,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (canBecomeTile(session)) adoptShellIntoTile(session, false);
         }
 
+        @Override public boolean restartPane(@NonNull TerminalSession ended,
+                @NonNull com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells shells) {
+            return mTilingDesktop != null && mTilingDesktop.restartPane(ended, shells);
+        }
+
         @Override public boolean resetCurrentSession() {
             return TermuxActivity.this.resetCurrentSession();
         }

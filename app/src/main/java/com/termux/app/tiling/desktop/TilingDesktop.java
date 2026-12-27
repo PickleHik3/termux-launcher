@@ -2581,7 +2581,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!mDestroyed) openTerminal();
     }
 
-    /** Starts Android's own shell, for a terminal whose setup or login shell is broken. */
+    /** Starts a shell that is not the user's own, for a terminal whose setup or login shell is broken. */
     public interface FailsafeShells {
         /** Whether one may start now: it needs no setup, so also after one that failed. */
         boolean ready();
@@ -2604,6 +2604,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mFailsafePanes.put(openTiled(shellSpec(null)), shells);
         if (!before.equals(mStack.current())) placeChanged();
         else focusChanged();
+    }
+
+    /**
+     * Starts one of {@code shells} in the pane of {@code ended}, whose own shell could not start: the
+     * pane keeps its place, its size and the focus. False when no pane here shows it.
+     */
+    public boolean restartPane(@NonNull TerminalSession ended, @NonNull FailsafeShells shells) {
+        long id = paneOfShell(ended);
+        TerminalPaneController panes = mHost.panes();
+        if (mDestroyed || id == TilingStack.NO_PANE || panes == null || !shells.ready()) return false;
+        TerminalPaneController.Window hosted = panes.hostedFloatFor(HostedOwner.workspacePane(id));
+        mShells.remove(id);
+        mFailsafePanes.put(id, shells);
+        if (hosted != null) panes.removeWindow(hosted);
+        mHost.killShell(ended);
+        // The same pane again, with another shell to give the keyboard to.
+        if (mFollowedPane == id) mFollowedPane = TilingStack.NO_PANE;
+        focusChanged();
+        return true;
     }
 
     /**

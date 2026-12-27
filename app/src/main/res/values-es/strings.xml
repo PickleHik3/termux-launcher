@@ -992,6 +992,7 @@
     <string name="title_share_selected_text_with">Enviar el texto seleccionado a:</string>
     <string name="action_reset_terminal">Restablecer</string>
     <string name="msg_terminal_reset">Terminal restablecida</string>
+    <string name="terminal_shell_never_started">Este shell no pudo iniciarse - pulsa Intro para abrir Bash</string>
     <string name="msg_shell_killed_by_signal">%1$s fue terminado (señal %2$d). Intro lo cierra.</string>
     <string name="msg_shell_killed_shell">Una shell</string>
     <string name="msg_shell_killed_phantom_hint">¿El límite de procesos de Android? Opciones para desarrolladores → Inhabilitar restricciones de procesos secundarios</string>
@@ -1117,8 +1118,8 @@
     <string name="notice_program_done">%1$s ha terminado</string>
     <string name="notice_program_error">%1$s se detuvo con un error</string>
     <string name="notice_keyboard_turned_off">Teclado desactivado. La tecla del teclado lo vuelve a activar.</string>
-    <string name="notice_keyboard_turned_on">Teclado activado</string>
     <string name="notice_keyboard_turned_off_dash">Teclado desactivado. Desliza la rayita hacia arriba para recuperarlo.</string>
+    <string name="notice_keyboard_turned_on">Teclado activado</string>
     <string name="shell_notification_channel">Mensajes de programas</string>
     <string name="shell_notification_channel_description">Mensajes que te envía un programa de la terminal.</string>
     <string name="shell_notification_channel_urgent">Mensajes urgentes de programas</string>

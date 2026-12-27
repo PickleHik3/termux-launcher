@@ -992,6 +992,7 @@
     <string name="title_share_selected_text_with">Envoyer le texte sélectionné à :</string>
     <string name="action_reset_terminal">Réinitialiser</string>
     <string name="msg_terminal_reset">Terminal réinitialisé</string>
+    <string name="terminal_shell_never_started">Ce shell n\'a pas pu démarrer - appuyez sur Entrée pour ouvrir Bash</string>
     <string name="msg_shell_killed_by_signal">%1$s a été tué (signal %2$d). Entrée le ferme.</string>
     <string name="msg_shell_killed_shell">Un shell</string>
     <string name="msg_shell_killed_phantom_hint">Limite de processus d’Android ? Options pour les développeurs → Désactiver les restrictions des processus enfants</string>
@@ -1117,8 +1118,8 @@
     <string name="notice_program_done">%1$s a terminé</string>
     <string name="notice_program_error">%1$s s’est arrêté sur une erreur</string>
     <string name="notice_keyboard_turned_off">Clavier désactivé. La touche clavier le réactive.</string>
-    <string name="notice_keyboard_turned_on">Clavier activé</string>
     <string name="notice_keyboard_turned_off_dash">Clavier désactivé. Tirez le trait vers le haut pour le faire revenir.</string>
+    <string name="notice_keyboard_turned_on">Clavier activé</string>
     <string name="shell_notification_channel">Messages des programmes</string>
     <string name="shell_notification_channel_description">Messages envoyés par un programme du terminal.</string>
     <string name="shell_notification_channel_urgent">Messages urgents des programmes</string>

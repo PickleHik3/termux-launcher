@@ -433,8 +433,48 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public boolean showsExitLine(@NonNull TerminalSession session) {
         com.termux.app.terminal.TerminalPaneController panes = mHost.paneController();
         return panes == null || panes.windowOf(session) == null
-            || KilledShellNotice.keepsPane(session.getExitStatus(), session.isFinishRequested());
+            || KilledShellNotice.keepsPane(session.getExitStatus(), session.isFinishRequested())
+            || shellNeverStarted(session);
     }
+
+    @Nullable
+    @Override
+    public String exitLine(@NonNull TerminalSession session) {
+        return shellNeverStarted(session) ? mContext.getString(R.string.terminal_shell_never_started) : null;
+    }
+
+    /** Whether {@code session} was a pane's own shell that could not start ({@link FailedShellStart}). */
+    private boolean shellNeverStarted(@NonNull TerminalSession session) {
+        TermuxService service = mHost.service();
+        com.termux.app.terminal.TerminalPaneController panes = mHost.paneController();
+        com.termux.app.terminal.TerminalPaneController.Window window = panes == null ? null : panes.windowOf(session);
+        // A Terminal widget says itself that its shell is gone; Bash takes the place of a pane.
+        if (service == null || session.isRunning() || window == null || !window.isWorkspacePaneFloat()) return false;
+        TermuxSession started = service.getTermuxSessionForTerminalSession(session);
+        String[] arguments = started == null ? null : started.getExecutionCommand().arguments;
+        // TermuxSession.execute marks the shell it chose itself the way login(1) does.
+        boolean login = arguments != null && arguments.length > 0 && arguments[0].startsWith("-");
+        return FailedShellStart.failed(login, session.getExitStatus(), session.isFinishRequested(),
+            session.getLastTypedUptimeMs() != 0L, session.getLifetimeMs());
+    }
+
+    /** What opens Bash in the pane of a shell that never started. */
+    private final com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells mBash =
+            new com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells() {
+        @Override public boolean ready() {
+            return mHost.service() != null;
+        }
+
+        @Override @Nullable public TerminalSession create(@Nullable String cwd) {
+            TermuxService service = mHost.service();
+            if (service == null) return null;
+            String bin = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH;
+            TermuxSession bash = service.createTermuxSession("/system/bin/sh",
+                FailedShellStart.bashArguments(bin + "/bash", bin + "/login", TermuxConstants.TERMUX_HOME_DIR_PATH),
+                null, cwd, false, null);
+            return bash == null ? null : bash.getTerminalSession();
+        }
+    };
 
     @Override
     public void onSessionFinished(@NonNull TerminalSession finishedSession) {
@@ -470,6 +510,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // The snow plays on the pane as it is; nothing waits for it.
             panes.screenEvent(finishedSession, PaneScreenEvent.Kind.DEATH_SNOW, false);
             showKilledShellNotice(finishedSession);
+            mHost.scheduleHeaderRefresh();
+            mHost.rebuildDrawerSessions();
+            termuxSessionListNotifyUpdated();
+            return;
+        }
+        if (inWindow && shellNeverStarted(finishedSession)) {
+            // The pane stays with what the shell said on its way out; Enter opens Bash.
             mHost.scheduleHeaderRefresh();
             mHost.rebuildDrawerSessions();
             termuxSessionListNotifyUpdated();
@@ -1131,6 +1178,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         // A pane kept after a kill (onSessionFinished) closes the way an exited pane does.
         com.termux.app.terminal.TerminalPaneController panes = mHost.paneController();
+        if (shellNeverStarted(finishedSession) && mHost.restartPane(finishedSession, mBash)) {
+            mHost.rebuildDrawerSessions();
+            termuxSessionListNotifyUpdated();
+            return;
+        }
         if (panes != null && closeFinishedPane(panes, service, finishedSession)) return;
         int index = service.killTermuxSession(finishedSession);
         int size = service.getTermuxSessionsSize();

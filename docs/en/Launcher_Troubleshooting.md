@@ -35,6 +35,7 @@ pkg update
 pkg upgrade
 ```
 
+If the shell you chose cannot start, its pane stays open and shows why: press Enter there to open Bash.
 If the terminal cannot start at all, long-press the app icon and use the **Failsafe** shortcut. A
 failsafe shell avoids normal startup files so you can repair `.bashrc`, `.zshrc`, Fish config, or
 other shell initialisation.

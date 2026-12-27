@@ -13163,6 +13163,25 @@ public class TilingDesktopTest {
         assertEquals(0, host.explained);
     }
 
+    /** Bash after a login shell that could not start takes that pane, not a new one beside it. */
+    @Test
+    public void anotherShellTakesThePaneOfOneThatCouldNotStart() {
+        TilingDesktop desktop = start();
+        desktop.newTerminalHere();
+        desktop.newTerminalHere();
+        idle();
+        long pane = desktop.stack().focusedPaneId();
+        TerminalSession broken = desktop.paneShell(pane);
+        int panes = host.live.size();
+
+        assertTrue(desktop.restartPane(broken, host.failsafeShells));
+        idle();
+        assertEquals(pane, desktop.stack().focusedPaneId());
+        assertSame(host.failsafe.get(0), desktop.paneShell(pane));
+        assertEquals("the broken one is gone", panes, host.live.size());
+        assertFalse("no longer shown", desktop.restartPane(broken, host.failsafeShells));
+    }
+
     /** A failsafe shell that could not start is its pane's when it can, whatever starts before it. */
     @Test
     public void onlyThePaneAskedForGetsTheFailsafeShell() {
