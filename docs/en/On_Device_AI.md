@@ -3,14 +3,14 @@
 
 On-device AI runs AI models on the phone itself and serves them to the launcher's own features
 (dictation, tidy dictation, read aloud, app categories) and to any app or command-line tool that
-speaks the OpenAI or Ollama API. This page covers the settings, the Model centre and the `tai`
+speaks the OpenAI or Ollama API. This page covers the settings, online and local models, and the `tai`
 command. The models themselves are on [On-device AI models](On_Device_AI_Models.md).
 
 The short version:
 
 - Models run on this phone, in a separate `:tai_runtime` process, so a crash in a model never takes
   the launcher down with it. Prompts and replies stay on the phone unless you set up a
-  [remote model](#remote-model) or turn on LAN access.
+  [online model](#online-model) or turn on LAN access.
 - No model is inside the APK. You download or import the ones you want.
 - Two runtimes are built in: LiteRT-LM and MNN. GGUF and other raw weight files are not supported.
 - Apps reach it through a local, token-protected endpoint. The command-line tool is `tai`.
@@ -18,16 +18,17 @@ The short version:
 ## Where it lives
 <!-- asked: how do i find ai settings | i cannot open the ai settings page | ai settings -->
 
-Open **Settings → AI features → On-device AI**. The page has five groups:
+Open **Settings → AI features**. The page asks two questions, and keeps the rest under **More**:
 
-- **Runtime**: **Runtime status**, with the loaded model and quick actions.
-- **Models**: **Model centre**, **Models for this phone**, **Benchmark** ("Which models this
-  phone runs well") and **Hugging Face token**.
-- **Remote model**: a model on OpenAI, OpenRouter or your own server. See [Remote model](#remote-model).
-- **Server**: **Model autoload**, **OpenAI endpoint**, **Require API token** and **LAN access**.
-- **Advanced**: **Parameters**, the global overrides (such as **Idle unload**, 10 minutes by
-  default), **Memory limits** and **Share diagnostics log**. See
-  [Memory](On_Device_AI_Models.md#memory).
+- **Where answers come from**: the [**Online model**](#online-model), the
+  [**Local model**](#local-model), and, once an online model is set up, **Use first**: which of the two
+  answers when both can.
+- **What uses it**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
+  and **Dawn notes**, each with where it runs now. See [What uses it](#what-uses-it).
+- **More**: **Benchmark**, **Local API** (**OpenAI endpoint**, **Require API token**, **LAN access**,
+  **Model autoload**), **Advanced** (**Parameters**, the global overrides such as **Idle unload**,
+  10 minutes by default, **Memory limits**, **Runtime logs** and **Share diagnostics log**; see
+  [Memory](On_Device_AI_Models.md#memory)) and **Delete all chats**.
 
 The Assistant's face and mood are adapted from [Kindalive](https://github.com/smithandrewjohn/kindalive),
 an MIT-licensed project. The Assistant's reply ends with a short mood line that the app hides, so
@@ -45,21 +46,46 @@ one go.
 - The header names the phone: "Tier 2 · 12 GB · chip · Android 15" (see
   [Device tiers](#device-tiers-and-what-automatic-picks)).
 - Each row is a feature with a tick: **Dictation**, **Read aloud**, **Assistant and tidy
-  dictation** and **Dawn notes integration**, as far as they fit.
+  dictation** and **Dawn notes**, as far as they fit.
 - **Download selected** starts the ticked downloads. **Wi-Fi only** holds them until you are on
   Wi-Fi. **Later** closes the card.
 
-## Model centre
-<!-- asked: how do i import a model from hugging face | deleting a model broke voice typing -->
+## Online model
+<!-- asked: how do i use a remote ai model | my remote model will not connect | how do i get a free ai key | use claude or chatgpt with my own key -->
 
-**Settings → AI features → On-device AI → Model centre** is where every model is got, installed and assigned. The
-header repeats the phone's tier line. Three segments sit under it:
+**Settings → AI features → Online model** connects a model on the internet, or on a computer of your
+own, with your own key. The app never ships a key.
 
-- **Functions**: what each launcher feature uses. See [Functions](#functions).
+1. Pick a **Service**: **Groq**, **Google**, **OpenRouter**, **Mistral**, **NVIDIA** or **OpenAI**, or
+   **Custom** for any other address.
+2. Tap **Get a free key**, make a key on the service's page, and copy it.
+3. Tap **Your key** and paste it. The launcher picks a model, checks that it answers and says
+   whether it understands images.
+
+- **Model** changes the model: it is picked from the service's list, or typed when there is none.
+- **Custom** takes the address of a service or of a server on your network, such as Ollama. Plain
+  `http://` is allowed only for this phone and your own network, and a server there usually needs no key.
+- **Format** is there for a **Custom** address. The launcher works with servers that are OpenAI compatible
+  and with Anthropic Messages ones, such as `https://api.anthropic.com` with a Claude key, and finds out which
+  one it has. Set it yourself if it guesses wrong.
+- **Test connection** sends one short message and says what is wrong when it fails: the key, the
+  plan's limit, or the connection.
+- **Remove** forgets the address, key and model. The key is stored encrypted on the phone.
+
+What you send to a feature that uses the online model goes to that service.
+
+## Local model
+<!-- asked: how do i import a model from hugging face | deleting a model broke voice typing | how do i unload a model -->
+
+**Settings → AI features → Local model** is where every model on this phone is got, installed and
+deleted. The header repeats the phone's tier line. While a model is in memory, a card under it says
+what the model is doing and has **Unload**, or **Stop** during a reply. Two segments follow:
+
 - **Installed**: every model on the phone. Each row shows a backend pill (**LiteRT** or **MNN**),
-  a "Used by:" line naming the functions it serves, and an overflow menu.
+  a "Used by:" line naming the features it serves, and an overflow menu.
 - **Get models**: the catalogue, grouped under **Assistants**, **Speech**, **Read aloud** and
-  **Search**. The import bar sits at the top.
+  **Search**. The import bar sits at the top, **Simultaneous downloads** and **Hugging Face token** at
+  the end.
 
 The import bar takes a Hugging Face link: paste it into **Paste a Hugging Face link…** and tap
 **Add**, or tap **File** to pick a model file on the phone. **More ways to add a model → Add a
@@ -68,36 +94,39 @@ model folder (MNN)** imports an MNN model folder. Details are in
 
 On the Installed segment a chat model's overflow menu has **Load model**, **Use for…**,
 **Parameters**, **Benchmark** and **Delete**. Speech, voice output, embedding and image models have
-a shorter menu. Deleting a model that a function uses warns you first ("In use by …") and says what
-each function falls back to.
+a shorter menu. Deleting a model that a feature uses warns you first ("In use by …") and says what
+each feature falls back to.
 
-## Functions
+## What uses it
 <!-- asked: how do i change the default ai model | read aloud reads too fast | default model -->
 
-The **Functions** segment has one row per launcher feature:
+**Settings → AI features** has one row per feature under **What uses it**. At its end stands where the
+feature runs now: **Local**, **Online**, **Off** or **Not set**.
 
-| Function | What it does |
+| Feature | What it does |
 | --- | --- |
-| **Default model** | The chat model for the Assistant page, Dawn chat and any program that names no model |
+| **Assistant** | The chat model for the Assistant page, Dawn chat and any program that names no model |
 | **Dictation** | Turns speech into text for [dictation](Voice_Input.md) |
 | **Tidy dictation** | Cleans up a dictation once you stop |
 | **Read aloud** | Speaks text for [text to speech](Text_To_Speech.md) |
 | **App categories** | Sorts the app drawer into categories |
-| **Dawn notes integration** | Lets Dawn notes find notes by meaning |
+| **Dawn notes** | Lets Dawn notes find notes by meaning |
 
-Tap a row to open its picker. It has up to six sections:
+**Dictation**, **Tidy dictation** and **Read aloud** open their own page, with the model and the
+settings together. The others open a picker with up to five sections:
 
 - **Automatic**: the pick for this phone's tier, with "If it can't load:" naming the fallbacks.
-- **On this phone**: each installed model that can serve the function.
-- **Remote**: the remote model, shown as "Remote · model name", or **Set up a remote model**.
+- **Local**: each installed model that can serve the feature.
+- **Online**: the online model, shown as "Online · model name", or **Set up an online model**.
 - **Without a model**: **Raw text** for Tidy dictation, **Off** for App categories.
 - **Get a model**: catalogue models that would serve it, with a **Get** button.
-- **Settings**: extras for that function. **Runs on** chooses **GPU** or **CPU**, with **Answers
-  look wrong? Use the CPU** and **Try the GPU again**. Tidy dictation has **Cleanup level**. Read
-  aloud has **Voice** and **Speed**. Dictation has **Dictation window**.
 
-From the Installed segment, **Use for…** on a model does the same from the other side: it lists the
-functions that model can serve.
+On top the picker says how the feature runs now and why. **Runs on** chooses **GPU** or **CPU**, with
+**Answers look wrong? Use the CPU** and **Try the GPU again**, and **Check how it runs on this phone**
+measures the feature's own work.
+
+From **Local model**, **Use for…** on an installed model does the same from the other side: it lists
+the features that model can serve.
 
 ## Device tiers and what Automatic picks
 <!-- asked: how do i check my phone ai tier | my phone is fast but ai feels slow | device tier -->
@@ -106,22 +135,22 @@ The launcher puts the phone in a tier by its RAM. Swap and "virtual RAM" do not 
 
 | | Tier 1 (6 GB or less) | Tier 2 (8 to 12 GB) | Tier 3 (16 GB or more) |
 | --- | --- | --- | --- |
-| Default model | none | Gemma 4 E2B | Gemma 4 E4B (E2B when there is no GPU path) |
+| Assistant | none | Gemma 4 E2B | Gemma 4 E4B (E2B when there is no GPU path) |
 | Dictation | Whisper Base | Whisper Small | Whisper Small |
 | Tidy dictation | Raw text | Gemma 4 E2B | Gemma 4 E2B |
 | Read aloud | KittenTTS Nano 0.8 | KittenTTS Nano 0.8 | KittenTTS Nano 0.8 |
 | App categories | Off | Gemma 4 E2B | Gemma 4 E4B |
-| Dawn notes integration | EmbeddingGemma 2 Text 270M | EmbeddingGemma 2 Text+Vision 440M | EmbeddingGemma 2 Text+Vision 440M |
+| Dawn notes | EmbeddingGemma 2 Text 270M | EmbeddingGemma 2 Text+Vision 440M | EmbeddingGemma 2 Text+Vision 440M |
 
 Whisper picks the English-only file when the phone is set to English. When the automatic pick is
-not installed, the function falls back down its chain: for example, Tidy dictation tries E4B next
-and then raw text, and Dawn notes integration takes the other EmbeddingGemma 2 file and then
+not installed, the feature falls back down its chain: for example, Tidy dictation tries E4B next
+and then raw text, and Dawn notes takes the other EmbeddingGemma 2 file and then
 EmbeddingGemma 300M.
 
 ## Connect an AI app
 <!-- asked: how do i connect another app to local ai | my ai client cannot connect to the endpoint | openai endpoint -->
 
-The **OpenAI endpoint** row (in the **Server** group) opens the **Endpoint & access** dialog: the
+**Settings → AI features → Local API → OpenAI endpoint** opens the **Endpoint & access** dialog: the
 **OpenAI base URL**, the **Bearer token** with **Copy** and **Reveal**, **Recreate token** and
 **Randomize port**. The same two values are written to files every time the launcher starts:
 
@@ -155,30 +184,11 @@ gemma-4-e2b-it-litert-lm
 
 The first request loads the model if it is installed and not yet loaded.
 
-## Remote model
-<!-- asked: how do i use a remote ai model | my remote model will not connect -->
-
-**Settings → AI features → On-device AI → Remote model** connects a model on another server, with your own key.
-Functions can then pick it ("Remote · model name"), dictation cleanup included
-([Dictation](Voice_Input.md#cleanup) says when cleanup uses it).
-
-- **Server address**: presets for **OpenAI**, **OpenRouter** and **Server on this phone or LAN**.
-  Plain `http://` is allowed only for this phone and your own network.
-- **API key**: stored encrypted on the phone. A server on this phone or your network usually needs
-  none.
-- **Model**: picked from the server's list, or typed when the server does not list its models.
-- **Understands images**: checked automatically where possible, or set by you.
-- **When to use it**: **Prefer remote**, or **Only when no local model fits**.
-- **Test connection** sends one short message and times the answer. **Remove** forgets the address,
-  key and model.
-
-Text you send to a function that uses the remote model leaves the phone for that server.
-
 ## Let the Assistant run commands
 <!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | assistant cannot see my terminal -->
 
-With a remote model or a free online assistant, the Assistant can run commands for you. Ask for what
-you want done, such as "build the project in ~/site and fix what fails". An on-device model answers
+With an [online model](#online-model), the Assistant can run commands for you. Ask for what
+you want done, such as "build the project in ~/site and fix what fails". A local model answers
 questions and offers settings, but runs no commands. The same goes for an online model that cannot use
 tools: the Assistant notices this at the first question and carries on without them.
 

@@ -4,7 +4,6 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 
 import com.termux.R;
 import com.termux.ai.TaiDeviceCapabilities;
@@ -18,77 +17,47 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /**
- * What the On-device AI pages say about the runtime, read from {@code TaiManager.runtimeStatus()}.
- * The overview shows the {@link #headline} and the {@link #brief} body; the Runtime page shows the
- * headline and the {@link #full} body. Everything but {@link #full} is pure over the JSON.
+ * What the settings pages say about the runtime, read from {@code TaiManager.runtimeStatus()}: the
+ * Local model page's {@link #card}, and the {@link #full} report above Advanced's runtime logs.
+ * Everything but {@link #full} is pure over the JSON.
  */
 final class TaiRuntimeStatusText {
 
     private TaiRuntimeStatusText() {}
-
-    /** The status card's dot and label. */
-    static final class Headline {
-        @StringRes final int label;
-        final boolean active;
-
-        Headline(@StringRes int label, boolean active) {
-            this.label = label;
-            this.active = active;
-        }
-    }
 
     @Nullable
     private static JSONObject runtime(@Nullable JSONObject status) {
         return status == null ? null : status.optJSONObject("runtime");
     }
 
-    @NonNull
-    static Headline headline(@Nullable JSONObject status) {
-        JSONObject runtime = runtime(status);
-        if (runtime == null) return new Headline(R.string.termux_ai_status_unavailable, false);
-        String state = runtime.optString("state", "unloaded");
-        if ("loading".equals(state)) return new Headline(R.string.termux_ai_status_loading, true);
-        if (runtime.optBoolean("activeGeneration", false))
-            return new Headline(R.string.termux_ai_status_generating, true);
-        if ("stopping".equals(state)) return new Headline(R.string.termux_ai_status_stopping, true);
-        if (runtime.optBoolean("loaded", false)) return new Headline(R.string.termux_ai_status_loaded, true);
-        return new Headline(R.string.termux_ai_status_none, false);
-    }
-
     /**
-     * The overview's short body: what is loaded and where, when it will unload, the runtime's own
-     * message and the last crash. Empty when none of that applies.
+     * The loaded model's card: "Model loaded · GPU · Unloads in 9m 40s", and Stop or Unload. Null when no
+     * model is in memory. {@code modelId} names one that is still loading.
      */
-    @NonNull
-    static String brief(@NonNull Context context, @Nullable JSONObject status) {
+    @Nullable
+    static TaiLoadedModel.Card card(@NonNull Context context, @Nullable JSONObject status, @NonNull String modelId) {
         JSONObject runtime = runtime(status);
-        if (runtime == null) return "";
-        StringBuilder body = new StringBuilder();
-        if (runtime.optBoolean("loaded", false)) {
-            StringBuilder line = new StringBuilder(nullable(runtime, "loadedModelId", "model"));
-            String backend = nullable(runtime, "backend", "");
-            if (!backend.isEmpty()) line.append(" · ").append(backend);
-            String accelerator = residentAccelerator(status, nullable(runtime, "loadedModelId", ""));
-            if (!accelerator.isEmpty()) line.append(" · ").append(accelerator);
-            body.append(line).append('\n');
-        }
+        if (runtime == null) return null;
+        String state = runtime.optString("state", "unloaded");
+        boolean stopping = "stopping".equals(state);
+        int doing;
+        if ("loading".equals(state)) doing = R.string.termux_ai_status_loading;
+        else if (runtime.optBoolean("activeGeneration", false)) doing = R.string.termux_ai_status_generating;
+        else if (stopping) doing = R.string.termux_ai_status_stopping;
+        else if (runtime.optBoolean("loaded", false)) doing = R.string.termux_ai_status_loaded;
+        else return null;
+        String id = nullable(runtime, "loadedModelId", modelId);
+        StringBuilder line = new StringBuilder(context.getString(doing));
+        String accelerator = residentAccelerator(status, id);
+        if (!accelerator.isEmpty()) line.append(" · ").append(accelerator.toUpperCase(Locale.ROOT));
         long keepWarmRemaining = runtime.optLong("keepWarmRemainingMs", 0L);
         long idleRemaining = runtime.optLong("idleUnloadRemainingMs", 0L);
         if (keepWarmRemaining > 0L) {
-            body.append(context.getString(R.string.termux_ai_status_kept_warm,
-                formatDuration(keepWarmRemaining))).append('\n');
+            line.append(" · ").append(context.getString(R.string.termux_ai_status_kept_warm, formatDuration(keepWarmRemaining)));
         } else if (idleRemaining > 0L) {
-            body.append(context.getString(R.string.termux_ai_status_unloads_in,
-                formatDuration(idleRemaining))).append('\n');
+            line.append(" · ").append(context.getString(R.string.termux_ai_status_unloads_in, formatDuration(idleRemaining)));
         }
-        String message = runtime.optString("status", "");
-        if (!message.isEmpty()) body.append(message).append('\n');
-        JSONObject crash = status.optJSONObject("lastRuntimeCrash");
-        if (crash != null) {
-            body.append(crashLine(crash)).append('\n')
-                .append(crash.optString("suggestedFallback", "Try CPU or a smaller model.")).append('\n');
-        }
-        return body.toString().trim();
+        return new TaiLoadedModel.Card(id, line.toString(), stopEnabled(status) || stopping, !stopping);
     }
 
     /**
@@ -113,8 +82,10 @@ final class TaiRuntimeStatusText {
     static boolean keepPolling(@Nullable JSONObject status) {
         JSONObject runtime = runtime(status);
         if (runtime == null) return false;
+        String state = runtime.optString("state", "unloaded");
         return runtime.optBoolean("activeGeneration", false)
             || runtime.optBoolean("loaded", false)
+            || "loading".equals(state) || "stopping".equals(state)
             || runtime.optLong("keepWarmRemainingMs", 0L) > 0L
             || runtime.optLong("idleUnloadRemainingMs", 0L) > 0L;
     }
@@ -124,17 +95,6 @@ final class TaiRuntimeStatusText {
         JSONObject runtime = runtime(status);
         if (runtime == null) return false;
         return runtime.optBoolean("activeGeneration", false) || "loading".equals(runtime.optString("state", ""));
-    }
-
-    /** A loaded (or loading) model can be unloaded unless a reply or a stop is under way. */
-    static boolean unloadEnabled(@Nullable JSONObject status) {
-        JSONObject runtime = runtime(status);
-        if (runtime == null) return false;
-        String state = runtime.optString("state", "unloaded");
-        boolean loaded = runtime.optBoolean("loaded", false);
-        boolean loading = "loading".equals(state);
-        boolean stopping = "stopping".equals(state);
-        return (loaded || loading) && !runtime.optBoolean("activeGeneration", false) && !stopping;
     }
 
     /**

@@ -16,15 +16,13 @@ import java.util.Set;
 public class TaiRemotePresetsTest {
 
     @Test
-    public void fourPresetsThenCustom_withDistinctIds() {
-        assertEquals(5, TaiRemotePresets.ALL.size());
-        assertTrue(TaiRemotePresets.ALL.get(4).isCustom());
+    public void customComesLast_andIdsAreDistinct() {
+        assertTrue(TaiRemotePresets.ALL.get(TaiRemotePresets.ALL.size() - 1).isCustom());
         Set<String> ids = new HashSet<>();
         for (TaiRemotePresets.Preset preset : TaiRemotePresets.ALL) {
             assertTrue(preset.id, ids.add(preset.id));
             assertEquals(preset, TaiRemotePresets.byId(preset.id));
         }
-        assertNull(TaiRemotePresets.byId("openai"));
         assertNull(TaiRemotePresets.byId(null));
     }
 
@@ -34,7 +32,6 @@ public class TaiRemotePresetsTest {
             if (preset.isCustom()) continue;
             assertEquals(preset.id, TaiRemoteClient.UrlVerdict.OK_ENCRYPTED, TaiRemoteClient.checkUrl(preset.baseUrl));
             assertEquals(preset.id, TaiRemoteClient.normalizeBaseUrl(preset.baseUrl), preset.baseUrl);
-            assertFalse(preset.id, preset.model.isEmpty());
             assertTrue(preset.id, preset.keyPageUrl.startsWith("https://"));
             assertFalse(preset.id, preset.displayName.isEmpty());
         }
@@ -47,15 +44,28 @@ public class TaiRemotePresetsTest {
         assertEquals(TaiRemotePresets.OPENROUTER, TaiRemotePresets.forBaseUrl(" https://OpenRouter.ai/api/v1 "));
         assertEquals(TaiRemotePresets.GROQ, TaiRemotePresets.forBaseUrl("https://api.groq.com/openai/v1"));
         assertEquals(TaiRemotePresets.MISTRAL, TaiRemotePresets.forBaseUrl("https://api.mistral.ai/v1//"));
+        // Typed by hand before these two were on the list.
+        assertEquals(TaiRemotePresets.OPENAI, TaiRemotePresets.forBaseUrl("https://api.openai.com/v1"));
+        assertEquals(TaiRemotePresets.NVIDIA, TaiRemotePresets.forBaseUrl("https://integrate.api.nvidia.com/v1"));
     }
 
     @Test
     public void savedAddress_otherwiseCustom_orNothingWhenEmpty() {
-        assertEquals(TaiRemotePresets.CUSTOM, TaiRemotePresets.forBaseUrl("https://api.openai.com/v1"));
+        assertEquals(TaiRemotePresets.CUSTOM, TaiRemotePresets.forBaseUrl("https://api.example.com/v1"));
         assertEquals(TaiRemotePresets.CUSTOM, TaiRemotePresets.forBaseUrl("https://openrouter.ai/api/v2"));
         assertEquals(TaiRemotePresets.CUSTOM, TaiRemotePresets.forBaseUrl("http://127.0.0.1:11434/v1"));
         assertNull(TaiRemotePresets.forBaseUrl(""));
         assertNull(TaiRemotePresets.forBaseUrl(null));
+    }
+
+    /** What a service with a free key starts with costs nothing: OpenRouter only through its free router. */
+    @Test
+    public void aFreeKeyComesWithAModelThatIsFree() {
+        for (TaiRemotePresets.Preset preset : TaiRemotePresets.ALL) {
+            if (preset.freeKey) assertFalse(preset.id, preset.model.isEmpty());
+        }
+        assertEquals("openrouter/free", TaiRemotePresets.OPENROUTER.model);
+        for (TaiRemotePresets.Preset offered : TaiRemotePresets.FIRST_LAUNCH) assertTrue(offered.id, offered.freeKey);
     }
 
     @Test

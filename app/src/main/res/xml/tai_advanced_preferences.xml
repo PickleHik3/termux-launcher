@@ -24,6 +24,11 @@
         app:key="tai_support_category"
         app:title="@string/termux_ai_support_header">
         <Preference
+            app:key="tai_runtime_logs"
+            app:title="@string/termux_ai_runtime_row_logs_title"
+            app:summary="@string/termux_ai_runtime_row_logs_summary"
+            app:persistent="false"/>
+        <Preference
             app:key="tai_share_diagnostics"
             app:title="@string/termux_ai_share_diagnostics_title"
             app:summary="@string/termux_ai_share_diagnostics_summary"

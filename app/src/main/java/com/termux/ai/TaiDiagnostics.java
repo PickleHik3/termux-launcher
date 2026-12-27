@@ -65,7 +65,7 @@ public final class TaiDiagnostics {
     @Nullable
     private static String remoteApiKey(@NonNull Context context) {
         try {
-            return new TaiRemoteSettings(context).apiKey();
+            return new TaiRemoteSettings(context).apiKeyToHide();
         } catch (RuntimeException e) {
             return null;
         }

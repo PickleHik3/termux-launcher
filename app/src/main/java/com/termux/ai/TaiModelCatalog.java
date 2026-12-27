@@ -127,7 +127,7 @@ public final class TaiModelCatalog {
             TaiModelRegistry.MODEL_GEMMA_4_E4B_IT, "Gemma 4 E4B IT", "general_multimodal", "premium_default", false,
             "Coding and reasoning", "litert-community/gemma-4-E4B-it-litert-lm", "28299f30ee4d43294517a4ac93abd6163412f07f",
             "gemma-4-E4B-it.litertlm", "Apache-2.0", 3_659_530_240L,
-            "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0", "3.7 GB", "12GB+", false,
+            "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0", "3.4 GB", "12GB+", false,
             tags("Text", "Vision", "Audio", "Code", "Reasoning", "Tools"),
             setOf("text_chat", "image_input", "audio_input", "tool_use", "code", "reasoning", "llm_thinking", "speculative_decoding")));
         // The built-in catalogue is deliberately short: the two Gemma 4 chat models above, the

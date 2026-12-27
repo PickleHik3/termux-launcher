@@ -22,6 +22,7 @@ import androidx.preference.Preference;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.TaiModelExport;
+import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.notice.AppNotice;
@@ -396,6 +397,7 @@ public final class BackupRestorePreferencesFragment extends MaterialPreferenceFr
         WORKER.execute(() -> {
             int failures;
             try {
+                new TaiRemoteSettings(app).hasApiKey(); // Notes the key's server before the address changes.
                 // A value a setting refused counts as a part that did not restore.
                 SettingsBackupIo.ApplyResult applied = SettingsBackupIo.apply(env, staged);
                 failures = applied.failures + applied.skipped.size()

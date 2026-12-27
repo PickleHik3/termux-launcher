@@ -255,7 +255,7 @@ project.
 - **System speech recognizer** — the system voice-typing path hands off through Android's
   `RecognizerIntent` to whichever recognizer app the device provides. No recognizer SDK is linked
   into the APK.
-- **Remote model provider** — optional and off by default. The user supplies an OpenAI-compatible
+- **Online model** — optional and off by default. The user supplies an OpenAI-compatible
   endpoint and their own API key; no key or provider SDK ships with the app.
 
 ## Graphics driver downloaded on request
@@ -280,8 +280,8 @@ and removes it again if another profile wins.
 
 Nothing in this section ships inside the APK. Each model is downloaded from Hugging Face, pinned to
 the revision recorded in `app/src/main/java/com/termux/ai/TaiModelCatalog.java`, only when the user
-installs it in **Settings > TAI > Model centre**, and runs on the phone in the app's own runtime
-process. The Model centre shows each model's license before the download. Models the user imports
+installs it in **Settings > AI features > Local model**, and runs on the phone in the app's own runtime
+process. The page shows each model's license before the download. Models the user imports
 by URL or from a file remain under the terms of their own model cards.
 
 ### Language models

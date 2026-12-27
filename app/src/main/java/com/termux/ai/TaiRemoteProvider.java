@@ -11,8 +11,8 @@ import org.json.JSONObject;
 import java.io.IOException;
 
 /**
- * The bring-your-own-key provider as the rest of the app sees it: one OpenAI-compatible server
- * the user configured in TAI settings, addressed by the model name {@code remote/<model id>}.
+ * The bring-your-own-key provider as the rest of the app sees it: one server, OpenAI-compatible
+ * or of Anthropic's Messages format ({@link TaiRemoteFormat}), the user configured in TAI settings, addressed by the model name {@code remote/<model id>}.
  * That namespace stays outside {@link TaiModelSpec}/{@link TaiModelStore} on purpose: a remote
  * model has no file, no backend and no catalogue entry.
  *
@@ -58,7 +58,25 @@ public final class TaiRemoteProvider {
     /** A client for the saved server and key. Reads the key from the keystore; not for the UI thread. */
     @NonNull
     public TaiRemoteClient client() {
-        return new TaiRemoteClient(context, settings.baseUrl(), settings.apiKey());
+        return new TaiRemoteClient(context, settings.baseUrl(), settings.apiKey(), settings.format());
+    }
+
+    /**
+     * A client for {@code connection}. The format of an address of the user's own is found first when
+     * nobody has told it, and kept while the address stays: this asks the server, so not for the UI thread.
+     */
+    @NonNull
+    public static TaiRemoteClient clientFor(@NonNull Context context, @NonNull TaiRemoteSettings.Connection connection) {
+        TaiRemoteSettings settings = new TaiRemoteSettings(context);
+        TaiRemoteFormat format = connection.format;
+        if (format == null && connection.baseUrl.equals(settings.baseUrl())) format = settings.foundFormat();
+        TaiRemotePresets.Preset service = TaiRemotePresets.forBaseUrl(connection.baseUrl);
+        if (format == null && service != null && service.isCustom()) {
+            format = new TaiRemoteClient(context, connection.baseUrl, connection.apiKey, TaiRemoteFormat.OPENAI).findFormat();
+            if (format != null && connection.equals(settings.connection())) settings.setFoundFormat(format);
+        }
+        return new TaiRemoteClient(context, connection.baseUrl, connection.apiKey,
+            format == null ? TaiRemoteFormat.OPENAI : format);
     }
 
     /** As above, stoppable through {@code cancel} (ADR 0027 section 5). */
@@ -95,6 +113,6 @@ public final class TaiRemoteProvider {
 
     @NonNull
     private static JSONObject notConfigured() throws JSONException {
-        return TaiRemoteClient.source(503, "remote_not_configured", "No remote model is set up.");
+        return TaiRemoteClient.source(503, "remote_not_configured", "No online model is set up.");
     }
 }

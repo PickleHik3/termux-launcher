@@ -112,7 +112,7 @@ public final class TaiFunctionModels {
 
         boolean understandsImages();
 
-        /** The "Prefer remote" routing setting: Automatic then resolves to the remote model. */
+        /** Online goes first ("Use first"): Automatic then resolves to the remote model. */
         boolean prefersRemote();
     }
 
@@ -357,7 +357,7 @@ public final class TaiFunctionModels {
             }
         }
 
-        // "Prefer remote": Automatic itself means the remote model, wherever the function can use it.
+        // Online goes first: Automatic itself means the remote model, wherever the function can use it.
         if (remote.prefersRemote() && remoteUsable(function)) {
             return remoteResolution(Source.AUTOMATIC, chain);
         }

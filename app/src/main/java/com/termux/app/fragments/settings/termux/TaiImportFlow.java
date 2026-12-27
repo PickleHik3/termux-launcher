@@ -32,6 +32,8 @@ import com.termux.R;
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.TaiDeviceCapabilities;
 import com.termux.ai.TaiDownloadHub;
+import com.termux.ai.TaiFunction;
+import com.termux.ai.TaiFunctionModels;
 import com.termux.ai.TaiHuggingFace;
 import com.termux.ai.TaiImportFit;
 import com.termux.ai.TaiImportProfiles;
@@ -40,7 +42,6 @@ import com.termux.ai.TaiModelImporter;
 import com.termux.ai.TaiModelProfile;
 import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiModelStore;
-import com.termux.ai.TaiSettings;
 import com.termux.app.notice.AppNotice;
 
 import org.json.JSONArray;
@@ -59,7 +60,7 @@ import java.util.concurrent.ExecutorService;
  * Adding a model, as five short steps: where is it (a link or a file), the app works it out, one
  * card that states what the file name, the Hugging Face metadata and the model card say about it
  * next to this phone's measured memory (no claim the app cannot source), progress that means
- * something, and a "ready" screen with Try it and Use as default. Everything the app can detect it
+ * something, and a "ready" screen with Try it and Use for Assistant. Everything the app can detect it
  * detects; the checkboxes, processor choice, format settings and internal name sit under
  * Advanced, collapsed. The fragment only launches the flow, forwards its picker results and
  * receives "models changed".
@@ -1171,7 +1172,7 @@ final class TaiImportFlow {
                 Button useDefault = dialog.getButton(DialogInterface.BUTTON_NEUTRAL);
                 useDefault.setOnClickListener(v -> {
                     host.setDefaultModel(modelId);
-                    useDefault.setText(R.string.termux_ai_model_active_action);
+                    useDefault.setText(R.string.tai_centre_pill_in_use);
                     useDefault.setEnabled(false);
                 });
             });
@@ -1261,8 +1262,8 @@ final class TaiImportFlow {
         if (reply.isEmpty()) {
             builder.setNeutralButton(R.string.termux_ai_import_retry_action, (d, w) -> tryIt(modelId, displayName, null));
         }
-        boolean isDefault = modelId.equals(new TaiSettings(context).getDefaultAssistantModel());
-        if (!isDefault) {
+        boolean inUse = modelId.equals(TaiFunctionModels.forContext(context).resolve(TaiFunction.ASSISTANT).modelId);
+        if (!inUse) {
             builder.setPositiveButton(R.string.termux_ai_import_use_default_action, (d, w) -> host.setDefaultModel(modelId));
         }
         builder.show();

@@ -2,6 +2,7 @@ package com.termux.ai;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -30,13 +31,14 @@ import org.robolectric.annotation.Config;
 public class TaiRemoteSettingsTest {
     private SharedPreferences prefs;
     private TaiRemoteSettings settings;
+    private final PlainKeys keys = new PlainKeys();
 
     @Before
     public void setUp() {
         Context context = ApplicationProvider.getApplicationContext();
         prefs = context.getSharedPreferences(TaiSettings.PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().clear().commit();
-        settings = new TaiRemoteSettings(prefs, new TaiSecretStore(new PlainKeys(), new MapStorage()));
+        settings = new TaiRemoteSettings(prefs, new TaiSecretStore(keys, new MapStorage()));
     }
 
     @Test
@@ -48,6 +50,26 @@ public class TaiRemoteSettingsTest {
         settings.setBaseUrl("https://api.example.com/v1/");
         assertEquals("https://api.example.com/v1", settings.baseUrl());
         assertTrue(settings.isConfigured());
+    }
+
+    @Test
+    public void format_isTheUsersChoiceElseWhatTheAddressOrServerTold() {
+        settings.useAddress("https://ai.example.net/v1");
+        assertEquals(TaiRemoteFormat.OPENAI, settings.format());
+        settings.setFoundFormat(TaiRemoteFormat.MESSAGES);
+        assertEquals(TaiRemoteFormat.MESSAGES, settings.format());
+        settings.chooseFormat(TaiRemoteFormat.OPENAI);
+        assertEquals(TaiRemoteFormat.OPENAI, settings.format());
+
+        // Another server: neither the choice nor the find is about it. A whole address tells by itself.
+        settings.useAddress("https://other.example.net/v1/messages");
+        assertEquals("https://other.example.net/v1", settings.baseUrl());
+        assertNull(settings.chosenFormat());
+        assertEquals(TaiRemoteFormat.MESSAGES, settings.format());
+        settings.useAddress("https://other.example.net/v1/chat/completions");
+        assertEquals(TaiRemoteFormat.OPENAI, settings.format());
+        settings.useAddress("https://api.groq.com/openai/v1/messages");
+        assertEquals("a named service has its own", TaiRemoteFormat.OPENAI, settings.format());
     }
 
     @Test
@@ -66,11 +88,9 @@ public class TaiRemoteSettingsTest {
         assertFalse(settings.understandsImages());
         settings.setImagesOverride(true);
         assertTrue(settings.understandsImages());
-        assertTrue(settings.imagesOverridden());
 
         settings.setModelId("b");
         assertNull(settings.probedImages());
-        assertFalse(settings.imagesOverridden());
         assertFalse(settings.understandsImages());
     }
 
@@ -103,70 +123,104 @@ public class TaiRemoteSettingsTest {
     }
 
     @Test
-    public void preset_storedChoiceWinsOverTheAddress() {
-        settings.setBaseUrl("https://openrouter.ai/api/v1");
-        settings.choosePreset(TaiRemotePresets.CUSTOM);
-        assertEquals(TaiRemotePresets.CUSTOM, settings.preset());
-        assertEquals("https://openrouter.ai/api/v1", settings.baseUrl());
-        assertEquals(TaiRemotePresets.ID_CUSTOM, prefs.getString(TaiRemoteSettings.KEY_PRESET, null));
-    }
-
-    @Test
-    public void preset_switchingTakesTheAddressAndForgetsModelAndKey() {
-        settings.choosePreset(TaiRemotePresets.GOOGLE);
-        assertEquals(TaiRemotePresets.GOOGLE.baseUrl, settings.baseUrl());
-        settings.setModelId("gemini-flash-lite-latest");
-        assertTrue(settings.setApiKey("AIza-test-key"));
-
-        settings.choosePreset(TaiRemotePresets.GOOGLE);
-        assertEquals("gemini-flash-lite-latest", settings.modelId());
-        assertTrue(settings.hasApiKey());
-
-        settings.choosePreset(TaiRemotePresets.GROQ);
-        assertEquals(TaiRemotePresets.GROQ.baseUrl, settings.baseUrl());
-        assertEquals("", settings.modelId());
-        assertFalse(settings.hasApiKey());
-    }
-
-    @Test
-    public void preset_firstChoiceKeepsAKeyPastedBeforeIt() {
-        assertTrue(settings.setApiKey("gsk-test-key"));
-        settings.choosePreset(TaiRemotePresets.GROQ);
-        assertTrue(settings.hasApiKey());
+    public void use_takesTheServicesAddressModelAndKeyTogether() {
+        assertTrue(settings.use(TaiRemotePresets.GROQ, " test-key "));
         assertEquals(TaiRemotePresets.GROQ, settings.preset());
+        assertEquals(TaiRemotePresets.GROQ.baseUrl, settings.baseUrl());
+        assertEquals("test-key", settings.apiKey());
+
+        assertTrue(settings.use(TaiRemotePresets.MISTRAL, "another-key"));
+        assertEquals(TaiRemotePresets.MISTRAL.baseUrl, settings.baseUrl());
+        assertEquals("another-key", settings.apiKey());
+    }
+
+    /** With the keystore refusing: the old server's key is never left beside the new service. */
+    @Test
+    public void use_neverLeavesTheOldKeyBesideTheNewAddress() {
+        settings.useAddress("https://my.server.example/v1");
+        settings.setModelId("mine");
+        assertTrue(settings.setApiKey("my-servers-key"));
+
+        keys.refuse = true;
+        assertFalse(settings.use(TaiRemotePresets.NVIDIA, "nvidia-key"));
+
+        assertEquals(TaiRemotePresets.NVIDIA.baseUrl, settings.baseUrl());
+        keys.refuse = false;
+        assertNull("the old key is gone", settings.apiKey());
     }
 
     @Test
-    public void saveTypedBaseUrl_unchangedKeepsModelAndKey() {
-        settings.choosePreset(TaiRemotePresets.GOOGLE);
+    public void useAddress_keepsTheModelBetweenTheUsersOwnServersAndTheKeyOnTheSameOne() {
+        settings.useAddress("https://my.server.example/v1");
+        settings.setModelId("mine");
+        assertTrue(settings.setApiKey("my-servers-key"));
+        assertNull("another path", settings.replacedByAddress("https://my.server.example/api/v1"));
+        settings.useAddress("https://My.server.example:443/api/v1");
+        assertEquals("my-servers-key", settings.apiKey());
+
+        for (String other : new String[] {"https://moved.example/v1/", "https://my.server.example:8443/v1", "http://my.server.example/v1"}) {
+            assertEquals(other, settings.baseUrl(), settings.replacedByAddress(other));
+        }
+        settings.useAddress("https://moved.example/v1/");
+        assertEquals("https://moved.example/v1", settings.baseUrl());
+        assertEquals("mine", settings.modelId());
+        assertFalse(settings.hasApiKey());
+        assertNull("no key to lose", settings.replacedByAddress("https://my.server.example/v1"));
+
+        assertTrue(settings.use(TaiRemotePresets.GOOGLE, "google-key"));
         settings.setModelId("gemini-flash-lite-latest");
-        assertTrue(settings.setApiKey("AIza-test-key"));
-
-        settings.saveTypedBaseUrl(TaiRemotePresets.GOOGLE.baseUrl);
-        assertEquals(TaiRemotePresets.GOOGLE, settings.preset());
-        assertEquals("gemini-flash-lite-latest", settings.modelId());
-        assertTrue(settings.hasApiKey());
-
-        settings.saveTypedBaseUrl("https://example.org/v1");
-        assertEquals(TaiRemotePresets.CUSTOM, settings.preset());
+        settings.useAddress("https://my.server.example/v1");
         assertEquals("", settings.modelId());
         assertFalse(settings.hasApiKey());
     }
 
+    /** A restored backup writes the address behind the settings' back; the key on the phone is the old server's. */
     @Test
-    public void preset_removeForgetsTheChoice() {
-        settings.choosePreset(TaiRemotePresets.MISTRAL);
-        settings.clearAll();
-        assertNull(settings.preset());
-        assertFalse(prefs.contains(TaiRemoteSettings.KEY_PRESET));
+    public void aKeyIsNeverGivenToAnotherServer() {
+        settings.useAddress("https://my.server.example/v1");
+        assertTrue(settings.setApiKey("my-servers-key"));
+        prefs.edit().remove("tai_remote_key_server").commit(); // As an earlier build left it.
+        assertEquals("my-servers-key", settings.apiKey());
+        prefs.edit().putString(TaiRemoteSettings.KEY_BASE_URL, "https://other.example/v1").commit();
+        assertNull(settings.apiKey());
+        assertFalse(settings.hasApiKey());
+        assertEquals("still kept out of logs", "my-servers-key", settings.apiKeyToHide());
+        prefs.edit().putString(TaiRemoteSettings.KEY_BASE_URL, "https://my.server.example/v1").commit();
+        assertEquals("my-servers-key", settings.apiKey());
+    }
+
+    @Test
+    public void replacedBy_namesWhatIsSetUpNow() {
+        assertNull("nothing to replace", settings.replacedBy(TaiRemotePresets.GROQ));
+        assertTrue(settings.use(TaiRemotePresets.MISTRAL, "mistral-key"));
+        assertEquals("Mistral", settings.replacedBy(TaiRemotePresets.GROQ));
+        assertNull("in use already", settings.replacedBy(TaiRemotePresets.MISTRAL));
+    }
+
+    /** A test's request goes out as things stood when it began, and its answer counts only while they still do. */
+    @Test
+    public void connection_isTheAddressKeyAndModelAsTheyStoodTogether() {
+        assertTrue(settings.use(TaiRemotePresets.GROQ, "old-key"));
+        settings.setModelId("a-model");
+        TaiRemoteSettings.Connection before = settings.connection();
+        assertEquals(before, settings.connection());
+
+        assertTrue(settings.use(TaiRemotePresets.OPENROUTER, "new-key"));
+        assertEquals(TaiRemotePresets.GROQ.baseUrl, before.baseUrl);
+        assertEquals("the old service's own key, never the new one", "old-key", before.apiKey);
+        assertEquals("a-model", before.modelId);
+        assertNotEquals(before, settings.connection());
     }
 
     private static final class PlainKeys implements TaiSecretStore.KeySource {
         @Nullable private SecretKey key;
+        /** The keystore refuses: no secret can be stored. */
+        boolean refuse;
 
         @NonNull
         @Override
         public SecretKey getOrCreate() throws java.security.GeneralSecurityException {
+            if (refuse) throw new java.security.GeneralSecurityException("refused");
             if (key == null) {
                 KeyGenerator generator = KeyGenerator.getInstance("AES");
                 generator.init(256);
