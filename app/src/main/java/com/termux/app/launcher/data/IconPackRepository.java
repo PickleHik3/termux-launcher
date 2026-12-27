@@ -54,8 +54,11 @@ public final class IconPackRepository {
 
     private final Context context;
     private final PackageManager packageManager;
-    /** Parsed packs kept: the global one and the pinned one, no more (a parse is names, not pixels). */
-    private static final int MAX_PARSED_PACKS = 2;
+    /**
+     * Parsed packs kept: the global one, the pinned one and a widget's own, no more (a parse is
+     * names, not pixels).
+     */
+    private static final int MAX_PARSED_PACKS = 3;
     /**
      * The parsed packs, shared by every thread that resolves icons (the icon store's, the main
      * thread's, the Icons mode's warm-up): a pack is parsed once, a background thread asking
@@ -142,6 +145,12 @@ public final class IconPackRepository {
         String trimmed = packageName.trim();
         IconPackInfo info = buildInfo(trimmed, false);
         return info == null ? trimmed : trimmed + ":" + info.versionCode;
+    }
+
+    /** {@code packageName} as installed now; null when it is not. */
+    @Nullable
+    public IconPackInfo installedPack(@NonNull String packageName) {
+        return buildInfo(packageName, false);
     }
 
     /**

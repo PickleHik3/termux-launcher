@@ -100,15 +100,28 @@ public final class LauncherIconResolver {
             if (picked != null) return picked;
         }
 
-        boolean provisional = false;
-        if (preferences != null) {
-            ResolvedIcon fromPack = fromPack(preferences.getAppLauncherIconPackPackage(), ref, systemFallback);
-            if (fromPack != null && !fromPack.provisional) return fromPack;
-            provisional = fromPack != null;
-        }
+        return packOrSystem(preferences == null ? null : preferences.getAppLauncherIconPackPackage(),
+            ref, systemFallback);
+    }
 
+    /**
+     * {@code ref}'s icon with {@code packageName} in the global pack's place, "" for none: an icon
+     * picked for the app itself still comes first.
+     */
+    @NonNull
+    public ResolvedIcon resolveFrom(@NonNull String packageName, @NonNull AppRef ref) {
+        ResolvedIcon picked = configRepository == null ? null
+            : overrideArtwork(configRepository.loadAppIconOverride(ref));
+        return picked != null ? picked : packOrSystem(packageName, ref, null);
+    }
+
+    @NonNull
+    private ResolvedIcon packOrSystem(@Nullable String packageName, @NonNull AppRef ref,
+                                      @Nullable Drawable systemFallback) {
+        ResolvedIcon fromPack = fromPack(packageName, ref, systemFallback);
+        if (fromPack != null && !fromPack.provisional) return fromPack;
         return new ResolvedIcon(systemFallback != null ? systemFallback : loadSystemIcon(ref), false,
-            provisional);
+            fromPack != null);
     }
 
     @NonNull

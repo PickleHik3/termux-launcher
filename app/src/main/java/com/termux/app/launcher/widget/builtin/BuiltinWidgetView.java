@@ -50,9 +50,10 @@ public abstract class BuiltinWidgetView extends FrameLayout
     public static final class ConfigField {
         /**
          * A text field; a switch, stored "on" or "off"; or one of a few {@link Option}s, as
-         * segmented buttons or, with {@link #tiles}, a strip of live previews.
+         * segmented buttons or, with {@link #tiles}, a strip of live previews; or one of a
+         * {@link Listing}, picked in a dialog.
          */
-        public enum Type { TEXT, NUMBER, MULTILINE, SWITCH, CHOICE, ZONES }
+        public enum Type { TEXT, NUMBER, MULTILINE, SWITCH, CHOICE, ZONES, LIST }
 
         /** One value a {@link Type#CHOICE} offers, and its name. */
         public static final class Option {
@@ -66,6 +67,13 @@ public abstract class BuiltinWidgetView extends FrameLayout
         /** Draws one option of a choice as itself, for the settings sheet's strip. */
         public interface TileArt {
             @NonNull View make(@NonNull Context context, @NonNull String value);
+        }
+
+        /** The values of a {@link Type#LIST}: what the phone has now, asked for as the list opens. */
+        public interface Listing {
+            @NonNull List<Option> options(@NonNull Context context);
+            /** The name of the stored {@code value}, also where the list no longer has it. */
+            @NonNull CharSequence nameOf(@NonNull Context context, @NonNull String value);
         }
 
         /** {@link Type#SWITCH}'s stored values. */
@@ -85,6 +93,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
         @Nullable public final String shownWhenValue;
         /** A {@link Type#ZONES} row's second key ({@link #key} is its first); null otherwise. */
         @Nullable public final String secondKey;
+        /** Where a {@link Type#LIST} gets its values; null for the other types. */
+        @Nullable public Listing listing;
         /** A leading glyph for the field's card, or 0 for none. */
         @androidx.annotation.DrawableRes public int icon;
         /** A muted line under the field's title, or null for none. */
@@ -144,6 +154,14 @@ public abstract class BuiltinWidgetView extends FrameLayout
             return new ConfigField(key, label, Type.CHOICE, fallback, options, tiles, null, null);
         }
 
+        /** One of what {@code listing} has, {@code fallback} where none is stored. */
+        @NonNull public static ConfigField list(@NonNull String key, @NonNull CharSequence label,
+                                                @NonNull String fallback, @NonNull Listing listing) {
+            ConfigField field = new ConfigField(key, label, Type.LIST, fallback);
+            field.listing = listing;
+            return field;
+        }
+
         /** A switch, on or off by {@code fallback} where none is stored. */
         @NonNull public static ConfigField toggle(@NonNull String key, @NonNull CharSequence label,
                                                   boolean fallback) {
@@ -155,6 +173,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
         @NonNull public ConfigField shownWhen(@NonNull String key, @NonNull String value) {
             ConfigField shown = new ConfigField(this.key, label, type, fallback, options, tiles, key,
                 value, secondKey).withIcon(icon).withSummary(summary);
+            shown.listing = listing;
             shown.whileKey = whileKey;
             shown.whileValue = whileValue;
             shown.whileFallback = whileFallback;

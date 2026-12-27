@@ -13,7 +13,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.launcher.data.IconPackChoices;
+import com.termux.app.launcher.data.IconPackRepository;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.model.IconPackInfo;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 /**
@@ -34,6 +37,31 @@ public final class PackageIcons {
             this.version = version;
             this.look = look;
             this.icon = icon;
+        }
+    }
+
+    /** An icon pack one place draws its apps from, in place of the launcher's. */
+    public static final class Pack {
+        /** The pack's package, "" for the system's icons. */
+        @NonNull final String name;
+        /** The pack and its installed version. */
+        @NonNull final String identity;
+
+        private Pack(@NonNull String name, @NonNull String identity) {
+            this.name = name;
+            this.identity = identity;
+        }
+
+        /**
+         * What {@code choice} ({@link IconPackChoices#ownEntries}) draws from now; null where it
+         * follows the launcher: nothing chosen, or a pack that is no longer installed.
+         */
+        @Nullable
+        public static Pack of(@NonNull Context context, @NonNull String choice) {
+            if (choice.isEmpty()) return null;
+            if (IconPackChoices.SYSTEM.equals(choice)) return new Pack("", choice);
+            IconPackInfo pack = IconPackRepository.getInstance(context).installedPack(choice);
+            return pack == null ? null : new Pack(choice, choice + ":" + pack.versionCode);
         }
     }
 
@@ -58,18 +86,26 @@ public final class PackageIcons {
     @WorkerThread
     @Nullable
     public BitmapDrawable read(@NonNull Context context, @NonNull String packageName, int px) {
+        return read(context, packageName, px, null);
+    }
+
+    /** As {@link #read(Context, String, int)}, from {@code pack}; null for the launcher's own icons. */
+    @WorkerThread
+    @Nullable
+    public BitmapDrawable read(@NonNull Context context, @NonNull String packageName, int px, @Nullable Pack pack) {
         if (px <= 0) return null;
         PackageManager packages = context.getPackageManager();
         long version = LauncherAppDataProvider.artworkVersionOf(packages, packageName);
         LauncherAppDataProvider apps = LauncherAppDataProvider.getInstance(context);
         LauncherAppEntry entry = apps.findDefaultByPackage(packageName);
         String look = apps.iconPackIdentity() + (entry == null ? "" : "|" + entry.artworkId())
-            + (apps.icons().isMonochrome() ? "|grey" : "");
+            + (apps.icons().isMonochrome() ? "|grey" : "") + (pack == null ? "" : "|" + pack.identity);
         Held known = held.get(packageName);
         if (known != null && known.version == version && look.equals(known.look)
             && known.icon.getBitmap().getWidth() == px) return known.icon;
         try {
-            LauncherIconStore.Artwork artwork = apps.icons().artworkDetailed(entry);
+            LauncherIconStore.Artwork artwork = pack == null || entry == null ? apps.icons().artworkDetailed(entry)
+                : LauncherIconStore.Artwork.kept(apps.artworkFrom(entry, pack.name));
             Drawable source = drawable(context, apps, artwork, packageName);
             Bitmap bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
             Rect was = source.copyBounds();
