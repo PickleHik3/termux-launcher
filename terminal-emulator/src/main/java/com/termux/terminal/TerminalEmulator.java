@@ -867,7 +867,8 @@ public final class TerminalEmulator {
         cellH = h;
     }
 
-    long scrollEventCount() {
+    /** All rows that ever scrolled off, on either screen and with either core. */
+    public long scrollEventCount() {
         return mScrolls.total;
     }
 

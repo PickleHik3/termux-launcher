@@ -3226,7 +3226,6 @@ public final class TerminalView extends View {
         final boolean rightAlt = (metaState & KeyEvent.META_ALT_RIGHT_ON) != 0;
         // Shift+Page Up/Down scroll the scrollback instead of typing, as on the Java path, where a
         // program that asked for the kitty protocol gets the key instead.
-        showCursorForInput();
         if (mEmulator.getKeyboardFlags() == 0 && !event.isFunctionPressed()
                 && handleKeyCodeAction(keyCode, shift ? KeyHandler.KEYMOD_SHIFT : 0))
             return true;
@@ -3440,8 +3439,6 @@ public final class TerminalView extends View {
      * Input the specified keyCode if applicable and return if the input was consumed.
      */
     public boolean handleKeyCode(int keyCode, int keyMod) {
-        // Ensure cursor is shown when a key is pressed down like long hold on (arrow) keys
-        showCursorForInput();
         if (handleKeyCodeAction(keyCode, keyMod))
             return true;
         if (mEmulator != null && mEmulator.usesLibraryInputEncoders()) {
@@ -3464,6 +3461,8 @@ public final class TerminalView extends View {
         String code = KeyHandler.getCode(keyCode, keyMod, term.isCursorKeysApplicationMode(), term.isKeypadApplicationMode());
         if (code == null)
             return false;
+        // Ensure cursor is shown when a key is pressed down like long hold on (arrow) keys
+        showCursorForInput();
         snapToBottomForInput();
         markProgramStatusSeen();
         mTermSession.write(code);
@@ -5662,6 +5661,8 @@ public final class TerminalView extends View {
         private long mStirredAtMillis = SystemClock.uptimeMillis();
         private int mRow = -1;
         private int mColumn = -1;
+        private long mMovedAtMillis;
+        private long mScrolledRows;
 
         /** What the cursor says about a command now, and the commands seen so far. */
         @Nullable private CursorAnimation mCommand;
@@ -5776,13 +5777,18 @@ public final class TerminalView extends View {
             if (mRow != mEmulator.getCursorRow() || mColumn != mEmulator.getCursorCol()) {
                 mRow = mEmulator.getCursorRow();
                 mColumn = mEmulator.getCursorCol();
-                mStirredAtMillis = SystemClock.uptimeMillis();
+                mMovedAtMillis = mStirredAtMillis = SystemClock.uptimeMillis();
                 // Moved from an empty cell onto a character: it shows there for a whole blink first.
                 if (playing() != null && mBlinkRate > 0 && !mWaits && !animates()) {
                     if (!mShown && !mWallOffScreen) invalidate();
                     show(true);
                     goOnIn(mBlinkRate);
                 }
+            }
+            // A build that prints with the screen full leaves the cursor in its cell.
+            if (mScrolledRows != mEmulator.scrollEventCount()) {
+                mScrolledRows = mEmulator.scrollEventCount();
+                if (playing() == CursorAnimation.RUNNING) mStirredAtMillis = SystemClock.uptimeMillis();
             }
             if (!mWaits) return;
             if (mHidden || changesByItself()) goOnIn(mHidden || playing() == null ? stepMillis() : 0);
@@ -5829,16 +5835,20 @@ public final class TerminalView extends View {
         }
 
         private void say() {
-            // An end is shown in the cell the trail is flying to: once it has landed there.
-            if (mToSay != CursorAnimation.RUNNING && mCursorTrailListener != null
-                && mCursorTrailListener.isCursorTrailFlying(TerminalView.this)
-                && SystemClock.uptimeMillis() - mSayAtMillis < CursorAnimation.TRAIL_LANDS_WITHIN_MILLIS) {
+            if (mToSay != CursorAnimation.RUNNING && !isAtPrompt()
+                && SystemClock.uptimeMillis() - mSayAtMillis < CursorAnimation.ENDED_WITHIN_MILLIS) {
                 mTerminalCursorBlinkerHandler.postDelayed(mSay, CursorAnimation.DONE.stepMillis);
                 return;
             }
             mCommand = mToSay;
             mPicture = 0;
             goOnIn(0);
+        }
+
+        /** The shell says that a command ended before it prints the prompt, and a trail follows the cursor there. */
+        private boolean isAtPrompt() {
+            return mColumn > 0 && SystemClock.uptimeMillis() - mMovedAtMillis >= CursorAnimation.ENDED_AFTER_MILLIS
+                && (mCursorTrailListener == null || !mCursorTrailListener.isCursorTrailFlying(TerminalView.this));
         }
 
         /** Back to what the user chose; a blink begins with the cursor shown. */

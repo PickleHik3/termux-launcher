@@ -198,6 +198,11 @@ public class CursorAnimationTest {
         pass(200);
         assertTrue(shows(CursorAnimation.RUNNING));
 
+        // Reading back is not typing.
+        mView.handleKeyCode(android.view.KeyEvent.KEYCODE_PAGE_UP, com.termux.terminal.KeyHandler.KEYMOD_SHIFT);
+        mView.handleKeyCode(android.view.KeyEvent.KEYCODE_SHIFT_LEFT, 0);
+        assertTrue(shows(CursorAnimation.RUNNING));
+
         mView.handleKeyCode(android.view.KeyEvent.KEYCODE_ENTER, 0);
         pass(1_000);
         assertPlainAndStill();
@@ -231,8 +236,43 @@ public class CursorAnimationTest {
         flying[0] = true;
         enter("\033]133;C\007\r\n");
         end(0);
-        pass(CursorAnimation.TRAIL_LANDS_WITHIN_MILLIS + 60);
+        pass(CursorAnimation.ENDED_WITHIN_MILLIS + 60);
         assertTrue("one that never lands does not hold it for good", shows(CursorAnimation.DONE));
+    }
+
+    /** starship and git take a while after the shell has said that the command ended. */
+    @Test
+    public void anEndWaitsForASlowPrompt() {
+        showCommands();
+        enter("\033]133;C\007\r\n");
+        draw();
+        enter("\033]133;D;0\007\033]133;A\007");
+        draw();
+        pass(500);
+        assertFalse(shows(CursorAnimation.DONE));
+        enter("$ ");
+        draw();
+        pass(CursorAnimation.ENDED_AFTER_MILLIS - 60);
+        assertFalse("nor before the trail there could start", shows(CursorAnimation.DONE));
+        pass(120);
+        assertTrue(shows(CursorAnimation.DONE));
+    }
+
+    /** With the screen full each line it prints leaves the cursor where it was. */
+    @Test
+    public void aBuildThatPrintsIsShownRunningForAsLongAsItTakes() {
+        showCommands();
+        enter("\033]133;C\007\r\n\n\n\n\n\n\n\n\n");
+        for (int second = 0; second < 30; second++) {
+            enter("compiling\r\n");
+            draw();
+            pass(1_000);
+        }
+        int first = shape();
+        pass(CursorAnimation.RUNNING.stepMillis);
+        assertFalse("still going", first == shape());
+        pass(CursorAnimation.REST_AFTER_MILLIS);
+        assertEquals("nothing runs", 0, ShadowLooper.shadowMainLooper().getNextScheduledTaskTime().toMillis());
     }
 
     /** The commands shown on a cursor that does not blink. */

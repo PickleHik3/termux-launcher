@@ -43,10 +43,10 @@ public enum CursorAnimation {
     static final long REST_AFTER_MILLIS = 15_000;
     /** How long a command runs before the cursor says so: a quick one only says how it ended. */
     static final long RUNNING_AFTER_MILLIS = 300;
-    /** How long after the prompt is back the cursor says how the command ended; a trail on its way there lands first. */
+    /** How long the cursor stands at the prompt before it says how the command ended. */
     static final long ENDED_AFTER_MILLIS = 120;
-    /** How long an end waits for a trail that does not land. */
-    static final long TRAIL_LANDS_WITHIN_MILLIS = 600;
+    /** How long an end waits at most for a slow prompt, and for the trail to land there. */
+    static final long ENDED_WITHIN_MILLIS = 1_500;
     /** The picture an animation rests on: all of it lit, nothing moving. */
     static final int STILL = -1;
 
