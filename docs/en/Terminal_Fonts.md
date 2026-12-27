@@ -58,7 +58,7 @@ cell height, so a taller face fits fewer rows, and a full-screen program may nee
 `modify_font cell_height` in `fonts.conf` gets rows back.
 
 **Use font.ttf / Termux:Styling** deletes only `10-launcher.conf`. The downloaded families and
-your own `fonts.conf` stay.
+your own `fonts.conf` stay. Picking a font in Termux:Styling does the same, so the pick shows at once.
 
 ## Which file wins
 <!-- asked: how do I tell which font file wins | my fonts.conf is being overridden by another file | font priority list -->

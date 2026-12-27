@@ -185,7 +185,8 @@ The terminal resolves font configuration in this order:
 3. `~/.termux/font.ttf`, Termux:Styling, or Android monospace.
 
 A higher item can override the picker. Open **Terminal fonts** (**Settings → Workspace → Terminal fonts**, or run **Terminal fonts** from the command palette) to see the managed state.
-**Use font.ttf / Termux:Styling** removes only `10-launcher.conf`.
+**Use font.ttf / Termux:Styling** removes only `10-launcher.conf`, and so does picking a font in
+Termux:Styling.
 
 After manual changes, run:
 
