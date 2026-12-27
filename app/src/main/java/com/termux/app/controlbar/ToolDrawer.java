@@ -33,6 +33,7 @@ final class ToolDrawer {
     @NonNull private final Map<ControlBarTool, Layout> mToolLabels;
     @NonNull private final List<RectF> mPinnedCells;
     @NonNull private final float[] mDotXY = new float[2];
+    private final RectF mDotRect = new RectF();
     @NonNull private final Paint mDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mLit = new RectF();
     /** How far the lit tool's disc stands in from its cell: a capsule's cells fill its height. */
@@ -245,6 +246,11 @@ final class ToolDrawer {
             if (NotificationDots.shows(true, app.packageName, dotPackages)) {
                 float r = NotificationDots.radiusPx(size, mKit.density);
                 NotificationDots.centre(l, t, l + size, t + size, mDotXY);
+                com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+                if (plastic != null) {
+                    mDotRect.set(mDotXY[0] - r, mDotXY[1] - r, mDotXY[0] + r, mDotXY[1] + r);
+                    plastic.drawLampRim(canvas, mDotRect, r);
+                }
                 mDotPaint.setColor(mKit.accent);
                 canvas.drawCircle(mDotXY[0], mDotXY[1], r, mDotPaint);
             }
