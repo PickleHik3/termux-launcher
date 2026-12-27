@@ -5771,13 +5771,36 @@ public class TilingDesktopTest {
 
         page.mStrip.setTranslationX(-page.mStrip.getWidth());
         assertEquals("drawn off to the side, it is whole for when the row slides back", whole, haloPixels(page, focused));
+        assertEquals("and it went along", page.mStrip.getTranslationX(), page.mHaloLayer.getTranslationX(), 0f);
     }
 
-    /** Lit pixels in the band just outside {@code frame}'s laid-out box, as the strip draws them. */
+    /** A framed terminal alone on its Workspace is ringed on every side, not only in the round corners the room's cut left. */
+    @Test public void theHaloRunsAllRoundALonePane() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(solidLook(20, false));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame lone = view.frameOf(desktop.stack().workspace(1).panes().get(0).id());
+        TilingDesktopView.Page page = pageOf(lone);
+        assertNotNull(page);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(page.getWidth(), page.getHeight(),
+            android.graphics.Bitmap.Config.ARGB_8888);
+        page.draw(new android.graphics.Canvas(bitmap));
+        int[] room = page.viewportBounds();
+        int l = room[0] + lone.getLeft(), t = room[1] + lone.getTop();
+        int r = l + lone.getWidth(), b = t + lone.getHeight();
+        assertTrue("left", android.graphics.Color.alpha(bitmap.getPixel(l - 1, (t + b) / 2)) > 0);
+        assertTrue("top", android.graphics.Color.alpha(bitmap.getPixel((l + r) / 2, t - 1)) > 0);
+        assertTrue("right", android.graphics.Color.alpha(bitmap.getPixel(r, (t + b) / 2)) > 0);
+        assertTrue("bottom", android.graphics.Color.alpha(bitmap.getPixel((l + r) / 2, b)) > 0);
+    }
+
+    /** Lit pixels in the band just outside {@code frame}'s laid-out box, as the halo's layer draws them. */
     private static int haloPixels(@NonNull TilingDesktopView.Page page, @NonNull TilingDesktopView.PaneFrame frame) {
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
             page.mStrip.getWidth(), page.mStrip.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
-        page.mStrip.draw(new android.graphics.Canvas(bitmap));
+        page.mHaloLayer.draw(new android.graphics.Canvas(bitmap));
         int reach = (int) Math.ceil(FocusHalo.reachPx(frame.getResources().getDisplayMetrics().density));
         int l = frame.getLeft();
         int t = frame.getTop();
