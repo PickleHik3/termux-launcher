@@ -67,4 +67,22 @@
             </aapt:attr>
         </path>
     </group>
+
+    <!-- The Trmx edition's own part: the x of its name over the roof, so its icon is told from the Termux
+         edition's beside it, in a themed icon's one colour too. The rest is the shared mark, unchanged. -->
+    <path
+        android:pathData="M66,33 L75.6,42.6 M75.6,33 L66,42.6"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="34.96" android:startY="33.84"
+                android:endX="73.04" android:endY="73.04">
+                <item android:offset="0" android:color="#13C8F5" />
+                <item android:offset="1" android:color="#05E27C" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>
