@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.drawer.AppDrawerCategory;
 import com.termux.app.launcher.drawer.AppDrawerCategoryBucket;
 import com.termux.app.launcher.drawer.AppDrawerCategoryClassifier;
@@ -170,6 +171,16 @@ public class LauncherUsageStatsStoreTest {
         assertEquals(Arrays.asList(now, open, old), buckets.get(0).entries());
         assertEquals(AppDrawerCategory.OTHER, buckets.get(1).category);
         assertEquals(Arrays.asList(now, open, old, never), buckets.get(1).previews());
+    }
+
+    /** Suggestions are for the other apps: Terminal is used all day and would always lead them. */
+    @Test public void suggestionsLeaveTerminalOut() {
+        LauncherAppEntry terminal = new LauncherAppEntry(LauncherEntries.terminal(), "Terminal", null);
+        LauncherAppEntry maps = app("com.example.maps", "Maps", -1);
+        LauncherUsageStatsStore store = new LauncherUsageStatsStore(context);
+        for (int i = 0; i < 5; i++) store.recordLaunch(terminal.appRef.stableId());
+        store.recordLaunch(maps.appRef.stableId());
+        assertEquals(Collections.singletonList(maps), store.rankForSuggestions(Arrays.asList(terminal, maps)));
     }
 
     private void put(String json) { preferences.edit().putString(KEY, json).commit(); }

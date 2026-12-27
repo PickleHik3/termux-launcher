@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.shared.termux.TermuxConstants;
 
@@ -174,7 +175,10 @@ public final class LauncherUsageStatsStore {
         return sorted;
     }
 
-    /** Used entries only, ordered by {@link #use}, count, recency, label, stable id. */
+    /**
+     * Used entries only, without Terminal ({@link LauncherEntries#isOfferedByUse}), ordered by
+     * {@link #use}, count, recency, label, stable id.
+     */
     @NonNull
     public synchronized List<LauncherAppEntry> rankForSuggestions(
         @NonNull List<LauncherAppEntry> entries) {
@@ -187,6 +191,7 @@ public final class LauncherUsageStatsStore {
         ensureLoaded();
         List<RankedEntry> ranked = new ArrayList<>(entries.size());
         for (LauncherAppEntry entry : entries) {
+            if (!LauncherEntries.isOfferedByUse(entry.appRef)) continue;
             UsageStat stat = usageByStableId.get(entry.appRef.stableId());
             if (stat == null || stat.count <= 0 && !(stat.use > 0.0)) continue;
             ranked.add(new RankedEntry(entry, stat.count, stat.lastLaunchEpochMs,

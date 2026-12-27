@@ -23,6 +23,7 @@ import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.surfaces.EditSurfaceLook;
@@ -240,6 +241,8 @@ final class DockThingCards {
         for (LauncherAppEntry entry : catalogue.getAllApps()) {
             String id = entry.appRef.stableId();
             if (entry.label == null || !catalogue.frequentHiddenApps().isHidden(id)) continue;
+            // Terminal, hidden while it could still be shown here, has nothing to come back to.
+            if (!LauncherEntries.isOfferedByUse(entry.appRef)) continue;
             if (group == null) {
                 groupLabel(context, column, R.string.dock_frequent_hidden);
                 group = DockEditorLook.capsuleRows(context, column);
