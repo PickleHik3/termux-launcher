@@ -272,10 +272,9 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         }
     }
 
-    /** Saves at once, or after asking when that takes the place of another service and its key. */
-    private void confirmReplace(@NonNull Context context, @Nullable TaiRemotePresets.Preset service,
+    /** Saves at once, or after asking when that takes the place of {@code replaced} and its key. */
+    private void confirmReplace(@NonNull Context context, @Nullable String replaced,
                                 @NonNull String name, @NonNull Runnable save) {
-        String replaced = new TaiRemoteSettings(context).replacedBy(service);
         if (replaced == null) {
             save.run();
             return;
@@ -339,14 +338,15 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             .create();
         // Save stays open on a refused address, so the user sees why and can fix it.
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String value = TaiRemoteClient.normalizeBaseUrl(input.getText().toString());
+            String typed = input.getText().toString();
+            String value = TaiRemoteClient.normalizeBaseUrl(typed);
             if (!TaiRemoteClient.checkUrl(value).allowed()) {
                 showUrlNote(context, note, value, true);
                 return;
             }
             dialog.dismiss();
-            confirmReplace(context, TaiRemotePresets.forBaseUrl(value), value, () -> {
-                settings.useAddress(value);
+            confirmReplace(context, settings.replacedByAddress(value), value, () -> {
+                settings.useAddress(typed);
                 saved();
                 startServer(context);
             });
@@ -454,7 +454,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
                 String key = input.getText().toString().trim();
                 // An empty field takes the saved key away; for a service not in use there is none.
                 if (key.isEmpty() && !inUse) return;
-                confirmReplace(context, service, service.displayName, () -> saveKey(context, service, key));
+                confirmReplace(context, settings.replacedBy(service), service.displayName, () -> saveKey(context, service, key));
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
@@ -674,7 +674,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
                 TaiRemoteSettings settings = new TaiRemoteSettings(ui);
                 if (!connection.equals(settings.connection())) return;
                 testSummary = result.ok ? getString(R.string.tai_remote_test_ok)
-                    : failureText(result, settings.serviceName());
+                    : failureText(result, settings);
                 refresh();
             });
         });
@@ -682,9 +682,11 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
 
     /** What a failed test says: the key refused, the limit, no connection, or the server's own words. */
     @NonNull
-    private String failureText(@NonNull TaiRemoteClient.TestResult result, @NonNull String name) {
+    private String failureText(@NonNull TaiRemoteClient.TestResult result, @NonNull TaiRemoteSettings settings) {
+        String name = settings.serviceName();
         switch (result.failure()) {
-            case BAD_KEY: return getString(R.string.tai_remote_test_bad_key, name);
+            case BAD_KEY: return settings.hasApiKey() ? getString(R.string.tai_remote_test_bad_key, name)
+                : getString(R.string.tai_remote_test_needs_key);
             case LIMIT: return getString(R.string.tai_remote_test_limit, name);
             case OFFLINE: return getString(R.string.tai_remote_test_offline, name);
             default: return result.error == null || result.error.trim().isEmpty()

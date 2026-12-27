@@ -7,6 +7,7 @@ import android.net.Uri;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -26,6 +27,8 @@ public final class TaiRemoteSettings {
     public static final String KEY_FORMAT = "tai_remote_format";
     /** The format the server at the address was found to speak. */
     public static final String KEY_FORMAT_FOUND = "tai_remote_format_found";
+    /** The server the key was saved for ({@link #serverOf}): it is never given to another one. */
+    private static final String KEY_KEY_SERVER = "tai_remote_key_server";
     public static final String KEY_ROUTING = "tai_remote_routing";
     public static final String KEY_CONSENT_SHOWN = "tai_remote_consent_shown";
     /** The {@link TaiSecretStore} name of the API key. */
@@ -130,17 +133,19 @@ public final class TaiRemoteSettings {
     }
 
     /**
-     * Puts an address typed by hand in use. The model and the key stay when a server of the user's
-     * own only moved; coming from or going to a named service they belonged to the old one, and a
-     * key is never sent to a service it was not made for.
+     * Puts an address typed by hand in use. The model stays when a server of the user's own only
+     * moved; coming from or going to a named service it belonged to the old one. A key stays with
+     * its server: another path keeps it, another host, port or scheme does not.
      */
     public void useAddress(@NonNull String typed) {
         String value = TaiRemoteClient.normalizeBaseUrl(typed);
         TaiRemotePresets.Preset from = preset();
-        if (from != null && from != TaiRemotePresets.forBaseUrl(value)) forgetModelAndKey();
+        TaiRemotePresets.Preset to = TaiRemotePresets.forBaseUrl(value);
+        if (from != null && from != to) forgetModelAndKey();
+        else if (!serverOf(value).equals(serverOf(baseUrl()))) secrets.clear(SECRET_API_KEY);
         setBaseUrl(value);
         TaiRemoteFormat named = TaiRemoteFormat.named(typed); // The end of a request's address goes, what it told stays.
-        if (named != null) setFoundFormat(named);
+        if (named != null && to != null && to.isCustom()) setFoundFormat(named);
     }
 
     /**
@@ -152,6 +157,15 @@ public final class TaiRemoteSettings {
         TaiRemotePresets.Preset current = preset();
         if (current == null || current == service || (modelId().isEmpty() && !hasApiKey())) return null;
         return serviceName();
+    }
+
+    /** As {@link #replacedBy}, and also when a typed address is another server than the one a key is saved for. */
+    @Nullable
+    public String replacedByAddress(@NonNull String typed) {
+        String value = TaiRemoteClient.normalizeBaseUrl(typed);
+        String replaced = replacedBy(TaiRemotePresets.forBaseUrl(value));
+        if (replaced != null || baseUrl().isEmpty() || !hasApiKey()) return replaced;
+        return serverOf(value).equals(serverOf(baseUrl())) ? null : serviceName();
     }
 
     private void forgetModelAndKey() {
@@ -217,19 +231,40 @@ public final class TaiRemoteSettings {
         prefs.edit().putString(KEY_MODEL, value).remove(KEY_IMAGES_PROBED).remove(KEY_IMAGES_OVERRIDE).apply();
     }
 
-    /** The API key, or {@code null} when none is set or it could not be decrypted. */
+    /** The API key for the address in use, or {@code null} when it has none or it could not be decrypted. */
     @Nullable
     public String apiKey() {
-        return secrets.get(SECRET_API_KEY);
+        return keyIsForThisServer() ? secrets.get(SECRET_API_KEY) : null;
     }
 
     public boolean hasApiKey() {
-        return secrets.has(SECRET_API_KEY);
+        return keyIsForThisServer() && secrets.has(SECRET_API_KEY);
     }
 
-    /** Stores the key encrypted; a blank key clears it. False when the keystore refused. */
+    /** Stores the key encrypted for the address in use; a blank key clears it. False when the keystore refused. */
     public boolean setApiKey(@Nullable String key) {
+        prefs.edit().putString(KEY_KEY_SERVER, serverOf(baseUrl())).apply();
         return secrets.put(SECRET_API_KEY, key);
+    }
+
+    /**
+     * A restored backup brings another address without touching the key. A key saved before its
+     * server was noted belongs to the address it is first read with.
+     */
+    private boolean keyIsForThisServer() {
+        String now = serverOf(baseUrl());
+        String server = prefs.getString(KEY_KEY_SERVER, null);
+        if (server != null) return server.equals(now);
+        if (secrets.has(SECRET_API_KEY)) prefs.edit().putString(KEY_KEY_SERVER, now).apply();
+        return true;
+    }
+
+    /** "https://host:port": what a key belongs to, whatever the path. */
+    @NonNull
+    private static String serverOf(@NonNull String baseUrl) {
+        Uri uri = Uri.parse(baseUrl.toLowerCase(Locale.ROOT));
+        int port = uri.getPort() >= 0 ? uri.getPort() : "https".equals(uri.getScheme()) ? 443 : 80;
+        return uri.getScheme() + "://" + uri.getHost() + ":" + port;
     }
 
     /** The user's override when set, else the probe's answer, else false. */
@@ -287,6 +322,7 @@ public final class TaiRemoteSettings {
         secrets.clear(SECRET_API_KEY);
         prefs.edit()
             .remove(KEY_BASE_URL)
+            .remove(KEY_KEY_SERVER)
             .remove(KEY_MODEL)
             .remove(KEY_IMAGES_PROBED)
             .remove(KEY_IMAGES_OVERRIDE)

@@ -64,6 +64,7 @@
     <string name="tai_remote_test_ok">Funciona · comprobado ahora mismo</string>
     <string name="tai_remote_test_needs_model">Elige antes un modelo</string>
     <string name="tai_remote_test_bad_key">%1$s no aceptó esta clave. Cópiala otra vez y pégala aquí.</string>
+    <string name="tai_remote_test_needs_key">Esta dirección pide una clave. Añade antes la tuya.</string>
     <string name="tai_remote_test_limit">Has llegado al límite de %1$s por ahora. Inténtalo más tarde.</string>
     <string name="tai_remote_test_offline">No se pudo acceder a %1$s. Comprueba la conexión.</string>
     <string name="tai_remote_test_failed">Sin respuesta. Inténtalo de nuevo en un momento.</string>

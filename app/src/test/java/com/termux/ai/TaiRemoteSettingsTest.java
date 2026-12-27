@@ -68,6 +68,8 @@ public class TaiRemoteSettingsTest {
         assertEquals(TaiRemoteFormat.MESSAGES, settings.format());
         settings.useAddress("https://other.example.net/v1/chat/completions");
         assertEquals(TaiRemoteFormat.OPENAI, settings.format());
+        settings.useAddress("https://api.groq.com/openai/v1/messages");
+        assertEquals("a named service has its own", TaiRemoteFormat.OPENAI, settings.format());
     }
 
     @Test
@@ -148,20 +150,42 @@ public class TaiRemoteSettingsTest {
     }
 
     @Test
-    public void useAddress_keepsModelAndKeyOnlyBetweenTheUsersOwnServers() {
+    public void useAddress_keepsTheModelBetweenTheUsersOwnServersAndTheKeyOnTheSameOne() {
         settings.useAddress("https://my.server.example/v1");
         settings.setModelId("mine");
         assertTrue(settings.setApiKey("my-servers-key"));
+        assertNull("another path", settings.replacedByAddress("https://my.server.example/api/v1"));
+        settings.useAddress("https://My.server.example:443/api/v1");
+        assertEquals("my-servers-key", settings.apiKey());
+
+        for (String other : new String[] {"https://moved.example/v1/", "https://my.server.example:8443/v1", "http://my.server.example/v1"}) {
+            assertEquals(other, "My.server.example", settings.replacedByAddress(other));
+        }
         settings.useAddress("https://moved.example/v1/");
         assertEquals("https://moved.example/v1", settings.baseUrl());
         assertEquals("mine", settings.modelId());
-        assertTrue(settings.hasApiKey());
+        assertFalse(settings.hasApiKey());
+        assertNull("no key to lose", settings.replacedByAddress("https://my.server.example/v1"));
 
         assertTrue(settings.use(TaiRemotePresets.GOOGLE, "google-key"));
         settings.setModelId("gemini-flash-lite-latest");
         settings.useAddress("https://my.server.example/v1");
         assertEquals("", settings.modelId());
         assertFalse(settings.hasApiKey());
+    }
+
+    /** A restored backup writes the address behind the settings' back; the key on the phone is the old server's. */
+    @Test
+    public void aKeyIsNeverGivenToAnotherServer() {
+        settings.useAddress("https://my.server.example/v1");
+        assertTrue(settings.setApiKey("my-servers-key"));
+        prefs.edit().remove("tai_remote_key_server").commit(); // As an earlier build left it.
+        assertEquals("my-servers-key", settings.apiKey());
+        prefs.edit().putString(TaiRemoteSettings.KEY_BASE_URL, "https://other.example/v1").commit();
+        assertNull(settings.apiKey());
+        assertFalse(settings.hasApiKey());
+        prefs.edit().putString(TaiRemoteSettings.KEY_BASE_URL, "https://my.server.example/v1").commit();
+        assertEquals("my-servers-key", settings.apiKey());
     }
 
     @Test

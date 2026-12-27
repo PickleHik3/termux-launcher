@@ -64,6 +64,7 @@
     <string name="tai_remote_test_ok">Работает · только что проверено</string>
     <string name="tai_remote_test_needs_model">Сначала выберите модель</string>
     <string name="tai_remote_test_bad_key">%1$s не принимает этот ключ. Скопируйте его заново и вставьте сюда.</string>
+    <string name="tai_remote_test_needs_key">Этот адрес требует ключ. Сначала добавьте свой.</string>
     <string name="tai_remote_test_limit">Лимит %1$s пока исчерпан. Повторите позже.</string>
     <string name="tai_remote_test_offline">%1$s недоступен. Проверьте подключение.</string>
     <string name="tai_remote_test_failed">Нет ответа. Повторите чуть позже.</string>

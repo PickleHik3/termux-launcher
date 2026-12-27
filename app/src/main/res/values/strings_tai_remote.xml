@@ -67,6 +67,7 @@
     <string name="tai_remote_test_ok">Works · checked just now</string>
     <string name="tai_remote_test_needs_model">Choose a model first</string>
     <string name="tai_remote_test_bad_key">%1$s did not accept this key. Copy it again and paste it here.</string>
+    <string name="tai_remote_test_needs_key">This address asks for a key. Add yours first.</string>
     <string name="tai_remote_test_limit">The limit with %1$s is reached for now. Try again later.</string>
     <string name="tai_remote_test_offline">Could not reach %1$s. Check your connection.</string>
     <string name="tai_remote_test_failed">No answer. Try again in a moment.</string>
