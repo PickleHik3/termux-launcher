@@ -147,6 +147,8 @@ final class ConversationFakes {
             generating = false;
         }
 
+        @Override public void setAside(@NonNull java.util.Collection<Long> chats, boolean aside) { }
+
         @Override public void setModelReady(boolean r) {
             ready = r;
             calls.add("ready " + r);

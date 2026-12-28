@@ -759,7 +759,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onChatList(@NonNull Conversation.ChatList list) {
-        if (!screen.chatsOpen()) return;
+        // A list asked for before its page was left, or before the other one opened, comes too late.
+        if (!screen.chatsOpen() || list.history != screen.historyOpen()) return;
+        if (list.history && list.query.isEmpty() && list.items.isEmpty()) {
+            closeHistory();
+            return;
+        }
         Map<Long, CharSequence> previews = new HashMap<>();
         for (Map.Entry<Long, Conversation.Preview> e : list.previews.entrySet()) {
             Conversation.Preview p = e.getValue();
@@ -771,7 +776,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             if (e.getValue().waits) states.put(e.getKey(), context.getString(R.string.assistant_chat_waits));
         }
         for (Map.Entry<Long, Conversation.Work> e : conversation.work().entrySet()) states.put(e.getKey(), says(e.getValue()));
-        chatsView.bind(new AssistantChatsView.Data(list.items, previews, states, list.anyChats, list.query),
+        chatsView.bind(new AssistantChatsView.Data(list.items, previews, states, list.anyChats, list.query, list.history),
             conversation.openChatId());
     }
 
@@ -1012,7 +1017,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             hideKeyboard();
             host.lowerKeyboard();
         }
-        chatsView.resetSearch();
+        chatsView.startOver();
         loadChats();
         int width = Math.max(page.getWidth(), 1);
         chatsView.setVisibility(View.VISIBLE);
@@ -1049,9 +1054,27 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** The Chats list's slide over the chat, and the chat's out from under it, ms. */
     static final long CHATS_SLIDE_MS = 220L;
 
+    /** The list's own way back: a step as the phone's Back takes one. */
     @Override
     public void onBack() {
-        closeChats();
+        handleBack();
+    }
+
+    /** The older chats, in the place of the newest. */
+    @Override
+    public void onHistory() {
+        showHistory(true);
+    }
+
+    private void closeHistory() {
+        showHistory(false);
+    }
+
+    private void showHistory(boolean history) {
+        screen.setHistoryOpen(history);
+        // What was typed was looked for on the page that is left.
+        chatsView.resetSearch();
+        loadChats();
     }
 
     @Override
@@ -1066,13 +1089,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /**
      * Back's work on the page, one step per press ({@link AssistantScreen#nextBack}): the Chats
-     * list closes first, then the composer's focus drops and the keyboard goes down. False with
+     * list closes first (before it the selected chats are let go and the History page is left), then the composer's focus drops and the keyboard goes down. False with
      * neither to do, and Back then does nothing more (#434); a focus left over with the
      * keyboard already down is dropped on the way, so the page is Idle when it comes back.
      */
     boolean handleBack() {
         screen.setKeyboardUp(host.keyboardUp());
+        screen.setSelecting(chatsView.isSelecting());
         switch (screen.nextBack()) {
+            case STOP_SELECTING:
+                chatsView.stopSelecting();
+                return true;
+            case CLOSE_HISTORY:
+                closeHistory();
+                return true;
             case CLOSE_CHATS:
                 closeChats();
                 return true;
@@ -1087,24 +1117,30 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void loadChats() {
-        conversation.loadChats(chatsView.query());
+        conversation.loadChats(chatsView.query(), screen.historyOpen());
     }
 
     @Override
-    public void onDelete(long id, @NonNull String title) {
+    public void onDelete(@NonNull List<Long> ids, @NonNull String title) {
+        int count = ids.size();
         new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.assistant_delete_title)
-            .setMessage(context.getString(R.string.assistant_delete_body, title))
+            .setTitle(count == 1 ? context.getString(R.string.assistant_delete_title)
+                : context.getResources().getQuantityString(R.plurals.assistant_delete_chats_title, count, count))
+            .setMessage(count == 1 ? context.getString(R.string.assistant_delete_body, title)
+                : context.getString(R.string.assistant_delete_chats_body))
             .setNegativeButton(R.string.assistant_cancel, null)
-            .setPositiveButton(R.string.assistant_delete, (d, w) -> deferDelete(id))
+            .setPositiveButton(R.string.assistant_delete, (d, w) -> deferDelete(ids))
             .show();
     }
 
-    /** The chat leaves the list at once and is removed from storage when the snackbar ends. */
-    private void deferDelete(long id) {
-        conversation.delete(id);
+    /** The chats leave the list at once and are removed from storage when the snackbar ends. */
+    private void deferDelete(@NonNull List<Long> ids) {
+        chatsView.stopSelecting();
+        conversation.delete(ids);
+        long id = ids.get(0);
         deleteBarId = id;
-        Snackbar bar = Snackbar.make(page, R.string.assistant_chat_deleted, (int) SNACKBAR_MS);
+        Snackbar bar = Snackbar.make(page, ids.size() == 1 ? context.getString(R.string.assistant_chat_deleted)
+            : context.getResources().getQuantityString(R.plurals.assistant_chats_deleted, ids.size(), ids.size()), (int) SNACKBAR_MS);
         bar.setAction(R.string.assistant_undo, v -> conversation.undoDelete(id));
         bar.addCallback(new BaseTransientBottomBar.BaseCallback<Snackbar>() {
             @Override public void onDismissed(Snackbar transientBottomBar, int event) {
