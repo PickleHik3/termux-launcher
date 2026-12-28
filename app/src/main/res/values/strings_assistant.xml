@@ -86,13 +86,9 @@
     <string name="assistant_job_show_terminal">Show terminal</string>
     <string name="assistant_job_failed">Failed with code %1$d</string>
     <string name="assistant_job_refused">Not run</string>
-    <plurals name="assistant_job_ran">
-        <item quantity="one">%1$d command ran</item>
-        <item quantity="other">%1$d commands ran</item>
-    </plurals>
     <plurals name="assistant_job_steps">
-        <item quantity="one">%1$d step done</item>
-        <item quantity="other">%1$d steps done</item>
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
     </plurals>
     <string name="assistant_status_asking">Waiting for your answer</string>
     <string name="assistant_status_working">Working in the terminal</string>

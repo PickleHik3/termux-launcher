@@ -355,6 +355,98 @@ public class AssistantChatViewTest {
         assertFalse("the user reads further up", chat.followsEnd());
     }
 
+    private static List<TextView> seen(View view) {
+        List<TextView> out = new ArrayList<>();
+        if (view.getVisibility() != View.VISIBLE) return out;
+        if (view instanceof TextView) out.add((TextView) view);
+        else if (view instanceof android.view.ViewGroup) {
+            for (int i = 0; i < ((android.view.ViewGroup) view).getChildCount(); i++) out.addAll(seen(((android.view.ViewGroup) view).getChildAt(i)));
+        }
+        return out;
+    }
+
+    /** What the thread shows, in order; the line with {@code tapped} is tapped first, where one is named. */
+    private static String said(AssistantChatView chat, String tapped) {
+        for (TextView view : tapped == null ? new ArrayList<TextView>() : seen(chat.thread())) {
+            if (!view.getText().toString().equals(tapped)) continue;
+            View line = view;
+            while (!line.isClickable() && line != chat.thread()) line = (View) line.getParent();
+            if (line != chat.thread()) line.performClick();
+            break;
+        }
+        layout(chat, chat.getWidth(), chat.getHeight());
+        StringBuilder out = new StringBuilder();
+        for (TextView view : seen(chat.thread())) out.append(out.length() == 0 ? "" : " | ").append(view.getText());
+        return out.toString();
+    }
+
+    private static AssistantChatView worked(AssistantJob job) {
+        AssistantChatView chat = attached();
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
+            "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, null, job.toJson())),
+            -1, new AssistantRows.Context()));
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(700 * d));
+        return chat;
+    }
+
+    private static AssistantJob ran(AssistantJob job, AssistantJob.Kind kind, String command, AssistantJob.State state, String printed) {
+        return job.with(command, AssistantJob.State.RUNNING, null, 0, false, kind, 4).lastBecame(state, state == AssistantJob.State.DONE ? 0 : null, printed);
+    }
+
+    @Test
+    public void eachStepIsALineThatOpensToAllOfItAndWhatItPrinted() {
+        AssistantJob job = ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "cat <<E\nmore\nE", AssistantJob.State.DONE, "more");
+        job = ran(job, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.REFUSED, "");
+        AssistantChatView chat = worked(job);
+        // One that was refused says so at once: its line would read as if it had run.
+        String closed = "build it | Now. | cat <<E | make | Not run | Done.";
+        assertEquals(closed, said(chat, null));
+        assertEquals("build it | Now. | cat <<E\nmore\nE | more | make | Not run | Done.", said(chat, "cat <<E"));
+        assertEquals("nothing more to see", said(chat, null), said(chat, "make"));
+        assertEquals(closed, said(chat, "cat <<E\nmore\nE"));
+    }
+
+    @Test
+    public void manyStepsInOnePlaceAreOneLineThatOpensToThem() {
+        AssistantJob job = AssistantJob.NONE;
+        for (String file : new String[] {"a", "b", "c"}) job = ran(job, AssistantJob.Kind.LOOK, "read " + file, AssistantJob.State.DONE, "");
+        AssistantChatView chat = worked(job);
+        assertEquals("build it | Now. | 3 steps | Done.", said(chat, null));
+        assertEquals("build it | Now. | 3 steps | read a | read b | read c | Done.", said(chat, "3 steps"));
+        assertEquals("build it | Now. | 3 steps | Done.", said(chat, "3 steps"));
+    }
+
+    @Test
+    public void whatAStepOpensComesUnderItAtTheEndOfTheThread() {
+        AssistantJob job = ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive");
+        opensUnderItself("make", new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE,
+            null, 2, null, null, null, null, null, null, null, null, job.toJson()));
+    }
+
+    /** The thread is laid out from its end: what a line of {@code last} opens there would push the line itself up. */
+    private static void opensUnderItself(String line, AssistantMessage last) {
+        AssistantChatView chat = attached();
+        List<AssistantMessage> messages = new ArrayList<>();
+        for (int i = 0; i < 20; i++) messages.add(user(10 + i, "and " + i));
+        messages.add(last);
+        chat.adapter().submit(AssistantRows.build(messages, -1, new AssistantRows.Context()));
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        int[] tops = new int[3];
+        for (int i = 0; i < 3; i++) {
+            String thread = said(chat, i == 0 ? null : line);
+            assertEquals(i == 1, thread.contains("five"));
+            android.graphics.Rect at = new android.graphics.Rect();
+            for (TextView view : seen(chat.thread())) {
+                if (view.getText().toString().equals(line)) chat.thread().offsetDescendantRectToMyCoords(view, at);
+            }
+            tops[i] = at.top;
+        }
+        assertEquals("opened", tops[0], tops[1]);
+        assertEquals("closed", tops[0], tops[2]);
+    }
+
     /** The rows Show brings come under the tapped line, which is the one the user looks at. */
     @Test
     public void whatShowOpensComesUnderTheTappedLine() {

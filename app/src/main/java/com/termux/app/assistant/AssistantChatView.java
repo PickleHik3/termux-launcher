@@ -148,7 +148,7 @@ final class AssistantChatView extends LinearLayout {
         addView(band, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
 
         threadFrame = new FrameLayout(context);
-        adapter = new AssistantThreadAdapter(actions, palette);
+        adapter = new AssistantThreadAdapter(actions, palette, this::keepInPlace);
         // What scrolls out under the face or the composer fades into the sheet, the thread's own padding too.
         thread = new RecyclerView(context) {
             @Override protected boolean isPaddingOffsetRequired() { return true; }
@@ -177,7 +177,7 @@ final class AssistantChatView extends LinearLayout {
         thread.setLayoutManager(layout);
         thread.setAdapter(adapter);
         thread.setItemAnimator(null);
-        thread.addItemDecoration(new AssistantThreadAdapter.Gap(AssistantUi.dp(context, 24)));
+        thread.addItemDecoration(new AssistantThreadAdapter.Gap());
         thread.setClipToPadding(false);
         thread.setPadding(AssistantUi.dp(context, 16), AssistantUi.dp(context, 8), AssistantUi.dp(context, 16),
             AssistantUi.dp(context, 16));
@@ -1018,7 +1018,7 @@ final class AssistantChatView extends LinearLayout {
     }
 
     /**
-     * Runs {@code change}, which gives or takes rows under the one with {@code key}: that one stays where it
+     * Runs {@code change}, which gives or takes what is under a line of the row with {@code key}: that one stays where it
      * is, or goes up by the empty room a short chat has over its first message.
      */
     void keepInPlace(@NonNull String key, @NonNull Runnable change) {

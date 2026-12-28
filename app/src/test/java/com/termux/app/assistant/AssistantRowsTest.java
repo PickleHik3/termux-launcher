@@ -175,7 +175,6 @@ public class AssistantRowsTest {
         AssistantRows.Row row = rows.stream().filter(r -> r.type == AssistantRows.Type.JOB).findFirst().get();
         assertFalse(row.jobLive);
         assertEquals(AssistantJob.State.REFUSED, row.job.last().state);
-        assertEquals(0, row.job.ran());
     }
 
     /** The way back to a dashboard, for as long as that Workspace is open. */

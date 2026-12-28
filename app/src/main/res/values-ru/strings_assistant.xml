@@ -84,17 +84,11 @@
     <string name="assistant_job_show_terminal">Показать терминал</string>
     <string name="assistant_job_failed">Ошибка, код %1$d</string>
     <string name="assistant_job_refused">Не выполнено</string>
-    <plurals name="assistant_job_ran">
-        <item quantity="one">Выполнена %1$d команда</item>
-        <item quantity="few">Выполнено %1$d команды</item>
-        <item quantity="many">Выполнено %1$d команд</item>
-        <item quantity="other">Выполнено %1$d команды</item>
-    </plurals>
     <plurals name="assistant_job_steps">
-        <item quantity="one">Выполнен %1$d шаг</item>
-        <item quantity="few">Выполнено %1$d шага</item>
-        <item quantity="many">Выполнено %1$d шагов</item>
-        <item quantity="other">Выполнено %1$d шага</item>
+        <item quantity="one">%1$d шаг</item>
+        <item quantity="few">%1$d шага</item>
+        <item quantity="many">%1$d шагов</item>
+        <item quantity="other">%1$d шага</item>
     </plurals>
     <string name="assistant_status_asking">Ждёт вашего ответа</string>
     <string name="assistant_status_working">Работает в терминале</string>
