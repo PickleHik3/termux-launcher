@@ -44,7 +44,7 @@ public final class SettingsCard {
         @NonNull public final String newLabel;
         /** What Apply wrote, as the registry holds it; null while this change was not written. */
         @Nullable public volatile String written;
-        /** What the setting held just before Apply wrote it; what Undo puts back. Null until applied. */
+        /** What the setting held just before Apply wrote it, or "follow"; what Undo puts back. Null until applied. */
         @Nullable public volatile String before;
 
         Item(@NonNull String id, @NonNull String title, @NonNull String oldValue, @NonNull String newValue,
