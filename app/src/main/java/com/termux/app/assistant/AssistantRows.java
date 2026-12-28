@@ -66,6 +66,8 @@ public final class AssistantRows {
         public int jobStep;
         /** It stands for all an ended answer did and said before its last words; and whether those rows are shown under it. */
         public boolean folds, unfolded;
+        /** It is one of those rows. */
+        public boolean inFold;
         /** The page's window shows the terminal; the shell is there to be opened. */
         public boolean jobInView, jobOpens;
         /** The page's terminal can be hidden, or shown again. */
@@ -127,7 +129,12 @@ public final class AssistantRows {
                 && retry == r.retry && error == r.error && offerE2b == r.offerE2b && key.equals(r.key)
                 && durationMs == r.durationMs && ttftMs == r.ttftMs && tokens == r.tokens
                 && thinking.equals(r.thinking) && thinkingMs == r.thinkingMs && thinkingLive == r.thinkingLive
-                && cardSignature.equals(r.cardSignature);
+                && cardSignature.equals(r.cardSignature) && inFold == r.inFold;
+        }
+
+        /** It is the step the user is asked about, on a card of its own. */
+        boolean asks() {
+            return jobLive && job != null && job.asks();
         }
 
         /** What an answer changed, or offers to change. */
@@ -268,7 +275,7 @@ public final class AssistantRows {
         @Nullable public java.util.Map<Long, SettingsCard> cards;
     }
 
-    /** From this many places with steps on, an ended answer folds what is above its last words. */
+    /** From this many places with steps on, an ended answer folds what is above its last words; and that many steps in one place fold. */
     static final int FOLDS_FROM = 3;
 
     private AssistantRows() {
@@ -407,6 +414,7 @@ public final class AssistantRows {
             boolean unfolded = context.unfolded.contains(messageId);
             if (unfolded) placed.get(0).goesOn = true;
             else placed.clear();
+            for (Row row : placed) row.inFold = true;
             placed.add(0, Row.ofWork(messageId, job, unfolded, context));
         }
         if (whole != null && (!words.isEmpty() || whole.stopped || whole.copyShare || whole.retry)) {

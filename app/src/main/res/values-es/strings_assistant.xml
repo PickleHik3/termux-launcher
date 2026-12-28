@@ -84,15 +84,10 @@
     <string name="assistant_job_show_terminal">Mostrar terminal</string>
     <string name="assistant_job_failed">Falló con el código %1$d</string>
     <string name="assistant_job_refused">No ejecutado</string>
-    <plurals name="assistant_job_ran">
-        <item quantity="one">%1$d comando ejecutado</item>
-        <item quantity="many">%1$d comandos ejecutados</item>
-        <item quantity="other">%1$d comandos ejecutados</item>
-    </plurals>
     <plurals name="assistant_job_steps">
-        <item quantity="one">%1$d paso completado</item>
-        <item quantity="many">%1$d pasos completados</item>
-        <item quantity="other">%1$d pasos completados</item>
+        <item quantity="one">%1$d paso</item>
+        <item quantity="many">%1$d pasos</item>
+        <item quantity="other">%1$d pasos</item>
     </plurals>
     <string name="assistant_status_asking">Esperando tu respuesta</string>
     <string name="assistant_status_working">Trabajando en la terminal</string>

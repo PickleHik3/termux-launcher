@@ -22,7 +22,7 @@ public final class AssistantJob {
     /** Where a step is. {@link #ASKING} waits for the user's word. */
     public enum State { ASKING, RUNNING, DONE, REFUSED, STOPPED }
 
-    /** What a step is, for the words it is asked about and counted with. */
+    /** What a step is, for the words it is asked about and the icon it stands with. */
     public enum Kind {
         /** A command line in a terminal. */
         COMMAND,
@@ -107,7 +107,7 @@ public final class AssistantJob {
     }
 
     /** The commands that ran, so not the ones refused or still asked about. */
-    public int ran() {
+    int ran() {
         int n = 0;
         for (Step step : steps) {
             if (step.state != State.REFUSED && step.state != State.ASKING) n += step.builds() ? step.command.split("\n").length : 1;
@@ -158,12 +158,6 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, at));
         return new AssistantJob(next);
-    }
-
-    /** Whether every step is a command: an agent's job has others, and is counted in steps. */
-    public boolean commandsOnly() {
-        for (Step step : steps) if (step.kind != Kind.COMMAND && step.kind != Kind.PROGRAM) return false;
-        return true;
     }
 
     /** The newest step waits for the user's word; {@code once}: for this step alone. */

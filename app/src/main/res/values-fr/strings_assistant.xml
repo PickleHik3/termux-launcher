@@ -84,15 +84,10 @@
     <string name="assistant_job_show_terminal">Afficher le terminal</string>
     <string name="assistant_job_failed">Échec avec le code %1$d</string>
     <string name="assistant_job_refused">Non exécutée</string>
-    <plurals name="assistant_job_ran">
-        <item quantity="one">%1$d commande exécutée</item>
-        <item quantity="many">%1$d commandes exécutées</item>
-        <item quantity="other">%1$d commandes exécutées</item>
-    </plurals>
     <plurals name="assistant_job_steps">
-        <item quantity="one">%1$d étape terminée</item>
-        <item quantity="many">%1$d étapes terminées</item>
-        <item quantity="other">%1$d étapes terminées</item>
+        <item quantity="one">%1$d étape</item>
+        <item quantity="many">%1$d étapes</item>
+        <item quantity="other">%1$d étapes</item>
     </plurals>
     <string name="assistant_status_asking">En attente de votre réponse</string>
     <string name="assistant_status_working">Travail dans le terminal</string>

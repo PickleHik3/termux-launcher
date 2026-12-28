@@ -84,13 +84,9 @@
     <string name="assistant_job_show_terminal">Terminal anzeigen</string>
     <string name="assistant_job_failed">Fehlgeschlagen mit Code %1$d</string>
     <string name="assistant_job_refused">Nicht ausgeführt</string>
-    <plurals name="assistant_job_ran">
-        <item quantity="one">%1$d Befehl ausgeführt</item>
-        <item quantity="other">%1$d Befehle ausgeführt</item>
-    </plurals>
     <plurals name="assistant_job_steps">
-        <item quantity="one">%1$d Schritt erledigt</item>
-        <item quantity="other">%1$d Schritte erledigt</item>
+        <item quantity="one">%1$d Schritt</item>
+        <item quantity="other">%1$d Schritte</item>
     </plurals>
     <string name="assistant_status_asking">Wartet auf deine Antwort</string>
     <string name="assistant_status_working">Arbeitet im Terminal</string>

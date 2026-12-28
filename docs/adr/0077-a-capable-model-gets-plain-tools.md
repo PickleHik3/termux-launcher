@@ -92,9 +92,14 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     says which chats work, and a dot on its button that one waits for the user.
 12. **Steps stand where they were taken**, between the words before and after them. A step keeps how
     long the answer was at that moment, so the order is the same while it is written, when the chat is
-    opened again and after the app was ended midway. The newest steps are open and the others fold in
-    place; once an answer with steps in three or more places has ended, all above its last words folds to
-    one line (chosen by the developer from pictures, over leaving it all and over never folding).
+    opened again and after the app was ended midway. Each step that ended is one quiet line with an icon
+    for its kind, which opens to all of it and what it printed. Three or more in one place are one line;
+    so is all above an answer's last words, once it has ended with steps in three or more places (chosen
+    by the developer from pictures, over leaving it all and over never folding). These lines look like
+    the model's thinking, with no box: a card is only for a step that asks. Boxes among the words looked
+    like the message box (chosen from pictures, over a count in the row under the answer and over a
+    small chip). What such a line opens is one close list: a circle on the thin line for each step, and
+    the words between them small, since they are not the answer (the developer's wish).
 13. **In doubt, as pi does it** (the developer, 2026-12-28): the goal is what pi's users have, with as
     little steering of the model as can be. So a command has no time limit unless the model gives one,
     the same call may be made again and again, and a request that fails in passing (a server's own fault,

@@ -249,10 +249,10 @@ Workspace with a pane for each program, and goes there while it works.
 - **Stop** in the message box, or beside the small face, ends the answer and the command.
 - **A Workspace it set up is yours.** Its programs run on after the answer, and after you delete the
   chat. **Go to** under the answer takes you back there.
-- **What it did stands where it did it**, between what it said before and after. **Show** lists the
-  commands and what they printed. A long piece of work folds to one line above the answer once it is done,
-  and **Show** opens all of it. **Open in Workspace** makes its terminal one of yours; that chat can still
-  use it.
+- **What it did stands where it did it**, between what it said before and after. Tap a step to see
+  all of it and what it printed. A long piece of work folds to one line above the answer once it is done,
+  such as "7 steps": tap it to open them. **Open in Workspace** makes its terminal one of yours; that chat
+  can still use it.
 
 **Settings › AI features › Assistant** has more to choose. A change counts from the next answer, and only
 for answers from an online model.
