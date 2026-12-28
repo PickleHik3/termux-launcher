@@ -1918,8 +1918,26 @@ public final class ControlBarLayout {
     private void syncFoot(float barBottomAbovePx, float drawnStackPx) {
         mFootBarBottomAbovePx = barBottomAbovePx;
         mFootDrawnStackPx = drawnStackPx;
-        mBar.setFoot(ControlBarPlacement.footPx(flushEdge(mBar.form()), peekUnder(), mSheetBehind,
-            barBottomAbovePx, drawnUnderPx(drawnStackPx)), footReachPx());
+        int reach = footReachPx();
+        // A rail's runs on to its side instead, as far at every height of the stack.
+        int side = mBar.form().isRail() ? sideFootPx() : 0;
+        mBar.setFoot(side > 0 ? side : ControlBarPlacement.footPx(flushEdge(mBar.form()), peekUnder(), mSheetBehind,
+            barBottomAbovePx, drawnUnderPx(drawnStackPx)), Math.max(side, reach));
+    }
+
+    /** How far a Docked rail's card runs on to the screen's edge, under the camera there ({@link ControlBarPlacement#sideFootPx}). */
+    private int sideFootPx() {
+        boolean onLeft = railLeft();
+        return ControlBarPlacement.sideFootPx(flushEdge(mBar.form()), sideNavigationPx(onLeft),
+            railEdgeMarginPx(onLeft, marginPx()), hostEdgeGapPx(onLeft));
+    }
+
+    /** Android's navigation on that side of the window (three buttons with the phone turned), px. */
+    private int sideNavigationPx(boolean onLeft) {
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mHost);
+        if (insets == null) return 0;
+        Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
+        return onLeft ? nav.left : nav.right;
     }
 
     /**

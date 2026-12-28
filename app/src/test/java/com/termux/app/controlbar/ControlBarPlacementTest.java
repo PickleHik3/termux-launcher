@@ -274,6 +274,16 @@ public class ControlBarPlacementTest {
         assertEquals(0, ControlBarPlacement.footPx(ControlBarPlacement.FlushEdge.LEFT, false, rest, 0f));
     }
 
+    /** Beside the camera a Docked rail's card runs on to the screen's edge; Android's buttons draw their own ground. */
+    @Test
+    public void aDockedRailsCardRunsOnUnderTheCameraToTheScreensSide() {
+        ControlBarPlacement.FlushEdge left = ControlBarPlacement.FlushEdge.LEFT;
+        assertEquals(136 + 11, ControlBarPlacement.sideFootPx(left, 0, 11, 136));
+        assertEquals(0, ControlBarPlacement.sideFootPx(left, 126, 0, 126));
+        assertEquals("Floating", 0, ControlBarPlacement.sideFootPx(ControlBarPlacement.FlushEdge.NONE, 0, 11, 136));
+        assertEquals("a row", 0, ControlBarPlacement.sideFootPx(ControlBarPlacement.FlushEdge.BOTTOM, 0, 11, 136));
+    }
+
     /**
      * A Docked keyboard laid out down wears the band under the pill and is cut with it: the stack
      * counts that band though it draws nothing there (pong 2026-12-13: the Dock's card stopped at
