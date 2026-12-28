@@ -44,11 +44,11 @@ terl.drawer_tool	Drawer item. Shows the drawer's button in Home's bottom row. Pe
 bar.rail_side	Dock side in landscape. Which side of the screen the Dock stands on when the phone is turned sideways. People say: move the dock to the left in landscape; put the dock on the other side
 bar.rail_size	Dock size in landscape. How big the Dock and its icons are when the phone is turned sideways, in percent; smaller leaves more room for your windows. People say: make the dock smaller in landscape; bigger dock icons when the phone is sideways; the dock takes too much room in landscape
 bar.reading	Status shown. Shows status where it last stood, or hides it. Status says where. People say: show the battery on the bar; hide the reading on the bar
-bar.show_processor	Processor. Shows how busy the processor is in the dock's status. People say: hide the processor in the dock
-bar.show_memory	Memory. Shows how much memory is in use in the dock's status. People say: hide the memory in the dock
-bar.show_battery	Battery. Shows the battery's charge in the dock's status. People say: hide the battery in the dock
-bar.show_weather	Weather. Shows the weather and temperature in the dock's status. People say: hide the weather in the dock
-bar.show_media	Now playing. Shows what is playing in the dock's status, in the weather's place. People say: hide the music in the dock
+bar.show_processor	Processor. Shows how busy the processor is, where Status stands. A Dock you arranged keeps its own items. People say: hide the processor in the dock
+bar.show_memory	Memory. Shows how much memory is in use, where Status stands. A Dock you arranged keeps its own items. People say: hide the memory in the dock
+bar.show_battery	Battery. Shows the battery's charge, where Status stands. A Dock you arranged keeps its own items. People say: hide the battery in the dock
+bar.show_weather	Weather. Shows the weather and temperature, where Status stands. A Dock you arranged keeps its own items. People say: hide the weather in the dock
+bar.show_media	Now playing. Shows what is playing in the weather's place. A Dock you arranged keeps its own items. People say: hide the music in the dock
 bar.apps_per_page	Apps per page. How many apps each page of the dock holds; 0 fits as many as the dock has room for. People say: fewer apps in the dock; show five apps in the dock
 bar.app_icon_size	Dock icon size. How big the app icons in the dock are, in percent; 200 makes them as big as the dock has room for. People say: bigger icons in the dock; make the dock icons smaller; make the dock icons as big as they go
 bar.app_gap	Dock icon spacing. The space between the app icons in the dock, in dp; -1 spreads them evenly across it. People say: more space between dock icons; pack the dock icons closer

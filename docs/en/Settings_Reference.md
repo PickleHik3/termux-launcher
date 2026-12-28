@@ -24,11 +24,11 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Dock side in landscape | `bar.rail_side` | right, left | right | Which side of the screen the Dock stands on when the phone is turned sideways. |
 | Dock size in landscape | `bar.rail_size` | 60 to 150 | 100 | How big the Dock and its icons are when the phone is turned sideways, in percent; smaller leaves more room for your windows. |
 | Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
-| Processor | `bar.show_processor` | false, true | true | Shows how busy the processor is in the dock's status. |
-| Memory | `bar.show_memory` | false, true | true | Shows how much memory is in use in the dock's status. |
-| Battery | `bar.show_battery` | false, true | true | Shows the battery's charge in the dock's status. |
-| Weather | `bar.show_weather` | false, true | true | Shows the weather and temperature in the dock's status. |
-| Now playing | `bar.show_media` | false, true | true | Shows what is playing in the dock's status, in the weather's place. |
+| Processor | `bar.show_processor` | false, true | true | Shows how busy the processor is, where Status stands. A Dock you arranged keeps its own items. |
+| Memory | `bar.show_memory` | false, true | true | Shows how much memory is in use, where Status stands. A Dock you arranged keeps its own items. |
+| Battery | `bar.show_battery` | false, true | true | Shows the battery's charge, where Status stands. A Dock you arranged keeps its own items. |
+| Weather | `bar.show_weather` | false, true | true | Shows the weather and temperature, where Status stands. A Dock you arranged keeps its own items. |
+| Now playing | `bar.show_media` | false, true | true | Shows what is playing in the weather's place. A Dock you arranged keeps its own items. |
 | Apps per page | `bar.apps_per_page` | 0 to 12 | 0 | How many apps each page of the dock holds; 0 fits as many as the dock has room for. |
 | Dock icon size | `bar.app_icon_size` | 70 to 200 | 100 | How big the app icons in the dock are, in percent; 200 makes them as big as the dock has room for. |
 | Dock icon spacing | `bar.app_gap` | -1 to 32 | -1 | The space between the app icons in the dock, in dp; -1 spreads them evenly across it. |
