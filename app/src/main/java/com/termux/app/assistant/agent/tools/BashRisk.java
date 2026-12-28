@@ -240,8 +240,10 @@ public final class BashRisk {
         ShellLine.Command command = commands.get(which);
         int at = 0;
         while (at < command.words.size() && (LEADS.contains(command.words.get(at)) || ASSIGNS.matcher(command.words.get(at)).matches())) at++;
-        if (at < command.words.size() && command.words.get(at).equals("eval")) {
-            List<ShellLine.Command> told = ShellLine.read(String.join(" ", command.words.subList(at + 1, command.words.size()))).commands;
+        int eval = at;
+        while (at < command.words.size() && command.words.get(at).equals("eval")) at++;
+        if (at > eval) {
+            List<ShellLine.Command> told = ShellLine.read(String.join(" ", command.words.subList(at, command.words.size()))).commands;
             for (int i = 0; i < told.size(); i++) here = gone(told, i, here);
             return here;
         }

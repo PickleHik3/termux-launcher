@@ -248,7 +248,8 @@ final class Ground {
         int hole = hole(path);
         int folder = hole < 0 ? -1 : path.lastIndexOf('/', hole);
         if (path.startsWith("/") || path.startsWith("~")) return look.own(hole < 0 ? path : path.substring(0, Math.max(0, folder)));
-        return hole < 0 || folder > 0 || path.charAt(hole) == '*' ? stays : stays && closed;
+        // What stands before the hole keeps it in the folder: app-$v and app/$v.
+        return hole != 0 || path.charAt(hole) == '*' ? stays : stays && closed;
     }
 
     /** What writing to {@code path} does, adding to it as well: a file of the user's is then not as it was. */

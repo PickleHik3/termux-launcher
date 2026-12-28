@@ -34,8 +34,8 @@ final class CommandRisk {
     private static final Set<String> PRIVATE = set("termux-sms-list", "termux-sms-inbox", "termux-call-log", "termux-contact-list",
         "termux-notification-list", "termux-clipboard-get");
     private static final String SQL_WRITES = "(?is).*\\b(delete|drop|update|insert|replace|alter|create)\\b.*";
-    /** A text in an awk program, and what writes a file or runs a command once those are out of the way. */
-    private static final Pattern AWK_TEXT = Pattern.compile("\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"", Pattern.DOTALL);
+    /** A text in an awk program or what it prints in parentheses, and what writes a file or runs a command once those are out of the way. */
+    private static final Pattern AWK_TEXT = Pattern.compile("(?<=\\bprintf?)\\s*\\([^()]*\\)|\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"", Pattern.DOTALL);
     private static final Pattern AWK_WRITES = Pattern.compile("\\bsystem\\s*\\(|\\bprintf?\\b[^;}\n]*(>|(?<!\\|)\\|(?!\\|))|\\|\\s*getline");
     private static final String VERSION = "v?[0-9][0-9.]*";
 

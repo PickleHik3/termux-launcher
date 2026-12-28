@@ -107,7 +107,7 @@ public class BashRiskTest {
             "tmux new -d 'cd ~/x && rm y'", "ssh host <<EOF\nrm x\nEOF", "d=~/x; rm -rf \"$d\"", "files=(~/a ~/b); rm \"${files[@]}\"", "gh release delete v1", "gh api -X DELETE repos/me/x");
         is(Risk.OVERWRITE,
             "sed -i -E \"s/(foo|bar)/baz/\" ~/.bashrc", "sed -i \"s/version(1)/version(2)/\" ~/project/x.c", "perl -i -pe 's/(a)/b/' ~/diary.txt",
-            "awk -i inplace '{print $1; print $2}' ~/diary.txt", "awk '{print > \"/sdcard/x\"}' a", "awk '{print $1 | \"sh\"}' a", "xxd a.txt ~/diary.txt", "xxd -r -p a.txt ~/diary.txt",
+            "awk -i inplace '{print $1; print $2}' ~/diary.txt", "awk '{print > \"/sdcard/x\"}' a", "awk '{print $1 | \"sh\"}' a", "awk '{print($1) > \"/sdcard/x\"}' a", "xxd a.txt ~/diary.txt", "xxd -r -p a.txt ~/diary.txt",
             "grep -rl foo ~/project | xargs sed -i 's/foo/bar/g'", "grep -rl foo ~/project | xargs perl -pi -e 's/a/b/'", "ls ~/x | xargs gzip", "ls ~/x | xargs tee",
             "ls ~/x | xargs cp -t ~/photos", "cp a.txt \\\n  ~/project/", "tar xzf a.tgz \\\n  -C ~/project", "echo a \\\n  > ~/x", "echo hi 1> ~/x", "{ echo a; } > ~/x", "(echo a) >> ~/x");
         is(Risk.ALWAYS, "bash -c 'sudo ls'", "echo x | bash -c \"tsu\"", "adb shell su -c ls");
@@ -156,11 +156,11 @@ public class BashRiskTest {
     public void everydayWorkStaysUnasked() {
         is(Risk.READ, "git -C ~/project status", "git -C ~/p log --oneline", "find ~ -name x -exec grep -l y {} +", "tar tf ~/a.tar", "unzip -l ~/a.zip", "sort ~/a.txt",
             "sed -n 's/i/j/p' ~/x", "sed -E 's/i/j/' ~/x", "git config user.name", "fd -e jpg . ~/photos", "crontab -l", "ls | xargs -n 1 cat", "git remote -v", "bash -c 'ls ~'", "for f in *.txt; do wc -l \"$f\"; done", "while read -r l; do echo \"$l\"; done < a.txt",
-            "xxd -l 16 ~/a.bin", "awk '{print $1}' ~/a.txt", "awk '$3 > 5' ~/a.txt", "awk '$3 > \"2024-01-01\"' ~/a.txt", "awk '{print ($1 == \"a|b\" || $2)}' ~/a.txt", "command -v rm", "if command -v su >/dev/null; then echo yes; fi", "echo 'rm ~/x'", "ls \\\n  ~", "[ -f ~/x ] && echo \"yes; rm\"", "echo $((1 + 2))", "case $x in a) echo b ;; *) echo c ;; esac");
+            "xxd -l 16 ~/a.bin", "awk '{print $1}' ~/a.txt", "awk '$3 > 5' ~/a.txt", "awk '$3 > \"2024-01-01\"' ~/a.txt", "awk '{print ($3 > 5 ? \"a\" : \"b\")}' ~/a.txt", "awk '{print ($1 == \"a|b\" || $2)}' ~/a.txt", "command -v rm", "if command -v su >/dev/null; then echo yes; fi", "echo 'rm ~/x'", "ls \\\n  ~", "[ -f ~/x ] && echo \"yes; rm\"", "echo $((1 + 2))", "case $x in a) echo b ;; *) echo c ;; esac");
         is(Risk.CHANGE, "git checkout main", "git checkout -b feature/x", "git switch main", "git push origin main", "git stash", "tar xzf a.tgz", "tar czf a.tgz .",
             "unzip a.zip", "gzip a.txt", "ln -s a b", "patch -p1 < a.patch", "rsync -a a/ b/", "perl -pi -e s/a/b/ x.txt", "pip install -q requests",
             "pip install -e .", "ls | xargs rm", "find . -name '*.pyc' -delete", "find . -name '*.o' | grep -v keep | xargs rm -f", "find . -name '*.o' -exec rm {} +",
-            "grep -rl foo . | xargs sed -i 's/foo/bar/g'", "find . -name '*.o' | while read -r f; do rm \"$f\"; done", "rm -rf \"$PWD/build\"", "rm -rf $(pwd)/build",
+            "grep -rl foo . | xargs sed -i 's/foo/bar/g'", "find . -name '*.o' | while read -r f; do rm \"$f\"; done", "rm -rf \"$PWD/build\"", "rm -rf $(pwd)/build", "v=$(head -1 VERSION); rm -rf \"app-$v\"",
             "rm \"$(ls -t | head -1)\"", "for f in $(grep -rl TODO .); do sed -i s/a/b/ \"$f\"; done", "dir=build; bash -c \"rm -rf $dir\"", "bash -c 'for f in *.o; do rm \"$f\"; done'", "bash b.sh ~/a.txt; bash -c 'd=out; rm -rf \"$d\"'",
             "python3 -m venv .venv && source .venv/bin/activate && rm -rf \"$tmp/x\"", "scp a.txt host:", "scp host:x y.txt",
             "tmp=$(mktemp -d); cp ~/a.txt \"$tmp\"; rm -rf \"$tmp\"", "OUT=build; rm -rf $OUT/tmp", "python3 server.py & sleep 1; kill $!", "python3 server.py & PID=$!; sleep 1; kill $PID",
