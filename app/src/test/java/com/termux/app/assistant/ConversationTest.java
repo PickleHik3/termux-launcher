@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 /** The conversation's rules, over in-memory ports: no SQLite, no model, no views. */
 @RunWith(RobolectricTestRunner.class)
@@ -424,6 +425,59 @@ public class ConversationTest {
         assertEquals(15, listed().size());
         assertEquals(all.get(16), listed().get(14));
         assertEquals(0, older());
+    }
+
+    /** What the two pages show together, as they are read one after the other. */
+    private List<Long> bothPages() {
+        load("", false);
+        List<Long> ids = listed();
+        int older = older();
+        assertTrue(ids.size() <= 15 && (older == 0 || ids.size() == 15));
+        load("", true);
+        assertEquals("the History row counts what its page lists", older, listed().size());
+        ids.addAll(listed());
+        return ids;
+    }
+
+    @Test public void anyMixOfDeletesUndosAndOpensLosesNothingElse() {
+        for (int seed = 0; seed < 40; seed++) {
+            setUp();
+            Random random = new Random(seed);
+            List<Long> left = chats(22), waiting = new ArrayList<>(), before = left;
+            long open = -1L, openBefore = -1L;
+            for (int step = 0; step < 25; step++) {
+                String at = "seed " + seed + " step " + step;
+                int kind = random.nextInt(6);
+                if (kind <= 1 && !left.isEmpty()) {
+                    before = left;
+                    openBefore = open;
+                    waiting = new ArrayList<>();
+                    for (long id : left) if (random.nextInt(5) == 0) waiting.add(id);
+                    if (waiting.isEmpty()) waiting.add(left.get(0));
+                    left = new ArrayList<>(before);
+                    left.removeAll(waiting);
+                    c.delete(waiting);
+                    if (waiting.contains(open)) open = -1L;
+                } else if (kind <= 3 && !waiting.isEmpty()) {
+                    assertTrue(at, c.undoDelete(waiting.get(0)));
+                    left = before;
+                    if (waiting.contains(openBefore)) open = openBefore;
+                    waiting = new ArrayList<>();
+                } else if (kind == 4 && !left.isEmpty()) {
+                    // Another chat takes the page of one that was deleted: that one cannot come back.
+                    if (waiting.contains(openBefore)) waiting = new ArrayList<>();
+                    open = left.get(random.nextInt(left.size()));
+                    c.open(open);
+                } else if (kind == 5) {
+                    waiting = new ArrayList<>();
+                    c.commitDelete();
+                }
+                settle();
+                assertEquals(at, left, bothPages());
+                assertEquals(at, open, c.openChatId());
+                assertEquals(at, left.size() + waiting.size(), store.chats.size());
+            }
+        }
     }
 
     // ------------------------------------------------- deleting the chat that is answering
