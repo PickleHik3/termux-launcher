@@ -85,11 +85,11 @@ maker decides whether that sends it online.
 **Use first: Local does not keep everything on the phone.** Once an online model is set up:
 
 - a feature with no local model to run uses the online one, on a phone too small for a local model too;
-- **Tidy dictation** also sends the text there when its local model has no room in memory, even one you
-  picked yourself.
+- **Tidy dictation** on **Automatic** also sends the text there when its local model has no room in memory.
+  With a local model you picked, the text stays on the phone and is left as heard at those times.
 
-To keep what you dictate on the phone, use the **On-device** speech engine and set Tidy dictation to **Raw
-text** or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
+To keep what you dictate on the phone, use the **On-device** speech engine, and for Tidy dictation pick a
+model under **Local** and keep it installed, set **Raw text**, or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
 [Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
 ## Local model

@@ -131,9 +131,10 @@ Both levels use the cleanup model.
 
 **When your words go online.** With the **On-device** engine the sound never leaves the phone, and without
 an [online model](On_Device_AI.md#online-model) the text does not either. With an online model, the text is
-sent to its service when you pick it here, when **Model** is **Automatic** and **Use first** is **Online**,
-when no local cleanup model is installed, and when the local one has no room in memory. **Raw text**, or
-**Tidy dictation** off, keeps the text on the phone.
+sent to its service when you pick it here, when no local cleanup model is installed, and, with **Model** on
+**Automatic**, when **Use first** is **Online** or the local model has no room in memory. A local model you
+picked keeps the text on the phone: with no room for it, the text is left as heard. **Raw text**, or
+**Tidy dictation** off, keeps it there too.
 
 The phone's own recognizer is different: it gets the sound itself, and its maker decides whether that goes
 online. You use it:
