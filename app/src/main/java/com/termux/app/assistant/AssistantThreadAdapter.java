@@ -225,7 +225,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         AssistantRows.Type type = AssistantRows.Type.values()[viewType];
         switch (type) {
             case USER: return new UserHolder(context);
-            case ANSWER: return new AnswerHolder(context, actions, expandedThinking);
+            case ANSWER: return new AnswerHolder(context, actions, inPlace, expandedThinking);
             case WAITING: return new StatusHolder(context, actions);
             case UNSURE: return StatusHolder.unsure(context);
             case ERROR: return new ErrorHolder(context, actions);
@@ -469,7 +469,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private String boundThinking = "";
         private AssistantRows.Row row;
 
-        AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded) {
+        AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<Long> expanded) {
             super(new LinearLayout(context));
             this.actions = actions;
             this.expanded = expanded;
@@ -495,7 +495,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             thinkingHeader.setOnClickListener(v -> {
                 if (row == null) return;
                 if (!expanded.remove(row.messageId)) expanded.add(row.messageId);
-                applyThinkingOpen(row);
+                inPlace.keep(row.key, () -> applyThinkingOpen(row));
             });
             column = new LinearLayout(context);
             column.setOrientation(LinearLayout.VERTICAL);

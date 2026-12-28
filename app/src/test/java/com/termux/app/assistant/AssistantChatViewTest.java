@@ -424,6 +424,12 @@ public class AssistantChatViewTest {
             null, 2, null, null, null, null, null, null, null, null, job.toJson()));
     }
 
+    @Test
+    public void whatThinkingOpensComesUnderItAtTheEndOfTheThread() {
+        opensUnderItself("Thought", new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Done.", AssistantMessage.STATE_COMPLETE,
+            null, 2, null, null, null, "one\ntwo\nthree\nfour\nfive", null));
+    }
+
     /** The thread is laid out from its end: what a line of {@code last} opens there would push the line itself up. */
     private static void opensUnderItself(String line, AssistantMessage last) {
         AssistantChatView chat = attached();
