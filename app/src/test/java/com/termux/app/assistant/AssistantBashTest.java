@@ -42,6 +42,15 @@ public class AssistantBashTest {
         assertFalse(run("ls > out; cat out").contains("\033["));
     }
 
+    /** What the model is told, or a log holds, would have what stands around the command in it. */
+    @Test
+    public void aCommandThatTracesItselfOrTurnsItsOwnOutputRunsBare() throws Exception {
+        folder.newFolder("sub");
+        assertEquals("+ ls\nsub\n", run("set -x\nls"));
+        assertEquals("+ ls\nsub\n", run("set -ex; ls"));
+        assertEquals("sub\n", run("exec > >(tee log.txt) 2>&1; ls"));
+    }
+
     @Test
     public void theCommandRunsAsItWouldAlone() throws Exception {
         assertEquals("bash: line 2: nosuch: command not found\n", run("true\nnosuch"));
