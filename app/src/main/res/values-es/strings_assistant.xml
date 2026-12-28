@@ -115,6 +115,7 @@
     <string name="assistant_error_model_gone">El servidor ya no ofrece este modelo.</string>
     <string name="assistant_error_key_refused">El servidor no aceptó tu clave.</string>
     <string name="assistant_error_free_settings_body">Revísala en Ajustes, en IA.</string>
+    <string name="assistant_error_said">El servidor respondió con un error.</string>
     <string name="assistant_error_offline">No se puede acceder al servidor.</string>
     <string name="assistant_error_offline_body">Comprueba la conexión e inténtalo de nuevo.</string>
     <string name="assistant_use_e2b">Usar Gemma E2B</string>

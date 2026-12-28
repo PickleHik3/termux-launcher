@@ -24,7 +24,7 @@ public final class AssistantRows {
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
         MODEL_STOPPED, TIMEOUT, EMPTY, OTHER, NOT_LOADED, NOT_DOWNLOADED, MEMORY,
-        SERVER_BUSY, FREE_LIMIT, MODEL_GONE, KEY_REFUSED, OFFLINE
+        SERVER_BUSY, FREE_LIMIT, MODEL_GONE, KEY_REFUSED, SAID, OFFLINE
     }
 
     /** The one action an error row offers beside the standard ones. */
@@ -441,6 +441,7 @@ public final class AssistantRows {
     public static ErrorKind errorKind(@Nullable String code) {
         if (code == null) return ErrorKind.OTHER;
         if (code.startsWith(AssistantMessage.ERROR_FREE_LIMIT)) return ErrorKind.FREE_LIMIT;
+        if (code.startsWith(AssistantMessage.ERROR_SAID + "@")) return ErrorKind.SAID;
         switch (code) {
             case AssistantMessage.ERROR_RUNTIME_DIED: return ErrorKind.MODEL_STOPPED;
             case AssistantMessage.ERROR_TIMEOUT: return ErrorKind.TIMEOUT;
@@ -470,6 +471,7 @@ public final class AssistantRows {
             case FREE_LIMIT: return R.string.assistant_error_free_limit;
             case MODEL_GONE: return R.string.assistant_error_model_gone;
             case KEY_REFUSED: return R.string.assistant_error_key_refused;
+            case SAID: return R.string.assistant_error_said;
             case OFFLINE: return R.string.assistant_error_offline;
             default: return R.string.assistant_error_other;
         }
@@ -477,7 +479,8 @@ public final class AssistantRows {
 
     /**
      * A second line for the errors that have one, or 0. A free limit's line takes the time it lifts
-     * when {@link #freeLimitLiftsAt} knows it ({@code assistant_error_free_limit_body_at}).
+     * when {@link #freeLimitLiftsAt} knows it ({@code assistant_error_free_limit_body_at}); a
+     * {@link ErrorKind#SAID} one's line is {@link AssistantMessage#serverWords}.
      */
     @StringRes
     public static int errorBody(@NonNull ErrorKind kind, boolean offerE2b) {

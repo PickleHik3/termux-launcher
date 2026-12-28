@@ -169,6 +169,8 @@ public class TaiRemoteClientTest {
         String body = "[{\"error\":{\"code\":429,\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.RetryInfo\","
             + "\"retryDelay\": \"17s\"}]}}]";
         assertEquals(17_000L, TaiRemoteClient.rateLimitWaitMs(429, null, body, 0, 120_000L, 0L));
+        // An account with nothing left is not asked again.
+        assertEquals(-1L, TaiRemoteClient.rateLimitWaitMs(429, null, "{\"error\":{\"code\":\"insufficient_quota\"}}", 0, 120_000L, 0L));
         // The header wins over the body.
         assertEquals(2_000L, TaiRemoteClient.rateLimitWaitMs(429, "2", body, 0, 120_000L, 0L));
     }

@@ -93,6 +93,11 @@ public final class TaiRemoteClient {
     /** An account with nothing left, whatever status that came with: no moment's trouble. */
     private static final Pattern NO_CREDIT = Pattern.compile("quota|billing|budget|balance|credit", Pattern.CASE_INSENSITIVE);
 
+    /** Whether a refusal's code or words speak of the account and not of the moment: waiting lifts no such limit. */
+    public static boolean aboutTheAccount(@NonNull String words) {
+        return NO_CREDIT.matcher(words).find();
+    }
+
     /** The outcome of {@link #checkUrl}. */
     public enum UrlVerdict {
         /** https to any host. */
@@ -187,7 +192,7 @@ public final class TaiRemoteClient {
         @NonNull
         public Failure failure() {
             if (refusesKey(status)) return Failure.BAD_KEY;
-            if (status == 429) return Failure.LIMIT;
+            if (status == 429 && !aboutTheAccount(code + " " + error)) return Failure.LIMIT;
             if ("remote_unreachable".equals(code) || "remote_timeout".equals(code)) return Failure.OFFLINE;
             return Failure.OTHER;
         }
@@ -702,7 +707,8 @@ public final class TaiRemoteClient {
      * How long to wait before asking again after {@code status}, or {@code -1} for no retry: a 429
      * earns one at most {@link #MAX_RATE_LIMIT_RETRIES} times, a busy server (503, 529) at most
      * {@link #MAX_BUSY_RETRIES} times. The wait is the server's {@code Retry-After} (seconds or a
-     * date), else Gemini's {@code retryDelay} in the body, else a doubling backoff. A wait over
+     * date), else Gemini's {@code retryDelay} in the body, else none for an account with nothing left
+     * ({@link #aboutTheAccount}), else a doubling backoff. A wait over
      * {@link #MAX_RATE_LIMIT_WAIT_MS}, or over what is left of the caller's {@code budgetMs} (what is
      * left of its timeout since the request began), is no retry: the caller hears the error now.
      */
@@ -712,6 +718,7 @@ public final class TaiRemoteClient {
         if (status != 429 && !busy) return -1L;
         if (retriesSoFar >= (busy ? MAX_BUSY_RETRIES : MAX_RATE_LIMIT_RETRIES)) return -1L;
         long wait = serverWaitMs(retryAfter, body, nowMs);
+        if (wait < 0 && !busy && body != null && aboutTheAccount(body)) return -1L;
         if (wait < 0) wait = (busy ? BUSY_BACKOFF_MS : RATE_LIMIT_BACKOFF_MS) << retriesSoFar;
         if (wait > MAX_RATE_LIMIT_WAIT_MS || wait > budgetMs) return -1L;
         return wait;
@@ -914,7 +921,7 @@ public final class TaiRemoteClient {
             String generated = error == null ? "" : error.optString(FAILED_GENERATION, "");
             if (!generated.isEmpty()) failed.put(FAILED_GENERATION, generated);
             int status = failed.optInt("_statusCode");
-            if ((status >= 500 || status == 429) && !NO_CREDIT.matcher(code + " " + message).find()) failed.put(PASSING, true);
+            if ((status >= 500 || status == 429) && !aboutTheAccount(code + " " + message)) failed.put(PASSING, true);
             emitError(sink, failed);
             return true;
         }

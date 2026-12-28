@@ -116,6 +116,7 @@
     <string name="assistant_error_model_gone">The server no longer offers this model.</string>
     <string name="assistant_error_key_refused">The server didn\'t accept your key.</string>
     <string name="assistant_error_free_settings_body">Check it in Settings, under AI.</string>
+    <string name="assistant_error_said">The server answered with an error.</string>
     <string name="assistant_error_offline">Can\'t reach the server.</string>
     <string name="assistant_error_offline_body">Check your connection and try again.</string>
     <string name="assistant_use_e2b">Use Gemma E2B</string>
