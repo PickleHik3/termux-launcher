@@ -590,6 +590,26 @@ public class WindowsTest {
             Windows.beginDrag(state, Windows.edgeBetween(state, 2, 3, fits), 1, fits).to(60f), fits), 3).right, EPS);
     }
 
+    /** A push that only one way up has room for came back as a resize for good once the phone had been turned. */
+    @Test
+    public void aPushOffTheWindowsSideStandsAgainAsThePhoneIsTurnedBack() {
+        // 1 over 2 beside 3; on its side 1 stands left of 2 over 3.
+        Windows.State pushed = pushedAndLifted(open(1, 2, 3), 2, 3, 1, 60f);
+        Windows.Metrics turned = new Windows.Metrics(H, W, 8, 1, 24, 24);
+        Windows.State kept = Windows.fit(pushed, turned);
+        Windows.Arranged side = Windows.arrange(kept, turned);
+        assertEquals("nothing is pushed out of its part there", W, at(side, 3).bottom, EPS);
+        assertTrue("and the bigger pane is the bigger one", height(at(side, 2)) > height(at(side, 3)) + 10f);
+        Windows.Arranged back = Windows.arrange(Windows.fit(kept, PHONE), PHONE);
+        assertEquals("turned back, it runs past the window again", W + 60f, at(back, 3).right, EPS);
+
+        // A resize while turned goes on from what shows, and takes the push's place.
+        Windows.Edge edge = Windows.edgeBetween(kept, 2, 3, turned);
+        Windows.State resized = Windows.beginDrag(kept, edge, 1, turned).to(10f);
+        assertEquals(height(at(side, 2)) + 10f, height(at(Windows.arrange(resized, turned), 2)), EPS);
+        assertEquals(W, at(Windows.arrange(resized, PHONE), 3).right, EPS);
+    }
+
     // ---- a later drag continues a push ---------------------------------------------------------
 
     private static Windows.State pushedAndLifted(Windows.State state, long a, long b, int firstMove, float travel) {

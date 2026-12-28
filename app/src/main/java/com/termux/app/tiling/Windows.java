@@ -164,7 +164,11 @@ public final class Windows {
          * ({@link Edge#across}), which pushes off the window's side as the outermost does.
          */
         boolean trades(@NonNull Edge edge) {
-            return fits || edge.path.length > 0 && !edge.across;
+            return trades(edge.path, edge.across);
+        }
+
+        private boolean trades(@NonNull int[] path, boolean across) {
+            return fits || path.length > 0 && !across;
         }
 
         /**
@@ -1327,6 +1331,13 @@ public final class Windows {
         float keep = KEEP_VISIBLE_DP * m.density;
         float grow1 = atHome ? 0f : Math.min(split.grow1, Math.max(0f, home2 - keep));
         float grow2 = atHome ? 0f : Math.min(split.grow2, Math.max(0f, home1 - keep));
+        // With the phone turned the edge may trade: what is pushed is fitted while it does, and stands again after.
+        if (!m.fits && grow1 + grow2 > 0f && m.trades(path, whole && !screenRows)) {
+            home1 = avail * (home1 + grow1) / (avail + grow1 + grow2);
+            home2 = avail - home1;
+            grow1 = 0f;
+            grow2 = 0f;
+        }
         float s1 = home1 + grow1;
         float s2 = home2 + grow2;
         float start = (screenRows ? t : l) - (split.anchorEnd ? grow1 + grow2 : 0f);
@@ -1428,7 +1439,7 @@ public final class Windows {
             float least1 = leastOf(split.first, turned, mEdge.horizontal, mMetrics);
             float least2 = leastOf(split.second, turned, mEdge.horizontal, mMetrics);
             float claim = least1 + least2 <= 0f ? 1f : Math.min(1f, TRADE_CLAIM * avail / (least1 + least2));
-            float now = split.share * avail;
+            float now = mEdge.size1;
             return new float[] {Math.min(now, least1 * claim), Math.max(now, avail - least2 * claim)};
         }
 
@@ -1452,9 +1463,10 @@ public final class Windows {
             if (trades()) {
                 if (avail <= 0f) return mStart;
                 float[] r = tradeRange(avail);
-                float size = Math.max(r[0], Math.min(r[1], home1 + travel));
+                // From what shows: a push held while the phone is turned is fitted there ({@link #lay}).
+                float size = Math.max(r[0], Math.min(r[1], mEdge.size1 + travel));
                 // At its stop, or not moved: nothing changes, and a size step that would do nothing is not offered.
-                if (Math.abs(size - home1) < 0.01f) return mStart;
+                if (Math.abs(size - mEdge.size1) < 0.01f) return mStart;
                 return withSplit(mStart, mEdge, split.withPush(size / avail, 0f, 0f, false));
             }
             float home2 = avail - home1;
@@ -1521,19 +1533,21 @@ public final class Windows {
     }
 
     /**
-     * {@code state} with no push left on an edge that trades space in {@code metrics}: each such split
+     * {@code state} with no push left, for a Workspace whose Fit panes is on: each pushed split
      * takes its parts' sizes as they stand and scales them to the room it has, home moving there, so
      * nothing reaches past its part and a pane made bigger stays the bigger one. {@code state} itself
-     * when there is nothing to fit.
+     * when there is nothing to fit, and with the switch off, where {@link #lay} fits a push only for
+     * as long as its edge trades.
      */
     @NonNull
     public static State fit(@NonNull State state, @NonNull Metrics metrics) {
+        if (!metrics.fits) return state;
         boolean pushed = false;
         for (Window window : state.windows) pushed |= pushed(window.root);
         if (!pushed) return state;
         State out = state;
         for (Edge edge : arrange(state, metrics).edges) {
-            if (edge.atHome || !metrics.trades(edge)) continue;
+            if (edge.atHome) continue;
             Split split = splitAt(out.windows.get(edge.window).root, edge.path);
             float sizes = edge.size1 + edge.size2;
             if (split == null || sizes <= 0f) continue;
