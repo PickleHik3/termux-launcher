@@ -42,6 +42,7 @@ everything your edition has, and `tlstore info <name>` says more about one.
 | `herdr-gui` | Herdr's desktop app, on the [Linux display](X11_Display.md): your terminals and agents in one window. |
 | `herdr-nightglass` | A glass look for `herdr-gui`. |
 | `kitten` | Kitty's companion tool, for images and files in the terminal. |
+| `launcher-skill` | Teaches your coding agent this launcher, and to read its answers aloud when you ask. See [Agent skills](Agent_Skills.md). Launcher only. |
 | `mesa-wayland-egl` | Lets Linux apps use the graphics chip under [Wayland Display](X11_Display.md). Launcher only. |
 | `opencode` | opencode, an open source coding agent for the terminal. About 200 MB. |
 | `pulse-aaudio-sink` | Keeps Linux apps' sound playing after a pause. Launcher only. |
