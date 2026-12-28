@@ -14,6 +14,7 @@ skills picks them up on its own.
 <!-- asked: how do I install the agent skills for the launcher? | I ran the install command but my agent still does not know them | install agent skills -->
 
 ```sh
+tlstore update                    # gets the newest list of items; say yes if it asks for minisign
 tlstore install launcher-skill
 ```
 
