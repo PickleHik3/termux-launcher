@@ -18,6 +18,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -44,7 +45,7 @@ public final class BashTool implements AgentTool {
 
     static final int TIMEOUT_S = 120;
     static final int TIMEOUT_MOST_S = 3600;
-    private static final long SCRIPT_MOST_BYTES = 64 * 1024;
+    static final long SCRIPT_MOST_BYTES = 64 * 1024;
     private static final int SCRIPT_LINES_SHOWN = 4;
     /** What is kept of the output while it runs: the start and, of the rest, the end. */
     private static final int HEAD_CHARS = ToolOutput.MOST_CHARS / 5;
@@ -73,67 +74,23 @@ public final class BashTool implements AgentTool {
 
     /** The command itself: it is what the user is asked about. */
     @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
-        String command = args.optString("command", name());
-        // A script that deletes says so on the card: the command alone would name no harm.
-        StringBuilder out = new StringBuilder(command);
-        String before = "";
-        int shown = 0;
-        for (String word : command.split("[\\s;&|()]+")) {
-            String path = word.replace("\"", "").replace("'", "");
-            boolean byShell = before.equals("bash") || before.equals("sh") || before.equals("zsh") || before.equals("source") || before.equals(".");
-            before = path;
-            if (path.isEmpty() || path.startsWith("-")) continue;
-            File file = context.resolve(path);
-            String script = scriptText(file, byShell);
-            if (script == null) continue;
-            for (String line : script.split("\n")) {
-                if (shown >= SCRIPT_LINES_SHOWN) break;
-                String trimmed = line.trim();
-                if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
-                if (BashRisk.of(trimmed, true, look(context)).compareTo(Risk.OVERWRITE) < 0) continue;
-                out.append("\n# in ").append(file.getName()).append(": ").append(ToolOutput.line(trimmed, 120));
-                shown++;
-            }
-        }
-        return out.toString();
+        return shown(args.optString("command", name()), true, context);
     }
 
+    /** {@code command} for its card, and under it the lines of the scripts it runs that make it ask: alone it would name no harm. */
     @NonNull
-    private static BashRisk.Look look(@NonNull ToolContext context) {
-        return new BashRisk.Look() {
-            @Override public boolean exists(@NonNull String path) {
-                return context.resolve(path).exists();
-            }
-
-            @Override public boolean own(@NonNull String path) {
-                return context.inWorkDir(context.resolve(path));
-            }
-
-            @Nullable @Override public String script(@NonNull String path, boolean byShell) {
-                return scriptText(context.resolve(path), byShell);
-            }
-        };
+    public static String shown(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        List<String> why = BashRisk.why(command, inChatFolder, context);
+        StringBuilder out = new StringBuilder(command);
+        for (int i = 0; i < Math.min(SCRIPT_LINES_SHOWN, why.size()); i++) out.append('\n').append(why.get(i));
+        int more = why.size() - SCRIPT_LINES_SHOWN;
+        if (more > 0) out.append("\n# … and ").append(more).append(more == 1 ? " more line" : " more lines");
+        return out.toString();
     }
 
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object command = args.opt("command");
-        if (!(command instanceof String)) return Risk.CHANGE;
-        return BashRisk.of((String) command, true, look(context));
-    }
-
-    /** The text of {@code file} when it is a shell script small enough to read through; null otherwise. */
-    @Nullable
-    static String scriptText(@NonNull File file, boolean byShell) {
-        try {
-            if (!file.isFile() || file.length() > SCRIPT_MOST_BYTES || Files.binary(file)) return null;
-            String text = Files.text(file, SCRIPT_MOST_BYTES);
-            String name = file.getName();
-            boolean named = name.endsWith(".sh") || name.endsWith(".bash") || name.endsWith(".zsh");
-            String first = text.startsWith("#!") ? text.substring(0, Math.max(0, text.indexOf('\n'))) : "";
-            return byShell || named || first.endsWith("sh") || first.contains("sh ") ? text : null;
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
+        return command instanceof String ? BashRisk.of((String) command, true, context) : Risk.CHANGE;
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {

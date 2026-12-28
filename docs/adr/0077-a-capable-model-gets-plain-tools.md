@@ -1,12 +1,12 @@
 ---
 status: accepted
-date: 2026-12-29
+date: 2026-12-28
 amends: 0035 (a capable model's settings change may apply without a tap, once the user said so for the chat), 0075 §2 and §4 (commands ask by risk, not each one; the everyday command is a program, not a terminal)
 ---
 
 # A capable model gets plain tools, a small one stays guided
 
-Decided with the developer on 2026-12-29.
+Decided with the developer on 2026-12-28.
 
 The Assistant was built for a model on the phone: a window of 2048 to 4096 tokens, a shortlist of
 eight settings the app picks, guide parts sent with the question. Online models were then let in
@@ -64,7 +64,9 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    written down. It is kept apart for changing the user's files, for losing them, for settings and
    for each shared terminal (ADR 0075 §9), so a yes to one is no yes to another; a yes to a root
    action or to sending notifications is for that once. Telling a harmful command from a harmless
-   one is a guess from its words (`BashRisk`): it is a seat belt for mistakes, not a wall.
+   one is a guess from its words (`BashRisk`), and from what the shell and Python scripts it runs would do
+   (`PythonRisk`); the card then shows the lines that made it ask. It is a seat belt for mistakes, not a wall:
+   a program in another language, or a path only running it would tell, is not seen through.
 9. **A settings change asks with its card** in Ask and Auto, as in ADR 0035, and the card's
    "Allow for this chat" is its "don't ask again": later changes of that chat then apply at once. In Full they apply at
    once from the first. Either way each is checked against the registry and each has Undo; the

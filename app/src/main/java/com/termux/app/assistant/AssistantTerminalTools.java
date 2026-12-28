@@ -9,6 +9,7 @@ import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.ToolResult;
 import com.termux.app.assistant.agent.tools.BashRisk;
+import com.termux.app.assistant.agent.tools.BashTool;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -93,7 +94,7 @@ final class AssistantTerminalTools {
         Risk typed(@NonNull String text, @NonNull JSONObject args, @NonNull ToolContext context) {
             int pane = pane(args);
             if (pane != 0 && terminal.isShared(context.chatId, pane)) return Risk.ALWAYS;
-            return BashRisk.of(text, false);
+            return BashRisk.of(text, false, context);
         }
 
         /** Why {@code text} may not be typed, for the model; null when it may. */
@@ -147,7 +148,7 @@ final class AssistantTerminalTools {
             }
 
             @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
-                return args.optString("command", RUN);
+                return BashTool.shown(args.optString("command", RUN), false, context);
             }
 
             @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
@@ -257,7 +258,7 @@ final class AssistantTerminalTools {
             @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
                 Risk worst = Risk.CHANGE;
                 for (String command : commands(args)) {
-                    Risk risk = BashRisk.of(command, false);
+                    Risk risk = BashRisk.of(command, false, context);
                     if (risk.compareTo(worst) > 0) worst = risk;
                 }
                 return worst;
