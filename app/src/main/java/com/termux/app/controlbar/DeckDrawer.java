@@ -1,13 +1,17 @@
 package com.termux.app.controlbar;
 
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
 import android.graphics.RenderNode;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 
@@ -16,6 +20,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.icon.AppDeckArtRenderer;
 import com.termux.app.launcher.icon.AppDeckBead;
@@ -61,6 +66,13 @@ final class DeckDrawer {
     @NonNull private final Paint mBitmap = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mReflection = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mDot = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /**
+     * What the launcher's own entries are drawn with, icon and reflection: bare glyphs, so in the
+     * bar's ink ({@link LauncherEntries#wearsGlyph}), and the ink the two paints hold.
+     */
+    @NonNull private final Paint mGlyph = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    @NonNull private final Paint mGlyphReflection = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private int mGlyphInk;
     @NonNull private final RectF mRect = new RectF();
     @NonNull private final Path mClip = new Path();
     @NonNull private final float[] mDotXY = new float[2];
@@ -103,6 +115,35 @@ final class DeckDrawer {
     DeckDrawer(@NonNull BarDrawKit kit) {
         mKit = kit;
         mReflection.setAlpha(Math.round(255f * AppDeckGeometry.REFLECTION_ALPHA));
+        mGlyphReflection.setAlpha(mReflection.getAlpha());
+    }
+
+    /** The glyphs' ink as it is now; the deck is recorded again when it moved. */
+    private void inkGlyphs() {
+        int ink = mKit.keptInk(mKit.ownInk);
+        if (ink == mGlyphInk) return;
+        mGlyphInk = ink;
+        PorterDuffColorFilter inked = new PorterDuffColorFilter(ink, PorterDuff.Mode.SRC_IN);
+        mGlyph.setColorFilter(inked);
+        mGlyphReflection.setColorFilter(inked);
+        mDirty = true;
+    }
+
+    /**
+     * {@code app}'s picture for a carry, as the deck draws it: its {@code art}, or its plain icon
+     * while that renders; a glyph in {@code ink}.
+     */
+    @Nullable
+    static Drawable picture(@NonNull Resources resources, @NonNull ControlBarView.PinnedApp app,
+                            @Nullable AppDeckArt art, int ink) {
+        Drawable picture = art == null ? app.icon : new BitmapDrawable(resources, art.icon);
+        if (picture == null || !LauncherEntries.wearsGlyph(app.entry)) return picture;
+        // The plain icon may be the icon store's own: the ink goes on a copy.
+        Drawable.ConstantState state = picture.getConstantState();
+        if (state == null) return picture;
+        Drawable own = state.newDrawable(resources).mutate();
+        own.setTint(ink);
+        return own;
     }
 
 
@@ -223,6 +264,7 @@ final class DeckDrawer {
     void drawContent(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, @NonNull Source source,
                      float pagePos, int pressed, float pressScale) {
         if (g.deckWidth() <= 0f || g.deckHeight() <= 0f || g.perPage <= 0) return;
+        inkGlyphs();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canvas.isHardwareAccelerated()) {
             drawRecorded(canvas, g, source, pagePos, pressed, pressScale);
             return;
@@ -446,6 +488,8 @@ final class DeckDrawer {
                           int index, @Nullable AppDeckArt art, float ox, float oy, int d, float density) {
         // A reflection stands under its icon: in rows it would lie on the icon below.
         boolean reflections = source.reflections() && g.rowsShown <= 1;
+        ControlBarView.PinnedApp app = source.app(index);
+        boolean glyph = LauncherEntries.wearsGlyph(app.entry);
         if (art != null) {
             Bitmap shadow = art.isCircle() ? source.shadow() : art.ownShadow;
             if (shadow != null) {
@@ -454,20 +498,22 @@ final class DeckDrawer {
                 mRect.set(ox - pad, oy - pad, ox + d + pad, oy + d + pad);
                 canvas.drawBitmap(shadow, null, mRect, mBitmap);
             }
-            canvas.drawBitmap(art.icon, ox, oy, mBitmap);
+            canvas.drawBitmap(art.icon, ox, oy, glyph ? mGlyph : mBitmap);
             if (reflections) {
                 canvas.drawBitmap(art.reflection, ox, oy + d + AppDeckGeometry.reflectionGapPx(density),
-                    mReflection);
+                    glyph ? mGlyphReflection : mReflection);
             }
         } else {
-            Drawable icon = source.app(index).icon;
+            Drawable icon = app.icon;
             if (icon != null) {
                 // As big as its art will be, so nothing changes size as that arrives.
                 int inset = AppDeckArtRenderer.insetPx(icon, d);
                 int l = Math.round(ox);
                 int t = Math.round(oy);
                 icon.setBounds(l + inset, t + inset, l + d - inset, t + d - inset);
+                int saved = glyph ? canvas.saveLayer(l, t, l + d, t + d, mGlyph) : canvas.save();
                 icon.draw(canvas);
+                canvas.restoreToCount(saved);
             }
         }
         if (!source.dot(index)) return;

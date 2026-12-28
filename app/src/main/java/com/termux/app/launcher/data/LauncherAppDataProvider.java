@@ -523,8 +523,7 @@ public final class LauncherAppDataProvider {
     public static Drawable artworkFor(@NonNull Context context, @Nullable LauncherAppEntry entry,
                                       @androidx.annotation.ColorInt int ink) {
         Drawable artwork = artworkFor(context, entry);
-        if (artwork == null || entry == null
-            || !com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) return artwork;
+        if (artwork == null || !com.termux.app.launcher.LauncherEntries.wearsGlyph(entry)) return artwork;
         Drawable.ConstantState state = artwork.getConstantState();
         if (state == null) return artwork;
         Drawable own = state.newDrawable(context.getResources()).mutate();

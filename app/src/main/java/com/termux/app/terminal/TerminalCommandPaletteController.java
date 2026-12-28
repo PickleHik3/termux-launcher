@@ -2017,7 +2017,7 @@ public final class TerminalCommandPaletteController
         Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app, android.graphics.Color.WHITE);
         if (artwork == null) return;
         mRowIcons.put(key, artwork);
-        if (com.termux.app.launcher.LauncherEntries.isEntry(app.appRef)) mRowGlyphs.add(key);
+        if (com.termux.app.launcher.LauncherEntries.wearsGlyph(app)) mRowGlyphs.add(key);
     }
 
     /** The glyph a window jump row wears, so it is not a blank tile. */

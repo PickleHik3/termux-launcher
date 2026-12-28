@@ -49,6 +49,14 @@ public final class LauncherEntries {
     }
 
     /**
+     * Whether {@code entry} shows as a bare glyph, white wherever nothing else is said: one of the
+     * launcher's own with no icon picked for it. Whatever draws it gives it the ink of its place.
+     */
+    public static boolean wearsGlyph(@Nullable com.termux.app.launcher.model.LauncherAppEntry entry) {
+        return entry != null && entry.icon == null && isEntry(entry.appRef);
+    }
+
+    /**
      * Whether {@code ref} is in every catalogue whatever the device holds: Terminal and Assistant
      * are. Display
      * comes and goes with Show Linux apps in drawer, so a Display pin can go unresolved.

@@ -8635,9 +8635,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Lifted pin {@code index}'s picture: its deck art, or its plain icon while the art renders. */
     @Nullable
     private Drawable liftPicture(int index) {
-        AppDeckArt art = mArtFeed.art(index);
-        if (art != null) return new android.graphics.drawable.BitmapDrawable(getResources(), art.icon);
-        return mPinned.get(index).icon;
+        return DeckDrawer.picture(getResources(), mPinned.get(index), mArtFeed.art(index), inkColour());
     }
 
     /**

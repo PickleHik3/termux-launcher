@@ -1391,7 +1391,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         android.graphics.drawable.Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
         if (state == null) return null;
         icon = state.newDrawable().mutate();
-        if (com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) icon.setTint(DockEditorLook.ink(context));
+        if (com.termux.app.launcher.LauncherEntries.wearsGlyph(entry)) icon.setTint(DockEditorLook.ink(context));
         return icon;
     }
 

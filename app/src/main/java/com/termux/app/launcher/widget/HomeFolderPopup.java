@@ -319,7 +319,7 @@ final class HomeFolderPopup {
         LauncherAppEntry entry = icons.entryFor(member);
         boolean gone = entry == null && icons.catalogueLoaded();
         String label = entry != null ? entry.label : member.label;
-        cell.bind(icons.artworkFor(entry), label, gone);
+        cell.bind(icons.artworkFor(entry, ink), label, gone);
         // The label is drawn on the popup's glass: the popup's ink, no shadow.
         tintLabel(cell, ink);
         final LauncherAppEntry launch = entry != null ? entry
