@@ -13,6 +13,8 @@ import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Opens the window in the AI page's sheet while the running answer works in its terminal, and has
  * the small face watch it: the sheet opens with the first command, stays while the job goes on, and
@@ -24,7 +26,16 @@ final class AssistantTerminalStage {
     interface Shells {
         @Nullable TerminalSession shellOf(long chatId);
 
-        /** Told when a chat's shell has just been started; null to stop. */
+        /** Whether what the chat's program prints shows in its shell; when not, the page shows it. */
+        boolean showsPrograms(long chatId);
+
+        /** Whether it does, or will once the shell is ready. */
+        boolean takesPrograms(long chatId);
+
+        /** Whether some of what it printed is still on its way there. */
+        boolean isPrinting(long chatId);
+
+        /** Told when a chat's shell has just been started, or what {@link #showsPrograms} says has changed; null to stop. */
         void setOpened(@Nullable Runnable opened);
 
         /** Draws a shell in {@code slot}; false when a Workspace has it. */
@@ -36,6 +47,7 @@ final class AssistantTerminalStage {
 
     /** The finished job stays in view this long. */
     static final long LINGER_MS = 2400L;
+    private static final int LINGERS_MOST = 5;
     /** How often the face looks at the screen again while a command runs. */
     static final long LOOK_MS = 300L;
 
@@ -45,20 +57,23 @@ final class AssistantTerminalStage {
     private final BotDirector bot;
     private final Shells shells;
     private final Runnable changed;
+    private final BooleanSupplier hidden;
     private final AssistantWatch watch;
     private final float[] gaze = new float[2];
     private final Runnable look = this::look;
-    private final Runnable close = () -> close(true);
+    private final Runnable close = this::closeLater;
 
     private boolean shown, wasShown;
     /** What {@link #shows} last said of the window. */
     private boolean toldInView;
     private long chatId, messageId;
+    private int lingered;
     private boolean working, elsewhere;
     @Nullable private AssistantJob job;
 
     AssistantTerminalStage(@NonNull DotSheetView sheet, @NonNull AssistantTerminalWindow window, @NonNull BotDirector bot,
-                           @NonNull Shells shells, @NonNull Runnable changed) {
+                           @NonNull Shells shells, @NonNull BooleanSupplier hidden, @NonNull Runnable changed) {
+        this.hidden = hidden;
         this.sheet = sheet;
         this.window = window;
         this.bot = bot;
@@ -105,7 +120,9 @@ final class AssistantTerminalStage {
         // What the page finds running when it comes is shown as it is: it began while nobody looked.
         wasShown = false;
         shells.setOpened(() -> main.post(() -> {
-            if (working) render(chatId, messageId, job);
+            if (!working) return;
+            render(chatId, messageId, job);
+            changed.run();
         }));
     }
 
@@ -138,7 +155,7 @@ final class AssistantTerminalStage {
         // What it does in a Workspace is seen there.
         elsewhere = step.workspace != null;
         if (elsewhere) return;
-        if (job.ran() > 0 && !sheet.isWindowOpen()) open(!first);
+        if (worksInTerminal() && !hidden.getAsBoolean() && !sheet.isWindowOpen()) open(!first);
         if (!sheet.isWindowOpen()) return;
         sheet.followText();
         watch.onStep(step, screen(), now());
@@ -146,10 +163,45 @@ final class AssistantTerminalStage {
         if (step.state != AssistantJob.State.ASKING) main.postDelayed(look, LOOK_MS);
     }
 
-    /** Whether the window shows the job of this answer; {@link #changed} runs when that is no longer so. */
+    /** Whether the window shows the newest step of this answer; {@link #changed} runs when that is no longer so. */
     boolean shows(long answer) {
         toldInView = sheet.isWindowInView();
-        return working && !elsewhere && messageId == answer && toldInView;
+        return working && !elsewhere && messageId == answer && toldInView && job != null && isInTerminal(job.last(), false);
+    }
+
+    /** Whether this answer's terminal can be hidden, or shown again: the word for it is the user's. */
+    boolean canHide(long answer) {
+        return working && !elsewhere && messageId == answer && sheet.isWindowOpen();
+    }
+
+    boolean canShow(long answer) {
+        return working && !elsewhere && messageId == answer && !sheet.isWindowOpen() && hidden.getAsBoolean()
+            && sheet.hasWindowRoom() && worksInTerminal() && shells.shellOf(chatId) != null;
+    }
+
+    /** The user hid the terminal, or wants it back. */
+    void onHiddenChanged() {
+        if (hidden.getAsBoolean() && sheet.isWindowOpen()) {
+            bot.setBearing(null);
+            watch.forget();
+            sheet.closeWindow(true);
+        } else if (working) {
+            render(chatId, messageId, job);
+        }
+        changed.run();
+    }
+
+    /** {@code soon}: also what its shell is still starting for. */
+    private boolean isInTerminal(@Nullable AssistantJob.Step step, boolean soon) {
+        if (step == null || step.workspace != null || step.state == AssistantJob.State.ASKING
+            || step.state == AssistantJob.State.REFUSED) return false;
+        return step.kind == AssistantJob.Kind.COMMAND || step.kind == AssistantJob.Kind.PROGRAM
+            && (soon ? shells.takesPrograms(chatId) : shells.showsPrograms(chatId));
+    }
+
+    private boolean worksInTerminal() {
+        if (job != null) for (AssistantJob.Step step : job.steps) if (isInTerminal(step, true)) return true;
+        return false;
     }
 
     private void open(boolean moving) {
@@ -161,7 +213,14 @@ final class AssistantTerminalStage {
         changed.run();
     }
 
+    /** A short answer may end before its shell has started: what it ran is seen first. */
+    private void closeLater() {
+        if (++lingered <= LINGERS_MOST && shells.isPrinting(chatId)) main.postDelayed(close, LINGER_MS);
+        else close(true);
+    }
+
     private void end() {
+        lingered = 0;
         working = false;
         messageId = 0L;
         main.removeCallbacks(look);

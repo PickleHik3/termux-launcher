@@ -60,6 +60,8 @@ public final class AssistantRows {
         public boolean jobLive;
         /** The page's window shows the terminal; the shell is there to be opened. */
         public boolean jobInView, jobOpens;
+        /** The page's terminal can be hidden, or shown again. */
+        public boolean jobHides, jobShows;
         /** The Workspace it worked in, by name, while that is open. */
         @Nullable public String jobGoesTo;
         /** The pane there, 0 for the newest. */
@@ -132,12 +134,16 @@ public final class AssistantRows {
             row.job = job;
             row.jobLive = live;
             row.jobInView = live && context.terminalInView;
+            row.jobHides = live && context.terminalHides;
+            row.jobShows = live && context.terminalShows;
             boolean elsewhere = live && job.last() != null && job.last().workspace != null;
             row.jobOpens = context.terminalOpens && !elsewhere;
             AssistantJob.Step away = live && !elsewhere ? null : job.away();
             row.jobGoesToPane = away == null ? 0 : away.pane;
             row.jobGoesTo = away != null && context.stillThere.test(away.pane, away.workspace) ? away.workspace : null;
-            row.cardSignature = job.signature() + " " + live + " " + row.jobInView + " " + row.jobOpens + " " + row.jobGoesTo;
+            // What the window shows changes nothing here: the row stays as it is while a finger is on its buttons.
+            row.cardSignature = (row.jobInView ? "in view " + job.steps.size() : job.signature()) + " " + live + " " + row.jobInView + " " + row.jobOpens + " " + row.jobHides
+                + " " + row.jobShows + " " + row.jobGoesTo;
             return row;
         }
 
@@ -189,6 +195,8 @@ public final class AssistantRows {
         @Nullable public AssistantJob job;
         /** The page's window shows the terminal now; the chat has a shell that can be opened. */
         public boolean terminalInView, terminalOpens;
+        /** The user can hide the window now, or have it back. */
+        public boolean terminalHides, terminalShows;
         /** Whether a pane the chat worked in is still there, by its number (0: the Workspace set up last) and name. */
         @NonNull public java.util.function.BiPredicate<Integer, String> stillThere = (pane, name) -> false;
         /** Another chat's answer waits for the user's word, and this one's questions behind it. */

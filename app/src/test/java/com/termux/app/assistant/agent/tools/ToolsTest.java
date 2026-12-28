@@ -174,6 +174,30 @@ public class ToolsTest {
         assertEquals("got:\n", run(bash(), "command", "read answer; echo got:$answer").text);
     }
 
+    /** What the user watches is the program's own output; the model is told the words of it, and the same with nobody watching. */
+    @Test(timeout = 20_000)
+    public void bashShowsTheColoursAndTellsTheWords() throws Exception {
+        StringBuilder seen = new StringBuilder();
+        BashTool watched = new BashTool((command, directory) ->
+            new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start(),
+            (chatId, command) -> {
+                seen.append(chatId).append(" $ ").append(command).append('\n');
+                return new BashTool.Shown() {
+                    @Override public void print(String piece) { seen.append(piece); }
+
+                    @Override public void end(boolean cut) { seen.append(cut ? "[cut]" : "[end]"); }
+                };
+            });
+        String red = "printf '\\033[31mred\\033[0m\\n'";
+        assertEquals("red\n", run(watched, "command", red).text);
+        assertEquals("red\n", progress.toString());
+        assertEquals(context.chatId + " $ " + red + "\n\033[31mred\033[0m\n[end]", seen.toString());
+        assertEquals("red\n", run(bash(), "command", red).text);
+        seen.setLength(0);
+        run(watched, "command", "exec sleep 30", "timeout", 1);
+        assertTrue(seen.toString().endsWith("[cut]"));
+    }
+
     @Test
     public void bashWritingToAFileOfTheUsersAsksOnlyWhenItIsThere() throws Exception {
         assertEquals(Risk.CHANGE, bash().risk(args("command", "echo x > ~/new.txt"), context));

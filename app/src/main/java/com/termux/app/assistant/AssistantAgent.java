@@ -88,7 +88,7 @@ final class AssistantAgent {
     @NonNull
     static AssistantAgent forApp(@NonNull Context app, @NonNull Supplier<SettingsRegistry> registry,
                                  @NonNull AssistantCards cards, @Nullable AssistantTerminal terminal) {
-        ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new BashTool(new AssistantBash(app)))
+        ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
             .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool())
             .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
         tools.add(new ToolSearchTool(tools));

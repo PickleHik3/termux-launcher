@@ -21,9 +21,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Runs one command as a program of its own and returns what it printed and how it ended. No
- * terminal: nothing can be typed at it, so a program that asks a question gets an empty answer and
- * ends. What needs a terminal goes to the Assistant's terminal, which is another tool.
+ * Runs one command as a program of its own and returns what it printed and how it ended. Nothing can
+ * be typed at it, so a program that asks a question gets an empty answer and ends. The user watches
+ * it in the chat's terminal ({@link Screen}), which only shows it: what the model is told comes from
+ * the program itself. What needs a terminal goes to the Assistant's terminal, which is another tool.
  */
 public final class BashTool implements AgentTool {
     /** How the command is started: the user's shell and environment on the phone, {@code sh} in a test. */
@@ -42,6 +43,29 @@ public final class BashTool implements AgentTool {
         }
     }
 
+    /** Where the user watches the commands of a chat. */
+    public interface Screen {
+        /** A command starts. Returns at once, whatever becomes of it there. */
+        @NonNull Shown show(long chatId, @NonNull String command);
+    }
+
+    /** One command there. */
+    public interface Shown {
+        /** What it prints, as it comes, colours included. Never waits. */
+        void print(@NonNull String piece);
+
+        /** It has ended; {@code cut}: by the user or its time. */
+        void end(boolean cut);
+    }
+
+    private static final Shown NOWHERE = new Shown() {
+        @Override public void print(@NonNull String piece) {
+        }
+
+        @Override public void end(boolean cut) {
+        }
+    };
+
     static final int TIMEOUT_S = 120;
     static final int TIMEOUT_MOST_S = 3600;
     private static final long SCRIPT_MOST_BYTES = 64 * 1024;
@@ -50,9 +74,16 @@ public final class BashTool implements AgentTool {
     private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS;
 
     @NonNull private final Starter starter;
+    @NonNull private final Screen screen;
 
     public BashTool(@NonNull Starter starter) {
+        this(starter, null);
+    }
+
+    /** {@code screen}: null for nobody watching. */
+    public BashTool(@NonNull Starter starter, @Nullable Screen screen) {
         this.starter = starter;
+        this.screen = screen != null ? screen : (chatId, command) -> NOWHERE;
     }
 
     @NonNull @Override public String name() {
@@ -114,12 +145,13 @@ public final class BashTool implements AgentTool {
         // Nothing is ever typed: a program that reads finds the end at once.
         process.getOutputStream().close();
         Kept kept = new Kept();
-        Thread reader = new Thread(() -> read(process.getInputStream(), kept, context), "assistant-bash-output");
+        Shown shown = screen.show(context.chatId, command);
+        Thread reader = new Thread(() -> read(process.getInputStream(), kept, shown, context), "assistant-bash-output");
         reader.setDaemon(true);
         reader.start();
         long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeout);
         String ended = null;
-        while (!process.waitFor(100, TimeUnit.MILLISECONDS)) {
+        while (!waitFor(process, shown)) {
             if (context.cancelled.getAsBoolean()) ended = "[stopped by the user]";
             else if (System.nanoTime() >= end) ended = "[stopped: still running after " + timeout + " s]";
             if (ended != null) {
@@ -128,7 +160,11 @@ public final class BashTool implements AgentTool {
             }
         }
         // What it started in the background may hold the pipe open: its output is not waited for.
-        reader.join(ended == null ? 2000 : 500);
+        try {
+            reader.join(ended == null ? 2000 : 500);
+        } finally {
+            shown.end(ended != null);
+        }
         String printed = kept.text();
         if (ended != null) return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + ended);
         int code = process.exitValue();
@@ -137,13 +173,26 @@ public final class BashTool implements AgentTool {
             .exited(code);
     }
 
-    private static void read(InputStream in, Kept kept, ToolContext context) {
+    private static boolean waitFor(Process process, Shown shown) throws InterruptedException {
+        try {
+            return process.waitFor(100, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            shown.end(true);
+            throw e;
+        }
+    }
+
+    private static void read(InputStream in, Kept kept, Shown shown, ToolContext context) {
         char[] buffer = new char[8192];
+        PrintedText plain = PrintedText.forModel();
         try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
             for (int n; (n = reader.read(buffer)) > 0; ) {
                 String piece = new String(buffer, 0, n);
-                kept.add(piece);
-                context.progress.accept(piece);
+                shown.print(piece);
+                String words = plain.take(piece);
+                if (words.isEmpty()) continue;
+                kept.add(words);
+                context.progress.accept(words);
             }
         } catch (IOException | RuntimeException ignored) {
             // The program ended or was ended: what came is what there is.

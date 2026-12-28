@@ -26,6 +26,22 @@ import java.util.concurrent.TimeUnit;
 final class AssistantBash implements BashTool.Starter {
     private static final String SETSID = "/system/bin/setsid";
 
+    /**
+     * Runs before the command, and then it: the programs people know in colour print in colour, but only
+     * what goes straight to where the command's own output goes. In a pipe, a file or $(…) they print as
+     * ever, so no script reads a colour. The model never sees one either ({@code PrintedText}).
+     */
+    static final String COLOURS =
+        "__coloured() { [ -p /proc/self/fd/1 ] && [ /proc/self/fd/1 -ef /proc/$$/fd/1 ]; }; "
+            + "ls() { if __coloured; then COLORTERM=1 command ls --color=always \"$@\"; else command ls \"$@\"; fi; }; "
+            + "grep() { if __coloured; then command grep --color=always \"$@\"; else command grep \"$@\"; fi; }; "
+            + "rg() { if __coloured; then command rg --color=always \"$@\"; else command rg \"$@\"; fi; }; "
+            + "diff() { if __coloured; then command diff --color=always \"$@\"; else command diff \"$@\"; fi; }; "
+            // Only what shows something: a hook of the others would read the colours.
+            + "git() { case $1 in status|diff|log|show|branch) if __coloured; then command git -c color.ui=always \"$@\"; "
+            + "return; fi;; esac; command git \"$@\"; }; "
+            + "__command=$1; shift; eval \"$__command\"";
+
     private final Context appContext;
 
     AssistantBash(@NonNull Context context) {
@@ -42,13 +58,17 @@ final class AssistantBash implements BashTool.Starter {
     }
 
     @NonNull
+    static List<String> argv(@NonNull String shell, @NonNull String command) {
+        return shell.endsWith("/bash") ? java.util.Arrays.asList(shell, "-c", COLOURS, "bash", command)
+            : java.util.Arrays.asList(shell, "-c", command);
+    }
+
+    @NonNull
     @Override
     public Process start(@NonNull String command, @NonNull File directory) throws IOException {
         List<String> argv = new ArrayList<>();
         if (new File(SETSID).canExecute()) argv.add(SETSID);
-        argv.add(shell());
-        argv.add("-c");
-        argv.add(command);
+        argv.addAll(argv(shell(), command));
         ProcessBuilder builder = new ProcessBuilder(argv).directory(directory).redirectErrorStream(true);
         Map<String, String> environment = builder.environment();
         environment.clear();

@@ -900,6 +900,23 @@ public class TerminalSession extends TerminalOutput {
         return more;
     }
 
+    /**
+     * Puts {@code count} bytes on the screen as if a program in the terminal had printed them; the shell
+     * knows nothing of them. What the shell printed before comes first. Main thread.
+     */
+    public void printToScreen(byte[] data, int count) {
+        if (mEmulator == null) return;
+        mAnswering = Thread.currentThread();
+        try {
+            if (drainProcessOutputTurn()) requestNewInputTurn();
+            mEmulator.append(data, count);
+        } finally {
+            mAnswering = null;
+        }
+        onGhosttyOutput();
+        notifyScreenUpdate();
+    }
+
     private long mTraceParsedBytes;
     private long mTraceBudgetHits;
     private String mTraceParsedName;

@@ -72,6 +72,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     AssistantChatsView.ImeListener, AssistantModelSheet.Host {
 
     static final String PREFS = com.termux.ai.AgentAnswers.PREFS;
+    /** The user hid the page's terminal. */
+    private static final String KEY_TERMINAL_HIDDEN = "terminal_hidden";
     private static final String KEY_MIC_ASKED = "mic_asked";
     private static final int REQUEST_MIC = 0x4153;
     private static final long SNACKBAR_MS = 4000L;
@@ -197,7 +199,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void say(@NonNull String message) { Snackbar.make(page, message, Snackbar.LENGTH_SHORT).show(); }
         });
         stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot,
-            AssistantShells.shared(), () -> {
+            AssistantShells.shared(),
+            () -> prefs().getBoolean(KEY_TERMINAL_HIDDEN, false), () -> {
                 chatView.onWindowChanged();
                 // The rows name what the window does not show.
                 scheduleRender();
@@ -374,6 +377,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.missed = snap.missed;
         rc.asksElsewhere = snap.askingChatId > 0;
         rc.terminalInView = stage.shows(snap.generatingId);
+        rc.terminalHides = stage.canHide(snap.generatingId);
+        rc.terminalShows = stage.canShow(snap.generatingId);
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
         rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
@@ -868,6 +873,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         stage.letGo();
         AssistantShells.shared().openInWorkspace(shell);
         render();
+    }
+
+    /** As the user leaves it, it stays: for the next answer, any chat, and after a restart. */
+    @Override
+    public void hideTerminal(boolean hide) {
+        prefs().edit().putBoolean(KEY_TERMINAL_HIDDEN, hide).apply();
+        stage.onHiddenChanged();
     }
 
     @Override

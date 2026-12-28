@@ -71,6 +71,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void openTerminal() {
         }
 
+        /** The page's terminal goes, or comes back, and stays so. */
+        default void hideTerminal(boolean hide) {
+        }
+
         /** A row of the summary: what {@code app} posted last opens, as from the shade. */
         default void openNotification(@NonNull AssistantMissed.App app) {
         }
@@ -1041,8 +1045,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final LinearLayout summary;
         private final TextView ran;
         private final MaterialButton show;
-        private final LinearLayout working;
+        /** Beside each other, or under each other where they do not fit. */
+        private final com.google.android.material.chip.ChipGroup working;
         private final MaterialButton open;
+        private final MaterialButton hide;
         private final Set<Long> expanded;
         private final Asked asked;
         private AssistantRows.Row row;
@@ -1090,14 +1096,19 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             allow.setText(R.string.assistant_job_allow_chat);
             allow.setOnClickListener(v -> answer(actions, AssistantApprovals.Answer.ALLOW_CHAT));
             answers.addView(allow);
-            working = new LinearLayout(context);
-            working.setOrientation(LinearLayout.HORIZONTAL);
+            working = new com.google.android.material.chip.ChipGroup(context);
+            working.setChipSpacing(0);
             open = plain(context);
             open.setOnClickListener(v -> {
                 if (row != null && row.jobGoesTo != null) actions.goToWorkspace(row.jobGoesToPane);
                 else actions.openTerminal();
             });
             working.addView(open, own());
+            hide = plain(context);
+            hide.setOnClickListener(v -> {
+                if (row != null) actions.hideTerminal(row.jobHides);
+            });
+            working.addView(hide, own());
             card.addView(working, wide());
             ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1205,7 +1216,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
             AssistantUi.setVisible(steps, steps.getChildCount() > 0);
 
-            AssistantUi.setVisible(working, r.jobGoesTo != null ? !asking : r.jobOpens && (plainRow || whole));
+            boolean opens = r.jobGoesTo != null ? !asking : r.jobOpens && (plainRow || whole);
+            boolean hides = plainRow && (r.jobHides || r.jobShows);
+            AssistantUi.setVisible(working, opens || hides);
+            AssistantUi.setVisible(open, opens);
+            AssistantUi.setVisible(hide, hides);
+            hide.setText(r.jobShows ? R.string.assistant_job_show_terminal : R.string.assistant_job_hide_terminal);
+            hide.setTextColor(p.primary);
             open.setText(r.jobGoesTo != null ? context.getString(R.string.assistant_job_go, r.jobGoesTo) : context.getString(R.string.assistant_job_open));
             open.setTextColor(p.primary);
             // The words stand on the text's edge, not their buttons'.

@@ -7,6 +7,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.notice.TerminalDress;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.ShellForeground;
@@ -127,6 +128,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     private final Map<Long, List<Shell>> panes = new HashMap<>();
     /** Shells started for a Workspace and not in it yet. */
     private final List<Shell> building = new ArrayList<>();
+
+    /** The program each chat ran last, as its terminal shows it. */
+    private final Map<Long, AssistantShown> shown = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A chat's shell and what is known of it. */
     private static final class Shell {
@@ -443,6 +447,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     @Override
     public void endChat(long chatId) {
+        AssistantShown last = shown.remove(chatId);
+        if (last != null) last.drop();
         panes.remove(chatId);
         endOwn(chatId);
     }
@@ -456,7 +462,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     @Override
     public void endAllChats() {
-        for (long chatId : new ArrayList<>(shells.keySet())) endChat(chatId);
+        java.util.Set<Long> all = new java.util.HashSet<>(shells.keySet());
+        all.addAll(shown.keySet());
+        for (long chatId : all) endChat(chatId);
         panes.clear();
     }
 
@@ -472,9 +480,119 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         }
     }
 
+    // ------------------------------------------------------------------- programs beside the shell
+
+    @NonNull
+    @Override
+    public BashTool.Screen screen() {
+        return (chatId, command) -> {
+            AssistantShown next = new AssistantShown(command, () -> main.post(() -> {
+                if (opened != null) opened.run();
+            }));
+            AssistantShown before = shown.put(chatId, next);
+            Thread thread = new Thread(() -> next.carry(new ShellPaper(chatId, next), before), "assistant-shown");
+            thread.setDaemon(true);
+            thread.start();
+            return next;
+        };
+    }
+
+    @Override
+    public boolean showsPrograms(long chatId) {
+        AssistantShown last = shown.get(chatId);
+        return last != null && last.isInTerminal();
+    }
+
+    @Override
+    public boolean takesPrograms(long chatId) {
+        AssistantShown last = shown.get(chatId);
+        return last != null && last.isForTerminal();
+    }
+
+    @Override
+    public boolean isPrinting(long chatId) {
+        AssistantShown last = shown.get(chatId);
+        return last != null && !last.isDone();
+    }
+
+    /** What is typed at the chat's shell comes after what a program before it printed there. */
+    private void waitForPrograms(long chatId, int pane, @NonNull BooleanSupplier cancelled) {
+        AssistantShown last = pane == 0 ? shown.get(chatId) : null;
+        long until = now() + READY_MS;
+        try {
+            while (last != null && now() < until && !cancelled.getAsBoolean() && !last.awaitDone(LOOK_MS)) { }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * The chat's own shell as what a program prints is laid on: it stands at its prompt and knows nothing
+     * of it, and is given an Enter after it for the next prompt. Nothing else is ever typed for a program.
+     */
+    private final class ShellPaper implements AssistantShown.Paper {
+        private final long chatId;
+        private final AssistantShown of;
+        @Nullable private Shell shell;
+        private long typedMs;
+
+        ShellPaper(long chatId, @NonNull AssistantShown of) {
+            this.chatId = chatId;
+            this.of = of;
+        }
+
+        @Override
+        public boolean open() {
+            Shell at = AssistantShells.this.open(chatId, of::isDropped);
+            AssistantCommandEnd.Look is = at == null ? null : look(at);
+            // At a prompt nobody looked at yet, the first look cannot tell who stands there.
+            for (int i = 0; i < 2 && is != null && is.busy() && sleep(LOOK_MS); i++) is = look(at);
+            // In a Workspace it is the user's: what they have on its line stays, and nothing is laid over it.
+            if (is == null || !is.alive || is.busy() || at.moved) return false;
+            if (!is.line.equals(at.atPrompt) && freshPrompt(at, is) == null) return false;
+            shell = at;
+            return Boolean.TRUE.equals(onMain(() -> {
+                typedMs = at.session.getLastTypedUptimeMs();
+                return !of.isDropped();
+            }));
+        }
+
+        @Override
+        public boolean print(@NonNull String text) {
+            byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            return Boolean.TRUE.equals(onMain(() -> {
+                if (!untouched()) return false;
+                shell.session.printToScreen(bytes, bytes.length);
+                return true;
+            }));
+        }
+
+        @Override
+        public void close() {
+            boolean next = Boolean.TRUE.equals(onMain(() -> {
+                if (!untouched()) return false;
+                TerminalEmulator emulator = shell.session.getEmulator();
+                // The shell begins a new line itself: after a whole one it would leave an empty line.
+                boolean whole = emulator.getCursorCol() == 0 && emulator.getCursorRow() > 0;
+                byte[] end = (whole ? "\033[0m\033[A" : "\033[0m").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                shell.session.printToScreen(end, end.length);
+                shell.session.write("\r");
+                return true;
+            }));
+            if (next && sleep(LOOK_MS)) settle(shell);
+        }
+
+        /** The user may have taken it to a Workspace meanwhile; once they type there it is left alone. */
+        private boolean untouched() {
+            return !of.isDropped() && shell.session.isRunning() && shell.session.getEmulator() != null
+                && shell.session.getLastTypedUptimeMs() == typedMs;
+        }
+    }
+
     @NonNull
     @Override
     public Result run(long chatId, int pane, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled) {
+        waitForPrograms(chatId, pane, cancelled);
         Shell shell = pane == 0 ? open(chatId, cancelled) : onMain(() -> running(chatId, pane));
         AssistantCommandEnd.Look before = shell == null ? null : look(shell);
         if (before == null) {
@@ -546,6 +664,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @NonNull
     @Override
     public Result type(long chatId, int pane, @NonNull String keys, @NonNull BooleanSupplier cancelled) {
+        waitForPrograms(chatId, pane, cancelled);
         Shell shell = onMain(() -> running(chatId, pane));
         if (shell == null) return Result.problem(NONE_OPEN);
         if (shell.usersOwn()) {
@@ -586,6 +705,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @NonNull
     @Override
     public Result read(long chatId, int pane, int lines, long waitMs, @NonNull BooleanSupplier cancelled) {
+        waitForPrograms(chatId, pane, cancelled);
         Shell shell = onMain(() -> running(chatId, pane));
         AssistantCommandEnd.Look is = shell == null ? null : look(shell);
         if (is == null) return Result.problem(NONE_OPEN);
@@ -753,7 +873,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         List<Long> idle = onMain(() -> {
             List<Long> found = new ArrayList<>();
             for (Map.Entry<Long, Shell> each : shells.entrySet()) {
-                if (each.getKey() == chatId) continue;
+                if (each.getKey() == chatId || isPrinting(each.getKey())) continue;
                 AssistantCommandEnd.Look is = lookNow(each.getValue());
                 if (!is.alive || !is.busy() && is.idle != null) found.add(each.getKey());
             }
