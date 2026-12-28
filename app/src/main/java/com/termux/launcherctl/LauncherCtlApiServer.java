@@ -3646,20 +3646,19 @@ public class LauncherCtlApiServer {
             "  launcherctl look set PROPERTY VALUE [--element E]\n" +
             "  launcherctl look reset [PROPERTY] [--element E]\n" +
             "\n" +
-            "Without --element a value is Global's: blur opacity tint colour corners depth edge\n" +
-            "grain rim vibrancy margin.\n" +
-            "Elements: status, dock and keyboard each own an opacity and a blur (a blur brings its\n" +
-            "grain); background is the Terminal's Background: opacity, blur and dim.\n" +
-            "Values: a number; blur takes a stop 0-7 or a size such as 12dp (the Terminal's blur is\n" +
-            "a size in dp); colour takes primary, secondary or tertiary; rim takes off, hairline or\n" +
-            "bright; corners takes dp or auto.\n" +
-            "get prints the value and whether it is the element's own or Global's; reset puts an\n" +
-            "element back on Global (the Terminal's Background back to its shipped numbers).\n" +
+            "Without --element a value is Global's: opacity tint colour corners depth shine\n" +
+            "vibrancy margin. --element background is the Terminal's Background: opacity, blur\n" +
+            "and dim.\n" +
+            "Values: a number; colour takes primary, secondary or tertiary; the Background's blur\n" +
+            "is a size in dp.\n" +
+            "get prints the value and whose it is; reset puts the shipped one back.\n" +
+            "\n" +
+            "What edit mode sets is under config: look (the Look), look.custom.*, and the own\n" +
+            "values of the Dock (look.control-bar.*), the keyboard (look.keyboard.*) and the\n" +
+            "windows (look.windows.*). launcherctl config list shows them.\n" +
             "\n" +
             "Examples:\n" +
-            "  launcherctl look set opacity 60 --element dock\n" +
-            "  launcherctl look get opacity --element dock\n" +
-            "  launcherctl look reset --element dock\n" +
+            "  launcherctl look set depth 30\n" +
             "  launcherctl look set dim 30 --element background\n" +
             "EOF\n" +
             "      ;;\n" +
@@ -3680,7 +3679,7 @@ public class LauncherCtlApiServer {
             "\n" +
             "export prints the setup as a file of ID = VALUE lines (# starts a comment). apply\n" +
             "checks every line of FILE first and changes nothing when any is wrong, naming each\n" +
-            "bad line (line 12: look.dock.opacity is 0-100); FILE - reads standard input.\n" +
+            "bad line (line 12: look.corners is 0-24); FILE - reads standard input.\n" +
             "\n" +
             "Examples:\n" +
             "  launcherctl config set terminal.contrast harder\n" +
@@ -3695,8 +3694,8 @@ public class LauncherCtlApiServer {
             "  launcherctl layout get <kind>\n" +
             "  launcherctl layout set <kind> FILE\n" +
             "\n" +
-            "<kind> is home, terminal, terminal_minimal, or sizes (the sizes every kind shares);\n" +
-            "display is the Terminal's. get prints the layout as JSON. set replaces the whole\n" +
+            "<kind> is home, terminal, or sizes (the sizes every kind shares); display is the\n" +
+            "Terminal's. get prints the layout as JSON. set replaces the whole\n" +
             "layout with FILE: a field left out goes back to its default, so start from get. A\n" +
             "file with a value the launcher cannot use is refused with the field named, and\n" +
             "nothing changes.\n" +
@@ -4258,7 +4257,7 @@ public class LauncherCtlApiServer {
             "  sub=\"${1:-}\"; kind=\"${2:-}\"\n" +
             "  case \"$sub\" in\n" +
             "    get)\n" +
-            "      [ -n \"$kind\" ] || { echo \"usage: launcherctl layout get <home|terminal|terminal_minimal|display|sizes>\" >&2; exit 2; }\n" +
+            "      [ -n \"$kind\" ] || { echo \"usage: launcherctl layout get <home|terminal|display|sizes>\" >&2; exit 2; }\n" +
             "      api POST /v1/layout \"{\\\"op\\\":\\\"get\\\",\\\"kind\\\":\\\"$kind\\\"}\"\n" +
             "      ;;\n" +
             "    set)\n" +

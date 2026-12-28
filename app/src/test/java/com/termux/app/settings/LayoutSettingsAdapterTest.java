@@ -10,7 +10,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.launcherctl.ConfigCommand;
+import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
+import com.termux.app.place.layout.LayoutsJson;
+import com.termux.shared.termux.settings.registry.SettingsFile;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import org.json.JSONObject;
@@ -283,5 +286,25 @@ public class LayoutSettingsAdapterTest {
         assertNotNull(found);
         assertEquals("true", found.value);
         assertTrue(sizes);
+    }
+
+    /** A field nothing on screen reads is no setting, though a document may still hold one. */
+    @Test
+    public void aFieldNothingReadsIsNoSetting() {
+        store.update(LayoutKind.HOME,
+            kind -> kind.withWide(LayoutsJson.DOCK_DESIGN, "peek_glass"));
+        for (SettingsRegistry.Entry entry : registry.list()) {
+            String id = entry.declaration.id;
+            assertFalse(id, id.endsWith("dock_design") || id.endsWith("dock_height")
+                || id.contains(".dress.") || id.startsWith("layout.terminal_minimal."));
+        }
+        assertNull(registry.declaration("layout.home.dock_design"));
+        assertNull(registry.declaration("layout.sizes.portrait.dock_height"));
+        assertNull(registry.declaration("layout.terminal_minimal.portrait.status_bar"));
+        SettingsFile.Result older = SettingsFile.check("layout.home.dock_design = glass_tray\n"
+            + "layout.home.portrait.dress.status_bar = true\nlayout.sizes.portrait.dock_height = 1.2\n"
+            + "layout.terminal_minimal.portrait.status_bar = top\n", registry);
+        assertTrue(older.errors.toString(), older.errors.isEmpty());
+        assertTrue(older.assignments.isEmpty());
     }
 }

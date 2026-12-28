@@ -1,6 +1,7 @@
 package com.termux.app.settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -60,8 +61,11 @@ public class LayoutCommandTest {
         assertNotNull(refused);
         for (LayoutKind kind : LayoutKind.values()) {
             // A retired name still works but is not offered (ADR 0025).
-            if (!kind.retired()) assertTrue(refused.contains(kind.key));
+            if (!kind.retired() && LayoutCommand.worn(kind)) assertTrue(refused.contains(kind.key));
         }
+        // No page wears the Terminal's minimal layout: setting it would change nothing.
+        assertFalse(refused, refused.contains("terminal_minimal"));
+        assertFalse(LayoutCommand.isName("terminal_minimal"));
         assertTrue(LayoutCommand.isName("display"));
         assertTrue(LayoutCommand.isName("assistant"));
         assertTrue(refused.contains("sizes"));
