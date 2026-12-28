@@ -66,7 +66,6 @@ public class ControlBarOverKeyboardTest {
     private int barMoves;
     private int barRides;
     private Place front = Place.workspace(1);
-    private boolean homeKeepsKeyboardUp;
     /** The handle in the keyboard's glass, as the keyboard was last told of it. */
     private boolean gripShown;
     /** Docked, the launcher's keyboard wearing plain glass the bar's sheet can stand for. */
@@ -446,7 +445,6 @@ public class ControlBarOverKeyboardTest {
         @NonNull @Override public KeyboardHandle.Listener keyboardHandle() {
             return new KeyboardHandle.Listener() {
                 @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { }
-                @Override public boolean homeKeepsKeyboardUp() { return homeKeepsKeyboardUp; }
                 @Override public void shownChanged() { gripShown = bar != null && bar.keyboardGripShown(); }
             };
         }
@@ -499,8 +497,6 @@ public class ControlBarOverKeyboardTest {
         assertFalse("the drawer's sheet has its own", gripShown);
         bar.setUnderSheet(false);
         assertTrue(gripShown);
-        homeKeepsKeyboardUp = true;
-        assertFalse("nothing to put away with where Home keeps it up", bar.keyboardGripShown());
     }
 
     @Test public void theKeyboardHandleFollowsTheFormBothWays() {

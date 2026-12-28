@@ -135,7 +135,8 @@ miniature rings both. See [Keyboard](Keyboard.md).
 
 The Dock, the keyboard and windows can hold their own Opacity and Blur instead of following Global.
 The mark beside the slider shows which: a link follows Global, a broken link is the surface's own.
-Tap the broken link for **Follow Global**. Sheets, menus and Home widgets always wear the Look.
+Tap the broken link for **Follow Global**. The app drawer, search and menus match the Dock. Home
+widgets always wear the Look.
 
 While you drag Opacity or Blur, a meter beside the slider shows how readable text will be on
 screen. Below readable it turns amber and offers **Dim wallpaper** in one tap. Nothing is blocked.

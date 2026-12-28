@@ -44,8 +44,8 @@ import java.util.Map;
  *     &lt;element&gt;_order         int      stack position (status_bar, apps_row, az_bar)
  *     &lt;element&gt;_under_keyboard bool   (apps_row, az_bar)
  *     &lt;element&gt;_restore_edge  string   where a put-away bar comes back (status_bar, apps_row)
- *     keyboard_mode           string   KeyboardMode storage value
- *     keyboard_form           string   KeyboardForm storage value
+ *     keyboard_mode           string   from 1.x: kept, never read
+ *     keyboard_form           string   KeyboardForm storage value, or 1.x's "split", read as docked
  *     bar_order               string   the Dock card's bar order
  *     status_compact          bool     the status bar's rest (ADR 0018 §4)
  *     dress.&lt;element&gt;        bool     whether the kind shows the element (was place.dress.*)
@@ -348,13 +348,15 @@ public final class LayoutsJson {
      * The closed sets and ranges a known field reads (the type is already right). Each set is
      * what the store's own reader accepts: {@code DockStyle.parse} (every id, legacy ones too),
      * {@link #isTilePosition}, {@code Edge.parse} (plus "hidden" for the rows'
-     * own key), {@code KeyboardMode.parse}, {@code KeyboardForm.parse}, {@code IconSize.forKey}.
+     * own key), {@code KeyboardForm.parse} (plus the "split" of 1.x), {@code IconSize.forKey}.
      * A key this build does not know is not checked, so a newer document still loads.
      */
     @Nullable
     private static String valueError(@NonNull String key, @NonNull Object value) {
         // Held and ignored: the dock has one design (ADR 0057), so any stored id is fine.
         if (DOCK_DESIGN.equals(key)) return null;
+        // Held and ignored: the keyboard always takes its room from the page under it.
+        if (KEYBOARD_MODE.equals(key)) return null;
         if (DRAWER_TILE_POSITION.equals(key)) {
             if (isTilePosition((String) value)) return null;
             return badValue(key, value, "start, middle, end, or a column number");
@@ -363,17 +365,12 @@ public final class LayoutsJson {
             if (value instanceof String && IconSize.forKey((String) value) != null) return null;
             return badValue(key, value, "s, m, l, xl");
         }
-        if (KEYBOARD_MODE.equals(key)) {
-            for (com.termux.app.place.PlaceLayout.KeyboardMode m
-                : com.termux.app.place.PlaceLayout.KeyboardMode.values())
-                if (m.storageValue().equals(value)) return null;
-            return badValue(key, value, "resize, overlay");
-        }
         if (KEYBOARD_FORM.equals(key)) {
+            if ("split".equals(value)) return null;
             for (com.termux.app.place.PlaceLayout.KeyboardForm f
                 : com.termux.app.place.PlaceLayout.KeyboardForm.values())
                 if (f.storageValue().equals(value)) return null;
-            return badValue(key, value, "docked, floating, split");
+            return badValue(key, value, "docked, floating");
         }
         boolean restore = key.endsWith(RESTORE_EDGE_SUFFIX);
         if (restore || isElementKey(key)) {

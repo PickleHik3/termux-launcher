@@ -174,9 +174,9 @@ public class CommandPaletteStripTest {
     /** The strip resolves keys the way the palette writes them. */
     @Test
     public void keysMatchTheRowsThePaletteBuilds() {
-        CommandPaletteFilter.Entry split = TerminalCommandPalette.keyboardFormEntry(
-            KeyboardForm.SPLIT, "Split keyboard", "");
-        assertEquals(SPLIT, CommandPaletteActionStats.keyFor(split));
+        CommandPaletteFilter.Entry floating = TerminalCommandPalette.keyboardFormEntry(
+            KeyboardForm.FLOATING, "Floating keyboard", "");
+        assertEquals(FLOATING, CommandPaletteActionStats.keyFor(floating));
     }
 
     // ------------------------------------------------------------------ labels

@@ -16,10 +16,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.GlassLightModel;
+import com.termux.app.chrome.GradientRimDrawable;
 import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
 
 /**
- * The app drawer's plane: one full-bleed view that paints a glass slab over an animated rounded
+ * The app drawer's plane: one full-bleed view that paints a rimmed glass slab over an animated rounded
  * rectangle and owns the gesture that puts it away again.
  *
  * <p>Structurally the twin of {@code CommandPaletteView}: the view fills its host and never moves,
@@ -85,11 +86,15 @@ public final class AppDrawerPlaneView extends FrameLayout
     private final float mTouchSlopPx;
     /** Outward-rounded slab bounds; the outline clip trims the extra edge back inward. */
     private final Rect mSlabBounds = new Rect();
+    /** Inward-rounded: what the outline clips to, and where the rim runs. */
+    private final Rect mClipBounds = new Rect();
 
     @NonNull private Frame mFrame = new Frame(0f, 0f, 0f, 0f);
     private float mRadiusPx;
     private float mProgress;
     @Nullable private Drawable mGlassSurface;
+    /** The rim the Dock and the other sheets wear, along the card's clipped edge. */
+    @NonNull private final GradientRimDrawable mRim;
     @Nullable private Callbacks mCallbacks;
     @Nullable private CloseDragGate mCloseDragGate;
     @Nullable private VelocityTracker mVelocityTracker;
@@ -102,6 +107,7 @@ public final class AppDrawerPlaneView extends FrameLayout
     public AppDrawerPlaneView(@NonNull Context context) {
         super(context);
         mTouchSlopPx = ViewConfiguration.get(context).getScaledTouchSlop();
+        mRim = GradientRimDrawable.overGlass(0f, getResources().getDisplayMetrics().density);
         setWillNotDraw(false);
         setClipToOutline(true);
         setOutlineProvider(new ViewOutlineProvider() {
@@ -110,8 +116,7 @@ public final class AppDrawerPlaneView extends FrameLayout
                 // Round INWARD, exactly as the palette does: the frame is fractional, and a clip
                 // half a pixel outside the painted slab lets the bright frosted wallpaper leak past
                 // the glass as a hairline along the edge.
-                outline.setRoundRect((int) Math.ceil(mFrame.left), (int) Math.ceil(mFrame.top),
-                    (int) Math.floor(mFrame.right), (int) Math.floor(mFrame.bottom), mRadiusPx);
+                outline.setRoundRect(mClipBounds, mRadiusPx);
             }
         });
         // A container the search capsule's Live picture records the drawer's rows through.
@@ -197,6 +202,8 @@ public final class AppDrawerPlaneView extends FrameLayout
         // subpixel and the seam shows as a lighter line.
         mSlabBounds.set((int) Math.floor(frame.left), (int) Math.floor(frame.top),
             (int) Math.ceil(frame.right), (int) Math.ceil(frame.bottom));
+        mClipBounds.set((int) Math.ceil(frame.left), (int) Math.ceil(frame.top),
+            (int) Math.floor(frame.right), (int) Math.floor(frame.bottom));
         applyContentAlpha();
         invalidateOutline();
         invalidate();
@@ -236,8 +243,9 @@ public final class AppDrawerPlaneView extends FrameLayout
         if (surface == null || mSlabBounds.width() <= 0 || mSlabBounds.height() <= 0) return;
         surface.setBounds(mSlabBounds);
         surface.draw(canvas);
-        // No rim: the drawer stopped being a floating glass pane, and the hairline that outlined
-        // that pane survived as a thin line down both edges of the full-bleed plane.
+        mRim.setRadiusPx(mRadiusPx);
+        mRim.setBounds(mClipBounds);
+        mRim.draw(canvas);
     }
 
     // ------------------------------------------------------------------ touch

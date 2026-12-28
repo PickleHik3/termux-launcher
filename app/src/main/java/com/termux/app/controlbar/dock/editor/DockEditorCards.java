@@ -155,6 +155,8 @@ public final class DockEditorCards {
         List<String> values = new ArrayList<>();
         if (valued.value == com.termux.app.controlbar.dock.DockCatalogue.Value.FORM) {
             values.addAll(Arrays.asList(com.termux.app.controlbar.dock.DockCatalogue.KEYBOARD_FORMS));
+            // The split form of 1.x gives the docked keyboard.
+            if ("split".equals(chosen)) chosen = "docked";
         } else {
             values.addAll(keyboardLayouts(context));
             // A layout no longer in the keyboard's list still shows, chosen, until another is picked.

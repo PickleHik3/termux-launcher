@@ -94,7 +94,6 @@ public class SettingsTreeTest {
         {"TerminalTextPreferencesFragment", "terminal_screen_events"},
         {"TerminalWindowsPreferencesFragment", "pane_dwindle_default"},
         {"TermuxFontsPreferencesFragment", "fonts_size"},
-        {"KeyboardSizePreferencesFragment", "in_app_keyboard_split_gap"},
         {"KeyboardPreferencesFragment", "in_app_keyboard_floating_width"},
         {"TermuxStylePreferencesFragment", "customize_keyboard_surface"},
         {"TermuxStylePreferencesFragment", "in_app_keyboard_color_scheme_editor"},

@@ -46,7 +46,7 @@ public final class KeyboardTravelGate {
         DISPLAY,
         /** The keyboard already stands where the ask points. */
         ALREADY,
-        /** A Home swipe whose release decides (palette gesture, palette open, always on). */
+        /** A Home swipe whose release decides (palette gesture, palette open). */
         HOME_GESTURE,
         /** Nothing was laid out to slide once the keyboard was brought up. */
         NOT_LAID_OUT
@@ -75,7 +75,6 @@ public final class KeyboardTravelGate {
         public boolean home;
         public boolean homePaletteGesture;
         public boolean paletteOpen;
-        public boolean homeAlwaysOn;
     }
 
     private KeyboardTravelGate() {}
@@ -95,7 +94,7 @@ public final class KeyboardTravelGate {
         if (ask.displayRoutes) return Why.DISPLAY;
         if (ask.opening == ask.keyboardUp) return Why.ALREADY;
         if (!ask.forMove && ask.home && (ask.opening ? !ask.homePaletteGesture
-            : ask.paletteOpen || ask.homeAlwaysOn)) return Why.HOME_GESTURE;
+            : ask.paletteOpen)) return Why.HOME_GESTURE;
         return Why.NONE;
     }
 

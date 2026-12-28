@@ -505,7 +505,7 @@ public final class LauncherToolRegistry {
     public static final String TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD = "terminal.toggle_soft_keyboard";
     public static final String TOOL_KEYBOARD_CYCLE_LAYOUT = "keyboard.cycle_layout";
     public static final String TOOL_KEYBOARD_SELECT_LAYOUT = "keyboard.select_layout";
-    /** The keyboard's shape — docked, floating, split — for the place and orientation on screen. */
+    /** The keyboard's shape — docked or floating — for the place and orientation on screen. */
     public static final String TOOL_KEYBOARD_CYCLE_FORM = "keyboard.cycle_form";
     public static final String TOOL_KEYBOARD_SET_FORM = "keyboard.set_form";
     public static final String TOOL_KEYBOARD_SHOW = "keyboard.show";
@@ -879,7 +879,7 @@ public final class LauncherToolRegistry {
         // and the key is offered on the extra-keys row and the in-app keyboard for the installs
         // that switch often.
         addUi(map, TOOL_KEYBOARD_CYCLE_FORM,
-            "Move the keyboard to the next type: docked, floating, split.",
+            "Move the keyboard to the next type: docked, floating.",
             schemaObject()
                 .withEnum("direction", new String[]{"forward", "backward"}, false, "forward")
                 .build(),
@@ -889,7 +889,7 @@ public final class LauncherToolRegistry {
         addUi(map, TOOL_KEYBOARD_SET_FORM,
             "Set the keyboard type for the place and orientation on screen.",
             schemaObject()
-                .withEnum("form", new String[]{"docked", "floating", "split"}, true, "docked")
+                .withEnum("form", new String[]{"docked", "floating"}, true, "docked")
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_KEYBOARD, R.string.tool_keyboard_set_form,

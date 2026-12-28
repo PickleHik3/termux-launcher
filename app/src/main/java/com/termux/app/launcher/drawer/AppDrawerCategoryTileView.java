@@ -188,7 +188,7 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         heading.setClickable(true);
         // 90% of the launcher text colour, per the mock's card titles.
         int headingColor = shelf == null ? com.google.android.material.color.MaterialColors.getColor(heading,
-            com.google.android.material.R.attr.colorOnSurface, GlassTokens.HIGHLIGHT) : shelf.getLauncherTextColor();
+            com.google.android.material.R.attr.colorOnSurface, GlassTokens.HIGHLIGHT) : shelf.drawerTileTextColor();
         heading.setTextColor(ColorUtils.setAlphaComponent(
             headingColor, 0xE6));
         String open = getResources().getString(R.string.app_drawer_category_open, label);

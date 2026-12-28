@@ -371,18 +371,13 @@ public final class EditSession {
         String DISPLAY_SCALE = "display_scale";
         /** The Display tab: whether the keyboard opens on a tap in a text field, 1 or 0 (number, a switch); absent until Linux apps are set up. */
         String DISPLAY_AUTO_KEYBOARD = "display_auto_keyboard";
-        /**
-         * The Display tab: what the keyboard does over the Display, {@code overlay} or {@code resize}
-         * for both orientations, or {@code portrait,landscape} while they differ (choice).
-         */
-        String DISPLAY_KEYBOARD_MODE = "display_keyboard_mode";
         /** The Keyboard card: the keyboard's height, in percent of the standard height (number). */
         String KEYBOARD_HEIGHT = "keyboard_height";
         /** The Keyboard card: the space between keys, in tenths of the key margin scale (number). */
         String KEY_SPACING = "key_spacing";
         /** The Keyboard card: the keys' own corner radius in dp, or -1 while they follow Global's Corners (number). */
         String KEY_CORNERS = "key_corners";
-        /** The Keyboard card: the keyboard's form, {@code docked}, {@code floating} or {@code split}, for the orientation in hand (choice). */
+        /** The Keyboard card: the keyboard's form, {@code docked} or {@code floating}, for the orientation in hand (choice). */
         String KEYBOARD_FORM = "keyboard_form";
         /** The Keyboard card: the air under the last key row, in dp, for the orientation in hand (number). */
         String KEYBOARD_BOTTOM_PADDING = "keyboard_bottom_padding";
@@ -390,8 +385,6 @@ public final class EditSession {
         String KEYBOARD_WIDTH = "keyboard_width";
         /** The Keyboard card, Floating: its height, in percent of the standard height (number). */
         String KEYBOARD_FLOAT_HEIGHT = "keyboard_float_height";
-        /** The Keyboard card, Split: the gap between the halves, in percent of the width (number). */
-        String KEYBOARD_SPLIT_GAP = "keyboard_split_gap";
         /** Home's icon size, one of {@link EditSession#HOME_ICON_SIZES} (choice). */
         String ICON_SIZE = "icon_size";
         /** Monochrome icons: {@link EditSession#ON} or {@link EditSession#OFF} (choice). */

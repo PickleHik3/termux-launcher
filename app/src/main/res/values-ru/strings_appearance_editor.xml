@@ -11,7 +11,6 @@
     <string name="appearance_card_customization">Общее</string>
     <string name="appearance_row_keyboard_width">Ширина</string>
     <string name="appearance_row_keyboard_float_height">Высота плавающей</string>
-    <string name="appearance_row_keyboard_split_gap">Промежуток</string>
     <string name="appearance_row_font">Шрифт</string>
     <string name="appearance_row_label_size">Размер надписей</string>
     <string name="appearance_row_two_line">Надписи в две строки</string>
@@ -24,7 +23,6 @@
     <string name="appearance_contrast_harder">Резче</string>
     <string name="appearance_form_docked">Закреплённая</string>
     <string name="appearance_form_floating">Плавающая</string>
-    <string name="appearance_form_split">Раздельная</string>
     <string name="appearance_theme_system">Системная</string>
     <string name="appearance_theme_light">Светлая</string>
     <string name="appearance_theme_dark">Тёмная</string>

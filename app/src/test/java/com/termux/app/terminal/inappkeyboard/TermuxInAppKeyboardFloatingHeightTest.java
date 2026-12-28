@@ -94,10 +94,6 @@ public class TermuxInAppKeyboardFloatingHeightTest {
 
         mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.DOCKED);
         assertEquals(docked, keyboardView().getHeightScale(), EPS);
-
-        // Split is the docked keyboard parted, so it is sized like one too.
-        mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.SPLIT);
-        assertEquals(docked, keyboardView().getHeightScale(), EPS);
     }
 
     @Test

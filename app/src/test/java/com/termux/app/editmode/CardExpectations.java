@@ -74,7 +74,6 @@ final class CardExpectations {
         keyboard.put("Bottom padding", keyed("keyboard_bottom_padding"));
         keyboard.put("Width", keyed("keyboard_width"));
         keyboard.put("Floating height", keyed("keyboard_float_height"));
-        keyboard.put("Split gap", keyed("keyboard_split_gap"));
         keyboard.put("Keyboard style", NONE);
         keyboard.put("Extra keys", NONE);
 

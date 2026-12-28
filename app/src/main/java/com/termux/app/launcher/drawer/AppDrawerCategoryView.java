@@ -179,7 +179,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         detailHeader.setEllipsize(TextUtils.TruncateAt.END);
         detailHeader.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         detailHeader.setIncludeFontPadding(false);
-        detailHeader.setTextColor(shelf == null ? Color.WHITE : shelf.getLauncherTextColor());
+        detailHeader.setTextColor(shelf == null ? Color.WHITE : shelf.drawerTextColor());
         detailHeader.setClickable(true);
         detailHeader.setVisibility(INVISIBLE);
         detailHeader.setOnClickListener(view -> {
@@ -230,7 +230,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         int chevronPadding = Math.round(CHEVRON_ICON_INSET_DP
             * getResources().getDisplayMetrics().density);
         collapseChevron.setPadding(chevronPadding, chevronPadding, chevronPadding, chevronPadding);
-        collapseChevron.setColorFilter(shelf == null ? Color.WHITE : shelf.getLauncherTextColor());
+        collapseChevron.setColorFilter(shelf == null ? Color.WHITE : shelf.drawerTextColor());
         GradientDrawable ring =
             new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
@@ -256,7 +256,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         detailCount.setIncludeFontPadding(false);
         detailCount.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         detailCount.setTextColor(halfAlpha(shelf == null ? Color.WHITE
-            : shelf.getLauncherTextColor()));
+            : shelf.drawerTextColor()));
         detailCount.setClickable(false);
         detailCount.setVisibility(INVISIBLE);
         addView(detailCount);
@@ -265,7 +265,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         emptyState.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         emptyState.setGravity(Gravity.CENTER);
         emptyState.setLineSpacing(0f, 1.25f);
-        int emptyColor = shelf == null ? Color.WHITE : shelf.getLauncherTextColor();
+        int emptyColor = shelf == null ? Color.WHITE : shelf.drawerTextColor();
         emptyState.setTextColor(emptyColor);
         emptyState.setText(emptyStateText(emptyColor));
         emptyState.setFocusable(false);
@@ -292,10 +292,18 @@ public final class AppDrawerCategoryView extends ViewGroup
         emptyState.setVisibility(buckets.isEmpty() && catalogueLoaded ? VISIBLE : GONE);
     }
 
+    @Nullable private AppShelf shelf;
+
     public void setShelf(@Nullable AppShelf shelf) {
         tileAdapter.setShelf(shelf);
         detailAdapter.setShelf(shelf);
-        int color = shelf == null ? Color.WHITE : shelf.getLauncherTextColor();
+        this.shelf = shelf;
+        applyInk();
+    }
+
+    /** Colours the open category's header and the empty state; the tiles and apps as they are bound. */
+    void applyInk() {
+        int color = shelf == null ? Color.WHITE : shelf.drawerTextColor();
         detailHeader.setTextColor(color);
         collapseChevron.setColorFilter(color);
         detailCount.setTextColor(halfAlpha(color));

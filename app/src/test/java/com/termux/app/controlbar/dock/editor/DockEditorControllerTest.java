@@ -195,8 +195,8 @@ public class DockEditorControllerTest {
         DockEdit.Spot spot = DockEdit.Spot.of(0, 0, at);
         controller.select(Selection.item(spot));
         assertEquals("floating", controller.selectedArgument());
-        controller.setArgument("split");
-        assertEquals(DockAct.action("keyboard.set_form:form=split"), controller.itemAt(spot).button().tap());
+        controller.setArgument("docked");
+        assertEquals(DockAct.action("keyboard.set_form:form=docked"), controller.itemAt(spot).button().tap());
     }
 
     @Test

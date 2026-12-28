@@ -84,7 +84,6 @@ public class EditCardsSweepTest extends SweepBase {
         for (String key : new String[] {EditSession.Keyed.DISPLAY_SCALE, EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD,
                 EditSession.Keyed.DISPLAY_AUTO_KEYBOARD}) rig.keyedOthers.put(key, 100);
         rig.keyedOthers.put(EditSession.Keyed.TOUCH_MODE, com.termux.app.x11.X11AppSettings.TOUCH_TOUCH);
-        rig.keyedOthers.put(EditSession.Keyed.DISPLAY_KEYBOARD_MODE, com.termux.app.x11.DisplayInputSettings.MODE_RESIZE);
         for (EditModeControls.Control control : EditModeControls.all()) {
             String name = control.card + " " + rig.activity.getString(control.titleRes);
             rig.controller.openAt(EditModeDoor.extraOf(control));

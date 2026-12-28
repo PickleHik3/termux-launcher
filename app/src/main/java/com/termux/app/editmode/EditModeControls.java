@@ -72,8 +72,6 @@ public final class EditModeControls {
             null, R.string.appearance_row_keyboard_width));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_FLOAT_HEIGHT), kb,
             null, R.string.appearance_row_keyboard_float_height));
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), kb,
-            null, R.string.appearance_row_keyboard_split_gap));
         own(list, TrmxSurface.CONTROL_BAR, bar, R.string.edit_mode_bar_opacity, R.string.edit_mode_bar_blur);
         // On Docked the keyboard wears the bar's Opacity and Blur, and its card shows the bar's rows.
         list.get(list.size() - 2).alsoOn = kb;
@@ -193,8 +191,6 @@ public final class EditModeControls {
             null, R.string.settings_x11_android_keyboard_title));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_AUTO_KEYBOARD), win,
             null, R.string.settings_x11_keyboard_follows_text_title));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DISPLAY_KEYBOARD_MODE), win,
-            null, R.string.settings_x11_keyboard_over_display_title));
         return Collections.unmodifiableList(list);
     }
 

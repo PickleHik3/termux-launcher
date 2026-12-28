@@ -566,7 +566,6 @@ public final class EditModeController {
     /** The Keyboard card's Opacity and Blur: its own, or the Control bar's while Docked. */
     @Nullable private LinearLayout mKeyboardOwnLookRows;
     @Nullable private LinearLayout mKeyboardBarLookRows;
-    @Nullable private LinearLayout mKeyboardSplitRows;
     @NonNull private final List<Chip> mContrastChips = new ArrayList<>();
     /** Global's Form chips: Docked or Floating, both bars' shape (spec one-bar-geometry-2026-12-13). */
     @NonNull private final List<Chip> mFormChips = new ArrayList<>();
@@ -1307,7 +1306,6 @@ public final class EditModeController {
         java.util.Arrays.fill(mTabs, null);
         mKeyboardFormChips.clear();
         mKeyboardFloatingRows = null;
-        mKeyboardSplitRows = null;
         mKeyboardOwnLookRows = null;
         mKeyboardBarLookRows = null;
         mFramedOnlyGroups.clear();
@@ -1750,16 +1748,6 @@ public final class EditModeController {
         layout.addView(floating);
         mKeyboardFloatingRows = floating;
         setVisible(floating, false);
-        LinearLayout split = new LinearLayout(context);
-        split.setOrientation(LinearLayout.VERTICAL);
-        mRows.add(addSliderRow(context, split,
-            EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), null, null,
-            KeyboardCardRules.SPLIT_GAP_MIN_PERCENT, KeyboardCardRules.SPLIT_GAP_MAX_PERCENT, 1,
-            R.string.edit_mode_percent, R.string.appearance_row_keyboard_split_gap,
-            () -> keyedNumber(keyed, EditSession.Keyed.KEYBOARD_SPLIT_GAP)));
-        layout.addView(split);
-        mKeyboardSplitRows = split;
-        setVisible(split, false);
         addTabs(context, card, Card.KEYBOARD, new int[] {R.string.edit_mode_tab_layout,
             R.string.edit_mode_tab_appearance}, layout, appearance);
         return scroll;
@@ -1767,8 +1755,7 @@ public final class EditModeController {
 
     /**
      * The Keyboard card's Form row: the forms {@link KeyboardCardRules#forms()} offers (Docked and
-     * Floating). The form worn is the one lit, and a tap on another writes it; a stored Split,
-     * which is not offered, is left as it is.
+     * Floating). The form worn is the one lit, and a tap on another writes it.
      */
     @NonNull
     private LinearLayout keyboardFormRow(@NonNull Context context, @NonNull EditSession.Keyed keyed) {
@@ -1788,19 +1775,17 @@ public final class EditModeController {
     private static int formName(@NonNull PlaceLayout.KeyboardForm form) {
         switch (form) {
             case FLOATING: return R.string.appearance_form_floating;
-            case SPLIT: return R.string.appearance_form_split;
             case DOCKED:
             default: return R.string.appearance_form_docked;
         }
     }
 
-    /** The form the keyboard wears now ({@link PlaceLayout.KeyboardForm#worn}); null while none is stored. */
+    /** The form the keyboard wears now; null while none is stored. */
     @Nullable
     private static PlaceLayout.KeyboardForm wornKeyboardForm(@NonNull EditSession.Keyed keyed) {
         Object form = keyed.get(EditSession.Keyed.KEYBOARD_FORM);
         if (!(form instanceof String)) return null;
-        return PlaceLayout.KeyboardForm.worn(PlaceLayout.KeyboardForm.parse((String) form,
-            PlaceLayout.KeyboardForm.DOCKED));
+        return PlaceLayout.KeyboardForm.parse((String) form, PlaceLayout.KeyboardForm.DOCKED);
     }
 
     /** The end column every row's control stands in, so switches and glyphs line up down a card. */
@@ -1871,11 +1856,6 @@ public final class EditModeController {
             boolean shown = KeyboardCardRules.showsFloatingRows(worn);
             moved |= (mKeyboardFloatingRows.getVisibility() == View.VISIBLE) != shown;
             setVisible(mKeyboardFloatingRows, shown);
-        }
-        if (mKeyboardSplitRows != null) {
-            boolean shown = KeyboardCardRules.showsSplitGap(worn);
-            moved |= (mKeyboardSplitRows.getVisibility() == View.VISIBLE) != shown;
-            setVisible(mKeyboardSplitRows, shown);
         }
         // The card is taller or shorter: it stands above the keyboard again once laid out.
         if (moved && mCard != null) mCard.post(this::place);
@@ -6026,14 +6006,6 @@ public final class EditModeController {
         if (keyed.get(EditSession.Keyed.DISPLAY_AUTO_KEYBOARD) != null) {
             keyedSwitch(context, tab, R.string.settings_x11_keyboard_follows_text_title,
                 EditSession.Keyed.DISPLAY_AUTO_KEYBOARD, false);
-        }
-        if (keyed.get(EditSession.Keyed.DISPLAY_KEYBOARD_MODE) != null) {
-            labelled(context, tab, R.string.settings_x11_keyboard_over_display_title,
-                choiceRow(context, mDisplayChips, EditSession.Keyed.DISPLAY_KEYBOARD_MODE,
-                    new String[] {com.termux.app.x11.DisplayInputSettings.MODE_OVERLAY,
-                        com.termux.app.x11.DisplayInputSettings.MODE_RESIZE}, new String[] {
-                        context.getString(R.string.settings_x11_keyboard_over_display_overlay),
-                        context.getString(R.string.settings_x11_keyboard_over_display_resize)}));
         }
         return tab;
     }

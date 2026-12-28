@@ -110,9 +110,12 @@ public final class AppDrawerSearchResultRowView extends AppDrawerAppCellView {
 
     /**
      * The glass the row adds so its two lines read over a see-through sheet, in the sheet's own
-     * colour; 0 keeps the plain wash. Set on bind and when the drawer's look changes.
+     * colour; 0 keeps the plain wash. {@code ink} is what reads on it, for both lines. Set last on
+     * bind and when the drawer's look changes.
      */
-    public void setReadingVeil(int veil) {
+    public void setReadingVeil(int veil, int ink) {
+        label.setTextColor(ink);
+        category.setTextColor(ColorUtils.setAlphaComponent(ink, CATEGORY_ALPHA));
         if (mVeil == veil) return;
         mVeil = veil;
         refreshBackground();
@@ -175,8 +178,6 @@ public final class AppDrawerSearchResultRowView extends AppDrawerAppCellView {
     public void setCategoryLabel(@Nullable CharSequence text) {
         category.setText(text);
         category.setVisibility(text == null || text.length() == 0 ? GONE : VISIBLE);
-        category.setTextColor(ColorUtils.setAlphaComponent(
-            label.getCurrentTextColor(), CATEGORY_ALPHA));
     }
 
     @Override
