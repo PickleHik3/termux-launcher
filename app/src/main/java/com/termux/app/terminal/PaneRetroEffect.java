@@ -20,11 +20,10 @@ import com.termux.shared.logger.Logger;
  * glass, and what shades the picture has to shade the glass under it too, which a render effect
  * does by laying black over it (its alpha). Text shaded alone would sink into the glass.
  *
- * <p>The scanlines, the stripes and the tint are the screen's ({@link RetroVeil}). Over a pane on
- * the Workspace the veil lays them; this program puts out each pixel already divided by what the
- * veil will take there, which lets a bright glyph keep its rows (its beam fills the gap) while the
- * veil runs one plain pattern across everything. Where no veil is over the pane (a Float on Home,
- * {@code uVeil} 0) the same line draws the whole pattern itself.
+ * <p>The scanlines, the stripes and the tint ({@link RetroVeil}) are drawn here for a pane
+ * ({@code uVeil} 0), a bright glyph keeping its rows (its beam fills the gap). A sample's tile has
+ * the veil laid over all of it instead ({@code uVeil} 1), and each pixel is put out already divided
+ * by what the veil will take there.
  *
  * <p>Each owner ({@link RetroEffectBinder}) holds one instance, which compiles the program once and
  * only re-writes uniforms (and re-wraps the effect) when what it draws moved.
@@ -73,7 +72,7 @@ public final class PaneRetroEffect {
         // every line is one line of the screen, whichever pane it crosses.
         + "uniform float2 uOrigin;\n"
         + "uniform float2 uScale;\n"
-        // How much of the veil is over this pane: 1 on the Workspace, 0 on Home.
+        // How much of the veil is laid over the picture: 0 for a pane, 1 for a sample's tile.
         + "uniform float uVeil;\n"
         + "uniform float uDensity;\n"
         // The card, left/top/right/bottom, its corners' radius, and the rect the bend is worked
@@ -279,7 +278,6 @@ public final class PaneRetroEffect {
             shader.setFloatUniform("uOrigin", u.phaseX, u.phaseY);
             shader.setFloatUniform("uScale", u.scaleX, u.scaleY);
             shader.setFloatUniform("uVeil", u.veil);
-            shader.setFloatUniform("uFlat", u.moving);
             shader.setFloatUniform("uDensity", u.density);
             shader.setFloatUniform("uCard", u.cardLeft, u.cardTop, u.cardRight, u.cardBottom);
             shader.setFloatUniform("uRadius", u.radius);
