@@ -5,8 +5,8 @@
 #   ad lease acquire --any "what you are checking"    # prints the slot; then `ad -s SLOT emu start`
 #   SLOT=<slot> scripts/app-driver.sh COMMAND
 #
-# SLOT=hub is the developer's test device with a real GPU, used as an emulator is: it takes the arm64 build
-# and the shape of a phone, until `done` gives both back.
+# SLOT=hub is the developer's test device with a real GPU. It takes the arm64 build (apk-store get REF --abi
+# arm64-v8a) and a phone's shape until `done`. `update` installs there; `fresh` does not, as ad wipes no real device.
 #
 #   fresh [apk]     wipe-install the debug APK, wait for the bootstrap, clear the first run (2-3 min)
 #   update [apk]    install over the top (keeps data), relaunch
@@ -137,8 +137,14 @@ start() { # am warns on stderr when the app is already in front
     a shell cmd package set-home-activity "$ACT" >/dev/null
     a shell am start -W -n "$ACT" >/dev/null 2>&1
 }
+apk_package() {
+    local aapt; aapt=$(ls -d "$HOME"/Android/Sdk/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+    [ -z "$aapt" ] || "$aapt" dump packagename "$1" 2>/dev/null
+}
 install() { # install <apk or ""> [--fresh]
     local f=${1:-$(apk)}; [ -f "$f" ] || die "no $f; build it: gradle-slot :app:assembleDebug"
+    # By what the APK is, not by PKG: Trmx installed over itself on the hub stops the server it came through.
+    [ "$SLOT" != hub ] || [ "$(apk_package "$f")" = com.termux ] || die "only com.termux goes on the hub, and $f is not known to be it"
     a install "$f" ${2:-} | tail -1 | grep -q Success || die "install of $f"
     # An APK of another edition goes in beside the app, and an install that never arrived says nothing.
     [ "$(a shell "md5sum \$(pm path $PKG | cut -d: -f2 | head -n 1) </dev/null" | cut -c1-32)" = "$(md5sum <"$f" | cut -c1-32)" ] ||
