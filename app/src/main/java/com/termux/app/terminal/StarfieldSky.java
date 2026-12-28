@@ -160,6 +160,13 @@ public final class StarfieldSky {
             skyPoint(rootHeight, windowX + px * scaleX, windowY + py * scaleY, out);
         }
 
+        /** Where {@code layer} is read at the sky's origin: what the AGSL adds to every pixel's sky point. */
+        public void layerStart(@NonNull Layer layer, @NonNull float[] out) {
+            skyPoint(rootHeight, windowX, windowY, out);
+            layerPoint(layer, oneSky > 0f, 0f, 0f, out[0], out[1], panX, panY,
+                rootWidth / Math.max(rootHeight, 1f), out);
+        }
+
         public void copyFrom(@NonNull Place other) {
             windowX = other.windowX;
             windowY = other.windowY;

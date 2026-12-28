@@ -28,7 +28,7 @@ final class RetroEffectPrewarm {
     private static final String LOG_TAG = "RetroEffectPrewarm";
     private static final int SIZE_PX = 16;
 
-    /** Bit 0 the CRT and TFT shader, bit 1 Starfield: what has been asked for already. */
+    /** Bit 0 the CRT's program, bit 1 Starfield's, bit 2 TFT's: what has been asked for already. */
     private static int sRequested;
 
     private RetroEffectPrewarm() {}
@@ -36,7 +36,7 @@ final class RetroEffectPrewarm {
     /** Warms the program {@code style} uses, once per process per program. */
     static synchronized void request(@NonNull PaneRetroStyle style) {
         if (!PaneRetroEffect.available() || style == PaneRetroStyle.NONE) return;
-        int bit = style == PaneRetroStyle.STARFIELD ? 2 : 1;
+        int bit = style.usesCrt() ? 1 : style == PaneRetroStyle.STARFIELD ? 2 : 4;
         if ((sRequested & bit) != 0) return;
         sRequested |= bit;
         Thread t = new Thread(() -> run(style), "RetroPrewarm");
