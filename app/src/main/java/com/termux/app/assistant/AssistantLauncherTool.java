@@ -156,6 +156,8 @@ final class AssistantLauncherTool implements AgentTool {
                 out.append(one.id).append(": not changed. ").append(planned.why).append('\n');
                 continue;
             }
+            // A value that follows another shows a number it does not hold: Undo has it follow again.
+            boolean followed = settings.follows(one.id);
             SettingsRegistry.Outcome outcome = settings.set(one.id, planned.change.newValue);
             SettingsRegistry.Change change = outcome.change();
             if (change == null) {
@@ -166,7 +168,7 @@ final class AssistantLauncherTool implements AgentTool {
             }
             applier.get().apply(change);
             SettingsCard.Item item = item(change);
-            item.before = change.oldValue;
+            item.before = followed ? SettingsRegistry.FOLLOW : change.oldValue;
             item.written = change.newValue;
             written.add(item);
             out.append(change.declaration.title).append(" (").append(one.id).append("): ").append(change.oldValue)
