@@ -22,9 +22,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.termux.R;
 import com.termux.ai.AiModelDownloads;
 import com.termux.app.HomeAppChooser;
-import com.termux.app.activities.SettingsActivity;
 import com.termux.app.chrome.wallpaper.SetupWallpaper;
-import com.termux.app.fragments.settings.termux.EssentialNotificationRulesFragment;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.privileged.ShizukuBackend;
@@ -1160,11 +1158,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             case SetupCards.NOTIFICATION_ACCESS:
                 onNotificationAccess();
                 break;
-            case SetupCards.PINNED:
-                startSafely(SettingsActivity.createFragmentIntent(context,
-                    EssentialNotificationRulesFragment.class,
-                    R.string.settings_essential_notifications_title));
-                break;
             case SetupCards.HOME:
                 HomeAppChooser.open(context);
                 break;
@@ -1223,8 +1216,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             page.onHidden();
     }
 
-    @Override
-    public void onNotificationAccess() {
+    private void onNotificationAccess() {
         Context context = mHost.context();
         try {
             context.startActivity(LauncherNotificationAccess.detailSettingsIntent(context));
@@ -1267,10 +1259,5 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         SetupCardSheet sheet = mCards;
         if (mOpen && sheet != null)
             sheet.bindList(SetupCardSystem.cards(mHost.context()), false);
-    }
-
-    @Override
-    public boolean isNotificationAccessOn() {
-        return LauncherNotificationAccess.isEnabled(mHost.context());
     }
 }

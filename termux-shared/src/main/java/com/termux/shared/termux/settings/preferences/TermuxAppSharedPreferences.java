@@ -3399,19 +3399,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_TOP_PANE_CLOCK_AM_PM, value, false);
     }
 
-    public String getEssentialNotificationRules() {
-        return SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_ESSENTIAL_NOTIFICATION_RULES,
-            TERMUX_APP.DEFAULT_ESSENTIAL_NOTIFICATION_RULES, true);
-    }
-
-    public void setEssentialNotificationRules(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences,
-            TERMUX_APP.KEY_ESSENTIAL_NOTIFICATION_RULES,
-            value == null || value.isEmpty()
-                ? TERMUX_APP.DEFAULT_ESSENTIAL_NOTIFICATION_RULES : value, true);
-    }
-
     /** {default, min, max} font sizes in px for {@code context}'s screen, from the font size adapter. */
     public static int[] getDefaultFontSizes(Context context) {
         FontSizeSettingsAdapter.Range range = fontRange(context);

@@ -1282,7 +1282,6 @@
 
     <!-- Notifications page -->
     <string name="settings_notifications_home_header">On the home screen</string>
-    <string name="settings_notifications_pinned_header">Pinned to the status bar</string>
     <string name="settings_notifications_shell_header">For the shell</string>
     <string name="notif_history_title">Notification history</string>
     <string name="notif_history_link_summary">Choose which apps are recorded for Termux</string>
@@ -1312,10 +1311,6 @@
     <string name="notif_history_no_match">No app matches</string>
     <string name="notif_history_row_on_desc">%1$s, recorded</string>
     <string name="notif_history_row_off_desc">%1$s, not recorded</string>
-    <string name="essential_rules_section_rules">Rules</string>
-    <string name="essential_rules_section_add">Add a rule</string>
-    <string name="essential_rules_remove">Remove</string>
-    <string name="essential_rules_clears_pill">Clears</string>
 
                 <!-- Log Level -->
                 <string name="termux_log_level_title">Log level</string>
@@ -1329,20 +1324,6 @@
     <string name="font_toggle_compact_size_auto">Auto, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Auto</string>
     <string name="settings_font_toggle_title">Text size button</string>
-                <string name="settings_essential_notifications_title">Pinned notifications</string>
-                <string name="settings_essential_notifications_summary">Pin matching notifications to the top pane. Match an app package, keywords, or both</string>
-                <string name="essential_rules_empty">No rules yet. A rule needs an app package, keywords, or both.</string>
-                <string name="essential_rules_package_hint">App package (e.g. com.whatsapp)</string>
-                <string name="essential_rules_keywords_hint">Keywords in title or text</string>
-                <string name="essential_rules_clear_label">Dismissing the pin also clears the notification</string>
-                <string name="essential_rules_add">Add rule</string>
-                <string name="essential_rules_needs_field">Enter an app package, keywords, or both</string>
-                <string name="essential_rules_full">Rule list is full</string>
-                <string name="essential_rules_remove_description">Remove rule</string>
-                <string name="essential_rules_any_package">any app</string>
-                <string name="essential_rules_any_text">any text</string>
-                <!-- The per-rule on/off switch; %1$s is the rule's keywords or "any text". -->
-                <string name="essential_rules_enabled_description">Pin notifications matching %1$s</string>
                 <string name="termux_top_pane_clock_style_flip">Flip</string>
                 <string name="termux_top_pane_clock_style_lcd">LCD</string>
                 <string name="termux_top_pane_clock_style_minimal">Minimal</string>
@@ -3423,10 +3404,6 @@
     <string name="setup_card_access_name">Notification access</string>
     <string name="setup_card_access_description">Read notifications from other apps for notification dots, the Dock and the notification widgets.</string>
     <string name="setup_card_access_step">Allow notification access</string>
-    <string name="setup_card_pinned_name">Pinned notifications</string>
-    <string name="setup_card_pinned_description">Choose essential notifications to keep in the top pane. Match an app, keywords, or both.</string>
-    <string name="setup_card_pinned_step">Choose a notification rule</string>
-    <string name="setup_card_pinned_access">Set up notification access</string>
     <string name="setup_card_display_name">Desktop apps</string>
     <string name="setup_card_display_description">Environment, install and graphics profile.</string>
     <string name="setup_card_display_step_where">Choose where desktop apps run</string>

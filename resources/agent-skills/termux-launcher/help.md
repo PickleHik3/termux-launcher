@@ -39,7 +39,6 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 - `docs/Widgets.md` — How do I add, move, resize and remove widgets on the Home page, add pages, change the grid.
 - `docs/Status_Bar.md` — Where the old status bar went: from 2.0 its readings are status items in the Dock.
 - `docs/Notifications.md` — How do I get notification dots, notification widgets and a history the shell can search.
-- `docs/Pinned_Notifications.md` — Old link; points to Notifications and Status bar.
 - `docs/Layout_And_Full_Screen.md` — How much room things take: the Dock's form, corners and margin, the keyboard's height, landscape, the camera cutout, full-screen panes.
 - `docs/Look_And_Themes.md` — How do I change the glass look, colours, icon pack, cursor trail and screen effects.
 - `docs/Wallpaper.md` — How do I choose and frame a wallpaper, use parallax, video or shader wallpapers, or Depth (a clock behind the subject of a photo).
