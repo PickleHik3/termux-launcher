@@ -17,12 +17,13 @@ public class CommandPaletteTilesTest {
     private static final float DENSITY = 3f;
 
     private float[] up;
+    private float[] height;
     private int[] column;
     private float content;
 
     /** Lays out {@code entry} at 46dp a tile and 24dp a label. */
     private void layout(int columns, boolean... entry) {
-        float[] height = new float[entry.length];
+        height = new float[entry.length];
         for (int i = 0; i < entry.length; i++) height[i] = entry[i] ? 46f : 24f;
         up = new float[entry.length];
         column = new int[entry.length];
@@ -50,23 +51,38 @@ public class CommandPaletteTilesTest {
     public void nothingToShowTakesNoRoom() {
         layout(2);
         assertEquals(0f, content, 0f);
-        assertEquals(0f, CommandPaletteTiles.wantedHeight(content, 46f), 0f);
+        assertEquals(0f, wanted(), 0f);
     }
 
     @Test
     public void theCardGrowsToFourLinesThenScrolls() {
         layout(2, all(4));
-        assertEquals("two lines ask for two", content, CommandPaletteTiles.wantedHeight(content, 46f), 0f);
+        assertEquals("two lines ask for two", content, wanted(), 0f);
         layout(2, all(8));
-        assertEquals("four lines whole", 218f, CommandPaletteTiles.wantedHeight(content, 46f), 0.01f);
+        assertEquals("four lines whole", 218f, wanted(), 0.01f);
         layout(2, all(9));
-        assertEquals("up to the fifth line's own edge", up[8], CommandPaletteTiles.wantedHeight(content, 46f), 0.01f);
+        assertEquals("up to the fifth line's own edge", up[8], wanted(), 0.01f);
+    }
+
+    /** Typing {@code >}: categories shift the lines, and the top tiles stood cut on the card's edge. */
+    @Test
+    public void labelsNeverLeaveALineCutAtTheCardsEdge() {
+        layout(2, false, true, true, false, true, true, false, true, true, false, true, true);
+        assertEquals("the gap over the third category's tiles", up[7] + 46f + 6f, wanted(), 0.01f);
+    }
+
+    private float wanted() {
+        return CommandPaletteTiles.wantedHeight(up, height, up.length, content, 46f);
     }
 
     @Test
     public void aPhoneTakesTwoAWideCardMoreAndLargeTextOne() {
         assertEquals(2, CommandPaletteTiles.columnsFor(344f, 1f));
         assertEquals(2, CommandPaletteTiles.columnsFor(395f, 1.3f));
+        assertEquals("a 360dp phone, one step up", 2, CommandPaletteTiles.columnsFor(344f, 1.15f));
+        assertEquals("a 360dp phone, large text", 2, CommandPaletteTiles.columnsFor(344f, 1.3f));
+        assertEquals("a 320dp screen", 2, CommandPaletteTiles.columnsFor(304f, 1f));
+        assertEquals("a large phone keeps two", 2, CommandPaletteTiles.columnsFor(464f, 1f));
         assertEquals(1, CommandPaletteTiles.columnsFor(344f, 2f));
         assertEquals(4, CommandPaletteTiles.columnsFor(900f, 1f));
         assertEquals("the tiles fill the card", 395f, 20f + 6f + 2f * CommandPaletteTiles.tileWidth(395f, 2), 0.01f);

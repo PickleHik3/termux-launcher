@@ -32,8 +32,10 @@ final class CommandPaletteTiles {
     /** The call chip a contact carries at its end, and the gap before it. */
     static final float ACTION_DP = 22f;
     static final float ACTION_GAP_DP = 6f;
-    /** The shortest name worth a column, at font scale 1. */
-    private static final float NAME_MIN_DP = 66f;
+    /** The room for a name that two columns keep, at font scale 1: a longer one takes its second line. */
+    private static final float NAME_MIN_DP = 54f;
+    /** The room for a name that a third column and more leave, at font scale 1. */
+    private static final float NAME_ROOMY_DP = 66f;
     /** The most tiles side by side, on a wide card. */
     private static final int COLUMNS_MAX = 4;
     /** The lines the results show before they scroll. */
@@ -61,15 +63,20 @@ final class CommandPaletteTiles {
 
     /**
      * How many tiles stand side by side on a card {@code cardDp} wide: as many as still hold an
-     * icon, a useful name at this font scale and a contact's call chip, at least one. An unknown
-     * width (0) takes the common two.
+     * icon, a useful name at this font scale and a contact's call chip. Two hold on longest, down
+     * to a small phone or large text; one is left for very large text. An unknown width (0) takes
+     * the common two.
      */
     static int columnsFor(float cardDp, float fontScale) {
         if (cardDp <= 0f) return 2;
-        float least = 2f * TILE_PAD_DP + ICON_DP + ICON_GAP_DP + NAME_MIN_DP * Math.max(1f, fontScale)
-            + ACTION_GAP_DP + ACTION_DP;
-        int fit = (int) ((cardDp - 2f * SIDE_PAD_DP + TILE_GAP_DP) / (least + TILE_GAP_DP));
-        return Math.max(1, Math.min(COLUMNS_MAX, fit));
+        int roomy = columnsHolding(cardDp, NAME_ROOMY_DP * Math.max(1f, fontScale));
+        if (roomy >= 2) return Math.min(COLUMNS_MAX, roomy);
+        return columnsHolding(cardDp, NAME_MIN_DP * Math.max(1f, fontScale)) >= 2 ? 2 : 1;
+    }
+
+    private static int columnsHolding(float cardDp, float nameDp) {
+        float least = 2f * TILE_PAD_DP + ICON_DP + ICON_GAP_DP + nameDp + ACTION_GAP_DP + ACTION_DP;
+        return (int) ((cardDp - 2f * SIDE_PAD_DP + TILE_GAP_DP) / (least + TILE_GAP_DP));
     }
 
     /** One tile's width with {@code columns} of them across a card {@code cardDp} wide. */
@@ -114,13 +121,24 @@ final class CommandPaletteTiles {
     }
 
     /**
-     * The height the results ask of the card for {@code contentDp} of them: {@link #LINES_SHOWN}
-     * lines at most, then they scroll. More than those end on the gap over the last line shown, so
-     * no sliver of the next one stands along the card's edge.
+     * The height the {@code count} rows placed by {@link #layout} ask of the card, {@code contentDp}
+     * tall in all: {@link #LINES_SHOWN} lines of tiles at most, then they scroll. More than those
+     * end on the gap over a whole line, the one nearest that height since labels shift the lines,
+     * so none is cut along the card's edge.
      */
-    static float wantedHeight(float contentDp, float tileHeightDp) {
+    static float wantedHeight(@NonNull float[] up, @NonNull float[] height, int count,
+                              float contentDp, float tileHeightDp) {
         float lines = VERTICAL_PAD_DP + LINES_SHOWN * (tileHeightDp + TILE_GAP_DP);
-        return contentDp <= lines - TILE_GAP_DP + VERTICAL_PAD_DP ? contentDp : lines;
+        if (contentDp <= lines - TILE_GAP_DP + VERTICAL_PAD_DP) return contentDp;
+        float best = lines;
+        float off = Float.MAX_VALUE;
+        for (int i = 0; i < count; i++) {
+            float end = up[i] + height[i] + TILE_GAP_DP;
+            if (Math.abs(end - lines) >= off) continue;
+            off = Math.abs(end - lines);
+            best = end;
+        }
+        return Math.min(contentDp, best);
     }
 
     /**

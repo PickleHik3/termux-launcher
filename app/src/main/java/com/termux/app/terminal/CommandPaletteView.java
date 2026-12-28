@@ -438,7 +438,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mMono.setTypeface(Typeface.MONOSPACE);
         mSans.setTypeface(Typeface.DEFAULT);
-        mInitials.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        mInitials.setTypeface(Typeface.DEFAULT_BOLD);
         mInitials.setTextAlign(Paint.Align.CENTER);
         mStroke.setStyle(Paint.Style.STROKE);
         mStroke.setStrokeWidth(HAIRLINE * mDensity);
@@ -879,7 +879,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     /** What the results want of the card: their lines, up to the ones shown before they scroll. */
     public float wantedResultsHeight() {
         ensureTiles();
-        return dp(CommandPaletteTiles.wantedHeight(mTileContentDp, mTileLineDp));
+        return dp(CommandPaletteTiles.wantedHeight(mTileUpDp, mTileHeightDp, mRows.size(),
+            mTileContentDp, mTileLineDp));
     }
 
     /** Where an arrow moves the selection from row {@code from} over the rows as they stand. */
