@@ -2097,15 +2097,15 @@ public final class TermuxInAppKeyboard {
     private final InAppKeyboardPaletteFactory.GlassMemo mGlassMemo =
         new InAppKeyboardPaletteFactory.GlassMemo(4);
 
-    /** Names the accent the glass tint mixes in, in place of the stored one; given the stored one. */
+    /** Names the accent the glass tint mixes in. */
     public interface TintHue {
         @NonNull
-        String hue(@NonNull String stored);
+        String hue();
     }
 
     @Nullable private TintHue mTintHue;
 
-    /** Has the keyboard's glass take its tint accent from {@code hue} (Trmx's Tint colour); null keeps the stored one. */
+    /** Has the keyboard's glass take its tint accent from {@code hue} (Trmx's Tint colour); null for the primary. */
     public void setTintHue(@Nullable TintHue hue) {
         mTintHue = hue;
     }
@@ -2151,7 +2151,7 @@ public final class TermuxInAppKeyboard {
         TintHue override = mTintHue;
         if (override == null || mPreferences == null) return com.termux.app.chrome.GlassLook.of(mPreferences);
         return com.termux.app.chrome.GlassLook.of(mPreferences.getSurfaceGlassTint(),
-            mPreferences.getSurfaceGlassRim(), override.hue(mPreferences.getSurfaceGlassTintHue()));
+            mPreferences.getSurfaceGlassRim(), override.hue());
     }
 
     private juloo.keyboard2.Theme.Palette createPalette() {

@@ -87,13 +87,11 @@ public final class TrmxKeyboardLook {
             .MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP, Math.max(0, mStore.cornerRadiusDp()) * share);
     }
 
-    /**
-     * The accent the keyboard's glass tint mixes in: Global's Tint colour (Auto mixes none,
-     * {@code worn().tintAmountPercent}, so the stored hue stands in for it unseen).
-     */
+    /** The accent the keyboard's glass tint mixes in: Global's Tint colour, the primary for Auto. */
     @NonNull
-    public String tintHue(@NonNull String stored) {
+    public String tintHue() {
         String tint = mStore.tint();
-        return TrmxLookStore.TINT_AUTO.equals(tint) ? stored : tint;
+        return TrmxLookStore.TINT_AUTO.equals(tint) ? com.termux.shared.termux.settings.preferences
+            .TermuxPreferenceConstants.TERMUX_APP.GLASS_TINT_HUE_PRIMARY : tint;
     }
 }

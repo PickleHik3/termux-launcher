@@ -56,6 +56,16 @@ public class GlassInkFollowsWallpaperTest {
         GlassControlsMigration.runAtStartUp(preferences, lookFresh);
     }
 
+    /**
+     * launcherctl look could store a Global colour, which edit mode never showed; under Tint colour
+     * Auto it still coloured the glass of a Look that mixes a tint. Auto is the primary now.
+     */
+    @Test
+    public void aGlobalColourStoredByLauncherctlTintsNothing() {
+        preferences.setSurfaceGlassTintHue("tertiary");
+        assertEquals(GlassLook.Hue.PRIMARY, GlassLook.of(preferences).hue);
+    }
+
     private void assertFollowsTheWallpaper() {
         GlassLook look = GlassLook.of(preferences);
         assertNotEquals("a different wallpaper base gives a different ink",

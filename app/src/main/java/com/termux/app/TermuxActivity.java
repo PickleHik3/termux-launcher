@@ -7618,7 +7618,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPreferences == null) return glass;
         return glass.withLook(com.termux.app.chrome.GlassLook.of(mPreferences.getSurfaceGlassTint(),
             mPreferences.getSurfaceGlassRim(),
-            trmxKeyboardLook().tintHue(mPreferences.getSurfaceGlassTintHue())));
+            trmxKeyboardLook().tintHue()));
     }
 
     /** The glass {@code spec} says, over the keyboard's backdrop frame; {@code keep} as above. */
@@ -11844,7 +11844,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         // The keyboard's glass tint is Trmx's Tint colour.
-        mInAppKeyboard.setTintHue(stored -> trmxKeyboardLook().tintHue(stored));
+        mInAppKeyboard.setTintHue(() -> trmxKeyboardLook().tintHue());
         // And its keys' corners follow Global's Corners until the Keyboard card gives them their own.
         mInAppKeyboard.setKeyCorners(
             new com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.KeyCorners() {

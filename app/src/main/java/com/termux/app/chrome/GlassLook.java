@@ -167,11 +167,14 @@ public final class GlassLook {
         return new GlassLook(obsidian, gradient, named, false, 0, 0, 0f);
     }
 
+    /**
+     * The look the preferences hold, its hue the primary: the hue is Trmx's Tint colour, which
+     * whoever wears it names ({@link #withHue}); one the old grid still stores is not read.
+     */
     @NonNull
     public static GlassLook of(@Nullable TermuxAppSharedPreferences preferences) {
         return preferences == null ? SCHEME
-            : of(preferences.getSurfaceGlassTint(), preferences.getSurfaceGlassRim(),
-                preferences.getSurfaceGlassTintHue());
+            : of(preferences.getSurfaceGlassTint(), preferences.getSurfaceGlassRim());
     }
 
     /**
