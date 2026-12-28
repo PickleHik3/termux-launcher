@@ -30,6 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -58,6 +59,7 @@ final class AssistantAgent {
     @NonNull private Supplier<AgentCompaction.Settings> compaction = () -> AgentCompaction.Settings.DEFAULT;
     /** What the user set for the model, as a request carries it. */
     @NonNull private Supplier<Map<String, Object>> options = java.util.Collections::emptyMap;
+    @NonNull private BooleanSupplier moods = () -> true;
     /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
     private final Map<Long, Set<String>> activated = new ConcurrentHashMap<>();
     /** What the prompt says besides the place: where the guide lies and how the launcher is driven. Null for nothing. */
@@ -101,7 +103,7 @@ final class AssistantAgent {
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
             model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
-            .asking(settings::compaction, settings::options)
+            .asking(settings::compaction, settings::options).feeling(settings::moods)
             .with(() -> docs(guide), () -> {
                 try {
                     AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
@@ -160,6 +162,19 @@ final class AssistantAgent {
         this.compaction = compaction;
         this.options = options;
         return this;
+    }
+
+    /** {@code moods}: whether the face wears the model's mood. */
+    @NonNull
+    AssistantAgent feeling(@NonNull BooleanSupplier moods) {
+        this.moods = moods;
+        return this;
+    }
+
+    /** What asks an online model for its mood; null when the user wants none. */
+    @Nullable
+    String moods() {
+        return moods.getAsBoolean() ? AgentAnswers.MOODS : null;
     }
 
     @NonNull

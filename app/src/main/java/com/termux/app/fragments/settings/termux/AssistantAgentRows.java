@@ -4,7 +4,9 @@ import android.content.Context;
 import android.text.InputType;
 import android.view.Gravity;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -17,6 +19,7 @@ import com.termux.ai.AgentAnswers;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsMaterialDialogs;
 import com.termux.app.fragments.settings.SliderPreference;
+import com.termux.app.material.M3;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
@@ -85,7 +88,9 @@ final class AssistantAgentRows {
         input.setText(own == null ? apps : own);
         // A custom view is not scrolled by the dialog; in a scroll view the buttons stay in reach.
         ScrollView scroll = new ScrollView(context);
-        scroll.addView(SettingsMaterialDialogs.wrap(context, input));
+        LinearLayout all = SettingsMaterialDialogs.wrap(context, input);
+        if (prefs.hasAssistantMoods()) showMoods(all);
+        scroll.addView(all);
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.assistant_set_instructions_title)
             .setView(scroll)
@@ -102,5 +107,24 @@ final class AssistantAgentRows {
             input.setText(apps);
             input.setSelection(apps.length());
         });
+    }
+
+    /** What Moods on the face adds after the user's own words, to be read: it stays as it is whatever they write. */
+    private static void showMoods(@NonNull LinearLayout under) {
+        Context context = under.getContext();
+        TextView adds = new TextView(context), lines = new TextView(context);
+        adds.setText(R.string.assistant_set_moods_adds);
+        adds.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
+        adds.setTextColor(M3.onSurfaceVariant(context));
+        lines.setText(AgentAnswers.MOODS);
+        lines.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        lines.setTextColor(M3.onSurfaceVariant(context));
+        float density = context.getResources().getDisplayMetrics().density;
+        // In line with the words in the field, which stand a little in from its underline.
+        int side = under.getChildAt(0).getPaddingStart();
+        adds.setPaddingRelative(side, Math.round(16 * density), side, Math.round(4 * density));
+        lines.setPaddingRelative(side, 0, side, Math.round(8 * density));
+        under.addView(adds);
+        under.addView(lines);
     }
 }

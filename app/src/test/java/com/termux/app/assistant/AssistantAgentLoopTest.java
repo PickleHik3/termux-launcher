@@ -90,6 +90,7 @@ public class AssistantAgentLoopTest {
         @Override public void beginChat(long id) { }
         @Override public void endAllChats() { }
     };
+    private boolean moods = true;
     private File home;
     private File db;
     private AssistantChatStore store;
@@ -132,7 +133,7 @@ public class AssistantAgentLoopTest {
         AssistantTerminalTools.addTo(tools, terminal);
         engine.setAgent(new AssistantAgent(tools, home, () -> ApprovalMode.AUTO, () -> null,
             (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model),
-            model -> 100_000));
+            model -> 100_000).feeling(() -> moods));
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
                 AssistantJob job = engine.liveJob(messageId);
@@ -175,6 +176,19 @@ public class AssistantAgentLoopTest {
         List<AssistantMessage> all = store.messages(chat);
         assertEquals(AssistantMessage.STATE_ERROR, all.get(all.size() - 1).state);
         assertEquals(AssistantMessage.ERROR_EMPTY_ANSWER, all.get(all.size() - 1).errorCode);
+    }
+
+    @Test
+    public void theModelIsAskedForItsMoodWhileTheUserWantsItOnTheFace() throws Exception {
+        for (boolean wanted : new boolean[] {true, false}) {
+            moods = wanted;
+            replies.add("Hello.\n[[mood: happiness 0.6]]");
+            assertTrue(engine.send(chat, "hi"));
+            assertEquals("Hello.", answer().text);
+            String system = bodies.get(bodies.size() - 1).getJSONArray("messages").getJSONObject(0).getString("content");
+            assertEquals(wanted, system.contains(com.termux.ai.AgentAnswers.MOODS));
+            assertEquals(wanted, system.contains("mood"));
+        }
     }
 
     @Test

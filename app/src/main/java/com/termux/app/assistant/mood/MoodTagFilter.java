@@ -14,7 +14,7 @@ import androidx.annotation.NonNull;
  * matching is released in order with the whitespace before it, and the breaking character is read
  * again (it may start a new candidate). A complete tag counts only as the last thing in the
  * answer: any other character after it (whitespace aside) releases it as ordinary text. Backticks
- * right around the tag, which some models copy from the instruction, go with it.
+ * and stars right around the tag, and a full stop after it, go with it.
  *
  * <p>Allocation free per chunk: one held and no per-call buffers; text is appended to the
  * caller's builder.
@@ -24,9 +24,9 @@ public final class MoodTagFilter {
     public static final int MAX_CANDIDATE = 80;
 
     private final StringBuilder held = new StringBuilder();
-    /** Index in {@link #held} of the candidate's first {@code [}; -1 while no more than whitespace and a backtick is held. */
+    /** Index in {@link #held} of the candidate's first {@code [}; -1 while no more than whitespace and marks are held. */
     private int candidate = -1;
-    /** The last held character is a backtick that a tag may follow. */
+    /** The last held character is a backtick or a star that a tag may follow. */
     private boolean ticked;
     /** The candidate ended in {@code ]]}: held is whitespace, a whole tag and maybe whitespace. */
     private boolean complete;
@@ -45,7 +45,8 @@ public final class MoodTagFilter {
      */
     public void flush(@NonNull StringBuilder out) {
         if (complete) {
-            rawTag = held.toString().replace("`", "");
+            int end = held.indexOf(MoodTag.CLOSE, candidate) + MoodTag.CLOSE.length();
+            rawTag = held.substring(0, end).replaceAll("[`*]", "") + held.substring(end).replaceAll("[`*.]", "");
             tag = MoodTag.parse(rawTag);
         } else if (ticked || candidate >= 0 && held.length() - candidate <= 2) {
             out.append(held);
@@ -80,9 +81,14 @@ public final class MoodTagFilter {
         reset();
     }
 
+    /** What a model may set the tag in: code or bold. */
+    private static boolean isMark(char c) {
+        return c == '`' || c == '*';
+    }
+
     private void step(char c, StringBuilder out) {
         if (complete) {
-            if (Character.isWhitespace(c) || c == '`') {
+            if (Character.isWhitespace(c) || isMark(c) || c == '.') {
                 held.append(c);
                 return;
             }
@@ -93,8 +99,8 @@ public final class MoodTagFilter {
                 candidate = held.length();
                 ticked = false;
                 held.append(c);
-            } else if (!ticked && (Character.isWhitespace(c) || c == '`')) {
-                ticked = c == '`';
+            } else if (isMark(c) || !ticked && Character.isWhitespace(c)) {
+                ticked = isMark(c);
                 held.append(c);
             } else if (ticked) {
                 release(out);

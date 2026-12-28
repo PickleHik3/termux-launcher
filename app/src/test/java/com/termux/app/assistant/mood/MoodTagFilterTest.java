@@ -49,6 +49,9 @@ public class MoodTagFilterTest {
         assertSameWhateverTheSplit("Hello there.", "Hello there.\n\n`" + TAG + "`");
         assertSameWhateverTheSplit("Run `ls`", "Run `ls`\n`" + TAG + "`\n");
         assertSameWhateverTheSplit("```\nhi\n```", "```\nhi\n```\n" + TAG);
+        assertSameWhateverTheSplit("Hello there.", "Hello there.\n**" + TAG + "**");
+        assertSameWhateverTheSplit("Hello there.", "Hello there.\n" + TAG + ".");
+        assertSameWhateverTheSplit("**Hello** there, **you**", "**Hello** there, **you**");
         assertSameWhateverTheSplit("Run `ls` or `a[0]`", "Run `ls` or `a[0]`");
         MoodTagFilter filter = new MoodTagFilter();
         run(filter, "Hi\n`" + TAG + "`");

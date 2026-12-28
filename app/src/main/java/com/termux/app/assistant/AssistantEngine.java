@@ -692,6 +692,14 @@ public final class AssistantEngine implements Conversation.Runner {
         answer(g);
     }
 
+    /** What asks {@code modelId} for its mood: an online model while the user wants it, one on the phone always. */
+    @Nullable
+    private String moodLine(@Nullable String modelId) {
+        AssistantAgent agent = this.agent;
+        if (agent != null && TaiCallerRequests.isRemoteModel(modelId)) return agent.moods();
+        return MoodTagGate.asks(modelId) ? MoodTagPrompt.TEXT : null;
+    }
+
     /** What stands in the chat before the answer. */
     @NonNull
     private List<AssistantMessage> before(Generation g) {
@@ -752,9 +760,11 @@ public final class AssistantEngine implements Conversation.Runner {
             }
         }
         boolean settingsTurn = system != null;
-        if (!settingsTurn && MoodTagGate.asks(modelId)) {
-            // A plain turn's system prompt is the tag line (after the guide's, on a help turn).
-            system = MoodTagPrompt.TEXT;
+        String asksMood = moodLine(modelId);
+        if (asksMood != null && (remote || !settingsTurn)) {
+            // A plain turn's system prompt is the tag line (after the guide's, on a help turn). A model on the phone
+            // writes no words beside a setting.
+            system = system == null ? asksMood : system + "\n\n" + asksMood;
             window = Math.max(window / 2, window - MoodTagPrompt.TOKENS);
         }
         if (!settingsTurn && help != null) {
@@ -845,7 +855,7 @@ public final class AssistantEngine implements Conversation.Runner {
         ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.home, () -> g.stopped,
             turn::onProgress, agent.activated(g.chatId));
         made[0] = context;
-        String system = agent.system(g.chatId, name, MoodTagGate.asks(modelId) ? MoodTagPrompt.TEXT : null);
+        String system = agent.system(g.chatId, name, moodLine(modelId));
         // Every request of the loop is this answer's: its events are read here as any answer's are.
         ChatTransport watched = (body, sink) -> {
             g.call = null;
