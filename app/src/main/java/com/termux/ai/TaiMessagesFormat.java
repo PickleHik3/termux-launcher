@@ -96,6 +96,12 @@ final class TaiMessagesFormat {
         return body.contains("\"block_binding\":");
     }
 
+    /** Whether {@code body} gives the model thoughts of its own back. */
+    static boolean sendsThoughts(@NonNull JSONObject body) {
+        String text = body.toString();
+        return text.contains("\"type\":\"thinking\"") || text.contains("\"type\":\"redacted_thinking\"");
+    }
+
     /**
      * The body to ask again with, or {@code null}. A server with no room for {@code max_tokens} gets
      * the cap the caller named, without the room for thinking; one that does not take the effort or

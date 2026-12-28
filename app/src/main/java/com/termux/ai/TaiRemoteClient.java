@@ -358,7 +358,11 @@ public final class TaiRemoteClient {
                 write(connection, outgoing.toString());
                 int status = connection.getResponseCode();
                 if (status >= 200 && status < 300) {
-                    for (String key : TUNING) if (wanted.has(key) && !outgoing.has(key)) REFUSED.add(refusal(wanted, key));
+                    for (String key : TUNING) {
+                        // What was refused may be one chat's thought, which says nothing of the model.
+                        boolean thought = key.equals("thinking") && TaiMessagesFormat.sendsThoughts(wanted);
+                        if (wanted.has(key) && !outgoing.has(key) && !thought) REFUSED.add(refusal(wanted, key));
+                    }
                     break;
                 }
                 String retryAfter = connection.getHeaderField("Retry-After");
