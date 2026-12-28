@@ -514,6 +514,24 @@ public final class LauncherAppDataProvider {
         return getInstance(context).icons().artwork(entry);
     }
 
+    /**
+     * {@code entry}'s icon for a list written in {@code ink}. The launcher's own entries wear a bare
+     * glyph, white wherever nothing else is said, which a light sheet swallows: they get the ink, on
+     * a copy of their own. Every other icon is as {@link #artworkFor(Context, LauncherAppEntry)} has it.
+     */
+    @Nullable
+    public static Drawable artworkFor(@NonNull Context context, @Nullable LauncherAppEntry entry,
+                                      @androidx.annotation.ColorInt int ink) {
+        Drawable artwork = artworkFor(context, entry);
+        if (artwork == null || entry == null
+            || !com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) return artwork;
+        Drawable.ConstantState state = artwork.getConstantState();
+        if (state == null) return artwork;
+        Drawable own = state.newDrawable(context.getResources()).mutate();
+        own.setTint(ink);
+        return own;
+    }
+
     @NonNull
     private static ExecutorService newIdleFriendlyExecutor() {
         ThreadPoolExecutor executor = new ThreadPoolExecutor(

@@ -194,7 +194,7 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @Nullable
     @Override
     public Drawable iconOf(@NonNull App app) {
-        return LauncherAppDataProvider.getInstance(mActivity).icons().artwork(app.entry);
+        return LauncherAppDataProvider.artworkFor(mActivity, app.entry, DockEditorLook.ink(mActivity));
     }
 
     @NonNull

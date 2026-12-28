@@ -24263,8 +24263,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return com.termux.app.controlbar.ControlBar.toolGlyph(TermuxActivity.this, button.tap());
             }
             if (!(item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry)) return null;
-            return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this)
-                .icons().artwork((com.termux.app.launcher.model.LauncherAppEntry) item.payload);
+            return com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(TermuxActivity.this,
+                (com.termux.app.launcher.model.LauncherAppEntry) item.payload,
+                com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this));
         }
 
         @NonNull @Override public java.util.List<com.termux.app.things.ThingProvider> providers() {

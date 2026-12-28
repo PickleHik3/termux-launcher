@@ -115,6 +115,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         final boolean enabled;
         /** Leading artwork, for app rows; text rows leave the gutter out entirely. */
         @Nullable final Drawable icon;
+        /** The icon is a bare glyph, drawn in the ink of the name beside it. */
+        final boolean glyph;
         /** The letters of the circle a contact wears in the icon's place; empty for every other row. */
         @NonNull final String initials;
         /**
@@ -126,7 +128,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
 
         private Row(int kind, @NonNull String primary, @Nullable String description,
                     @NonNull String shortcut, @NonNull String detail, boolean enabled,
-                    @Nullable Drawable icon, @NonNull String initials, @Nullable Action action) {
+                    @Nullable Drawable icon, boolean glyph, @NonNull String initials,
+                    @Nullable Action action) {
             this.kind = kind;
             this.primary = primary;
             this.description = description;
@@ -134,18 +137,19 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             this.detail = detail;
             this.enabled = enabled;
             this.icon = icon;
+            this.glyph = glyph;
             this.initials = initials;
             this.action = action;
         }
 
         @NonNull
         public static Row category(@NonNull String label) {
-            return new Row(KIND_CATEGORY, label, null, "", "", true, null, "", null);
+            return new Row(KIND_CATEGORY, label, null, "", "", true, null, false, "", null);
         }
 
         @NonNull
         public static Row notice(@NonNull String text) {
-            return new Row(KIND_NOTICE, text, null, "", "", true, null, "", null);
+            return new Row(KIND_NOTICE, text, null, "", "", true, null, false, "", null);
         }
 
         @NonNull
@@ -174,14 +178,20 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                                 @NonNull String shortcut, @NonNull String detail,
                                 boolean enabled, @Nullable Drawable icon,
                                 @Nullable Action action) {
-            return new Row(KIND_ENTRY, title, description, shortcut, detail, enabled, icon, "",
+            return new Row(KIND_ENTRY, title, description, shortcut, detail, enabled, icon, false, "",
                 action);
         }
 
         /** This row led by a circle of {@code initials}, as a contact is. */
         @NonNull
         Row withInitials(@NonNull String initials) {
-            return new Row(kind, primary, description, shortcut, detail, enabled, icon, initials, action);
+            return new Row(kind, primary, description, shortcut, detail, enabled, icon, glyph, initials, action);
+        }
+
+        /** This row with its icon in the name's ink. The view tints the drawable: hand it one of its own. */
+        @NonNull
+        Row withGlyph() {
+            return new Row(kind, primary, description, shortcut, detail, enabled, icon, true, initials, action);
         }
 
         /** Whether something stands before the name. */
@@ -1432,6 +1442,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             float size = dp(CommandPaletteTiles.ICON_DP);
             float iconTop = tileTop + (tileBottom - tileTop - size) / 2f;
             Drawable icon = row.icon;
+            if (row.glyph) icon.setTint(lit ? mSelectedInk : row.enabled ? mOnSurface : mMeta);
             int previous = icon.getAlpha();
             icon.setBounds(Math.round(textLeft), Math.round(iconTop),
                 Math.round(textLeft + size), Math.round(iconTop + size));
