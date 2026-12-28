@@ -12,7 +12,7 @@ import java.util.Set;
  * {@link #ORDER} is that list, and {@code TermuxActivity.createOverlayRegistry} registers the
  * surfaces in it. {@code TrmxBackOrderSourceTest} keeps the three from drifting.
  */
-@VisibleForTesting
+@VisibleForTesting(otherwise = VisibleForTesting.NONE)
 public final class TrmxBackPolicy {
 
     private TrmxBackPolicy() {}
