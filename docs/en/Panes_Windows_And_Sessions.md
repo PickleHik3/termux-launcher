@@ -158,6 +158,8 @@ float button, or leader+`V`.
 - **Maximised** (leader+`Shift+F`) fills the window with the pane; the others wait behind it.
 - **Full screen** (leader+`F`) also hides the Dock for that pane, leaving a small handle. A floating
   pane in full screen hides the other floating panes until you leave it.
+- A Linux app fills the screen when it asks to, with a video's own full screen button for example.
+  Only the app you are using can. **Back** ends it.
 
 ## Fold panes into tabs
 <!-- asked: how do I stop panes turning into tabs when the keyboard opens | my panes disappear into tabs | show one pane at a time -->

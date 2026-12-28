@@ -108,7 +108,8 @@ import java.util.concurrent.Executors;
  * when the launcher pauses; a restart reads it back: a shell still running reattaches by its
  * handle, and one that is gone opens again in its saved directory.
  */
-public final class TilingDesktop implements TilingDesktopView.Listener, com.termux.app.tiling.DisplayPlaceEdit {
+public final class TilingDesktop implements TilingDesktopView.Listener, com.termux.app.tiling.DisplayPlaceEdit,
+    LinuxFullScreen {
 
     /** What the desktop needs from the activity. */
     public interface Host {
@@ -2539,6 +2540,27 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (id == TilingStack.NO_PANE) return false;
         goToWindow(id);
         return true;
+    }
+
+    /**
+     * The app of Linux host window {@code linuxId} asks for the whole screen, or to give it back.
+     * Only the pane in use gets it, so an app out of sight or beside takes nothing from the user.
+     */
+    @Override
+    public boolean setLinuxFullScreen(long linuxId, boolean on) {
+        long id = paneOfLinux(linuxId);
+        if (mDestroyed || id == TilingStack.NO_PANE) return false;
+        if (on) return id == frontFocusedPaneId() && setFrontFullScreen(true);
+        if (id == frontFocusedPaneId()) return setFrontFullScreen(false);
+        if (!mStack.setFullScreen(id, false)) return false;
+        focusChanged();
+        return true;
+    }
+
+    @Override
+    public boolean isLinuxFullScreen(long linuxId) {
+        TilingPane pane = mStack.pane(paneOfLinux(linuxId));
+        return pane != null && pane.isFullScreen();
     }
 
     /** Whether a Linux window is open whose host window id {@code hostIds} accepts, in any place. */
@@ -5239,6 +5261,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.os.Trace.endSection();
         android.os.Trace.beginSection("Render.focus");
         applyFocus();
+        TilingPaneContent linux = mLinux.isEmpty() ? null : mHost.content(PaneKind.LINUX_APP);
+        if (linux != null) linux.panesLaidOut();
         android.os.Trace.endSection();
         MarkSource markSource = mMarkSource;
         android.os.Trace.beginSection("Render.marks");

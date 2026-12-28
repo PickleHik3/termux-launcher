@@ -23274,6 +23274,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void goToWindow(long id) {
                     if (mTilingDesktop != null) mTilingDesktop.showLinuxWindow(id);
                 }
+                @Override public com.termux.app.tiling.desktop.LinuxFullScreen fullScreen() { return mTilingDesktop; }
                 @Override public void notice(@NonNull String text) { showToast(text, true); }
                 @Override public void windowsChanged() {
                     if (mTilingDesktop != null && mLinuxWindows != null) {
@@ -25279,6 +25280,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             }
                             @Override public boolean showScale(long linuxId) {
                                 return mLinuxWindows != null && mLinuxWindows.showScaleRail(linuxId);
+                            }
+                            @Override public void panesLaidOut() {
+                                if (mLinuxWindows != null) mLinuxWindows.onTilesLaidOut();
                             }
                             // The pill's Settings: the per-app list, going on to this window's app's page.
                             @Override public void openSettings(long linuxId) {
