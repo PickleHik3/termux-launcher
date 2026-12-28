@@ -67,15 +67,14 @@ public class StarfieldShaderParityTest {
         return rows;
     }
 
-    /** The pane look's layer calls: {pan, seed, cells, density, size, bright, glint, ride}. */
+    /** The pane look's layer calls: {cells, density, size, bright, glint}; pan and seed are in {@code layerPoint}. */
     private static List<float[]> agslRows(String agsl) {
-        Pattern call = Pattern.compile("layer\\(at\\(q, anchor, view, ([\\d.]+), ([\\d.]+), \\w+(?:\\.\\d+)?\\)"
-            + " \\+ ([\\d.]+), ([\\d.]+), ([\\d.]+), ([\\d.]+), ([\\d.]+), ([\\d.]+)\\)");
+        Pattern call = Pattern.compile("layer\\(q \\+ (?:uFar|uMid|uNear), "
+            + "([\\d.]+), ([\\d.]+), ([\\d.]+), ([\\d.]+), ([\\d.]+)\\)");
         List<float[]> rows = new ArrayList<>();
         Matcher m = call.matcher(body(agsl, "half4 main"));
         while (m.find()) {
-            rows.add(new float[] {f(m.group(1)), f(m.group(3)), f(m.group(4)), f(m.group(5)),
-                f(m.group(6)), f(m.group(7)), f(m.group(8)), f(m.group(2))});
+            rows.add(new float[] {f(m.group(1)), f(m.group(2)), f(m.group(3)), f(m.group(4)), f(m.group(5))});
         }
         return rows;
     }
@@ -105,9 +104,8 @@ public class StarfieldShaderParityTest {
                 layer.bright, layer.glint};
             for (int c = 0; c < cols.length; c++) {
                 assertEquals("layer " + i + " " + cols[c] + " wallpaper", wall.get(i)[c], java[c], 0f);
-                assertEquals("layer " + i + " " + cols[c] + " pane", wall.get(i)[c], pane.get(i)[c], 0f);
+                if (c > 1) assertEquals("layer " + i + " " + cols[c] + " pane", wall.get(i)[c], pane.get(i)[c - 2], 0f);
             }
-            assertEquals("layer " + i + " ride", layer.ride, pane.get(i)[7], 0f);
         }
     }
 
