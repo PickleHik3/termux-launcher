@@ -1153,51 +1153,16 @@ public class WindowsTest {
         assertRect(on, big.left, big.top + 100f, big.right, H);
     }
 
-    /** Four panes in two columns: the upright gap runs past both rows, and its one handle stood on the crossing. */
+    /** A pane over two had a handle by each of the two, as if its border moved in halves. */
     @Test
-    public void everyHandleStandsBetweenTwoPanesOnTheMiddleOfWhereTheyMeet() {
-        Windows.State grid = Windows.split(open(1), 1, 2, true, PHONE);
-        grid = Windows.split(Windows.split(grid, 1, 3, false, PHONE), 2, 4, false, PHONE);
-        assertEquals("one by each row, one by each column", handles(grid, 1, 2, 3, 4), shownHandles(grid));
-
-        // The right column's rows moved off the left's: 1 now meets 2 alone, 3 meets both.
-        Windows.State uneven = dragOf(grid, 2, 4, PHONE).to(100f);
-        List<String> shown = shownHandles(uneven);
-        assertEquals(uneven.toString(), 5, shown.size());
-
-        Windows.State tall = Windows.split(Windows.split(open(1), 1, 2, true, PHONE), 2, 4, false, PHONE);
-        assertEquals("a tall pane has one by each it faces", 3, shownHandles(tall).size());
-    }
-
-    /** Where the handles of a grid of columns {@code a} over {@code c} and {@code b} over {@code d} belong, by the panes alone. */
-    private static List<String> handles(Windows.State state, long a, long b, long c, long d) {
-        Windows.Arranged laid = Windows.arrange(state, PHONE);
-        List<String> out = new ArrayList<>();
-        for (long[] pair : new long[][] {{a, b}, {c, d}}) {
-            Windows.Placed l = at(laid, pair[0]), r = at(laid, pair[1]);
-            out.add(place((l.right + r.left) / 2f, (l.top + l.bottom) / 2f));
-        }
-        for (long[] pair : new long[][] {{a, c}, {b, d}}) {
-            Windows.Placed t = at(laid, pair[0]), u = at(laid, pair[1]);
-            out.add(place((t.left + t.right) / 2f, (t.bottom + u.top) / 2f));
-        }
-        java.util.Collections.sort(out);
-        return out;
-    }
-
-    private static List<String> shownHandles(Windows.State state) {
-        List<String> out = new ArrayList<>();
-        for (Windows.Edge e : Windows.arrange(state, PHONE).edges) {
-            for (int h = 0; h < e.handles(); h++) {
-                if (e.handleRoom(h) > 0f) out.add(place(e.handleX(h), e.handleY(h)));
-            }
-        }
-        java.util.Collections.sort(out);
-        return out;
-    }
-
-    private static String place(float x, float y) {
-        return Math.round(x) + "," + Math.round(y);
+    public void aGapHasOneHandleOnItsMiddleHoweverManyPanesStandAlongIt() {
+        Windows.State state = open(1, 2, 3);
+        Windows.Edge under = Windows.edgeBetween(state, 1, 2, PHONE);
+        assertEquals("under the middle of the top pane", W / 2f, under.middleX(), 1f);
+        assertEquals(W, under.shownLength(), EPS);
+        // Its lower panes traded or pushed, the border and its handle stay.
+        Windows.State moved = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 3, PHONE), 1, PHONE).to(60f);
+        assertEquals(W / 2f, Windows.edgeBetween(moved, 1, 2, PHONE).middleX(), 1f);
     }
 
     @Test

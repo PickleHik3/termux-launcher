@@ -4702,9 +4702,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * The handles on the gaps, one on the middle of each stretch where two panes face each other:
-         * at rest a thin pill, lit while a finger is on its gap ({@link GapHandles}). During a gap drag
-         * each stands where the drag has taken its panes.
+         * The handles on the gaps, one on the middle of each, as all of a gap moves together: at rest a
+         * thin pill, lit while a finger is on its gap ({@link GapHandles}). During a gap drag each stands
+         * where the drag has taken its gap.
          */
         private void drawHandles(@NonNull Canvas canvas) {
             if (!mHandlesShown || mShownEdges.isEmpty() || mFullScreen) return;
@@ -4713,20 +4713,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 Windows.Edge e = mShownEdges.get(i);
                 int gap = plan == null ? -1 : plan.gapOf(i);
                 if (gap < 0) {
-                    for (int h = 0; h < e.handles(); h++) {
-                        mHandles.draw(canvas, mStrip, i, e.handleX(h), e.handleY(h), e.horizontal, e.handleRoom(h));
-                    }
+                    mHandles.draw(canvas, mStrip, i, e.middleX(), e.middleY(), e.horizontal, e.shownLength());
                     continue;
                 }
-                float[] faces = plan.facesAt(gap, mGapDelta);
-                float x = plan.middleXAt(gap, mGapDelta);
-                float y = plan.middleYAt(gap, mGapDelta) * mGapScaleY;
-                float k = e.horizontal ? 1f : mGapScaleY;
-                for (int h = 0; h < faces.length; h += 2) {
-                    float middle = (faces[h] + faces[h + 1]) / 2f * k;
-                    mHandles.draw(canvas, mStrip, i, e.horizontal ? middle : x, e.horizontal ? y : middle,
-                        e.horizontal, (faces[h + 1] - faces[h]) * k);
-                }
+                mHandles.draw(canvas, mStrip, i, plan.middleXAt(gap, mGapDelta), plan.middleYAt(gap, mGapDelta) * mGapScaleY,
+                    e.horizontal, plan.lengthAt(gap, mGapDelta) * (e.horizontal ? 1f : mGapScaleY));
             }
         }
 
