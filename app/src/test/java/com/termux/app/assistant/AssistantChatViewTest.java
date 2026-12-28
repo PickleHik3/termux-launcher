@@ -366,6 +366,28 @@ public class AssistantChatViewTest {
         return false;
     }
 
+    /** A question that is asked each time has no button for the whole chat: the two others share the row, with no hole. */
+    @Test
+    public void aButtonThatIsNotThereLeavesNoRoomForItself() {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        AssistantAnswerRow row = new AssistantAnswerRow(activity);
+        for (String word : new String[] {"Run", "Allow for this chat", "Don't run"}) {
+            android.widget.TextView button = new android.widget.TextView(activity);
+            button.setText(word);
+            row.addView(button, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 48));
+        }
+        row.getChildAt(1).setVisibility(View.GONE);
+        for (int width : new int[] {1000, 40}) {
+            row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+            row.layout(0, 0, width, row.getMeasuredHeight());
+            View run = row.getChildAt(0), dont = row.getChildAt(2);
+            assertEquals("they end at the row's end", width, dont.getRight());
+            assertEquals("and at its foot", row.getMeasuredHeight(), dont.getBottom());
+            int gap = width == 1000 ? dont.getLeft() - run.getRight() : dont.getTop() - run.getBottom();
+            assertEquals("one gap apart", AssistantUi.dp(activity, 8), gap);
+        }
+    }
+
     /** Seen on an emulator: what a program printed came in before the thread was laid out at its end, and stayed below it. */
     @Test
     public void theEndIsFollowedWhileItsLastRowStillGrows() {
