@@ -13,6 +13,10 @@ import com.termux.ai.TaiCallerRequests;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiRemoteClient;
+import com.termux.ai.TaiRemoteProvider;
+import com.termux.app.assistant.agent.AgentLoop;
+import com.termux.app.assistant.agent.AgentTranscript;
+import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.assistant.mood.MoodTagFilter;
 import com.termux.app.assistant.mood.MoodTagGate;
@@ -103,6 +107,8 @@ public final class AssistantEngine implements Conversation.Runner {
     /** The phone's notifications; null means "What did I miss?" is a question like any other. */
     @Nullable private volatile AssistantMissedSource missedSource;
     private AssistantApprovals approvals = AssistantApprovals.shared();
+    /** How a model that takes tools is answered as an agent (ADR 0077); null means every model is guided. */
+    @Nullable private volatile AssistantAgent agent;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
     @Nullable private Generation current;
@@ -175,6 +181,8 @@ public final class AssistantEngine implements Conversation.Runner {
         @Nullable AssistantHelpTurn help;
         /** An online answer that may work in the Assistant's terminal; null otherwise. */
         @Nullable volatile AssistantTerminalTurn terminal;
+        /** This answer is an agent's: its calls, as the page shows them; null otherwise. */
+        @Nullable volatile AssistantAgentTurn agent;
         /** Requests of this answer that called the terminal, and calls the server could not parse. */
         int jobRounds;
         int lostCalls;
@@ -242,6 +250,7 @@ public final class AssistantEngine implements Conversation.Runner {
             com.termux.ai.TaiRemoteSettings online = new com.termux.ai.TaiRemoteSettings(app);
             sInstance.serverAddress = online::baseUrl;
             sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
+            sInstance.setAgent(AssistantAgent.forApp(app));
             sInstance.setMissed(new AssistantMissedSource(app));
         }
         return sInstance;
@@ -310,12 +319,20 @@ public final class AssistantEngine implements Conversation.Runner {
         this.terminal = terminal;
     }
 
+    /** Answers models that take tools as an agent, with {@code agent}; null for none. */
+    void setAgent(@Nullable AssistantAgent agent) {
+        this.agent = agent;
+    }
+
     /** What the answer being written has done in the terminal so far; null when it is not that one. */
     @Nullable
     @Override
     public AssistantJob liveJob(long messageId) {
         synchronized (lock) {
-            AssistantTerminalTurn turn = current == null || current.messageId != messageId ? null : current.terminal;
+            if (current == null || current.messageId != messageId) return null;
+            AssistantAgentTurn agent = current.agent;
+            if (agent != null) return agent.job();
+            AssistantTerminalTurn turn = current.terminal;
             return turn == null ? null : turn.job();
         }
     }
@@ -334,6 +351,8 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public void chatDeleted(long chatId) {
         approvals.forgetChat(chatId);
+        AssistantAgent agent = this.agent;
+        if (agent != null) agent.chatDeleted(chatId);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endChat(chatId);
     }
@@ -491,6 +510,8 @@ public final class AssistantEngine implements Conversation.Runner {
             finish(g, AssistantMessage.STATE_STOPPED, null);
             AssistantTerminalTurn turn = g.terminal;
             if (turn != null) turn.onStopped();
+            AssistantAgentTurn agent = g.agent;
+            if (agent != null) agent.end();
         });
     }
 
@@ -528,6 +549,7 @@ public final class AssistantEngine implements Conversation.Runner {
             store.setThinking(g.messageId, null, null);
             store.setMoodTag(g.messageId, null);
             store.setJob(g.messageId, null);
+            store.deleteAgentSteps(g.messageId);
             cards.remove(g.messageId);
         }
         notifyChats();
@@ -569,6 +591,11 @@ public final class AssistantEngine implements Conversation.Runner {
         // An online model that takes no tools gets what an on-device one does, with nothing to call.
         boolean toolless = remote && toolless(modelId);
         boolean cloud = remote && !toolless;
+        AssistantAgent agent = this.agent;
+        if (cloud && agent != null && agent.enabled() && !history.isEmpty()) {
+            agentAnswer(g, agent, modelId, history);
+            return;
+        }
         AssistantHelpTurn help = request.isEmpty() ? null : help();
         // Offered settings, a small model answers every question with "I can only change settings".
         boolean onlyAsks = !cloud && help != null && AssistantAsk.isQuestion(request);
@@ -718,6 +745,86 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /**
+     * Answers as an agent (ADR 0077): the model is given the chat with all its tools were asked and
+     * returned, and works with them until it answers in words. Each step is kept as it is made.
+     */
+    private void agentAnswer(Generation g, @NonNull AssistantAgent agent, @NonNull String modelId,
+                             @NonNull List<AssistantMessage> history) {
+        AgentTranscript transcript = AssistantAgentTurn.transcript(history, store.agentSteps(g.chatId));
+        transcript.keepWith(message -> store.appendAgentStep(g.chatId, g.messageId, message.toString()));
+        AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
+            job -> onJob(g, job), () -> stepSaid(g));
+        g.agent = turn;
+        ToolContext context = new ToolContext(agent.folder(g.chatId), agent.home, () -> g.stopped, turn::onProgress,
+            agent.activated(g.chatId));
+        String name = modelId.startsWith(TaiRemoteProvider.MODEL_PREFIX)
+            ? modelId.substring(TaiRemoteProvider.MODEL_PREFIX.length()) : modelId;
+        String system = agent.system(g.chatId, name, MoodTagGate.asks(modelId) ? MoodTagPrompt.TEXT : null);
+        // Every request of the loop is this answer's: its events are read here as any answer's are.
+        ChatTransport watched = (body, sink) -> {
+            g.call = null;
+            g.cancelSent.set(false);
+            ChatTransport.Call call = transport.start(body, event -> {
+                onEvent(g, event);
+                sink.onEvent(event);
+            });
+            g.call = call;
+            if (g.stopped) cancelCall(g);
+            return call;
+        };
+        g.startMs = clock.getAsLong();
+        AgentLoop.Outcome outcome = new AgentLoop(watched, agent.tools).run(
+            new AgentLoop.Request(modelId, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode()),
+            transcript, context, turn, turn);
+        turn.end();
+        if (g.toolsRefused && !outcome.worked && !g.stopped && modelId.equals(modelId())) {
+            // The server takes no tools after all: this model is answered the guided way.
+            Log.i(LOG_TAG, "The model takes no tools; asking again without");
+            withoutTools.put(served(modelId), clock.getAsLong());
+            store.deleteAgentSteps(g.messageId);
+            forgetTurn(g);
+            answer(g);
+            return;
+        }
+        boolean said;
+        synchronized (g) {
+            said = g.said.length() > 0;
+        }
+        switch (outcome.end) {
+            case STOPPED:
+                finish(g, AssistantMessage.STATE_STOPPED, null);
+                return;
+            case FAILED:
+                finish(g, AssistantMessage.STATE_ERROR, g.errorCode != null ? g.errorCode : AssistantMessage.ERROR_OTHER);
+                return;
+            case EMPTY:
+                if (!said) {
+                    finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
+                    return;
+                }
+                // What it said while it worked is the answer.
+                // fall through
+            default:
+                MoodTag mood = flushMoodTag(g);
+                deliverMood(g, mood);
+                store.setMoodTag(g.messageId, g.moodFilter.rawTag());
+                finish(g, AssistantMessage.STATE_COMPLETE, null);
+        }
+    }
+
+    /** An agent's step has said its words and begins its calls: they join what the answer said before. */
+    private static void stepSaid(Generation g) {
+        synchronized (g) {
+            String words = g.text.toString().trim();
+            if (!words.isEmpty()) {
+                if (g.said.length() > 0) g.said.append("\n\n");
+                g.said.append(words);
+            }
+        }
+        resetRound(g);
+    }
+
+    /**
      * "What did I miss?": the app picks the notifications and the model writes a line on what waits for the user
      * and one for each app, with nothing else of the chat. What needs no model the app says itself.
      */
@@ -831,6 +938,7 @@ public final class AssistantEngine implements Conversation.Runner {
         g.registry = null;
         g.help = null;
         g.terminal = null;
+        g.agent = null;
     }
 
     /** The model this answer is served with, or null when that cannot be told. Never throws. */

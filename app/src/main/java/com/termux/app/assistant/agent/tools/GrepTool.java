@@ -52,6 +52,10 @@ public final class GrepTool implements AgentTool {
             .integer("limit", "The most matches to return (" + MATCHES + " when left out)").build();
     }
 
+    @NonNull @Override public String summary(@NonNull JSONObject args) {
+        return name() + " " + args.optString("pattern") + (args.has("path") ? " " + args.optString("path") : "");
+    }
+
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         return Risk.READ;
     }

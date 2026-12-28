@@ -1,7 +1,6 @@
 package com.termux.app.assistant.agent;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.ai.FeatureRequest;
 import com.termux.app.assistant.ChatTransport;
@@ -12,7 +11,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * One answer of an agent: the model is asked, the tools it calls are run and their results sent
@@ -26,25 +25,22 @@ public final class AgentLoop {
         ANSWERED,
         /** The user stopped it. */
         STOPPED,
-        /** A request failed; {@link Outcome#error} is the event that said so, or null when it threw. */
+        /** A request failed: the transport's events said why. */
         FAILED,
         /** It used all its steps and was still working: the user may let it go on. */
-        OUT_OF_STEPS
+        OUT_OF_STEPS,
+        /** The model said nothing and called nothing. */
+        EMPTY
     }
 
     public static final class Outcome {
         @NonNull public final End end;
-        @Nullable public final FeatureRequest.Event error;
         /** Tools were run. */
         public final boolean worked;
-        /** The prompt tokens the server counted for the last request, or 0 when it said none. */
-        public final int promptTokens;
 
-        Outcome(@NonNull End end, @Nullable FeatureRequest.Event error, boolean worked, int promptTokens) {
+        Outcome(@NonNull End end, boolean worked) {
             this.end = end;
-            this.error = error;
             this.worked = worked;
-            this.promptTokens = promptTokens;
         }
     }
 
@@ -116,27 +112,24 @@ public final class AgentLoop {
     public Outcome run(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
                        @NonNull Gate gate, @NonNull Listener listener) {
         boolean worked = false;
-        int promptTokens = 0;
         String lastCall = null;
         int sameCalls = 0;
         for (int step = 1; ; step++) {
-            if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, null, worked, promptTokens);
+            if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             // Past its steps it is asked once more with no tools, so the work ends in words on where it stands.
             boolean last = step > request.maxSteps;
             StreamReply reply = new StreamReply();
-            AtomicReference<FeatureRequest.Event> failed = new AtomicReference<>();
-            int[] usage = {0};
+            AtomicBoolean failed = new AtomicBoolean();
             ChatTransport.Call call;
             try {
                 call = transport.start(body(request, transcript, context, last).toString(), event -> {
-                    if (event.usage != null) usage[0] = Math.max(usage[0], event.usage.optInt("prompt_tokens", 0));
                     switch (event.type) {
                         case WAITING:
                         case LOADING:
                             listener.onWaiting(event.type == FeatureRequest.Event.Type.LOADING);
                             return;
                         case ERROR:
-                            failed.set(event);
+                            failed.set(true);
                             return;
                         case DONE:
                             return;
@@ -155,19 +148,17 @@ public final class AgentLoop {
             } catch (Exception e) {
                 if (context.cancelled.getAsBoolean()) {
                     keepWords(transcript, reply);
-                    return new Outcome(End.STOPPED, null, worked, promptTokens);
+                    return new Outcome(End.STOPPED, worked);
                 }
-                return new Outcome(End.FAILED, failed.get(), worked, promptTokens);
+                return new Outcome(End.FAILED, worked);
             }
-            if (usage[0] > 0) promptTokens = usage[0];
-            if (failed.get() != null) return new Outcome(End.FAILED, failed.get(), worked, promptTokens);
+            if (failed.get()) return new Outcome(End.FAILED, worked);
             String said = reply.text.toString();
             List<StreamReply.Call> calls = reply.calls();
             if (calls.isEmpty() || last) {
-                transcript.addAssistant(said, java.util.Collections.emptyList());
-                if (last) return new Outcome(End.OUT_OF_STEPS, null, worked, promptTokens);
-                // Neither words nor calls is no answer: the caller says so.
-                return new Outcome(said.trim().isEmpty() ? End.FAILED : End.ANSWERED, null, worked, promptTokens);
+                if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList());
+                if (last) return new Outcome(End.OUT_OF_STEPS, worked);
+                return new Outcome(said.trim().isEmpty() ? End.EMPTY : End.ANSWERED, worked);
             }
             for (int i = 0; i < calls.size(); i++) if (calls.get(i).id.isEmpty()) calls.get(i).id = "call_" + step + "_" + i;
             transcript.addAssistant(said, calls);
@@ -192,7 +183,7 @@ public final class AgentLoop {
                 transcript.addResult(made.id, result.text);
                 listener.onResult(made.id, result);
             }
-            if (stopped) return new Outcome(End.STOPPED, null, worked, promptTokens);
+            if (stopped) return new Outcome(End.STOPPED, worked);
         }
     }
 
@@ -224,8 +215,7 @@ public final class AgentLoop {
         try {
             ToolResult result = tool.run(args, context);
             return result.text.length() <= ToolOutput.MOST_CHARS ? result
-                : result.error ? ToolResult.error(ToolOutput.headAndTail(result.text, ToolOutput.MOST_CHARS))
-                : ToolResult.ok(ToolOutput.headAndTail(result.text, ToolOutput.MOST_CHARS));
+                : result.withText(ToolOutput.headAndTail(result.text, ToolOutput.MOST_CHARS));
         } catch (Exception e) {
             String message = e.getMessage();
             return ToolResult.error(message == null || message.isEmpty() ? e.getClass().getSimpleName() : message);
@@ -249,7 +239,8 @@ public final class AgentLoop {
         messages.put(new JSONObject().put("role", "system").put("content",
             fit.turnsLeftOut ? system + "\n\n(The start of this chat no longer fits and was left out.)" : system));
         for (int i = 0; i < fit.messages.length(); i++) messages.put(fit.messages.get(i));
-        JSONObject body = new JSONObject().put("model", request.model).put("messages", messages).put("stream", true);
+        JSONObject body = new JSONObject().put("model", request.model).put("messages", messages).put("stream", true)
+            .put("stream_options", new JSONObject().put("include_usage", true));
         if (schemas.length() > 0) body.put("tools", schemas);
         return body;
     }

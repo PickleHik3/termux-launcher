@@ -35,6 +35,10 @@ public final class ToolSearchTool implements AgentTool {
         return new Schema().string("query", "A few words on what the tool should do", true).build();
     }
 
+    @NonNull @Override public String summary(@NonNull JSONObject args) {
+        return name() + " " + args.optString("query");
+    }
+
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         return Risk.READ;
     }

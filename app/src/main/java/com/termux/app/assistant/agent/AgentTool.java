@@ -25,6 +25,12 @@ public interface AgentTool {
     /** Does it. A throw is told to the model as the call's error, with the exception's message. */
     @NonNull ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception;
 
+    /** One line on this call for the user to read: what it would run or touch. Never sent to the model. */
+    @NonNull default String summary(@NonNull JSONObject args) {
+        Object path = args.opt("path");
+        return path instanceof String ? name() + " " + path : name();
+    }
+
     /** True for a tool that is not sent with every request: {@code tool_search} brings it in. */
     default boolean deferred() {
         return false;

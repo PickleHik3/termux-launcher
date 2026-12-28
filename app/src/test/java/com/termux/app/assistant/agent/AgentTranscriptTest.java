@@ -78,8 +78,11 @@ public class AgentTranscriptTest {
         t.addUser("go");
         t.addAssistant("", List.of(call("a", "{}"), call("b", "{}")));
         t.addResult("a", "done");
-        // The process died here.
-        AgentTranscript read = AgentTranscript.fromJson(t.toJson());
+        // The process died here; the chat is put together again from what was kept.
+        AgentTranscript read = new AgentTranscript();
+        JSONArray kept = t.fit(100_000, 0).messages;
+        for (int i = 0; i < kept.length(); i++) read.addKept(kept.getJSONObject(i));
+        read.keepWith(null);
         JSONArray sent = read.fit(100_000, 0).messages;
         assertEquals(4, sent.length());
         assertEquals("done", sent.getJSONObject(2).getString("content"));

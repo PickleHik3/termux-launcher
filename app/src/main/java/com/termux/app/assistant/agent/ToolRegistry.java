@@ -8,7 +8,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -28,11 +27,6 @@ public final class ToolRegistry {
     @Nullable
     public AgentTool find(@Nullable String name) {
         return name == null ? null : tools.get(name);
-    }
-
-    @NonNull
-    public Collection<AgentTool> all() {
-        return tools.values();
     }
 
     /** Whether a request offers {@code tool}: always, or once the chat brought it in. */

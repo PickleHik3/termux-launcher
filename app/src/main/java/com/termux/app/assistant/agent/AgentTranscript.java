@@ -11,6 +11,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * What a chat's model has been told and has done, as chat completions take it: the user's messages,
@@ -31,6 +32,8 @@ public final class AgentTranscript {
     private static final int ANSWER_RESERVE_TOKENS = 8192;
 
     private final List<JSONObject> messages = new ArrayList<>();
+    /** Told each message an answer adds, so it can be kept as it is made; null while a chat is put together. */
+    @Nullable private Consumer<JSONObject> onAppend;
 
     /** What a request carries. */
     public static final class Fit {
@@ -44,42 +47,32 @@ public final class AgentTranscript {
         }
     }
 
-    public AgentTranscript() {
-    }
-
-    /** As {@link #toJson} wrote it; what cannot be read is an empty chat. */
-    @NonNull
-    public static AgentTranscript fromJson(@Nullable String json) {
-        AgentTranscript transcript = new AgentTranscript();
-        if (json == null || json.isEmpty()) return transcript;
-        try {
-            JSONArray array = new JSONArray(json);
-            for (int i = 0; i < array.length(); i++) {
-                JSONObject message = array.optJSONObject(i);
-                if (message != null) transcript.messages.add(message);
-            }
-        } catch (JSONException e) {
-            transcript.messages.clear();
-        }
-        transcript.mend();
-        return transcript;
-    }
-
-    @NonNull
-    public String toJson() {
-        return new JSONArray(messages).toString();
-    }
-
-    public boolean isEmpty() {
-        return messages.isEmpty();
-    }
-
-    public int size() {
-        return messages.size();
-    }
-
+    /** A question. One straight after another joins it: a chat never has two in a row. */
     public void addUser(@NonNull String text) {
-        messages.add(message("user", text));
+        JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
+        if (last != null && "user".equals(last.optString("role"))) put(last, "content", last.optString("content") + "\n\n" + text);
+        else messages.add(message("user", text));
+    }
+
+    /** An earlier answer's words, from a chat that kept no more of it. */
+    public void addAnswer(@NonNull String text) {
+        messages.add(message("assistant", text));
+    }
+
+    /** A message as an earlier answer of this class made it. */
+    public void addKept(@NonNull JSONObject message) {
+        messages.add(message);
+    }
+
+    /** From now on every message an answer adds is told to {@code sink}, on the thread that adds it. */
+    public void keepWith(@Nullable Consumer<JSONObject> sink) {
+        mend();
+        onAppend = sink;
+    }
+
+    private void added(JSONObject message) {
+        messages.add(message);
+        if (onAppend != null) onAppend.accept(message);
     }
 
     /** The model's answer; {@code calls} as {@code {id, name, arguments}}, empty for words alone. */
@@ -93,11 +86,11 @@ public final class AgentTranscript {
             }
             put(message, "tool_calls", list);
         }
-        messages.add(message);
+        added(message);
     }
 
     void addResult(@NonNull String callId, @NonNull String text) {
-        messages.add(put(message("tool", text), "tool_call_id", callId));
+        added(put(message("tool", text), "tool_call_id", callId));
     }
 
     /**
@@ -167,13 +160,6 @@ public final class AgentTranscript {
             sent.set(i, cut);
         }
         return new Fit(new JSONArray(sent), leftOut);
-    }
-
-    /** An estimate of what {@link #fit} would send with nothing left out, for showing how full a chat is. */
-    public int tokens() {
-        int total = 0;
-        for (JSONObject message : messages) total += tokens(message);
-        return total;
     }
 
     /** {@code message} with its long result or arguments replaced, or null when it has none. */

@@ -68,6 +68,11 @@ public final class BashTool implements AgentTool {
             .integer("timeout", "Seconds to wait for it, " + TIMEOUT_MOST_S + " at most").build();
     }
 
+    /** The command itself: it is what the user is asked about. */
+    @NonNull @Override public String summary(@NonNull JSONObject args) {
+        return args.optString("command", name());
+    }
+
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object command = args.opt("command");
         return command instanceof String ? BashRisk.of((String) command) : Risk.CHANGE;
@@ -101,8 +106,9 @@ public final class BashTool implements AgentTool {
         String printed = kept.text();
         if (ended != null) return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + ended);
         int code = process.exitValue();
-        if (code == 0) return ToolResult.ok(printed.isEmpty() ? "(no output)" : printed);
-        return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + "[exit code " + code + "]");
+        if (code == 0) return ToolResult.ok(printed.isEmpty() ? "(no output)" : printed).exited(0);
+        return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + "[exit code " + code + "]")
+            .exited(code);
     }
 
     private static void read(InputStream in, Kept kept, ToolContext context) {

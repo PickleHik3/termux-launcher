@@ -198,8 +198,7 @@ public class AgentLoopTest {
         assertEquals(AgentLoop.End.STOPPED, run(ApprovalMode.FULL, 10).end);
 
         assertEquals(1, ran.size());
-        AgentTranscript read = AgentTranscript.fromJson(transcript.toJson());
-        JSONArray kept = read.fit(100_000, 0).messages;
+        JSONArray kept = transcript.fit(100_000, 0).messages;
         assertEquals(4, kept.length());
         assertEquals(AgentLoop.STOPPED, kept.getJSONObject(3).getString("content"));
     }
@@ -237,7 +236,6 @@ public class AgentLoopTest {
         AgentLoop.Outcome outcome = run(ApprovalMode.AUTO, 10);
 
         assertEquals(AgentLoop.End.FAILED, outcome.end);
-        assertEquals("server_busy", outcome.error.errorCode);
-        assertEquals(3, transcript.size());
+        assertEquals(3, transcript.fit(100_000, 0).messages.length());
     }
 }
