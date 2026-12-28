@@ -72,6 +72,12 @@ public interface HostedFloatSlot {
      */
     int groundAlpha();
 
+    /**
+     * A pane came into this slot: {@code layAgain} lays its ground as {@link #groundAlpha(int, int)}
+     * and {@link #groundColour} have it then, and nothing else, for a card that changes under it.
+     */
+    default void groundedBy(@NonNull Runnable layAgain) { }
+
     /** The colour of the terminal's own ground over the card: the palette's background, or that moved by a Tint. */
     default int groundColour(int paletteBackground) {
         return paletteBackground;

@@ -116,7 +116,17 @@ public final class PaneGlass {
     public static boolean apply(@Nullable PaneSurfaceStyle style, @NonNull View frame,
                                 @Nullable PaneGlassBackdropView backdrop,
                                 float requestedRadiusPx, boolean terminalPane) {
-        return apply(style, frame, backdrop, requestedRadiusPx, terminalPane, true);
+        return apply(style, frame, backdrop, requestedRadiusPx, terminalPane, true, true);
+    }
+
+    /**
+     * {@link #apply(PaneSurfaceStyle, View, PaneGlassBackdropView, float)} with no tint of the
+     * style's own: what stands on the slab draws the one tint over it.
+     */
+    public static boolean applyUntinted(@Nullable PaneSurfaceStyle style, @NonNull View frame,
+                                        @Nullable PaneGlassBackdropView backdrop,
+                                        float requestedRadiusPx) {
+        return apply(style, frame, backdrop, requestedRadiusPx, false, true, false);
     }
 
     /**
@@ -127,12 +137,13 @@ public final class PaneGlass {
     public static boolean applyAtRadius(@Nullable PaneSurfaceStyle style, @NonNull View frame,
                                         @Nullable PaneGlassBackdropView backdrop,
                                         float requestedRadiusPx) {
-        return apply(style, frame, backdrop, requestedRadiusPx, false, false);
+        return apply(style, frame, backdrop, requestedRadiusPx, false, false, true);
     }
 
     private static boolean apply(@Nullable PaneSurfaceStyle style, @NonNull View frame,
                                  @Nullable PaneGlassBackdropView backdrop,
-                                 float requestedRadiusPx, boolean terminalPane, boolean capRadius) {
+                                 float requestedRadiusPx, boolean terminalPane, boolean capRadius,
+                                 boolean tinted) {
         if (backdrop == null) return false;
         if (!isActive(style)) {
             backdrop.setVeilSource(null);
@@ -150,8 +161,8 @@ public final class PaneGlass {
         // the light then ran round a square rect that the frame's rounded clip cut off at every
         // arc until something re-dressed it.
         backdrop.setGlass(style.paneGlassBlurFrame(), style.paneGlassBlurFrameRect(),
-            style.paneGlassTintColor(), style.paneGlassGrainLayer(),
-            style.paneGlassGrainStrength(), requestedRadiusPx, capRadius,
+            tinted ? style.paneGlassTintColor() : android.graphics.Color.TRANSPARENT,
+            style.paneGlassGrainLayer(), style.paneGlassGrainStrength(), requestedRadiusPx, capRadius,
             style.paneGlassFrostFilter(), style.paneGlassCrossfade());
         // The border is one drawable on the frame (PaneRim), so the slab draws none of its own: a
         // gradient rim here as well would put two borders on a lone pane.

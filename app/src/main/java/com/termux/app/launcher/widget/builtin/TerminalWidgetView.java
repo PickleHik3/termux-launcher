@@ -117,6 +117,8 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     /** The terminal's ground as the pane last wore it (ARGB); clear while no pane is dressed. */
     private int paneGround;
+    /** The wallpaper behind the widget when that ground was worn. */
+    private int groundOver;
 
     /**
      * Whether the outline is drawn: as its switch says, and until that is moved on a Bare Terminal
@@ -142,7 +144,7 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         float stroke = Math.max(1f, style.density);
         outline.setStyle(android.graphics.Paint.Style.STROKE);
         outline.setStrokeWidth(stroke);
-        outline.setColor(outlineColour(style.onSurfaceVariant, groundSurface(), paneGround));
+        outline.setColor(outlineColour(style.onSurfaceVariant, outlinedOn(), paneGround));
         float half = stroke / 2f;
         float radius = Math.max(0f, cardRadiusPx() - half);
         canvas.drawRoundRect(half, half, getWidth() - half, getHeight() - half, radius, radius,
@@ -199,9 +201,21 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     }
 
     @Override public void woreGround(int argb) {
-        if (paneGround == argb) return;
+        int over = wallpaperBehind();
+        if (paneGround == argb && groundOver == over) return;
+        boolean had = groundInContent();
         paneGround = argb;
+        groundOver = over;
+        if (groundInContent() != had) onGroundInContentChanged();
         invalidate();
+    }
+
+    /** What the pane's ground lies on: the wallpaper while it is the card's own, else the card (or, Bare, what that measured). */
+    int outlinedOn() { return groundInContent() && !isBare() ? groundOver : groundSurface(); }
+
+    /** The terminal fills the card with the palette's background, which is the card's ground then. */
+    @Override protected boolean groundInContent() {
+        return android.graphics.Color.alpha(paneGround) != 0;
     }
 
     /**
@@ -240,7 +254,10 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         if (ended == value) return;
         ended = value;
         // No pane stands on the card until a shell runs again.
-        if (value) woreGround(0);
+        if (value) {
+            layGround = null;
+            woreGround(0);
+        }
         if (endedLabel != null) endedLabel.setVisibility(value ? VISIBLE : GONE);
     }
 
@@ -329,21 +346,30 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     /** The corner whose clearance ({@link com.termux.app.terminal.PaneShape#contentInsetPx}) is the case's own thickness and a little air. */
     private static final float CASE_CLEAR_DP = 18f;
 
-    /** The card's ground: whole on the solid card, the Look's tint on its glass. */
+    /** The card's ground: whole on the solid card, as see-through as any widget's on glass. */
     @Override public int groundAlpha() { return cardAlpha(); }
 
     /**
-     * The terminal's veil: the palette's background over the card at the smallest alpha, no less
-     * than the card's own, at which the palette's foreground reads at 4.5:1 and its dim (faint)
-     * foreground at 3:1 on what the widget stands on ({@link #groundSurface}). By day over a
-     * dark wallpaper a light palette's dark words stood on the see-through card and vanished.
+     * On glass, the card's own see-through ({@link #groundAlpha()}): this is the card's one tint
+     * ({@link #groundInContent}), and only Thicker glass behind text ({@link #floorShare}) takes it
+     * toward {@link #terminalGroundAlpha}. A Bare terminal has no glass to match and keeps that whole.
      */
     @Override public int groundAlpha(int paletteBackground, int paletteForeground) {
-        return terminalGroundAlpha(cardAlpha(), groundSurface(), paletteBackground,
-            paletteForeground);
+        int card = cardAlpha();
+        if (isBare()) return terminalGroundAlpha(card, groundSurface(), paletteBackground, paletteForeground);
+        int share = floorShare();
+        if (share <= 0) return card;
+        return com.termux.app.look.TrmxGlass.lift(card, terminalGroundAlpha(card, wallpaperBehind(),
+            groundColour(paletteBackground), paletteForeground), share);
     }
 
-    /** {@link #groundAlpha(int, int)} as arithmetic, for tests. */
+    /** The palette's background with the Look's Tint, which the card's own tint would have brought. */
+    @Override public int groundColour(int paletteBackground) { return glassTinted(paletteBackground); }
+
+    /**
+     * The palette's background at the smallest alpha, no less than {@code cardAlpha}, at which its
+     * foreground reads at 4.5:1 and its dim (faint) foreground at 3:1 over {@code groundSurface}.
+     */
     static int terminalGroundAlpha(int cardAlpha, int groundSurface, int paletteBackground,
                                    int paletteForeground) {
         if (cardAlpha >= 255) return 255;
@@ -357,17 +383,23 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     }
 
     /**
-     * How long the card's ground or corner has to rest before the pane in it is dressed again. A
-     * slider drags them through many values; the card's own clip follows every one in place, and
-     * the pane (its text clearance, its ground) is dressed once, where the slider settles.
+     * How long the card or its corner has to rest before the pane in it is dressed again. A
+     * slider drags them through many values; the card's own clip and the terminal's ground follow
+     * every one in place, and the pane (its text clearance) is dressed once, where the slider settles.
      */
     static final long REDRESS_SETTLE_MS = 250L;
 
     private final Runnable redressPane = this::redressPane;
 
+    /** Lays the ground of the pane in this card again; null with none, as it holds the pane and its shell. */
+    @Nullable private Runnable layGround;
+
+    @Override public void groundedBy(@NonNull Runnable layAgain) { layGround = layAgain; }
+
     @Override protected void onCardChanged() {
         // Bare came or went, or its inks moved: the outline is drawn again.
         invalidate();
+        if (layGround != null) layGround.run();
         scheduleRedress();
     }
 
