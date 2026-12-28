@@ -23,12 +23,11 @@ import androidx.annotation.Nullable;
 import androidx.core.app.ActivityCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.snackbar.BaseTransientBottomBar;
-import com.google.android.material.snackbar.Snackbar;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 import com.termux.R;
 import com.termux.ai.TaiFunction;
 import com.termux.app.notice.AppNotice;
+import com.termux.app.notice.AppNoticeHostView;
 import com.termux.ai.FirstUse;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.page.Page;
@@ -76,7 +75,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private static final String KEY_TERMINAL_HIDDEN = "terminal_hidden";
     private static final String KEY_MIC_ASKED = "mic_asked";
     private static final int REQUEST_MIC = 0x4153;
-    private static final long SNACKBAR_MS = 4000L;
+    /** How long a delete can be undone: as long as its notice holds, and it may first wait for another to end. */
+    private static final long UNDO_MS = AppNoticeHostView.HOLD_UNDO_MS + AppNoticeHostView.HOLD_LONG_MS;
 
     /** What the page's views offer the controller: the bot's director to draw, and the screen to dress for. */
     interface FaceViews {
@@ -154,8 +154,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable private AssistantNoticeView.Content composerNotice;
     private boolean micRequestPending;
     @Nullable private AssistantModelSheet sheet;
-    @Nullable private Snackbar deleteSnackbar;
-    private long deleteBarId;
+    /** What the notice of the last delete offers; null when that is over. */
+    @Nullable private Runnable undoDelete;
+    private long deletedId;
+    private final Runnable commitDelete = this::commitDelete;
 
     private final Runnable renderRunnable = () -> {
         renderScheduled = false;
@@ -200,7 +202,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         this.conversation.setObserver(this);
         offers = new AssistantOffersController(app, chatView.offers(), prefs(), io, new AssistantOffersController.Host() {
             @Override public void sortNow() { CategorySortNow.start(context); }
-            @Override public void say(@NonNull String message) { Snackbar.make(page, message, Snackbar.LENGTH_SHORT).show(); }
+            @Override public void say(@NonNull String message) { AppNotice.show(context, message); }
         });
         stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot,
             AssistantShells.shared(),
@@ -771,12 +773,17 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
     }
 
-    /** The delete can no longer be undone (something new began): the Snackbar's Undo goes with it. */
+    /** The delete was undone, or no longer can be (another delete, the page left): its notice goes. */
     private void withdrawUndo() {
-        Snackbar bar = deleteSnackbar;
-        if (bar == null || conversation.isDeleted(deleteBarId)) return;
-        deleteSnackbar = null;
-        bar.dismiss();
+        Runnable undo = undoDelete;
+        if (undo == null || conversation.isDeleted(deletedId)) return;
+        undoDelete = null;
+        main.removeCallbacks(commitDelete);
+        AppNotice.withdraw(context, undo);
+    }
+
+    private void commitDelete() {
+        conversation.commitDelete();
     }
 
     @Override
@@ -980,7 +987,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         clipboard.setPrimaryClip(ClipData.newPlainText("", text));
         // Android 13 and later show their own confirmation.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Snackbar.make(page, R.string.assistant_copied, Snackbar.LENGTH_SHORT).show();
+            AppNotice.confirm(context, R.drawable.ic_rl_copy, context.getString(R.string.assistant_copied));
         }
     }
 
@@ -1161,22 +1168,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             .show();
     }
 
-    /** The chats leave the list at once and are removed from storage when the snackbar ends. */
+    /** The chats leave the list at once and are removed from storage once their notice, and Undo with it, is over. */
     private void deferDelete(@NonNull List<Long> ids) {
         chatsView.stopSelecting();
         conversation.delete(ids);
         long id = ids.get(0);
-        deleteBarId = id;
-        Snackbar bar = Snackbar.make(page, ids.size() == 1 ? context.getString(R.string.assistant_chat_deleted)
-            : context.getResources().getQuantityString(R.plurals.assistant_chats_deleted, ids.size(), ids.size()), (int) SNACKBAR_MS);
-        bar.setAction(R.string.assistant_undo, v -> conversation.undoDelete(id));
-        bar.addCallback(new BaseTransientBottomBar.BaseCallback<Snackbar>() {
-            @Override public void onDismissed(Snackbar transientBottomBar, int event) {
-                if (event != DISMISS_EVENT_ACTION && conversation.isDeleted(id)) conversation.commitDelete();
-            }
-        });
-        deleteSnackbar = bar;
-        bar.show();
+        deletedId = id;
+        undoDelete = () -> conversation.undoDelete(id);
+        AppNotice.undoable(context, ids.size() == 1 ? context.getString(R.string.assistant_chat_deleted)
+                : context.getResources().getQuantityString(R.plurals.assistant_chats_deleted, ids.size(), ids.size()),
+            context.getString(R.string.home_item_removed_undo_hint), undoDelete, AppNoticeHostView.HOLD_UNDO_MS, R.drawable.ic_rl_delete);
+        main.removeCallbacks(commitDelete);
+        main.postDelayed(commitDelete, UNDO_MS);
     }
 
     // -------------------------------------------------------------------------- model
@@ -1462,7 +1465,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 updateFace();
                 if (cancelled) return;
                 if (text.isEmpty()) {
-                    if (!failed) Snackbar.make(page, R.string.assistant_didnt_catch, Snackbar.LENGTH_SHORT).show();
+                    if (!failed) AppNotice.show(context, R.drawable.ic_rl_mic, context.getString(R.string.assistant_didnt_catch), false);
                     return;
                 }
                 chatView.composer().insertDictation(text);

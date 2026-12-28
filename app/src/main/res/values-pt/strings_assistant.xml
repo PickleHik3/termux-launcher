@@ -215,7 +215,6 @@
         <item quantity="many">%1$d selecionados</item>
         <item quantity="other">%1$d selecionados</item>
     </plurals>
-    <string name="assistant_undo">Desfazer</string>
     <string name="assistant_no_chats_title">Nenhum chat ainda</string>
     <string name="assistant_no_chats_body">Os chats ficam neste celular até você excluí-los.</string>
     <string name="assistant_no_results_title">Nenhum chat corresponde a “%1$s”</string>

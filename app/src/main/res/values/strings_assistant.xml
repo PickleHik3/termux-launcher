@@ -213,7 +213,6 @@
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
-    <string name="assistant_undo">Undo</string>
     <string name="assistant_no_chats_title">No chats yet</string>
     <string name="assistant_no_chats_body">Chats stay on this phone until you delete them.</string>
     <string name="assistant_no_results_title">No chats match \"%1$s\"</string>

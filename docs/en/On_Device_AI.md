@@ -294,7 +294,7 @@ the list opens the older ones.
 - **Find a chat**: **Search chats** looks in the titles and the messages of all your chats.
 - **Delete some**: hold a chat to select it, tap others to add them, then tap the trash can.
 - **Delete the older ones**: tap the trash can on the **History** page. The 15 newest stay.
-- **Undo** shows for a few seconds after a delete.
+- **Undo a delete**: tap the message that shows at the top for a few seconds.
 
 To delete every chat, use **Delete all chats** at the end of **Settings › AI features**.
 

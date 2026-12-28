@@ -2,6 +2,7 @@ package com.termux.app.notice;
 
 import android.app.Activity;
 import android.os.Build;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,18 +13,21 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import android.app.Application;
@@ -76,6 +80,52 @@ public class AppNoticeTest {
         assertEquals(View.GONE, host.getVisibility());
         host.enqueue(item(AppNoticeItem.Kind.INFO, null));
         assertEquals(View.VISIBLE, host.getVisibility());
+    }
+
+    @Test
+    public void aScreenReadersClickRunsTheUndo() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppNoticeHostView host = AppNotice.hostFor(activity);
+        assertNotNull(host);
+        AtomicBoolean undone = new AtomicBoolean();
+        AppNotice.undoable(activity, "one", "Tap to undo", () -> undone.set(true));
+        host.performClick();
+        assertTrue(undone.get());
+        assertNull(host.activeItem());
+    }
+
+    @Test
+    public void aNoticeTakenDownEarlyLeavesTheNextItsWholeHold() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppNoticeHostView host = AppNotice.hostFor(activity);
+        assertNotNull(host);
+        Runnable first = () -> { };
+        AppNotice.undoable(activity, "one", "Tap to undo", first);
+        Robolectric.getForegroundThreadScheduler().advanceBy(6000L, TimeUnit.MILLISECONDS);
+        AppNotice.withdraw(activity, first);
+        AppNotice.undoable(activity, "two", "Tap to undo", () -> { });
+        Robolectric.getForegroundThreadScheduler().advanceBy(6000L, TimeUnit.MILLISECONDS);
+        assertNotNull("past the end of the first, the second still holds", host.activeItem());
+        assertEquals("two", host.activeItem().title);
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    public void anUndoThatIsOverIsTakenDownWhetherItShowsOrWaits() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppNoticeHostView host = AppNotice.hostFor(activity);
+        assertNotNull(host);
+        Runnable first = () -> { }, second = () -> { };
+        AppNotice.undoable(activity, "one", "Tap to undo", first);
+        AppNotice.undoable(activity, "two", "Tap to undo", second);
+        host.enqueue(item(AppNoticeItem.Kind.INFO, null));
+        AppNotice.withdraw(activity, second);
+        assertEquals("the one that shows stays", "one", host.activeItem().title);
+        AppNotice.withdraw(activity, first);
+        assertNull("it no longer answers a tap", host.activeItem());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1000L, TimeUnit.MILLISECONDS);
+        assertNotNull("the notice behind them comes up", host.activeItem());
+        assertEquals("the one that waited never shows", "title", host.activeItem().title);
     }
 
     /**
