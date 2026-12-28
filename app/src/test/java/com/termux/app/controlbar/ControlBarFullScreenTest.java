@@ -69,7 +69,10 @@ public class ControlBarFullScreenTest {
         fullScreen = true;
         ControlBar again = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         DockTestRows.installShipped(again);
+        frameByFrame();
         again.onFrontChanged();
+        assertEquals("nothing goes down over a pane that was full screen all along",
+            View.GONE, again.view().getVisibility());
         List<Boolean> told = new java.util.ArrayList<>();
         again.setFullScreenHost(new ControlBar.FullScreenHost() {
             @Override public void onFullScreenChanged(boolean full) { told.add(full); }

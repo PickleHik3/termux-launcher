@@ -2776,9 +2776,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return new android.view.animation.PathInterpolator(ease[0], ease[1], ease[2], ease[3]);
     }
 
-    /** Whether the bar slides to its place. */
+    /** Whether the bar slides to its place; before the activity listens it is not on screen yet, and stands there. */
     private boolean slides() {
-        return !(mFullScreenHost != null && mFullScreenHost.reducedMotion())
+        return mFullScreenHost != null && !mFullScreenHost.reducedMotion()
             && android.animation.ValueAnimator.areAnimatorsEnabled()
             && com.termux.app.tiling.desktop.StackMotion.moveMs(mView.getContext()) > 0L;
     }
