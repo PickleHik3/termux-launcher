@@ -9264,16 +9264,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) {
             return getContext().getString(R.string.dock_button_text_field);
         }
-        if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
-            CharSequence name = mButtonArt.label(tap);
-            if (name != null && name.length() > 0) return name;
-        }
-        ControlBarTool tool = DockButtonLook.toolOf(tap);
-        if (tool != null) return getContext().getString(toolLabel(tool));
-        return spokenAct(tap);
+        return nameOf(tap);
     }
 
-    /** What {@code act} is called in a hint: an app by its own name, anything else as it is spoken. */
+    /** What {@code act} is called, in a hint and aloud: an app by its own name, a key in words. */
     @NonNull
     CharSequence nameOf(@NonNull com.termux.app.controlbar.dock.DockAct act) {
         if (act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
@@ -9373,7 +9367,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         com.termux.app.controlbar.dock.DockAct up = button.up();
         if (up != null) {
             node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(SECOND_KEY_ACTION,
-                getContext().getString(R.string.dock_button_second_key, spokenAct(up))));
+                getContext().getString(R.string.dock_button_second_key, nameOf(up))));
         }
         Boolean on = mCues.on(button.tap());
         if (on != null) {

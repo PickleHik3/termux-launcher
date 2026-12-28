@@ -452,6 +452,7 @@ public class ControlBarButtonTouchTest {
         String see = activity.getString(R.string.dock_hint_see);
         assertEquals(see, offered(fit, hold));
         assertNull("a key says what it is", offered(left, hold));
+        assertEquals("in words, not its cap's glyph", "Left arrow", String.valueOf(view.labelOf(left)));
         assertFalse(provider.performAction(left, hold, null));
         assertEquals(activity.getString(R.string.dock_button_lock), offered(ctrl, hold));
 
