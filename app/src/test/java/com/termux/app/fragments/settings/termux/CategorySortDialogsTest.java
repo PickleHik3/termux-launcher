@@ -48,6 +48,7 @@ public class CategorySortDialogsTest {
         View shown = ((AlertDialog) ShadowDialog.getLatestDialog()).getWindow().getDecorView();
         assertFalse(says(shown, page.getString(R.string.settings_app_drawer_category_sort_on_device)));
         assertTrue(says(shown, page.getString(R.string.tai_remote_screen_title)));
+        assertTrue(says(shown, page.getString(R.string.settings_app_drawer_category_sort_paste_warning)));
         assertFalse(says(shown, page.getResources().getQuantityString(
             R.plurals.settings_app_drawer_category_sort_on_device_warning, 2, 2)));
     }
