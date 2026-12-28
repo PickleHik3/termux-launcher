@@ -1,6 +1,5 @@
 package com.termux.app.chrome;
 
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -63,12 +62,8 @@ public class RetroVeilViewTest {
     }
 
     /** Lines doubled over a lone pane, or stood still while it moved, if it were not followed. */
-    @Test public void aVeilUnderThePanesFollowsThemUnderAnUntintedTube() {
+    @Test public void thePanesAreFollowedUnderAnUntintedTube() {
         veil.setLook(PaneRetroStyle.CRT, 1f);
-        veil.followBehind();
-        assertFalse("nothing over the panes to follow", veil.followsBehind());
-
-        veil.setUnderPanes(true);
         veil.followBehind();
         assertTrue(veil.followsBehind());
         assertNull("no tint, so no wallpaper is held for it", veil.heldFrame());

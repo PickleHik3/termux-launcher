@@ -71,7 +71,6 @@ public final class RetroStage {
         if (mGround == null) {
             mGround = mActivity.findViewById(R.id.retro_ground);
             if (mGround != null) {
-                mGround.setUnderPanes(true);
                 mGround.setBehind(mHost);
             }
         }

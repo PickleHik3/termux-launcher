@@ -201,9 +201,9 @@ public class RetroEffectBinderTest {
         assertEquals("no Dock", 1f, binder.mOnScreen.openBottom, 0f);
     }
 
-    /** Starfield is the panes' alone: no veil over the Dock and the top row. */
+    /** Starfield is the panes' alone: no lines on the ground round a bare window. */
     @Test
-    public void starfieldLeavesTheChromePlain() {
+    public void starfieldLaysNoLinesOnTheGround() {
         RetroVeilView veil = veil();
         veil.setShare(1f);
         veil.setLook(PaneRetroStyle.STARFIELD, 1f);

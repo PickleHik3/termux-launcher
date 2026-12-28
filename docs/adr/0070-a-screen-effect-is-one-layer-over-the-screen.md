@@ -8,7 +8,9 @@ date: 2026-12-22
 _For the CRT effects points 1, 4 and 5 are replaced by
 [ADR 0074](0074-a-crt-makes-the-chrome-a-television-set.md): the chrome is solid and only the panes
 have lines. For TFT and Starfield points 1 and 5 are replaced by
-[ADR 0077](0077-every-screen-effect-dresses-the-controls.md)._
+[ADR 0077](0077-every-screen-effect-dresses-the-controls.md). No effect has a veil over its panes since,
+so of point 3 only the pane's own program is left: it draws its lines everywhere as on Home, and a pane on
+the move holds the picture it has, lines and all, until it stands._
 
 A terminal's screen effect used to be drawn by every surface for itself: each pane, the Dock, the
 top bar and the keyboard ran its own copy of the CRT program and lined its scanlines up with the

@@ -37,8 +37,8 @@ for the CRT effects. TFT grid and Starfield keep 0070 whole.
    accent into the case's print and lamp by the same share. What is not drawn again on each frame
    (the clock's face, the keyboard's handle, a title line) changes over once, midway
    (`RetroCaseSkin#inkOn`, `lampOn`).
-4. **The lines are the panes' own.** With a case worn the screen veil's share is 0 and each pane
-   draws its lines, as a Float on Home always did. A pane that is no terminal (a Linux window, the
+4. **The lines are the panes' own.** With a case worn the screen veil draws nothing by itself and each
+   pane draws its lines, as a Float on Home always did. A pane that is no terminal (a Linux window, the
    Display) borrows the veil's painter for its own box (`RetroVeilView#drawOver`). A bare window's
    picture runs on round the screen, so a second veil lies on the ground, under the panes and the
    chrome (`retro_ground`), leaves out the bare panes and comes and goes with how bare the window is:
