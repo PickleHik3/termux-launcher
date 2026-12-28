@@ -43,7 +43,7 @@ public class KeyboardContainerLayout extends LinearLayout {
 
     /**
      * Whether the keyboard is up and owns its box on every page (#309 on Home): a touch inside its bounds is its own
-     * even where no key takes it (a split keyboard's gap), so it never reaches the covered dock.
+     * even where no key takes it, so it never reaches the covered dock.
      * A write only on a change.
      */
     public void setCoversBelow(boolean covers) {

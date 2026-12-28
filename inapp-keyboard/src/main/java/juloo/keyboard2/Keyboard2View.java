@@ -96,7 +96,6 @@ public class Keyboard2View extends View
   private int _heightCapReferencePx;
 
   private float _keyWidth;
-  /** The width the keys are laid out across: the measured view less its own side margins. */
   private float _mainLabelSize;
   private float _subLabelSize;
   private float _marginRight;
