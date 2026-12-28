@@ -7,7 +7,8 @@ the text: type it once at the cursor, copy it, or throw it away.
 
 There are two engines, chosen in **Settings → Keyboard & input → Dictation → Speech engine**.
 **On-device** runs a speech model you download (Whisper or Parakeet) in the launcher's own AI
-runtime, and the audio never leaves the phone. **Android system** hands the microphone to the
+runtime, and the audio never leaves the phone. (The text can, if you have set up an online model: see
+[Cleanup](#cleanup).) **Android system** hands the microphone to the
 phone's own recognizer, which types its result straight away. The first time you dictate, the
 launcher asks which one you want.
 
@@ -35,9 +36,8 @@ launcher asks which one you want.
   Terminal and Display, with the keyboard up, down, or not the launcher's at all. It is not on the
   row out of the box; add a **Dictation** button to the Dock in edit mode.
 - **The Android recognizer.** With **Speech engine** set to **Android system**, both keys open the
-  phone's recognizer and its result is typed directly, without the card. The on-device engine also
-  falls back to it, with a one-line notice, when it cannot start: the microphone refused, or the
-  runtime refusing the model.
+  phone's recognizer and its result is typed directly, without the card. It also takes over when
+  the on-device engine cannot start; see [Cleanup](#cleanup) for what that means for your words.
 
 Leaving the app stops listening. The text heard so far stays in the card.
 
@@ -123,13 +123,33 @@ The settings are in the **Tidy dictation** group of **Settings → Keyboard & in
 | **Fine-tuning** (under **Listening**) | What cleanup does, and shell commands | |
 
 **Automatic** uses Gemma 4 E2B, then E4B, then raw text. On a phone with 6 GB of RAM or less it
-means **Raw text**. The model loads while you speak, so the pass at the end does not wait for it.
+means **Raw text**. Once an online model is set up, Automatic uses that one instead of raw text. The model loads while you speak, so the pass at the end does not wait for it.
 When cleanup runs on the phone's graphics chip or an online model, it also tidies your words at
 natural pauses while you talk, so your cleaned text is ready a moment after you stop. The card
 shows what you said until then.
-Both levels use the cleanup model. That is the [online model](On_Device_AI.md#online-model) when
-you pick it, when **Automatic** meets **Use first** set to **Online**, or when the online model
-steps in for a local model with no room. A Polished
+Both levels use the cleanup model.
+
+**When your words go online.** With the **On-device** engine the sound never leaves the phone, and without
+an [online model](On_Device_AI.md#online-model) the text does not either. With an online model, the text is
+sent to its service when you pick it here. With **Model** on **Automatic** it is also sent:
+
+- when **Use first** is **Online**;
+- always on a phone with 6 GB of RAM or less;
+- when neither Gemma 4 E2B nor E4B is installed, whatever other models are;
+- when the local model has no room in memory.
+
+A local model you picked keeps the text on the phone for as long as it is installed: with no room for it,
+the text is left as heard. **Raw text**, or **Tidy dictation** off, keeps it there too.
+
+The phone's own recognizer is different: it gets the sound itself, and its maker decides whether that goes
+online. You use it:
+
+- with **Android system**, **Use Google's** or **Use the phone's**;
+- when you swipe up on Enter and hold;
+- when the on-device engine cannot start: the microphone was refused or would not open, the phone cannot
+  run a speech model, or, with the voice key, the model did not load.
+
+A Polished
 result's line breaks are pasted only into programs that accept bracketed paste; elsewhere they are
 joined with spaces.
 
@@ -172,6 +192,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
 | Whisper ACFT Base (English) | English only | 97 MB | 6 GB+ | 5 s or 10 s |
 | Whisper ACFT Small | Many languages | 273 MB | 8 GB+ | 5 s or 10 s |
 | Whisper ACFT Small (English) | English only | 273 MB | 8 GB+ | 5 s or 10 s |
+| Whisper Base GPU | Many languages | 277 MB | 6 GB+ | 30 s |
 | Parakeet TDT 0.6B v3 | 25 European languages, detected automatically | 586 MB | 8 GB+ | 5 s |
 
 - **Base** is faster and fine for commands and short phrases. **Small** is more accurate in long
@@ -181,7 +202,10 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
 - Whisper opens an install sheet for the size, the language and the window; Parakeet installs as it
   is. The first speech model to finish becomes the one in use. With several installed, choose with
   **Use for…** under **Local model**, or **Settings → Keyboard & input → Dictation → Speech model**, which
-  also offers **Change window** and **Unload after idle** (2 minutes by default).
+  also offers **Change window**. **Unload after** on the Dictation page is how long the model stays in
+  memory (2 minutes by default).
+- **Runs on** (Speech model) chooses **Auto**, **CPU** or, where the phone can, **GPU**. The GPU uses less
+  battery and may be slower.
 - **Voice language** (Speech group) applies to the multilingual Whisper models only.
   **Auto-detect** listens to your first phrase and keeps that language for the rest of the
   dictation. Until it is sure, it uses your keyboard layout's language, then your phone's. When it
@@ -220,7 +244,7 @@ tai transcribe recording.wav --model whisper-acft-small-en
 
 Input is a WAV file (16 kHz mono 16-bit preferred; other rates are resampled) or raw 16-bit PCM at
 16 kHz mono. `--language` forces a language on multilingual Whisper; `--prompt` gives Whisper words
-to lean towards. It runs on the CPU and never waits behind a chat generation.
+to lean towards. It never waits behind a chat generation.
 
 ## The API: `/v1/audio/transcriptions`
 <!-- asked: how do i use the transcription api with curl | the api returned stt model not configured | audio transcriptions api -->

@@ -203,8 +203,6 @@ public final class SettingsTree {
         String notifications = PAGES + "NotificationsPreferencesFragment";
         section(Section.NOTIFICATIONS, notifications, R.string.settings_destination_notifications,
             R.xml.notifications_preferences);
-        page(notifications, PAGES + "EssentialNotificationRulesFragment",
-            R.string.settings_essential_notifications_title, 0);
         page(notifications, PAGES + "NotificationHistoryFragment", R.string.notif_history_title, 0);
 
         String ai = PAGES + "TaiPreferencesFragment";
@@ -345,10 +343,10 @@ public final class SettingsTree {
             "top_pane_clock_am_pm", "status_widget_cpu", "status_widget_gpu", "status_widget_font_toggle", "status_row_order", "status_widget_ram", "status_widget_battery",
             "status_widget_media", "status_widget_weather", "status_widget_weather_fahrenheit",
             "terminal_cursor_trail_style", "terminal_retro_effect", "terminal_retro_strength",
-            "terminal_retro_curve", "terminal_screen_events",
+            "terminal_retro_controls", "terminal_retro_curve", "terminal_screen_events",
             "terminal_retro_composite", "split_pane_controls", "pane_dwindle_default",
             "pane_focus_grows", "in_app_keyboard_floating_width",
-            "in_app_keyboard_floating_height", "in_app_keyboard_split_gap", "keyboard_shapes"));
+            "in_app_keyboard_floating_height", "keyboard_shapes"));
 
     @Nullable
     private static String pageForMovedRow(@NonNull String className, @NonNull String key) {

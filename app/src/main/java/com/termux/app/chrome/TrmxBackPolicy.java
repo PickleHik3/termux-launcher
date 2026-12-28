@@ -1,6 +1,7 @@
 package com.termux.app.chrome;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 
 import java.util.Set;
 
@@ -11,6 +12,7 @@ import java.util.Set;
  * {@link #ORDER} is that list, and {@code TermuxActivity.createOverlayRegistry} registers the
  * surfaces in it. {@code TrmxBackOrderSourceTest} keeps the three from drifting.
  */
+@VisibleForTesting(otherwise = VisibleForTesting.NONE)
 public final class TrmxBackPolicy {
 
     private TrmxBackPolicy() {}
@@ -19,7 +21,7 @@ public final class TrmxBackPolicy {
     public enum Surface {
         /**
          * The launcher's keyboard: it goes down alone, and the next press reaches what it was
-         * typing into ({@link #keyboardTakesBack}). The phone's own keyboard takes Back before the
+         * typing into. The phone's own keyboard takes Back before the
          * launcher hears it.
          */
         KEYBOARD,
@@ -62,14 +64,5 @@ public final class TrmxBackPolicy {
     public static Surface topmost(@NonNull Set<Surface> open) {
         for (Surface surface : ORDER) if (open.contains(surface)) return surface;
         return null;
-    }
-
-    /**
-     * Whether Back puts the launcher's keyboard down before anything else: whenever it is up,
-     * except on Home with the keyboard always on.
-     */
-    public static boolean keyboardTakesBack(boolean keyboardUp, boolean onHome,
-                                            boolean homeAlwaysOn) {
-        return keyboardUp && !(onHome && homeAlwaysOn);
     }
 }

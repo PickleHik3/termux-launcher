@@ -32,7 +32,7 @@ public final class PaneDrop {
         if (before == null) before = Windows.decode(workspace.layoutState());
         Windows.State now = Windows.sync(Windows.tilesOf(workspace), before, focusedTileOf(workspace), metrics,
             workspace.autoTile(), linuxAppsOf(workspace));
-        // Whatever pushed them (Fit panes off, an older version), edges that trade space hold no push.
+        // With Fit panes on nothing is pushed, whatever pushed it.
         return Windows.fit(now, metrics.withFits(workspace.fitPanes()));
     }
 

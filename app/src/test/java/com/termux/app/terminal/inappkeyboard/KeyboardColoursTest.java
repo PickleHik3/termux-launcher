@@ -111,7 +111,7 @@ public class KeyboardColoursTest {
     @Test
     public void aKeyboardThatIsEquipmentLeavesTheWindowsColoursAloneUntilItIsGlassAgain() {
         ScreenColours crt = ScreenColours.of(com.termux.app.chrome.RetroCase.of(
-            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4), 100);
+            com.termux.app.terminal.PaneRetroStyle.CRT, com.termux.app.chrome.RetroCase.Finish.GRAPHITE, 0), 100);
         desk.shown = true;
         focus(7);
         picture(7, TEAL);
@@ -132,7 +132,7 @@ public class KeyboardColoursTest {
     @Test
     public void theKeyboardsOwnOpacityThinsItsPlasticAndNeverPastReading() {
         com.termux.app.chrome.RetroCase set = com.termux.app.chrome.RetroCase.of(
-            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4);
+            com.termux.app.terminal.PaneRetroStyle.CRT, com.termux.app.chrome.RetroCase.Finish.GRAPHITE, 0);
         desk.shown = true;
         desk.plastic = ScreenColours.of(set, 100);
         colours.sync();

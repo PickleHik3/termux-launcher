@@ -78,6 +78,21 @@ public class AppDrawerContentCategoriesTest {
         provider.invalidate();
     }
 
+    /** Terminal, Assistant and Display are added to the Dock or Home, not listed beside the apps. */
+    @Test public void theLaunchersOwnEntriesAreNotListed() {
+        LauncherAppDataProvider provider =
+            LauncherAppDataProvider.getInstance(RuntimeEnvironment.getApplication());
+        provider.loadBlockingForTest();
+        assertTrue("the provider still holds them, for the Dock and Home", provider.getAllApps().stream()
+            .anyMatch(app -> com.termux.app.launcher.LauncherEntries.isEntry(app.appRef)));
+
+        content.bind(provider, search);
+
+        assertTrue(search.results().stream()
+            .noneMatch(app -> com.termux.app.launcher.LauncherEntries.isEntry(app.appRef)));
+        LauncherAppDataProvider.resetForTest();
+    }
+
     /**
      * Back on an open drawer (pong, 2026-11-20): the drawer stops taking touches at once, but the
      * card keeps its categories while it closes; "Nothing here yet" flashed in for the whole close.

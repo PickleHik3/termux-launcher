@@ -56,7 +56,7 @@ and response shapes, rate limits, and error codes; this page is the runtime and 
 
 Speech (`/v1/audio/transcriptions`, `/v1/audio/speech`) runs outside these two runners. It
 transcribes with the speech model dictation uses (Whisper ACFT or Parakeet, both on LiteRT) and
-speaks with the voice model (KittenTTS nano 0.8). Both run on the CPU in the `:tai_runtime`
+speaks with the voice model (KittenTTS nano 0.8). Both run in the `:tai_runtime`
 process, load on demand beside the chat model, and are never queued behind a chat generation.
 Their request fields, the `tai transcribe` and `tai speak` commands and Read aloud are described in
 [Dictation](Voice_Input.md) and [Text to speech](Text_To_Speech.md).

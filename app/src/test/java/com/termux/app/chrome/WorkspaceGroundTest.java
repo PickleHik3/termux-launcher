@@ -233,6 +233,65 @@ public class WorkspaceGroundTest {
         assertEquals("more as the window goes on fading", 0x99, alphaAt(draw(), 50, 90), 1);
     }
 
+    /** A pushed window dissolved to the bare wallpaper, lighter than the margin beside it: the tint comes in as it goes. */
+    @Test
+    public void aWindowThatDissolvesEndsInTheMarginsTint() {
+        for (int side = 0; side < 4; side++) {
+            float[] hole = {10f, 20f, 90f, 140f};
+            int cut = side;
+            strip.setStackHoles(new GroundStripView.Holes() {
+                @Override public int outlines(float[] into) {
+                    System.arraycopy(hole, 0, into, 0, 4);
+                    into[4] = 12f;
+                    into[5] = 0f;
+                    return 1;
+                }
+
+                @Override public void fades(float[] into, int count) {
+                    System.arraycopy(hole, 0, into, 0, 4);
+                    for (int i = 0; i < 4; i++) into[4 + i] = i == cut ? 40f : 0f;
+                }
+            });
+            strip.setStackPosition(1f, false);
+            Bitmap drawn = draw();
+            int edge = Math.round(hole[side]);
+            int in = side < 2 ? 1 : -1;
+            int[] shown = new int[3];
+            for (int i = 0; i < 3; i++) {
+                int at = edge + in * i * 20 + (in < 0 ? -1 : 0);
+                shown[i] = side % 2 == 0 ? alphaAt(drawn, at, 80) : alphaAt(drawn, 50, at);
+            }
+            assertEquals("side " + side + ": the margin's at the edge", 0xCC, shown[0], 4);
+            assertEquals("side " + side + ": half where half the window is left", 0x66, shown[1], 8);
+            assertEquals("side " + side + ": none where it is whole", 0, shown[2], 1);
+            // A corner away from that side is still round: the margin's tint outside it, no light notch.
+            boolean right = side == 0 || side == 1;
+            boolean low = side == 0 || side == 1;
+            assertEquals("side " + side + ": outside the corner it keeps", 0xCC,
+                alphaAt(drawn, right ? 89 : 10, low ? 139 : 20), 2);
+        }
+    }
+
+    /** Two sides that fade share a corner: the tint is laid there once, never darker than the margin. */
+    @Test
+    public void theCornerOfTwoFadesIsNoDarkerThanTheMargin() {
+        strip.setStackHoles(new GroundStripView.Holes() {
+            @Override public int outlines(float[] into) {
+                into[0] = 10f; into[1] = 20f; into[2] = 90f; into[3] = 140f; into[4] = 0f; into[5] = 0f;
+                return 1;
+            }
+
+            @Override public void fades(float[] into, int count) {
+                into[0] = 10f; into[1] = 20f; into[2] = 90f; into[3] = 140f;
+                into[4] = 40f; into[5] = 0f; into[6] = 0f; into[7] = 40f;
+            }
+        });
+        strip.setStackPosition(1f, false);
+        Bitmap drawn = draw();
+        assertEquals("the corner", 0xCC, alphaAt(drawn, 10, 139), 4);
+        assertEquals("half of each is a quarter of the window left", 0x99, alphaAt(drawn, 30, 119), 8);
+    }
+
     /**
      * More windows than the GPU clips by itself are erased from the tint's layer, not clipped:
      * each is still a hole with its round corners, and the gaps between them keep the tint.

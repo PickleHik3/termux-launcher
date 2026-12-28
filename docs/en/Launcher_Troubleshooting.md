@@ -1,8 +1,9 @@
 # Troubleshooting
 <!-- asked: how do I fix a problem without losing my files | I uninstalled the app and now my files are gone | do not uninstall -->
 
-Start with the symptom below. Avoid uninstalling the app as a generic fix: Android deletes the
-private Termux home directory when the app is uninstalled.
+Start with the symptom below. Avoid uninstalling the app, or clearing its storage, as a generic fix:
+Android then deletes your home folder and everything you installed, and nothing brings them back
+except [a backup you made before](Get_Started.md#back-up-your-home-folder-and-packages).
 
 ## An APK will not install or update
 <!-- asked: how do I install the right APK edition | app not installed error when I try to update | wrong signing certificate | app conflicts with another package | INSTALL_FAILED_UPDATE_INCOMPATIBLE or shared user -->
@@ -17,7 +18,8 @@ Check all three identities:
 Android messages such as "App not installed" or an incompatible-update error commonly mean the
 package name matches but the signing certificate does not. Download the matching APK from the
 [official project releases](https://github.com/PickleHik3/termux-launcher/releases). Do not uninstall
-the existing app until its files are backed up.
+the existing app until its files are
+[backed up](Get_Started.md#back-up-your-home-folder-and-packages).
 
 **It still conflicts, and Termux is not installed.** An add-on from another source is usually left
 behind. Termux:API, Termux:Boot, Termux:Float, Termux:Styling, Termux:Tasker and Termux:Widget share
@@ -106,8 +108,10 @@ termux-reload-settings
 <!-- asked: how do I resume a saved workspace program | my workspace saved state is gone after reloading | workspace not a checkpoint -->
 
 A saved Workspace is a layout, not a process checkpoint. Opening one from Overview's Saved row
-starts its panes again from the beginning, and neither the program's state nor its scrollback is
-kept. To continue an agent's conversation, run its own resume command in the pane.
+starts its programs again from the beginning, and neither a program's state nor its scrollback is
+kept. Claude Code, Codex and OpenCode do come back in their conversation once their hooks are set up:
+run `launcherctl agent install-hooks`, then save the Workspace again. See
+[Saved Workspaces](Panes_Windows_And_Sessions.md#saved-workspaces).
 
 Deleting a saved Workspace removes its file but does not close running shells.
 
@@ -143,15 +147,10 @@ Weather data is provided by Open-Meteo. See [The Dock](Dock.md#status-items-and-
 ## The launcher uses CPU or battery while it sits idle
 <!-- asked: how do I reduce battery use while idle | the launcher drains battery while sitting on screen | reduce idle activity -->
 
-Turn on **Settings → System → Reduce idle activity** ("Lazy mode"), then leave the launcher on
-screen and check again.
+Turn on **Settings → System → Reduce idle activity**, then leave the launcher on screen and check
+again. [What it changes](Look_And_Themes.md#reduce-idle-activity) is on the look page.
 
-By default the clock folds its seconds, which means the launcher redraws continuously for as long
-as it is on screen. Lazy mode swaps the digits instead, holds the working-window rim lit rather than
-breathing it, samples the status readings less often, and rests the weather icon on its last frame,
-so the screen only repaints when something changes.
-
-If idle cost stays high with Lazy mode on, something else is drawing. A shell producing output
+If idle cost stays high with it on, something else is drawing. A shell producing output
 keeps the terminal repainting, and so does a long-running agent or job holding a window in its
 working state. Check what the visible session is running before treating it as a launcher problem.
 
@@ -163,7 +162,7 @@ Open [edit mode](Edit_Mode.md) and test against the real home screen.
 - Video and Shader wallpapers play only with **Live blur** on (Settings → System → Glass); with it off they stay still, and glass blurs only the wallpaper.
 - GPU blur requires Android 12 or later; older Android versions use a simpler surface.
 - Without **Wallpaper access** (Settings → System → Permissions & services) the glass bars render flat.
-- **Wallpaper colours**, on the Global card, changes the generated palette, while the
+- **Colours from wallpaper**, on the Global card, changes the generated palette, while the
   opacity controls decide how much wallpaper remains visible.
 - Full-screen TUIs may need a resize after font or surface geometry changes.
 
@@ -224,10 +223,10 @@ tai models
   file, and run `tai status`.
 - **401 Unauthorized.** Refresh your client with the current value from `~/.launcherctl/token`, or
   turn off **Require API token** for localhost use. LAN access always requires the token. If the
-  token leaked, tap **Recreate token** in **OpenAI endpoint**.
+  token leaked, tap **Settings → AI features → Local API → API base URL**, then **Recreate token**.
 - **The model is not found.** Finish downloading or importing it, then check `tai models`; the
   request must use the exact id.
-- **`model_not_loaded`.** Turn on **Model autoload**, or run `tai load MODEL_ID`.
+- **`model_not_loaded`.** Turn on **Local API → Load models automatically**, or run `tai load MODEL_ID`.
 - **The model does not load, or the GPU load crashes.** Check `tai runtime` and `tai logs`, then
   try `tai load MODEL_ID --cpu`. In a function's picker, **Answers look wrong? Use the CPU** does the
   same for that function.
@@ -264,8 +263,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
   keyboard. Use the **Dictation** key to dictate with the keyboard down.
 - **Memory.** A speech model and a cleanup model can be loaded at once. If the runtime runs short,
   the dictation stops with **Dictation stopped: …**. Close other apps, use a **Base** Whisper
-  model, or turn **Tidy dictation** off. **Unload after idle** frees the speech model between
-  dictations.
+  model, or turn **Tidy dictation** off. A shorter **Unload after** frees the speech model sooner
+  between dictations.
 - **The text is "Kept as heard" every time.** Check that **Tidy dictation** is on and that the
   **Model** picker has a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
   text**). Dictations under four words are always kept as heard, and commands follow fixed rules.

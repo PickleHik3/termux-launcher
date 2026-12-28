@@ -7,24 +7,13 @@ import com.termux.app.page.PageKind;
 /**
  * Whether the keyboard comes up on a page of the wall, each half by its own
  * rule. A window remembers whether its keyboard was up.
- * Home remembers too, and is also up while <b>always on</b>, which also gives
- * it rows of the widget grid.
+ * Home remembers too.
  *
  * <p>Pure, so the answers are read and tested without a window.
  */
 public final class PlaceKeyboard {
 
     private PlaceKeyboard() {}
-
-    /**
-     * Whether the keyboard comes up as the wall lands on the page. Home comes back as it was
-     * left, and always up while its keyboard is always on. A window
-     * comes back as it was left.
-     */
-    public static boolean keyboardOnEnter(@NonNull PageKind page, boolean remembered,
-                                          boolean alwaysOn) {
-        return remembered || (page == PageKind.HOME && alwaysOn);
-    }
 
     /**
      * Whether a tap on a Home terminal widget's terminal takes the keyboard back from a stale
@@ -49,23 +38,20 @@ public final class PlaceKeyboard {
     }
 
     /**
-     * Whether Back puts the keyboard down: on Home, with the keyboard up and not held by always
-     * on, once nothing raised over the page has taken the press. The Terminal's and the Display's
+     * Whether Back puts the keyboard down: on Home, with the keyboard up, once nothing raised over the page has taken the press. The Terminal's and the Display's
      * Back keep their own meaning.
      */
-    public static boolean backClosesKeyboard(@NonNull PageKind page, boolean keyboardUp,
-                                             boolean alwaysOn) {
-        return page == PageKind.HOME && keyboardUp && !alwaysOn;
+    public static boolean backClosesKeyboard(@NonNull PageKind page, boolean keyboardUp) {
+        return page == PageKind.HOME && keyboardUp;
     }
 
     /**
      * Whether a Home page has its keyboard up as it comes to rest (the crossing rule's Q1): on Home
      * the keyboard is an overlay owned by one page, kept per page, and only a page that holds a
-     * floating or widget terminal keeps it up. Always on keeps it up on every Home page.
+     * floating or widget terminal keeps it up.
      */
-    public static boolean homePageKeyboardUp(boolean alwaysOn, boolean remembered,
-                                             boolean pageHoldsTerminal) {
-        return alwaysOn || (remembered && pageHoldsTerminal);
+    public static boolean homePageKeyboardUp(boolean remembered, boolean pageHoldsTerminal) {
+        return remembered && pageHoldsTerminal;
     }
 
     /**
@@ -100,17 +86,5 @@ public final class PlaceKeyboard {
                                         boolean arrivingRestKeyboardUp) {
         if (!fromHome || toHome || windowRestUp == arrivingRestKeyboardUp) return PAGE_REST;
         return pageKeyboard(arrivingRestKeyboardUp);
-    }
-
-    /**
-     * How many of the grid's rows always on gives the keyboard: as many whole rows as the keyboard
-     * covers, from a grid {@code gridHeightPx} tall cut into {@code gridRows} rows. Zero when the
-     * grid or the keyboard is not measured yet, or when nothing would be left of the grid.
-     */
-    public static int keyboardRows(int keyboardPx, int gridHeightPx, int gridRows) {
-        if (keyboardPx <= 0 || gridHeightPx <= 0 || gridRows <= 1) return 0;
-        float rowPx = gridHeightPx / (float) gridRows;
-        int rows = (int) Math.ceil(keyboardPx / rowPx - 1e-3f);
-        return Math.max(0, Math.min(gridRows - 1, rows));
     }
 }

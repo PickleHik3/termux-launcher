@@ -11,6 +11,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 |---|---|---|---|---|
 | Theme | `theme.mode` | system, light, dark, black | system | Whether the launcher follows the system's light or dark setting, stays light or dark, or goes dark on true black. |
 | Terminal contrast | `terminal.contrast` | softer, default, harder | default | How hard the terminal's colours are, from soft pastels to the deepest background and brightest text. |
+| Control style | `terminal.control_style` | graphite, ink, stone | graphite | How the Dock, keyboard and search look with a CRT effect. |
 | Effect strength | `terminal.effect_strength` | 0 to 100 | 50 | How strong the terminal effect looks, in percent. |
 | Screen curve | `terminal.effect_curve` | 0 to 100 | 35 | How far a CRT effect bends the terminal, in percent. |
 | Glance in search | `search.glance` | false, true | true | Shows the date, the weather and what is next when search opens. |
@@ -19,22 +20,20 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Cursor animation | `terminal.cursor_animation` | none, breathe, comet, pixel_stack, echo | none | What the cursor does while it waits: breathe, a comet along an underline, a stack of pixels lighting up, a bar with an echo, or none. |
 | Command status on the cursor | `terminal.cursor_commands` | false, true | false | Shows when a command runs, finishes or fails. Bash and zsh need one line from the guide first. |
 | Keep text readable | `terminal.adaptive_legibility` | false, true | false | Shifts the terminal's colours with what is behind the glass, so text stays readable. |
-| Extra keys row | `terl.extra_keys` | false, true | false | The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor. |
 | Drawer item | `terl.drawer_tool` | false, true | false | Shows the drawer's button in Home's bottom row. |
 | Dock side in landscape | `bar.rail_side` | right, left | right | Which side of the screen the Dock stands on when the phone is turned sideways. |
 | Dock size in landscape | `bar.rail_size` | 60 to 150 | 100 | How big the Dock and its icons are when the phone is turned sideways, in percent; smaller leaves more room for your windows. |
 | Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
-| Indicators | `bar.reading_detail` | glyphs, values | glyphs | Shows the processor, memory and battery as glyphs, or with their percentage beside them. |
-| Processor | `bar.show_processor` | false, true | true | Shows how busy the processor is in the dock's status. |
-| Memory | `bar.show_memory` | false, true | true | Shows how much memory is in use in the dock's status. |
-| Battery | `bar.show_battery` | false, true | true | Shows the battery's charge in the dock's status. |
-| Weather | `bar.show_weather` | false, true | true | Shows the weather and temperature in the dock's status. |
-| Now playing | `bar.show_media` | false, true | true | Shows what is playing in the dock's status, in the weather's place. |
+| Processor | `bar.show_processor` | false, true | true | Shows how busy the processor is, where Status stands. A Dock you arranged keeps its own items. |
+| Memory | `bar.show_memory` | false, true | true | Shows how much memory is in use, where Status stands. A Dock you arranged keeps its own items. |
+| Battery | `bar.show_battery` | false, true | true | Shows the battery's charge, where Status stands. A Dock you arranged keeps its own items. |
+| Weather | `bar.show_weather` | false, true | true | Shows the weather and temperature, where Status stands. A Dock you arranged keeps its own items. |
+| Now playing | `bar.show_media` | false, true | true | Shows what is playing in the weather's place. A Dock you arranged keeps its own items. |
 | Apps per page | `bar.apps_per_page` | 0 to 12 | 0 | How many apps each page of the dock holds; 0 fits as many as the dock has room for. |
 | Dock icon size | `bar.app_icon_size` | 70 to 200 | 100 | How big the app icons in the dock are, in percent; 200 makes them as big as the dock has room for. |
 | Dock icon spacing | `bar.app_gap` | -1 to 32 | -1 | The space between the app icons in the dock, in dp; -1 spreads them evenly across it. |
 | Status | `bar.status_place` | dock, top, hidden | top | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
-| Button hints | `gestures.dock_hints` | false, true | true | Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux. |
+| Button hints | `gestures.dock_hints` | false, true | true | Hold a Dock button such as Fit panes to see what it does. Keys and apps have no hint. |
 | Swipe on the Dock to move | `gestures.dock_swipe` | false, true | true | Swipe the Dock or a window's title bar to move to the next window or Workspace. |
 | Swipe direction | `gestures.dock_swipe_direction` | natural, directional | natural | Whether a swipe on the Dock moves the screen with your finger, as Home's pages do, or goes the way you swipe. |
 | Margin | `windows.gap` | 0 to 24 | 8 | The air around the dock at the screen's edges, in dp. 0 stands the dock flush. |
@@ -48,6 +47,13 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Dim other panes | `windows.unfocused_dim` | 0 to 60 | 0 | How much the panes you are not typing in are darkened, in percent. |
 | Fold panes into tabs | `windows.keyboard` | false, true | false | Shows one pane at a time, full size, with the others as pills above the Dock. |
 | Workspaces | `workspaces.place` | below, beside | below | Whether Workspaces stand below Home's pages, or beside them on one sideways row. |
+| Ask before | `assistant.ask_before` | every_change, files_and_settings, deleting_only | files_and_settings | What the Assistant asks you about before it does it, with an online model. |
+| Moods on the face | `assistant.moods` | false, true | true | The Assistant's face shows how the chat feels to an online model. Adds a few lines to its instructions. |
+| Temperature | `assistant.temperature` | default, 0–2 | default | How varied an online model's answers are: low is steady, high is surprising. |
+| Thinking | `assistant.thinking` | default, low, medium, high | default | How long an online model thinks before it answers. |
+| Context window | `assistant.context_window` | auto, 8k, 16k, 32k, 64k, 128k, 200k, 400k, 1m | auto | How much of a chat your online model can take at once, in tokens. |
+| Summarise long chats | `assistant.summarise_long_chats` | false, true | true | Sums up the older part of a long chat, so the Assistant can go on with it. |
+| Summarise at | `assistant.summarise_at` | auto, 50k, 100k, 200k, 500k | auto | How long a chat gets before its older part is summed up, in tokens. |
 | Allow vibration | `system.vibration` | false, true | true | Lets the launcher and its keyboard vibrate. Off silences both. |
 | Launcher vibration | `system.launcher_vibration` | false, true | true | Gives a light tick as you slide over the Dock and the app index. |
 | Show in Recents when not the default launcher | `system.show_in_recents` | false, true | true | Keeps the launcher in the Recents screen while another app is your home screen. |
@@ -63,7 +69,6 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Setting | Id | Values | Default | What it does |
 |---|---|---|---|---|
 | Animation speed | `motion.animation_speed` | slower, normal, faster, off | normal | How fast the launcher's own animations run, or whether they play at all. |
-| Page transition | `motion.page_transition` | slide | slide | How Home's pages turn. Slide is the only way left; an older choice is read as Slide. |
 | Idle animations | `motion.idle_animations` | false, true | false | Lets the retro screen effect play small glitches while the terminal sits idle. |
 | Idle glitch rate | `motion.idle_tear_rate` | rare, sometimes, often | rare | How often the idle animations glitch the terminal. |
 | Cursor trail | `motion.cursor_trail` | false, true | true | Draws a trail behind the terminal's cursor as it moves. |
@@ -145,22 +150,26 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 
 | Setting | Id | Values | Default | What it does |
 |---|---|---|---|---|
-| Global blur | `look.blur` | 0 to 7 | 2 | How frosted the glass is, from clear to heavily frosted. |
-| Global grain | `look.grain` | 0 to 100 | 3 | How much film grain sits on the glass, in percent. |
-| Global opacity | `look.opacity` | 0 to 100 | 34 | How solid the glass is, in percent. |
-| Global tint | `look.tint` | 0 to 100 | 0 | How strongly the theme colour tints the glass, in percent. |
-| Global tint colour | `look.colour` | primary, secondary, tertiary | primary | Which theme colour tints the glass. |
+| Look | `look` | minimal, frost, stock, solid, prism, custom | frost | The Look every surface wears unless it holds its own value. Wearing one clears the own values. |
+| Corners | `look.corners` | 0 to 24 | 24 | How round every surface's corners are, in dp. |
+| Tint colour | `look.tint` | auto, primary, secondary, tertiary | auto | Which of the wallpaper's colours tints the glass, or none. |
+| Grain | `look.film_grain` | 0 to 7 | 0 | How much film grain sits on the glass, as one of Blur's stops; until you set it, it follows Blur. |
+| Edge width | `look.edge_width` | 10 to 50 | 25 | How wide the band at the glass's edge is that bends the wallpaper, in percent. |
+| Custom opacity | `look.custom.opacity` | 0 to 100 | 60 | The opacity Custom gives every surface while it is the Look. |
+| Custom blur | `look.custom.blur` | 0 to 48 | 0 | The blur Custom gives every surface while it is the Look. It keeps the nearest of its eight stops: 0, 5, 7, 12, 17, 25, 31, 36. |
+| Custom tint | `look.custom.tint` | 0 to 100 | 0 | How much of the tint colour every surface mixes in while Custom is the Look, in percent. |
+| Dock opacity | `look.control-bar.opacity` | 0 to 100 | 60 | The dock's own opacity; until you set one it follows the Look. |
+| Dock blur | `look.control-bar.blur` | 0 to 48 | 0 | The dock's own blur; until you set one it follows the Look. It keeps the nearest of its eight stops: 0, 5, 7, 12, 17, 25, 31, 36. |
+| Keyboard opacity | `look.keyboard.opacity` | 0 to 100 | 60 | The keyboard's own opacity; until you set one it follows the Look. |
+| Keyboard blur | `look.keyboard.blur` | 0 to 48 | 0 | The keyboard's own blur; until you set one it follows the Look. It keeps the nearest of its eight stops: 0, 5, 7, 12, 17, 25, 31, 36. |
+| Workspace opacity | `look.windows.opacity` | 0 to 100 | 60 | The workspace's own opacity; until you set one it follows the Look. |
+| Workspace blur | `look.windows.blur` | 0 to 48 | 0 | The workspace's own blur; until you set one it follows the Look. It keeps the nearest of its eight stops: 0, 5, 7, 12, 17, 25, 31, 36. |
 | Global depth | `look.depth` | 0 to 45 | 9 | How strongly the glass bends the wallpaper at its edge, in dp. |
-| Global corners | `look.corners` | 0 to 24 | 24 | How round the Dock, the top bar, the keyboard and the windows are, in dp. |
 | Global shine | `look.shine` | 0 to 100 | 50 | How much light catches the glass's rim and lens. |
 | Global vibrancy | `look.vibrancy` | 70 to 150 | 100 | How much the glass lifts the colours behind it. |
 | Global margin | `look.margin` | 0 to 24 | 8 | The gap between the Dock, the top bar, the windows and the screen edge, in dp. |
 | Status bar opacity | `look.status.opacity` | 0 to 100 | 34 | The old status bar's opacity. Nothing on screen wears it. |
 | Status bar blur | `look.status.blur` | 0 to 7 | 2 | The old status bar's blur. Nothing on screen wears it. |
-| Dock opacity | `look.dock.opacity` | 0 to 100 | 34 | The dock's own opacity; until you set one it follows the Global look. |
-| Dock blur | `look.dock.blur` | 0 to 7 | 2 | The dock's own blur; until you set one it follows the Global look. |
-| Keyboard opacity | `look.keyboard.opacity` | 0 to 100 | 34 | The keyboard's own opacity; until you set one it follows the Global look. |
-| Keyboard blur | `look.keyboard.blur` | 0 to 7 | 2 | The keyboard's own blur; until you set one it follows the Global look. |
 | Terminal background opacity | `look.background.opacity` | 0 to 100 | 40 | How solid the terminal panes' background is, in percent. |
 | Terminal background blur | `look.background.blur` | 0 to 48 | 8 | How blurred the wallpaper behind the terminal panes is, in dp. |
 | Terminal background wallpaper dim | `look.background.dim` | 0 to 100 | 0 | How much the wallpaper behind the terminal is darkened, in percent. |
@@ -170,10 +179,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Setting | Id | Values | Default | What it does |
 |---|---|---|---|---|
 | Icon size | `layout.sizes.icon_size` | s, m, l or xl | m | How large app icons are on Home. |
-| Dock height in portrait | `layout.sizes.portrait.dock_height` | 0.4 to 3.0 | 2.18 | How tall the dock is, as a multiple of the standard height. |
 | Keyboard height in portrait | `layout.sizes.portrait.keyboard_height` | 0.5 to 1.6 | The standard height | How tall the in-app keyboard is, as a multiple of the standard height. |
 | Keyboard bottom space in portrait | `layout.sizes.portrait.keyboard_chin` | 0 to 48 | 0 | The space under the in-app keyboard, in dp. |
-| Dock height in landscape | `layout.sizes.landscape.dock_height` | 0.4 to 3.0 | 2.18 | How tall the dock is, as a multiple of the standard height. |
 | Keyboard height in landscape | `layout.sizes.landscape.keyboard_height` | 0.5 to 1.6 | The standard height | How tall the in-app keyboard is, as a multiple of the standard height. |
 | Keyboard bottom space in landscape | `layout.sizes.landscape.keyboard_chin` | 0 to 48 | 0 | The space under the in-app keyboard, in dp. |
 

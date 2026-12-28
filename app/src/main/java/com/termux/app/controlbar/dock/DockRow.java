@@ -329,6 +329,13 @@ public final class DockRow {
         return false;
     }
 
+    /** Whether an Apps item in it ends with a page of the frequent apps; the top row's is one line on one page. */
+    public boolean frequentPage() {
+        if (isTop()) return false;
+        for (List<DockItem> page : mPages) for (DockItem item : page) if (item.frequentPage()) return true;
+        return false;
+    }
+
     @NonNull
     public DockRow withShow(@NonNull Show show) {
         return new DockRow(mPages, mTrims, show, mEveryPage, mLines);

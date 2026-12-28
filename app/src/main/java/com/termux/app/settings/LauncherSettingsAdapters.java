@@ -37,7 +37,7 @@ public final class LauncherSettingsAdapters {
                 preferences.getSharedPreferences());
             adapters.add(new TrmxLookSettingsAdapter(new com.termux.app.look.StoredTrmxLookStore(
                 backing, java.util.Collections.singletonList(com.termux.app.look.TrmxLooks.shipped()),
-                com.termux.app.look.StoredTrmxLookStore.physicalOver(preferences))));
+                com.termux.app.look.StoredTrmxLookStore.physicalOver(preferences)), redress));
             adapters.add(new LookSettingsAdapter(preferences.lookGrid(),
                 terminalBackground(preferences), redress, TrmxLookSettingsAdapter::claims));
             adapters.add(new EffectsPresetAdapter(EffectsPresetAdapter.over(

@@ -67,6 +67,7 @@ public class TlstoreInstallerTest {
                 if (!includeTrustedKey) throw new FileNotFoundException(name);
                 return new ByteArrayInputStream(TRUSTED_KEY);
             }
+            if (name.startsWith("motd/")) return new ByteArrayInputStream(name.getBytes(StandardCharsets.UTF_8));
             if (name.equals("motd.sh")) return new ByteArrayInputStream(motd);
             if (name.equals("tlstore/tlstore-ui-arm64-v8a")) {
                 if (tlstoreUi == null) throw new FileNotFoundException(name);
@@ -215,6 +216,12 @@ public class TlstoreInstallerTest {
         assertArrayEquals(MOTD, Files.readAllBytes(installer.motdFile().toPath()));
         assertFalse(Files.isSymbolicLink(installer.motdFile().toPath()));
         assertTrue(installer.motdFile().canExecute());
+    }
+
+    @Test public void theWelcomesAnimationIsInstalledWhereTheScriptLooks() throws IOException {
+        installer.install();
+        for (String name : new String[] {"play-dark", "play-light"})
+            assertEquals("motd/" + name, text(new File(libexec, TlstoreInstaller.MOTION_DIR + "/" + name)));
     }
 
     @Test public void aChangedMotdAssetRewritesAnUntouchedFile() throws IOException {

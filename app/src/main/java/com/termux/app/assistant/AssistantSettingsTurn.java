@@ -135,6 +135,14 @@ final class AssistantSettingsTurn {
         "that", "with", "at", "be", "want", "would", "like", "just", "when", "up", "down"));
 
     /**
+     * What the user set for the Assistant itself (ask before, its model's temperature): neither offered nor
+     * pointed at by it, and on its page only while an online model is its agent. The guide tells of them.
+     */
+    static boolean isItsOwn(@NonNull SettingDeclaration d) {
+        return d.id.startsWith("assistant.");
+    }
+
+    /**
      * The 8 settings nearest {@code message}: a keyword match on titles, summaries and complaint
      * phrases, from those the Assistant may offer. Settings it may not offer are never in
      * {@link Shortlist#offered}; the best of them that match are in {@link Shortlist#linked}.
@@ -148,7 +156,7 @@ final class AssistantSettingsTurn {
         List<Scored> linked = new ArrayList<>();
         for (SettingsRegistry.Entry entry : all) {
             SettingDeclaration d = entry.declaration;
-            if (d.kind == SettingDeclaration.Kind.TEXT || d.title.isEmpty()) continue;
+            if (d.kind == SettingDeclaration.Kind.TEXT || d.title.isEmpty() || isItsOwn(d)) continue;
             int score = score(d, lower, query);
             if (score <= 0) continue;
             (d.mayOffer ? offered : linked).add(new Scored(d, entry.value, score));

@@ -254,17 +254,16 @@ public final class WallpaperFrostPainter {
      * stored clarity is above 0 obtains the clear frame as it always did; any other look takes
      * the clear frame only if it is already resident, else the wallpaper itself only if it is
      * resident (the wall paints it) and the frost carries no bake the bare wallpaper lacks
-     * (Vibrancy, frame tint), else nothing and its edge keeps the frost. Pure.
+     * (Vibrancy), else nothing and its edge keeps the frost. Pure.
      */
     @NonNull
     static SharpSource sharpSource(@Nullable GlassRefraction.Look look, int blurRadiusDp,
                                    boolean clearResident, boolean wallpaperResident,
-                                   int bakedVibrancy, int bakedFrameTint) {
+                                   int bakedVibrancy) {
         if (!wantsClearFrame(look, blurRadiusDp)) return SharpSource.NONE;
         if (look.clarityPercent > 0) return SharpSource.CLEAR_OBTAINED;
         if (clearResident) return SharpSource.CLEAR_RESIDENT;
-        boolean baked = GlassVibrancy.bakes(blurRadiusDp, bakedVibrancy)
-            || GlassFrameTint.bakes(blurRadiusDp, bakedFrameTint);
+        boolean baked = GlassVibrancy.bakes(blurRadiusDp, bakedVibrancy);
         return wallpaperResident && !baked ? SharpSource.WALLPAPER_RESIDENT : SharpSource.NONE;
     }
 
@@ -286,7 +285,7 @@ public final class WallpaperFrostPainter {
             ? cache.peek(0) : null;
         android.graphics.Bitmap out;
         switch (sharpSource(look, blurRadiusDp, clear != null, wallpaper != null,
-                cache.bakedVibrancy(), cache.bakedFrameTint())) {
+                cache.bakedVibrancy())) {
             case CLEAR_OBTAINED:
                 out = cache.obtain(GlassRefraction.CLARITY_RADIUS_DP, wallpaperFrame);
                 break;

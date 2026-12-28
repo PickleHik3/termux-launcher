@@ -11,7 +11,6 @@
     <string name="appearance_card_customization">Global</string>
     <string name="appearance_row_keyboard_width">Largura</string>
     <string name="appearance_row_keyboard_float_height">Altura do flutuante</string>
-    <string name="appearance_row_keyboard_split_gap">Espaço da divisão</string>
     <string name="appearance_row_font">Fonte</string>
     <string name="appearance_row_label_size">Tamanho dos rótulos</string>
     <string name="appearance_row_two_line">Rótulos em duas linhas</string>
@@ -24,7 +23,6 @@
     <string name="appearance_contrast_harder">Mais forte</string>
     <string name="appearance_form_docked">Encaixado</string>
     <string name="appearance_form_floating">Flutuante</string>
-    <string name="appearance_form_split">Dividido</string>
     <string name="appearance_theme_system">Sistema</string>
     <string name="appearance_theme_light">Claro</string>
     <string name="appearance_theme_dark">Escuro</string>

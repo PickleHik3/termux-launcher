@@ -24,7 +24,7 @@
     <string name="tai_fn_name_tidy_dictation">Diktat glätten</string>
     <string name="tai_fn_name_read_aloud">Vorlesen</string>
     <string name="tai_fn_name_app_categories">App-Kategorien</string>
-    <string name="tai_fn_name_embeddings">Dawn notes</string>
+    <string name="tai_fn_name_embeddings">Suche nach Bedeutung</string>
     <string name="tai_fn_automatic">Automatisch (%1$s)</string>
     <string name="tai_fn_automatic_bare">Automatisch</string>
     <string name="tai_fn_rules_only">Nur Regeln</string>

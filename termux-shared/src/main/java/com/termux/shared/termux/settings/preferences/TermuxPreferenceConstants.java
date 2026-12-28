@@ -914,6 +914,10 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERMINAL_RETRO_EFFECT = "terminal_retro_effect";
         public static final String DEFAULT_TERMINAL_RETRO_EFFECT = "none";
 
+        /** What a CRT effect makes the Dock, the keyboard and the command palette of: graphite, ink or stone. */
+        public static final String KEY_TERMINAL_RETRO_CONTROLS = "terminal_retro_controls";
+        public static final String DEFAULT_TERMINAL_RETRO_CONTROLS = "graphite";
+
         /** How much of the terminal effect is drawn, 0 to 100; 50 is the look as designed. */
         public static final String KEY_TERMINAL_RETRO_STRENGTH = "terminal_retro_strength";
         public static final int DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH = 50;
@@ -1405,25 +1409,12 @@ public final class TermuxPreferenceConstants {
 
         public static final float MAX_IN_APP_KEYBOARD_FLOATING_HEIGHT_SCALE = 1.6f;
 
-        /**
-         * Defines the gap a split keyboard parts its rows by, as a fraction of the keyboard's
-         * width. Per orientation for the same reason as the floating width: a landscape keyboard
-         * is wide enough to give a quarter of itself away, a portrait one is not.
-         */
+        /** The gap of 1.x's split keyboard, per orientation: never read, only cleared by an appearance reset. */
         public static final String KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION =
             "in_app_keyboard_split_gap_fraction";
 
         public static final String KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION_LANDSCAPE =
             "in_app_keyboard_split_gap_fraction_landscape";
-
-        public static final float DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION = 0.12f;
-
-        public static final float DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION_LANDSCAPE = 0.25f;
-
-        /** No gap is a docked keyboard; half the width would leave nothing to type on. */
-        public static final float MIN_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION = 0.0f;
-
-        public static final float MAX_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION = 0.45f;
 
         /**
          * Defines the extra air in dp under the last key row, inside the keyboard's own surface.
@@ -1666,16 +1657,6 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TRMX_BAR_READING = true;
 
         /**
-         * How the dock's indicators read (#493): "glyphs", the filled glyphs alone (the default,
-         * today's look), or "values", each glyph with its percentage beside it where the dock has
-         * the room; where it has not, the glyphs stand alone.
-         */
-        public static final String KEY_TRMX_BAR_READING_DETAIL = "terl_bar_reading_detail";
-        public static final String TRMX_BAR_READING_DETAIL_GLYPHS = "glyphs";
-        public static final String TRMX_BAR_READING_DETAIL_VALUES = "values";
-        public static final String DEFAULT_VALUE_TRMX_BAR_READING_DETAIL = TRMX_BAR_READING_DETAIL_GLYPHS;
-
-        /**
          * Which readings the dock's status shows, each on by default: the processor, memory,
          * battery, weather and what is playing. Their own keys under Trmx: the classic status
          * row's switches start off for the processor, memory and battery.
@@ -1694,7 +1675,7 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
         public static final boolean DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES = true;
 
-        /** Holding a Dock button says what it does; off, the hold holds the key itself. */
+        /** Holding one of the launcher's own Dock buttons says what it does. */
         public static final String KEY_TRMX_DOCK_HINTS = "terl_dock_hints";
         public static final boolean DEFAULT_VALUE_TRMX_DOCK_HINTS = true;
 
@@ -1871,6 +1852,25 @@ public final class TermuxPreferenceConstants {
          */
         public static final java.util.List<String> TRMX_DOCK_CLOCK_FACES = java.util.Collections.unmodifiableList(
             java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"));
+
+        /** When the Assistant's agent asks before it does something ({@code assistant.ask_before}). */
+        public static final String KEY_ASSISTANT_ASK_BEFORE = "assistant_ask_before";
+        public static final String ASSISTANT_ASK_EVERY_CHANGE = "every_change";
+        public static final String ASSISTANT_ASK_FILES_AND_SETTINGS = "files_and_settings";
+        public static final String ASSISTANT_ASK_DELETING_ONLY = "deleting_only";
+        /** The user's own opening of the agent's prompt; absent or blank for the app's. */
+        public static final String KEY_ASSISTANT_INSTRUCTIONS = "assistant_instructions";
+        /** Whether an online model is asked for its mood, which the Assistant's face wears. */
+        public static final String KEY_ASSISTANT_MOODS = "assistant_moods";
+        /** What an agent's request carries; {@code default} sends nothing. */
+        public static final String KEY_ASSISTANT_TEMPERATURE = "assistant_temperature";
+        public static final String KEY_ASSISTANT_THINKING = "assistant_thinking";
+        public static final String ASSISTANT_DEFAULT = "default";
+        /** How much of a chat the agent's model takes, and when a long one is summed up; {@code auto} follows the model. */
+        public static final String KEY_ASSISTANT_CONTEXT_WINDOW = "assistant_context_window";
+        public static final String KEY_ASSISTANT_SUMMARISE = "assistant_summarise";
+        public static final String KEY_ASSISTANT_SUMMARISE_AT = "assistant_summarise_at";
+        public static final String ASSISTANT_AUTO = "auto";
 
         /**
          * How the Dock's navigation item looks ({@code dock.navigation_look}): four arrows, or one
@@ -2096,13 +2096,6 @@ public final class TermuxPreferenceConstants {
         /** Persist the user-controlled compact single-row status-bar state. */
         public static final String KEY_TOP_PANE_CLOCK_COLLAPSED = "top_pane_clock_collapsed";
         public static final boolean DEFAULT_TOP_PANE_CLOCK_COLLAPSED = true;
-
-        /**
-         * Rules that pin a notification into the top-pane widget slot, stored as a JSON array of
-         * {@code {id, package, match, clear}}. Empty leaves the feature idle.
-         */
-        public static final String KEY_ESSENTIAL_NOTIFICATION_RULES = "essential_notification_rules";
-        public static final String DEFAULT_ESSENTIAL_NOTIFICATION_RULES = "[]";
 
         /**
          * Defines the key for font size of termux terminal view.

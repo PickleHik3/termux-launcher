@@ -2,6 +2,7 @@ package com.termux.app.launcher.drawer;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.data.LauncherConfigSnapshot;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
@@ -41,6 +42,9 @@ public final class AppDrawerItemComposer {
                 suppressed.add(member.appRef.stableId());
                 earliest = Math.min(earliest, position);
             }
+            // The drawer lists none of the launcher's own entries, but a folder made of them stays:
+            // with no member in the list to stand by, it stands where its name sorts.
+            if (earliest == Integer.MAX_VALUE && holdsAnEntry(folder)) earliest = placeByName(folder, sortedApps);
             // A folder whose members are all uninstalled has nothing to show, anchored or not.
             if (earliest == Integer.MAX_VALUE) continue;
             insertions.add(new FolderAt(folder, anchoredPosition(folder, positions, sortedApps.size(), earliest)));
@@ -60,6 +64,20 @@ public final class AppDrawerItemComposer {
         while (folderIndex < insertions.size())
             result.add(AppDrawerItem.folder(insertions.get(folderIndex++).folder));
         return result;
+    }
+
+    private static boolean holdsAnEntry(@NonNull PinnedFolderItem folder) {
+        for (PinnedAppItem member : folder.apps) {
+            if (LauncherEntries.isEntry(member.appRef)) return true;
+        }
+        return false;
+    }
+
+    private static int placeByName(@NonNull PinnedFolderItem folder, @NonNull List<LauncherAppEntry> sortedApps) {
+        String name = normalize(folder.title);
+        int place = 0;
+        while (place < sortedApps.size() && normalize(sortedApps.get(place).label).compareTo(name) < 0) place++;
+        return place;
     }
 
     /**

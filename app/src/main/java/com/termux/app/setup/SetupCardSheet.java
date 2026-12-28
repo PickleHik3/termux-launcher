@@ -34,8 +34,6 @@ final class SetupCardSheet extends LinearLayout {
         void onOpenLauncher();
         void onSettings();
         void onPageBack();
-        void onNotificationAccess();
-        boolean isNotificationAccessOn();
     }
 
     private static final float SHEET_RADIUS_DP = 26f;
@@ -192,7 +190,6 @@ final class SetupCardSheet extends LinearLayout {
             case SetupCards.ACCESSIBILITY: return R.drawable.ic_symbol_accessibility_new;
             case SetupCards.NOTIFICATIONS: return R.drawable.ic_ms_notifications;
             case SetupCards.NOTIFICATION_ACCESS: return R.drawable.ic_ms_circle_notifications;
-            case SetupCards.PINNED: return R.drawable.ic_ms_push_pin;
             case SetupCards.DISPLAY: return R.drawable.ic_ms_desktop_windows;
             case SetupCards.GRAPHICS: return R.drawable.ic_ms_desktop_windows;
             case SetupCards.AI: return R.drawable.ic_ms_smart_toy;
@@ -248,11 +245,6 @@ final class SetupCardSheet extends LinearLayout {
             TextView doneLine = SetupUi.text(context, 14f, true, SetupUi.accent(this));
             doneLine.setText(R.string.setup_cards_done);
             box.addView(doneLine, SetupUi.matchWrap(SetupUi.dp(context, 10)));
-        }
-
-        if (card.id.equals(SetupCards.PINNED) && !done && !mCallbacks.isNotificationAccessOn()) {
-            box.addView(textButton(R.string.setup_card_pinned_access,
-                mCallbacks::onNotificationAccess), buttonParams(8));
         }
 
         LinearLayout buttons = new LinearLayout(context);

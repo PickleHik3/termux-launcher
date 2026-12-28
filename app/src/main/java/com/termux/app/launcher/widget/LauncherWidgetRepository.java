@@ -10,6 +10,8 @@ import android.util.SizeF;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.model.AppRef;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -138,8 +140,9 @@ public final class LauncherWidgetRepository {
     /** The layouts of the orientations that are not on screen; never holds {@link #orientation}. */
     @NonNull private LinkedHashMap<String, OrientationLayout> layouts = new LinkedHashMap<>();
     /**
-     * The wall as it stood before {@link #shrinkGridRows} ran, kept beside the layout in the same
-     * payload so the two commit together. Null when no shrink is outstanding.
+     * The wall as it stood before 1.x's always-on Home keyboard took rows of the grid, kept beside
+     * the layout in the same payload. Nothing takes rows any more: {@link #restoreGridRows} gives
+     * these back once and drops it. Null on every other install.
      */
     @Nullable private RowSnapshot rowSnapshot;
     /**
@@ -332,6 +335,15 @@ public final class LauncherWidgetRepository {
     @NonNull public synchronized List<LauncherWidgetRecord> records() {
         return Collections.unmodifiableList(new ArrayList<>(records.values()));
     }
+    /** Adds the apps ({@code AppRef#stableId}) with an icon on Home's pages, those in its folders too, to {@code ids}. */
+    public synchronized void addAppsOnHome(@NonNull java.util.Set<String> ids) {
+        for (LauncherWidgetRecord record : records.values()) {
+            AppRef app = record.appRef();
+            if (record.kind == LauncherWidgetRecord.Kind.APP && app != null) ids.add(app.stableId());
+            for (LauncherWidgetRecord.FolderApp member : record.folderApps()) ids.add(member.stableId());
+        }
+    }
+
     @Nullable public synchronized LauncherWidgetRecord get(int appWidgetId) {
         return records.get(appWidgetId);
     }
@@ -636,55 +648,11 @@ public final class LauncherWidgetRepository {
     /** True while a capped shrink's wall is kept, edited since or not. */
     public synchronized boolean hasGridCapSnapshot() { return capSnapshot != null; }
 
-    /**
-     * Takes {@code rows} rows off the grid (the room an always-on keyboard needs) with today's
-     * reflow, after keeping the wall as it stands so {@link #restoreGridRows()} can put it back.
-     * Returns what moved or shrank, empty when nothing did, or null when refused (an add is in
-     * flight, the grid cannot lose that many rows, or the write failed) with nothing changed.
-     *
-     * <p>A second shrink while the first snapshot is still untouched by edits widens that
-     * snapshot rather than replacing it, so one restore undoes both. After an edit it starts a
-     * new snapshot of the edited wall. The report is always against the wall before this call.</p>
-     */
-    @Nullable public synchronized WidgetReflowReport shrinkGridRows(int rows) {
-        if (rows < 1 || pending != null || migrationWritePending || readOnlyUnknownVersion) {
-            return null;
-        }
-        int nextRows = grid.rows - rows;
-        if (nextRows < WidgetGridDefinition.MIN_ROWS) return null;
-        WidgetGridDefinition next = new WidgetGridDefinition(nextRows, grid.columns);
-        int[] pages = { pageCount };
-        LinkedHashMap<Integer, LauncherWidgetRecord> relaid = reflow(records, next, pages);
-        if (relaid == null) return null;
-        List<Integer> afterIds = idsGrownTo(pages[0]);
-        RowSnapshot previous = rowSnapshot != null && rowSnapshot.isUntouched(this)
-            ? rowSnapshot : null;
-        OrientationLayout before = previous != null ? previous.before
-            : layoutOf(records, grid, ids, freshPages);
-        int taken = (previous != null ? previous.rows : 0) + rows;
-        OrientationLayout after = layoutOf(relaid, next, afterIds, freshPages);
-        RowSnapshot nextSnapshot = new RowSnapshot(orientation, taken, before, after);
-        ArrayList<WidgetReflowReport.Entry> moved = new ArrayList<>();
-        for (LauncherWidgetRecord old : records.values()) {
-            LauncherWidgetRecord now = relaid.get(old.appWidgetId);
-            if (now != null && (now.page != old.page || !now.cell.equals(old.cell))) {
-                moved.add(new WidgetReflowReport.Entry(old.appWidgetId, old.page, old.cell,
-                    now.page, now.cell));
-            }
-        }
-        plannedIds = afterIds;
-        if (!commitValidated(relaid, null, next, pages[0], freshPages, orientation, layouts,
-            nextSnapshot, revision + 1)) {
-            return null;
-        }
-        return moved.isEmpty() ? WidgetReflowReport.EMPTY : new WidgetReflowReport(moved);
-    }
-
-    /** True while a {@link #shrinkGridRows} snapshot is held, edited since or not. */
+    /** Whether an always-on keyboard of 1.x still holds rows of the grid. */
     public synchronized boolean hasGridRowSnapshot() { return rowSnapshot != null; }
 
     /**
-     * Gives the rows back. When nothing was edited since the shrink (no add, move, resize, remove
+     * Gives back the rows an always-on keyboard of 1.x took. When nothing was edited since (no add, move, resize, remove
      * or page change, and the same orientation and grid are still on screen) the snapshot is
      * replayed exactly and true is returned. Otherwise the snapshot is dropped and only the grid
      * grows, the regained rows left empty, and false is returned. Refused with false and nothing

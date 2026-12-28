@@ -1,0 +1,514 @@
+package com.termux.app.assistant.agent.tools;
+
+import static com.termux.app.assistant.agent.tools.CommandRisk.from;
+import static com.termux.app.assistant.agent.tools.CommandRisk.max;
+import static com.termux.app.assistant.agent.tools.CommandRisk.named;
+import static com.termux.app.assistant.agent.tools.CommandRisk.set;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+
+import com.termux.app.assistant.agent.Risk;
+import com.termux.app.assistant.agent.ToolContext;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Guesses from a command's words what it would do. A seat belt for a model's mistakes, never a wall.
+ * {@link ShellLine} takes the command apart, this finds the program behind each part and where it
+ * runs, and {@link CommandRisk} knows the programs. The shell and Python scripts a command runs are
+ * read; what another program does it cannot know, and that counts as a change.
+ */
+public final class BashRisk {
+    private static final Pattern PYTHON = Pattern.compile("python[0-9.]*");
+    private static final Pattern ASSIGNS = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)(\\[[^\\]]*\\])?\\+?=[\\s\\S]*");
+    private static final Set<String> SHELLS = set("bash", "sh", "zsh", "dash", "ksh", "fish");
+    /** Stand before a command and change nothing of what it does. */
+    private static final Set<String> LEADS = set("then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "coproc",
+        "command", "builtin", "nohup", "setsid", "busybox", "toybox", "env", "nice", "ionice", "time", "timeout", "exec", "stdbuf");
+    /** The options that take the next word, which is then not the command. */
+    private static final Pattern TAKES = Pattern.compile("(xargs|parallel) (-[0rtpx]*[dnPLsaEjNS]|--(max-args|max-procs|max-chars|max-lines|delimiter|arg-file|jobs|delay))"
+        + "|timeout (-[sk]|--signal|--kill-after)|nice (-n|--adjustment)|ionice -[cnp]|env (-[uCS]|--unset|--chdir)|exec -a|time (-[fo]|--format|--output)"
+        + "|stdbuf -[ioe]|watch (-n|--interval)");
+    private static final Pattern SETS_LAUNCHER = Pattern.compile("\\blauncherctl\\s+(config|look|layout|wallpaper)\\s+(set|reset|apply)\\b");
+    /** What may name a place outside the folder a command runs in, for a variable to hold. */
+    private static final Pattern REACHES_OUT = Pattern.compile("~|\\.\\.|(^|[\\s=\"':])/");
+    private static final Pattern NAME = Pattern.compile("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)");
+    /** What a script was handed when it was run. */
+    private static final Pattern HANDED = Pattern.compile("\\$\\{?[0-9@*]");
+    /** What is no such place though it looks like one: an address, a range, a whole path that may be the chat's own. */
+    private static final Pattern ADDRESS = Pattern.compile("\\b[a-z]++://[^\\s\"']*|\\{\\w+\\.\\.\\w+\\}");
+    private static final Pattern WHOLE_PATH = Pattern.compile("(?<![\\w.*])~?/[^\\s\"';|&()<>]*");
+    /** What these print names no place that their own words do not name. */
+    private static final Set<String> PRINTS = set("ls", "seq", "basename", "date", "echo", "printf", "find", "mktemp", "pwd", "wc", "expr",
+        "nproc", "uname", "whoami", "id");
+    /** The same for these while they pass on what a pipe gives them. Out of a file they print what stands in it. */
+    private static final Set<String> PASSES = set("head", "tail", "uniq", "grep", "sort", "tr");
+    /** To the folder the script lies in. */
+    private static final Pattern GOES_HOME = Pattern.compile(
+        "\\bcd[ \\t]+(--[ \\t]+)?\"?\\$\\([ \\t]*dirname[ \\t]+(--[ \\t]+)?\"?\\$\\{?(0|BASH_SOURCE)(\\[0\\])?\\}?\"?[ \\t]*\\)\"?");
+
+    private BashRisk() {
+    }
+
+    /**
+     * The risk of running {@code command}. {@code inChatFolder}: true when it starts in the chat's
+     * folder, false for one that starts somewhere nobody knows, as in a terminal.
+     */
+    @NonNull
+    public static Risk of(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        return guess(command, Ground.start(Ground.look(context), inChatFolder, null));
+    }
+
+    /** One it cannot read asks: this runs in the user's home screen, which must not fall over a strange command. */
+    private static Risk guess(String command, Ground from) {
+        try {
+            return of(command, from);
+        } catch (RuntimeException | StackOverflowError e) {
+            return Risk.DESTRUCTIVE;
+        }
+    }
+
+    /** The same without a look at the phone. */
+    @VisibleForTesting
+    @NonNull
+    static Risk of(@NonNull String command, boolean inChatFolder) {
+        return of(command, Ground.start(Ground.BLIND, inChatFolder, null));
+    }
+
+    /** The lines of the scripts {@code command} runs that make it ask, which the command alone does not show. */
+    @NonNull
+    public static List<String> why(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        List<String> lines = new ArrayList<>();
+        guess(command, Ground.start(Ground.look(context), inChatFolder, lines));
+        return lines;
+    }
+
+    /** Whether it changes a setting or the look of the launcher, which the launcher tool does with Undo. */
+    public static boolean setsLauncher(@NonNull String command) {
+        return SETS_LAUNCHER.matcher(command.replaceAll("[\"'\\\\]", "")).find();
+    }
+
+    @NonNull
+    static Risk of(@NonNull String command, @NonNull Ground from) {
+        ShellLine line = ShellLine.read(command);
+        if (!line.whole) return Risk.DESTRUCTIVE;
+        Risk worst = all(line.commands, from.at(from.at, from.sure, from.stays, closed(line.commands, from)));
+        if (worst == Risk.READ || !OwnTerms.named(command)) return worst;
+        for (String each : command.split("\n")) if (OwnTerms.named(each)) from.shows(each.trim());
+        return Risk.ALWAYS;
+    }
+
+    /** The commands one after the other: each runs where those before it have gone. */
+    private static Risk all(List<ShellLine.Command> commands, Ground from) {
+        Risk worst = Risk.READ;
+        Ground here = from;
+        for (int i = 0; i < commands.size(); i++) {
+            ShellLine.Command command = commands.get(i);
+            int shown = here.why == null ? 0 : here.why.size();
+            Risk risk = one(commands, i, here);
+            worst = max(worst, risk);
+            if (risk.compareTo(Risk.OVERWRITE) >= 0 && here.why != null && here.why.size() == shown) here.shows(command.line());
+            writes(commands, i, here);
+            // What stands in a pipe goes nowhere for the others.
+            if (!command.piped && (i + 1 == commands.size() || !commands.get(i + 1).piped)) here = gone(commands, i, here);
+        }
+        return worst;
+    }
+
+    private static Risk one(List<ShellLine.Command> commands, int which, Ground here) {
+        ShellLine.Command command = commands.get(which);
+        Risk worst = Risk.READ;
+        for (List<ShellLine.Command> inner : command.inner) worst = max(worst, all(inner, here));
+        if (command.group != null) worst = max(worst, all(command.group, here));
+        for (String path : command.writes) worst = max(worst, here.writes(path));
+        return max(worst, words(command.words.toArray(new String[0]), new Input(commands, which, here), here));
+    }
+
+    /** What a command is given to read. */
+    private static final class Input implements Supplier<String> {
+        final List<ShellLine.Command> commands;
+        final int which;
+        final Ground here;
+
+        Input(List<ShellLine.Command> commands, int which, Ground here) {
+            this.commands = commands;
+            this.which = which;
+            this.here = here;
+        }
+
+        /** The text of it, or null when only running it would tell. */
+        @Nullable
+        @Override
+        public String get() {
+            ShellLine.Command command = commands.get(which);
+            if (command.given != null) return command.given;
+            if (command.reads != null) return here.text(command.reads);
+            return command.piped && which > 0 ? printed(commands.get(which - 1), new Input(commands, which - 1, here), here) : null;
+        }
+
+        /** Whether it is given names of the chat's own files. */
+        boolean own() {
+            return commands.get(which).piped && which > 0 && ownNames(commands, which - 1, here);
+        }
+    }
+
+    /** What {@code command} prints, where its words tell. */
+    @Nullable
+    private static String printed(ShellLine.Command command, @Nullable Input input, Ground here) {
+        String[] words = command.words.toArray(new String[0]);
+        switch (command.first()) {
+            case "echo":
+            case "printf":
+                StringBuilder said = new StringBuilder();
+                for (int i = 1; i < words.length; i++) if (i > 1 || !words[i].matches("-[neE]+")) said.append(words[i].replace("\\n", "\n")).append(' ');
+                return said.toString();
+            case "cat":
+            case "tee":
+                List<String> files = named(from(words, 1));
+                if (files.isEmpty() || command.first().equals("tee")) return input == null ? null : input.get();
+                StringBuilder all = new StringBuilder();
+                for (String file : files) {
+                    String text = here.text(file);
+                    if (text == null) return null;
+                    all.append(text).append('\n');
+                    // No more of it is kept.
+                    if (all.length() > BashTool.SCRIPT_MOST_BYTES) break;
+                }
+                return all.toString();
+            default:
+                return null;
+        }
+    }
+
+    /** Keeps what the command writes into a file: it may be a script that is run next. */
+    private static void writes(List<ShellLine.Command> commands, int which, Ground here) {
+        ShellLine.Command command = commands.get(which);
+        List<String> files = new ArrayList<>(command.writes);
+        if (command.first().equals("tee")) files.addAll(named(from(command.words.toArray(new String[0]), 1)));
+        if (files.isEmpty()) return;
+        String text = printed(command, new Input(commands, which, here), here);
+        if (text != null) for (String file : files) here.wrote(file, text);
+    }
+
+    /** Whether what the command prints are names of files in the chat's own folder, as far as its words tell. */
+    private static boolean ownNames(List<ShellLine.Command> commands, int which, Ground here) {
+        ShellLine.Command command = commands.get(which);
+        if (command.group != null || !command.inner.isEmpty()) return false;
+        String[] rest = command.words.isEmpty() ? new String[0] : from(command.words.toArray(new String[0]), 1);
+        List<String> places = named(rest);
+        String program = command.words.isEmpty() ? "" : command.words.get(0);
+        switch (program) {
+            case "find":
+                return CommandRisk.findsOwn(rest, here);
+            case "grep":
+            case "rg":
+                if (!CommandRisk.hasLike(rest, "-[a-zA-Z]*[lL]|--files.*")) break;
+                if (!places.isEmpty()) places = places.subList(1, places.size());
+                return allOwn(places, here);
+            case "ls":
+            case "fd":
+                return allOwn(places, here);
+            case "sort":
+            case "uniq":
+            case "head":
+            case "tail":
+                return command.piped && which > 0 && String.join("", places).matches("[0-9]*") && ownNames(commands, which - 1, here);
+            default:
+                return false;
+        }
+        return command.piped && which > 0 && places.size() < 2 && ownNames(commands, which - 1, here);
+    }
+
+    private static boolean allOwn(List<String> places, Ground here) {
+        for (String place : places) if (!here.own(Ground.inside(place))) return false;
+        return here.own("x");
+    }
+
+    // --- Where it runs
+
+    /** Where the commands after this one run. */
+    private static Ground gone(List<ShellLine.Command> commands, int which, Ground here) {
+        ShellLine.Command command = commands.get(which);
+        int at = 0;
+        while (at < command.words.size() && (LEADS.contains(command.words.get(at)) || ASSIGNS.matcher(command.words.get(at)).matches())) at++;
+        int eval = at;
+        while (at < command.words.size() && command.words.get(at).equals("eval")) at++;
+        if (at > eval) {
+            List<ShellLine.Command> told = ShellLine.read(String.join(" ", command.words.subList(at, command.words.size()))).commands;
+            for (int i = 0; i < told.size(); i++) here = gone(told, i, here);
+            return here;
+        }
+        if (at >= command.words.size() || !command.words.get(at).matches("cd|pushd|popd|chdir")) return here;
+        List<String> named = new ArrayList<>();
+        for (String word : command.words.subList(at + 1, command.words.size())) if (!word.startsWith("-") || word.equals("-")) named.add(word);
+        String to = command.words.get(at).equals("popd") ? "-" : named.isEmpty() ? "~" : named.get(0);
+        boolean whole = to.startsWith("/") || to.startsWith("~");
+        if (to.isEmpty() || to.equals("-") || to.indexOf('$') >= 0 || to.indexOf('*') >= 0 || !whole && here.at == null) {
+            return here.at(null, false, here.stays && here.own(Ground.inside(to)) && !to.equals("-"), here.closed);
+        }
+        String there = tidy(whole || here.at.isEmpty() ? to : here.at + "/" + to);
+        boolean own = !here.away && (there.startsWith("/") || there.startsWith("~") ? here.look.own(there) : !there.startsWith(".."));
+        // It may not get there, and what follows then runs where it was.
+        boolean stays = own && (here.stays || whole && !command.or && (which == 0 || here.look.folder(there)));
+        boolean maybe = at > 0 || command.or || command.and && which > 0 && commands.get(which - 1).first().matches("\\[|\\[\\[|test");
+        return here.at(there, here.at == null && whole ? !maybe : here.sure && !maybe, stays, here.closed);
+    }
+
+    /** {@code a/./b/..} is {@code a}. */
+    private static String tidy(String path) {
+        List<String> steps = new ArrayList<>();
+        for (String step : path.split("/")) {
+            int last = steps.size() - 1;
+            if (step.equals("..") && last >= 0 && !steps.get(last).equals("..") && !steps.get(last).equals("~")) steps.remove(last);
+            else if (!step.isEmpty() && !step.equals(".")) steps.add(step);
+        }
+        return (path.startsWith("/") ? "/" : "") + String.join("/", steps);
+    }
+
+    /** Whether nothing in the commands names a place outside, for a variable of theirs to hold. */
+    private static boolean closed(List<ShellLine.Command> commands, Ground from) {
+        if (from.fed || from.away) return false;
+        Set<String> given = new HashSet<>();
+        StringBuilder words = new StringBuilder();
+        if (!gathers(commands, from, words, given)) return false;
+        // A name in capitals comes from outside; any other may, where this is run by something that names such a place.
+        for (Matcher name = NAME.matcher(words); name.find(); ) {
+            if (!given.contains(name.group(1)) && (!from.closed || !Character.isLowerCase(name.group(1).charAt(0)))) return false;
+        }
+        Matcher paths = WHOLE_PATH.matcher(ADDRESS.matcher(words).replaceAll(""));
+        StringBuffer rest = new StringBuffer();
+        while (paths.find()) {
+            boolean own = paths.group().startsWith("/dev/") || from.look.own(paths.group());
+            paths.appendReplacement(rest, own ? "" : Matcher.quoteReplacement(paths.group()));
+        }
+        paths.appendTail(rest);
+        return !REACHES_OUT.matcher(rest).find() && (from.closed || !HANDED.matcher(words).find());
+    }
+
+    /** Gathers the words that may name a place, and the names they give values. False when one is read from elsewhere. */
+    private static boolean gathers(List<ShellLine.Command> commands, Ground from, StringBuilder words, Set<String> given) {
+        for (int i = 0; i < commands.size(); i++) {
+            ShellLine.Command command = commands.get(i);
+            boolean leads = true, code = false;
+            for (int at = 0; at < command.words.size(); at++) {
+                String word = command.words.get(at);
+                Matcher assigns = ASSIGNS.matcher(word);
+                if (assigns.matches()) given.add(assigns.group(1));
+                else if (leads && !LEADS.contains(word)) {
+                    leads = false;
+                    if (word.matches("read|mapfile|readarray") && !new Input(commands, i, from).own()) return false;
+                    String sets = word.matches("source|\\.") && at + 1 < command.words.size() ? from.text(command.words.get(at + 1)) : null;
+                    if (sets != null) assigned(ShellLine.read(sets).commands, words, given);
+                    // What these are told to do is no path, whatever its signs.
+                    code = word.matches("sed|awk|gawk") || PYTHON.matcher(word).matches();
+                    if (word.equals("for") && at + 1 < command.words.size()) given.add(command.words.get(at + 1));
+                } else if (code && !word.startsWith("-")) {
+                    code = false;
+                    if (!PYTHON.matcher(command.words.get(at - 1)).matches()) continue;
+                }
+                words.append(word).append(' ');
+            }
+            for (String word : command.writes) words.append(word).append(' ');
+            for (String word : command.values) words.append(word).append(' ');
+            if (command.group != null && !gathers(command.group, from, words, given)) return false;
+            for (List<ShellLine.Command> inner : command.inner) {
+                if (!telling(inner) || !gathers(inner, from, words, given)) return false;
+            }
+        }
+        return true;
+    }
+
+    /** Gathers the values that a script gives names, for the commands after it. */
+    private static void assigned(List<ShellLine.Command> commands, StringBuilder words, Set<String> given) {
+        for (ShellLine.Command command : commands) {
+            for (String word : command.words) {
+                Matcher assigns = ASSIGNS.matcher(word);
+                if (!assigns.matches()) continue;
+                given.add(assigns.group(1));
+                words.append(word).append(' ');
+            }
+            if (command.group != null) assigned(command.group, words, given);
+        }
+    }
+
+    /** Whether the commands print no place that their own words do not name. */
+    private static boolean telling(List<ShellLine.Command> commands) {
+        for (ShellLine.Command each : commands) {
+            if (each.group != null ? !telling(each.group) : each.words.isEmpty() ? each.reads != null : !PRINTS.contains(each.first())
+                && !(PASSES.contains(each.first()) && each.reads == null && (each.piped || namesFiles(each)))) return false;
+        }
+        return true;
+    }
+
+    /** {@code grep -l}: it prints where it found something, not what stands there. */
+    private static boolean namesFiles(ShellLine.Command command) {
+        return command.first().equals("grep") && CommandRisk.hasLike(command.words.toArray(new String[0]), "-[a-zA-Z]*[lL]|--files.*");
+    }
+
+    // --- Which program it is
+
+    /** What the program that {@code words} begin with does, whatever stands before it. {@code input}: null when nobody knows. */
+    @NonNull
+    static Risk words(@NonNull String[] words, @Nullable Supplier<String> input, @NonNull Ground from) {
+        if (from.lost(words.length)) return Risk.DESTRUCTIVE;
+        Ground here = from;
+        for (int i = 0; i < words.length; i++) {
+            if (ASSIGNS.matcher(words[i]).matches()) continue;
+            String name = name(words[i]);
+            if (LEADS.contains(name)) {
+                int options = options(name, words, i + 1);
+                // Only asks what the name stands for.
+                if (name.equals("command") && i + 1 < words.length && words[i + 1].matches("-[pvV]*[vV]")) return Risk.READ;
+                if (name.equals("env")) {
+                    String told = CommandRisk.value(Arrays.copyOfRange(words, i + 1, options), 'S', "--split-string");
+                    if (told != null) return of(told + " " + String.join(" ", from(words, options)), here.within());
+                    String folder = CommandRisk.value(Arrays.copyOfRange(words, i + 1, options), 'C', "--chdir");
+                    if (folder != null) here = here.in(folder);
+                }
+                // How long it may take stands before the command.
+                i = options - (name.equals("timeout") ? 0 : 1);
+                continue;
+            }
+            String[] rest = from(words, i + 1);
+            if (SHELLS.contains(name)) return shell(rest, input, here);
+            if (PYTHON.matcher(name).matches()) return python(rest, input, here);
+            switch (name) {
+                case "function":
+                    i++;
+                    continue;
+                case "source":
+                case ".":
+                    return rest.length == 0 ? Risk.READ : max(Risk.CHANGE, script(rest[0], true, here));
+                case "eval":
+                    return of(String.join(" ", rest), here.within());
+                case "trap":
+                    return rest.length < 2 ? Risk.READ : of(rest[0], here.within());
+                case "watch":
+                    return of(String.join(" ", from(rest, options(name, rest, 0))), here.within());
+                case "xargs":
+                case "parallel":
+                    return feeds(name, rest, here.fed(input instanceof Input && ((Input) input).own() && here.own("x")));
+                default:
+                    break;
+            }
+            // A script does what its lines do: a delete in it is a delete, though the command names none.
+            Risk scripts = words[i].indexOf('/') >= 0 ? script(words[i], false, here) : Risk.READ;
+            // A shell elsewhere may be told what to do line by line.
+            String told = input != null && name.matches("ssh|adb|proot-distro") ? input.get() : null;
+            if (told != null) scripts = max(scripts, of(told, here.away()));
+            return max(scripts, CommandRisk.of(name, rest, here));
+        }
+        return Risk.READ;
+    }
+
+    /** Where the options of {@code program} end that begin at {@code from}, with what they take. */
+    private static int options(String program, String[] words, int from) {
+        int at = from;
+        while (at < words.length && words[at].length() > 1 && words[at].startsWith("-")) at += TAKES.matcher(program + " " + words[at]).matches() ? 2 : 1;
+        return Math.min(at, words.length);
+    }
+
+    /** {@code bash [options] script}, {@code bash -c text}, or a shell that reads what it is given. */
+    private static Risk shell(String[] rest, @Nullable Supplier<String> input, Ground here) {
+        boolean text = false, reads = false;
+        int at = 0;
+        for (; at < rest.length && rest[at].matches("[-+].+"); at++) {
+            String word = rest[at];
+            if (word.equals("--version") || word.equals("--help")) return Risk.READ;
+            if (word.startsWith("--")) {
+                if (word.matches("--rcfile|--init-file")) at++;
+                continue;
+            }
+            text |= word.indexOf('c') > 0;
+            reads |= word.indexOf('s') > 0;
+            // Only looks whether it is well written.
+            if (word.equals("-n")) return Risk.READ;
+            // Each o takes a word, wherever it stands among the others.
+            for (int i = 1; i < word.length(); i++) if (word.charAt(i) == 'o' || word.charAt(i) == 'O') at++;
+        }
+        if (text) return at < rest.length ? of(rest[at], here.within()) : Risk.READ;
+        if (at < rest.length && !reads && !rest[at].equals("-")) return max(Risk.CHANGE, script(rest[at], true, here));
+        String given = input == null ? null : input.get();
+        return given == null ? Risk.CHANGE : max(Risk.CHANGE, of(given, here.within()));
+    }
+
+    /** {@code xargs} and {@code parallel}: a command and what it is handed, which nobody sees here. */
+    private static Risk feeds(String program, String[] given, Ground here) {
+        String stands = program.equals("parallel") ? "{}" : null;
+        int at = 0;
+        for (; at < given.length && given[at].length() > 1 && given[at].startsWith("-"); at++) {
+            String word = given[at];
+            if (word.matches("-I|--replace")) stands = word.equals("-I") && at + 1 < given.length ? given[++at] : "{}";
+            else if (word.startsWith("-I") || word.startsWith("-i")) stands = word.length() > 2 ? word.substring(2) : "{}";
+            else if (word.startsWith("--replace=")) stands = word.substring(10);
+            else if (TAKES.matcher(program + " " + word).matches()) at++;
+        }
+        String[] words = from(given, at);
+        if (words.length == 0) return Risk.READ;
+        boolean put = false;
+        for (int i = 0; stands != null && !stands.isEmpty() && i < words.length; i++) {
+            put |= words[i].contains(stands);
+            words[i] = words[i].replace(stands, ShellLine.FOUND);
+        }
+        if (program.equals("parallel") && words[0].indexOf(' ') > 0) return of(words[0], here);
+        return words(put ? words : with(words, ShellLine.FOUND), null, here);
+    }
+
+    static String[] with(String[] words, String last) {
+        String[] more = Arrays.copyOf(words, words.length + 1);
+        more[words.length] = last;
+        return more;
+    }
+
+    /** What the script {@code named} does, READ when it is none that can be read. */
+    private static Risk script(String named, boolean byShell, Ground here) {
+        String text = here.tooDeep() ? null : here.text(named);
+        if (text == null) return Risk.READ;
+        String first = text.startsWith("#!") ? text.substring(0, Math.max(0, text.indexOf('\n'))) : "";
+        if (!byShell && (named.endsWith(".py") || first.contains("python"))) return PythonRisk.of(text, here.script(named));
+        if (!byShell && !named.endsWith(".sh") && !named.endsWith(".bash") && !named.endsWith(".zsh")
+            && !first.endsWith("sh") && !first.contains("sh ")) return Risk.READ;
+        int slash = named.lastIndexOf('/');
+        text = GOES_HOME.matcher(text).replaceAll(Matcher.quoteReplacement("cd " + (slash < 0 ? "." : named.substring(0, slash))));
+        return of(text, here.script(named));
+    }
+
+    /** {@code python [options] file}: what the program in it does. */
+    private static Risk python(String[] rest, @Nullable Supplier<String> input, Ground here) {
+        for (int i = 0; i < rest.length; i++) {
+            String word = rest[i];
+            if (word.equals("-")) break;
+            if (word.matches("--version|-V+|--help|-h")) return Risk.READ;
+            if (word.matches("-[a-zA-Z]*c")) return i + 1 < rest.length ? PythonRisk.of(rest[i + 1], here.within()) : Risk.CHANGE;
+            if (word.equals("-m")) {
+                if (i + 1 >= rest.length) return Risk.CHANGE;
+                String module = rest[i + 1];
+                return module.equals("pip") ? CommandRisk.of(module, from(rest, i + 2), here) : program(module.replace('.', '/') + ".py", here);
+            }
+            if (word.equals("-W") || word.equals("-X")) i++;
+            else if (!word.startsWith("-")) return program(word, here);
+        }
+        String given = input == null ? null : input.get();
+        return given == null ? Risk.CHANGE : PythonRisk.of(given, here.within());
+    }
+
+    private static Risk program(String named, Ground here) {
+        String text = here.tooDeep() ? null : here.text(named);
+        return text == null ? Risk.CHANGE : max(Risk.CHANGE, PythonRisk.of(text, here.script(named)));
+    }
+
+    /** {@code /usr/bin/rm} is {@code rm}. */
+    private static String name(String word) {
+        int slash = word.lastIndexOf('/');
+        return slash < 0 ? word : word.substring(slash + 1);
+    }
+}

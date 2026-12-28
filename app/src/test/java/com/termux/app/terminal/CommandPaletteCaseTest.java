@@ -35,7 +35,7 @@ public class CommandPaletteCaseTest {
         CommandPaletteView view = new CommandPaletteView(ApplicationProvider.getApplicationContext());
         float d = view.getResources().getDisplayMetrics().density;
         RetroCaseSkin skin = new RetroCaseSkin(d);
-        RetroCase worn = RetroCase.of(PaneRetroStyle.CRT, 0xFF1F2023, 0xFFD0BCFF);
+        RetroCase worn = RetroCase.of(PaneRetroStyle.CRT, RetroCase.Finish.GRAPHITE, 0);
         skin.setCase(worn);
         view.setOverHostGlass(true);
         view.setRetroCase(skin);
@@ -54,13 +54,13 @@ public class CommandPaletteCaseTest {
         view.refreshPalette();
         skin.setShare(1f);
         Bitmap onWorkspace = drawn(view);
-        assertEquals(worn.display, onWorkspace.getPixel(line[0], line[1]));
-        assertEquals("the picked chip is lit", 1, count(onWorkspace, worn.lit));
+        assertEquals(worn.entry, onWorkspace.getPixel(line[0], line[1]));
+        assertEquals("the picked chip is lit", 1, count(onWorkspace, worn.enter));
         assertEquals("the others are keys", 1, count(onWorkspace, worn.key));
 
         skin.setShare(0f);
         Bitmap onHome = drawn(view);
-        assertNotEquals(worn.display, onHome.getPixel(line[0], line[1]));
+        assertNotEquals(worn.entry, onHome.getPixel(line[0], line[1]));
         assertEquals("on Home it is glass", 0, count(onHome, worn.key));
     }
 

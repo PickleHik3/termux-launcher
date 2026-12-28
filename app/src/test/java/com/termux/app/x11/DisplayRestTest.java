@@ -26,8 +26,7 @@ public class DisplayRestTest {
             boolean systemIme = DisplayKeyboardRoute.decide(android, true, running, inApp)
                 == DisplayKeyboardRoute.Target.SYSTEM_IME;
             assertEquals(at, systemIme, rest.systemIme);
-            boolean today = PlaceKeyboard.keyboardOnEnter(PageKind.DISPLAY, remembered, false)
-                && !(systemIme && !(mouse && running && inApp));
+            boolean today = remembered && !(systemIme && !(mouse && running && inApp));
             assertEquals(at, today, rest.keyboardUp);
             assertEquals(at, PageKind.DISPLAY, rest.keys);
             assertEquals(at, PageKind.TERMINAL, rest.look);

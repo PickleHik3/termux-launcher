@@ -5,8 +5,8 @@ works or how to set something up:
 
 1. **Read the page before answering.** Open the matching page below, find the section, and answer
    from it. Prefer the page's words to your memory of Termux or of earlier versions.
-2. **Name settings by their on-screen path**, the way the page writes it: Settings → Keyboard →
-   Voice input → Speech engine. Quote row and button names exactly.
+2. **Name settings by their on-screen path**, the way the page writes it: Settings →
+   Keyboard & input → Dictation → Speech engine. Quote row and button names exactly.
 3. **Say when the docs do not cover it.** Then say what you would try and that it is a guess;
    never invent a setting, a menu or a command.
 
@@ -38,8 +38,7 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 - `docs/Home_Screen_And_Apps.md` — How do I use Home pages, app icons and folders, the app drawer and the Terminal entry, search apps from the prompt, bind an app to a key.
 - `docs/Widgets.md` — How do I add, move, resize and remove widgets on the Home page, add pages, change the grid.
 - `docs/Status_Bar.md` — Where the old status bar went: from 2.0 its readings are status items in the Dock.
-- `docs/Notifications.md` — How do I get notification dots, pinned cards in the status bar, notification widgets and a history the shell can search.
-- `docs/Pinned_Notifications.md` — Old link; points to Notifications and Status bar.
+- `docs/Notifications.md` — How do I get notification dots, notification widgets and a history the shell can search.
 - `docs/Layout_And_Full_Screen.md` — How much room things take: the Dock's form, corners and margin, the keyboard's height, landscape, the camera cutout, full-screen panes.
 - `docs/Look_And_Themes.md` — How do I change the glass look, colours, icon pack, cursor trail and screen effects.
 - `docs/Wallpaper.md` — How do I choose and frame a wallpaper, use parallax, video or shader wallpapers, or Depth (a clock behind the subject of a photo).
@@ -49,7 +48,7 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 
 - `docs/Panes_Windows_And_Sessions.md` — How do I split into panes, group windows and sessions, float or arrange panes, save a workspace.
 - `docs/Command_Palette_And_Actions.md` — How do I open the command palette, and which action ids can shortcuts, extra keys and swipes run.
-- `docs/Keyboard.md` — How do I show, hide or switch off the built-in keyboard, use its swipes and layers, pick docked, floating or split, change its size, font and look.
+- `docs/Keyboard.md` — How do I show, hide or switch off the built-in keyboard, use its swipes and layers, pick docked or floating, change its size, font and look.
 - `docs/Extra_Keys.md` — Where the extra-keys row went: from 2.0 its keys are Dock buttons, edited in edit mode.
 - `docs/Keyboard_Shortcuts.md` — What are the default shortcuts, from a hardware keyboard or the built-in one with Ctrl and Alt latched.
 - `docs/Custom_Keybindings.md` — How do I change or add a shortcut in `termux-launcher-bindings.conf`: run an action, type text, launch an app, chain strokes.
@@ -58,11 +57,10 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 - `docs/Terminal_Kitty_Protocols.md` — Which graphics and protocols work beyond stock Termux: images, kitty keyboard, text sizing, clipboard, cursor trail.
 - `docs/Terminal_Modernization.md` — Old link; points to the terminal pages above.
 - `docs/Programs_Inside_The_Terminal.md` — What can a program or agent in this terminal rely on that stock Termux lacks, and the two things that bite.
-- `docs/Building_Terminal_Showcase_Tools.md` — How are the animated fastfetch and sigye builds made from pinned recipes.
 
 ## On-device AI and voice
 
-- `docs/On_Device_AI.md` — How do I run AI models on the phone, use the Model centre and the `tai` command, and connect an OpenAI or Ollama app.
+- `docs/On_Device_AI.md` — How do I run AI models on the phone, set up an online model, get local models, use the `tai` command, and connect an OpenAI or Ollama app.
 - `docs/On_Device_AI_Models.md` — Which models are offered, how do I add or import others, what they cost in memory, how to benchmark, how to make images.
 - `docs/On_Device_AI_Backends.md` — How do the LiteRT-LM and MNN runners differ, and which model packages each one loads.
 - `docs/Voice_Input.md` — How do I dictate, choose the speech engine, clean up dictation, use spoken commands, or transcribe from the shell.
@@ -78,8 +76,8 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 ## Packages, Shizuku and X11
 
 - `docs/Tlstore.md` — How do I install, update or roll back the extra tools, coding agents and configs from the launcher's own store.
-- `docs/Shizuku.md` — What each permission is for, and how do I set up Shizuku for system readings and the privileged lane.
-- `docs/X11_Display.md` — How do I turn on the Linux display and run X11 apps or a desktop beside the terminal.
+- `docs/Shizuku.md` — What each permission is for, and how do I set up Shizuku or root for system readings and the privileged lane.
+- `docs/X11_Display.md` — How do I run Linux apps or a desktop on the Linux display (Wayland or X11) beside the terminal.
 - `docs/Linux_Apps_From_A_Distro.md` — How do apps installed in a proot distro show up in the app drawer.
 - `docs/Desktops.md` — How do I install, open and remove a whole Linux desktop.
 - `docs/Linux_Environment.md` — Which environment variables Linux apps get (display, sound, graphics) and where Settings shows them.

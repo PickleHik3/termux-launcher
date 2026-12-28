@@ -107,11 +107,13 @@ public final class AssistantCards {
             || card.state() != SettingsCard.State.PROPOSED) return false;
         boolean wrote = false;
         for (SettingsCard.Item item : card.items) {
+            // A value that follows another shows a number it does not hold: Undo has it follow again.
+            boolean followed = registry.follows(item.id);
             SettingsRegistry.Outcome outcome = registry.set(item.id, item.newValue);
             SettingsRegistry.Change change = outcome.change();
             if (change == null) continue;
             wrote = true;
-            item.before = change.oldValue;
+            item.before = followed ? SettingsRegistry.FOLLOW : change.oldValue;
             item.written = change.newValue;
             applier.apply(change);
         }

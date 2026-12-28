@@ -1,0 +1,231 @@
+package com.termux.app.assistant;
+
+import android.content.Context;
+import android.os.Build;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.ai.AgentAnswers;
+import com.termux.app.assistant.agent.AgentCompaction;
+import com.termux.app.assistant.agent.AgentPrompt;
+import com.termux.app.assistant.agent.ApprovalMode;
+import com.termux.app.assistant.agent.AgentWindow;
+import com.termux.app.assistant.agent.ToolRegistry;
+import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.assistant.agent.tools.EditTool;
+import com.termux.app.assistant.agent.tools.GrepTool;
+import com.termux.app.assistant.agent.tools.LsTool;
+import com.termux.app.assistant.agent.tools.ReadTool;
+import com.termux.app.assistant.agent.tools.ToolSearchTool;
+import com.termux.app.assistant.agent.tools.WriteTool;
+import com.termux.app.settings.LauncherSettings;
+import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
+
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * What an agent's answers are made with on this phone (ADR 0078): the tools, where each chat works,
+ * the prompt and the mode. The engine asks it for each answer, so a changed setting holds from the
+ * next question on.
+ */
+final class AssistantAgent {
+    /**
+     * No answer is meant to reach this: a job takes the steps it takes. It is a fuse for a model that
+     * goes round and round on the user's own key while nobody looks; past it the answer says where it
+     * stands, and the user's next message goes on from there.
+     */
+    static final int MAX_STEPS = 400;
+
+    @NonNull final ToolRegistry tools;
+    @NonNull final File home;
+    @NonNull private final Supplier<ApprovalMode> mode;
+    /** The user's own opening of the prompt; null or blank for the app's. */
+    @NonNull private final Supplier<String> ownPrompt;
+    /** What the app knows of the place, for a chat's folder and the served model. */
+    @NonNull private final PlaceSource place;
+    @NonNull private final Function<String, Integer> window;
+    /** How a long chat is summed up; pi's own until the user says otherwise. */
+    @NonNull private Supplier<AgentCompaction.Settings> compaction = () -> AgentCompaction.Settings.DEFAULT;
+    /** What the user set for the model, as a request carries it. */
+    @NonNull private Supplier<Map<String, Object>> options = java.util.Collections::emptyMap;
+    @NonNull private BooleanSupplier moods = () -> true;
+    /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
+    private final Map<Long, Set<String>> activated = new ConcurrentHashMap<>();
+    /** What the prompt says besides the place: where the guide lies and how the launcher is driven. Null for nothing. */
+    @Nullable private Supplier<String> docs;
+    /** Done before each answer, off the main thread: what the tools count on being there. */
+    @Nullable private Runnable prepare;
+
+    interface PlaceSource {
+        @NonNull AgentPrompt.Place place(@NonNull File chatFolder, @Nullable String model);
+    }
+
+    AssistantAgent(@NonNull ToolRegistry tools, @NonNull File home,
+                   @NonNull Supplier<ApprovalMode> mode, @NonNull Supplier<String> ownPrompt, @NonNull PlaceSource place,
+                   @NonNull Function<String, Integer> window) {
+        this.tools = tools;
+        this.home = home;
+        this.mode = mode;
+        this.ownPrompt = ownPrompt;
+        this.place = place;
+        this.window = window;
+    }
+
+    /** The agent of this phone: the plain tools, in Termux. */
+    @NonNull
+    static AssistantAgent forApp(@NonNull Context app, @NonNull Supplier<SettingsRegistry> registry,
+                                 @NonNull AssistantCards cards, @Nullable AssistantTerminal terminal) {
+        ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
+            .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool())
+            .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
+        tools.add(new ToolSearchTool(tools));
+        if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
+        File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");
+        String build = String.valueOf(app.getApplicationInfo().sourceDir) + " " + new File(app.getApplicationInfo().sourceDir).lastModified();
+        String appName = AgentAnswers.appName(app);
+        String system = "Android " + Build.VERSION.RELEASE + ", " + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
+        AssistantAgentSettings settings = new AssistantAgentSettings(app);
+        Function<String, Integer> known = windows(app);
+        return new AssistantAgent(tools, new File(TermuxConstants.TERMUX_HOME_DIR_PATH),
+            settings::mode, settings::instructions,
+            (folder, model) -> new AgentPrompt.Place(appName, system, new File(AssistantBash.shell()).getName(),
+                TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
+                new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
+            model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
+            .asking(settings::compaction, settings::options).feeling(settings::moods)
+            .with(() -> docs(guide), () -> {
+                try {
+                    AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
+                } catch (java.io.IOException | org.json.JSONException e) {
+                    // Without the guide the model still has its tools.
+                }
+            });
+    }
+
+    /** The windows of the models the app knows, read from its list when the first answer needs one. */
+    @NonNull
+    private static Function<String, Integer> windows(@NonNull Context app) {
+        AgentWindow[] read = new AgentWindow[1];
+        return model -> {
+            synchronized (read) {
+                if (read[0] == null) {
+                    String json = "";
+                    try (java.io.InputStream in = app.getAssets().open("assistant/model-windows.json")) {
+                        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                        byte[] buffer = new byte[16 * 1024];
+                        for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+                        json = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                    } catch (java.io.IOException e) {
+                        // Without the list every model is one the app does not know.
+                    }
+                    read[0] = AgentWindow.parse(json);
+                }
+                return read[0].of(model);
+            }
+        };
+    }
+
+    /** What the prompt says of the launcher itself; as pi tells where its own documentation lies. */
+    @NonNull
+    static String docs(@NonNull File guide) {
+        return "<launcher>\n"
+            + "The launcher's user guide, one file a topic (read it when the user asks about the launcher itself or how to do "
+            + "something in it, and before you drive it): " + guide.getPath() + "\n"
+            + "- Its settings: the launcher tool. Search first, then set.\n"
+            + "- Apps, panes, Workspaces, the clipboard and the rest: the launcherctl command in bash (LauncherCtl.md there).\n"
+            + "- When you tell the user how to do something, name keys, buttons and menus as the guide does.\n"
+            + "</launcher>";
+    }
+
+    /** {@code docs}: what the prompt says of the guide. {@code prepare}: run before each answer. */
+    @NonNull
+    AssistantAgent with(@Nullable Supplier<String> docs, @Nullable Runnable prepare) {
+        this.docs = docs;
+        this.prepare = prepare;
+        return this;
+    }
+
+    /** {@code compaction}: how a long chat is summed up. {@code options}: what a request carries of the user's. */
+    @NonNull
+    AssistantAgent asking(@NonNull Supplier<AgentCompaction.Settings> compaction, @NonNull Supplier<Map<String, Object>> options) {
+        this.compaction = compaction;
+        this.options = options;
+        return this;
+    }
+
+    /** {@code moods}: whether the face wears the model's mood. */
+    @NonNull
+    AssistantAgent feeling(@NonNull BooleanSupplier moods) {
+        this.moods = moods;
+        return this;
+    }
+
+    /** What asks an online model for its mood; null when the user wants none. */
+    @Nullable
+    String moods() {
+        return moods.getAsBoolean() ? AgentAnswers.MOODS : null;
+    }
+
+    @NonNull
+    AgentCompaction.Settings compaction() {
+        return compaction.get();
+    }
+
+    @NonNull
+    Map<String, Object> options() {
+        return options.get();
+    }
+
+    /** Two chats may begin at once, and it writes files. */
+    synchronized void prepare() {
+        Runnable run = prepare;
+        if (run != null) run.run();
+    }
+
+
+    @NonNull
+    ApprovalMode mode() {
+        return mode.get();
+    }
+
+    int window(@NonNull String modelId) {
+        return window.apply(modelId);
+    }
+
+    /** The chat's own folder, under the Assistant's hidden one in home; made by the first tool that needs it. */
+    @NonNull
+    File folder(long chatId) {
+        return new File(home, ".assistant/chats/" + chatId);
+    }
+
+    @NonNull
+    Set<String> activated(long chatId) {
+        return activated.computeIfAbsent(chatId, id -> ConcurrentHashMap.newKeySet());
+    }
+
+    @NonNull
+    String system(long chatId, @Nullable String model, @Nullable String more) {
+        Supplier<String> docs = this.docs;
+        String said = docs == null ? null : docs.get();
+        return AgentPrompt.build(ownPrompt.get(), place.place(folder(chatId), model),
+            said == null ? more : more == null ? said : said + "\n\n" + more);
+    }
+
+    void chatDeleted(long chatId) {
+        activated.remove(chatId);
+        // Only when nothing was made in it: what it holds is the user's.
+        //noinspection ResultOfMethodCallIgnored
+        folder(chatId).delete();
+    }
+}

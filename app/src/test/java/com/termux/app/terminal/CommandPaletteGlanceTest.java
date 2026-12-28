@@ -179,9 +179,9 @@ public class CommandPaletteGlanceTest {
         draw(view);
         float d = view.getResources().getDisplayMetrics().density;
 
-        // The best match starts the row of chips under the band.
-        tap(view, view.glanceBand().left + 20f * d, view.glanceBand().bottom
-            + (CommandPaletteTiles.VERTICAL_PAD_DP + CommandPaletteTiles.TILE_H_DP / 2f) * d);
+        // The best match stands beside the search line.
+        tap(view, view.glanceBand().left + 20f * d, view.filterBand().top
+            - (CommandPaletteTiles.VERTICAL_PAD_DP + CommandPaletteTiles.TILE_H_DP / 2f) * d);
 
         assertEquals(Arrays.asList("row 0"), calls);
     }

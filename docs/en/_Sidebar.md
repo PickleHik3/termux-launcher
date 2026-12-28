@@ -67,6 +67,5 @@
 
 ## Project
 
-- [Showcase tools](Building_Terminal_Showcase_Tools.md)
 - [Developer docs](Developer_Docs.md)
 - [Releases and changelog](https://github.com/PickleHik3/termux-launcher/releases)

@@ -70,8 +70,6 @@ public class SettingsSearchIndexTest {
         assertFirst(index, "tools that follow", PAGES + "TuiAppThemesPreferencesFragment",
             "theme_templates_enabled");
         assertFirst(index, "start in", PAGES + "GeneralPreferencesFragment", "app_launcher_start_in");
-        assertFirst(index, "keyboard behavior", PAGES + "X11DisplayInputPreferencesFragment",
-            "x11_keyboard_over_display");
         assertFirst(index, "linux apps", PAGES + "X11DisplayPreferencesFragment", null);
         assertFirst(index, "keyboard style", PAGES + "KeyboardColorSchemeFragment", null);
     }
@@ -126,7 +124,6 @@ public class SettingsSearchIndexTest {
             {"focus active pane", "pane_focus_grows"},
             {"floating keyboard width", "in_app_keyboard_floating_width"},
             {"floating keyboard height", "in_app_keyboard_floating_height"},
-            {"split keyboard gap", "in_app_keyboard_split_gap"},
         };
         for (String[] row : moved) assertHit(index, row[0], door, row[1]);
         // Its own control in Settings again, with a sample (#533).

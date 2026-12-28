@@ -116,6 +116,16 @@ public final class KeyboardFold {
             return new Arranged(layout, covers, tabs, scaleY, mLaidHeight, below);
         }
 
+        /** This, folded: each pane, with the room to itself, going on {@code left} and {@code right} px past its sides. */
+        @NonNull
+        Arranged withSides(float left, float right) {
+            if (!folded() || left <= 0f && right <= 0f) return this;
+            List<ScrollingLayoutPolicy.Placement> out = new ArrayList<>(layout.placements.size());
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) out.add(p.reaching(left, right));
+            return new Arranged(new ScrollingLayoutPolicy.Layout(out, layout.stripWidth), covers, tabs, scaleY,
+                mLaidHeight, bareBelow);
+        }
+
         /** Whether every pane still shows whole, shortened to end above the keyboard: their edges can be dragged. */
         public boolean shortened() {
             return covers.isEmpty() && tabs.isEmpty() && scaleY > 0f;
@@ -280,8 +290,7 @@ public final class KeyboardFold {
         float k = Math.max(0f, visibleBottom) / laidHeight;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-            placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left, p.top * k,
-                p.right, p.bottom * k));
+            placements.add(p.at(p.left, p.top * k, p.right, p.bottom * k));
         }
         return new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth);
     }

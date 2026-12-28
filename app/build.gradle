@@ -591,7 +591,20 @@ tasks.register("fetchTlstore") {
             def temp = File.createTempFile(".tlstore-", ".tmp", outDir)
             try {
                 try {
-                    temp.withOutputStream { out -> out << new URL(url).openStream() }
+                    // GitHub answers 503 now and then, so ask again. Not for a file that is not there
+                    // or a name that does not resolve (no network): waiting changes neither.
+                    def waits = [5, 15, 40]
+                    for (int attempt = 0; ; attempt++) {
+                        try {
+                            temp.withOutputStream { out -> out << new URL(url).openStream() }
+                            break
+                        } catch (IOException e) {
+                            if (attempt >= waits.size() || e instanceof UnknownHostException
+                                || e instanceof FileNotFoundException) throw e
+                            logger.warn("tlstore: ${e.message}; trying again in ${waits[attempt]} s")
+                            Thread.sleep(waits[attempt] * 1000L)
+                        }
+                    }
                 } catch (IOException e) {
                     if (dest.isFile()) {
                         logger.warn("tlstore: could not fetch ${url} (${e.message}); keeping " +

@@ -227,6 +227,8 @@ setup-toolkits --disable eyeCandy
 setup-toolkits --enable python --no-switch   # edit the file, switch later yourself
 ```
 
+The GIF logo is `~/Pictures/gif/skel.gif`: copy one of your own over it to change it, with no switch.
+
 The defaults are shell, eye-candy, editor and build on; node, go and
 python off, because a toolchain nobody asked for is a few hundred MB of
 download. `editor` implies `build`: a Neovim distro compiles treesitter
@@ -329,87 +331,16 @@ Expect compilation to be slower than the CPU suggests: proot intercepts
 syscalls, and `configure` scripts are thousands of tiny `fork`/`exec`
 pairs. `make -j$(nproc)` still helps; a serial `configure` is just slow.
 
-### Neovim: `setup-nvim`
-<!-- asked: how do i fix missing editor plugins? | my editor says locale does not support utf 8 | editor setup -->
+### Text encoding and links
+<!-- asked: how do i fix broken box drawing characters? | a program says locale does not support utf 8 | links do not open from the terminal -->
 
-Neovim starts with no configuration, and the template does not pick a distro
-for you. Run the chooser when you want one:
-
-```sh
-setup-nvim
-```
-
-```
-  1) AstroNvim  + wallpaper-matched colourscheme, which-key hints
-  2) NvChad     + wallpaper-matched colourscheme, searchable cheatsheet (<leader>ch)
-  3) LazyVim    batteries included, many plugins
-  4) kickstart  one readable init.lua you own and edit
-  5) stock      no distro; just clipboard + line wrap
-  6) quit
-```
-
-Enter takes AstroNvim.
-
-Whatever you choose also gets the launcher integrations: OSC 52 clipboard so
-yanks reach the Android clipboard, and always-on line wrap for a
-phone-width screen. They land in `lua/launcher/` inside your config,
-copied once and yours to edit or delete afterwards.
-
-Non-interactive forms, for a scripted setup:
-
-```sh
-setup-nvim --distro astronvim
-setup-nvim --distro astronvim --appname astro   # side by side; NVIM_APPNAME=astro nvim
-setup-nvim --integrations-only                # add clipboard + wrap to a config you already have
-```
-
-**An existing `~/.config/nvim` is never overwritten.** If one exists,
-`setup-nvim` offers to install alongside it under `NVIM_APPNAME`, to add
-only the integrations, or to replace it — and replacing needs you to type
-`REPLACE`. Earlier revisions of the template cloned the LazyVim starter
-automatically on first activation; if that is what you have, it stays exactly
-as it is, and you can try something else side by side without losing it.
-
-On AstroNvim and NvChad, the colourscheme is generated from the launcher's
-wallpaper palette (`~/.termux/material-colors.sh`) and retints itself when you
-change wallpaper. Syntax colours come from the terminal's ANSI set so code keeps
-its hue separation, UI chrome comes from the Material surface roles, and contrast
-is clamped so comments stay legible — including a fallback to a fixed palette
-when a greyscale wallpaper cannot supply usable hues. Diagnostics are pinned to
-Material's `ERROR` role and pushed apart in chroma when a red-tinted wallpaper
-would otherwise make a warning look like a keyword. `:MaterialThemeInfo` reports
-what it decided.
-
-`:MaterialTransparent` toggles a transparent background (off by default). A
-terminal cell has no alpha channel, so this is on/off in Neovim: it makes the
-buffer inherit the terminal's own background, and the *degree* then comes from
-the launcher's terminal opacity setting. Chrome — statusline, sidebar, floats,
-pickers — deliberately stays solid, because that is where small dense text over
-a wallpaper stops being readable.
-
-If your config predates the toolchain packages — `nvim` reporting a missing
-`tree-sitter (CLI)`, `fzf` or `lazygit` — add them to `home.nix` yourself
-and switch:
-
-```nix
-home.packages = with pkgs; [
-  tree-sitter   # error without it: treesitter cannot install grammars
-  fzf           # pickers
-  lazygit       # the <leader>gg keymap
-  python3       # lazy.nvim's hererocks builds luarocks with it
-  imagemagick   # snacks.image renders more than plain PNGs; optional
-];
-```
-
-Two environment fixes belong with it. Nothing in the bootstrap sets a
-locale, so glibc runs in the `C` locale and neovim reports "Locale does not
-support UTF-8" — which also mangles box-drawing glyphs everywhere else in
-the shell. And `xdg-open` does not exist inside the proot, so `gx` and
-anything else opening a URL silently fails, even though Android can handle
-it:
+Nothing in the bootstrap sets a locale, so programs run in the `C` locale: some say it does not support
+UTF-8, and box-drawing characters come out wrong. `xdg-open` does not exist inside the proot either, so
+programs cannot open a link. These lines in `home.nix` fix both:
 
 ```nix
 home.sessionVariables.LANG = "C.UTF-8";   # built into glibc, no locale archive needed
+home.sessionPath = [ "$HOME/.local/bin" ];
 
 home.file.".local/bin/xdg-open" = {
   executable = true;
@@ -418,53 +349,10 @@ home.file.".local/bin/xdg-open" = {
     exec termux-open "$@"
   '';
 };
-home.sessionPath = [ "$HOME/.local/bin" ];
 ```
 
-One more, for LazyVim specifically, in `~/.config/nvim/lua/config/lazy.lua` —
-that file is yours, not the template's, so an existing install needs it by hand
-(`setup-nvim` applies it for you on a fresh LazyVim install):
-
-```lua
-require("lazy").setup({
-  rocks = { enabled = false },
-  -- ...
-})
-```
-
-lazy.nvim's own health check says "no plugins require `luarocks`, so you can
-ignore any warnings below" and then reports an error anyway, because with
-rocks on it still wants to build hererocks on the phone. Turning them off
-removes both.
-
-Clipboard integration has no fix here: no clipboard tool exists inside the
-proot, so neovim's `"+` and `"*` registers stay unavailable. `trash`, `gs`,
-`tectonic` and `mmdc` are likewise absent — snacks.image degrades to the
-formats it can render itself, and deletions are permanent.
-
-### Animated fastfetch logo
-<!-- asked: how do i get the animated logo? | the logo build takes a very long time | animated logo -->
-
-The template ships the GIF: the first switch copies a small animated
-launcher logo to `~/Pictures/gif/skel.gif`, which is the path
-`config/fastfetch/config.jsonc` points at. The file is a plain writable
-copy — replace it with any GIF of your own (`cp yours.gif
-~/Pictures/gif/skel.gif`, no switch needed) and an existing file is
-never overwritten. fastfetch falls back to text output if the path goes
-missing.
-
-Stock nixpkgs fastfetch draws only the first frame. Full animation over
-the kitty graphics protocol needs the patched build, which the template
-carries as `overlays.nix` and turns on from `toolkits.nix`:
-
-```sh
-setup-toolkits --animated-logo
-```
-
-or, by hand, `animatedFastfetchLogo = true;` and a switch. There is no
-binary cache entry for a patched fastfetch, so it compiles on the device
-— serial build, roughly 20–50 minutes depending on the phone, app
-foregrounded. Everything else about the logo works without it.
+There is no clipboard tool inside the proot either; [`launcherctl clipboard`](LauncherCtl.md#clipboard) copies
+and pastes.
 
 ### SSH into the phone
 <!-- asked: how do i connect to my phone over ssh? | ssh server is not accepting connections | ssh access -->

@@ -141,8 +141,6 @@ public class WindowSourceRulesTest {
 
     /** Files that register a frame hook outside the pipeline, with the count of registrations. */
     static final List<String> FRAME_HOOKS = Arrays.asList(
-        // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/AzPullTabLayer.java:2",
         // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
         "app/AzEngine.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
@@ -364,9 +362,7 @@ public class WindowSourceRulesTest {
         for (String name : new String[]{"isDisplayTouchpadFrame", "applyDisplayFrameKeyboard",
                 "applyDisplayFrameTextFocus", "applyDisplayFrameDecision", "syncDisplayTouchpad",
                 "raiseDisplayFrameKeyboard", "lowerDisplayFrameKeyboard",
-                "applyDisplayTouchpadFrame", "releaseDisplayTouchpadWait",
-                "splitKeyboardTouchpadGap", "seatDisplayTouchpad", "syncDisplayTouchpadModeSwitch",
-                "switchDisplayKeyboardMode"}) {
+                "applyDisplayTouchpadFrame", "releaseDisplayTouchpadWait"}) {
             if (java.util.regex.Pattern.compile("(?m)^    (private |public )?[\\w.<>]+ " + name + "\\(")
                     .matcher(activity).find()) problems.add("TA declares " + name);
         }

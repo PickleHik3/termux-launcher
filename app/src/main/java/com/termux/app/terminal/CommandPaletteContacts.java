@@ -37,12 +37,16 @@ public final class CommandPaletteContacts {
         public final long contactId;
         public final String lookupKey;
 
+        /** Whether the contact is starred on the phone. */
+        final boolean starred;
+
         private final List<String> mNumbers = new ArrayList<>();
 
-        Contact(@NonNull String name, long contactId, @NonNull String lookupKey) {
+        Contact(@NonNull String name, long contactId, @NonNull String lookupKey, boolean starred) {
             this.name = name;
             this.contactId = contactId;
             this.lookupKey = lookupKey;
+            this.starred = starred;
         }
 
         void addNumber(@NonNull String number) {
@@ -155,7 +159,8 @@ public final class CommandPaletteContacts {
                     ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
                     ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
                     ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                    ContactsContract.CommonDataKinds.Phone.NUMBER},
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.STARRED},
                 null, null,
                 ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
                     + " COLLATE LOCALIZED ASC");
@@ -168,6 +173,8 @@ public final class CommandPaletteContacts {
                 ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
             int numberColumn = cursor.getColumnIndex(
                 ContactsContract.CommonDataKinds.Phone.NUMBER);
+            int starredColumn = cursor.getColumnIndex(
+                ContactsContract.CommonDataKinds.Phone.STARRED);
             while (cursor.moveToNext()) {
                 if (idColumn < 0 || lookupColumn < 0 || nameColumn < 0
                     || numberColumn < 0) break;
@@ -177,7 +184,8 @@ public final class CommandPaletteContacts {
                 if (lookupKey == null || name == null) continue;
                 Contact contact = byId.get(id);
                 if (contact == null) {
-                    contact = new Contact(name.trim(), id, lookupKey);
+                    contact = new Contact(name.trim(), id, lookupKey,
+                        starredColumn >= 0 && cursor.getInt(starredColumn) != 0);
                     byId.put(id, contact);
                 }
                 String number = cursor.getString(numberColumn);

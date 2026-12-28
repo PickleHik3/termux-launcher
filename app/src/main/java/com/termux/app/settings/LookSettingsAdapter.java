@@ -13,29 +13,26 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * The look grid as registry ids: {@code look.<property>} is Global's value, {@code
- * look.<element>.<property>} an element's own ({@code look.dock.opacity}), and {@code
- * look.background.<opacity|blur|dim>} the Terminal's Background. Nothing is declared per property:
+ * What still reads the older look grid, as registry ids: {@code look.<property>} is Global's value
+ * ({@code look.depth}), {@code look.status.<opacity|blur>} the old status bar's own, and {@code
+ * look.background.<opacity|blur|dim>} the Terminal's Background. The Look, the Dock, the keyboard
+ * and the windows are {@link TrmxLookSettingsAdapter}'s, which answers first. Nothing is declared per property:
  * every read and save is a {@code launcherctl look} request answered by {@link LookCommand}, so
  * the clamps, the element rules and the refusals are that verb's, word for word. A save runs
  * {@code onChanged} (the chrome re-dress) itself, so the applier adds nothing.
  *
  * <p>Values are text in the verb's own words, trimmed to what a setter takes back: a blur is its
- * stop ({@code 3}, not {@code 3 (8dp)}), a Background blur its dp, a colour its name.</p>
+ * stop ({@code 3}, not {@code 3 (8dp)}), a Background blur its dp.</p>
  */
 public final class LookSettingsAdapter implements SettingAdapter {
-    /** The summary of a property Shine replaced; `config list` keeps it, the settings reference leaves it out. */
-    static final String RETIRED = "No longer used; Shine replaced it.";
-
     private static final String PREFIX = "look.";
     private static final String BACKGROUND = "background";
-    /** What a surface may own; the others are Global's only and so listed there. */
-    private static final List<String> LISTED_ELEMENTS = Arrays.asList("status", "dock", "keyboard");
+    /** The one element with values of its own here. */
+    private static final String STATUS = LookGrid.Element.STATUS.key;
 
     @NonNull private final LookGrid mGrid;
     @NonNull private final LookCommand.TerminalBackground mBackground;
@@ -80,9 +77,11 @@ public final class LookSettingsAdapter implements SettingAdapter {
             return LookCommand.Setting.forKey(LookCommand.backgroundKey(property)) == null
                 ? null : new Target(property, element);
         }
+        if (element != null && !STATUS.equals(element)) return null;
         if (property.equals("dim")) return new Target(property, element);
         LookGrid.Property known = LookGrid.Property.forKey(LookCommand.gridKey(property));
-        return known == null ? null : new Target(property, element);
+        if (known == null || (element == null && LookCommand.retired(known) != null)) return null;
+        return new Target(property, element);
     }
 
     @Nullable
@@ -97,15 +96,14 @@ public final class LookSettingsAdapter implements SettingAdapter {
     public List<SettingDeclaration> declarations() {
         List<SettingDeclaration> all = new ArrayList<>();
         for (LookGrid.Property property : LookGrid.Property.values()) {
+            if (LookCommand.retired(property) != null) continue;
             all.add(declare(PREFIX + LookCommand.name(property),
                 new Target(LookCommand.name(property), null)));
         }
-        for (String element : LISTED_ELEMENTS) {
-            for (LookGrid.Property property : new LookGrid.Property[]{
-                    LookGrid.Property.OPACITY, LookGrid.Property.FROST}) {
-                all.add(declare(PREFIX + element + "." + LookCommand.name(property),
-                    new Target(LookCommand.name(property), element)));
-            }
+        for (LookGrid.Property property : new LookGrid.Property[]{
+                LookGrid.Property.OPACITY, LookGrid.Property.FROST}) {
+            all.add(declare(PREFIX + STATUS + "." + LookCommand.name(property),
+                new Target(LookCommand.name(property), STATUS)));
         }
         for (LookCommand.Setting setting : LookCommand.Setting.values()) {
             all.add(declare(PREFIX + BACKGROUND + "." + setting.key,
@@ -129,14 +127,9 @@ public final class LookSettingsAdapter implements SettingAdapter {
         String how;
         switch (target.property) {
             case "blur": what = "blur"; how = "How frosted the glass is, from clear to heavily frosted."; break;
-            case "grain": what = "grain"; how = "How much film grain sits on the glass, in percent."; break;
             case "opacity": what = "opacity"; how = "How solid the glass is, in percent."; break;
-            case "tint": what = "tint"; how = "How strongly the theme colour tints the glass, in percent."; break;
-            case "colour": what = "tint colour"; how = "Which theme colour tints the glass."; break;
             case "depth": what = "depth"; how = "How strongly the glass bends the wallpaper at its edge, in dp."; break;
-            case "edge": what = "edge"; how = RETIRED; break;
             case "corners": what = "corners"; how = "How round the Dock, the top bar, the keyboard and the windows are, in dp."; break;
-            case "rim": what = "rim"; how = RETIRED; break;
             case "shine": what = "shine"; how = "How much light catches the glass's rim and lens."; break;
             case "vibrancy": what = "vibrancy"; how = "How much the glass lifts the colours behind it."; break;
             case "margin": what = "margin"; how = "The gap between the Dock, the top bar, the windows and the screen edge, in dp."; break;
@@ -151,18 +144,9 @@ public final class LookSettingsAdapter implements SettingAdapter {
             return declaration.described("Terminal background " + what, background);
         }
         if (target.element == null) return declaration.described("Global " + what, how);
-        // The launcher draws no status bar of its own; the ids stay for a terl.conf that names them.
-        if ("status".equals(target.element)) return declaration.described("Status bar " + what,
+        // The launcher draws no status bar of its own; the ids stay for a settings file that names them.
+        return declaration.described("Status bar " + what,
             "The old status bar's " + what + ". Nothing on screen wears it.").notOffered();
-        String surface = capitalize(target.element);
-        return declaration.described(surface + " " + what,
-            "The " + surface.toLowerCase(Locale.ROOT) + "'s own " + what
-                + "; until you set one it follows the Global look.");
-    }
-
-    @NonNull
-    private static String capitalize(@NonNull String word) {
-        return word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1);
     }
 
     @NonNull
@@ -176,18 +160,6 @@ public final class LookSettingsAdapter implements SettingAdapter {
                 SettingRefresh.LISTENER);
         }
         LookGrid.Property property = LookGrid.Property.forKey(LookCommand.gridKey(target.property));
-        if (property == LookGrid.Property.TINT_HUE) {
-            return SettingDeclaration.choice(id, SettingDeclaration.Store.APP_PREFERENCES, id,
-                Arrays.asList("primary", "secondary", "tertiary"),
-                Arrays.asList("primary", "secondary", "tertiary"),
-                LookCommand.render(property, property.shipped), true, SettingRefresh.LISTENER);
-        }
-        if (property == LookGrid.Property.RIM) {
-            return SettingDeclaration.choice(id, SettingDeclaration.Store.APP_PREFERENCES, id,
-                Arrays.asList("off", "hairline", "bright"),
-                Arrays.asList("off", "hairline", "bright"),
-                LookCommand.render(property, property.shipped), true, SettingRefresh.LISTENER);
-        }
         return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
             property.min, property.max, SettingDeclaration.visibleStep(property.min, property.max),
             property.clamp(property.shipped), SettingRefresh.LISTENER);
@@ -208,7 +180,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
     }
 
     /**
-     * A surface's own opacity or blur is an override only while the grid holds it; one that
+     * The status bar's own opacity or blur is an override only while the grid holds it; one that
      * follows Global is left out of a settings file, so it still follows after an apply. Global's
      * values and the Terminal's Background are always their own.
      */
@@ -222,7 +194,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
         return element == null || property == null || mGrid.has(property, element);
     }
 
-    /** A surface's own opacity or blur can go back to following Global; nothing else can. */
+    /** The status bar's own opacity or blur can go back to following Global; nothing else can. */
     @Override
     public boolean canFollow(@NonNull SettingDeclaration declaration) {
         Target target = parse(declaration.id);

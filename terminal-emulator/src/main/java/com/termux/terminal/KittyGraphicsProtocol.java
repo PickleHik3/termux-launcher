@@ -1448,6 +1448,18 @@ final class KittyGraphicsProtocol {
         }
     }
 
+    /** See {@link TerminalEmulator#keepLastFrame}. */
+    boolean keepLastFrame(long id) {
+        KittyImageStore.Entry entry = store.get(id);
+        if (entry == null) return false;
+        boolean fewer = false;
+        while (store.removeFrame(entry, 1)) fewer = true;
+        if (!fewer) return true;
+        renderAnimationFrame(entry);
+        output.onScreenChanged();
+        return true;
+    }
+
     private void cancelAnimationTick() {
         if (!animationTickScheduled) return;
         animationTickScheduled = false;
@@ -1705,7 +1717,6 @@ final class KittyGraphicsProtocol {
                     reply(command, "ENOENT:image not found", true, true);
                     return;
                 }
-                int before = entry.currentFrame;
                 if (!store.removeFrame(entry, command.displayRows)) {
                     // No extra frames: d=F deletes the whole image, d=f is a no-op — kitty's rule.
                     if (free) {
@@ -1713,7 +1724,8 @@ final class KittyGraphicsProtocol {
                             placement.imageId == id, true));
                         store.removeIfNoVirtualPlacements(id);
                     }
-                } else if (entry.currentFrame != before) {
+                } else {
+                    // The frame shown may be another at the same number: the first gives way to the next.
                     renderAnimationFrame(entry);
                 }
                 break;

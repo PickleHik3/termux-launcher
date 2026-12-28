@@ -16,7 +16,7 @@ import com.termux.shared.logger.Logger;
  * wherever the text leaves the glass showing: light laid over it, with a faint night under them.
  * The same function as the bundled Starfield wallpaper
  * ({@code assets/shaders/scenes/starfield/image.glsl}), its layer table taken from
- * {@link StarfieldSky}; where each layer is read follows {@link StarfieldSky#layerPoint}.
+ * {@link StarfieldSky}, which also says where each layer is read ({@link StarfieldSky#layerPoint}).
  *
  * <p>Over the Starfield wallpaper the far and mid layers sit where the wallpaper draws them (spec
  * decision 8): sharp over that sky's own blurred light in the glass.
@@ -39,10 +39,9 @@ public final class StarfieldEffect {
         return "float3(" + String.format(java.util.Locale.ROOT, "%.3f, %.3f, %.3f", c[0], c[1], c[2]) + ")";
     }
 
-    /** One layer's line: sampled at {@code at(q, ...)} plus its seed, then its table row. */
-    private static String layerLine(StarfieldSky.Layer l, String wall) {
-        return "    s += layer(at(q, anchor, view, " + f(l.pan) + ", " + f(l.ride) + ", " + wall
-            + ") + " + f(l.seed) + ", " + f(l.cells) + ", " + f(l.density) + ", " + f(l.size)
+    /** One layer's line: sampled at {@code q} from where the layer starts, then its table row. */
+    private static String layerLine(StarfieldSky.Layer l, String start) {
+        return "    s += layer(q + " + start + ", " + f(l.cells) + ", " + f(l.density) + ", " + f(l.size)
             + ", " + f(l.bright) + ", " + f(l.glint) + ");\n";
     }
 
@@ -52,9 +51,12 @@ public final class StarfieldEffect {
         + "uniform float2 uLoc;\n"
         + "uniform float2 uScale;\n"
         + "uniform float2 uRoot;\n"
-        // The wallpaper's pan (tlViewOffset) in screens, and 1 over the Starfield wallpaper.
-        + "uniform float2 uPan;\n"
-        + "uniform float uOneSky;\n"
+        // Where each layer is read at the sky's origin (StarfieldSky#layerPoint).
+        + "uniform float2 uFar;\n"
+        + "uniform float2 uMid;\n"
+        + "uniform float2 uNear;\n"
+        // How much of the night lies under the stars: none over the Starfield wallpaper.
+        + "uniform float uNight;\n"
         // The pane's card, its corners' radius, and how much of the look is drawn.
         + "uniform float4 uCard;\n"
         + "uniform float uRadius;\n"
@@ -62,6 +64,12 @@ public final class StarfieldEffect {
         // How far in from the left, the top, the right and the bottom the sky fades out, in px; 0
         // for an edge it is cut at.
         + "uniform float4 uFade;\n"
+        // Named, so that layer() holds only the numbers the wallpaper's own has.
+        // How many of a star's core radii its light reaches: past it the halo is under a thousandth.
+        + "const float REACH = 3.8;\n"
+        // The same for a glint, which is as wide as a star of this core.
+        + "const float GLINT = 0.08;\n"
+        + "const float3 DARK = float3(0.0);\n"
         // Dave Hoskins' hash without sine (MIT), as the wallpaper's.
         + "float hash21(float2 p) {\n"
         + "    float3 p3 = fract(float3(p.xyx) * 0.1031);\n"
@@ -77,6 +85,7 @@ public final class StarfieldEffect {
         + "    if (h < 1.0 - density) return float3(0.0);\n"
         + "    float2 off = (float2(hash21(cell + 3.1), hash21(cell + 7.7)) - 0.5) * 0.4;\n"
         + "    float r = length(f - off);\n"
+        + "    if (r > max(size, glint * GLINT) * REACH) return DARK;\n"
         + "    float core = smoothstep(size, 0.0, r);\n"
         + "    float halo = exp(-r * r / (size * size * 2.5)) * 0.30;\n"
         + "    float s = (core + halo) * bright * (0.55 + 0.45 * hash21(cell + 1.3));\n"
@@ -89,34 +98,27 @@ public final class StarfieldEffect {
         + "    float3 tint = mix(float3(0.75, 0.85, 1.0), float3(1.0, 0.85, 0.65), step(0.7, hash21(cell + 9.4)));\n"
         + "    return tint * s;\n"
         + "}\n"
-        // Where a layer is read (StarfieldSky#layerPoint): with wall 1 where the wallpaper draws
-        // it (its pan), with wall 0 riding its share of the pane's own movement.
-        + "float2 at(float2 q, float2 anchor, float2 view, float pan, float ride, float wall) {\n"
-        + "    return mix(q - anchor * ride, q + view * pan, wall);\n"
-        + "}\n"
         + "half4 main(float2 p) {\n"
         + "    half4 c = content.eval(p);\n"
         + "    float a = float(c.a);\n"
         + "    float hgt = max(uRoot.y, 1.0);\n"
-        // This pixel and the pane's top-left in the wallpaper's sky: screen heights, y up.
+        // This pixel in the wallpaper's sky: screen heights, y up.
         + "    float2 w = uLoc + p * uScale;\n"
         + "    float2 q = float2(w.x, uRoot.y - w.y) / hgt;\n"
-        + "    float2 anchor = float2(uLoc.x, uRoot.y - uLoc.y) / hgt;\n"
-        + "    float2 view = uPan * float2(uRoot.x / hgt, -1.0);\n"
         + "    float3 sky = mix(" + rgb(StarfieldSky.SKY_BOTTOM) + ", " + rgb(StarfieldSky.SKY_TOP)
         + ", q.y);\n"
         + "    float3 s = float3(0.0);\n"
-        + layerLine(StarfieldSky.FAR, StarfieldSky.FAR.inWallpaperSky ? "uOneSky" : "0.0")
-        + layerLine(StarfieldSky.MID, StarfieldSky.MID.inWallpaperSky ? "uOneSky" : "0.0")
-        + layerLine(StarfieldSky.NEAR, StarfieldSky.NEAR.inWallpaperSky ? "uOneSky" : "0.0")
+        + layerLine(StarfieldSky.FAR, "uFar")
+        + layerLine(StarfieldSky.MID, "uMid")
+        + layerLine(StarfieldSky.NEAR, "uNear")
         + "    float4 from = float4(p - uCard.xy, uCard.zw - p);\n"
-        + "    float4 in4 = mix(float4(1.0), smoothstep(float4(0.0), max(uFade, float4(1.0)), from),\n"
-        + "        step(float4(0.5), uFade));\n"
+        + "    float4 in4 = clamp(from / max(uFade, float4(0.001)), 0.0, 1.0);\n"
+        + "    in4 *= in4 * (3.0 - 2.0 * in4);\n"
         + "    float shown = in4.x * in4.y * in4.z * in4.w;\n"
         // Under the text: what it leaves of the glass takes the night (in the pane's own sky) and
         // the stars' light.
         + "    float open = (1.0 - a) * shown;\n"
-        + "    float night = " + f(StarfieldSky.NIGHT_TINT) + " * min(uAmount, 1.0) * (1.0 - uOneSky) * open;\n"
+        + "    float night = uNight * open;\n"
         + "    float3 col = clamp(float3(c.rgb) + sky * night + s * uAmount * open, 0.0, 1.0);\n"
         + "    a = max(a + night, max(col.r, max(col.g, col.b)));\n"
         // The card's own corners: a view's outline clip does not reach its render effect.
@@ -158,8 +160,11 @@ public final class StarfieldEffect {
             shader.setFloatUniform("uLoc", u.windowX, u.windowY);
             shader.setFloatUniform("uScale", u.scaleX, u.scaleY);
             shader.setFloatUniform("uRoot", u.rootWidth, u.rootHeight);
-            shader.setFloatUniform("uPan", u.panX, u.panY);
-            shader.setFloatUniform("uOneSky", u.oneSky);
+            start(shader, "uFar", StarfieldSky.FAR, u);
+            start(shader, "uMid", StarfieldSky.MID, u);
+            start(shader, "uNear", StarfieldSky.NEAR, u);
+            shader.setFloatUniform("uNight",
+                StarfieldSky.NIGHT_TINT * Math.min(pane.amount, 1f) * (1f - u.oneSky));
             shader.setFloatUniform("uCard", pane.cardLeft, pane.cardTop, pane.cardRight, pane.cardBottom);
             shader.setFloatUniform("uRadius", pane.radius);
             shader.setFloatUniform("uAmount", pane.amount);
@@ -168,6 +173,13 @@ public final class StarfieldEffect {
                 pane.openRight * fade, pane.openBottom * fade);
             // The effect keeps the uniforms it was made with; the next write starts a new copy.
             return RenderEffect.createRuntimeShaderEffect(shader, "content");
+        }
+
+        private static void start(@NonNull RuntimeShader shader, @NonNull String name,
+                                  @NonNull StarfieldSky.Layer layer, @NonNull StarfieldSky.Place u) {
+            float[] at = new float[2];
+            u.layerStart(layer, at);
+            shader.setFloatUniform(name, at[0], at[1]);
         }
     }
 }

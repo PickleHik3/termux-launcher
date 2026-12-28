@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * The apps the A-Z scrub fans beside the thumb: the letter the finger holds, its ranked matches,
  * the page of them showing, and the focus the finger rests on. The one place this state lives, so
- * the Dock's strip, the pull tab and Search's slide-up all read the same fan.
+ * the letters and Search's slide-up both read the same fan.
  *
  * <p>Pure: the catalogue and its ranking come in through {@link Source}; the strip's laid-out
  * rectangle goes in with {@link #setGeometry}. Nothing here draws or launches.

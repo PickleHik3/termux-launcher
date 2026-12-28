@@ -260,7 +260,7 @@ public class MiniatureShellTest {
         assertEquals("the picture's bottom is the hit area's", drawn.bottom,
             controller.mapper().toScreenY(at[1] + shell.getHeight()), 1.5f);
         // At rest: every view at its pose with no shift, and the glide kept to its end.
-        ShadowLooper.idleMainLooper(Miniature.MOVE_MS + 100, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
         assertEquals(raised.stripTop, strip.getTop());
         assertEquals(0f, strip.getTranslationY(), 0f);
         assertEquals(raised.handleTop, handle.getTop());
@@ -278,9 +278,40 @@ public class MiniatureShellTest {
         assertEquals(ThingIds.GLOBAL, controller.selectedThing());
         // And down again.
         handle.performClick();
-        ShadowLooper.idleMainLooper(Miniature.MOVE_MS + 100, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
         assertEquals(rest.stripTop, strip.getTop());
         assertEquals(0f, strip.getTranslationY(), 0f);
+        controller.leave();
+    }
+
+    @Test public void aHeldDragStandsTheWholeScreenBetweenItsHeights() {
+        openAndLayOut();
+        MiniatureGeometry.Pose rest = controller.pose();
+        View handle = controller.handle();
+        EditThingStrip strip = controller.thingStrip();
+        SheetTouchFrame frame = (SheetTouchFrame) handle.getParent();
+        float slop = android.view.ViewConfiguration.get(frame.getContext()).getScaledTouchSlop();
+        float x = handle.getLeft() + handle.getWidth() / 2f;
+        float y = handle.getTop() + handle.getHeight() / 2f;
+        long t = SystemClock.uptimeMillis();
+        frame.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        frame.dispatchTouchEvent(MotionEvent.obtain(t, t + 200, MotionEvent.ACTION_MOVE, x, y - slop - 1f, 0));
+        ShadowLooper.idleMainLooper();
+        int travel = rest.sheetTop - controller.pose().sheetTop;
+        assertTrue(travel > 4);
+        float half = travel / 2f;
+        frame.dispatchTouchEvent(MotionEvent.obtain(t, t + 400, MotionEvent.ACTION_MOVE, x, y - slop - half, 0));
+        // The layout pass a drag asks for, and any other, leaves the screen under the finger.
+        ShadowLooper.idleMainLooper();
+        assertDrawnWhereHit(handle, rest.handleTop - half, "the handle under the finger");
+        assertDrawnWhereHit(strip, rest.stripTop - half, "the strip with it");
+        int gap = Math.round(MiniatureGeometry.GAP_DP * strip.getResources().getDisplayMetrics().density);
+        assertEquals("the picture shrinks as far as the strip rose", rest.stripTop - half - gap,
+            controller.drawnMiniature().bottom, 1.5f);
+        frame.dispatchTouchEvent(MotionEvent.obtain(t, t + 900, MotionEvent.ACTION_CANCEL, x, y - slop - half, 0));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals("no shift is left at rest", 0f, handle.getTranslationY(), 0f);
+        assertEquals(controller.pose().handleTop, handle.getTop());
         controller.leave();
     }
 

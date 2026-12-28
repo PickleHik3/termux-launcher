@@ -75,12 +75,12 @@ public class ChromeInkGlassControlsTest {
     }
 
 
-    // ------------------------------------------------------------- Tint 100 on the tinted frame
+    // ------------------------------------------------------------- Tint 100
 
     /**
      * Tint at its full amount on every Look's opacity, both themes, over light, mid, dark and
-     * coloured wallpapers, with the frame tinted as the glass bakes it: the chrome's label still
-     * reaches its target, and a fixed label that read at Tint 0 still reads.
+     * coloured wallpapers: the chrome's label still reaches its target, and a fixed label that
+     * read at Tint 0 still reads.
      */
     @Test
     public void theContrastFloorHoldsAtTintOneHundred() {
@@ -93,11 +93,10 @@ public class ChromeInkGlassControlsTest {
                 .withAccentColors(theme[1], theme[2]);
             int tinted = full.tintBase(theme[0]);
             for (int opacity : opacities) {
-                int frameTint = full.frameTint(opacity);
                 for (int wall : walls) {
                     String at = Integer.toHexString(theme[0]) + " at " + opacity + " over "
                         + Integer.toHexString(wall);
-                    wallpaper = GlassFrameTint.apply(frameTint, wall);
+                    wallpaper = wall;
                     ChromeInk on = fresh();
                     on.noteBandGlass(GlassBackdropCache.Band.DOCK, opacity / 100f, true, 0f, 1f,
                         tinted);
@@ -106,13 +105,11 @@ public class ChromeInkGlassControlsTest {
                     assertTrue(at + ": " + label.ratio,
                         label.ratio >= OnGlass.TARGET_BODY_TEXT && !label.shortfall);
 
-                    wallpaper = wall;
                     ChromeInk bare = fresh();
                     bare.noteBandGlass(GlassBackdropCache.Band.KEYBOARD, opacity / 100f, false,
                         0f, 0.8f, theme[0]);
                     boolean readBefore = !bare.onFixedInk(GlassBackdropCache.Band.KEYBOARD,
                         KEYBOARD_RECT, LABEL, LABEL, CAP, OnGlass.TARGET_BODY_TEXT).shortfall;
-                    wallpaper = GlassFrameTint.apply(frameTint, wall);
                     ChromeInk keys = fresh();
                     keys.noteBandGlass(GlassBackdropCache.Band.KEYBOARD, opacity / 100f, false,
                         0f, 0.8f, tinted);

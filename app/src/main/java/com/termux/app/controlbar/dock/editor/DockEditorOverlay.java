@@ -667,7 +667,7 @@ final class DockEditorOverlay extends View {
         mHeldPlaceSet = true;
         Row row = place == null ? null : mGeometry.row(place.drop.row);
         aimNewRow(place == null ? null : place.drop, place != null && place.valid);
-        mGhost = row == null ? null : span(row, place.first, place.width, place.drop.line, 1);
+        mGhost = row == null ? null : span(row, place.first, place.width, place.drop.line, place.height);
         mGhostValid = place != null && place.valid;
         sayWhileCarrying(place == null || place.why == null ? null : DockRefusals.say(getContext(), place.why));
         invalidate();
@@ -1622,7 +1622,10 @@ final class DockEditorOverlay extends View {
                     x - mCarryGrabX + item.bounds.width(), y - mCarryGrabY - lift + item.bounds.height());
                 boolean over = hoverBin(x, y);
                 // Off the Dock is a refused drop (the item goes back); only the bin removes.
-                DockEditorGestures.Drop drop = over ? null : newRowDrop(item.spot.page, item.width, down.cell - item.spot.first, x, y);
+                DockEditorGestures.Drop drop = over ? null : mController.dropInto(mCarried == null ? null : mCarried.block(), x, y);
+                if (drop == null && !over) {
+                    drop = newRowDrop(item.spot.page, item.width, down.cell - item.spot.first, x, y);
+                }
                 if (drop == null && !over) {
                     drop = DockEditorGestures.carryDrop(mGeometry, item, down.cell, down.line, x, y);
                 }
@@ -1650,9 +1653,10 @@ final class DockEditorOverlay extends View {
                     aimNewRow(drop, mGhostValid);
                     mGhost = row == null ? null : span(row, lands == null ? drop.first : lands.first(),
                         lands == null ? item.width : lands.width(),
-                        drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
+                        drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line,
+                        drop.into && lands != null ? lands.height() : item.height);
                     // Over a place for a new row the Dock stands as it is, less what is carried.
-                    mController.previewCarry(item.spot, newRow ? null : trial, false);
+                    mController.previewCarry(item.spot, newRow ? null : trial, false, drop.into);
                     mPreviewing = true;
                     mCarryWords = trial.isOk() ? null : DockRefusals.say(getContext(), trial);
                 }

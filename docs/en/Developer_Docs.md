@@ -1,29 +1,26 @@
 # Developer Docs
-<!-- asked: how do I start using this launcher for the first time | I just installed it and I don't know what to do next | first time setup -->
+<!-- asked: where are the developer docs | how is the launcher built inside | source code layout -->
 
-This page keeps the intermediate and high-level details out of the beginner guide. Start with [Getting Started](Launcher_Getting_Started.md) if you are installing or using the launcher for the first time.
+This page keeps the intermediate and high-level details out of the beginner guide. Start with [Get started](Get_Started.md) if you are installing or using the launcher for the first time.
 
 ## Project Shape
-<!-- asked: how do I change the terminal font | my terminal font looks broken after update | terminal font -->
+<!-- asked: which source file does what | where is the launcherctl code | source tree -->
 
 Trmx Launcher is based on [termux-app](https://github.com/termux/termux-app), with launcher UI, sixel-capable terminal rendering, Material color integration, and the local On-device AI runtime added on top.
 
 Important local areas:
 
-- `app/src/main/java/com/termux/launcherctl/LauncherCtlApiServer.java`: local OpenAI/Ollama-compatible inference API server and app-launch route; installs the `tai` and launch-only `launcherctl` shell clients.
+- `app/src/main/java/com/termux/launcherctl/LauncherCtlApiServer.java`: the local HTTP API server (the OpenAI and Ollama compatible routes and the launcher's own); installs the `tai` and `launcherctl` shell clients.
 - `app/src/main/java/com/termux/launcherctl/LauncherCtlNotificationListener.java`: notification and media cache source for the Dock's Now playing item, the widgets and the notification history.
 - `app/src/main/java/com/termux/ai/`: On-device AI settings, model registry, model downloads/imports, and runtime adapters (the `tai` internal code prefix throughout).
 - `resources/bin/tai`: installed `tai` shell helper.
 - `docs/en/examples/`: optional shell and Neovim setup scripts, plus the terminal, font, and keyboard config examples.
 
 ## LauncherCtl Internals
-<!-- asked: how do I connect the assistant to this launcher | the assistant lost connection to the launcher | assistant connection -->
+<!-- asked: which address does the launcher api listen on | where is the api token stored | launcherctl internals -->
 
-LauncherCtl runs in the app process and binds to:
-
-```text
-127.0.0.1
-```
+LauncherCtl runs in the app process and binds to `127.0.0.1`, or to every network interface while
+**LAN access** is on.
 
 Runtime files:
 
@@ -52,9 +49,9 @@ activity, or stable id. A unique best match launches and returns its app record.
 404 `not_found`; tied best matches return 409 `ambiguous` with up to eight candidates. The route is
 limited to 30 requests per minute.
 
-The installed `launcherctl launch <app name, package, or activity>` client is the only shell command
-for this route. Agent, MCP, notification, media, resource, event, and restart commands are not
-installed. Local AI commands belong to `tai`.
+`launcherctl launch <app name, package, or activity>` is the shell command for this route. The other
+commands and routes are on [LauncherCtl](LauncherCtl.md) and [LauncherCtl API](LauncherCtl_API.md). Local
+AI commands belong to `tai`.
 
 ### On-device AI routes
 <!-- asked: how do I download a new AI model | my AI model will not load properly | ai model download -->
@@ -142,12 +139,8 @@ Device memory detection follows Gallery behavior:
 
 The LiteRT-LM `Engine` remains loaded after `tai load`. The runtime reuses a `Conversation` while the model, prompt mode, system prompt, and sampling options remain compatible. One generation runs at a time.
 
-Future runtime work:
-
-- isolate GPU probing/loading so native GPU initialization failures cannot crash the main launcher process
-- add benchmark counters
-- expand multimodal and tool-calling support when there is a clear API boundary
-- the Local model screen over `TaiDownloadHub` (pause, resume, start now and cancel already exist in the engine, the API and the notification)
+Models load and run in the separate `:tai_runtime` process, so a crash in native GPU code does not take
+the launcher down.
 
 Reference material:
 
@@ -164,7 +157,7 @@ Settings import and CLI import intentionally behave differently.
 Settings import:
 
 - uses Android's document picker
-- accepts `.litertlm` and `.task`
+- accepts `.litertlm`, `.task` and `.tflite` (an MNN model folder has its own import)
 - copies the selected file into app-private model storage
 - registers the copied model path
 
@@ -193,7 +186,7 @@ Unknown imported models default to CPU, matching Gallery's import behavior.
 ## Material Colors
 <!-- asked: how do I sync terminal colors with my theme | my terminal colors look wrong after enabling themes | terminal colors -->
 
-When Terminal Material colors are enabled, the launcher writes:
+While **Colours from wallpaper** is on, the launcher writes:
 
 ```sh
 ~/.termux/material-colors.sh
@@ -248,7 +241,7 @@ Refresh installed files after an APK or docs update with `tlstore upgrade`.
 ## Shizuku and rish
 <!-- asked: how do I run commands with special permissions | my privileged shell helper stopped working | special permissions -->
 
-Normal launcher usage does not require Shizuku. Its optional uses are privileged ones the app sandbox cannot reach on its own, such as the Shizuku lock method.
+Normal launcher usage does not require Shizuku. Its optional uses are privileged ones the app sandbox cannot reach on its own; [Permissions and Shizuku](Shizuku.md) lists them.
 
 For direct Shizuku shell commands, call `rish` directly:
 
@@ -261,8 +254,8 @@ Expected local setup:
 - `rish` is executable and in `$PATH`, or `RISH_BIN` points to it.
 - `rish_shizuku.dex` is beside it as Shizuku generated.
 - the bottom of `rish` uses the current value of `$TERMUX_APP__PACKAGE_NAME`
-  for `RISH_APPLICATION_ID` (`com.termux` for the standard edition or
-  `io.vaj.tl` for the VAJ edition).
+  for `RISH_APPLICATION_ID` (`com.termux`, `io.trmx.tl`, `com.termux.launcher.nix` or
+  `io.vaj.tl`, by edition).
 - Shizuku permission has been granted once.
 
 If `rish` fails to start, the most common cause is a stale or missing `rish_shizuku.dex`, or a mismatched `RISH_APPLICATION_ID` at the bottom of the `rish` script. To fix it:
@@ -270,6 +263,6 @@ If `rish` fails to start, the most common cause is a stale or missing `rish_shiz
 1. In Shizuku, regenerate the terminal helper files (`rish` and `rish_shizuku.dex`).
 2. Copy both files back into a Termux PATH directory.
 3. Make `rish` executable: `chmod +x "$(command -v rish)"`.
-4. Confirm the bottom of `rish` sets `RISH_APPLICATION_ID` to this app's package name (`com.termux` for the standard edition or `io.vaj.tl` for the VAJ edition).
+4. Confirm the bottom of `rish` sets `RISH_APPLICATION_ID` to this app's package name, the one `echo $TERMUX_APP__PACKAGE_NAME` prints.
 5. Run `rish -c "id"` once and grant the Shizuku permission prompt.
 

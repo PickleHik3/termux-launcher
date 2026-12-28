@@ -13,12 +13,9 @@ import androidx.annotation.Nullable;
  *   <li>{@link #SHOWN}: the strip as it has always been.</li>
  *   <li>{@link #FAINT}: the same strip at {@link #FAINT_ALPHA}, still scrubbable; a finger on it
  *       brings the letters up to full for the scrub.</li>
- *   <li>{@link #PULL_TAB}: the strip claims no band, so the widgets and the content take its
- *       room, and the tab on the screen's edge ({@link AzTabPolicy}) brings the letters out over
- *       Home while it is held.</li>
  * </ul>
  *
- * <p>The scrub is the same in all three: same gesture, letter bubble and animation. The glass
+ * <p>The scrub is the same in both: same gesture, letter bubble and animation. The glass
  * behind the letters is a separate switch ({@link #KEY_GLASS}), off by default: without it the
  * letters stand on the wallpaper and take their ink from it.</p>
  *
@@ -29,8 +26,7 @@ import androidx.annotation.Nullable;
  */
 public enum AzShowMode {
     SHOWN("shown"),
-    FAINT("faint"),
-    PULL_TAB("pull_tab");
+    FAINT("faint");
 
     /** Where the mode is stored, as one of the {@link #storageValue}s. */
     public static final String KEY = "az_show";
@@ -64,11 +60,6 @@ public enum AzShowMode {
     /** Whether the strip wears glass, as stored in {@code prefs}. */
     public static boolean glassOf(@Nullable SharedPreferences prefs) {
         return prefs == null ? DEFAULT_GLASS : prefs.getBoolean(KEY_GLASS, DEFAULT_GLASS);
-    }
-
-    /** Whether the strip takes a band on its edge; the pull tab's letters stand over Home. */
-    public boolean claimsBand() {
-        return this != PULL_TAB;
     }
 
     /** The letters' opacity while no finger is on them. */

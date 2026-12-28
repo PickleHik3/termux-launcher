@@ -13,8 +13,7 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
  * Tint control's amount, on one axis every Look shares) and how its rim is drawn. {@code scheme} +
  * {@code hairline} at amount 0 is the shipped look and is drawn by exactly the code that drew it
  * before this existed. Amount 35 on the scheme ink is the Material blend the Tint Look wears;
- * amount 100 moves the ink all the way to the accent's container. Behind see-through glass the
- * amount also tints the shared frame ({@link #frameTint}).
+ * amount 100 moves the ink all the way to the accent's container.
  *
  * <p>The Obsidian values (Apache-2.0, Obsidian-Music 2.5.1; see
  * project-docs/reference/launcher/mist-preset-obsidian-values.md): dark
@@ -168,11 +167,14 @@ public final class GlassLook {
         return new GlassLook(obsidian, gradient, named, false, 0, 0, 0f);
     }
 
+    /**
+     * The look the preferences hold, its hue the primary: the hue is Trmx's Tint colour, which
+     * whoever wears it names ({@link #withHue}); one the old grid still stores is not read.
+     */
     @NonNull
     public static GlassLook of(@Nullable TermuxAppSharedPreferences preferences) {
         return preferences == null ? SCHEME
-            : of(preferences.getSurfaceGlassTint(), preferences.getSurfaceGlassRim(),
-                preferences.getSurfaceGlassTintHue());
+            : of(preferences.getSurfaceGlassTint(), preferences.getSurfaceGlassRim());
     }
 
     /**
@@ -211,16 +213,6 @@ public final class GlassLook {
             rgb |= Math.round(Math.max(0f, Math.min(255f, washed))) << shift;
         }
         return (ink & 0xFF000000) | rgb;
-    }
-
-    /**
-     * The tint this look's amount bakes into the shared frame behind glass at
-     * {@code opacityPercent} ({@link GlassFrameTint}): {@link GlassFrameTint#NONE} at amount 0,
-     * while the accent's colours are unresolved, and where the face carries the accent alone.
-     */
-    public int frameTint(int opacityPercent) {
-        if (mAmount <= 0f || !accentResolved) return GlassFrameTint.NONE;
-        return GlassFrameTint.of(Math.round(mAmount * 100f), opacityPercent, mContainer, mAccent);
     }
 
     /** White 0.05: the wash that replaces the light model's sheen in Obsidian glass. */

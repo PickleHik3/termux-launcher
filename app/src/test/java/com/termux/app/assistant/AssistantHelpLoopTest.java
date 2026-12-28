@@ -12,7 +12,6 @@ import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.FeatureRequest;
-import com.termux.app.assistant.mood.MoodTagPrompt;
 import com.termux.shared.termux.settings.registry.InMemorySettingStore;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingStore;
@@ -33,14 +32,10 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
-/**
- * Help answers through the engine: a cloud model reads the guide with tools and answers in a
- * fresh request; an on-device model gets the best sections with its question.
- */
+/** Help answers through the engine: a guided model gets the best sections with its question. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class AssistantHelpLoopTest {
-    private static final String CLOUD = "remote/openai/gpt-oss-120b";
     private static final String LOCAL = "gemma-4-e2b-it";
 
     /** Each request runs the script for its number, from 0. */
@@ -78,7 +73,7 @@ public class AssistantHelpLoopTest {
     private File file;
     private AssistantChatStore store;
     private Transport transport;
-    private String model = CLOUD;
+    private String model = LOCAL;
     private SettingsRegistry registry;
 
     @Before
@@ -121,24 +116,9 @@ public class AssistantHelpLoopTest {
         return all.get(all.size() - 1);
     }
 
-    private static FeatureRequest.Event toolCall(int index, String name, String arguments) throws Exception {
-        JSONObject call = new JSONObject().put("index", index).put("id", "call_" + index)
-            .put("type", "function")
-            .put("function", new JSONObject().put("name", name).put("arguments", arguments));
-        return FeatureRequest.Event.of(new JSONObject().put("choices", new JSONArray().put(new JSONObject()
-            .put("index", 0).put("delta", new JSONObject().put("tool_calls", new JSONArray().put(call)))
-            .put("finish_reason", JSONObject.NULL))));
-    }
-
     private static void answer(FeatureRequest.Sink sink, String text) throws Exception {
         sink.onEvent(FeatureRequest.Event.text(text));
         sink.onEvent(FeatureRequest.Event.text("", "stop"));
-        sink.onEvent(FeatureRequest.Event.done());
-    }
-
-    private static void calls(FeatureRequest.Sink sink, FeatureRequest.Event... calls) throws Exception {
-        for (FeatureRequest.Event call : calls) sink.onEvent(call);
-        sink.onEvent(FeatureRequest.Event.text("", "tool_calls"));
         sink.onEvent(FeatureRequest.Event.done());
     }
 
@@ -157,143 +137,6 @@ public class AssistantHelpLoopTest {
         return messages.getJSONObject(index < 0 ? messages.length() + index : index);
     }
 
-    @Test
-    public void aCloudModelReadsTheGuideThenAnswersInAFreshRequest() throws Exception {
-        transport.script = (request, sink) -> {
-            if (request == 0) {
-                calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"dock button\"}"));
-            } else if (request == 1) {
-                sink.onEvent(FeatureRequest.Event.text("Let me read that."));
-                calls(sink, toolCall(0, AssistantHelpTurn.TOOL_READ, "{\"id\":\"s1\"}"));
-            } else {
-                answer(sink, "Hold the Dock, then tap +.");
-            }
-        };
-        AssistantMessage answer = ask(engine(false), "how do I add a button to the dock");
-
-        assertEquals(3, transport.bodies.size());
-        JSONObject first = transport.bodies.get(0);
-        assertEquals("a plain turn: the guide's instructions, then the tag line",
-            AssistantHelpTurn.INSTRUCTIONS + "\n\n" + MoodTagPrompt.TEXT, message(first, 0).getString("content"));
-        assertEquals(4, toolNames(first).size());
-
-        JSONObject second = transport.bodies.get(1);
-        JSONObject asked = message(second, -2);
-        assertEquals("assistant", asked.getString("role"));
-        assertEquals("call_0", asked.getJSONArray("tool_calls").getJSONObject(0).getString("id"));
-        JSONObject found = message(second, -1);
-        assertEquals("tool", found.getString("role"));
-        assertEquals("call_0", found.getString("tool_call_id"));
-        assertTrue(found.getString("content"), found.getString("content").startsWith("s1 | The Dock > Items"));
-
-        // The answering request: no guide instructions, tools or tool calls; the read section rides along.
-        JSONObject last = transport.bodies.get(2);
-        assertFalse(last.has("tools"));
-        assertEquals(MoodTagPrompt.TEXT, message(last, 0).getString("content"));
-        assertEquals(2, last.getJSONArray("messages").length());
-        String question = message(last, -1).getString("content");
-        assertTrue(question, question.startsWith("how do I add a button to the dock\n\n"
-            + AssistantHelpTurn.EXCERPTS_LEAD));
-        assertTrue(question, question.contains("The Dock > Items\nHold the Dock for edit mode"));
-
-        assertEquals(AssistantMessage.STATE_COMPLETE, answer.state);
-        assertEquals("Hold the Dock, then tap +.", answer.text);
-    }
-
-    @Test
-    public void aStopWhileTheGuideIsReadSendsNoMoreRequests() throws Exception {
-        AssistantEngine engine = engine(false);
-        transport.script = (request, sink) -> {
-            calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"dock\"}"));
-            engine.stop();
-        };
-        AssistantMessage answer = ask(engine, "how do I add a button to the dock");
-        assertEquals(1, transport.bodies.size());
-        assertEquals(AssistantMessage.STATE_STOPPED, answer.state);
-    }
-
-    @Test
-    public void aStopAsTheNextRequestStartsCancelsThatRequest() throws Exception {
-        AssistantEngine engine = engine(false);
-        transport.script = (request, sink) -> {
-            if (request == 0) calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"dock\"}"));
-        };
-        transport.onStart = request -> {
-            if (request == 1) engine.stop();
-        };
-        AssistantMessage answer = ask(engine, "how do I add a button to the dock");
-        assertEquals(2, transport.bodies.size());
-        assertEquals(java.util.Collections.singletonList(1), transport.cancelled);
-        assertEquals(AssistantMessage.STATE_STOPPED, answer.state);
-    }
-
-    @Test
-    public void aLaterRequestsErrorEndsTheAnswerWithIt() throws Exception {
-        transport.script = (request, sink) -> {
-            if (request == 0) {
-                calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"dock\"}"));
-                return;
-            }
-            JSONObject tai = new JSONObject().put("ok", false).put("error", "server_busy")
-                .put("_statusCode", 503).put("remote", true);
-            sink.onEvent(FeatureRequest.Event.of(new JSONObject().put("ok", false).put("code", "server_busy")
-                .put("error", new JSONObject().put("code", "server_busy").put("message", "busy"))
-                .put("tai", tai).put("_statusCode", 503)));
-            sink.onEvent(FeatureRequest.Event.done());
-        };
-        AssistantMessage answer = ask(engine(false), "how do I add a button to the dock");
-        assertEquals(2, transport.bodies.size());
-        assertEquals(AssistantMessage.STATE_ERROR, answer.state);
-        assertEquals(AssistantMessage.ERROR_SERVER_BUSY, answer.errorCode);
-    }
-
-    @Test
-    public void aCombinedTurnAnswersWithItsSettingsToolsAndInstructionsOnly() throws Exception {
-        transport.script = (request, sink) -> {
-            if (request == 0) calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"camera\"}"));
-            else if (request == 1) calls(sink, toolCall(0, AssistantHelpTurn.TOOL_READ, "{\"id\":\"s0\"}"));
-            else calls(sink, toolCall(0, AssistantSettingsTurn.TOOL_SET,
-                "{\"changes\":[{\"id\":\"cutout.inset\",\"value\":\"up\"}]}"));
-        };
-        AssistantMessage answer = ask(engine(true), "about the camera");
-        assertEquals(3, transport.bodies.size());
-        JSONObject last = transport.bodies.get(2);
-        List<String> tools = toolNames(last);
-        assertFalse(tools.toString(), tools.contains(AssistantHelpTurn.TOOL_SEARCH));
-        assertTrue(tools.toString(), tools.contains(AssistantSettingsTurn.TOOL_SET));
-        assertTrue(message(last, 0).getString("content").startsWith("You change settings"));
-        assertTrue(message(last, -1).getString("content").contains("The Dock\nThe Dock stands"));
-        assertEquals("Room around the camera: 4 → 6", answer.text);
-    }
-
-    @Test
-    public void theAnswersTokensAddUpOverItsRequestsAndACallWithoutAnIdGetsOne() throws Exception {
-        transport.script = (request, sink) -> {
-            if (request == 0) {
-                JSONObject call = new JSONObject().put("index", 0).put("type", "function").put("function",
-                    new JSONObject().put("name", AssistantHelpTurn.TOOL_SEARCH).put("arguments", "{\"query\":\"dock\"}"));
-                sink.onEvent(FeatureRequest.Event.of(new JSONObject().put("choices", new JSONArray().put(
-                    new JSONObject().put("index", 0).put("delta", new JSONObject()
-                        .put("tool_calls", new JSONArray().put(call)))))));
-                sink.onEvent(usage(30));
-                sink.onEvent(FeatureRequest.Event.text("", "tool_calls"));
-                sink.onEvent(FeatureRequest.Event.done());
-            } else {
-                sink.onEvent(FeatureRequest.Event.text("It holds apps."));
-                sink.onEvent(usage(12));
-                sink.onEvent(FeatureRequest.Event.text("", "stop"));
-                sink.onEvent(FeatureRequest.Event.done());
-            }
-        };
-        transport.script = wrapTwoRounds(transport.script);
-        AssistantMessage answer = ask(engine(false), "what is the dock");
-        JSONObject asked = message(transport.bodies.get(1), -2);
-        String id = asked.getJSONArray("tool_calls").getJSONObject(0).getString("id");
-        assertEquals("call_1_0", id);
-        assertEquals(id, message(transport.bodies.get(1), -1).getString("tool_call_id"));
-        assertEquals(Integer.valueOf(30 + 30 + 12), answer.outputTokens);
-    }
-
     /** Request 1 repeats request 0's call, so the answer comes from the third request. */
     private static Transport.Script wrapTwoRounds(Transport.Script script) {
         return (request, sink) -> script.run(request == 0 || request == 1 ? 0 : 1, sink);
@@ -306,7 +149,6 @@ public class AssistantHelpLoopTest {
 
     @Test
     public void anOnDeviceFollowUpSendsTheEarlierQuestionAsItWasSent() throws Exception {
-        model = LOCAL;
         transport.script = (request, sink) -> answer(sink, request == 0 ? "Pick a photo." : "You're welcome.");
         AssistantEngine engine = engine(false);
         long chat = store.createChat(1);
@@ -322,7 +164,6 @@ public class AssistantHelpLoopTest {
 
     @Test
     public void onDeviceChatCarriesNoSections() throws Exception {
-        model = LOCAL;
         transport.script = (request, sink) -> answer(sink, "Noon.");
         ask(engine(false), "what is the time");
         assertEquals("what is the time", message(transport.bodies.get(0), -1).getString("content"));
@@ -330,7 +171,6 @@ public class AssistantHelpLoopTest {
 
     @Test
     public void anOnDeviceChatKeepsItsFirstQuestionAfterFourHelpTurns() throws Exception {
-        model = LOCAL;
         transport.script = (request, sink) -> answer(sink, "Answer " + request + ".");
         AssistantEngine engine = engine(false);
         long chat = store.createChat(1);
@@ -344,22 +184,7 @@ public class AssistantHelpLoopTest {
     }
 
     @Test
-    public void aQuestionRetriedOnACloudModelDropsTheSectionsItWasSentWithOnDevice() throws Exception {
-        model = LOCAL;
-        transport.script = (request, sink) -> answer(sink, "Pick a photo.");
-        AssistantEngine engine = engine(false);
-        AssistantMessage first = ask(engine, "change my background");
-        model = CLOUD;
-        assertTrue(engine.retry(first.id));
-        JSONObject retried = transport.bodies.get(1);
-        assertEquals("change my background", message(retried, -1).getString("content"));
-        long question = store.messages(first.chatId).get(0).id;
-        assertEquals(null, store.message(question).guide);
-    }
-
-    @Test
     public void anOnDeviceRequestGetsItsSettingsAndTheGuideForWhatNoneOfThemDoes() throws Exception {
-        model = LOCAL;
         transport.script = (request, sink) -> answer(sink, "Pick a photo.");
         ask(engine(true), "change the background behind the camera");
         JSONObject body = transport.bodies.get(0);
@@ -371,7 +196,6 @@ public class AssistantHelpLoopTest {
 
     @Test
     public void anOnDeviceQuestionIsAnsweredFromTheGuideThoughSettingsMatchIt() throws Exception {
-        model = LOCAL;
         transport.script = (request, sink) -> answer(sink, "Pick a photo.");
         AssistantMessage answer = ask(engine(true), "how do I change the background behind the camera?");
         JSONObject body = transport.bodies.get(0);
@@ -381,77 +205,13 @@ public class AssistantHelpLoopTest {
     }
 
     @Test
-    public void aCallWrittenOutAsTextIsNeverTheAnswer() throws Exception {
-        transport.script = (request, sink) -> {
-            if (request == 0) {
-                answer(sink, "<|start|>assistant<|channel|>commentary to=functions.search_guides "
-                    + "<|constrain|>json<|message|>{\"query\": \"background\"}<|call|>");
-            } else {
-                answer(sink, "Pick a photo.");
-            }
-        };
-        AssistantMessage answer = ask(engine(false), "change my background");
-        assertEquals(2, transport.bodies.size());
-        assertTrue(message(transport.bodies.get(1), -1).getString("content").contains("Wallpaper\nPick a photo"));
-        assertEquals("Pick a photo.", answer.text);
-    }
-
-    @Test
-    public void aCloudAnswerWithoutToolsTakesOneRequest() throws Exception {
-        transport.script = (request, sink) -> answer(sink, "Hello!");
-        AssistantMessage answer = ask(engine(false), "hi there");
-        assertEquals(1, transport.bodies.size());
-        assertEquals("Hello!", answer.text);
-    }
-
-    @Test
-    public void aGuideCallTheServerRefusedGoesStraightToTheAnswerWithTheBestSections() throws Exception {
-        transport.script = (request, sink) -> {
-            if (request == 0) {
-                JSONObject tai = new JSONObject().put("ok", false).put("error", "tool_use_failed")
-                    .put("_statusCode", 400).put("remote", true)
-                    .put("failed_generation", "{\"name\":\"search_guides\",\"arguments\":{\"query\":");
-                sink.onEvent(FeatureRequest.Event.of(new JSONObject().put("ok", false)
-                    .put("code", "tool_use_failed").put("error", new JSONObject()
-                        .put("code", "tool_use_failed").put("message", "refused"))
-                    .put("tai", tai).put("_statusCode", 400)));
-                sink.onEvent(FeatureRequest.Event.done());
-            } else {
-                answer(sink, "Pick a photo.");
-            }
-        };
-        AssistantMessage answer = ask(engine(false), "change my background");
-        assertEquals(2, transport.bodies.size());
-        assertTrue(message(transport.bodies.get(1), -1).getString("content").contains("Wallpaper\nPick a photo"));
-        assertEquals(AssistantMessage.STATE_COMPLETE, answer.state);
-        assertEquals("Pick a photo.", answer.text);
-    }
-
-    @Test
-    public void aCloudSettingsTurnKeepsItsToolsBesideTheGuides() throws Exception {
-        transport.script = (request, sink) -> calls(sink, toolCall(0, AssistantSettingsTurn.TOOL_SET,
-            "{\"changes\":[{\"id\":\"cutout.inset\",\"value\":\"up\"}]}"));
-        AssistantMessage answer = ask(engine(true), "about the camera");
-        assertEquals(1, transport.bodies.size());
-        List<String> tools = toolNames(transport.bodies.get(0));
-        assertTrue(tools.toString(), tools.contains(AssistantHelpTurn.TOOL_SEARCH));
-        assertTrue(tools.toString(), tools.contains(AssistantSettingsTurn.TOOL_SET));
-        String system = message(transport.bodies.get(0), 0).getString("content");
-        assertTrue(system.startsWith(AssistantHelpTurn.INSTRUCTIONS + "\n\n"
-            + AssistantHelpTurn.SETTINGS_FIRST + "\n\nYou change settings"));
-        assertEquals("Room around the camera: 4 → 6", answer.text);
-    }
-
-    @Test
     public void anOnDeviceModelGetsTheBestSectionsWithItsQuestionInOneRequest() throws Exception {
-        model = LOCAL;
         transport.script = (request, sink) -> answer(sink, "Pick a photo.");
         ask(engine(false), "change my background");
         assertEquals(1, transport.bodies.size());
         JSONObject body = transport.bodies.get(0);
         assertFalse(body.has("tools"));
-        assertEquals(AssistantHelpTurn.LOCAL_INSTRUCTIONS + "\n\n" + MoodTagPrompt.TEXT,
-            message(body, 0).getString("content"));
+        assertEquals(AssistantHelpTurn.LOCAL_INSTRUCTIONS, message(body, 0).getString("content"));
         String question = message(body, -1).getString("content");
         assertTrue(question, question.startsWith("change my background\n\n" + AssistantHelpTurn.LOCAL_EXCERPTS_LEAD));
         assertTrue(question, question.contains("Wallpaper\nPick a photo"));
@@ -459,7 +219,6 @@ public class AssistantHelpLoopTest {
 
     @Test
     public void anOnDeviceQuestionNoSectionMatchesGoesAlone() throws Exception {
-        model = LOCAL;
         transport.script = (request, sink) -> answer(sink, "Stripes.");
         ask(engine(false), "zebra");
         assertEquals("zebra", message(transport.bodies.get(0), -1).getString("content"));

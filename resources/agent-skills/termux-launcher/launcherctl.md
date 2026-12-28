@@ -216,7 +216,7 @@ Requests/min: open 30, focus 120, close 60.
 
 ## Agent status
 
-Tells the window chips and sessions browser what you're doing: **Working**, **Needs you**, or
+Tells the window titles and Overview what you're doing: **Working**, **Needs you**, or
 **Idle**. See `docs/Agent_Status.md` for the full picture (screen-rule fallback, hook wiring).
 
 ```sh
@@ -262,9 +262,9 @@ to the current pane. They only need the launcher *running*, not on screen — ex
   every app. `copy` works whether or not the launcher is on screen, as Termux:API's
   `termux-clipboard-set` always has. `paste` refuses with 409 `launcher_not_visible` when the
   launcher isn't on screen (Android only lets the app in front read the clipboard), and is 403
-  `clipboard_read_disabled` when **Settings → Workspace → Clipboard → Let programs read the
-  clipboard** is off — the same two rules OSC 52 follows. 60/min each. A `copy` that lands also appears in
-  the in-app keyboard's clipboard history (the clipboard corner of the Ctrl key), so the user can
+  `clipboard_read_disabled` when **Settings → Workspace → Clipboard & compatibility → Let programs read
+  the clipboard** is off — the same two rules OSC 52 follows. 60/min each. A `copy` that lands also appears in
+  the in-app keyboard's clipboard history (swipe up-right on Alt), so the user can
   paste it again later; `paste` reads the Android clipboard, never that history.
 
 Both `notify` and `progress` answer 409 `no_session` when there is no shell at all, and 404
@@ -344,18 +344,20 @@ launcherctl config get ID
 launcherctl config set ID VALUE           # e.g. config set theme.mode dark
 launcherctl config export > setup.conf    # the setup as ID = VALUE lines
 launcherctl config apply setup.conf       # checks every line first; one bad line changes nothing
-launcherctl look get|set|reset PROPERTY [VALUE] [--element status|dock|keyboard|background]
-launcherctl layout get <home|terminal|terminal_minimal|sizes>   # display = the Terminal's
+launcherctl look get|set|reset PROPERTY [VALUE] [--element background]
+launcherctl layout get <home|terminal|sizes>   # display = the Terminal's
 launcherctl layout set <kind> FILE
 ```
 
 - `config`: ids, values and defaults are in `docs/Settings_Reference.md`. A value outside a
   setting's range is refused with the range, and nothing changes.
-- `look`: without `--element`, Global's `blur`, `opacity`, `tint`, `colour`, `corners`, `depth`,
-  `edge`, `grain`, `rim`, `vibrancy`, `margin`. `status`, `dock` and `keyboard` own only `opacity`
-  and `blur`; `background` (the Terminal's) owns `opacity`, `blur` and `dim`. `get` says whose the
-  value is (`"from"`); `reset` puts an element back on Global. Widgets, sheets and menus wear
-  Global and are refused as elements. `launcherctl look --help` has the value forms.
+- The look edit mode sets is under `config`: `look` (the Look), `look.custom.*`, `look.corners`,
+  `look.tint`, `look.film_grain`, `look.edge_width`, and the own values of the Dock
+  (`look.control-bar.opacity`, `.blur`), the keyboard (`look.keyboard.*`) and the windows
+  (`look.windows.*`); `follow` puts an own value back on the Look.
+- `look`: Global's `depth`, `shine`, `vibrancy`, `corners`, `margin`, `opacity`, `tint`, `colour`;
+  with `--element background`, the Terminal's `opacity`, `blur` and `dim`. A property that moved to
+  `config` is refused with the setting to use.
 - `layout set` replaces the whole document, so start from `layout get` and change one field; a
   field left out goes back to its default. A value the launcher can't use is refused with the
   field named, and nothing changes.

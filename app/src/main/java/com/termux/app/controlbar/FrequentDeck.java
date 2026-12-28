@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
@@ -26,9 +25,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Dock's Frequent apps item in one {@link ControlBarView}: the ranked apps of each layout, as
- * many of them as fit on one page, drawn like the Apps item. The view places it, asks it where a
- * finger landed and draws it; which apps are ranked is the host's ({@link FrequentApps}).
+ * The Dock's Frequent apps in one {@link ControlBarView}: the ranked apps of each layout, as many of
+ * them as fit on one page, drawn like the Apps item. They stand as an item of their own, or as the last
+ * page of the Apps item ({@link #placePage}), in its plane. The view places them, asks where a finger
+ * landed and draws them; which apps are ranked is the host's ({@link FrequentApps}).
  *
  * <p>An app keeps its place while it is among those shown ({@link FrequentApps#arrange}), for each
  * layout and for each number of icons that fits, so a rail or a keyboard that leaves less room does
@@ -62,6 +62,12 @@ final class FrequentDeck {
     @NonNull private final Map<DockLayoutKind, Map<Integer, List<String>>> mStood = new EnumMap<>(DockLayoutKind.class);
     private boolean mDeck;
     private boolean mRail;
+    /** The page of the Apps item it stands as, or -1 as an item of its own. */
+    private int mPage = -1;
+    /** Whether that page is the one in front: only then has it cells. */
+    private boolean mFront;
+    /** It has a place on the bar but no app to show there yet. */
+    private boolean mAwaits;
     /** The app carried off the item, its place empty; -1 for none. */
     private int mCarried = -1;
     @NonNull private float[] mStill = new float[0];
@@ -131,9 +137,11 @@ final class FrequentDeck {
         return true;
     }
 
-    /** The layout the bar draws, whose apps the next placing shows. */
-    void setKind(@NonNull DockLayoutKind kind) {
+    /** The layout the bar draws, whose apps the next placing shows; whether it is another one. */
+    boolean setKind(@NonNull DockLayoutKind kind) {
+        boolean other = kind != mKind;
         mKind = kind;
+        return other;
     }
 
     /** Whether the item stands with another layout's apps than the one the bar draws now. */
@@ -145,12 +153,31 @@ final class FrequentDeck {
     void clear() {
         mDeck = false;
         mRail = false;
+        mAwaits = false;
+        mPage = -1;
         cells.clear();
     }
 
-    /** Whether the item is placed, on the grid or down a rail. */
+    /** Whether it has a place on the bar, on the grid or down a rail, with or without apps to show there. */
     boolean placed() {
-        return mDeck || mRail;
+        return mDeck || mRail || mAwaits;
+    }
+
+    /** The bar has a page for it, which shows only once there is an app to show. */
+    void await() {
+        mAwaits = true;
+        mPlacedKind = mKind;
+    }
+
+    /** Whether the layout the bar draws has an app to show. */
+    boolean ranked() {
+        List<LauncherAppEntry> ranked = mRanked.get(mKind);
+        return ranked != null && !ranked.isEmpty();
+    }
+
+    /** Whether it stands as the last page of the Apps item. */
+    boolean asPage() {
+        return mPage >= 0;
     }
 
     /** Whether the item stands as a deck, on the grid. */
@@ -174,6 +201,22 @@ final class FrequentDeck {
      */
     void place(@NonNull AppDeckLayout.Geometry apps, float from, float to, float top, float bottom, float tool,
                float gap, int lines) {
+        place(apps, from, to, top, bottom, tool, gap, lines, 0, -1);
+    }
+
+    /**
+     * Stands it as the last page of {@code apps}, the Apps item as placed there, with {@code wanted} apps in
+     * a row as the pins have (0: as many as fit).
+     */
+    void placePage(@NonNull AppDeckLayout.Geometry apps, float from, float to, float top, float bottom, float tool,
+                   float gap, int lines, int wanted) {
+        place(apps, from, to, top, bottom, tool, gap, lines, wanted, apps.pages - 1);
+    }
+
+    private void place(@NonNull AppDeckLayout.Geometry apps, float from, float to, float top, float bottom,
+                       float tool, float gap, int lines, int wanted, int page) {
+        mPage = page;
+        mWanted = wanted;
         geometry.iconScale = apps.iconScale;
         geometry.gapDp = apps.gapDp;
         geometry.oneLine = apps.oneLine;
@@ -195,6 +238,7 @@ final class FrequentDeck {
     /** The span, the band, the tool and the gap the deck was last placed with. */
     @NonNull private final float[] mPlaced = new float[6];
     private int mLines;
+    private int mWanted;
 
     /** Shows as many apps as fit at Icon size {@code scale}: the pinned apps' as drawn, beside them. */
     void fill(float scale) {
@@ -207,7 +251,7 @@ final class FrequentDeck {
 
     private void placeHolding(int apps) {
         geometry.place(mPlaced[0], mPlaced[1], mPlaced[2], mPlaced[3], mPlaced[4], mPlaced[5], 0, 0, apps,
-            mKit.density, 0, mLines);
+            mKit.density, mWanted, mLines);
     }
 
     /** While {@code held}, placing the deck again renders no icon anew ({@link DeckArtFeed#holdDensity}). */
@@ -219,8 +263,23 @@ final class FrequentDeck {
     void settle(float cardCornerPx, float airPx) {
         followCorner(cardCornerPx, airPx);
         mFeed.setDensity(geometry.iconDensity(mKit.density));
+        placeCells();
+    }
+
+    private void placeCells() {
         cells.clear();
-        AppDeckLayout.cellsOf(geometry, 0, mKit.density, cells);
+        if (mPage < 0 || mFront) AppDeckLayout.cellsOf(geometry, 0, mKit.density, cells);
+    }
+
+    /** Whether the Apps item's page it stands as is the one in front. */
+    void setFront(boolean front) {
+        mFront = front;
+        if (mDeck && mPage >= 0) placeCells();
+    }
+
+    /** How far its page is from the front with the Apps item's pages at {@code pagePos}: 0 when it stands there. */
+    private float away(float pagePos) {
+        return mPage < 0 ? 0f : pagePos - mPage;
     }
 
     /** The deck's corner, concentric with the card's; whether it moved. */
@@ -331,11 +390,40 @@ final class FrequentDeck {
         mDrawer.invalidateContent();
     }
 
-    /** The plane and the icons on the grid, app {@code pressed} (or -1) scaled by {@code pressScale}. */
-    void draw(@NonNull Canvas canvas, boolean outline, int pressed, float pressScale) {
-        if (!mDeck || mShown.isEmpty()) return;
-        mDrawer.drawPlanes(canvas, geometry, outline);
-        mDrawer.drawContent(canvas, geometry, mSource, 0f, pressed, pressScale);
+    /**
+     * The plane ({@code plane}) and the icons on the grid, app {@code pressed} (or -1) scaled by {@code pressScale}.
+     * As a page of the Apps item it stands in that one's plane, as far across as {@code pagePos} has it.
+     */
+    void draw(@NonNull Canvas canvas, boolean plane, boolean outline, float pagePos, int pressed, float pressScale) {
+        float away = away(pagePos);
+        if (!mDeck || mShown.isEmpty() || Math.abs(away) >= 1f) return;
+        if (plane && mPage < 0) mDrawer.drawPlanes(canvas, geometry, outline);
+        mDrawer.drawContent(canvas, geometry, mSource, away, pressed, pressScale);
+    }
+
+    @NonNull private final DeckMove mMove = new DeckMove();
+
+    /** Its room is about to change: remembers where the icons are ({@link DeckMove}). */
+    void takeMove(float pagePos) {
+        if (mDeck) mMove.take(geometry, away(pagePos), shownKeys(), mKit.density);
+    }
+
+    void beginMove() {
+        if (mDeck) mMove.begin(shownKeys());
+    }
+
+    void moveAt(float f) {
+        if (f >= 1f) mMove.end();
+        else mMove.at(f);
+    }
+
+    /** As {@link #draw}, on the way {@link #moveAt} says; {@code leaving} is the bar as it stood. */
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
+    void drawMoving(@NonNull android.graphics.RecordingCanvas canvas, boolean outline, float pagePos,
+                    @NonNull android.graphics.RenderNode leaving) {
+        float away = away(pagePos);
+        if (!mDeck || Math.abs(away) >= 1f) return;
+        mDrawer.drawMoving(canvas, geometry, mSource, away, outline && mPage < 0, 0f, mMove, leaving);
     }
 
     /** Whether the item stands down a rail, where the tools' drawer draws its icons. */
@@ -368,9 +456,9 @@ final class FrequentDeck {
     /** App {@code index}'s picture for a carry: its deck art, or its plain icon while that renders. */
     @Nullable
     Drawable picture(int index) {
-        AppDeckArt art = mFeed.art(index);
-        if (art != null) return new BitmapDrawable(mContext.getResources(), art.icon);
-        return index < mShown.size() ? mShown.get(index).icon : null;
+        if (index >= mShown.size()) return null;
+        return DeckDrawer.picture(mContext.getResources(), mShown.get(index), mFeed.art(index),
+            mKit.keptInk(mKit.ownInk));
     }
 
     /** The side a deck icon is drawn at, px. */
@@ -394,6 +482,11 @@ final class FrequentDeck {
     void endCarry() {
         mCarried = -1;
         mDrawer.setCarry(null, 0, -1);
+    }
+
+    /** Whether ({@code x}, {@code y}) is still on the place the carried app left empty. */
+    boolean overCarried(float x, float y) {
+        return mCarried >= 0 && mCarried < cells.size() && cells.get(mCarried).contains(x, y);
     }
 
     /** Where the carried app's icon stands in the bar, into {@code out}: false when it left the item. */

@@ -26,10 +26,8 @@ public final class RetroUniforms {
     public float density;
     /** The scanlines' period (or the TFT cell's) in the veil's px. */
     public float period;
-    /** How much of the veil is over this pane: 1 on the Workspace, 0 on Home and with no veil. */
+    /** How much of the veil is laid over this picture: none over a pane, all of it over a sample's tile. */
     public float veil;
-    /** 1 for a pane on the move, drawn with its lines' average ({@link #moving(float)}). */
-    public float moving;
     /** The card the effect is cut to, {@code left, top, right, bottom} in the pane's own px. */
     public float cardLeft;
     public float cardTop;
@@ -100,7 +98,6 @@ public final class RetroUniforms {
         this.density = density;
         this.period = period;
         this.veil = veil;
-        moving = 0f;
         bend = 0f;
         openLeft = 0f;
         openTop = 0f;
@@ -118,20 +115,16 @@ public final class RetroUniforms {
         return card(0f, 0f, width, height, 0f, height);
     }
 
-    /** The steps a moving pane follows the veil in. */
-    private static final int MOVING_STEPS = 5;
-
     /**
-     * The pane is on the move, after {@link #place}: which rows its lines fall on no longer counts
-     * and the veil is followed in steps, so its picture stays the same for many frames and is only
-     * drawn somewhere else. With no veil at all it draws its own lines, which move with it.
+     * Keeps the rows {@code was} has its lines on, after {@link #place}: on the move which rows of
+     * the screen they fall on does not count, so the picture stays the same and is only drawn
+     * somewhere else.
      */
     @NonNull
-    public RetroUniforms moving(float veil) {
-        this.veil = movingShare(veil);
-        moving = this.veil > 0f ? 1f : 0f;
-        phaseX = 0f;
-        phaseY = 0f;
+    RetroUniforms keepRows(@NonNull RetroUniforms was) {
+        if (period != was.period) return this;
+        phaseX = was.phaseX;
+        phaseY = was.phaseY;
         return this;
     }
 
@@ -148,11 +141,6 @@ public final class RetroUniforms {
         scaleX = was.scaleX;
         scaleY = was.scaleY;
         return this;
-    }
-
-    /** The step of the veil's share a moving pane is drawn for ({@link #moving(float)}). */
-    static float movingShare(float share) {
-        return Math.round(share * MOVING_STEPS) / (float) MOVING_STEPS;
     }
 
     /** The card the effect is cut to, after {@link #place}. */
@@ -260,7 +248,6 @@ public final class RetroUniforms {
         density = o.density;
         period = o.period;
         veil = o.veil;
-        moving = o.moving;
         cardLeft = o.cardLeft;
         cardTop = o.cardTop;
         cardRight = o.cardRight;
@@ -296,7 +283,6 @@ public final class RetroUniforms {
             && same(phaseX, o.phaseX) && same(phaseY, o.phaseY)
             && same(scaleX, o.scaleX) && same(scaleY, o.scaleY)
             && same(density, o.density) && same(period, o.period) && same(veil, o.veil)
-            && same(moving, o.moving)
             && same(cardLeft, o.cardLeft) && same(cardTop, o.cardTop)
             && same(cardRight, o.cardRight) && same(cardBottom, o.cardBottom)
             && same(radius, o.radius) && same(bendBottom, o.bendBottom)

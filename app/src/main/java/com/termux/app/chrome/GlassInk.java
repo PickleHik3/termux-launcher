@@ -88,12 +88,6 @@ public final class GlassInk {
         return OnGlass.withAlpha(drawn, a);
     }
 
-    /** {@link #legible(int, int, double, int)} at full opacity. */
-    @ColorInt
-    public static int legible(@ColorInt int surface, @ColorInt int seed, double target) {
-        return legible(surface, seed, target, 255);
-    }
-
     /**
      * {@link #legible} with the side settled first: the answer is always paler than the surface, or
      * always darker than it, whichever the chrome is drawing from.

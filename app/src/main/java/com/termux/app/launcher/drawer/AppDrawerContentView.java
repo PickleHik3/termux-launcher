@@ -544,7 +544,7 @@ public final class AppDrawerContentView extends FrameLayout
 
             @NonNull @Override public List<LauncherAppEntry> catalogue() {
                 return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext())
-                    .getAllApps();
+                    .getDrawerApps();
             }
 
             @Override public void beforeTyping() {
@@ -988,7 +988,7 @@ public final class AppDrawerContentView extends FrameLayout
     /** The launcher text colour at an alpha, for the search chrome; white before a dock exists. */
     private int resultsChromeColor(int alpha) {
         AppShelf shelf = mShelf;
-        int base = shelf == null ? Color.WHITE : shelf.getLauncherTextColor();
+        int base = shelf == null ? Color.WHITE : shelf.drawerTextColor();
         return ColorUtils.setAlphaComponent(base, alpha);
     }
 
@@ -1028,14 +1028,13 @@ public final class AppDrawerContentView extends FrameLayout
             shelf.setDrawerConfigChangedListener(this::onDockConfigChanged);
             shelf.setCategoryChoiceHandler(this::showCategoryOverrideDialog);
         }
-        mResultsLabel.setTextColor(resultsChromeColor(0x73));
-        bindNoResultsText();
         mAdapter.setShelf(shelf);
         mHorizontalAdapter.setShelf(shelf);
         mCategoryView.setShelf(shelf);
         // The column borrows the dock's text colour and its row-haptics preference, so it has to be
         // told about a dock that arrived after the content was built.
         mColumn.setShelf(shelf);
+        applyInk();
         if (shelf != null && mDragController == null) {
             mDragController = new AppDrawerDragController(shelf, mDragOverlay, this);
             mAdapter.setDragController(mDragController, this::suppressCellClick);
@@ -1044,6 +1043,22 @@ public final class AppDrawerContentView extends FrameLayout
             mHorizontalAdapter.setClickGate(this::suppressCellClick);
             mHorizontalAdapter.setDragController(mDragController);
         }
+    }
+
+    /** Colours the text that stands on the card itself; the cells take theirs as they are bound. */
+    void applyInk() {
+        mResultsLabel.setTextColor(resultsChromeColor(0x73));
+        bindNoResultsText();
+        mCategoryView.applyInk();
+        mPageIndicator.setInk(resultsChromeColor(0xFF));
+        dressResults();
+        mColumn.invalidate();
+    }
+
+    /** The card's ink moved while it is open: the wallpaper under it landed, or the Look changed. */
+    void onCardInkChanged() {
+        applyInk();
+        onDockConfigChanged();
     }
 
     /**
@@ -2156,7 +2171,7 @@ public final class AppDrawerContentView extends FrameLayout
      */
     void readyCategories(@NonNull LauncherAppDataProvider provider) {
         if (hasQuery() || !provider.hasLoadedApps()) return;
-        classifyCatalogue(AppDrawerSectionIndex.sortByLabel(provider.getAllApps()), false);
+        classifyCatalogue(AppDrawerSectionIndex.sortByLabel(provider.getDrawerApps()), false);
     }
 
     /**
@@ -2199,7 +2214,7 @@ public final class AppDrawerContentView extends FrameLayout
         LauncherAppDataProvider provider = mProvider;
         AppDrawerSearchController search = mSearch;
         if (provider == null || search == null) return;
-        // Sorted before it reaches the search, not after: getAllApps() appends work and clone
+        // Sorted before it reaches the search, not after: getDrawerApps() appends work and clone
         // entries after the primary user's sorted block, and an A-Z index over that tail points at
         // the wrong position for every letter that also has a profile app. Sorting here is what
         // makes each letter one contiguous run, which is the whole premise of both the section
@@ -2210,7 +2225,7 @@ public final class AppDrawerContentView extends FrameLayout
         boolean loaded = provider.hasLoadedApps();
         mCategoryView.setCatalogueLoaded(loaded);
         if (!loaded) return;
-        List<LauncherAppEntry> catalogue = AppDrawerSectionIndex.sortByLabel(provider.getAllApps());
+        List<LauncherAppEntry> catalogue = AppDrawerSectionIndex.sortByLabel(provider.getDrawerApps());
         search.setCatalogue(catalogue);
         if (!mBinding && categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
     }
@@ -4438,16 +4453,27 @@ public final class AppDrawerContentView extends FrameLayout
         mPill.setGlassShown(shown);
         mSearchGlassShown = shown;
         mSearchInkLook = look;
-        // The results' rows read over any wallpaper: under a see-through sheet each wears what the
-        // sheet lacks of the legible floor, in the sheet's own colour (AppDrawerResultVeil).
-        int veilAlpha = Math.round(255f * AppDrawerResultVeil.alphaFor(look.sheetOpacity()));
-        mAdapter.setResultVeil(veilAlpha == 0 ? 0
-            : androidx.core.graphics.ColorUtils.setAlphaComponent(look.sheetColor(), veilAlpha));
+        dressResults();
         mSearchInkSolved.setEmpty();
         solveSearchInk();
         if (shown) glass.requestLayout();
         syncSearchGlassLive();
         applySearchGlassMorph();
+    }
+
+    /**
+     * The results' rows read over any wallpaper: under a see-through sheet each wears what the sheet
+     * lacks of the legible floor, in the sheet's own colour ({@link AppDrawerResultVeil}), and the
+     * ink that reads on the two together.
+     */
+    private void dressResults() {
+        com.termux.app.chrome.DrawerCardGlassStyle look = mSearchInkLook;
+        AppShelf shelf = mShelf;
+        if (look == null) return;
+        int alpha = Math.round(255f * AppDrawerResultVeil.alphaFor(look.sheetOpacity()));
+        int veil = alpha == 0 ? 0 : ColorUtils.setAlphaComponent(look.sheetColor(), alpha);
+        mAdapter.setResultVeil(veil,
+            veil == 0 || shelf == null ? Color.TRANSPARENT : look.inkOver(shelf, veil));
     }
 
     /**

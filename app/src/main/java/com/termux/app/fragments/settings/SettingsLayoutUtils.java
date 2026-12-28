@@ -161,7 +161,7 @@ public final class SettingsLayoutUtils {
         if (opensEditor(preference)) {
             // Leaves Settings for edit mode or an editor: a pencil where the chevron goes.
             preference.setWidgetLayoutResource(R.layout.preference_widget_editor_door);
-        } else if (preference instanceof SettingsValuePreference) {
+        } else if (preference instanceof SettingsValuePreference || preference instanceof SettingsChoicePreference) {
             preference.setWidgetLayoutResource(R.layout.preference_widget_value_chevron);
         } else if (usesChevron(preference)) {
             preference.setWidgetLayoutResource(R.layout.preference_widget_chevron);
@@ -189,6 +189,7 @@ public final class SettingsLayoutUtils {
 
     /** The root's Appearance row, and the "Edit on screen" rows of the older pages. */
     private static final Set<String> EDITOR_DOOR_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "assistant_instructions_row",
         "home_layout_editor", "terminal_layout_editor", "status_layout_editor",
         "terminal_text_layout_editor", "terminal_windows_layout_editor", "fonts_layout_editor",
         "customize_keyboard_surface",

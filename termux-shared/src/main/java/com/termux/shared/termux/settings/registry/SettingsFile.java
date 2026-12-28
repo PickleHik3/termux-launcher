@@ -28,12 +28,30 @@ public final class SettingsFile {
      * since 2026-12-22; {@code bar.app_rows}, the Apps item's Rows of apps, which its Icon size
      * decides since 2026-12-23; {@code motion.live_windows}, which did nothing, removed 2026-12-24,
      * and {@code bar.reading_kind}, which did nothing either, removed 2026-12-25; the Wall strip's
-     * height, retired with the strip after pre.9.
+     * height, retired with the strip after pre.9. Removed 2026-12-28, as nothing on screen read them:
+     * the older look's Global blur, grain, rim and edge and its Dock (the Dock wears {@code
+     * look.control-bar.*}, the grain is {@code look.film_grain}), Global's opacity and tint colour
+     * (each surface wears its own opacity, the colour is {@code look.tint}), Home's page transition,
+     * the Dock's height, the indicators' percentages and the extra keys row.
      */
     static final List<String> RETIRED = Collections.unmodifiableList(
         Arrays.asList("text.size", "drawer.most_used_page", "bar.app_rows", "motion.live_windows",
             "bar.reading_kind", "layout.sizes.portrait.wall_strip_height",
-            "layout.sizes.landscape.wall_strip_height"));
+            "layout.sizes.landscape.wall_strip_height",
+            "look.blur", "look.grain", "look.rim", "look.edge", "look.dock.opacity", "look.dock.blur",
+            "look.opacity", "look.colour",
+            "motion.page_transition", "bar.reading_detail", "terl.extra_keys",
+            "layout.sizes.portrait.dock_height", "layout.sizes.landscape.dock_height"));
+
+    /**
+     * Whether {@code id} is one the launcher no longer has: one of {@link #RETIRED}, or a layout
+     * field no page wears (the Dock's design, what a bar once wore, the Terminal's minimal layout).
+     */
+    static boolean retired(@NonNull String id) {
+        if (RETIRED.contains(id)) return true;
+        return id.startsWith("layout.") && (id.startsWith("layout.terminal_minimal.")
+            || id.endsWith(".dock_design") || id.contains(".dress."));
+    }
 
     /** One valid line: the setting and the value to save. */
     public static final class Assignment {
@@ -119,7 +137,7 @@ public final class SettingsFile {
             }
             String id = line.substring(0, equals).trim();
             String value = line.substring(equals + 1).trim();
-            if (RETIRED.contains(id)) continue;
+            if (retired(id)) continue;
             SettingDeclaration declaration = registry.declaration(id);
             if (declaration == null || !declaration.exported) {
                 errors.add(where + SettingsRegistry.unknown(id).reason);

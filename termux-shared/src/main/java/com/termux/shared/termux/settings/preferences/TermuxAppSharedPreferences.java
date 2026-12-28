@@ -228,17 +228,15 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * Where the three sizes the layout owns actually live once the launcher has a layout store.
+     * Where the two sizes the layout owns actually live once the launcher has a layout store.
      *
-     * <p>Dock height, keyboard height and the keyboard's chin are laid out per orientation, and
+     * <p>The keyboard's height and its chin are laid out per orientation, and
      * shared by every place like the rest of the layout. The launcher installs the layout store
      * here through {@link #setPlaceSizes}, so the getters below keep their signatures and start
      * answering for the orientation on screen. Nothing installed leaves the global values the
      * launcher kept before, which is what the Settings screens and the tests read.
      */
     public interface PlaceSizes {
-        float dockHeightScale();
-        void setDockHeightScale(float value);
         float keyboardHeightScale();
         void setKeyboardHeightScale(float value);
         int keyboardChinDp();
@@ -246,30 +244,9 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     @Nullable private PlaceSizes mPlaceSizes;
 
-    /** Hands the three per-place sizes to the layout store. Null puts them back on the file. */
+    /** Hands the per-place sizes to the layout store. Null puts them back on the file. */
     public void setPlaceSizes(@Nullable PlaceSizes placeSizes) {
         mPlaceSizes = placeSizes;
-    }
-
-    public float getAppLauncherBarHeightScale() {
-        if (mPlaceSizes != null) return mPlaceSizes.dockHeightScale();
-        return getSharedAppLauncherBarHeightScale();
-    }
-
-    public void setAppLauncherBarHeightScale(float value) {
-        if (mPlaceSizes != null) {
-            mPlaceSizes.setDockHeightScale(value);
-            return;
-        }
-        SharedPreferenceUtils.setFloat(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_BAR_HEIGHT,
-            clampAppLauncherBarHeightScale(value), false);
-    }
-
-    /** The dock height the launcher kept for everything, before it became a layout value. */
-    public float getSharedAppLauncherBarHeightScale() {
-        float heightScale = SharedPreferenceUtils.getFloat(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_BAR_HEIGHT, TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT);
-        return DataUtils.rangedOrDefault(heightScale, TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT,
-            TERMUX_APP.MIN_APP_LAUNCHER_BAR_HEIGHT, TERMUX_APP.MAX_APP_LAUNCHER_BAR_HEIGHT);
     }
 
     public static float clampAppLauncherBarHeightScale(float value) {
@@ -795,6 +772,62 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE, false);
     }
 
+    /** When the Assistant's agent asks, as {@link SettingDeclarations#ASSISTANT_ASK_BEFORE} names it. */
+    @NonNull
+    public String getAssistantAskBefore() {
+        return choice(SettingDeclarations.ASSISTANT_ASK_BEFORE, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_ASK_BEFORE);
+    }
+
+    /** The user's own opening of the agent's prompt; null for the app's. */
+    @Nullable
+    public String getAssistantInstructions() {
+        String own = SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_INSTRUCTIONS, null, true);
+        return own == null || own.trim().isEmpty() ? null : own;
+    }
+
+    /** Null or blank goes back to the app's. */
+    public void setAssistantInstructions(@Nullable String own) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_INSTRUCTIONS,
+            own == null || own.trim().isEmpty() ? null : own, false);
+    }
+
+    public boolean hasAssistantMoods() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_MOODS, true);
+    }
+
+    @NonNull
+    public String getAssistantTemperature() {
+        return choice(SettingDeclarations.ASSISTANT_TEMPERATURE, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_TEMPERATURE);
+    }
+
+    @NonNull
+    public String getAssistantThinking() {
+        return choice(SettingDeclarations.ASSISTANT_THINKING, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_THINKING);
+    }
+
+    @NonNull
+    public String getAssistantContextWindow() {
+        return choice(SettingDeclarations.ASSISTANT_CONTEXT_WINDOW, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_CONTEXT_WINDOW);
+    }
+
+    public boolean isAssistantSummarising() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_SUMMARISE, true);
+    }
+
+    @NonNull
+    public String getAssistantSummariseAt() {
+        return choice(SettingDeclarations.ASSISTANT_SUMMARISE_AT, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_SUMMARISE_AT);
+    }
+
+    /** What the store holds for {@code declaration}, or its default. */
+    @NonNull
+    private String choice(@NonNull SettingDeclaration declaration, @NonNull String key) {
+        return declaration.storedChoiceOrDefault(SharedPreferenceUtils.getString(mSharedPreferences, key, null, true));
+    }
+
     /** How the Dock's navigation item looks: {@code line}, else {@code arrows}. */
     @NonNull
     public String getTrmxDockNavigationLook() {
@@ -863,16 +896,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING,
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING);
-    }
-
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_READING_DETAIL}: glyphs or values. */
-    @NonNull
-    public String getTrmxBarReadingDetail() {
-        String detail = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_DETAIL, true);
-        return TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_READING_DETAIL_VALUES.equals(detail)
-            ? detail : TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_READING_DETAIL_GLYPHS;
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APPS_PER_PAGE}: 0 is as many as fit. */
@@ -1018,17 +1041,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         String stored = SharedPreferenceUtils.getString(mSharedPreferences,
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION, null, true);
         return !TermuxPreferenceConstants.TERMUX_APP.TRMX_DOCK_SWIPE_DIRECTIONAL.equals(stored);
-    }
-
-    /** Writes {@link #isTrmxBarReadingOn}. */
-    public void setTrmxBarReadingOn(@NonNull String key, boolean on) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, key, on, false);
-    }
-
-    /** Writes {@link #getTrmxBarReadingDetail}. */
-    public void setTrmxBarReadingDetail(@NonNull String detail) {
-        SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL, detail, false);
     }
 
     /**
@@ -1773,6 +1785,17 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     public void setTerminalRetroEffect(String value) {
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT, value, false);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_CONTROLS}. */
+    public String getTerminalRetroControls() {
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS, TERMUX_APP.DEFAULT_TERMINAL_RETRO_CONTROLS, true);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_CONTROLS}. */
+    public void setTerminalRetroControls(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS, value, false);
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_STRENGTH}. */
@@ -3042,35 +3065,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.min(TERMUX_APP.MAX_IN_APP_KEYBOARD_FLOATING_HEIGHT_SCALE, value));
     }
 
-    /** The gap a split keyboard parts its rows by, as a fraction of the keyboard's width. */
-    public float getInAppKeyboardSplitGapFraction() {
-        boolean landscape = isLandscapeOrientation();
-        float defaultValue = landscape
-            ? TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION_LANDSCAPE
-            : TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION;
-        float value = SharedPreferenceUtils.getFloat(mSharedPreferences,
-            landscape ? TERMUX_APP.KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION_LANDSCAPE
-                : TERMUX_APP.KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION,
-            defaultValue);
-        if (Float.isNaN(value) || Float.isInfinite(value)) return defaultValue;
-        return clampInAppKeyboardSplitGapFraction(value);
-    }
-
-    public void setInAppKeyboardSplitGapFraction(float value) {
-        SharedPreferenceUtils.setFloat(mSharedPreferences,
-            isLandscapeOrientation()
-                ? TERMUX_APP.KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION_LANDSCAPE
-                : TERMUX_APP.KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION,
-            clampInAppKeyboardSplitGapFraction(value), false);
-    }
-
-    public static float clampInAppKeyboardSplitGapFraction(float value) {
-        if (Float.isNaN(value) || Float.isInfinite(value))
-            return TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION;
-        return Math.max(TERMUX_APP.MIN_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION,
-            Math.min(TERMUX_APP.MAX_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION, value));
-    }
-
     public float getInAppKeyboardKeyMarginScale() {
         float defaultValue = getDefaultInAppKeyboardKeyMarginScale();
         float value = SharedPreferenceUtils.getFloat(mSharedPreferences,
@@ -3397,19 +3391,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public void setTopPaneClockAmPmEnabled(boolean value) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
             TERMUX_APP.KEY_TOP_PANE_CLOCK_AM_PM, value, false);
-    }
-
-    public String getEssentialNotificationRules() {
-        return SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_ESSENTIAL_NOTIFICATION_RULES,
-            TERMUX_APP.DEFAULT_ESSENTIAL_NOTIFICATION_RULES, true);
-    }
-
-    public void setEssentialNotificationRules(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences,
-            TERMUX_APP.KEY_ESSENTIAL_NOTIFICATION_RULES,
-            value == null || value.isEmpty()
-                ? TERMUX_APP.DEFAULT_ESSENTIAL_NOTIFICATION_RULES : value, true);
     }
 
     /** {default, min, max} font sizes in px for {@code context}'s screen, from the font size adapter. */

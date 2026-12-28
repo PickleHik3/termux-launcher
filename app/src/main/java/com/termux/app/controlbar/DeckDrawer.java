@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Outline;
@@ -8,6 +9,7 @@ import android.graphics.Path;
 import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
 import android.graphics.RenderNode;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 
@@ -16,6 +18,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.icon.AppDeckArtRenderer;
 import com.termux.app.launcher.icon.AppDeckBead;
@@ -61,6 +64,10 @@ final class DeckDrawer {
     @NonNull private final Paint mBitmap = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mReflection = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mDot = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final GlyphInk mGlyphs = new GlyphInk();
+    /** The deck holds a glyph as recorded, in {@link #mGlyphInk}: only then does an ink that moves record it again. */
+    private boolean mHoldsGlyph;
+    private int mGlyphInk;
     @NonNull private final RectF mRect = new RectF();
     @NonNull private final Path mClip = new Path();
     @NonNull private final float[] mDotXY = new float[2];
@@ -103,6 +110,28 @@ final class DeckDrawer {
     DeckDrawer(@NonNull BarDrawKit kit) {
         mKit = kit;
         mReflection.setAlpha(Math.round(255f * AppDeckGeometry.REFLECTION_ALPHA));
+    }
+
+    /** The ink of the deck's glyphs as it is now. */
+    private int glyphInk() {
+        return mKit.keptInk(mKit.ownInk);
+    }
+
+    /**
+     * {@code app}'s picture for a carry, as the deck draws it: its {@code art}, or its plain icon
+     * while that renders; a glyph in {@code ink}.
+     */
+    @Nullable
+    static Drawable picture(@NonNull Resources resources, @NonNull ControlBarView.PinnedApp app,
+                            @Nullable AppDeckArt art, int ink) {
+        Drawable picture = art == null ? app.icon : new BitmapDrawable(resources, art.icon);
+        if (picture == null || !LauncherEntries.wearsGlyph(app.entry)) return picture;
+        // The plain icon may be the icon store's own: the ink goes on a copy.
+        Drawable.ConstantState state = picture.getConstantState();
+        if (state == null) return picture;
+        Drawable own = state.newDrawable(resources).mutate();
+        own.setTint(ink);
+        return own;
     }
 
 
@@ -262,9 +291,10 @@ final class DeckDrawer {
         canvas.restoreToCount(saved);
     }
 
+    /** The deck's pane with its icons recorded, once for each hand of them and each place. */
     @RequiresApi(api = Build.VERSION_CODES.Q)
-    private void drawRecorded(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g,
-                              @NonNull Source source, float pagePos, int pressed, float pressScale) {
+    @NonNull
+    private RenderNode recorded(@NonNull AppDeckLayout.Geometry g, @NonNull Source source) {
         RenderNode pane = mWindowNode instanceof RenderNode ? (RenderNode) mWindowNode : null;
         RenderNode strip = mStripNode instanceof RenderNode ? (RenderNode) mStripNode : null;
         if (pane == null || strip == null) {
@@ -276,8 +306,16 @@ final class DeckDrawer {
             mStripNode = strip;
             mDirty = true;
         }
-        if (mDirty || !pane.hasDisplayList()) record(pane, strip, g, source);
-        strip.setTranslationX(-pagePos * g.pageWidth());
+        if (mDirty || !pane.hasDisplayList() || mHoldsGlyph && mGlyphInk != glyphInk()) record(pane, strip, g, source);
+        return pane;
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.Q)
+    private void drawRecorded(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g,
+                              @NonNull Source source, float pagePos, int pressed, float pressScale) {
+        if (mNodesMoved) placeBack();
+        RenderNode pane = recorded(g, source);
+        ((RenderNode) mStripNode).setTranslationX(-pagePos * g.pageWidth());
         if (mScaledNode >= 0 && mScaledNode != pressed && mScaledNode < mIconNodes.length) {
             RenderNode was = (RenderNode) mIconNodes[mScaledNode];
             was.setScaleX(1f);
@@ -294,6 +332,87 @@ final class DeckDrawer {
         if (arrivalShown() || mNodesArrived) placeArrival(source.appCount(), pressed);
         if (mShifts != null || mPicked != null || mNodesShifted) placeCarried(source.appCount());
         canvas.drawRenderNode(pane);
+    }
+
+    /** The numbers {@link DeckMove} answers with; reused. */
+    @NonNull private final float[] mMoveAt = new float[5];
+    @NonNull private final RectF mMovePlane = new RectF();
+    /** The nodes stand where a move's frame left them, to be put back once it ends. */
+    private boolean mNodesMoved;
+
+    /**
+     * The deck on its way ({@code move}): its plane, its icons, those that go out of {@code leaving} (the
+     * bar as it stood) and its page line. Changes only nodes' properties, never a recording.
+     */
+    @RequiresApi(api = Build.VERSION_CODES.Q)
+    void drawMoving(@NonNull RecordingCanvas canvas, @NonNull AppDeckLayout.Geometry g, @NonNull Source source,
+                    float pagePos, boolean outline, float lineLevel, @NonNull DeckMove move, @NonNull RenderNode leaving) {
+        float radius = move.plane(g, mMovePlane);
+        if (mMovePlane.width() < 1f || g.perPage <= 0) return;
+        float left = mMovePlane.left, top = mMovePlane.top, right = mMovePlane.right, bottom = mMovePlane.bottom;
+        if (outline) drawPlane(canvas, left, top, right, bottom, radius);
+        int bleed = shadowBleedPx(g);
+        if (move.gone() > 0 && move.goneShown() > 0f) {
+            int saved = canvas.saveLayerAlpha(left, top - bleed, right, bottom + bleed, Math.round(255f * move.goneShown()));
+            mClipMoving.reset();
+            mClipMoving.addRoundRect(left, top - bleed, right, bottom + bleed, radius, radius, Path.Direction.CW);
+            canvas.clipPath(mClipMoving);
+            for (int i = 0; i < move.gone(); i++) {
+                int icon = canvas.save();
+                canvas.translate(move.gone(g, pagePos, i, mRect), 0f);
+                canvas.clipRect(mRect);
+                canvas.drawRenderNode(leaving);
+                canvas.restoreToCount(icon);
+            }
+            canvas.restoreToCount(saved);
+        }
+        if (source.appCount() > 0) {
+            RenderNode pane = recorded(g, source);
+            ((RenderNode) mStripNode).setTranslationX(-pagePos * g.pageWidth());
+            int paneLeft = Math.round(left);
+            int paneTop = Math.round(top) - bleed;
+            int paneRight = Math.max(paneLeft + 1, Math.round(right));
+            pane.setPosition(paneLeft, paneTop, paneRight, Math.max(paneTop + 1, Math.round(bottom) + bleed));
+            Outline shape = new Outline();
+            shape.setRoundRect(0, 0, pane.getWidth(), pane.getHeight(), radius);
+            pane.setOutline(shape);
+            float across = AppDeckGeometry.diameterPx(g.iconDensity(mKit.density));
+            for (int i = 0; i < source.appCount(); i++) {
+                RenderNode node = (RenderNode) mIconNodes[i];
+                move.icon(g, pagePos, i, mMoveAt);
+                int slot = g.slotOf(i);
+                float restX = (g.pageOf(i) - pagePos) * g.pageWidth() + g.slotLeft(slot) - g.deckLeft + g.targetPx / 2f;
+                node.setTranslationX(mMoveAt[0] - paneLeft - restX);
+                node.setTranslationY(mMoveAt[1] - top - (g.slotCentreY(slot) - g.deckTop));
+                node.setScaleX(mMoveAt[2] / across);
+                node.setScaleY(mMoveAt[2] / across);
+                node.setAlpha(i == mHidden || picked(i) ? 0f : mMoveAt[3]);
+            }
+            mNodesMoved = true;
+            canvas.drawRenderNode(pane);
+        }
+        int pages = move.pageLine(g, pagePos, mMoveAt);
+        if (pages > 1) {
+            drawPageLine(canvas, mMoveAt[0], mMoveAt[4], mMoveAt[2], mMoveAt[1], g.pageLineY, g.container,
+                lineLevel, mMoveAt[3]);
+        }
+    }
+
+    @NonNull private final Path mClipMoving = new Path();
+
+    /** The move is over: every node goes back to its own place on the next draw. */
+    @RequiresApi(api = Build.VERSION_CODES.Q)
+    private void placeBack() {
+        for (Object each : mIconNodes) {
+            if (!(each instanceof RenderNode)) continue;
+            RenderNode node = (RenderNode) each;
+            node.setTranslationX(0f);
+            node.setTranslationY(0f);
+            node.setAlpha(1f);
+        }
+        mNodesMoved = false;
+        // The recording sets the pane's place and shape, and the icons' scale.
+        mDirty = true;
     }
 
     /**
@@ -356,6 +475,8 @@ final class DeckDrawer {
     private void record(@NonNull RenderNode pane, @NonNull RenderNode strip,
                         @NonNull AppDeckLayout.Geometry g, @NonNull Source source) {
         mDirty = false;
+        mHoldsGlyph = false;
+        mGlyphInk = glyphInk();
         int deckW = Math.max(1, Math.round(g.deckWidth()));
         int deckH = Math.max(1, Math.round(g.deckHeight()));
         int left = Math.round(g.deckLeft);
@@ -446,6 +567,12 @@ final class DeckDrawer {
                           int index, @Nullable AppDeckArt art, float ox, float oy, int d, float density) {
         // A reflection stands under its icon: in rows it would lie on the icon below.
         boolean reflections = source.reflections() && g.rowsShown <= 1;
+        ControlBarView.PinnedApp app = source.app(index);
+        boolean glyph = LauncherEntries.wearsGlyph(app.entry);
+        if (glyph) {
+            mHoldsGlyph = true;
+            mGlyphs.set(glyphInk());
+        }
         if (art != null) {
             Bitmap shadow = art.isCircle() ? source.shadow() : art.ownShadow;
             if (shadow != null) {
@@ -454,20 +581,21 @@ final class DeckDrawer {
                 mRect.set(ox - pad, oy - pad, ox + d + pad, oy + d + pad);
                 canvas.drawBitmap(shadow, null, mRect, mBitmap);
             }
-            canvas.drawBitmap(art.icon, ox, oy, mBitmap);
+            canvas.drawBitmap(art.icon, ox, oy, glyph ? mGlyphs.icon : mBitmap);
             if (reflections) {
                 canvas.drawBitmap(art.reflection, ox, oy + d + AppDeckGeometry.reflectionGapPx(density),
-                    mReflection);
+                    glyph ? mGlyphs.reflection : mReflection);
             }
         } else {
-            Drawable icon = source.app(index).icon;
+            Drawable icon = app.icon;
             if (icon != null) {
                 // As big as its art will be, so nothing changes size as that arrives.
                 int inset = AppDeckArtRenderer.insetPx(icon, d);
                 int l = Math.round(ox);
                 int t = Math.round(oy);
                 icon.setBounds(l + inset, t + inset, l + d - inset, t + d - inset);
-                icon.draw(canvas);
+                if (glyph) mGlyphs.draw(canvas, icon);
+                else icon.draw(canvas);
             }
         }
         if (!source.dot(index)) return;
@@ -491,21 +619,25 @@ final class DeckDrawer {
      */
     void drawPageLine(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, float pagePos, float level) {
         if (g.pages <= 1) return;
-        float left = g.pageLineLeft();
         float stretch = g.pageStretch();
+        drawPageLine(canvas, g.pageLineLeft(), stretch * g.pages, g.litLeft(pagePos), stretch, g.pageLineY,
+            g.container, level, 1f);
+    }
+
+    /** The line {@code length} from {@code left}, lit for {@code stretch} from {@code lit}; {@code shown}, how much of it all shows. */
+    private void drawPageLine(@NonNull Canvas canvas, float left, float length, float lit, float stretch, float y,
+                              boolean container, float level, float shown) {
         mPlane.setStyle(Paint.Style.FILL);
-        if (!g.container) {
-            mPlane.setColor(ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * AppDeckLayout.PAGE_TRACK_INK)));
-            drawLine(canvas, left, left + stretch * g.pages, g.pageLineY, mKit.dp(AppDeckLayout.PAGE_TRACK_DP));
+        if (!container) {
+            mPlane.setColor(ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * AppDeckLayout.PAGE_TRACK_INK * shown)));
+            drawLine(canvas, left, left + length, y, mKit.dp(AppDeckLayout.PAGE_TRACK_DP));
         }
-        float lit = g.litLeft(pagePos);
         int light = mKit.pageLight();
         float glow = mKit.dp(AppDeckLayout.PAGE_GLOW_DP);
-        mPlane.setColor(ColorUtils.setAlphaComponent(light, Math.round(255f * AppDeckLayout.PAGE_GLOW_INK * level)));
-        drawLine(canvas, lit - glow, lit + stretch + glow, g.pageLineY,
-            mKit.dp(AppDeckLayout.PAGE_LINE_DP) + 2f * glow);
-        mPlane.setColor(ColorUtils.setAlphaComponent(light, Math.round(255f * level)));
-        drawLine(canvas, lit, lit + stretch, g.pageLineY, mKit.dp(AppDeckLayout.PAGE_LINE_DP));
+        mPlane.setColor(ColorUtils.setAlphaComponent(light, Math.round(255f * AppDeckLayout.PAGE_GLOW_INK * level * shown)));
+        drawLine(canvas, lit - glow, lit + stretch + glow, y, mKit.dp(AppDeckLayout.PAGE_LINE_DP) + 2f * glow);
+        mPlane.setColor(ColorUtils.setAlphaComponent(light, Math.round(255f * level * shown)));
+        drawLine(canvas, lit, lit + stretch, y, mKit.dp(AppDeckLayout.PAGE_LINE_DP));
     }
 
     private void drawLine(@NonNull Canvas canvas, float l, float r, float cy, float thick) {

@@ -20,7 +20,7 @@ Terminal and Display pages.
 
 - At most one Assistant page. It is opt-in: new installs and upgrades do not get one. Edit pages'
   Add offers Assistant while there is none; it lands after the selected page.
-- Any way into the chat (the drawer's Assistant entry, and later the share sheet, the palette's
+- Any way into the chat (the Assistant entry, off the drawer's list since 2026-12-28, and later the share sheet, the palette's
   `ask`, the Ask widget, a finished-answer notification) that finds no Assistant page adds one
   after Home 1, lands on it and shows "Assistant page added" with Undo.
 - Removing the page keeps the chats. The page can be the home page. It takes no Floats and no
@@ -40,8 +40,9 @@ Surfaces join the Base look (glass, corners) and take colour roles from the wall
 ## 3. The chat
 
 - One chat at a time on the page, with a list of chats behind the top bar's Chats button. Chats
-  live in an app-private SQLite database and are kept until deleted (per chat, or "Delete all
-  chats" on the On-device AI settings page). Model requests cannot read them.
+  live in an app-private SQLite database and are kept until deleted ("Delete all chats" on the
+  On-device AI settings page, or in the list: the selected ones, or all but the newest 15). The list shows
+  those 15; the older ones stand on its History page, so its trash can never takes a recent chat. Model requests cannot read them.
 - The model is the launcher's default assistant model (`TaiSettings`
   `tai_role_default_assistant`, the same fallback the local API uses). The page's model sheet writes that
   role; there is no second, Assistant-only choice.

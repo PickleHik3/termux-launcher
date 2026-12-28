@@ -1,6 +1,6 @@
 # Terminal features: graphics, notifications, text
 
-Depth: `docs/Terminal_Kitty_Protocols.md`, `docs/Terminal_Modernization.md`,
+Depth: `docs/Terminal_Kitty_Protocols.md`,
 `docs/Programs_Inside_The_Terminal.md`.
 
 ## The one constraint that shapes everything here
@@ -56,8 +56,8 @@ launcherctl notify --title "Build" "42 tests passed"       # or: sh "<skill dir>
 launcherctl notify --id build --urgency critical "needs your approval"   # same --id replaces
 ```
 
-Android-level notifications — exactly what OSC 99 posts (title, body, named/replaceable, urgency;
-no icons or buttons), landing in the system shade whether or not the launcher is visible, and
+Android-level notifications — what OSC 99 posts (title, body, named/replaceable, urgency; the
+command has no icons or buttons, the escape can send buttons), landing in the system shade whether or not the launcher is visible, and
 tapping one returns to the pane it belongs to. From a program that *has* a terminal, the escape
 (`printf '\033]99;i=1:d=1:p=body;%s\033\\' "$body"`) does the identical thing; from a tool call
 use the command.
@@ -90,7 +90,7 @@ launcherctl clipboard paste                # {"ok":true,"text":"…"}
 key, the terminal and every other app share — and it also lands in the keyboard's clipboard
 history, where the user can pin it or paste it again later. `copy` works whether or not the
 launcher is on screen; `paste` only while it is (409 `launcher_not_visible` otherwise) and with
-**Settings → Workspace → Clipboard → Let programs read the clipboard** on (403
+**Settings → Workspace → Clipboard & compatibility → Let programs read the clipboard** on (403
 `clipboard_read_disabled`). Don't rely on reading it.
 
 ## Graphics
@@ -132,7 +132,7 @@ a pane you opened, never your own. Full syntax: `Terminal_Kitty_Protocols.md#tex
 ## Kitty keyboard protocol, mouse modes, DECSCUSR, sync output (mode 2026)
 
 All supported if you're driving a TUI; programs negotiate these themselves, nothing to do by hand.
-Mouse 1003 reports as 1002. Details: `Terminal_Kitty_Protocols.md`, `Terminal_Modernization.md`.
+Mouse 1003 reports as 1002. Details: `Terminal_Kitty_Protocols.md`.
 
 ## What's not here
 

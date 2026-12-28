@@ -326,10 +326,11 @@ public class EditSessionGlobalTest {
         assertFalse(session.canUndo());
     }
 
-    /** Moving Opacity under a shipped Look makes Custom of that Look and wears it; Undo twice puts the Look back. */
+    /** Moving Opacity under a shipped Look makes Custom of that Look and wears it; one Undo puts the Look back. */
     @Test
     public void movingOpacityUnderAShippedLookWearsCustomFromItsValues() {
         store.pick(com.termux.app.look.TrmxLooks.FROSTED, true);
+        int kept = store.customValue(com.termux.app.look.TrmxProperty.OPACITY);
         int blur = store.global(com.termux.app.look.TrmxProperty.BLUR);
         int opacity = store.global(com.termux.app.look.TrmxProperty.OPACITY);
         EditSession session = begin();
@@ -344,10 +345,20 @@ public class EditSessionGlobalTest {
         assertEquals(TrmxLookStore.CUSTOM, store.look());
         assertEquals(20, store.global(com.termux.app.look.TrmxProperty.OPACITY));
         assertEquals("Blur is the Look's", blur, store.global(com.termux.app.look.TrmxProperty.BLUR));
+        // With Custom on, the next drag is a step of its own.
+        session.dragStarted(row);
+        session.set(row, 40);
+        session.dragEnded(row);
         session.undo();
-        assertEquals("the drag is undone, Custom still as Frosted", opacity,
-            store.global(com.termux.app.look.TrmxProperty.OPACITY));
+        assertEquals(TrmxLookStore.CUSTOM, store.look());
+        assertEquals(20, store.global(com.termux.app.look.TrmxProperty.OPACITY));
         session.undo();
-        assertEquals(com.termux.app.look.TrmxLooks.FROSTED, store.look());
+        assertEquals("one Undo takes the first drag back whole", com.termux.app.look.TrmxLooks.FROSTED,
+            store.look());
+        assertEquals(opacity, store.global(com.termux.app.look.TrmxProperty.OPACITY));
+        assertEquals("Custom keeps what it held before", kept,
+            store.customValue(com.termux.app.look.TrmxProperty.OPACITY));
+        assertEquals(0, session.changeCount());
+        assertFalse(session.canUndo());
     }
 }

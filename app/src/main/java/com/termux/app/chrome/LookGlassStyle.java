@@ -170,7 +170,8 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         GlassRefraction.Look refraction = paneGlassRefraction();
         List<Object> key = Arrays.asList(spec(), worn(), paneGlassTintColor(),
             identity(paneGlassBlurFrame()), identity(paneGlassClearFrame()),
-            new Rect(paneGlassBlurFrameRect()), identity(paneGlassFrostFilter()), refraction);
+            new Rect(paneGlassBlurFrameRect()), identity(paneGlassFrostFilter()), refraction,
+            floorShare());
         return key;
     }
 
@@ -215,6 +216,10 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
     @Override @Nullable public android.graphics.ColorMatrix widgetEvenOut(@NonNull Rect rootRect) {
         return mChrome.ink().widgetEvenOutMatrix(rootRect);
+    }
+
+    @Override public int floorShare() {
+        return SheetLook.trmxLook(mHost.preferences()).floorShare();
     }
 
     @Override public int widgetWallpaper(@NonNull Rect rootRect) {
@@ -281,14 +286,25 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
     @Override public int paneGlassTintColor() {
         LookGlassSpec spec = spec();
+        return glass().look(spec.tintPercent)
+            .flatTint(spec.surfaceColor(mHost.glassBaseColor()));
+    }
+
+    @Override public int tinted(int ground) {
+        GlassSurfaceFactory glass = glass();
+        return com.termux.app.tiling.desktop.PaneLook.withTintShift(ground, glass.look(0).tintBase(ground),
+            glass.look(spec().tintPercent).tintBase(ground));
+    }
+
+    @NonNull
+    private GlassSurfaceFactory glass() {
         GlassSurfaceFactory glass = mChrome.glass();
         // Under Trmx a Card-form widget also wears Trmx's Tint colour.
         if (mHost.spec() == null) {
             glass = glass.withLook(SheetLook.widgetLook(SheetLook.trmxLook(mHost.preferences()),
                 glass.look()));
         }
-        return glass.look(spec.tintPercent)
-            .flatTint(spec.surfaceColor(mHost.glassBaseColor()));
+        return glass;
     }
 
     @Override @Nullable public Drawable paneGlassGrainLayer() {

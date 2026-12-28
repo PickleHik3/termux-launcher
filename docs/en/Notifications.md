@@ -4,8 +4,7 @@
 The launcher can show your Android notifications in four ways: dots on app icons, the Dock's
 **Notifications** status item, two widgets, and a history your shell can search. Dots and history
 are under **Settings → Home → Notifications**. Notification access itself is under **Settings →
-System → Permissions & services**. (The pinned notification cards of 1.x sat in the status bar,
-which 2.0 replaces with the Dock; they are not offered in 2.0.)
+System → Permissions & services**. The pinned notification cards of 1.x are gone in 2.0.
 
 ## Notification access
 <!-- asked: how do i turn on notification access for the launcher? | my notifications are not showing up because access is off | turn on notification access -->
@@ -17,8 +16,8 @@ Android's setting.
 ## Notification dots
 <!-- asked: how do i show dots on apps with notifications? | i do not see any dots on my app icons | show notification dots -->
 
-**Settings → Home → Notification dots** ("Show a dot on apps with
-active notifications.") is off by default. A pinned app with a dot also answers the quick-reply
+**Settings → Home → Notification dots** ("Marks app icons that have notifications.") is off by
+default. A pinned app with a dot also answers the quick-reply
 swipe; see [The Dock](Dock.md#apps).
 
 ## Notification widgets

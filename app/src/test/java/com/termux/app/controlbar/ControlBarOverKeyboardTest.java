@@ -66,7 +66,6 @@ public class ControlBarOverKeyboardTest {
     private int barMoves;
     private int barRides;
     private Place front = Place.workspace(1);
-    private boolean homeKeepsKeyboardUp;
     /** The handle in the keyboard's glass, as the keyboard was last told of it. */
     private boolean gripShown;
     /** Docked, the launcher's keyboard wearing plain glass the bar's sheet can stand for. */
@@ -256,7 +255,8 @@ public class ControlBarOverKeyboardTest {
             float share = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
             stack.setTranslationY(share);
             layout.ride(share);
-            assertEquals("reveal " + reveal + ": nothing posted", 0, posted.size());
+            // Landed, the rows the keyboard took away give up their room: one pass, as the morph's end has.
+            assertEquals("reveal " + reveal + ": nothing posted", reveal < 1f ? 0 : 1, posted.size());
             assertEquals("reveal " + reveal + ": nothing laid out", false,
                 bar.view().isLayoutRequested() || host.isLayoutRequested());
             assertEquals("reveal " + reveal, Math.min(H - REST, keyboardDrawnTop()) - MARGIN,
@@ -445,7 +445,6 @@ public class ControlBarOverKeyboardTest {
         @NonNull @Override public KeyboardHandle.Listener keyboardHandle() {
             return new KeyboardHandle.Listener() {
                 @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { }
-                @Override public boolean homeKeepsKeyboardUp() { return homeKeepsKeyboardUp; }
                 @Override public void shownChanged() { gripShown = bar != null && bar.keyboardGripShown(); }
             };
         }
@@ -498,8 +497,6 @@ public class ControlBarOverKeyboardTest {
         assertFalse("the drawer's sheet has its own", gripShown);
         bar.setUnderSheet(false);
         assertTrue(gripShown);
-        homeKeepsKeyboardUp = true;
-        assertFalse("nothing to put away with where Home keeps it up", bar.keyboardGripShown());
     }
 
     @Test public void theKeyboardHandleFollowsTheFormBothWays() {

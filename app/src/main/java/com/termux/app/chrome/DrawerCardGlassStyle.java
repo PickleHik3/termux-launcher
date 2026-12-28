@@ -2,6 +2,7 @@ package com.termux.app.chrome;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
@@ -9,8 +10,10 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.GlassBackdropTint;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.drawer.AppDrawerSectionSwitchGlass;
 import com.termux.app.terminal.PaneSurfaceStyle;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -207,6 +210,36 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         return opacity();
     }
 
+    /**
+     * Measures what the open card shows at {@code cardOnScreen} and hands {@code shelf} the ink that
+     * reads on it, the launcher's own wherever that one does. True when it moved, so an open
+     * drawer's text is to be coloured again.
+     */
+    public boolean solveInk(@NonNull AppShelf shelf, @NonNull Rect cardOnScreen) {
+        if (mHost.preferences() == null) return false;
+        int face = mChrome.ink().drawerFace(cardOnScreen, sheetOpacity(), sheetColor());
+        if (Color.alpha(face) == 0)
+            return shelf.setDrawerCardInk(face, Color.TRANSPARENT, Color.TRANSPARENT);
+        return shelf.setDrawerCardInk(face, inkOn(face, shelf), inkOn(
+            ColorUtils.compositeColors(ChromeShade.fill(GlassTokens.TILE_FILL), face), shelf));
+    }
+
+    /**
+     * The ink for text on a {@code veil} laid over the card, as a search result's row lays one: what
+     * reads there need not be what reads on the card itself. The launcher's own while the card is
+     * not measured.
+     */
+    public int inkOver(@NonNull AppShelf shelf, int veil) {
+        int face = shelf.drawerCardFace();
+        return Color.alpha(face) == 0 ? shelf.getLauncherTextColor()
+            : inkOn(ColorUtils.compositeColors(veil, face), shelf);
+    }
+
+    private int inkOn(int face, @NonNull AppShelf shelf) {
+        return GlassInk.faceInk(face, shelf.getLauncherTextColor(),
+            mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
+    }
+
     @Override @Nullable public Drawable paneGlassGrainLayer() {
         int grain = paneGlassGrainStrength();
         return grain > 0 ? mChrome.glass().grainLayer(grain) : null;
@@ -255,7 +288,7 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         return isPaneGlassActive();
     }
 
-    /** Solved at the sheets' opacity, Global's with its one floor ({@link SheetGlass}). */
+    /** Solved at the sheets' opacity: the Dock's own, else Global's, with its floor. */
     @Override @NonNull public OnGlass.Resolution widgetInk(@NonNull Rect rootRect, int body,
                                                            int veilColor, int textInk,
                                                            int graphicInk) {

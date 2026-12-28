@@ -29,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -65,6 +66,8 @@ public final class TaiRemoteClient {
     public static final String RETRY_AT_MS = "retry_at_ms";
     /** The text the model wrote for a call the server refused to parse (Groq's tool_use_failed). */
     public static final String FAILED_GENERATION = "failed_generation";
+    /** Set on an error of the moment (a server's own fault, a broken connection): the same request may well be answered. */
+    public static final String PASSING = "passing";
     /** The error code of a request refused because it offered tools ({@link #refusesTools}). */
     public static final String NO_TOOLS = "remote_no_tools";
     static final String PATH_CHAT = "/chat/completions";
@@ -86,6 +89,14 @@ public final class TaiRemoteClient {
     /** A 2×2 solid red PNG, for the "does this model see images" probe. */
     static final String PROBE_IMAGE_DATA_URL = "data:image/png;base64,"
         + "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==";
+
+    /** An account with nothing left, whatever status that came with: no moment's trouble. */
+    private static final Pattern NO_CREDIT = Pattern.compile("quota|billing|budget|balance|credit", Pattern.CASE_INSENSITIVE);
+
+    /** Whether a refusal's code or words speak of the account and not of the moment: waiting lifts no such limit. */
+    public static boolean aboutTheAccount(@NonNull String words) {
+        return NO_CREDIT.matcher(words).find();
+    }
 
     /** The outcome of {@link #checkUrl}. */
     public enum UrlVerdict {
@@ -181,7 +192,7 @@ public final class TaiRemoteClient {
         @NonNull
         public Failure failure() {
             if (refusesKey(status)) return Failure.BAD_KEY;
-            if (status == 429) return Failure.LIMIT;
+            if (status == 429 && !aboutTheAccount(code + " " + error)) return Failure.LIMIT;
             if ("remote_unreachable".equals(code) || "remote_timeout".equals(code)) return Failure.OFFLINE;
             return Failure.OTHER;
         }
@@ -330,7 +341,10 @@ public final class TaiRemoteClient {
         }
         outgoing.put("stream", true);
         if (format == TaiRemoteFormat.MESSAGES) outgoing = TaiMessagesFormat.request(outgoing);
+        JSONObject wanted = outgoing;
+        for (String key : TUNING) if (outgoing.has(key) && REFUSED.contains(refusal(wanted, key))) outgoing = without(outgoing, key);
         long started = System.currentTimeMillis();
+        boolean reached = false;
         HttpURLConnection connection = null;
         try {
             int bodyRetries = 0;
@@ -343,7 +357,14 @@ public final class TaiRemoteClient {
                 }
                 write(connection, outgoing.toString());
                 int status = connection.getResponseCode();
-                if (status >= 200 && status < 300) break;
+                if (status >= 200 && status < 300) {
+                    for (String key : TUNING) {
+                        // What was refused may be one chat's thought, which says nothing of the model.
+                        boolean thought = key.equals("thinking") && TaiMessagesFormat.sendsThoughts(wanted);
+                        if (wanted.has(key) && !outgoing.has(key) && !thought) REFUSED.add(refusal(wanted, key));
+                    }
+                    break;
+                }
                 String retryAfter = connection.getHeaderField("Retry-After");
                 String errorBody = readAll(connection.getErrorStream());
                 cancel.detach(connection);
@@ -369,29 +390,46 @@ public final class TaiRemoteClient {
                 JSONObject failed = source(status, errorCode(status, errorBody), errorMessage(status, errorBody));
                 long serverWait = status == 429 ? serverWaitMs(retryAfter, errorBody, System.currentTimeMillis()) : -1L;
                 if (serverWait >= 0) failed.put(RETRY_AT_MS, System.currentTimeMillis() + serverWait);
+                // A full server (429, 503, 529) was asked again above.
+                if (status >= 500 && status != 501 && status != 503 && status != 529) failed.put(PASSING, true);
                 emitError(sink, failed);
                 return;
             }
+            reached = true;
+            boolean[] finished = new boolean[1];
+            TaiManager.OpenAiStreamSink told = new TaiManager.OpenAiStreamSink() {
+                @Override public void onEvent(@NonNull JSONObject event) throws IOException {
+                    finished[0] |= finishes(event);
+                    sink.onEvent(event);
+                }
+
+                @Override public void onDone() throws IOException {
+                    sink.onDone();
+                }
+            };
             SseReader reader = new SseReader();
             TaiMessagesFormat.Stream messages = format == TaiRemoteFormat.MESSAGES ? new TaiMessagesFormat.Stream() : null;
             try (BufferedReader lines = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = lines.readLine()) != null) {
                     String data = reader.accept(line);
-                    if (data != null && deliver(data, messages, sink)) return;
+                    if (data != null && deliver(data, messages, told)) return;
                 }
                 String rest = reader.finish();
-                if (rest != null && deliver(rest, messages, sink)) return;
+                if (rest != null && deliver(rest, messages, told)) return;
             }
             if (cancel.isCancelled()) {
                 emitError(sink, cancelledSource());
                 return;
             }
+            if (!finished[0]) throw new java.io.EOFException("the answer broke off");
             logExchange("POST", pathOf(format) + " (stream)", 200, System.currentTimeMillis() - started);
             sink.onDone();
         } catch (IOException e) {
             logExchange("POST", pathOf(format) + " (stream)", 0, System.currentTimeMillis() - started);
-            emitError(sink, cancel.isCancelled() ? cancelledSource() : transportError(e));
+            JSONObject failed = cancel.isCancelled() ? cancelledSource() : transportError(e);
+            if (reached && !cancel.isCancelled()) failed.put(PASSING, true);
+            emitError(sink, failed);
         } finally {
             if (connection != null) connection.disconnect();
         }
@@ -608,9 +646,10 @@ public final class TaiRemoteClient {
     }
 
     /**
-     * The one retry a 400 may earn, or {@code null}: a server that names {@code max_tokens} gets
-     * the same value as {@code max_completion_tokens} (OpenAI's reasoning models); one that
-     * objects to {@code response_format} gets the body without it.
+     * The one retry a refused body may earn, or {@code null}: a server that names {@code max_tokens}
+     * gets the same value as {@code max_completion_tokens} (OpenAI's reasoning models); one that
+     * objects to {@code response_format}, {@code temperature} or {@code reasoning_effort} gets the
+     * body without it; one that misses {@code reasoning_content} gets it ({@link #withThoughts}). Some servers answer a field they do not know with 422.
      */
     @Nullable
     private static JSONObject retryBody(@NonNull TaiRemoteFormat format, @NonNull JSONObject sent, int status,
@@ -621,7 +660,7 @@ public final class TaiRemoteClient {
 
     @Nullable
     static JSONObject retryBody(@NonNull JSONObject sent, int status, @Nullable String errorBody) throws JSONException {
-        if (status != 400) return null;
+        if (status != 400 && status != 422) return null;
         String error = errorBody == null ? "" : errorBody.toLowerCase(Locale.ROOT);
         if (sent.has("max_tokens") && error.contains("max_tokens")) {
             JSONObject retry = new JSONObject(sent.toString());
@@ -630,18 +669,72 @@ public final class TaiRemoteClient {
         }
         if (sent.has("response_format")
             && (error.contains("response_format") || error.contains("json_object") || error.contains("json mode"))) {
-            JSONObject retry = new JSONObject(sent.toString());
-            retry.remove("response_format");
-            return retry;
+            return without(sent, "response_format");
         }
+        if (error.contains("reasoning_content")) {
+            JSONObject retry = withThoughts(sent);
+            if (retry != null) return retry;
+        }
+        if (sent.has("temperature") && error.contains("temperature")) return without(sent, "temperature");
+        if (sent.has("reasoning_effort") && (error.contains("reasoning_effort") || error.contains("reasoning effort")
+            || error.contains("reasoning.effort") || error.contains("thinking"))) return without(sent, "reasoning_effort");
         return null;
+    }
+
+    /**
+     * {@code sent} with an empty thought where an answer in it has none, as pi sends it, or {@code null}
+     * when none is missing: DeepSeek and Kimi want one in each, also in those another model gave.
+     */
+    @Nullable
+    private static JSONObject withThoughts(@NonNull JSONObject sent) throws JSONException {
+        JSONObject retry = new JSONObject(sent.toString());
+        JSONArray messages = retry.optJSONArray("messages");
+        boolean added = false;
+        for (int i = 0; messages != null && i < messages.length(); i++) {
+            JSONObject message = messages.optJSONObject(i);
+            if (message == null || !"assistant".equals(message.optString("role")) || message.has("reasoning_content")) continue;
+            message.put("reasoning_content", "");
+            added = true;
+        }
+        return added ? retry : null;
+    }
+
+    /** What an answer goes on without when a service does not take it. */
+    private static final String[] TUNING = {"temperature", "reasoning_effort", "output_config", "thinking"};
+    /**
+     * The values of those a service would not take from a model and then answered without, until the process
+     * ends: an agent asks once a step, and each would be refused first. As few as the user tries out. One may
+     * be refused only beside the other, a temperature while the model thinks say, so both are kept with it.
+     */
+    private static final Set<String> REFUSED = ConcurrentHashMap.newKeySet();
+
+    @NonNull
+    private String refusal(@NonNull JSONObject body, @NonNull String key) {
+        StringBuilder all = new StringBuilder(baseUrl).append(' ').append(body.optString("model")).append(' ').append(key);
+        for (String each : TUNING) all.append(' ').append(body.opt(each));
+        return all.toString();
+    }
+
+    @NonNull
+    private static JSONObject without(@NonNull JSONObject sent, @NonNull String key) throws JSONException {
+        JSONObject retry = new JSONObject(sent.toString());
+        retry.remove(key);
+        return retry;
+    }
+
+    /** Whether {@code chunk} says why the answer ended: without one, a stream that stops was cut off. */
+    private static boolean finishes(@NonNull JSONObject chunk) {
+        JSONArray choices = chunk.optJSONArray("choices");
+        JSONObject choice = choices == null ? null : choices.optJSONObject(0);
+        return choice != null && !choice.isNull("finish_reason");
     }
 
     /**
      * How long to wait before asking again after {@code status}, or {@code -1} for no retry: a 429
      * earns one at most {@link #MAX_RATE_LIMIT_RETRIES} times, a busy server (503, 529) at most
      * {@link #MAX_BUSY_RETRIES} times. The wait is the server's {@code Retry-After} (seconds or a
-     * date), else Gemini's {@code retryDelay} in the body, else a doubling backoff. A wait over
+     * date), else Gemini's {@code retryDelay} in the body, else none for an account with nothing left
+     * ({@link #aboutTheAccount}), else a doubling backoff. A wait over
      * {@link #MAX_RATE_LIMIT_WAIT_MS}, or over what is left of the caller's {@code budgetMs} (what is
      * left of its timeout since the request began), is no retry: the caller hears the error now.
      */
@@ -651,6 +744,7 @@ public final class TaiRemoteClient {
         if (status != 429 && !busy) return -1L;
         if (retriesSoFar >= (busy ? MAX_BUSY_RETRIES : MAX_RATE_LIMIT_RETRIES)) return -1L;
         long wait = serverWaitMs(retryAfter, body, nowMs);
+        if (wait < 0 && !busy && body != null && aboutTheAccount(body)) return -1L;
         if (wait < 0) wait = (busy ? BUSY_BACKOFF_MS : RATE_LIMIT_BACKOFF_MS) << retriesSoFar;
         if (wait > MAX_RATE_LIMIT_WAIT_MS || wait > budgetMs) return -1L;
         return wait;
@@ -852,6 +946,8 @@ public final class TaiRemoteClient {
             // may still read the call from it.
             String generated = error == null ? "" : error.optString(FAILED_GENERATION, "");
             if (!generated.isEmpty()) failed.put(FAILED_GENERATION, generated);
+            int status = failed.optInt("_statusCode");
+            if ((status >= 500 || status == 429) && !aboutTheAccount(code + " " + message)) failed.put(PASSING, true);
             emitError(sink, failed);
             return true;
         }
@@ -905,8 +1001,8 @@ public final class TaiRemoteClient {
 
     // ---------------------------------------------------------------- transport
 
-    /** One for max_tokens, one for response_format; each removes its key, so two is all there are. */
-    private static final int MAX_BODY_RETRIES = 2;
+    /** One for each key {@link #retryBody} takes out or renames, so these are all there are. */
+    private static final int MAX_BODY_RETRIES = 4;
 
     static final class Reply {
         final int status;
@@ -1043,6 +1139,7 @@ public final class TaiRemoteClient {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         connection.setDoOutput(true);
         connection.setRequestProperty("Content-Type", "application/json");
+        if (TaiMessagesFormat.bindsThoughts(body)) connection.setRequestProperty("anthropic-beta", TaiMessagesFormat.BETA);
         connection.setFixedLengthStreamingMode(bytes.length);
         try (OutputStream output = connection.getOutputStream()) {
             output.write(bytes);
