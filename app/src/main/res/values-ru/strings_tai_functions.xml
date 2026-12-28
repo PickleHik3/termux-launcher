@@ -26,7 +26,7 @@
     <string name="tai_fn_name_tidy_dictation">Чистка диктовки</string>
     <string name="tai_fn_name_read_aloud">Чтение вслух</string>
     <string name="tai_fn_name_app_categories">Категории приложений</string>
-    <string name="tai_fn_name_embeddings">Заметки Dawn</string>
+    <string name="tai_fn_name_embeddings">Поиск по смыслу</string>
     <string name="tai_fn_automatic">Автоматически (%1$s)</string>
     <string name="tai_fn_automatic_bare">Автоматически</string>
     <string name="tai_fn_rules_only">Только правила</string>

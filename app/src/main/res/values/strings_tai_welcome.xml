@@ -18,8 +18,8 @@
     <string name="tai_welcome_row_tidy_line">Fixes punctuation after you speak.</string>
     <string name="tai_welcome_row_e4b_assistant_title">Assistant</string>
     <string name="tai_welcome_row_e4b_assistant_line">Answers questions and sorts apps better.</string>
-    <string name="tai_welcome_row_dawn_title">Dawn notes integration</string>
-    <string name="tai_welcome_row_dawn_line">Lets Dawn notes find notes by meaning, not just by the words you typed.</string>
+    <string name="tai_welcome_row_search_title">Search by meaning</string>
+    <string name="tai_welcome_row_search_line">Helps the Assistant find settings by meaning.</string>
 
     <string name="tai_welcome_installed">Installed</string>
 

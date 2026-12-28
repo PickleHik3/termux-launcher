@@ -21,8 +21,9 @@ _Avoid_: default assistant model (its old name), current model, loaded model (a 
 default without being loaded)
 
 **Feature** (AI feature):
-A launcher task that uses a model: the assistant, cleanup, app sorting, Dawn search, Dawn chat, voice
-typing, read aloud. Each has its own row under AI features › What uses it. In code it is a `TaiFunction`.
+A launcher task that uses a model: the assistant, cleanup, app sorting, search by meaning, chat in
+programs, voice typing, read aloud. Each has its own row under AI features › What uses it, except chat in
+programs, which follows the Assistant's. In code it is a `TaiFunction`.
 _Avoid_: function (in prose), role, task
 
 **Feature check**:
@@ -31,8 +32,8 @@ and speculative decoding on and off, and records the result the feature load pla
 _Avoid_: speed test, feature bench
 
 **Feature group**:
-Features that work together and stay loaded together while in use: voice typing and cleanup, Dawn
-search and Dawn chat, a spoken Dawn conversation.
+Features that work together and stay loaded together while in use: voice typing and cleanup, search
+by meaning and chat in programs, a spoken conversation with a program such as dawn.
 _Avoid_: session, bundle
 
 **Feature load plan**:

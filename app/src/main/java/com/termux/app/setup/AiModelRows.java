@@ -204,9 +204,9 @@ final class AiModelRows {
                     lineRes = R.string.tai_welcome_row_e4b_assistant_line;
                     break;
                 default: // dawn_notes
-                    titleRes = R.string.tai_welcome_row_dawn_title;
+                    titleRes = R.string.tai_welcome_row_search_title;
                     glyphRes = R.drawable.ic_symbol_search;
-                    lineRes = R.string.tai_welcome_row_dawn_line;
+                    lineRes = R.string.tai_welcome_row_search_line;
                     break;
             }
             rows.add(new Row(policyRow.id, titleRes, glyphRes, lineRes, modelNames(policyRow),

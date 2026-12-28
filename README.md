@@ -62,7 +62,7 @@ The models run in the launcher's own runtime, on Google's [LiteRT-LM](https://gi
 - Read aloud: text to speech from the terminal and `tai speak`, with the [KittenTTS](https://huggingface.co/litert-community/kitten-tts-nano-0.8) voice
 - Local OpenAI- and Ollama-compatible endpoints on localhost, plus the `tai` command, so aichat and other clients can talk to the phone's own models
 - The app drawer sorts itself into categories
-- Dawn notes: automatic titles, an assistant that can edit the note, read aloud and dictation, and note search by meaning indexed with EmbeddingGemma 2 (dawn is work in progress)
+- Search by meaning: the Assistant finds a setting from your own words, and terminal programs can search the same way, with EmbeddingGemma 2
 
 **Extras**
 
