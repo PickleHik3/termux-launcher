@@ -48,6 +48,7 @@ public class AssistantBashTest {
         folder.newFolder("sub");
         assertEquals("+ ls\nsub\n", run("set -x\nls"));
         assertEquals("+ ls\nsub\n", run("set -ex; ls"));
+        assertEquals("+ ls\nsub\n", run("set -euo pipefail -x; ls"));
         assertEquals("cat\n", run("exec > >(tee log.txt) 2>&1; echo cat | grep a"));
     }
 

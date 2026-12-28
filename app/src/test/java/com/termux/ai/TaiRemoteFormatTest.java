@@ -90,30 +90,31 @@ public class TaiRemoteFormatTest {
             .put(new JSONObject().put("role", "user").put("content", "Hi"))).toString();
     }
 
-    /** An agent asks once a step: a service that takes no temperature is not made to refuse it at each. */
+    /** An agent asks once a step: a service that takes no temperature while it thinks is not made to refuse it at each. */
     @Test
     public void whatAServiceRefusedIsNotSentToItAgain() throws Exception {
         List<String> temperatures = Collections.synchronizedList(new ArrayList<>());
         try (MessagesServer server = new MessagesServer() {
             @Override void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
                                   @NonNull String body) throws Exception {
-                String warm = new JSONObject(body).optString("temperature");
+                JSONObject asked = new JSONObject(body);
+                String warm = asked.optString("temperature");
                 temperatures.add(warm);
-                if (warm.equals("0.2")) reply(client, "400 Bad Request", "application/json",
+                if (warm.equals("0.2") && asked.has("reasoning_effort")) reply(client, "400 Bad Request", "application/json",
                     "{\"error\":{\"message\":\"'temperature' does not support 0.2 with this model.\"}}");
                 else reply(client, "200 OK", "text/event-stream", "data: [DONE]\n\n");
             }
         }) {
-            for (double warm : new double[] {0.2, 0.2, 1}) {
+            for (String effort : new String[] {"high", "high", null}) {
                 new TaiRemoteClient(null, server.address() + "/v1", "key-1", TaiRemoteFormat.OPENAI).chatCompletionsStream(
-                    new JSONObject(chat()).put("temperature", warm).toString(), 5_000L, new TaiManager.OpenAiStreamSink() {
+                    new JSONObject(chat()).put("temperature", 0.2).putOpt("reasoning_effort", effort).toString(), 5_000L, new TaiManager.OpenAiStreamSink() {
                         @Override public void onEvent(@NonNull JSONObject event) { }
 
                         @Override public void onDone() { }
                     }, new TaiRemoteClient.Cancel());
             }
         }
-        assertEquals(java.util.Arrays.asList("0.2", "", "", "1"), temperatures);
+        assertEquals(java.util.Arrays.asList("0.2", "", "", "0.2"), temperatures);
     }
 
     /** One request a connection; what a real server would refuse lands in {@link #refused}. */
