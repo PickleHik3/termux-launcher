@@ -196,8 +196,6 @@ public abstract class SweepBase {
         boolean barReading = true;
         String rail = EditSession.Bar.RAIL_RIGHT;
         int railSize = 100;
-        String barReadings = "cpu,ram,battery,weather,media";
-        String detail = EditSession.Bar.DETAIL_GLYPHS;
         int appsPerPage = 0;
         int appIconSize = 100;
         int appGap = EditSession.Bar.GAP_AUTO;
@@ -332,10 +330,6 @@ public abstract class SweepBase {
                     return held == null ? "" : held;
                 }
                 @Override public void setTools(@NonNull String place, @NonNull String value) { tools.put(place, value); }
-                @NonNull @Override public String readingDetail() { return detail; }
-                @Override public void setReadingDetail(@NonNull String value) { detail = value; }
-                @NonNull @Override public String readings() { return barReadings; }
-                @Override public void setReadings(@NonNull String shown) { barReadings = shown; }
                 @Override public int appsPerPage() { return appsPerPage; }
                 @Override public void setAppsPerPage(int apps) { appsPerPage = apps; }
                 @Override public int appsPerPageCapacity() { return 6; }
@@ -466,8 +460,6 @@ public abstract class SweepBase {
             m.put("bar.reading", String.valueOf(barReading));
             m.put("bar.rail", rail);
             m.put("bar.railSize", String.valueOf(railSize));
-            m.put("bar.readings", barReadings);
-            m.put("bar.detail", detail);
             m.put("bar.appsPerPage", String.valueOf(appsPerPage));
             m.put("bar.appIconSize", String.valueOf(appIconSize));
             m.put("bar.appGap", String.valueOf(appGap));

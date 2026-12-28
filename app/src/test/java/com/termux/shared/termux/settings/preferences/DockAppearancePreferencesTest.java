@@ -50,15 +50,6 @@ public class DockAppearancePreferencesTest {
     }
 
     @Test
-    public void dockHeightRejectsValuesOutsideSupportedStorageRange() {
-        preferences.setAppLauncherBarHeightScale(-1f);
-        assertEquals(0.4f, preferences.getAppLauncherBarHeightScale(), 0f);
-
-        preferences.setAppLauncherBarHeightScale(4f);
-        assertEquals(3f, preferences.getAppLauncherBarHeightScale(), 0f);
-    }
-
-    @Test
     public void cornerRadiusIsTheOneCornersInItsBounds() {
         // One Corners (spec one-bar-geometry-2026-12-13): the Look's, 0 to 24, no "auto".
         assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_LOOK_CORNERS_DP,

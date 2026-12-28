@@ -1670,16 +1670,6 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TRMX_BAR_READING = true;
 
         /**
-         * How the dock's indicators read (#493): "glyphs", the filled glyphs alone (the default,
-         * today's look), or "values", each glyph with its percentage beside it where the dock has
-         * the room; where it has not, the glyphs stand alone.
-         */
-        public static final String KEY_TRMX_BAR_READING_DETAIL = "terl_bar_reading_detail";
-        public static final String TRMX_BAR_READING_DETAIL_GLYPHS = "glyphs";
-        public static final String TRMX_BAR_READING_DETAIL_VALUES = "values";
-        public static final String DEFAULT_VALUE_TRMX_BAR_READING_DETAIL = TRMX_BAR_READING_DETAIL_GLYPHS;
-
-        /**
          * Which readings the dock's status shows, each on by default: the processor, memory,
          * battery, weather and what is playing. Their own keys under Trmx: the classic status
          * row's switches start off for the processor, memory and battery.

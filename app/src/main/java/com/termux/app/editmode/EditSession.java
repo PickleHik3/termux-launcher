@@ -199,28 +199,6 @@ public final class EditSession {
         /** Writes the tools {@code place} holds ({@link #tools}'s form) and has the bar follow at once. */
         void setTools(@NonNull String place, @NonNull String tools);
 
-        /** {@link #readingDetail}'s two choices: the glyphs alone, or each with its value. */
-        String DETAIL_GLYPHS = "glyphs";
-        String DETAIL_VALUES = "values";
-
-        /** How the indicators read: {@link #DETAIL_GLYPHS} or {@link #DETAIL_VALUES} (#493). */
-        @NonNull
-        default String readingDetail() {
-            return DETAIL_GLYPHS;
-        }
-
-        /** Writes {@link #readingDetail} and has the bar follow at once. */
-        default void setReadingDetail(@NonNull String detail) {}
-
-        /** The readings switched on, as words joined by commas, "-" for none ({@code BarReadingSwitches}). */
-        @NonNull
-        default String readings() {
-            return "cpu,ram,battery,weather,media";
-        }
-
-        /** Writes {@link #readings} and has the bar follow at once. */
-        default void setReadings(@NonNull String shown) {}
-
         /** Apps a page of the dock holds as chosen (#501): 0 is as many as fit. */
         default int appsPerPage() {
             return 0;
@@ -446,8 +424,7 @@ public final class EditSession {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, READABLE_GLASS, LOOK, ICON_PACK, THEME, DIM, HOME_DIM, DRIFT,
             COLOURS,
             COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_RAIL_SIZE, BAR_TOOLS_HOME,
-            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_ICON_SIZE, BAR_GAP, BAR_DETAIL,
-            BAR_READINGS }
+            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_ICON_SIZE, BAR_GAP }
 
         /** Custom's Tint, in percent (#497). */
         public static final Setting CUSTOM_TINT = new Setting(Kind.CUSTOM_TINT, null, null);
@@ -512,9 +489,6 @@ public final class EditSession {
         /** The dock's app icons' size, in percent, and the space between them, in dp (-1: spread evenly). */
         public static final Setting BAR_ICON_SIZE = new Setting(Kind.BAR_ICON_SIZE, null, null);
         public static final Setting BAR_GAP = new Setting(Kind.BAR_GAP, null, null);
-        static final Setting BAR_DETAIL = new Setting(Kind.BAR_DETAIL, null, null);
-        /** The five reading switches. */
-        static final Setting BAR_READINGS = new Setting(Kind.BAR_READINGS, null, null);
 
         @NonNull private final Kind kind;
         @Nullable private final TrmxSurface surface;
@@ -654,8 +628,6 @@ public final class EditSession {
                     case BAR_APPS: return BAR_APPS;
                     case BAR_ICON_SIZE: return BAR_ICON_SIZE;
                     case BAR_GAP: return BAR_GAP;
-                    case BAR_DETAIL: return BAR_DETAIL;
-                    case BAR_READINGS: return BAR_READINGS;
                     default: return null;
                 }
             } catch (IllegalArgumentException e) {
@@ -964,13 +936,6 @@ public final class EditSession {
         if (!editable(setting)) return;
         reconcile();
         oneStep(setting, value);
-    }
-
-    /** Picks how the dock's indicators read, {@link Bar#DETAIL_GLYPHS} or {@link Bar#DETAIL_VALUES}, as one step. */
-    public void setBarReadingDetail(@NonNull String value) {
-        if (!editable(Setting.BAR_DETAIL)) return;
-        reconcile();
-        oneStep(Setting.BAR_DETAIL, value);
     }
 
     /** Sets how many apps a page of the dock holds, 0 for as many as fit, as one step. */
@@ -1433,9 +1398,7 @@ public final class EditSession {
             case BAR_APPS:
             case BAR_ICON_SIZE:
             case BAR_GAP:
-            case BAR_STATUS:
-            case BAR_DETAIL:
-            case BAR_READINGS: return mBar != null;
+            case BAR_STATUS: return mBar != null;
             default: return true;
         }
     }
@@ -1483,8 +1446,6 @@ public final class EditSession {
             case BAR_APPS: return mBar == null ? null : mBar.appsPerPage();
             case BAR_ICON_SIZE: return mBar == null ? null : mBar.appIconSize();
             case BAR_GAP: return mBar == null ? null : mBar.appGap();
-            case BAR_DETAIL: return mBar == null ? null : mBar.readingDetail();
-            case BAR_READINGS: return mBar == null ? null : mBar.readings();
             default: return null;
         }
     }
@@ -1539,8 +1500,6 @@ public final class EditSession {
             case BAR_APPS: if (mBar != null) mBar.setAppsPerPage((Integer) value); break;
             case BAR_ICON_SIZE: if (mBar != null) mBar.setAppIconSize((Integer) value); break;
             case BAR_GAP: if (mBar != null) mBar.setAppGap((Integer) value); break;
-            case BAR_DETAIL: if (mBar != null) mBar.setReadingDetail((String) value); break;
-            case BAR_READINGS: if (mBar != null) mBar.setReadings((String) value); break;
             default: break;
         }
     }

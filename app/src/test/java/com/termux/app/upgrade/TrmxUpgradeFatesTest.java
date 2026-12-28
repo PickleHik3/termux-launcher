@@ -80,7 +80,7 @@ public class TrmxUpgradeFatesTest {
     @Test
     public void theRowsThatRetireAreDropped() {
         for (SettingDeclaration each : new SettingDeclaration[] {
-            SettingDeclarations.PAGE_TRANSITION, SettingDeclarations.DOCK_STYLE,
+            SettingDeclarations.DOCK_STYLE,
             SettingDeclarations.STATUS_BATTERY, SettingDeclarations.STATUS_MEDIA,
             SettingDeclarations.STATUS_WEATHER, SettingDeclarations.STATUS_CLOCK_AM_PM,
             SettingDeclarations.NOTIFICATION_BADGE_STYLE, SettingDeclarations.QUICK_REPLY_SWIPE}) {

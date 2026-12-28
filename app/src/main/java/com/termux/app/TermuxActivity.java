@@ -12960,30 +12960,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyBarDeck();
             }
 
-            @NonNull @Override public String readingDetail() {
-                return mPreferences == null ? DETAIL_GLYPHS : mPreferences.getTrmxBarReadingDetail();
-            }
-
-            @Override public void setReadingDetail(@NonNull String detail) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarReadingDetail(detail);
-                applyBarReadingDetail();
-            }
-
-            @NonNull @Override public String readings() {
-                return mPreferences == null ? "-" : com.termux.app.controlbar.BarReadingSwitches.shownList(
-                    mPreferences::isTrmxBarReadingOn);
-            }
-
-            @Override public void setReadings(@NonNull String shown) {
-                if (mPreferences == null) return;
-                for (com.termux.app.controlbar.ReadingKind kind : com.termux.app.controlbar.BarReadingSwitches.SWITCHED) {
-                    mPreferences.setTrmxBarReadingOn(com.termux.app.controlbar.BarReadingSwitches.keyOf(kind),
-                        com.termux.app.controlbar.BarReadingSwitches.listed(shown, kind));
-                }
-                applyBarReadingDetail();
-            }
-
             @Override public boolean reading() {
                 return mPreferences == null || mPreferences.isTrmxBarReadingShown();
             }
@@ -13178,11 +13154,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case FOLD_TABS: mPreferences.setTrmxWindowsFoldTabs((Integer) value != 0); break;
                     case DOCK_CLOCK_FACE:
                         mPreferences.setTrmxDockClockFace((String) value);
-                        applyBarReadingDetail();
+                        applyBarFaces();
                         break;
                     case DOCK_NAVIGATION_LOOK:
                         mPreferences.setTrmxDockNavigationLook((String) value);
-                        applyBarReadingDetail();
+                        applyBarFaces();
                         break;
                     case UNFOCUSED_DIM: mPreferences.setTrmxWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTrmxWindowsRimColour((String) value); break;
@@ -14777,8 +14753,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Folds every number the layout pass reads besides the layout itself into one key. */
     private long placeLayoutPassSizes() {
-        long key = Float.floatToIntBits(mAppliedDockHeightScale);
-        key = key * 31 + Float.floatToIntBits(mAppliedKeyboardHeightScale);
+        long key = Float.floatToIntBits(mAppliedKeyboardHeightScale);
         key = key * 31 + mAppliedKeyboardChinDp;
         key = key * 31 + mLastDisplayCutoutInsetLeft;
         key = key * 31 + mLastDisplayCutoutInsetRight;
@@ -14790,8 +14765,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void doSyncPlaceLayout() {
-        // The dock's height, the keyboard's height and its chin are the orientation's, so a turn
-        // of the screen, or a grip dragged, has to re-read them. The look
+        // The keyboard's height and its chin are the orientation's, so a turn of the screen, or a
+        // grip dragged, has to re-read them. The look
         // itself is every place's, so nothing else here depends on where the wall stands.
         Trace.beginSection("Place.sizes");
         boolean sizesMoved = applyPlaceSizes();
@@ -14894,21 +14869,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    /** The three sizes as last applied, so a place or a turn that moves one is noticed. */
-    private float mAppliedDockHeightScale = Float.NaN;
+    /** The keyboard's sizes as last applied, so a place or a turn that moves one is noticed. */
     private float mAppliedKeyboardHeightScale = Float.NaN;
     private int mAppliedKeyboardChinDp = -1;
 
     /** Whether the sizes the orientation on screen asks for have moved since. */
     private boolean applyPlaceSizes() {
         if (mPreferences == null) return false;
-        float dock = mPreferences.getAppLauncherBarHeightScale();
         float keyboard = mPreferences.getInAppKeyboardHeightScale();
         int chin = mPreferences.getInAppKeyboardBottomPadding();
-        boolean moved = Float.compare(dock, mAppliedDockHeightScale) != 0
-            || Float.compare(keyboard, mAppliedKeyboardHeightScale) != 0
+        boolean moved = Float.compare(keyboard, mAppliedKeyboardHeightScale) != 0
             || chin != mAppliedKeyboardChinDp;
-        mAppliedDockHeightScale = dock;
         mAppliedKeyboardHeightScale = keyboard;
         mAppliedKeyboardChinDp = chin;
         return moved;
@@ -25732,7 +25703,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setTopBarCameraBox(mCameraBox, screenTopCornerPx());
         syncPanesFullScreenTop();
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
-        applyBarReadingDetail();
+        applyBarFaces();
         applyBarStatusPlace();
         // The stored Apps per page and Reflection (#501), from the first frame after each start.
         applyBarDeck();
@@ -25837,8 +25808,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
-                || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
@@ -25858,11 +25827,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
             }
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK.equals(key)
-                || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)) {
-                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK.equals(key)) {
+                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarFaces);
             }
             // A write to the Reading row's settings turns the slot on or off.
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
@@ -26303,7 +26270,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Hands the bar the face its clock item wears and the look of its navigation item. */
-    private void applyBarReadingDetail() {
+    private void applyBarFaces() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setClockFace(mPreferences.getTrmxDockClockFace());
         mControlBar.setNavigationLook(mPreferences.getTrmxDockNavigationLook());

@@ -44,13 +44,16 @@ final class SettingsReference {
             @Override public void write(@NonNull Map<String, String> documents) { }
         }, false);
         List<SettingAdapter> adapters = new ArrayList<>();
+        // As LauncherSettingsAdapters.forDevice: the look first, then what still reads the older grid.
+        adapters.add(new TrmxLookSettingsAdapter(new com.termux.app.look.StoredTrmxLookStore(
+            new com.termux.app.look.MemoryLookStore())));
         adapters.add(new LookSettingsAdapter(new LookGrid(new LookGrid.MemoryStore()),
             new LookCommand.TerminalBackground() {
                 @Override public int get(@NonNull LookCommand.Setting setting) {
                     return setting.shipped;
                 }
                 @Override public void set(@NonNull LookCommand.Setting setting, int value) { }
-            }, () -> { }));
+            }, () -> { }, TrmxLookSettingsAdapter::claims));
         adapters.add(new FontSizeSettingsAdapter(store, 1f, ""));
         adapters.add(new LeaderChordSettingAdapter(store));
         adapters.add(new SearchPrefixSettingAdapter(store));
@@ -111,7 +114,7 @@ final class SettingsReference {
                 .append("|---|---|---|---|---|\n");
             for (SettingsRegistry.Entry entry : registry().list()) {
                 SettingDeclaration declaration = entry.declaration;
-                if (!shown(declaration) || !sectionOf(declaration.id).equals(heading)) continue;
+                if (!sectionOf(declaration.id).equals(heading)) continue;
                 page.append("| ").append(declaration.title)
                     .append(" | `").append(declaration.id).append('`')
                     .append(" | ").append(values(declaration))
@@ -125,14 +128,9 @@ final class SettingsReference {
         return page.toString();
     }
 
-    /** Whether the page lists the setting: retired look properties stay in `config list` only. */
-    static boolean shown(@NonNull SettingDeclaration declaration) {
-        return !LookSettingsAdapter.RETIRED.equals(declaration.summary);
-    }
-
     @NonNull
     private static String sectionOf(@NonNull String id) {
-        if (id.startsWith("look.")) return "Look";
+        if (id.equals("look") || id.startsWith("look.")) return "Look";
         if (id.startsWith("keys.")) return "Keys";
         if (id.startsWith("layout.")) return "Layout sizes";
         if (id.startsWith("motion.") || id.startsWith("battery.") || id.startsWith("glass.")

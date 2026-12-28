@@ -228,17 +228,15 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * Where the three sizes the layout owns actually live once the launcher has a layout store.
+     * Where the two sizes the layout owns actually live once the launcher has a layout store.
      *
-     * <p>Dock height, keyboard height and the keyboard's chin are laid out per orientation, and
+     * <p>The keyboard's height and its chin are laid out per orientation, and
      * shared by every place like the rest of the layout. The launcher installs the layout store
      * here through {@link #setPlaceSizes}, so the getters below keep their signatures and start
      * answering for the orientation on screen. Nothing installed leaves the global values the
      * launcher kept before, which is what the Settings screens and the tests read.
      */
     public interface PlaceSizes {
-        float dockHeightScale();
-        void setDockHeightScale(float value);
         float keyboardHeightScale();
         void setKeyboardHeightScale(float value);
         int keyboardChinDp();
@@ -246,30 +244,9 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     @Nullable private PlaceSizes mPlaceSizes;
 
-    /** Hands the three per-place sizes to the layout store. Null puts them back on the file. */
+    /** Hands the per-place sizes to the layout store. Null puts them back on the file. */
     public void setPlaceSizes(@Nullable PlaceSizes placeSizes) {
         mPlaceSizes = placeSizes;
-    }
-
-    public float getAppLauncherBarHeightScale() {
-        if (mPlaceSizes != null) return mPlaceSizes.dockHeightScale();
-        return getSharedAppLauncherBarHeightScale();
-    }
-
-    public void setAppLauncherBarHeightScale(float value) {
-        if (mPlaceSizes != null) {
-            mPlaceSizes.setDockHeightScale(value);
-            return;
-        }
-        SharedPreferenceUtils.setFloat(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_BAR_HEIGHT,
-            clampAppLauncherBarHeightScale(value), false);
-    }
-
-    /** The dock height the launcher kept for everything, before it became a layout value. */
-    public float getSharedAppLauncherBarHeightScale() {
-        float heightScale = SharedPreferenceUtils.getFloat(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_BAR_HEIGHT, TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT);
-        return DataUtils.rangedOrDefault(heightScale, TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT,
-            TERMUX_APP.MIN_APP_LAUNCHER_BAR_HEIGHT, TERMUX_APP.MAX_APP_LAUNCHER_BAR_HEIGHT);
     }
 
     public static float clampAppLauncherBarHeightScale(float value) {
@@ -865,16 +842,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_READING_DETAIL}: glyphs or values. */
-    @NonNull
-    public String getTrmxBarReadingDetail() {
-        String detail = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_DETAIL, true);
-        return TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_READING_DETAIL_VALUES.equals(detail)
-            ? detail : TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_READING_DETAIL_GLYPHS;
-    }
-
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APPS_PER_PAGE}: 0 is as many as fit. */
     public int getTrmxBarAppsPerPage() {
         int apps = SharedPreferenceUtils.getInt(mSharedPreferences,
@@ -1018,17 +985,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         String stored = SharedPreferenceUtils.getString(mSharedPreferences,
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION, null, true);
         return !TermuxPreferenceConstants.TERMUX_APP.TRMX_DOCK_SWIPE_DIRECTIONAL.equals(stored);
-    }
-
-    /** Writes {@link #isTrmxBarReadingOn}. */
-    public void setTrmxBarReadingOn(@NonNull String key, boolean on) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, key, on, false);
-    }
-
-    /** Writes {@link #getTrmxBarReadingDetail}. */
-    public void setTrmxBarReadingDetail(@NonNull String detail) {
-        SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL, detail, false);
     }
 
     /**

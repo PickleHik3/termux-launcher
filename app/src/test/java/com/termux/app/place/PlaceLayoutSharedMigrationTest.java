@@ -111,7 +111,7 @@ public class PlaceLayoutSharedMigrationTest {
 
         // The stored form; the keyboard itself wears the one form Home's layout holds.
         assertEquals("split", read("layout.landscape.keyboard_form"));
-        assertEquals(0.9f, store.dockHeightScale(PlaceOrientation.LANDSCAPE), 0.0001f);
+        assertEquals(0.9f, ((Number) read("layout.landscape.dock_height")).floatValue(), 0.0001f);
         assertEquals(0.25f, store.floatingKeyboardX(PlaceOrientation.LANDSCAPE), 0.0001f);
         assertEquals(0.75f, store.floatingKeyboardY(PlaceOrientation.LANDSCAPE), 0.0001f);
         // Nothing the terminal never stored is pinned: it still answers with the default.

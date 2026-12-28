@@ -21,9 +21,6 @@ public final class HomeSettings {
 
     private HomeSettings() {}
 
-    /** Page transition: Home's pages slide, always (#513). A stored value is kept and changes nothing. */
-    public static final String KEY_PAGE_TRANSITION = "app_launcher_home_page_transition";
-
     /**
      * Settings › Home › Icons and labels: the icon's size, a {@link
      * com.termux.app.launcher.widget.HomeIconSize} preset ({@code small}, {@code default} or
@@ -60,7 +57,7 @@ public final class HomeSettings {
         if (KEY_BADGE_STYLE.equals(key)) return true;
         if (KEY_PAGE_INDICATOR.equals(key) || KEY_LAYOUT_LOCKED.equals(key)
             || KEY_FOLDER_DENSITY.equals(key)) return true;
-        if (KEY_PAGE_TRANSITION.equals(key) || KEY_ICON_SCALE.equals(key) || KEY_LABEL_SIZE.equals(key)
+        if (KEY_ICON_SCALE.equals(key) || KEY_LABEL_SIZE.equals(key)
             || KEY_LABEL_TWO_LINES.equals(key) || KEY_LABEL_SHADOW.equals(key)
             || KEY_LABELS_SHOWN.equals(key)) return true;
         for (HomeGestures.Gesture gesture : HomeGestures.Gesture.values()) {
