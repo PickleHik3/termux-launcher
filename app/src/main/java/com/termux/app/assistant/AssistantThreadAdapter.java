@@ -688,7 +688,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantUi.bodySmall(body, p.onErrorContainer);
             title.setText(AssistantRows.errorTitle(kind));
             int bodyRes = AssistantRows.errorBody(kind, r.offerE2b);
-            AssistantUi.setVisible(body, bodyRes != 0);
+            String said = kind == AssistantRows.ErrorKind.SAID ? AssistantMessage.serverWords(r.text) : "";
+            AssistantUi.setVisible(body, bodyRes != 0 || !said.isEmpty());
             long liftsAt = AssistantRows.freeLimitLiftsAt(r);
             long now = System.currentTimeMillis();
             if (liftsAt > now) {
@@ -698,6 +699,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                         java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)));
             } else if (bodyRes != 0) {
                 body.setText(bodyRes);
+            } else {
+                body.setText(said);
             }
             icon.setColorFilter(p.onErrorContainer);
             AssistantRows.ErrorAction action = AssistantRows.errorAction(kind);

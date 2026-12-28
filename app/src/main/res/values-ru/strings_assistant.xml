@@ -122,6 +122,7 @@
     <string name="assistant_error_model_gone">На сервере больше нет этой модели.</string>
     <string name="assistant_error_key_refused">Сервер не принял ваш ключ.</string>
     <string name="assistant_error_free_settings_body">Проверьте его в настройках, раздел ИИ.</string>
+    <string name="assistant_error_said">Сервер ответил ошибкой.</string>
     <string name="assistant_error_offline">Сервер недоступен.</string>
     <string name="assistant_error_offline_body">Проверьте подключение и повторите.</string>
     <string name="assistant_use_e2b">Взять Gemma E2B</string>

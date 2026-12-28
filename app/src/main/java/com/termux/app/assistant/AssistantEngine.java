@@ -1325,7 +1325,7 @@ public final class AssistantEngine implements Conversation.Runner {
                 }
                 g.toolsRefused = TaiRemoteClient.NO_TOOLS.equals(event.errorCode);
                 g.errorCode = AssistantMessage.remoteErrorFor(event.errorCode,
-                    tai.optInt("_statusCode", 0), tai.optLong(TaiRemoteClient.RETRY_AT_MS, 0L));
+                    tai.optInt("_statusCode", 0), tai.optLong(TaiRemoteClient.RETRY_AT_MS, 0L), tai.optString("message", ""));
                 return;
             case DONE:
                 return;

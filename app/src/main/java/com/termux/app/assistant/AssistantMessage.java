@@ -3,6 +3,8 @@ package com.termux.app.assistant;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.ai.TaiRemoteClient;
+
 import java.util.Locale;
 
 /** One message of a chat, as stored. */
@@ -41,6 +43,8 @@ public final class AssistantMessage {
     public static final String ERROR_MODEL_GONE = "model_gone";
     /** The online server refused the key. */
     public static final String ERROR_KEY_REFUSED = "key_refused";
+    /** Anything else the online server refused, written {@code said@<its own words>}; {@link #serverWords} reads them back. */
+    public static final String ERROR_SAID = "said";
     /** The online server could not be reached. */
     public static final String ERROR_OFFLINE = "offline";
 
@@ -180,14 +184,18 @@ public final class AssistantMessage {
 
     /**
      * Maps an online server's error to the code the page words: its code as the client read it,
-     * the HTTP status, and when a refused 429 lifts (epoch ms, 0 when the server named no wait).
-     * Never null.
+     * the HTTP status, when a refused 429 lifts (epoch ms, 0 when the server named no wait), and
+     * what the server said, kept when no code here words it. Never null.
      */
     @NonNull
-    public static String remoteErrorFor(@Nullable String raw, int status, long liftsAtMs) {
+    public static String remoteErrorFor(@Nullable String raw, int status, long liftsAtMs, @Nullable String words) {
         String code = raw == null ? "" : raw.toLowerCase(Locale.ROOT);
         // The client's own refusals name no server's state, whatever status they carry.
         if (code.equals("remote_not_configured") || code.equals("remote_url_refused")) return ERROR_OTHER;
+        // An account with nothing left, or a model outside its plan, does not come back on its own.
+        if (status == 402 || (status == 429 && liftsAtMs <= 0 && TaiRemoteClient.aboutTheAccount(code + " " + words))) {
+            return said(words);
+        }
         // A 413 rate_limit (one request over the per-minute cap) never lifts by waiting.
         if (status == 429 || (status != 413 && code.contains("rate_limit"))) {
             return liftsAtMs > 0 ? ERROR_FREE_LIMIT + "@" + liftsAtMs : ERROR_FREE_LIMIT;
@@ -200,7 +208,20 @@ public final class AssistantMessage {
         if (status == 401 || status == 403 || code.equals("invalid_api_key")) return ERROR_KEY_REFUSED;
         if (code.equals("remote_unreachable")) return ERROR_OFFLINE;
         if (code.equals("remote_timeout")) return ERROR_TIMEOUT;
-        return ERROR_OTHER;
+        return said(words);
+    }
+
+    /** The server's words as a code; {@link #ERROR_OTHER} when it sent none, or a web page in their place. */
+    @NonNull
+    private static String said(@Nullable String words) {
+        String said = words == null ? "" : words.trim();
+        return said.isEmpty() || said.startsWith("<") ? ERROR_OTHER : ERROR_SAID + "@" + said;
+    }
+
+    /** What the server said, from its code; empty for any other code. */
+    @NonNull
+    public static String serverWords(@Nullable String code) {
+        return code != null && code.startsWith(ERROR_SAID + "@") ? code.substring(ERROR_SAID.length() + 1) : "";
     }
 
     /** When a free limit lifts, in epoch ms, from its code; 0 when the code names no time. */

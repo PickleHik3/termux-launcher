@@ -118,6 +118,7 @@
     <string name="assistant_error_model_gone">Der Server bietet dieses Modell nicht mehr an.</string>
     <string name="assistant_error_key_refused">Der Server hat deinen Schlüssel nicht akzeptiert.</string>
     <string name="assistant_error_free_settings_body">Prüfe ihn in den Einstellungen unter „KI“.</string>
+    <string name="assistant_error_said">Der Server hat mit einem Fehler geantwortet.</string>
     <string name="assistant_error_offline">Der Server ist nicht erreichbar.</string>
     <string name="assistant_error_offline_body">Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="assistant_use_e2b">Gemma E2B verwenden</string>
