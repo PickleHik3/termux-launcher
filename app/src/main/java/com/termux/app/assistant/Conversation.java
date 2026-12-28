@@ -106,6 +106,11 @@ final class Conversation {
             return null;
         }
 
+        /** The model writing this answer is known, and is not asked for its mood. */
+        default boolean isMoodless(long messageId) {
+            return false;
+        }
+
         /** The first question of a new chat is about to go out. */
         default void chatBegun(long chatId) {
         }
@@ -193,6 +198,8 @@ final class Conversation {
         @Nullable AssistantJob job;
         /** The summary the running answer of this chat is; null for any other answer. */
         @Nullable AssistantMissed missed;
+        /** The model writing the running answer of this chat says no mood: the face shows what it is doing. */
+        boolean moodless;
         /** What this chat's waiting questions wait for, and the title of the chat it names; null when none waits. */
         @Nullable Waits waits;
         @NonNull String waitsTitle = "";
@@ -382,6 +389,7 @@ final class Conversation {
             wroteId = writing;
             now.job = runner.liveJob(writing);
             now.missed = runner.liveMissed(writing);
+            now.moodless = runner.isMoodless(writing);
         } else {
             now.ending = wroteId != 0L && now.staleStreaming() && messages.get(messages.size() - 1).id == wroteId;
         }

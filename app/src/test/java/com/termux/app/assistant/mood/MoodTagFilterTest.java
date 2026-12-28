@@ -55,7 +55,7 @@ public class MoodTagFilterTest {
         assertSameWhateverTheSplit("Run `ls` or `a[0]`", "Run `ls` or `a[0]`");
         MoodTagFilter filter = new MoodTagFilter();
         run(filter, "Hi\n`" + TAG + "`");
-        assertEquals("\n" + TAG, filter.rawTag());
+        assertEquals("and it is read all the same", 2, filter.tag().count);
     }
 
     @Test
@@ -63,7 +63,6 @@ public class MoodTagFilterTest {
         MoodTagFilter filter = new MoodTagFilter();
         run(filter, "Hi\n", TAG, "\n");
         assertEquals(2, filter.tag().count);
-        assertEquals("\n" + TAG + "\n", filter.rawTag());
     }
 
     @Test
@@ -92,7 +91,6 @@ public class MoodTagFilterTest {
         MoodTagFilter empty = new MoodTagFilter();
         assertEquals("A", run(empty, "A\n[[mood: ]]"));
         assertTrue(empty.tag().isEmpty());
-        assertEquals("[[mood: ]]", empty.rawTag().trim());
 
         // No colon: not a candidate, shown as written.
         assertSameWhateverTheSplit("A\n[[mood happiness]]", "A\n[[mood happiness]]");
@@ -150,6 +148,5 @@ public class MoodTagFilterTest {
         MoodTagFilter filter = new MoodTagFilter();
         run(filter, "x " + TAG + " y");
         assertTrue(filter.tag().isEmpty());
-        assertEquals("", filter.rawTag());
     }
 }

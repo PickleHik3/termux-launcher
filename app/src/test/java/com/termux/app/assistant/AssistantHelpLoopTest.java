@@ -12,7 +12,6 @@ import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.FeatureRequest;
-import com.termux.app.assistant.mood.MoodTagPrompt;
 import com.termux.shared.termux.settings.registry.InMemorySettingStore;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingStore;
@@ -212,8 +211,7 @@ public class AssistantHelpLoopTest {
         assertEquals(1, transport.bodies.size());
         JSONObject body = transport.bodies.get(0);
         assertFalse(body.has("tools"));
-        assertEquals(AssistantHelpTurn.LOCAL_INSTRUCTIONS + "\n\n" + MoodTagPrompt.TEXT,
-            message(body, 0).getString("content"));
+        assertEquals(AssistantHelpTurn.LOCAL_INSTRUCTIONS, message(body, 0).getString("content"));
         String question = message(body, -1).getString("content");
         assertTrue(question, question.startsWith("change my background\n\n" + AssistantHelpTurn.LOCAL_EXCERPTS_LEAD));
         assertTrue(question, question.contains("Wallpaper\nPick a photo"));

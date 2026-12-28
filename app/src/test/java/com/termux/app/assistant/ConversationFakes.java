@@ -86,6 +86,7 @@ final class ConversationFakes {
         long generatingChat = -1L;
         long generatingMessage;
         AssistantJob job;
+        boolean moodless;
         boolean ready = true;
         /** What {@link #calls} held when stop was asked, to show what came before it. */
         List<String> beforeStop;
@@ -168,6 +169,8 @@ final class ConversationFakes {
         @Override public boolean isGenerating(long chatId) { return generating && generatingChat == chatId || alsoChat == chatId; }
 
         @Override public AssistantJob liveJob(long messageId) { return messageId != 0L && messageId == alsoMessage ? alsoJob : generating && messageId == generatingMessage ? job : null; }
+
+        @Override public boolean isMoodless(long messageId) { return moodless && generating && messageId == generatingMessage; }
 
         @Override public long generatingMessageId(long chatId) { return !isGenerating(chatId) ? 0L : chatId == alsoChat ? alsoMessage : generatingMessage; }
 

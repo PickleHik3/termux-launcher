@@ -264,6 +264,19 @@ public class ConversationTest {
         assertTrue(io.work.isEmpty());
     }
 
+    @Test public void thePageHearsThatTheModelSaysNoMoodWhileItWritesAnAnswer() {
+        long id = chatWith("one");
+        c.attach();
+        c.open(id);
+        settle();
+        runner.moodless = true;
+        assertFalse(c.snapshot().moodless);
+        runner.answering(id, 77);
+        assertTrue(c.snapshot().moodless);
+        runner.moodless = false;
+        assertFalse(c.snapshot().moodless);
+    }
+
     @Test public void aChangeInAnotherChatIsIgnored() {
         long id = chatWith("one", "two");
         c.attach();

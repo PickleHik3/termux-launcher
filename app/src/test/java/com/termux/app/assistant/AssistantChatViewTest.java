@@ -452,7 +452,7 @@ public class AssistantChatViewTest {
     private static AssistantChatView worked(AssistantJob job, AssistantRows.Context context) {
         AssistantChatView chat = attached();
         chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
-            "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, null, job.toJson())),
+            "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson())),
             -1, context));
         float d = chat.getResources().getDisplayMetrics().density;
         layout(chat, Math.round(360 * d), Math.round(700 * d));
@@ -493,7 +493,7 @@ public class AssistantChatViewTest {
     @Test
     public void aTappedLineKeepsTheFocusAndTheThreadStaysThoughMoreIsWritten() {
         AssistantChatView chat = longChat(new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Now.\n\nDone.",
-            AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, null,
+            AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null,
             ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive").toJson()));
         int top = topOf(chat, "make");
         chat.followSoon();
@@ -520,7 +520,7 @@ public class AssistantChatViewTest {
     public void whatAStepOpensComesUnderItAtTheEndOfTheThread() {
         AssistantJob job = ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive");
         opensUnderItself("make", new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE,
-            null, 2, null, null, null, null, null, null, null, null, job.toJson()));
+            null, 2, null, null, null, null, null, null, null, job.toJson()));
     }
 
     @Test
@@ -577,7 +577,7 @@ public class AssistantChatViewTest {
             job = job.with("make", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PROGRAM, said.length());
         }
         List<AssistantMessage> messages = Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
-            said + "\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, null, job.toJson()));
+            said + "\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson()));
         AssistantRows.Context context = new AssistantRows.Context();
         chat.adapter().submit(AssistantRows.build(messages, -1, context));
         layout(chat, w, h);
@@ -603,7 +603,7 @@ public class AssistantChatViewTest {
         for (int i = 0; i < AssistantMissed.MAX_APPS; i++) apps.add(new AssistantMissed.App("p" + i, "App " + i, "k", "Says something", ""));
         AssistantMessage summed = new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Sara waits for an answer",
             AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null,
-            new AssistantMissed(AssistantMissed.Kind.SUMMARY, apps, Arrays.asList("Clock")).toJson(), null);
+            new AssistantMissed(AssistantMissed.Kind.SUMMARY, apps, Arrays.asList("Clock")).toJson());
         chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "What did I miss?"), summed), -1, new AssistantRows.Context()));
         layout(chat, w, h);
         chat.followEnd();

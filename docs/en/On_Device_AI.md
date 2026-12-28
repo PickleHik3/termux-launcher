@@ -31,9 +31,10 @@ Open **Settings → AI features**. The page asks two questions, and keeps the re
   [Memory](On_Device_AI_Models.md#memory)) and **Delete all chats**.
 
 The Assistant's face and mood are adapted from [Kindalive](https://github.com/smithandrewjohn/kindalive),
-an MIT-licensed project. The Assistant's reply ends with a short mood line that the app hides, so
-nothing more is sent anywhere than the chat's own request. **Moods on the face** turns this off for an
-[online model](#online-model).
+an MIT-licensed project. With a model on the phone the face shows what the Assistant is doing: it
+thinks, works, answers, and shows how it went. With an [online model](#online-model) it shows how the
+chat feels to the model, which says so in a short line at the end of its answer that the app hides.
+**Moods on the face** turns that off, and the face then shows what the Assistant is doing here too.
 
 ## Models for this phone
 <!-- asked: how do i download models for this phone | the models card never showed up | phone models -->
@@ -263,7 +264,7 @@ for answers from an online model.
   "Answer in Spanish"; **Reset** brings the app's text back.
 - **Moods on the face** has the model end each answer with its mood, which the face shows. It adds a few
   lines to the instructions, also to your own: open **Instructions** to read them. Without it the face
-  still reacts to what happens in the app.
+  shows what the Assistant is doing.
 - **Temperature** and **Thinking** go to the model with each question. **Default** leaves them to the
   model's service, and a service that does not take them answers without them.
 - **Context window** is how much of a chat the model takes at once. Leave it on **Auto** unless answers

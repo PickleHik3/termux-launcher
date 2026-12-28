@@ -111,7 +111,9 @@ public class AssistantAgentLoopTest {
                 @Override public void cancel() { }
 
                 @Override public void await() throws Exception {
-                    if (reply instanceof String) {
+                    if (reply instanceof FeatureRequest.Event[]) {
+                        for (FeatureRequest.Event each : (FeatureRequest.Event[]) reply) sink.onEvent(each);
+                    } else if (reply instanceof String) {
                         sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("content", reply))));
                     } else {
                         String[] call = (String[]) reply;
@@ -180,15 +182,38 @@ public class AssistantAgentLoopTest {
 
     @Test
     public void theModelIsAskedForItsMoodWhileTheUserWantsItOnTheFace() throws Exception {
+        List<String> heard = new ArrayList<>();
+        engine.addListener(new AssistantEngine.Listener() {
+            @Override public void onMessageChanged(long chatId, long messageId) {
+                if (engine.liveText(messageId) != null) heard.add(engine.isMoodless(messageId) ? "moodless" : "its own");
+            }
+            @Override public void onChatsChanged() { }
+            @Override public void onMoodTag(long chatId, long messageId, @NonNull com.termux.app.assistant.mood.MoodTag tag) {
+                heard.add("tag" + tag.count);
+            }
+        });
         for (boolean wanted : new boolean[] {true, false}) {
             moods = wanted;
+            heard.clear();
             replies.add("Hello.\n[[mood: happiness 0.6]]");
             assertTrue(engine.send(chat, "hi"));
             assertEquals("Hello.", answer().text);
+            assertEquals(wanted ? 1 : 0, java.util.Collections.frequency(heard, "tag1"));
+            assertEquals(heard.toString(), !wanted, heard.contains("moodless"));
+            assertEquals(heard.toString(), wanted, heard.contains("its own"));
             String system = bodies.get(bodies.size() - 1).getJSONArray("messages").getJSONObject(0).getString("content");
             assertEquals(wanted, system.contains(com.termux.ai.AgentAnswers.MOODS));
             assertEquals(wanted, system.contains("mood"));
         }
+        moods = true;
+        heard.clear();
+        replies.add("Fine.\n[[mood: hap");
+        engine.send(chat, "cut short");
+        replies.add(new FeatureRequest.Event[] {FeatureRequest.Event.text("Half.\n[[mood: happiness 0.6]]"),
+            FeatureRequest.Event.error("unauthorized", "no")});
+        engine.send(chat, "and an error");
+        assertEquals(AssistantMessage.STATE_ERROR, answer().state);
+        assertFalse(heard.toString(), heard.contains("tag1"));
     }
 
     @Test

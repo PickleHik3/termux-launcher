@@ -31,7 +31,6 @@ public final class MoodTagFilter {
     /** The candidate ended in {@code ]]}: held is whitespace, a whole tag and maybe whitespace. */
     private boolean complete;
     private MoodTag tag = MoodTag.NONE;
-    private String rawTag = "";
 
     /** Reads {@code chunk} and appends what can be shown now to {@code out}. */
     public void feed(@NonNull CharSequence chunk, @NonNull StringBuilder out) {
@@ -39,15 +38,14 @@ public final class MoodTagFilter {
     }
 
     /**
-     * Ends the answer. A complete tag is parsed ({@link #tag()}, {@link #rawTag()}) and dropped with
+     * Ends the answer. A complete tag is parsed ({@link #tag()}) and dropped with
      * the whitespace around it; whitespace alone is dropped; a candidate begun as {@code [[m} or
      * longer is a cut tag and is dropped; {@code [} or {@code [[} is released. Nothing is held after.
      */
     public void flush(@NonNull StringBuilder out) {
         if (complete) {
             int end = held.indexOf(MoodTag.CLOSE, candidate) + MoodTag.CLOSE.length();
-            rawTag = held.substring(0, end).replaceAll("[`*]", "") + held.substring(end).replaceAll("[`*.]", "");
-            tag = MoodTag.parse(rawTag);
+            tag = MoodTag.parse(held.substring(0, end).replaceAll("[`*]", ""));
         } else if (ticked || candidate >= 0 && held.length() - candidate <= 2) {
             out.append(held);
         }
@@ -58,15 +56,6 @@ public final class MoodTagFilter {
     @NonNull
     public MoodTag tag() {
         return tag;
-    }
-
-    /**
-     * The tag as the model wrote it with the whitespace before it, as of {@link #flush}; empty when
-     * the answer ended without a complete tag.
-     */
-    @NonNull
-    public String rawTag() {
-        return rawTag;
     }
 
     private void reset() {
