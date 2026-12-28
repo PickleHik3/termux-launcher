@@ -8,101 +8,330 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.app.terminal.PaneRetroStyle;
 
 /**
- * The equipment a screen effect's picture is shown on, as colours: the plastic the Dock, the top
- * row, the keyboard and the panes' cabinets are made of while a CRT is on, its keys and the lamps on
- * them. Pure: one effect on one theme always gives the same case.
+ * What the chrome is made of while a screen effect is on, as colours: the Dock, the top row, the
+ * keyboard, the command palette and the panes' cabinets (ADR 0077). A CRT's comes in the control style
+ * the user picked, lit in its phosphor; the TFT and Starfield each have their own. The colours are the
+ * equipment's, not the theme's: one effect in one style is always the same case. Pure;
  * {@link RetroCaseSkin} draws with it.
  */
 public final class RetroCase {
 
-    /** The plastic, its lit top edge and its shaded foot; opaque. */
-    @ColorInt public final int bed;
-    @ColorInt public final int bedEdge;
-    @ColorInt public final int bedFoot;
-    /** The recess a row of keys stands in. */
-    @ColorInt public final int well;
-    /** A key, its lit top edge and its foot. */
-    @ColorInt public final int key;
-    @ColorInt public final int keyEdge;
-    @ColorInt public final int keyFoot;
-    /** What is printed on the plastic and on its keys. */
-    @ColorInt public final int ink;
-    /** A lamp: a tool that is on, the workspace in front, Enter; what is printed on it, and its foot. */
-    @ColorInt public final int lit;
-    @ColorInt public final int litInk;
-    @ColorInt public final int litEdge;
-    @ColorInt public final int litFoot;
-    /** The dark rim a lamp is set in on light plastic, where its glow alone is nearly the plastic's own; 0 on dark. */
-    @ColorInt public final int litRim;
-    /** A lamp that is off. */
-    @ColorInt public final int unlit;
-    /** The dark line where a screen meets its cabinet. */
-    @ColorInt public final int seam;
-    /** The glass of a small display (the readings), and what glows on it. */
-    @ColorInt public final int display;
-    @ColorInt public final int displayInk;
-    /** Whether the plastic is a light one. */
-    public final boolean light;
+    /** What the case is made of, which says how {@link RetroCaseSkin} draws its pieces. */
+    public enum Finish {
+        /** Charcoal: raised caps, bare tools, recesses that glow. */
+        GRAPHITE("graphite"),
+        /** Black glass: no caps, fine rules and glowing print. */
+        INK("ink"),
+        /** Pale plastic: warm caps and dark tool keys. */
+        STONE("stone"),
+        /** The TFT's: a fine matrix and square outlined cells. */
+        TFT(null),
+        /** Starfield's: night colours, light gathered at opposite corners. */
+        STARFIELD(null);
 
-    /** What is printed on light plastic, and on dark. */
-    private static final int PRINT_DARK = 0xFF1B1C1E;
-    private static final int PRINT_LIGHT = 0xFFE9EAEC;
+        /** The id a CRT's control style is stored by; null for a finish an effect brings with it. */
+        @Nullable public final String id;
 
-    /** The lamps' glass: pale and glowing on dark plastic, deeper on light, where pale is washed out. */
-    private static final int AMBER = 0xFFFFB020;
-    private static final int AMBER_ON_LIGHT = 0xFFFF9500;
-    private static final int GREEN = 0xFF6EF08E;
-    private static final int GREEN_ON_LIGHT = 0xFF35D466;
+        Finish(@Nullable String id) {
+            this.id = id;
+        }
 
-    private RetroCase(@ColorInt int panel, @ColorInt int displayInk, @ColorInt int litOnDark, @ColorInt int litOnLight) {
-        bed = panel | 0xFF000000;
-        // Whichever print reads better on the plastic.
-        light = ColorUtils.calculateContrast(PRINT_DARK, bed) >= ColorUtils.calculateContrast(PRINT_LIGHT, bed);
-        bedEdge = towardWhite(bed, light ? 0.70f : 0.14f);
-        bedFoot = towardBlack(bed, light ? 0.30f : 0.55f);
-        well = towardBlack(bed, light ? 0.13f : 0.42f);
-        key = towardWhite(bed, light ? 0.45f : 0.10f);
-        keyEdge = towardWhite(key, light ? 0.80f : 0.14f);
-        keyFoot = towardBlack(key, light ? 0.34f : 0.55f);
-        ink = light ? PRINT_DARK : PRINT_LIGHT;
-        lit = (light ? litOnLight : litOnDark) | 0xFF000000;
-        litInk = ColorUtils.calculateContrast(0xFF1A1200, lit) >= ColorUtils.calculateContrast(0xFFFFFFFF, lit)
-            ? 0xFF1A1200 : 0xFFFFFFFF;
-        litEdge = towardWhite(lit, 0.35f);
-        litFoot = towardBlack(lit, 0.45f);
-        litRim = light ? towardBlack(bed, 0.65f) : 0;
-        unlit = light ? towardBlack(bed, 0.3f) : keyEdge;
-        seam = towardBlack(bed, light ? 0.55f : 0.75f);
-        display = 0xFF070B0A;
-        this.displayInk = displayInk | 0xFF000000;
-    }
-
-    /**
-     * The case for {@code style} in a theme whose raised panels are {@code panel}, or null for an
-     * effect that is no television (the TFT, Starfield). The Material CRT lights in
-     * {@code materialPrimary}.
-     */
-    @Nullable
-    public static RetroCase of(@NonNull PaneRetroStyle style, @ColorInt int panel,
-                               @ColorInt int materialPrimary) {
-        switch (style) {
-            case CRT:
-                return new RetroCase(panel, 0xFF7CF5D8, AMBER, AMBER_ON_LIGHT);
-            case CRT_GREEN:
-                return new RetroCase(panel, 0xFF8CF0A4, GREEN, GREEN_ON_LIGHT);
-            case CRT_AMBER:
-                return new RetroCase(panel, 0xFFFFBE5C, AMBER, AMBER_ON_LIGHT);
-            case CRT_MATERIAL: {
-                float[] phosphor = PaneRetroStyle.materialPhosphor(materialPrimary);
-                return new RetroCase(panel, android.graphics.Color.rgb(Math.round(255f * phosphor[0]),
-                    Math.round(255f * phosphor[1]), Math.round(255f * phosphor[2])), materialPrimary, materialPrimary);
-            }
-            default:
-                return null;
+        /** The control style stored as {@code id}; Graphite for one not known. */
+        @NonNull
+        public static Finish ofControls(@Nullable String id) {
+            for (Finish finish : values()) if (finish.id != null && finish.id.equals(id)) return finish;
+            return GRAPHITE;
         }
     }
 
-    /** The least of its plastic the keyboard keeps, at its Opacity's lowest: its bed, and its keys, which carry the letters. */
+    @NonNull public final Finish finish;
+    /** The slab, the light on its top edge and its shaded foot; opaque. */
+    @ColorInt public final int bed;
+    @ColorInt public final int bedEdge;
+    @ColorInt public final int bedFoot;
+    /** The recess the apps stand in; 0 for none. */
+    @ColorInt public final int well;
+    /** A cap: a chip of the palette and a letter key; the light on its top edge and its foot. */
+    @ColorInt public final int key;
+    @ColorInt public final int keyEdge;
+    @ColorInt public final int keyFoot;
+    /** The cap of a key that types no letter. */
+    @ColorInt public final int functionKey;
+    /** The cap a tool of the Dock stands on, 0 for a bare glyph, and what is printed there. */
+    @ColorInt public final int tool;
+    @ColorInt public final int toolInk;
+    /** What is printed on the slab, on a letter key and on one that types no letter; and quieter print. */
+    @ColorInt public final int ink;
+    @ColorInt public final int letter;
+    @ColorInt public final int functionInk;
+    @ColorInt public final int dim;
+    /** The light: a tool that is on, a dot, the pane in use. Its other end where it is a gradient, and its foot. */
+    @ColorInt public final int lit;
+    @ColorInt public final int litTo;
+    @ColorInt public final int litFoot;
+    /** What is printed on a tool that is on. */
+    @ColorInt public final int toolLitInk;
+    /** The dark rim a light is set in on a pale slab, where its glow alone is nearly the slab's own; 0 on dark. */
+    @ColorInt public final int litRim;
+    /** A light that is off. */
+    @ColorInt public final int unlit;
+    /** Enter and the palette's picked chip, and what is printed on them. */
+    @ColorInt public final int enter;
+    @ColorInt public final int enterInk;
+    /** The workspace in front, and what is printed on it. */
+    @ColorInt public final int mark;
+    @ColorInt public final int markInk;
+    /** The line round a piece or between two; 0 for none. */
+    @ColorInt public final int line;
+    /** The dark line where a screen meets its cabinet. */
+    @ColorInt public final int seam;
+    /** The glass of a small display, 0 where a reading glows on the slab, and what glows on it. */
+    @ColorInt public final int display;
+    @ColorInt public final int displayInk;
+    /** The glass the search is typed on, and the line round it; 0 for none. */
+    @ColorInt public final int entry;
+    @ColorInt public final int entryLine;
+    /** Whether the slab is a pale one. */
+    public final boolean light;
+    /** How solid a cap is on its slab: under 1 what the slab shows comes through. */
+    public final float keySolid;
+    /** The case the panes' cabinets are made of; null where a pane keeps its own glass. */
+    @Nullable public final RetroCase frame;
+
+    /** The phosphors' light. An untinted tube is lit as an amber one. */
+    private static final int AMBER = 0xFFFFB434;
+    private static final int GREEN = 0xFF76EF96;
+    private static final int ON_LIGHT = 0xFF101619;
+
+    private RetroCase(@NonNull Colours c, @Nullable RetroCase frame) {
+        finish = c.finish;
+        bed = c.bed;
+        bedEdge = c.bedEdge;
+        bedFoot = c.bedFoot;
+        well = c.well;
+        key = c.key;
+        keyEdge = c.keyEdge;
+        keyFoot = c.keyFoot;
+        functionKey = c.functionKey;
+        tool = c.tool;
+        toolInk = c.toolInk;
+        ink = c.ink;
+        letter = c.letter;
+        functionInk = c.functionInk;
+        dim = c.dim;
+        lit = c.lit;
+        litTo = c.litTo;
+        litFoot = c.litFoot;
+        toolLitInk = c.toolLitInk;
+        litRim = c.litRim;
+        unlit = c.unlit;
+        enter = c.enter;
+        enterInk = c.enterInk;
+        mark = c.mark;
+        markInk = c.markInk;
+        line = c.line;
+        seam = c.seam;
+        display = c.display;
+        displayInk = c.displayInk;
+        entry = c.entry;
+        entryLine = c.entryLine;
+        light = c.light;
+        keySolid = c.keySolid;
+        this.frame = frame;
+    }
+
+    /**
+     * The case for {@code style}: a CRT's in {@code controls}, the TFT's and Starfield's in their own finish;
+     * null for no effect. The Material CRT is lit in its phosphor, made of {@code materialPrimary}.
+     */
+    @Nullable
+    public static RetroCase of(@NonNull PaneRetroStyle style, @NonNull Finish controls, @ColorInt int materialPrimary) {
+        if (style == PaneRetroStyle.NONE) return null;
+        if (style == PaneRetroStyle.TFT) return new RetroCase(tft(), null);
+        if (style == PaneRetroStyle.STARFIELD) return new RetroCase(starfield(), null);
+        int light = lightOf(style, materialPrimary);
+        // The cabinets stay charcoal in every control style: they are the screens' own.
+        RetroCase graphite = new RetroCase(graphite(light), null);
+        return new RetroCase(controls == Finish.INK ? ink(light) : controls == Finish.STONE ? stone(light)
+            : graphite(light), graphite);
+    }
+
+    /** What a CRT of {@code style} is lit in; opaque. */
+    @ColorInt
+    public static int lightOf(@NonNull PaneRetroStyle style, @ColorInt int materialPrimary) {
+        if (style == PaneRetroStyle.CRT_GREEN) return GREEN;
+        if (style != PaneRetroStyle.CRT_MATERIAL) return AMBER;
+        float[] phosphor = PaneRetroStyle.materialPhosphor(materialPrimary);
+        return android.graphics.Color.rgb(Math.round(255f * phosphor[0]), Math.round(255f * phosphor[1]),
+            Math.round(255f * phosphor[2]));
+    }
+
+    @NonNull
+    private static Colours graphite(@ColorInt int light) {
+        Colours c = new Colours(Finish.GRAPHITE, light);
+        c.bed = 0xFF252932;
+        c.bedEdge = 0xFF3B404A;
+        c.bedFoot = 0xFF0D0F13;
+        c.well = 0xFF14171D;
+        c.key = 0xFF30353E;
+        c.keyEdge = 0xFF464C57;
+        c.keyFoot = 0xFF14171D;
+        c.functionKey = 0xFF22262D;
+        c.ink = c.letter = c.functionInk = c.toolInk = 0xFFE5E8EA;
+        c.dim = 0xFFA6AFBB;
+        c.toolLitInk = c.markInk = light;
+        c.unlit = 0xFF59606C;
+        c.mark = c.display = 0xFF0C1014;
+        c.line = 0x1CFFFFFF;
+        c.seam = 0xFF090B0E;
+        c.entry = 0xFF0A0E11;
+        return c;
+    }
+
+    @NonNull
+    private static Colours ink(@ColorInt int light) {
+        Colours c = new Colours(Finish.INK, light);
+        c.bed = c.key = c.functionKey = c.keyEdge = c.keyFoot = 0xFF060B0E;
+        c.bedEdge = mix(c.bed, light, 0.33f);
+        c.bedFoot = 0xFF000000;
+        c.ink = c.functionInk = c.toolInk = c.toolLitInk = c.markInk = c.enterInk = light;
+        c.letter = mix(0xFFFFFFFF, light, 0.32f);
+        c.dim = mix(0xFF929DA9, light, 0.36f);
+        c.unlit = mix(c.bed, light, 0.35f);
+        c.enter = c.mark = mix(c.bed, light, 0.09f);
+        c.line = 0x20FFFFFF;
+        c.seam = 0xFF000000;
+        c.entryLine = ColorUtils.setAlphaComponent(light, 128);
+        return c;
+    }
+
+    @NonNull
+    private static Colours stone(@ColorInt int light) {
+        Colours c = new Colours(Finish.STONE, light);
+        c.light = true;
+        c.bed = 0xFFA9A89F;
+        c.bedEdge = 0xFFD6D3C8;
+        c.bedFoot = 0xFF5C5B55;
+        c.well = 0xFF6B6B66;
+        c.key = 0xFFE3DFD1;
+        c.keyEdge = 0xFFF6F3E9;
+        c.keyFoot = 0xFF8F8C81;
+        c.functionKey = 0xFFBBB9AF;
+        c.tool = 0xFF464949;
+        c.toolInk = 0xFFFCF8E8;
+        c.ink = c.letter = c.functionInk = 0xFF222526;
+        c.dim = 0xFF474743;
+        c.litRim = 0xFF3B3B38;
+        c.unlit = 0xFF76756E;
+        // Dark enough that Enter's quieter print too is read in the light's own colour.
+        c.enter = 0xFF25292A;
+        c.enterInk = c.markInk = light;
+        c.mark = c.display = 0xFF0C1014;
+        c.line = 0x4A171612;
+        c.seam = 0xFF2A2A28;
+        c.entry = 0xFF232827;
+        return c;
+    }
+
+    @NonNull
+    private static Colours tft() {
+        Colours c = new Colours(Finish.TFT, 0xFFB2D9FF);
+        c.bed = 0xFF172C40;
+        c.bedEdge = 0xFF799BB9;
+        c.bedFoot = c.keyFoot = c.seam = 0xFF0A1725;
+        c.well = 0xFF0A1321;
+        c.key = 0xFF213950;
+        c.keyEdge = c.line = 0xFF698FAD;
+        c.functionKey = 0xFF142538;
+        c.tool = 0xFF10253A;
+        c.ink = c.letter = c.toolInk = c.markInk = 0xFFE2F3FF;
+        c.functionInk = 0xFFBADEFF;
+        c.dim = 0xFFAFC8DD;
+        c.toolLitInk = c.enterInk = 0xFF0C2136;
+        c.litFoot = 0xFF559AD8;
+        c.unlit = 0xFF45617B;
+        c.mark = c.display = 0xFF081826;
+        c.displayInk = 0xFFB3DFFF;
+        c.entry = 0xFF091722;
+        c.entryLine = 0xFF77ACDA;
+        return c;
+    }
+
+    @NonNull
+    private static Colours starfield() {
+        Colours c = new Colours(Finish.STARFIELD, 0xFFA4E4FF);
+        c.litTo = 0xFFC9B4FF;
+        c.bed = 0xFF0D1325;
+        c.bedEdge = 0x70A8CCF5;
+        c.bedFoot = c.keyFoot = c.seam = 0xFF050A1B;
+        c.well = 0x99050A1B;
+        c.key = 0xFF262C3D;
+        c.keySolid = 0.55f;
+        c.keyEdge = 0x2ECADFFF;
+        c.functionKey = 0xFF090D1F;
+        c.ink = c.letter = c.toolInk = c.markInk = 0xFFEFF5FF;
+        c.functionInk = c.displayInk = 0xFFD4E4FF;
+        c.dim = 0xFFBAC8E0;
+        c.toolLitInk = c.enterInk = 0xFF0D1B34;
+        c.unlit = 0xFF4A5878;
+        c.mark = 0xB3050A1B;
+        c.line = 0x4AC9DCFF;
+        c.entry = 0xD9070C1B;
+        c.entryLine = 0x78AFCCFF;
+        return c;
+    }
+
+    /** {@code share} of the way from one colour to another; opaque, which the blend alone can miss by a step. */
+    @ColorInt
+    private static int mix(@ColorInt int from, @ColorInt int to, float share) {
+        return ColorUtils.blendARGB(from, to, share) | 0xFF000000;
+    }
+
+    /** One finish's colours on their way into a case, with what most of them share already set. */
+    private static final class Colours {
+        @NonNull final Finish finish;
+        final int lit;
+        int bed;
+        int bedEdge;
+        int bedFoot;
+        int well;
+        int key;
+        int keyEdge;
+        int keyFoot;
+        int functionKey;
+        int tool;
+        int toolInk;
+        int ink;
+        int letter;
+        int functionInk;
+        int dim;
+        int litTo;
+        int litFoot;
+        int toolLitInk;
+        int litRim;
+        int unlit;
+        int enter;
+        int enterInk;
+        int mark;
+        int markInk;
+        int line;
+        int seam;
+        int display;
+        int displayInk;
+        int entry;
+        int entryLine;
+        float keySolid = 1f;
+        boolean light;
+
+        Colours(@NonNull Finish finish, @ColorInt int light) {
+            this.finish = finish;
+            lit = litTo = enter = displayInk = light;
+            litFoot = mix(light, 0xFF000000, 0.45f);
+            toolLitInk = enterInk = ON_LIGHT;
+        }
+    }
+
+    /** The least of its slab the keyboard keeps, at its Opacity's lowest: its bed, and its keys, which carry the letters. */
     private static final float THINNEST_BED = 0.4f;
     private static final float THINNEST_KEY = 0.7f;
 
@@ -116,26 +345,16 @@ public final class RetroCase {
         return THINNEST_KEY + (1f - THINNEST_KEY) * Math.max(0, Math.min(100, opacityPercent)) / 100f;
     }
 
-    @ColorInt
-    private static int towardWhite(@ColorInt int colour, float share) {
-        return ColorUtils.blendARGB(colour, 0xFFFFFFFF, share);
-    }
-
-    @ColorInt
-    private static int towardBlack(@ColorInt int colour, float share) {
-        return ColorUtils.blendARGB(colour, 0xFF000000, share);
-    }
-
-    /** Everything else follows from these three. */
+    /** Everything else follows from these two. */
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof RetroCase)) return false;
         RetroCase that = (RetroCase) o;
-        return bed == that.bed && lit == that.lit && displayInk == that.displayInk;
+        return finish == that.finish && lit == that.lit;
     }
 
     @Override
     public int hashCode() {
-        return (bed * 31 + lit) * 31 + displayInk;
+        return finish.hashCode() * 31 + lit;
     }
 }

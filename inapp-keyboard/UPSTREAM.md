@@ -295,10 +295,12 @@ fails when the catalogue has gone stale.
   overrides, so a refresh keeps upstream's drawing and re-applies these parameters.
   A border override on a theme whose border width is 0 (the launcher's palettes draw no key
   borders) is stroked at 1dp, so the colour scheme's Border role is visible.
-- Push-button keys (local addition, 2026-12-26): `Keyboard2View.setKeyFoot(px)` draws every key on a
-  dark foot with a lit top edge (`drawRaisedKey`), sunk on the foot while it is down; 0, the
-  default, keeps the theme's flat caps. The launcher sets it while a CRT effect is on. A key colour
-  that is see-through has its parts drawn beside each other (`drawThinKey`, Android 10 and later),
+- Dressed keys (local addition, 2026-12-26, more cuts 2026-12-28): `Keyboard2View.setKeyDress` takes a
+  `KeyDress` (no upstream counterpart), which says how a cap is made: push-buttons on a dark foot with a
+  lit top edge (`drawRaisedKey`), fine lines between the keys in place of caps (`drawRowRule` and
+  `drawKeyRules`, called from `onDraw`), outlined cells, or see-through caps with a gradient Enter; null, the
+  default, keeps the theme's flat caps. A dressed key's middle legend is not dimmed (`labelColor`). The launcher sets it while a screen effect is on. A push-button's
+  colour that is see-through has its parts drawn beside each other (`drawThinKey`, Android 10 and later),
   so none shows through another.
 - Enter's north swipe in the bundled `termux_launcher_qwerty.xml` (2026-10-09) is
   `tool:voice.dictate` — the launcher's own dictation — not upstream's `voice_typing`, which hands

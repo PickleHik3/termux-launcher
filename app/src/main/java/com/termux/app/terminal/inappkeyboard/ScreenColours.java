@@ -63,8 +63,8 @@ public final class ScreenColours {
     /** The Material roles the keys' palette is built from ({@code InAppKeyboardPaletteFactory}). */
     @NonNull private final int[] mRoles;
 
-    /** The height of the foot its keys stand on, dp; 0 for flat caps. */
-    final float keyFootDp;
+    /** The case of a screen effect these are the colours of; null for a window's. */
+    @Nullable private final com.termux.app.chrome.RetroCase mCase;
     /** The plastic's own Opacity, percent ({@link com.termux.app.chrome.RetroCase#keyboardBed}); 100 for a window's colours. */
     private final int mPlasticPercent;
 
@@ -75,6 +75,28 @@ public final class ScreenColours {
     @NonNull
     public static ScreenColours of(@NonNull com.termux.app.chrome.RetroCase worn, int opacityPercent) {
         return new ScreenColours(worn, opacityPercent);
+    }
+
+    /** Whether these are a screen effect's case and not a window's colours. */
+    public boolean isCase() {
+        return mCase != null;
+    }
+
+    /** How the case has its keys made; null for the theme's flat caps. */
+    @Nullable
+    juloo.keyboard2.KeyDress keyDress() {
+        com.termux.app.chrome.RetroCase worn = mCase;
+        if (worn == null) return null;
+        switch (worn.finish) {
+            case INK: return new juloo.keyboard2.KeyDress(juloo.keyboard2.KeyDress.Cut.RULED,
+                worn.line, worn.lit, 1f, 4f);
+            case TFT: return new juloo.keyboard2.KeyDress(juloo.keyboard2.KeyDress.Cut.CELLS,
+                worn.line, worn.litFoot, 1f, 2.5f);
+            case STARFIELD: return new juloo.keyboard2.KeyDress(juloo.keyboard2.KeyDress.Cut.GLASS,
+                worn.keyEdge, worn.litTo, worn.keySolid, 9f);
+            default: return new juloo.keyboard2.KeyDress(juloo.keyboard2.KeyDress.Cut.RAISED,
+                0, 0, 1f, 6f);
+        }
     }
 
     /** {@link #bed} as it is laid over the keyboard's own glass: see-through as far as the plastic is. */
@@ -89,20 +111,20 @@ public final class ScreenColours {
         mFill = Hct.fromInt(worn.bed);
         mVivid = Hct.fromInt(worn.lit);
         light = worn.light;
-        keyFootDp = 2f;
+        mCase = worn;
         bed = worn.bed;
         edge = worn.bedEdge;
         ink = worn.ink;
         accent = worn.lit;
-        int quiet = androidx.core.graphics.ColorUtils.blendARGB(worn.ink, worn.key, 0.3f);
-        int function = androidx.core.graphics.ColorUtils.blendARGB(worn.bed, worn.key, 0.4f);
-        mRoles = InAppKeyboardPaletteFactory.roles(worn.bed, function, worn.key, worn.key, worn.key,
-            worn.ink, quiet, worn.lit, worn.lit, worn.keyFoot, worn.well, worn.bed, worn.key,
-            worn.litInk, worn.ink);
+        // A key that is down or stays on (Shift) takes some of the light; a raised one sinks as well.
+        int down = androidx.core.graphics.ColorUtils.blendARGB(worn.key, worn.lit, 0.24f);
+        mRoles = InAppKeyboardPaletteFactory.roles(worn.bed, worn.functionKey, worn.key, worn.key, down,
+            worn.letter, worn.dim, worn.enter, worn.lit, worn.keyFoot, worn.bed, worn.bed, worn.key,
+            worn.enterInk, worn.letter);
     }
 
     private ScreenColours(@NonNull Hct fill, @Nullable Hct vivid, boolean light) {
-        keyFootDp = 0f;
+        mCase = null;
         mPlasticPercent = 100;
         mFill = fill;
         mVivid = vivid;
@@ -282,14 +304,15 @@ public final class ScreenColours {
     @NonNull
     InAppKeyboardPaletteFactory.GlassInputs inputs(int keyOpacityPercent, float density) {
         return new InAppKeyboardPaletteFactory.GlassInputs("system",
-            com.termux.app.chrome.GlassLook.SCHEME, new int[] {bed}, keyFootDp > 0f
+            com.termux.app.chrome.GlassLook.SCHEME, new int[] {bed}, mCase != null
                 ? Math.round(100f * com.termux.app.chrome.RetroCase.keyboardKey(mPlasticPercent)) : keyOpacityPercent,
-            InAppKeyboardPaletteFactory.TONE_ANY, !light, density, bed, mRoles, true);
+            InAppKeyboardPaletteFactory.TONE_ANY, !light, density, bed, mRoles, true,
+            mCase == null ? 0 : mCase.functionInk);
     }
 
     /** Whether {@code other} looks the same: the picture moved, the colours did not. */
     public boolean looksLike(@Nullable ScreenColours other) {
-        return other != null && light == other.light && keyFootDp == other.keyFootDp
+        return other != null && light == other.light && java.util.Objects.equals(mCase, other.mCase)
             && mPlasticPercent == other.mPlasticPercent && close(bed, other.bed)
             && close(accent, other.accent);
     }

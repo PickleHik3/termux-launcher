@@ -914,6 +914,10 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERMINAL_RETRO_EFFECT = "terminal_retro_effect";
         public static final String DEFAULT_TERMINAL_RETRO_EFFECT = "none";
 
+        /** What a CRT effect makes the Dock, the keyboard and the command palette of: graphite, ink or stone. */
+        public static final String KEY_TERMINAL_RETRO_CONTROLS = "terminal_retro_controls";
+        public static final String DEFAULT_TERMINAL_RETRO_CONTROLS = "graphite";
+
         /** How much of the terminal effect is drawn, 0 to 100; 50 is the look as designed. */
         public static final String KEY_TERMINAL_RETRO_STRENGTH = "terminal_retro_strength";
         public static final int DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH = 50;

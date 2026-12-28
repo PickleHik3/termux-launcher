@@ -206,6 +206,17 @@ public final class SettingDeclarations {
             "remove the scanlines", "I want a retro look")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
+    /** What a CRT effect makes the launcher's controls of. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_CONTROL_STYLE = SettingDeclaration.choice(
+        "terminal.control_style", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS,
+        Arrays.asList("graphite", "ink", "stone"), Arrays.asList("graphite", "ink", "stone"),
+        TERMUX_APP.DEFAULT_TERMINAL_RETRO_CONTROLS, false, SettingRefresh.RESTYLE)
+        .described("Control style", "How the Dock, keyboard and search look with a CRT effect.")
+        .saidAs("make the keyboard pale with the CRT effect", "I want the CRT controls all black")
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
     /** How much of the terminal effect is drawn. */
     @NonNull
     public static final SettingDeclaration TERMINAL_EFFECT_STRENGTH = SettingDeclaration.integer(
@@ -1062,7 +1073,7 @@ public final class SettingDeclarations {
         Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST,
             ANIMATION_SPEED, PAGE_TRANSITION, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
             WALLPAPER_PARALLAX, REDUCE_IDLE, GLASS_REFRACTION,
-            TERMINAL_EFFECT, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
+            TERMINAL_EFFECT, TERMINAL_CONTROL_STYLE, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, OPEN_ONLY_MATCH,
             PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,

@@ -7184,6 +7184,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public void wear(
                         @Nullable com.termux.app.terminal.inappkeyboard.ScreenColours colours, boolean fades) {
+                    mRetro.dress(keyboardBed(), colours);
                     if (mInAppKeyboard != null) mInAppKeyboard.setScreenColours(colours, fades);
                 }
                 @Override public void show(int bed, int edge, float share, float t) {
@@ -13111,9 +13112,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return mPreferences.isTerminalCursorTrailEnabled()
                             ? mPreferences.getTerminalCursorTrailStyle()
                             : "off:" + mPreferences.getTerminalCursorTrailStyle();
-                    case EFFECT: return mPreferences.getTerminalRetroEffect();
-                    case EFFECT_STRENGTH: return mPreferences.getTerminalRetroStrength();
-                    case EFFECT_CURVE: return mPreferences.getTerminalRetroCurve();
+                    case EFFECT:
+                    case CONTROL_STYLE:
+                    case EFFECT_STRENGTH:
+                    case EFFECT_CURVE: return com.termux.app.editmode.EffectSettings.read(mPreferences, key);
                     // The Home card's Icon size, Monochrome icons and Labels, v2's settings.
                     case ICON_SIZE: return com.termux.app.place.layout.IconSize.of(
                         com.termux.app.place.layout.LayoutStore.shared(TermuxActivity.this)
@@ -13225,11 +13227,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         break;
                     }
                     case EFFECT:
+                    case CONTROL_STYLE:
                     case EFFECT_STRENGTH:
                     case EFFECT_CURVE:
-                        if (EFFECT.equals(key)) mPreferences.setTerminalRetroEffect((String) value);
-                        else if (EFFECT_STRENGTH.equals(key)) mPreferences.setTerminalRetroStrength((Integer) value);
-                        else mPreferences.setTerminalRetroCurve((Integer) value);
+                        com.termux.app.editmode.EffectSettings.write(mPreferences, key, value);
                         applyTrailStyleAndRetroEffect();
                         applyCursorTrailEnabledToPanes();
                         break;
@@ -13365,9 +13366,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_SCREEN_EVENTS.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_STRENGTH.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_CURVE.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.key)
+            || com.termux.app.editmode.EffectSettings.shows(key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_ANIMATIONS.key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_TEAR_RATE.key);
     }
@@ -19447,8 +19446,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyTrailStyleAndRetroEffect() {
         if (mPreferences == null)
             return;
-        mRetro.wear(mPreferences, getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
-            R.color.termux_surface_panel_high), resolveAzGestureAccentColor());
+        mRetro.wear(mPreferences);
         if (mPaneController == null)
             return;
         mPaneController.setCursorTrailStylePreference(mPreferences.getTerminalCursorTrailStyle());

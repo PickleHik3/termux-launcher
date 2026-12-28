@@ -111,14 +111,14 @@ public class TermuxInAppKeyboardTest {
 
     /** The app started with a CRT on: the keyboard is made after its colours were told. */
     @Test
-    public void aKeyboardMadeUnderACrtHasRaisedKeys() {
+    public void aKeyboardMadeUnderACrtHasItsKeys() {
         mController.setScreenColours(ScreenColours.of(com.termux.app.chrome.RetroCase.of(
-            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4), 100), false);
+            com.termux.app.terminal.PaneRetroStyle.CRT, com.termux.app.chrome.RetroCase.Finish.INK, 0), 100), false);
         mController.applyScreenColours();
         mPreferences.setInAppKeyboardEnabled(true);
         mController.onCreate(null);
 
-        assertTrue(((Keyboard2View) mHost.attachedView).getKeyFoot() > 0f);
+        assertEquals(juloo.keyboard2.KeyDress.Cut.RULED, ((Keyboard2View) mHost.attachedView).getKeyDress().cut);
     }
 
     @Test

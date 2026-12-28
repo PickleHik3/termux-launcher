@@ -777,7 +777,6 @@ com.termux.app.editmode.EditModeCarry.Header.new(String, int, int, int, boolean)
 com.termux.app.editmode.EditModeController.LookTile.name
 com.termux.app.editmode.EditModeController.RowViews.property
 com.termux.app.editmode.EditModeController.RowViews.surface
-com.termux.app.editmode.EditModeController.SampleChoice.label
 com.termux.app.editmode.EditModeController.copyMenu()
 com.termux.app.editmode.EditModeController.dockTab()
 com.termux.app.editmode.EditModeController.openCard()
