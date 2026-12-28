@@ -298,7 +298,8 @@ fails when the catalogue has gone stale.
 - Dressed keys (local addition, 2026-12-26, more cuts 2026-12-28): `Keyboard2View.setKeyDress` takes a
   `KeyDress` (no upstream counterpart), which says how a cap is made: push-buttons on a dark foot with a
   lit top edge (`drawRaisedKey`), fine lines between the keys in place of caps (`drawRowRule` and
-  `drawKeyRules`, called from `onDraw`), outlined cells, or see-through caps with a gradient Enter; null, the
+  `drawKeyRules`, called from `onDraw`), outlined cells, or see-through caps with a gradient Enter; and the
+  recess they stand in (`drawKeyWell`, its corner from `setCardCornerPx`); null, the
   default, keeps the theme's flat caps. A dressed key's middle legend is not dimmed (`labelColor`). The launcher sets it while a screen effect is on. A push-button's
   colour that is see-through has its parts drawn beside each other (`drawThinKey`, Android 10 and later),
   so none shows through another.

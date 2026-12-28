@@ -689,7 +689,7 @@ final class DockButtonDrawer {
     /** The case has no capsule for a button to be cut to; only the card's own corner carves it. */
     private void drawCap(@NonNull Canvas canvas, @NonNull Paint paint) {
         float corner = Math.min(mKeyCorner, mPlate.height() / 2f);
-        if (mKit.card.corners(mPlate, corner)) mKit.card.draw(canvas, mPlate, 0f, paint);
+        if (mKit.card.cornersAtRest(mPlate, corner)) mKit.card.draw(canvas, mPlate, 0f, paint);
         else canvas.drawRoundRect(mPlate, corner, corner, paint);
     }
 

@@ -380,13 +380,31 @@ public final class RetroCaseSkin {
                 return;
             case STARFIELD:
                 round(canvas, radius, c.mark, 1f);
-                if (lamp) dot(canvas, dotX, at.centerY(), c.markInk);
+                outline(canvas, radius, EDGE_DP, c.line, mShare);
+                if (lamp) star(canvas, dotX, at.centerY(), c);
                 return;
             default:
                 recess(canvas, c, radius, c.mark);
                 if (lamp) dot(canvas, dotX, at.centerY(), c.lit);
         }
     }
+
+    /**
+     * The pane in front's own bar at {@code at}, sunk to the mark's glass where the case is raised; false, drawing
+     * nothing, where it is lit as it is on glass.
+     */
+    public boolean drawSunk(@NonNull Canvas canvas, @NonNull RectF at, float radiusPx) {
+        RetroCase c = mCase;
+        if (c == null || mShare <= 0f || !raised(c)) return false;
+        float in = SUNK_IN_DP * mDensity;
+        mRect.set(at);
+        mRect.inset(in, in);
+        recess(canvas, c, Math.max(0f, radiusPx - in), c.mark);
+        return true;
+    }
+
+    /** What of the bar stays round that glass, dp. */
+    private static final float SUNK_IN_DP = 3f;
 
     /** What is printed on the mark, for a surface whose glass has {@code glassInk} there. */
     @ColorInt
@@ -597,6 +615,19 @@ public final class RetroCaseSkin {
         mFill.setColor(colour);
         mFill.setAlpha(Math.round(64f * mShare));
         canvas.drawCircle(x, y, 2f * r, mFill);
+        mFill.setAlpha(Math.round(255f * mShare));
+        canvas.drawCircle(x, y, r, mFill);
+    }
+
+    /** A white point in the light's own glow. */
+    private void star(@NonNull Canvas canvas, float x, float y, @NonNull RetroCase c) {
+        float r = DOT_DP * mDensity;
+        mFill.setColor(c.lit);
+        mFill.setAlpha(Math.round(48f * mShare));
+        canvas.drawCircle(x, y, 2.4f * r, mFill);
+        mFill.setAlpha(Math.round(110f * mShare));
+        canvas.drawCircle(x, y, 1.7f * r, mFill);
+        mFill.setColor(c.markInk);
         mFill.setAlpha(Math.round(255f * mShare));
         canvas.drawCircle(x, y, r, mFill);
     }

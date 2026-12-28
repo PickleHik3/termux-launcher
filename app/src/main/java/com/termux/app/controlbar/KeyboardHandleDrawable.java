@@ -3,20 +3,29 @@ package com.termux.app.controlbar;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.chrome.RetroCase;
+import com.termux.app.terminal.inappkeyboard.ScreenColours;
+
+import java.util.Objects;
+
 
 /**
  * The keyboard's grab handle ({@link KeyboardHandle}): a short hairline centred in its bounds, in
  * the ink. While a finger is down on it ({@link #setPressed}) it thickens and glows in the accent.
- * It draws only when asked: nothing repaints at rest.
+ * On a screen effect's case the line is the case's own ({@link #wear}). It draws only when asked:
+ * nothing repaints at rest.
  */
 public final class KeyboardHandleDrawable extends Drawable {
 
@@ -34,6 +43,11 @@ public final class KeyboardHandleDrawable extends Drawable {
     private int mInk = 0xFFFFFFFF;
     private int mAccent = 0xFF8AB4F8;
     private boolean mPressed;
+    /** The case it stands on, which has a line of its own; null on glass and a window's colours. */
+    @Nullable private RetroCase mCase;
+    /** Starfield's line, a unit long: light in its middle, gone at its ends. */
+    @Nullable private LinearGradient mGlint;
+    @NonNull private final Matrix mAt = new Matrix();
     /** The drawable's own alpha ({@link #setAlpha}), multiplied into each colour drawn. */
     private int mAlpha = 0xFF;
 
@@ -47,6 +61,20 @@ public final class KeyboardHandleDrawable extends Drawable {
         if (mInk == ink && mAccent == accent) return;
         mInk = ink;
         mAccent = accent;
+        invalidateSelf();
+    }
+
+    /** The inks for {@code screen}'s colours, or these on the glass, and the line its case has for a handle. */
+    public void wear(@Nullable ScreenColours screen, int ink, int accent) {
+        setInks(screen == null ? ink : screen.ink, screen == null ? accent : screen.accent);
+        setCase(screen == null ? null : screen.worn());
+    }
+
+    /** The case the handle stands on; null for none. */
+    void setCase(@Nullable RetroCase worn) {
+        if (Objects.equals(worn, mCase)) return;
+        mCase = worn;
+        mGlint = null;
         invalidateSelf();
     }
 
@@ -106,11 +134,35 @@ public final class KeyboardHandleDrawable extends Drawable {
             canvas.drawRoundRect(left - glow, top - glow, right + glow, bottom + glow, r + glow,
                 r + glow, mPaint);
             mPaint.setColor(scaled(ColorUtils.setAlphaComponent(mAccent, 0xFF)));
+        } else if (mCase != null && mCase.finish == RetroCase.Finish.TFT) {
+            mPaint.setColor(scaled(mCase.lit));
+            float step = w / (CELLS - CELL_AIR);
+            for (int i = 0; i < CELLS; i++) {
+                canvas.drawRect(left + i * step, top, left + (i + 1f - CELL_AIR) * step, bottom, mPaint);
+            }
+            return;
+        } else if (mCase != null && mCase.finish == RetroCase.Finish.STARFIELD) {
+            if (mGlint == null) mGlint = new LinearGradient(0f, 0f, 1f, 0f,
+                new int[] {mCase.lit & 0x00FFFFFF, mCase.lit, mCase.lit & 0x00FFFFFF}, null, Shader.TileMode.CLAMP);
+            mAt.setScale(w, 1f);
+            mAt.postTranslate(left, 0f);
+            mGlint.setLocalMatrix(mAt);
+            mPaint.setColor(scaled(0xFF000000));
+            mPaint.setShader(mGlint);
+            canvas.drawRect(left, top, right, bottom, mPaint);
+            mPaint.setShader(null);
+            return;
+        } else if (mCase != null && mCase.finish == RetroCase.Finish.INK) {
+            mPaint.setColor(scaled(mCase.lit));
         } else {
             mPaint.setColor(scaled(ColorUtils.setAlphaComponent(mInk, LINE_ALPHA)));
         }
         canvas.drawRoundRect(left, top, right, bottom, r, r, mPaint);
     }
+
+    /** The TFT's line is a row of its cells, this many, and of each cell's step this much is air. */
+    private static final int CELLS = 8;
+    private static final float CELL_AIR = 0.45f;
 
     @Override
     public void setAlpha(int alpha) {

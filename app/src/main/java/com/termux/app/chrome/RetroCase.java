@@ -274,7 +274,7 @@ public final class RetroCase {
         c.dim = 0xFFBAC8E0;
         c.toolLitInk = c.enterInk = 0xFF0D1B34;
         c.unlit = 0xFF4A5878;
-        c.mark = 0xB3050A1B;
+        c.mark = 0x18B9CAFF;
         c.line = 0x4AC9DCFF;
         c.entry = 0xD9070C1B;
         c.entryLine = 0x78AFCCFF;
@@ -343,6 +343,12 @@ public final class RetroCase {
     /** {@link #keyboardBed} for its keys. */
     public static float keyboardKey(int opacityPercent) {
         return THINNEST_KEY + (1f - THINNEST_KEY) * Math.max(0, Math.min(100, opacityPercent)) / 100f;
+    }
+
+    /** What the tab in front stands on: a key, or the workspace in front's ground where a key is the slab itself. */
+    @ColorInt
+    public int frontTab() {
+        return key == bed ? mark : key;
     }
 
     /** Everything else follows from these two. */

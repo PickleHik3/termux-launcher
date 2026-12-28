@@ -1,6 +1,7 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -66,6 +67,8 @@ public class RetroCaseTest {
                     reads(at + ", a tool", worn.toolInk, worn.tool == 0 ? worn.bed : worn.tool, 4.5);
                     reads(at + ", a tool that is on", worn.toolLitInk, litTool(worn), 4.3);
                     reads(at + ", the workspace in front", worn.markInk, on(worn.mark, worn.bed), 4.5);
+                    reads(at + ", the tab in front", worn.ink, on(worn.frontTab(), worn.bed), 4.5);
+                    assertNotEquals(at + ", the tab in front shows", worn.bed, on(worn.frontTab(), worn.bed));
                     reads(at + ", a reading", worn.displayInk, worn.display == 0 ? worn.bed : worn.display, 4.5);
                     reads(at + ", the search", worn.entry == 0 || !worn.light ? worn.ink : worn.enterInk,
                         worn.entry == 0 ? worn.bed : on(worn.entry, worn.bed), 4.5);

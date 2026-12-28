@@ -6105,8 +6105,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mPlace.setCornerPx(pill);
         // The plates in the card's corners run with its arc (DockCard): the card as it now stands.
         // On a side Dock that scrolls they pass the corners, so each keeps its own.
-        if (mRail.scrolls()) mKit.card.set(0f, 0f, 0f, 0f, mFlush);
-        else mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), mFlush);
+        mKit.card.set(getWidth(), contentHeightPx() + mRail.pastPx(), topCornerPx(), bottomCornerPx(), mFlush);
+        mKit.card.setPassing(mRail.scrolls());
         if (mReelOn) {
             // The reel is a piece like any other, wherever on the grid it stands.
             RectF reel = mReelDrawer.rect();

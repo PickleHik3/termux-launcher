@@ -311,7 +311,9 @@ final class ToolDrawer {
             }
         }
         mLitPath.rewind();
-        mLitPath.addRoundRect(mLit, r, r, android.graphics.Path.Direction.CW);
+        // A cap at the end of a side Dock runs with the bar's round end, as a button's does.
+        if (gapPx > 0f && mKit.card.cornersAtRest(mLit, r)) mLitPath.set(mKit.card.path(mLit, 0f));
+        else mLitPath.addRoundRect(mLit, r, r, android.graphics.Path.Direction.CW);
         if (plate < 0f) return;
         mPlatePath.rewind();
         mPlatePath.addRoundRect(mPlate, plate, plate, android.graphics.Path.Direction.CW);

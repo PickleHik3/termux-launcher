@@ -2050,9 +2050,18 @@ public final class TermuxInAppKeyboard {
         if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
     }
 
+    /** The corner of the card the keys stand on, px; negative for none. */
+    public void setCardCorner(float cornerPx) {
+        mCardCornerPx = cornerPx;
+        if (mKeyboardView != null) mKeyboardView.setCardCornerPx(cornerPx);
+    }
+
+    private float mCardCornerPx = -1f;
+
     /** The keys are made as the worn colours say ({@link ScreenColours#keyDress}). */
     private void applyKeyDress() {
         ScreenColours screen = mScreenColours;
+        mKeyboardView.setCardCornerPx(mCardCornerPx);
         mKeyboardView.setKeyDress(screen == null ? null : screen.keyDress());
     }
 

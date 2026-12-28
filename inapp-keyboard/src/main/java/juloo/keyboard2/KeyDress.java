@@ -32,17 +32,25 @@ public final class KeyDress
   public final float solid;
   /** The most a cap's corners are rounded, dp; the theme's own radius under that. */
   public final float cornerDp;
+  /** The recess the keys stand in, 0 for none; the shade along its top and the light along its foot, 0 for neither. */
+  public final int well;
+  public final int wellShade;
+  public final int wellLip;
   /** The gradient of Enter's cap over a unit square; made for the fill it starts from. */
   private LinearGradient _light;
   private int _lightFrom;
 
-  public KeyDress(Cut cut, int line, int accent, float solid, float cornerDp)
+  public KeyDress(Cut cut, int line, int accent, float solid, float cornerDp, int well, int wellShade,
+      int wellLip)
   {
     this.cut = cut;
     this.line = line;
     this.accent = accent;
     this.solid = solid;
     this.cornerDp = cornerDp;
+    this.well = well;
+    this.wellShade = wellShade;
+    this.wellLip = wellLip;
   }
 
   /** The light along a cap's top edge, gone a unit below it. */
@@ -80,12 +88,13 @@ public final class KeyDress
       return false;
     KeyDress that = (KeyDress)other;
     return cut == that.cut && line == that.line && accent == that.accent && solid == that.solid
-        && cornerDp == that.cornerDp;
+        && cornerDp == that.cornerDp && well == that.well && wellShade == that.wellShade
+        && wellLip == that.wellLip;
   }
 
   @Override
   public int hashCode()
   {
-    return cut.hashCode() + 31 * (line + 31 * accent);
+    return cut.hashCode() + 31 * (line + 31 * (accent + 31 * well));
   }
 }

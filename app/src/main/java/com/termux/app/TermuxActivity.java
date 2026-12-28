@@ -7090,7 +7090,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardSurfaceDressedAsCard = capsule;
         float cornerRadiusPx = capsule ? keyboardCardCornersPx() : 0f;
         applyInAppKeyboardSurfaceClip(surfaceHost, capsule, cornerRadiusPx);
-        keyboardBed().setCard(capsule ? cornerRadiusPx : -1f);
+        setKeyboardCard(capsule ? cornerRadiusPx : -1f);
         // A floating keyboard wears its glass on its card's frame, handle row and keys in one
         // material, and paints nothing inside the card. A split keyboard is painted as the docked
         // one is; only its keys part.
@@ -7130,7 +7130,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (frame == null) return;
         if (keysHost.getBackground() != null) keysHost.setBackground(null);
         float radiusPx = frame.getResources().getDimension(R.dimen.floating_keyboard_card_radius);
-        keyboardBed().setCard(radiusPx);
+        setKeyboardCard(radiusPx);
         setKeyboardHostBackground(frame,
             buildInAppKeyboardSurfaceBackground(state, frame, true, radiusPx, true));
         mFloatingGlassDressed = true;
@@ -7202,6 +7202,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.KeyboardBed keyboardBed() {
         if (mKeyboardBed == null) mKeyboardBed = new com.termux.app.chrome.KeyboardBed(dpToPx(1));
         return mKeyboardBed;
+    }
+
+    /** The corner of the card the keyboard is, px; negative where it is none. */
+    private void setKeyboardCard(float radiusPx) {
+        keyboardBed().setCard(radiusPx);
+        if (mInAppKeyboard != null) mInAppKeyboard.setCardCorner(radiusPx);
     }
 
     /** What the keyboard types into, or whether it is up, may have changed. */
@@ -27537,19 +27543,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Compares before setting: nothing redraws when nothing changed.
      */
     private void syncKeyboardGrip() {
-        // The floating card's handle follows the same inks, so a theme, scheme or accent change
-        // reaches it where it reaches the docked grip.
-        com.termux.app.controlbar.KeyboardHandleDrawable floatingArt = mFloatingHandleArt;
-        // On a Linux window's colours it is drawn in theirs, as the keys are.
+        // The floating card's handle follows with the docked one. Both are drawn in the keys' colours.
         com.termux.app.terminal.inappkeyboard.ScreenColours screen = mKeyboardColours.worn();
-        int handleInk = screen != null ? screen.ink : controlBarInk();
-        int handleAccent = screen != null ? screen.accent : resolveAzGestureAccentColor();
-        if (floatingArt != null) floatingArt.setInks(handleInk, handleAccent);
+        int ink = controlBarInk(), accent = resolveAzGestureAccentColor();
+        if (mFloatingHandleArt != null) mFloatingHandleArt.wear(screen, ink, accent);
         com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
         if (grip == null) return;
         // A floating keyboard wears its own handle in its card; the peek card still stands for it away.
         boolean shown = mControlBar != null && mControlBar.keyboardGripShown() && !isKeyboardFloating();
-        if (shown) grip.setInks(handleInk, handleAccent);
+        if (shown) grip.wear(screen, ink, accent);
         grip.setShown(shown);
     }
 

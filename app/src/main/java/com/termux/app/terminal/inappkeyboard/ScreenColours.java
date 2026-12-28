@@ -82,28 +82,41 @@ public final class ScreenColours {
         return mCase != null;
     }
 
+    /** That case; null for a window's colours. */
+    @Nullable
+    public com.termux.app.chrome.RetroCase worn() {
+        return mCase;
+    }
+
     /** How the case has its keys made; null for the theme's flat caps. */
     @Nullable
     juloo.keyboard2.KeyDress keyDress() {
         com.termux.app.chrome.RetroCase worn = mCase;
         if (worn == null) return null;
+        int well = laid(worn.well);
         switch (worn.finish) {
             case INK: return new juloo.keyboard2.KeyDress(juloo.keyboard2.KeyDress.Cut.RULED,
-                worn.line, worn.lit, 1f, 4f);
+                worn.line, worn.lit, 1f, 4f, 0, 0, 0);
             case TFT: return new juloo.keyboard2.KeyDress(juloo.keyboard2.KeyDress.Cut.CELLS,
-                worn.line, worn.litFoot, 1f, 2.5f);
+                worn.line, worn.litFoot, 1f, 2.5f, well, 0, 0);
             case STARFIELD: return new juloo.keyboard2.KeyDress(juloo.keyboard2.KeyDress.Cut.GLASS,
-                worn.keyEdge, worn.litTo, worn.keySolid, 9f);
+                worn.keyEdge, worn.litTo, worn.keySolid, 9f, well, 0, 0);
             default: return new juloo.keyboard2.KeyDress(juloo.keyboard2.KeyDress.Cut.RAISED,
-                0, 0, 1f, 6f);
+                0, 0, 1f, 6f, well, worn.bedFoot, worn.bedEdge);
         }
     }
 
     /** {@link #bed} as it is laid over the keyboard's own glass: see-through as far as the plastic is. */
     @ColorInt
     int bedLaid() {
-        return androidx.core.graphics.ColorUtils.setAlphaComponent(bed,
-            Math.round(255f * com.termux.app.chrome.RetroCase.keyboardBed(mPlasticPercent)));
+        return laid(bed);
+    }
+
+    /** {@code colour} as see-through as the plastic is. */
+    @ColorInt
+    private int laid(@ColorInt int colour) {
+        return androidx.core.graphics.ColorUtils.setAlphaComponent(colour,
+            Math.round((colour >>> 24) * com.termux.app.chrome.RetroCase.keyboardBed(mPlasticPercent)));
     }
 
     private ScreenColours(@NonNull com.termux.app.chrome.RetroCase worn, int opacityPercent) {

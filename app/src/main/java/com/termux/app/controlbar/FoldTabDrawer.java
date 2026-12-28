@@ -218,7 +218,7 @@ final class FoldTabDrawer {
 
     /**
      * The tabs: each a capsule of the bar's glass, its corner the panes'; the focused pane's lit
-     * ({@link FoldTabs#LIT_FILL}, {@link FoldTabs#LIT_RIM}).
+     * ({@link FoldTabs#LIT_FILL}, {@link FoldTabs#LIT_RIM}), or sunk into a raised case.
      */
     void draw(@NonNull Canvas canvas) {
         float density = mKit.density;
@@ -227,7 +227,10 @@ final class FoldTabDrawer {
             RectF cell = cells.get(i);
             float corner = mCorner;
             ControlBarFront.FoldTab tab = mTabs.get(i);
-            if (tab.focused) drawLit(canvas, cell, corner, density);
+            com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+            boolean sunk = tab.focused && plastic != null && plastic.drawSunk(canvas, cell, corner);
+            if (tab.focused && !sunk) drawLit(canvas, cell, corner, density);
+            int ink = sunk ? plastic.markInk(mKit.ink) : mKit.ink;
             drawAttention(canvas, tab, cell, corner, density);
             String label = mLabels.get(i);
             float glyph = FoldTabs.GLYPH_DP * density;
@@ -238,10 +241,10 @@ final class FoldTabDrawer {
                 + (marked ? PaneMarkLook.tabRoomPx(density) : 0f);
             float left = Math.max(cell.left + FoldTabs.PAD_DP * density, cell.centerX() - content / 2f);
             mGlyph.set(left, cell.centerY() - glyph / 2f, left + glyph, cell.centerY() + glyph / 2f);
-            mTools.drawIcon(canvas, mKindIcons.get(tab.kind), mGlyph, glyph, mKit.ink);
+            mTools.drawIcon(canvas, mKindIcons.get(tab.kind), mGlyph, glyph, ink);
             float labelEnd = left + glyph;
             if (label != null) {
-                text.setColor(mKit.ink);
+                text.setColor(ink);
                 text.getFontMetrics(mMetrics);
                 canvas.drawText(label, left + glyph + gap,
                     cell.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);

@@ -2037,6 +2037,7 @@ public class Keyboard2View extends View
     _pressFxEntries.clear();
     _density = getResources().getDisplayMetrics().density;
     boolean animateNextFrame = false;
+    drawKeyWell(canvas);
     float y = getPaddingTop() + _tc.margin_top;
     for (int rowIndex = 0; rowIndex < _keyboard.rows.size(); rowIndex++)
     {
@@ -2427,6 +2428,73 @@ public class Keyboard2View extends View
         : Math.min(tc.border_radius, _keyDress.cornerDp * _density);
   }
 
+  /** The corner of the card the keyboard stands on, px; negative where it is no card. */
+  private float _cardCornerPx = -1f;
+  /** How far the recess reaches past the keys, dp, and the least a key's corner keeps from its line. */
+  private static final float WELL_DP = 4f;
+  private static final float WELL_AIR_DP = 1f;
+
+  /** The corner of the card the host draws under the keys, px; negative for none. */
+  public void setCardCornerPx(float cornerPx)
+  {
+    if (cornerPx == _cardCornerPx)
+      return;
+    _cardCornerPx = cornerPx;
+    if (_keyDress != null && _keyDress.well != 0)
+      invalidate();
+  }
+
+  /**
+   * The corner of a recess {@code gap} inside a card's {@code card} corner (negative for no card) and {@code reach}
+   * past keys rounded by {@code key}: it runs with the card's, but no rounder than leaves the keys in its corners
+   * whole and no sharper than they are.
+   */
+  static float wellCorner(float card, float gap, float reach, float key, float air)
+  {
+    float most = ((reach + key) * SQRT2 - key - air) / (SQRT2 - 1f);
+    float with = card < 0f ? reach + key : card - gap;
+    return Math.max(key, Math.min(with, most));
+  }
+
+  private static final float SQRT2 = (float)Math.sqrt(2d);
+
+  /** The recess the keys stand in, one round all of them; only where the dress has one. */
+  private void drawKeyWell(Canvas canvas)
+  {
+    KeyDress dress = _keyDress;
+    if (dress == null || dress.well == 0)
+      return;
+    float left = _marginLeft + _tc.margin_left;
+    float top = getPaddingTop() + _tc.margin_top;
+    float below = _marginBottom + _tc.vertical_margin / 2f;
+    // Where the keys leave less room than two reaches, the recess ends midway to the edge.
+    float reach = Math.min(WELL_DP * _density, left / 2f);
+    _thinRect.set(left - reach, Math.max(0f, top - WELL_DP * _density),
+        getWidth() - _marginRight - _tc.margin_left + reach,
+        getHeight() - below + Math.min(WELL_DP * _density, below / 2f));
+    float r = wellCorner(_cardCornerPx, left - reach, reach, capCorner(_tc.key), WELL_AIR_DP * _density);
+    // Through a see-through recess its two lines would show as layers of their own.
+    boolean solid = Color.alpha(dress.well) == 255;
+    if (solid && dress.wellLip != 0)
+    {
+      _raisedPaint.setColor(dress.wellLip);
+      canvas.drawRoundRect(_thinRect, r, r, _raisedPaint);
+      _thinRect.bottom -= _density;
+    }
+    if (solid && dress.wellShade != 0)
+    {
+      _raisedPaint.setColor(dress.wellShade);
+      canvas.drawRoundRect(_thinRect, r, r, _raisedPaint);
+      _thinRect.top += _density;
+    }
+    _raisedPaint.setColor(dress.well);
+    canvas.drawRoundRect(_thinRect, r, r, _raisedPaint);
+    if (dress.cut != KeyDress.Cut.GLASS)
+      return;
+    _tmpRect.set(_thinRect);
+    drawTopLight(canvas, dress, r);
+  }
+
   /** The line above the row whose keys start at {@code y}, midway in the gap; only between ruled keys. */
   private void drawRowRule(Canvas canvas, float y)
   {
@@ -2554,17 +2622,20 @@ public class Keyboard2View extends View
         canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
         _raisedPaint.setShader(null);
         if (!enter)
-        {
-          // The light follows the corners and is gone where the sides begin.
-          Shader edge = dress.edge();
-          _lightMatrix.setScale(1f, r + _density);
-          _lightMatrix.postTranslate(0f, y);
-          edge.setLocalMatrix(_lightMatrix);
-          _overrideBorderPaint.setShader(edge);
-          drawCapLine(canvas, r, 0xFF000000);
-          _overrideBorderPaint.setShader(null);
-        }
+          drawTopLight(canvas, dress, r);
     }
+  }
+
+  /** The light along the top of {@code _tmpRect}: it follows the corners and is gone where the sides begin. */
+  private void drawTopLight(Canvas canvas, KeyDress dress, float r)
+  {
+    Shader edge = dress.edge();
+    _lightMatrix.setScale(1f, r + _density);
+    _lightMatrix.postTranslate(0f, _tmpRect.top);
+    edge.setLocalMatrix(_lightMatrix);
+    _overrideBorderPaint.setShader(edge);
+    drawCapLine(canvas, r, 0xFF000000);
+    _overrideBorderPaint.setShader(null);
   }
 
   /** A line inside the edge of the cap in {@code _tmpRect}. */
