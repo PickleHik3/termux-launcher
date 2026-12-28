@@ -198,22 +198,18 @@ public class PlaceLayoutStoreTest {
         assertEquals(4, store.widgetColumns(LANDSCAPE));
     }
 
-    // ------------------------------------------------------------------ the three sizes
+    // ------------------------------------------------------------------ the sizes
 
     @Test
     public void aSizeWrittenForOneOrientationLeavesTheOtherAlone() {
         PlaceLayoutStore store = store();
         store.setKeyboardHeightScale(PORTRAIT, 1.4f);
-        store.setDockHeightScale(PORTRAIT, 1.2f);
         store.setKeyboardChinDp(PORTRAIT, 18);
 
         assertEquals(1.4f, store().keyboardHeightScale(PORTRAIT), 0.0001f);
-        assertEquals(1.2f, store().dockHeightScale(PORTRAIT), 0.0001f);
         assertEquals(18, store().keyboardChinDp(PORTRAIT));
         assertEquals("landscape is untouched", TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_HEIGHT_SCALE,
             store.keyboardHeightScale(LANDSCAPE), 0.0001f);
-        assertEquals(TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT,
-            store.dockHeightScale(LANDSCAPE), 0.0001f);
         assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BOTTOM_PADDING,
             store.keyboardChinDp(LANDSCAPE));
     }
@@ -223,20 +219,15 @@ public class PlaceLayoutStoreTest {
     public void aSizeIsClampedOnTheWayInAndOnTheWayOut() {
         PlaceLayoutStore store = store();
         store.setKeyboardHeightScale(PORTRAIT, 9f);
-        store.setDockHeightScale(PORTRAIT, -3f);
         store.setKeyboardChinDp(PORTRAIT, 400);
         LayoutStore.shared(app).updateSizes(sizes -> sizes.with(LANDSCAPE, "keyboard_height", 0.01)
-            .with(LANDSCAPE, "dock_height", 99.0).with(LANDSCAPE, "keyboard_chin", -5));
+            .with(LANDSCAPE, "keyboard_chin", -5));
 
         assertEquals(TERMUX_APP.MAX_IN_APP_KEYBOARD_HEIGHT_SCALE,
             store.keyboardHeightScale(PORTRAIT), 0.0001f);
-        assertEquals(TERMUX_APP.MIN_APP_LAUNCHER_BAR_HEIGHT,
-            store.dockHeightScale(PORTRAIT), 0.0001f);
         assertEquals(TERMUX_APP.MAX_IN_APP_KEYBOARD_BOTTOM_PADDING, store.keyboardChinDp(PORTRAIT));
         assertEquals(TERMUX_APP.MIN_IN_APP_KEYBOARD_HEIGHT_SCALE,
             store.keyboardHeightScale(LANDSCAPE), 0.0001f);
-        assertEquals(TERMUX_APP.MAX_APP_LAUNCHER_BAR_HEIGHT,
-            store.dockHeightScale(LANDSCAPE), 0.0001f);
         assertEquals(TERMUX_APP.MIN_IN_APP_KEYBOARD_BOTTOM_PADDING, store.keyboardChinDp(LANDSCAPE));
     }
 

@@ -77,7 +77,7 @@ public final class LauncherToolRegistry {
     public static final String CATEGORY_CLIPBOARD = "clipboard";
     public static final String CATEGORY_APPEARANCE = "appearance";
     public static final String CATEGORY_APP = "app";
-    /** The pane wall's places: Widgets, Terminal, Display. */
+    /** Going to a place: Home, the terminal, the Linux display, the Assistant. */
     public static final String CATEGORY_WALL = "wall";
     /** Installed Android apps, contributed by the palette rather than by tools. */
     public static final String CATEGORY_APPS = "apps";
@@ -788,7 +788,7 @@ public final class LauncherToolRegistry {
         // "tool:extrakeys.edit" key in the row itself. There is no long-press entry on the row
         // because every key already owns long press for auto-repeat and modifier toggles.
         addUi(map, TOOL_EXTRA_KEYS_EDIT,
-            "Open the extra-keys row editor.",
+            "Open the Dock editor, where the extra keys are now.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_extra_keys_edit, R.string.tool_desc_extra_keys_edit,
@@ -796,7 +796,7 @@ public final class LauncherToolRegistry {
         // Offered as a row per page, which is also the only way to reach the relative moves:
         // "left" and "right" have no tool of their own.
         addUi(map, TOOL_WALL_GO,
-            "Show one of the pane wall's places: the widget grid, the terminal, or the display.",
+            "Show Home (widgets), the terminal or the display, or the place to the left or right.",
             schemaObject()
                 .withEnum("page", new String[]{"widgets", "terminal", "display", "left", "right"},
                     true, "terminal")
@@ -807,19 +807,19 @@ public final class LauncherToolRegistry {
         // extra-keys row or the in-app keyboard, a chord, a palette row — where wall.go's page
         // argument is what a script passes.
         addUi(map, TOOL_WALL_WIDGETS,
-            "Show the pane wall's Widgets place.",
+            "Show the Home pages.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_widgets, R.string.tool_desc_wall_widgets, null);
         addUi(map, TOOL_WALL_TERMINAL,
-            "Show the pane wall's Terminal place.",
+            "Show the terminal.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_terminal, R.string.tool_desc_wall_terminal, null);
         addUi(map, TOOL_WALL_DISPLAY,
-            "Show the pane wall's Display place.",
+            "Show the Linux display.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_display, R.string.tool_desc_wall_display, null);
         addUi(map, TOOL_WALL_ASSISTANT,
-            "Show the pane wall's Assistant page, adding it first when the wall has none.",
+            "Show the Assistant page, adding it first when there is none.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_assistant, R.string.tool_desc_wall_assistant, null);
         // The mouse key: bindable on the row, the in-app keyboard and a chord. It is the Dock's
@@ -1138,7 +1138,7 @@ public final class LauncherToolRegistry {
             ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
             CATEGORY_APPEARANCE, R.string.tool_appearance_toggle_cursor_trail, R.string.tool_desc_appearance_toggle_cursor_trail, null);
         addUi(map, TOOL_APPEARANCE_SURFACE_EDITOR,
-            "Enter the dock and surface tuning mode.",
+            "Open edit mode.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APPEARANCE, R.string.tool_appearance_surface_editor, R.string.tool_desc_appearance_surface_editor, null);
@@ -1148,17 +1148,17 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APP, R.string.tool_app_open_settings, R.string.tool_desc_app_open_settings, null);
         addUi(map, TOOL_APP_OPEN_HELP,
-            "Open help for the place the wall is on.",
+            "Open the guide.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APP, R.string.tool_app_open_help, R.string.tool_desc_app_open_help, null);
         addUi(map, TOOL_APP_OPEN_LOOK_AND_FEEL,
-            "Open the look and feel settings.",
+            "Open edit mode on the look every surface shares.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APP, R.string.tool_app_open_look_and_feel, R.string.tool_desc_app_open_look_and_feel, null);
         addUi(map, TOOL_APP_OPEN_APPS_BAR,
-            "Open the apps bar settings.",
+            "Open Settings, Apps.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APP, R.string.tool_app_open_apps_bar, R.string.tool_desc_app_open_apps_bar, null);

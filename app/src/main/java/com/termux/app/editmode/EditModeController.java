@@ -600,9 +600,6 @@ public final class EditModeController {
     private boolean mEffectsShown;
     /** The Dock card's Status choices (#492). */
     @NonNull private final List<Chip> mRailChips = new ArrayList<>();
-    /** The Dock card's Indicators choices (#493). */
-    /** The Readings row's switches, one per reading, each holding its reading's stored word. */
-    /** The Dock card's tool rows, by place. */
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
     private boolean mHomeCardOn;
     @NonNull private final List<Chip> mAzChips = new ArrayList<>();

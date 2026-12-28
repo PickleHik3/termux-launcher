@@ -67,6 +67,11 @@ public class PlaceLayoutUpgradeTest {
         return after.getAll().get(key);
     }
 
+    /** Nothing draws the Dock's height any more; the document still carries it over. */
+    private float dockHeight(PlaceOrientation orientation) {
+        return ((Number) read("layout." + orientation.storageValue() + ".dock_height")).floatValue();
+    }
+
     // ------------------------------------------------------------------ a new install
 
     @Test
@@ -157,18 +162,16 @@ public class PlaceLayoutUpgradeTest {
         assertEquals(0.9f, store.keyboardHeightScale(LANDSCAPE), 0.0001f);
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
             assertEquals(orientation + " chin", 14, store.keyboardChinDp(orientation));
-            assertEquals(orientation + " dock", 2.0f, store.dockHeightScale(orientation), 0.0001f);
+            assertEquals(orientation + " dock", 2.0f, dockHeight(orientation), 0.0001f);
         }
         assertFalse(prefs.contains(displaysDock));
 
         // Once: a size set since stays.
         store.setKeyboardHeightScale(PORTRAIT, 1.5f);
         store.setKeyboardChinDp(PORTRAIT, 4);
-        store.setDockHeightScale(PORTRAIT, 0.8f);
         store = start();
         assertEquals(1.5f, store.keyboardHeightScale(PORTRAIT), 0.0001f);
         assertEquals(4, store.keyboardChinDp(PORTRAIT));
-        assertEquals(0.8f, store.dockHeightScale(PORTRAIT), 0.0001f);
     }
 
     @Test
@@ -298,7 +301,7 @@ public class PlaceLayoutUpgradeTest {
         version8WithHomeAsTheTerminal().putFloat("layout.home.landscape.dock_height", 0.8f)
             .putInt(TERMUX_APP.KEY_HOME_SURFACE_SIDE_GAP, 30).commit();
         PlaceLayoutStore store = start();
-        assertEquals(1.1f, store.dockHeightScale(LANDSCAPE), 0.001f);
+        assertEquals(1.1f, dockHeight(LANDSCAPE), 0.001f);
         assertFalse(prefs.contains(TERMUX_APP.KEY_HOME_SURFACE_SIDE_GAP));
     }
 

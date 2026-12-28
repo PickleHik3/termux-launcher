@@ -62,13 +62,8 @@ public class SettingsReferenceTest {
     @Test public void thePageNamesEverySettingConfigListShows() {
         String text = SettingsReference.render();
         for (SettingsRegistry.Entry entry : SettingsReference.registry().list()) {
-            boolean listed = text.contains("`" + entry.declaration.id + "`");
-            if (!SettingsReference.shown(entry.declaration)) {
-                assertFalse(entry.declaration.id + " is retired and left off the page", listed);
-                continue;
-            }
             assertTrue(entry.declaration.id + " is on the page",
-                listed);
+                text.contains("`" + entry.declaration.id + "`"));
         }
     }
 }

@@ -164,6 +164,6 @@ A few hint cards on Home each teach one gesture (hold a Dock button to see what 
 marks, touch and hold an empty area of Home for edit mode) and leave once you have done it. **Settings → System →
 Tips** brings them back.
 
-**Settings → System → About & help** has **Help** for where you are, **Getting around** (guided
+**Settings → System → About & help** has **Help**, **Getting around** (guided
 practice, and how to move about), **Guide** (a page of pictures and short clips, in your browser), **Ask on
 Discord** and **Send feedback**. See [Troubleshooting](Launcher_Troubleshooting.md) before reporting a bug.

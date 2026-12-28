@@ -2531,7 +2531,7 @@
     <string name="tool_appearance_surface_editor">Appearance</string>
     <string name="tool_app_open_settings">Trmx settings</string>
     <string name="tool_app_open_look_and_feel">Look and feel settings</string>
-    <string name="tool_app_open_apps_bar">Apps bar settings</string>
+    <string name="tool_app_open_apps_bar">Apps settings</string>
     <string name="tool_app_command_palette">Command palette</string>
     <string name="tool_app_launch">Launch app</string>
     <string name="tool_app_open_app_drawer">App drawer</string>
@@ -2597,12 +2597,12 @@
     <string name="key_inspector_hint">Press keys. Each event shows the Android key, the binding that claimed it, and the bytes sent.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Scroll to the previous shell prompt. Needs shell integration.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Scroll to the next shell prompt. Needs shell integration.</string>
-    <string name="tool_desc_appearance_surface_editor">Tune the Dock, keyboard and terminal surfaces.</string>
+    <string name="tool_desc_appearance_surface_editor">Open edit mode.</string>
     <string name="tool_desc_app_open_settings">Open the launcher settings screen.</string>
     <string name="tool_app_open_help">Help</string>
-    <string name="tool_desc_app_open_help">Open help for where you are: Home or the Terminal.</string>
-    <string name="tool_desc_app_open_look_and_feel">Open the look and feel settings.</string>
-    <string name="tool_desc_app_open_apps_bar">Open the apps bar settings.</string>
+    <string name="tool_desc_app_open_help">Open the help screen.</string>
+    <string name="tool_desc_app_open_look_and_feel">Open edit mode on its Global card.</string>
+    <string name="tool_desc_app_open_apps_bar">Open Settings › Apps.</string>
     <string name="tool_desc_app_command_palette">Open the searchable command palette.</string>
     <string name="tool_desc_app_launch">Launch an installed app by package name or label.</string>
     <string name="terminal_key_chord_pending">Waiting for key: %1$s  ›  …</string>
@@ -2931,7 +2931,7 @@
     <string name="help_topic_empty_reveal">Move a widget aside to make room.</string>
     <string name="help_show_gesture">Show gesture</string>
     <string name="help_settings_title">Help</string>
-    <string name="help_settings_summary">Open help for where you are: Home or the Terminal.</string>
+    <string name="help_settings_summary">Open the help screen.</string>
     <string name="help_topic_stats_title">Status items</string>
     <string name="help_topic_corners_title">Find help</string>
     <string name="help_topic_keys_title">Keys in the Dock</string>

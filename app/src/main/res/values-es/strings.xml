@@ -2310,7 +2310,7 @@
     <string name="tool_appearance_surface_editor">Apariencia</string>
     <string name="tool_app_open_settings">Ajustes de Trmx</string>
     <string name="tool_app_open_look_and_feel">Ajustes de aspecto</string>
-    <string name="tool_app_open_apps_bar">Ajustes de la barra de apps</string>
+    <string name="tool_app_open_apps_bar">Ajustes de apps</string>
     <string name="tool_app_command_palette">Paleta de comandos</string>
     <string name="tool_app_launch">Abrir app</string>
     <string name="tool_app_open_app_drawer">Cajón de apps</string>
@@ -2374,12 +2374,12 @@
     <string name="key_inspector_hint">Pulsa teclas. Cada evento muestra la tecla de Android, el atajo que la usó y los bytes enviados.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Se desplaza al prompt anterior de la shell. Necesita la integración con la shell.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Se desplaza al prompt siguiente de la shell. Necesita la integración con la shell.</string>
-    <string name="tool_desc_appearance_surface_editor">Ajusta el aspecto del Dock, el teclado y la terminal.</string>
+    <string name="tool_desc_appearance_surface_editor">Abre el modo de edición.</string>
     <string name="tool_desc_app_open_settings">Abre los ajustes del launcher.</string>
     <string name="tool_app_open_help">Ayuda</string>
-    <string name="tool_desc_app_open_help">Abre la ayuda del lugar donde estás: Inicio o Terminal.</string>
-    <string name="tool_desc_app_open_look_and_feel">Abre los ajustes de aspecto.</string>
-    <string name="tool_desc_app_open_apps_bar">Abre los ajustes de la barra de apps.</string>
+    <string name="tool_desc_app_open_help">Abre la pantalla de ayuda.</string>
+    <string name="tool_desc_app_open_look_and_feel">Abre el modo de edición en la tarjeta Global.</string>
+    <string name="tool_desc_app_open_apps_bar">Abre Ajustes › Apps.</string>
     <string name="tool_desc_app_command_palette">Abre la paleta de comandos con búsqueda.</string>
     <string name="tool_desc_app_launch">Abre una app instalada por su nombre o el de su paquete.</string>
     <string name="terminal_key_chord_pending">Esperando tecla: %1$s › …</string>
@@ -2681,7 +2681,7 @@
     <string name="help_topic_empty_reveal">Aparta un widget para hacer sitio.</string>
     <string name="help_show_gesture">Mostrar gesto</string>
     <string name="help_settings_title">Ayuda</string>
-    <string name="help_settings_summary">Abre la ayuda del lugar donde estás: Inicio o Terminal.</string>
+    <string name="help_settings_summary">Abre la pantalla de ayuda.</string>
     <string name="help_topic_stats_title">Elementos de estado</string>
     <string name="help_topic_corners_title">Encontrar ayuda</string>
     <string name="help_topic_keys_title">Teclas en el Dock</string>

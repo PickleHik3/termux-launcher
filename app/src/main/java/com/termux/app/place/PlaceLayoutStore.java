@@ -237,25 +237,11 @@ public final class PlaceLayoutStore {
     // ---------------------------------------------------------------- the three sizes
 
     /*
-     * How tall the dock, the keyboard and the air under its last key row stand, one value for every
+     * How tall the keyboard and the air under its last key row stand, one value for every
      * page (docs/adr/0001-sizes-live-in-the-layout-store.md, whose per-place scope ADR 0003
      * retired). They are not part of PlaceLayout: they move under a dragging finger, so they are
      * asked for where they are used instead of retiring the held layout per frame.
      */
-
-    /** How tall the pinned apps row stands, as a multiple of its unscaled height. */
-    public float dockHeightScale(@NonNull PlaceOrientation orientation) {
-        String key = sizeKey(orientation, LayoutsJson.DOCK_HEIGHT);
-        float value = mStore != null && mStore.contains(key)
-            ? mStore.getFloat(key, TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT)
-            : mPreferences.getSharedAppLauncherBarHeightScale();
-        return TermuxAppSharedPreferences.clampAppLauncherBarHeightScale(value);
-    }
-
-    public void setDockHeightScale(@NonNull PlaceOrientation orientation, float scale) {
-        writeFloat(sizeKey(orientation, LayoutsJson.DOCK_HEIGHT),
-            TermuxAppSharedPreferences.clampAppLauncherBarHeightScale(scale));
-    }
 
     /** How tall the in-app keyboard stands, as a multiple of its unscaled height. */
     public float keyboardHeightScale(@NonNull PlaceOrientation orientation) {

@@ -5,8 +5,8 @@ import androidx.annotation.Nullable;
 
 /**
  * The setting ids of Trmx's look model, for the settings registry and terl.conf (ADR 0041):
- * {@code look} (the Look), {@code look.corners}, {@code look.tint}, {@code look.custom.<property>}, {@code look.custom.tint} and, for a surface
- * that accepts one, {@code look.<surface>.<property>} (an own value; {@code follow} clears it).
+ * {@code look} (the Look), {@code look.corners}, {@code look.tint}, {@code look.film_grain}, {@code
+ * look.edge_width}, {@code look.custom.<property>}, {@code look.custom.tint} and, for a surface that accepts one, {@code look.<surface>.<property>} (an own value; {@code follow} clears it).
  */
 public final class TrmxLookIds {
 
@@ -15,6 +15,9 @@ public final class TrmxLookIds {
     public static final String LOOK = "look";
     public static final String CORNERS = "look.corners";
     public static final String TINT = "look.tint";
+    /** Grain, one of Blur's stops, or following Blur. Not {@code look.grain}: an older file's held a percentage. */
+    public static final String FILM_GRAIN = "look.film_grain";
+    public static final String EDGE_WIDTH = "look.edge_width";
     /** Custom's Tint amount, in percent (#497). Not a {@link TrmxProperty}: no surface owns a Tint. */
     public static final String CUSTOM_TINT = "look.custom.tint";
 

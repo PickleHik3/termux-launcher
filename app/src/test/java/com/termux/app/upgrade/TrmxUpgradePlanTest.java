@@ -33,7 +33,7 @@ public class TrmxUpgradePlanTest {
         // Retiring rows.
         stored.put(SettingDeclarations.QUICK_REPLY_SWIPE.key, true);
         stored.put(SettingDeclarations.STATUS_BATTERY.key, true);
-        stored.put(SettingDeclarations.PAGE_TRANSITION.key, "depth");
+        stored.put("app_launcher_home_page_transition", "depth");
         // Carried behaviour.
         stored.put(TERMUX_APP.KEY_IN_APP_KEYBOARD_LAYOUTS, "qwerty,dvorak");
         stored.put(SettingDeclarations.KEYBOARD_HAPTICS.key, false);
@@ -56,7 +56,7 @@ public class TrmxUpgradePlanTest {
             GRID_CELL, "terl.look.id",
             TERMUX_APP.KEY_APP_LAUNCHER_AZ_ROW_ENABLED, TERMUX_APP.KEY_CURRENT_SESSION,
             SettingDeclarations.QUICK_REPLY_SWIPE.key, SettingDeclarations.STATUS_BATTERY.key,
-            SettingDeclarations.PAGE_TRANSITION.key)), plan.removed);
+            "app_launcher_home_page_transition")), plan.removed);
     }
 
     @Test
