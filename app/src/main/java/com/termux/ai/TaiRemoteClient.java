@@ -331,8 +331,8 @@ public final class TaiRemoteClient {
         }
         outgoing.put("stream", true);
         if (format == TaiRemoteFormat.MESSAGES) outgoing = TaiMessagesFormat.request(outgoing);
-        for (String key : TUNING) if (REFUSED.contains(refusal(outgoing, key))) outgoing.remove(key);
         JSONObject wanted = outgoing;
+        for (String key : TUNING) if (outgoing.has(key) && REFUSED.contains(refusal(wanted, key))) outgoing = without(outgoing, key);
         long started = System.currentTimeMillis();
         HttpURLConnection connection = null;
         try {
@@ -649,13 +649,16 @@ public final class TaiRemoteClient {
     private static final String[] TUNING = {"temperature", "reasoning_effort"};
     /**
      * The values of those a service would not take from a model and then answered without, until the process
-     * ends: an agent asks once a step, and each would be refused first. As few as the user tries out.
+     * ends: an agent asks once a step, and each would be refused first. As few as the user tries out. One may
+     * be refused only beside the other, a temperature while the model thinks say, so both are kept with it.
      */
     private static final Set<String> REFUSED = ConcurrentHashMap.newKeySet();
 
     @NonNull
     private String refusal(@NonNull JSONObject body, @NonNull String key) {
-        return baseUrl + " " + body.optString("model") + " " + key + " " + body.opt(key);
+        StringBuilder all = new StringBuilder(baseUrl).append(' ').append(body.optString("model")).append(' ').append(key);
+        for (String each : TUNING) all.append(' ').append(body.opt(each));
+        return all.toString();
     }
 
     @NonNull
