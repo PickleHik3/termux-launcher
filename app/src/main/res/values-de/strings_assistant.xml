@@ -71,6 +71,8 @@
     <string name="assistant_job_go">Zu „%1$s“ wechseln</string>
     <string name="assistant_job_show">Anzeigen</string>
     <string name="assistant_job_hide">Ausblenden</string>
+    <string name="assistant_job_hide_terminal">Terminal ausblenden</string>
+    <string name="assistant_job_show_terminal">Terminal anzeigen</string>
     <string name="assistant_job_failed">Fehlgeschlagen mit Code %1$d</string>
     <string name="assistant_job_refused">Nicht ausgeführt</string>
     <plurals name="assistant_job_ran">

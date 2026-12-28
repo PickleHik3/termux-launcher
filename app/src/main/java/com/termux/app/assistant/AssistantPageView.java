@@ -119,6 +119,7 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) { holder[0].answerCommand(messageId, step, answer); }
             @Override public void openAskingChat() { holder[0].openAskingChat(); }
             @Override public void openTerminal() { holder[0].openTerminal(); }
+            @Override public void hideTerminal(boolean hide) { holder[0].hideTerminal(hide); }
             @Override public void goToWorkspace(int pane) { holder[0].goToWorkspace(pane); }
         });
         chats = new AssistantChatsView(context, palette);

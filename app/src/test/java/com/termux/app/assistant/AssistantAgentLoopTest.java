@@ -127,7 +127,7 @@ public class AssistantAgentLoopTest {
             clock::get, null, cards, () -> "remote/claude-sonnet");
         engine.setTerminal(terminal, approvals);
         ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new WriteTool()).add(new BashTool((command, directory) ->
-            new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start()))
+            new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start(), null))
             .add(new AssistantLauncherTool(() -> registry, () -> applier, cards));
         AssistantTerminalTools.addTo(tools, terminal);
         engine.setAgent(new AssistantAgent(tools, home, () -> agentOn, () -> ApprovalMode.AUTO, () -> null,

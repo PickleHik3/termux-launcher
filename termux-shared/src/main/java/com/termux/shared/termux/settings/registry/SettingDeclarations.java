@@ -1067,6 +1067,92 @@ public final class SettingDeclarations {
             "Whether the navigation button in the dock is four arrows or a line; both point the way you are heading as you swipe.")
         .saidAs("make the dock arrows a line", "change the four arrows in the dock");
 
+    // ---- The Assistant's agent: what an online model's answers are made with. None is offered by the
+    // Assistant: it does not set its own terms. ----
+
+    /**
+     * When the agent asks before it does something. Not exported either: a settings file it could
+     * apply would loosen it unseen.
+     */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_ASK_BEFORE = SettingDeclaration.choice(
+        "assistant.ask_before", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_ASK_BEFORE,
+        Arrays.asList(TERMUX_APP.ASSISTANT_ASK_EVERY_CHANGE, TERMUX_APP.ASSISTANT_ASK_FILES_AND_SETTINGS,
+            TERMUX_APP.ASSISTANT_ASK_DELETING_ONLY),
+        Arrays.asList(TERMUX_APP.ASSISTANT_ASK_EVERY_CHANGE, TERMUX_APP.ASSISTANT_ASK_FILES_AND_SETTINGS,
+            TERMUX_APP.ASSISTANT_ASK_DELETING_ONLY),
+        TERMUX_APP.ASSISTANT_ASK_FILES_AND_SETTINGS, false, SettingRefresh.LISTENER).described("Ask before",
+        "What the Assistant asks you about before it does it, with an online model.")
+        .saidAs("stop the assistant asking before every command", "the assistant asks too often",
+            "ask me before the assistant changes anything").notOffered().notExported();
+
+    /** How freely the agent's model picks its words. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_TEMPERATURE = SettingDeclaration.choice(
+        "assistant.temperature", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_TEMPERATURE,
+        temperatures(), temperatures(), TERMUX_APP.ASSISTANT_DEFAULT, false, SettingRefresh.LISTENER)
+        .described("Temperature", "How varied an online model's answers are: low is steady, high is surprising.")
+        .shownAs("default, 0–2", "default")
+        .saidAs("make the assistant more creative", "make the assistant more predictable").notOffered();
+
+    /** How long the agent's model thinks before it answers. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_THINKING = SettingDeclaration.choice(
+        "assistant.thinking", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_THINKING,
+        Arrays.asList(TERMUX_APP.ASSISTANT_DEFAULT, "low", "medium", "high"),
+        Arrays.asList(TERMUX_APP.ASSISTANT_DEFAULT, "low", "medium", "high"),
+        TERMUX_APP.ASSISTANT_DEFAULT, false, SettingRefresh.LISTENER)
+        .described("Thinking", "How long an online model thinks before it answers.")
+        .saidAs("the assistant thinks too long", "make the assistant think harder").notOffered();
+
+    /** How much of a chat the agent's model takes. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_CONTEXT_WINDOW = SettingDeclaration.choice(
+        "assistant.context_window", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_CONTEXT_WINDOW,
+        Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "8k", "16k", "32k", "64k", "128k", "200k", "400k", "1m"),
+        Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "8k", "16k", "32k", "64k", "128k", "200k", "400k", "1m"),
+        TERMUX_APP.ASSISTANT_AUTO, false, SettingRefresh.LISTENER)
+        .described("Context window", "How much of a chat your online model can take at once, in tokens.")
+        .saidAs("the chat is too long for the model", "my model has a larger context window").notOffered();
+
+    /** Whether the agent sums up the older part of a chat that has grown long. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_SUMMARISE = SettingDeclaration.bool(
+        "assistant.summarise_long_chats", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_SUMMARISE,
+        true, SettingRefresh.LISTENER).described("Summarise long chats",
+        "Sums up the older part of a long chat, so the Assistant can go on with it.")
+        .saidAs("the assistant forgets the start of the chat", "stop summarising my chats").notOffered();
+
+    /** The length, in tokens, at which it does. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_SUMMARISE_AT = SettingDeclaration.choice(
+        "assistant.summarise_at", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_SUMMARISE_AT,
+        Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "50k", "100k", "200k", "500k"),
+        Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "50k", "100k", "200k", "500k"),
+        TERMUX_APP.ASSISTANT_AUTO, false, SettingRefresh.LISTENER)
+        .described("Summarise at", "How long a chat gets before its older part is summed up, in tokens.")
+        .saidAs("long chats cost too much", "summarise my chats sooner").notOffered();
+
+    /** The default, then 0 to 2 in tenths. */
+    @NonNull
+    private static List<String> temperatures() {
+        List<String> values = new ArrayList<>();
+        values.add(TERMUX_APP.ASSISTANT_DEFAULT);
+        for (int tenths = 0; tenths <= 20; tenths++)
+            values.add(tenths % 10 == 0 ? String.valueOf(tenths / 10) : tenths / 10 + "." + tenths % 10);
+        return values;
+    }
+
+    /** A token count as the choices above name it: {@code 200k}, {@code 1m}; 0 for {@code auto} and anything else. */
+    public static int tokens(@NonNull String choice) {
+        int unit = choice.endsWith("m") ? 1_000_000 : choice.endsWith("k") ? 1_000 : 0;
+        try {
+            return unit == 0 ? 0 : unit * Integer.parseInt(choice.substring(0, choice.length() - 1));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
@@ -1087,6 +1173,8 @@ public final class SettingDeclarations {
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,
             DOCK_NAVIGATION_LOOK,
+            ASSISTANT_ASK_BEFORE, ASSISTANT_TEMPERATURE, ASSISTANT_THINKING, ASSISTANT_CONTEXT_WINDOW,
+            ASSISTANT_SUMMARISE, ASSISTANT_SUMMARISE_AT,
             LINUX_OPACITY,
             KEYS_LEADER,
             KEYBOARD_LAYOUT,

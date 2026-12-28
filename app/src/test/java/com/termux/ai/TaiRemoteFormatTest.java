@@ -90,8 +90,35 @@ public class TaiRemoteFormatTest {
             .put(new JSONObject().put("role", "user").put("content", "Hi"))).toString();
     }
 
+    /** An agent asks once a step: a service that takes no temperature while it thinks is not made to refuse it at each. */
+    @Test
+    public void whatAServiceRefusedIsNotSentToItAgain() throws Exception {
+        List<String> temperatures = Collections.synchronizedList(new ArrayList<>());
+        try (MessagesServer server = new MessagesServer() {
+            @Override void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+                                  @NonNull String body) throws Exception {
+                JSONObject asked = new JSONObject(body);
+                String warm = asked.optString("temperature");
+                temperatures.add(warm);
+                if (warm.equals("0.2") && asked.has("reasoning_effort")) reply(client, "400 Bad Request", "application/json",
+                    "{\"error\":{\"message\":\"'temperature' does not support 0.2 with this model.\"}}");
+                else reply(client, "200 OK", "text/event-stream", "data: [DONE]\n\n");
+            }
+        }) {
+            for (String effort : new String[] {"high", "high", null}) {
+                new TaiRemoteClient(null, server.address() + "/v1", "key-1", TaiRemoteFormat.OPENAI).chatCompletionsStream(
+                    new JSONObject(chat()).put("temperature", 0.2).putOpt("reasoning_effort", effort).toString(), 5_000L, new TaiManager.OpenAiStreamSink() {
+                        @Override public void onEvent(@NonNull JSONObject event) { }
+
+                        @Override public void onDone() { }
+                    }, new TaiRemoteClient.Cancel());
+            }
+        }
+        assertEquals(java.util.Arrays.asList("0.2", "", "", "0.2"), temperatures);
+    }
+
     /** One request a connection; what a real server would refuse lands in {@link #refused}. */
-    private static final class MessagesServer implements AutoCloseable {
+    private static class MessagesServer implements AutoCloseable {
         final List<String> refused = Collections.synchronizedList(new ArrayList<>());
         private final ServerSocket socket = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
 
@@ -134,7 +161,7 @@ public class TaiRemoteFormatTest {
             answer(client, request[0] + " " + request[1], key, version, new String(body));
         }
 
-        private void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+        void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
                             @NonNull String body) throws Exception {
             boolean known = request.equals("POST /v1/messages") || request.startsWith("GET /v1/models");
             if (!known) {
@@ -162,7 +189,7 @@ public class TaiRemoteFormatTest {
             }
         }
 
-        private static void reply(@NonNull Socket client, @NonNull String status, @NonNull String type, @NonNull String body)
+        static void reply(@NonNull Socket client, @NonNull String status, @NonNull String type, @NonNull String body)
             throws IOException {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             client.getOutputStream().write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: "

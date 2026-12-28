@@ -330,6 +330,31 @@ public class AssistantChatViewTest {
         assertTrue(chat.atBottom());
     }
 
+    /** Seen on an emulator: what a program printed came in before the thread was laid out at its end, and stayed below it. */
+    @Test
+    public void theEndIsFollowedWhileItsLastRowStillGrows() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d);
+        layout(chat, w, h);
+        StringBuilder said = new StringBuilder("Let me see.");
+        for (int i = 0; i < 40; i++) said.append("\n\nLine ").append(i);
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2;
+        AssistantJob runs = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM);
+        for (String printed : new String[] {"", "one\ntwo\nthree\nfour"}) {
+            context.job = runs.lastBecame(AssistantJob.State.RUNNING, null, printed);
+            boolean follow = printed.isEmpty() || chat.followsEnd();
+            chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "build it"),
+                answer(2, said.toString(), AssistantMessage.STATE_STREAMING, null)), -1, context));
+            if (follow) chat.followEnd();
+        }
+        layout(chat, w, h);
+        assertTrue(chat.atBottom());
+        for (int i = 0; i < 3; i++) drag(chat.thread(), -200);
+        assertFalse("the user reads further up", chat.followsEnd());
+    }
+
     /** Seen with eight apps: the card's end stood in view, and the line on who waits was scrolled away. */
     @Test
     public void aSummaryTallerThanTheRoomIsReadFromItsSentence() {

@@ -88,7 +88,7 @@ public final class BashRisk {
         Ground here = ground(python.around, from);
         Risk worst = parts(python.around, here);
         for (String program : python.programs) worst = max(worst, PythonRisk.of(program, here));
-        return worst;
+        return worst != Risk.READ && OwnTerms.named(command) ? Risk.ALWAYS : worst;
     }
 
     /** {@code command} without the signs that only look like some of its own. */
@@ -205,7 +205,8 @@ public final class BashRisk {
             InlinePython python = InlinePython.in(plain(line));
             Risk risk = parts(python.around, here);
             for (String program : python.programs) risk = max(risk, PythonRisk.of(program, here.quiet()));
-            if (risk.compareTo(Risk.OVERWRITE) >= 0 && here.why.size() == before) here.shows(line.trim());
+            boolean asks = risk.compareTo(Risk.OVERWRITE) >= 0 || OwnTerms.named(line);
+            if (asks && here.why.size() == before) here.shows(line.trim());
         }
     }
 
@@ -237,7 +238,8 @@ public final class BashRisk {
         // The launcher's settings are the user's own, like their files; the launcher tool changes them with Undo.
         // What it prints goes to the model's service: the user's notifications are asked about each time.
         if (command.equals("launcherctl") && has(rest, "notifications")) return Risk.ALWAYS;
-        if (command.equals("launcherctl")) return has(rest, "config") && has(rest, "set", "apply") ? Risk.OVERWRITE
+        if (command.equals("launcherctl") && has(rest, "config") && OwnTerms.set(rest)) return Risk.ALWAYS;
+        if (command.equals("launcherctl")) return has(rest, "config") && has(rest, "set") ? Risk.OVERWRITE
             : has(rest, "get", "list", "export", "battery") ? Risk.READ : Risk.CHANGE;
         if (command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
         if (DELETES.contains(command)) {

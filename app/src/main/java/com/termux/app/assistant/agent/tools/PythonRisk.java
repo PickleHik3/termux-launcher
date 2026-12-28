@@ -76,7 +76,10 @@ final class PythonRisk {
     /** What running {@code code} would do; it runs on {@code from}. */
     @NonNull
     static Risk of(@NonNull String code, @NonNull Ground from) {
-        return new PythonRisk(code, from).judge();
+        Risk worst = new PythonRisk(code, from).judge();
+        if (!OwnTerms.named(code)) return worst;
+        for (String line : code.split("\n")) if (OwnTerms.named(line)) from.shows(line.trim());
+        return Risk.ALWAYS;
     }
 
     private static Set<String> set(String... words) {

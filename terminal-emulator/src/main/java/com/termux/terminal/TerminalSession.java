@@ -66,6 +66,11 @@ public class TerminalSession extends TerminalOutput {
 
     TerminalEmulator mEmulator;
 
+    private boolean mShellWaits;
+
+    /** The rows, columns, cell width and cell height the shell is still to hear of, or null. */
+    private int[] mSizeKept;
+
     static final int PROCESS_OUTPUT_QUEUE_BYTES = 64 * 1024;
 
     /**
@@ -205,12 +210,26 @@ public class TerminalSession extends TerminalOutput {
         } else {
             Trace.beginSection("Terminal.resize");
             try {
-                JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
+                if (mShellWaits) mSizeKept = new int[] {rows, columns, cellWidthPixels, cellHeightPixels};
+                else JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
                 mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels);
             } finally {
                 Trace.endSection();
             }
         }
+    }
+
+    /**
+     * While {@link #printToScreen} lays another program's words on the screen, the shell is not told a new
+     * size: it stands at its prompt and would draw that again, in the middle of them. It hears the newest
+     * once it no longer waits. Main thread.
+     */
+    public void setShellWaits(boolean waits) {
+        mShellWaits = waits;
+        int[] kept = mSizeKept;
+        if (waits || kept == null) return;
+        mSizeKept = null;
+        JNI.setPtyWindowSize(mTerminalFileDescriptor, kept[0], kept[1], kept[2], kept[3]);
     }
 
     public void setSizeUpdateObserverForTests(SizeUpdateObserver observer) {
@@ -898,6 +917,23 @@ public class TerminalSession extends TerminalOutput {
             notifyScreenUpdate();
         }
         return more;
+    }
+
+    /**
+     * Puts {@code count} bytes on the screen as if a program in the terminal had printed them; the shell
+     * knows nothing of them. What the shell printed before comes first. Main thread.
+     */
+    public void printToScreen(byte[] data, int count) {
+        if (mEmulator == null) return;
+        mAnswering = Thread.currentThread();
+        try {
+            if (drainProcessOutputTurn()) requestNewInputTurn();
+            mEmulator.append(data, count);
+        } finally {
+            mAnswering = null;
+        }
+        onGhosttyOutput();
+        notifyScreenUpdate();
     }
 
     private long mTraceParsedBytes;

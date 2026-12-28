@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_set_default">Par défaut</string>
+    <string name="assistant_set_auto">Auto</string>
+    <string name="assistant_set_ask_title">Demander avant</string>
+    <string name="assistant_set_ask_line">Ce que l’Assistant vérifie avec vous avant de le faire.</string>
+    <string name="assistant_set_ask_every">Toute modification</string>
+    <string name="assistant_set_ask_files">De modifier vos fichiers et réglages</string>
+    <string name="assistant_set_ask_deleting">Seulement de supprimer ou déplacer vos fichiers</string>
+    <string name="assistant_set_instructions_title">Instructions</string>
+    <string name="assistant_set_instructions_line">Ce que l’Assistant reçoit au début de chaque chat.</string>
+    <string name="assistant_set_temperature_title">Température</string>
+    <string name="assistant_set_temperature_line">Basse, les réponses restent stables ; haute, elles varient davantage.</string>
+    <string name="assistant_set_thinking_title">Réflexion</string>
+    <string name="assistant_set_thinking_line">Le temps que le modèle réfléchit avant de répondre.</string>
+    <string name="assistant_set_thinking_low">Faible</string>
+    <string name="assistant_set_thinking_medium">Moyenne</string>
+    <string name="assistant_set_thinking_high">Élevée</string>
+    <string name="assistant_set_window_title">Fenêtre de contexte</string>
+    <string name="assistant_set_window_line">Ce que le modèle accepte d’un chat en une fois, en tokens.</string>
+    <string name="assistant_set_summarise_title">Résumer les longs chats</string>
+    <string name="assistant_set_summarise_line">Résume la partie la plus ancienne, pour qu’un long chat puisse continuer.</string>
+    <string name="assistant_set_summarise_at_title">Résumer à partir de</string>
+    <string name="assistant_set_summarise_at_line">La longueur qu’un chat atteint avant cela, en tokens.</string>
+</resources>

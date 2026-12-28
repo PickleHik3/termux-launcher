@@ -53,7 +53,8 @@ public final class EditTool implements AgentTool {
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");
         if (!(path instanceof String)) return Risk.CHANGE;
-        return context.inWorkDir(context.resolve((String) path)) ? Risk.CHANGE : Risk.OVERWRITE;
+        File file = context.resolve((String) path);
+        return OwnTerms.holds(file) ? Risk.ALWAYS : context.inWorkDir(file) ? Risk.CHANGE : Risk.OVERWRITE;
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {

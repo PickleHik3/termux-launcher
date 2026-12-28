@@ -11,6 +11,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -85,10 +86,13 @@ public final class AgentLoop {
         public final int maxSteps;
         @NonNull public final ApprovalMode mode;
         @NonNull public final AgentCompaction.Settings compaction;
+        /** What the user set for the model, as the body carries it ({@code temperature}); empty for what the service does by itself. */
+        @NonNull public final Map<String, Object> options;
 
         public Request(@NonNull String model, @NonNull String system, int windowTokens, int maxSteps, @NonNull ApprovalMode mode,
-                       @NonNull AgentCompaction.Settings compaction) {
+                       @NonNull AgentCompaction.Settings compaction, @NonNull Map<String, Object> options) {
             this.compaction = compaction;
+            this.options = options;
             this.model = model;
             this.system = system;
             this.windowTokens = windowTokens;
@@ -318,6 +322,7 @@ public final class AgentLoop {
         JSONObject body = new JSONObject().put("model", request.model).put("messages", messages).put("stream", true)
             .put("stream_options", new JSONObject().put("include_usage", true));
         if (schemas.length() > 0) body.put("tools", schemas);
+        for (Map.Entry<String, Object> option : request.options.entrySet()) body.put(option.getKey(), option.getValue());
         return body;
     }
 }

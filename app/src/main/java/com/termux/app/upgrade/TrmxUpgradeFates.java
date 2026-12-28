@@ -198,6 +198,13 @@ public final class TrmxUpgradeFates {
         // keyboard choice carry, as their keys always did.
         m.put(SettingDeclarations.HOME_AI_PAGE.id, Fate.CARRY);
         m.put(SettingDeclarations.HOME_LOCK_LAYOUT.id, Fate.CARRY);
+        // The Assistant's agent is new with Trmx: v1 holds none of these.
+        m.put(SettingDeclarations.ASSISTANT_ASK_BEFORE.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_TEMPERATURE.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_THINKING.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_CONTEXT_WINDOW.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_SUMMARISE.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_SUMMARISE_AT.id, Fate.CARRY);
         m.put(SettingDeclarations.HOME_MONOCHROME_ICONS.id, Fate.CARRY);
         m.put(com.termux.app.settings.InputMethodAdapter.ID, Fate.CARRY);
         // Rows that retire in Trmx (#453's list).
@@ -252,6 +259,7 @@ public final class TrmxUpgradeFates {
         carry(m, TERMUX_APP.KEY_TRMX_BAR_STATUS_LAST);
         // The AI page's one-time tip, once shown, stays shown.
         carry(m, TERMUX_APP.KEY_TRMX_AI_PAGE_NUDGED);
+        carry(m, TERMUX_APP.KEY_ASSISTANT_INSTRUCTIONS);
         // The new default Docks, once adopted, are not adopted again.
         carry(m, TERMUX_APP.KEY_TRMX_DOCK_SETS, TERMUX_APP.KEY_TRMX_DOCK_AZ_MIGRATED);
         // Wallpaper colours, the keyboard's theme and its per-key colours (its typeface, the

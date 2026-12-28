@@ -293,10 +293,12 @@ final class AssistantChatView extends LinearLayout {
         });
         thread.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                if (dy < 0 || atBottom()) headsForEnd = false;
                 updateJump();
             }
 
             @Override public void onScrollStateChanged(@NonNull RecyclerView rv, int state) {
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING) headsForEnd = false;
                 if (state == RecyclerView.SCROLL_STATE_DRAGGING && layout.findViewByPosition(adapter.getItemCount() - 1) != null) {
                     scrolledPast = adapter.readAtEnd();
                 }
@@ -387,6 +389,8 @@ final class AssistantChatView extends LinearLayout {
     };
     /** The {@link AssistantThreadAdapter#readAtEnd()} the user has scrolled. */
     @Nullable private String scrolledPast;
+    /** Sent to its end and not laid out there yet: a row that grows meanwhile must not leave it behind. */
+    private boolean headsForEnd;
     /** Whether {@link #settleFace} waits: an answer that keeps growing measures often, and must not put it off. */
     private boolean settling;
 
@@ -968,7 +972,7 @@ final class AssistantChatView extends LinearLayout {
 
     /** Whether new rows are followed: the thread is at its end, or stands at the top of what is read there. */
     boolean followsEnd() {
-        return atBottom() || readsFromTop();
+        return headsForEnd || atBottom() || readsFromTop();
     }
 
     /** To the end after new rows, unless what is there is still being read. */
@@ -979,6 +983,7 @@ final class AssistantChatView extends LinearLayout {
 
     void scrollToEnd() {
         int last = adapter.getItemCount() - 1;
+        headsForEnd = last >= 0;
         if (last >= 0) thread.scrollToPosition(last);
         AssistantUi.setVisible(jump, false);
     }

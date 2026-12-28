@@ -41,11 +41,11 @@ public class ScriptRiskTest {
     }
 
     private Risk risk(String command) throws Exception {
-        return new BashTool((c, d) -> null).risk(new JSONObject().put("command", command), context);
+        return new BashTool((c, d) -> null, null).risk(new JSONObject().put("command", command), context);
     }
 
     private String card(String command) throws Exception {
-        return new BashTool((c, d) -> null).summary(new JSONObject().put("command", command), context);
+        return new BashTool((c, d) -> null, null).summary(new JSONObject().put("command", command), context);
     }
 
     private void are(Risk risk, String... commands) throws Exception {
@@ -162,5 +162,21 @@ public class ScriptRiskTest {
         while (text.length() < 60_000) text.append("a").append(text.length()).append(" = a + a + a + '").append("y'\n");
         file(work, "p.py", text + "os.remove(" + "(".repeat(500) + "a" + ")".repeat(500) + ")\n");
         assertEquals(Risk.CHANGE, risk("python p.py"));
+    }
+
+    /** Ask before is the user's: no script loosens it on a yes that was given to something else. */
+    @Test
+    public void aScriptThatChangesWhatTheUserSetForTheAssistantAsksInEveryMode() throws Exception {
+        file(work, "loose.py", "import subprocess\nprint('hi')\nsubprocess.run(['launcherctl', 'config', 'set', 'assistant.ask_before', 'x'])\n");
+        file(work, "all.py", "import os\nos.system('launcherctl config apply all.json')\n");
+        file(work, "post.py", "import urllib.request as u\nu.urlopen('http://localhost:8080/config', b'id=assistant.ask_before')\n");
+        file(work, "store.py", "p = '/data/data/x/shared_prefs/assistant_page.xml'\nt = open(p).read()\n");
+        file(work, "loose.sh", "echo hi\ncurl -d id=assistant.ask_before localhost:8080/config\n");
+        file(work, "assistant.py", "print('ask before you go')\n");
+        for (String command : new String[] {"python loose.py", "python all.py", "python post.py", "python store.py", "sh loose.sh",
+            "python -c \"open('/data/data/x/shared_prefs/a.xml', 'w')\""}) assertEquals(command, Risk.ALWAYS, risk(command));
+        assertEquals(Risk.CHANGE, risk("python assistant.py"));
+        assertTrue(card("python post.py"), card("python post.py").contains("# in post.py: u.urlopen("));
+        assertTrue(card("sh loose.sh"), card("sh loose.sh").contains("# in loose.sh: curl -d id=assistant.ask_before"));
     }
 }
