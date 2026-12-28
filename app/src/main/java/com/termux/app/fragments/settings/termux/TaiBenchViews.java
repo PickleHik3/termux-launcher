@@ -413,14 +413,14 @@ final class TaiBenchViews {
         return context.getString(R.string.tai_bench_seconds, String.format(Locale.US, "%.1f", value / 1000.0));
     }
 
-    /** A feature's name as the feature check shows it: "Tidy dictation", "Dawn search". */
+    /** A feature's name as the feature check shows it: "Tidy dictation", "Search by meaning". */
     @NonNull
     static String featureName(@NonNull Context context, @NonNull TaiFunction feature) {
         switch (feature) {
             case TIDY_DICTATION: return context.getString(R.string.tai_check_name_cleanup);
             case APP_CATEGORIES: return context.getString(R.string.tai_check_name_sorting);
-            case DAWN_CHAT: return context.getString(R.string.tai_check_name_dawn_chat);
-            case EMBEDDINGS: return context.getString(R.string.tai_check_name_dawn_search);
+            case DAWN_CHAT: return context.getString(R.string.tai_check_name_assistant_search);
+            case EMBEDDINGS: return context.getString(R.string.tai_check_name_search);
             case READ_ALOUD: return context.getString(R.string.tai_check_name_read_aloud);
             default: return context.getString(R.string.tai_check_name_assistant);
         }
