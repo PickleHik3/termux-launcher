@@ -124,6 +124,11 @@ public final class BashTool implements AgentTool {
         return command instanceof String ? BashRisk.of((String) command, true, context) : Risk.CHANGE;
     }
 
+    /** A setting changed from here has no Undo, and a yes to files is none to it. */
+    @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return BashRisk.setsLauncher(args.optString("command"));
+    }
+
     @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
         String hidden = hiddenCharacter(args.optString("command"));
         return hidden == null ? null : "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out, or write it as an escape.";

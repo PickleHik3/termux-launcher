@@ -50,6 +50,7 @@ public class AssistantAgentLoopTest {
     private final List<JSONObject> bodies = new ArrayList<>();
     private final AssistantApprovals approvals = new AssistantApprovals();
     private final List<String> asked = new ArrayList<>();
+    private final List<Boolean> once = new ArrayList<>();
     private AssistantApprovals.Answer word = AssistantApprovals.Answer.RUN;
     private final AtomicLong clock = new AtomicLong(1000);
     private final AssistantCards cards = new AssistantCards();
@@ -137,6 +138,7 @@ public class AssistantAgentLoopTest {
                 AssistantJob job = engine.liveJob(messageId);
                 if (job == null || job.isEmpty() || job.last().state != AssistantJob.State.ASKING) return;
                 asked.add(job.last().command);
+                once.add(job.last().once);
                 approvals.answer(messageId, job.steps.size(), word);
             }
 
@@ -250,6 +252,29 @@ public class AssistantAgentLoopTest {
         replies.add("Gone.");
         assertTrue(engine.send(chat, "now delete it"));
         assertEquals(List.of("write ~/a.txt\n- all 1 line of the file as it is\n+ b", "rm ~/a.txt"), asked);
+    }
+
+    @Test
+    public void aYesForTheChatIsNoYesToWhatAsksEachTime() throws Exception {
+        java.nio.file.Files.write(new File(home, "a.txt").toPath(), "a".getBytes(StandardCharsets.UTF_8));
+        word = AssistantApprovals.Answer.ALLOW_CHAT;
+        // A yes to the user's files covers no setting changed from the shell, which has no Undo.
+        replies.add(new String[] {"", "write", "{\"path\":\"~/a.txt\",\"content\":\"b\"}"});
+        replies.add(new String[] {"", "bash", "{\"command\":\"echo launcherctl config set home.label_size small\"}"});
+        replies.add(new String[] {"", "bash", "{\"command\":\"false && launcherctl config set home.label_size small\"}"});
+        replies.add(new String[] {"", "bash", "{\"command\":\"false && launcherctl config set home.label_size small\"}"});
+        // In a terminal they shared, a yes to ls covers no delete.
+        shares.add(new AssistantTerminal.Shared(2, "~/site", "$", false));
+        for (String each : new String[] {"ls", "pwd", "rm -r notes", "rm -r more"}) {
+            replies.add(new String[] {"", "terminal_run", "{\"command\":\"" + each + "\",\"pane\":2}"});
+        }
+        replies.add("Done.");
+
+        assertTrue(engine.send(chat, "go"));
+
+        String set = "false && launcherctl config set home.label_size small";
+        assertEquals(List.of(set, set, "ls", "rm -r notes", "rm -r more"), asked.subList(1, asked.size()));
+        assertEquals(List.of(false, true, true, false, true, true), once);
     }
 
     @Test

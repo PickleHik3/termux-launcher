@@ -48,6 +48,11 @@ public interface AgentTool {
         return "files";
     }
 
+    /** Whether a yes to this call is for this call alone, so that none "for this chat" is offered or counts. */
+    default boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return false;
+    }
+
     /** True for a tool that is not sent with every request: {@code tool_search} brings it in. */
     default boolean deferred() {
         return false;

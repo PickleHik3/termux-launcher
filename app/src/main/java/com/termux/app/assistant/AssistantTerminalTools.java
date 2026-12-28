@@ -115,6 +115,19 @@ final class AssistantTerminalTools {
             return BashRisk.of(text, false, context);
         }
 
+        /** What is typed, for {@link #asksEachTime}; empty where nothing is. */
+        @NonNull
+        String typed(@NonNull JSONObject args) {
+            return "";
+        }
+
+        /** In a terminal of the user's, a yes to one command is none to one that loses something, or to root. */
+        @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
+            String text = typed(args);
+            return BashRisk.setsLauncher(text) || place(args, context).usersOwn
+                && BashRisk.of(text, false, context).compareTo(Risk.DESTRUCTIVE) >= 0;
+        }
+
         /** Why it cannot be done in the pane it names, for the model; null when it can. */
         @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
             return where(args, context);
@@ -186,6 +199,10 @@ final class AssistantTerminalTools {
                 return typed(args.optString("command"), args, context);
             }
 
+            @NonNull @Override String typed(@NonNull JSONObject args) {
+                return command(args);
+            }
+
             private String command(JSONObject args) {
                 return args.optString("command").trim().replace("\r\n", "\n");
             }
@@ -228,6 +245,10 @@ final class AssistantTerminalTools {
 
             @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
                 return told(terminal.type(context.chatId, pane(args), keys(text(args)), context.cancelled), context);
+            }
+
+            @NonNull @Override String typed(@NonNull JSONObject args) {
+                return text(args);
             }
 
             private String text(JSONObject args) {
@@ -290,6 +311,10 @@ final class AssistantTerminalTools {
 
             @NonNull @Override Place place(@NonNull JSONObject args, @NonNull ToolContext context) {
                 return new Place(args.optString("name").trim(), 0, false);
+            }
+
+            @NonNull @Override String typed(@NonNull JSONObject args) {
+                return String.join("\n", commands(args));
             }
 
             @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {

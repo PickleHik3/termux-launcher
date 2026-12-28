@@ -52,11 +52,14 @@ public final class AssistantJob {
         /** {@link #workspace} is a terminal of the user's: the question says so. Not kept. */
         public final boolean usersOwn;
         @NonNull public final Kind kind;
+        /** Asked about each time: a yes for the whole chat is not offered. Not kept. */
+        final boolean once;
         /** How long the answer's words were when it was taken: it stands after those. -1 where nobody said. */
         final int at;
 
         Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
-             @Nullable String workspace, int pane, boolean usersOwn, @NonNull Kind kind, int at) {
+             @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, int at) {
+            this.once = once;
             this.kind = kind;
             this.at = at;
             this.command = command;
@@ -153,7 +156,7 @@ public final class AssistantJob {
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
                       @NonNull Kind kind, int at) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, kind, at));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, at));
         return new AssistantJob(next);
     }
 
@@ -163,15 +166,25 @@ public final class AssistantJob {
         return true;
     }
 
+    /** The newest step waits for the user's word; {@code once}: for this step alone. */
+    @NonNull
+    AssistantJob lastAsks(boolean once) {
+        return lastBecame(State.ASKING, null, "", once);
+    }
+
     /** The newest step moved on. */
     @NonNull
     AssistantJob lastBecame(@NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
+        return lastBecame(state, exitCode, output, false);
+    }
+
+    private AssistantJob lastBecame(State state, Integer exitCode, String output, boolean once) {
         if (steps.isEmpty()) return this;
         List<Step> next = new ArrayList<>(steps);
         Step step = next.remove(next.size() - 1);
         String kept = output.length() <= KEPT_OUTPUT_CHARS ? output
             : output.substring(output.length() - KEPT_OUTPUT_CHARS);
-        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, step.kind, step.at));
+        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at));
         return new AssistantJob(next);
     }
 
@@ -214,7 +227,7 @@ public final class AssistantJob {
                 JSONObject each = stored.getJSONObject(i);
                 steps.add(new Step(each.getString("command"), State.valueOf(each.getString("state")),
                     each.has("exit") ? each.getInt("exit") : null, each.optString("output", ""),
-                    each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false,
+                    each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, false,
                     each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND, each.optInt("at", -1)));
             }
             return new AssistantJob(steps);

@@ -1284,6 +1284,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 run.setTextSize(15f);
                 CardHolder.outline(refuse, p);
                 CardHolder.outline(allow, p);
+                AssistantUi.setVisible(allow, !last.once);
             }
 
             AssistantUi.setVisible(summary, !r.jobLive);
