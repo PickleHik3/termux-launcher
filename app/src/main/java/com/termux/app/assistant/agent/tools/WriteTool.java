@@ -40,6 +40,7 @@ public final class WriteTool implements AgentTool {
         Object path = args.opt("path");
         if (!(path instanceof String)) return Risk.CHANGE;
         File file = context.resolve((String) path);
+        if (OwnTerms.holds(file)) return Risk.ALWAYS;
         return file.exists() && !context.inWorkDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
     }
 

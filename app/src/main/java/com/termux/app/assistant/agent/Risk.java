@@ -10,6 +10,7 @@ public enum Risk {
     OVERWRITE,
     /** Loses something outside the chat's folder: deletes or moves it, or undoes work in a way hard to take back. */
     DESTRUCTIVE,
-    /** Asked in every mode: a root action, typing in a terminal the user shared, notifications to a service. */
+    /** Asked in every mode: a root action, typing in a terminal the user shared, notifications to a service,
+     *  what the user has set for the Assistant itself. */
     ALWAYS
 }

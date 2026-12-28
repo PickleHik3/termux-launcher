@@ -92,7 +92,7 @@ public final class BashRisk {
             Risk risk = part(part.trim(), stays, look, depth);
             if (risk.compareTo(worst) > 0) worst = risk;
         }
-        return worst;
+        return worst != Risk.READ && OwnTerms.named(command) ? Risk.ALWAYS : worst;
     }
 
     private static Risk part(String part, boolean stays, Look look, int depth) {
@@ -142,6 +142,7 @@ public final class BashRisk {
         // The launcher's settings are the user's own, like their files; the launcher tool changes them with Undo.
         // What it prints goes to the model's service: the user's notifications are asked about each time.
         if (command.equals("launcherctl") && has(rest, "notifications")) return Risk.ALWAYS;
+        if (command.equals("launcherctl") && has(rest, "config") && OwnTerms.set(rest)) return Risk.ALWAYS;
         if (command.equals("launcherctl")) return has(rest, "config") && has(rest, "set", "apply") ? Risk.OVERWRITE
             : has(rest, "get", "list", "export", "battery") ? Risk.READ : Risk.CHANGE;
         if (command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
