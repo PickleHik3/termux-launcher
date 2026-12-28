@@ -1577,6 +1577,67 @@ public class TilingDesktopTest {
         assertTrue(jumps.size() + " jumps:\n" + String.join("\n", jumps), jumps.isEmpty());
     }
 
+    /** The handle between two panes stayed behind, or ran ahead, as the keyboard took their slide over. */
+    @Test public void theKeyboardTakesASlidesHandlesOnWithItsPanes() {
+        host.motion = true;
+        boolean[] up = {false};
+        for (boolean there : new boolean[] {true, false}) {
+            up[0] = false;
+            TilingDesktop desktop = overKeyboard(2, up);
+            assertTrue(desktop.setFitPanes(1, false));
+            pushTheBottomPaneDown(desktop);
+            desktop.focusPane(1);
+            landSlides();
+            idle();
+            TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+            desktop.focusPane(2);
+            holdAt(desktop, 0.5f);
+            float midway = page.handlesNow()[1];
+            assertEquals("between them", betweenRows(desktop), midway, 2f);
+
+            up[0] = true;
+            desktop.beginKeyboardMove(true, 800, -800);
+            desktop.keyboardMoveFrame(800f);
+            layTall(desktop.view(), 2000);
+            assertEquals("the ride begins there", midway, page.handlesNow()[1], 2f);
+            desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+            idle();
+            for (float left : new float[] {700f, 400f, 100f}) {
+                desktop.keyboardMoveFrame(left);
+                assertEquals("between them, " + left, betweenRows(desktop), page.handlesNow()[1], 2f);
+            }
+            up[0] = there;
+            desktop.endKeyboardMove(there);
+            if (!there) desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+            idle();
+            assertEquals("landed, " + there, betweenRows(desktop), page.handlesNow()[1], 2f);
+        }
+    }
+
+    /** New gaps show no handles while their panes slide, the keyboard taking them over or not. */
+    @Test public void theKeyboardTakingASlideOverShowsNoHandlesOfNewGapsYet() {
+        host.motion = true;
+        boolean[] up = {false};
+        TilingDesktop desktop = overKeyboard(2, up);
+        desktop.split();
+        holdAt(desktop, 0.5f);
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertNull(page.handlesNow());
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, -800);
+        desktop.keyboardMoveFrame(400f);
+        assertNull("on their way still", page.handlesNow());
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        desktop.endKeyboardMove(true);
+        idle();
+        assertNotNull("landed", page.handlesNow());
+    }
+
+    /** The middle of the gap between panes 1 and 2, one over the other, as they show now. */
+    private float betweenRows(@NonNull TilingDesktop desktop) {
+        return (shownRows(frame(desktop, 1))[1] + shownRows(frame(desktop, 2))[0]) / 2f;
+    }
+
     /** The keyboard goes back down before it has landed: the panes stand where the slide was going. */
     @Test public void aKeyboardThatTurnsBackLeavesTheSlidesEnd() {
         host.motion = true;

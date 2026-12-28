@@ -3746,11 +3746,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (before != null && !before.givesToRide()) before = null;
         Map<PaneFrame, float[]> from = before == null ? null : new HashMap<>();
         List<PaneFrame> leaving = before == null ? Collections.emptyList() : before.giveTo(from);
+        float[] handles = before == null ? null : page.handlesNow();
         finishSlides();
         if (!rides) return;
         LandingSlide ride = LandingSlide.ride(page, mSlideHost, from);
         mSlides.add(ride);
-        if (before != null) ride.goOnFrom(before, leaving);
+        if (before != null) {
+            ride.goOnFrom(before, leaving);
+            page.rideHandles(ride, handles);
+        }
         syncRideClip();
     }
 
@@ -4653,7 +4657,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (slide != null) slide.holdWindows(boxes, clips, edges, edgeScaleY);
             // The same gaps in other places: their handles go there with the panes. A slide may take several
             // renders to begin (a drop, then the mode's end): each is held against what stood before the first.
-            if (slide != null && slide.recording() && !slide.rides()) {
+            // So is a ride that took a slide over (rideHandles); any other shortens the gaps as it goes.
+            if (slide != null && slide.recording() && (!slide.rides() || slide.mGapsStood != null)) {
                 if (slide.mGapsStood == null) {
                     slide.mGapsStood = mEdges;
                     slide.mHandlesStood = handlesNow();
@@ -4677,7 +4682,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (int i = 0; i < mWindowLefts.length; i++) mWindowLefts[i] = boxes.get(i).stop;
             mEdges = edges;
             mEdgeScaleY = edgeScaleY;
-            showEdgesAt(slide != null && slide.rides() ? slide.edgeScaleNow() : edgeScaleY);
+            showEdgesAt(slide != null && slide.rides() && !handlesGoAlong() ? slide.edgeScaleNow() : edgeScaleY);
         }
 
         /** The handles between the panes stand where edges shortened by {@code scaleY} do. */
@@ -4700,6 +4705,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Whether the handles go along in the slide that begins: it moves the gaps there were. */
         boolean handlesGoAlong() {
             return mHandlesFrom != null;
+        }
+
+        /**
+         * The keyboard's {@code ride} took a slide over, whose handles stood at {@code stood}: they go on from
+         * there with the panes. Null: that slide hid them, and they stay so until the ride lands.
+         */
+        void rideHandles(@NonNull LandingSlide ride, @Nullable float[] stood) {
+            ride.mGapsStood = mEdges;
+            ride.mHandlesStood = stood;
+            mHandlesFrom = stood;
+            mHandlesGone = 0f;
+            setHandlesShown(stood != null);
         }
 
         /** The slide is {@code share} of its way: the handles too, where they go along. */
