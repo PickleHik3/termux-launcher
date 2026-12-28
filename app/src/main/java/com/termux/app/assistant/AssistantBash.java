@@ -62,7 +62,7 @@ final class AssistantBash implements BashTool.Starter {
      * of these functions too, and the second would take their colours along.
      */
     private static final java.util.regex.Pattern BARE =
-        java.util.regex.Pattern.compile("\\bset\\s+-\\w*x|\\bxtrace\\b|\\bexec\\s+\\d*&?>");
+        java.util.regex.Pattern.compile("\\bset\\s[^;&|\\n]*-\\w*x|\\bxtrace\\b|\\bexec\\s+\\d*&?>");
 
     @NonNull
     static List<String> argv(@NonNull String shell, @NonNull String command) {
