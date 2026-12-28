@@ -23,8 +23,8 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import java.util.Set;
 
 /**
- * Everything about Android notifications in one place: the dots on apps, the essential rules that
- * pin notifications to the status bar, and the per-app history the shell can read. The access grant
+ * Everything about Android notifications in one place: the dots on apps, and the per-app history the
+ * shell can read. The access grant
  * they share is on General › Permissions & services; a dot switched on without it asks here. The
  * rows keep the keys they had on the Launcher and Status bar pages, so saved values carry over.
  */
