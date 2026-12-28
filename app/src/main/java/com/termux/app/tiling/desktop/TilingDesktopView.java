@@ -4589,12 +4589,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The window {@code clip} lies in: windows stand side by side, so its left edge says which. */
         @Nullable
-        private Windows.Box windowHolding(@NonNull List<Windows.Box> boxes, @NonNull Windows.Box clip) {
+        Windows.Box windowHolding(@NonNull List<Windows.Box> boxes, @NonNull Windows.Box clip) {
             for (int i = 0; i < boxes.size(); i++) {
                 Windows.Box box = boxes.get(i);
                 if (clip.left >= box.left - PushedEdge.EPS && clip.left < box.right) return box;
             }
             return null;
+        }
+
+        /**
+         * What cuts a pane that may show in {@code clip} of its window among {@code boxes}, as
+         * {@link PaneFrame#setSlideBox} takes it: the air past the window's edges alone.
+         */
+        @NonNull
+        float[] cutOf(@NonNull Windows.Box clip, @Nullable Windows.Box window) {
+            Windows.Box of = window == null ? clip : window;
+            return new float[] {clip.left, clip.top, clip.right, clip.bottom,
+                clip.left <= of.left + PushedEdge.EPS ? mAirSidePx : 0, clip.top <= of.top + PushedEdge.EPS ? mAirTopPx : 0,
+                clip.right >= of.right - PushedEdge.EPS ? mAirSidePx : 0,
+                clip.bottom >= of.bottom - PushedEdge.EPS ? mAirBottomPx : 0};
         }
 
         /** Whether {@code a} and {@code b} are the same gaps, wherever they stand. */
@@ -4639,10 +4652,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             LandingSlide slide = slideOn(this);
             if (slide != null) slide.holdWindows(boxes, clips, edges, edgeScaleY);
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
-                // A frame on its way to a new place is not cut by its new window until it is there.
-                boolean sliding = slide != null && slide.holds(e.getValue());
-                Windows.Box clip = sliding ? null : clips.get(e.getKey());
-                e.getValue().setWindowBox(clip, clip == null ? null : windowHolding(boxes, clip));
+                Windows.Box clip = clips.get(e.getKey());
+                Windows.Box window = clip == null ? null : windowHolding(boxes, clip);
+                // A frame on its way to a new place takes its new window's cut on the way (LandingSlide#holdWindows).
+                if (slide != null && slide.holds(e.getValue())) e.getValue().setWindow(window);
+                else e.getValue().setWindowBox(clip, window);
             }
             mClips = clips;
             // A handle still dimming keeps its gap through the layout its drag ends in; other gaps have none lit.
@@ -7070,12 +7084,53 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         void setWindowBox(@Nullable Windows.Box box, @Nullable Windows.Box window) {
             mBoxed = box != null;
+            mSlideAir = false;
             if (box != null) keepIn(box.left, box.top, box.right, box.bottom);
+            setWindow(window);
+            applyClip();
+        }
+
+        /** The frame's window, which has the air beyond; null for none. */
+        void setWindow(@Nullable Windows.Box window) {
             mWindowLeft = window == null ? 0f : window.left;
             mWindowRight = window == null ? 0f : window.right;
             mWindowTop = window == null ? 0f : window.top;
             mWindowBottom = window == null ? 0f : window.bottom;
+        }
+
+        /** On its way in a slide the air past the frame's box goes with it ({@link #setSlideBox}); else its window has it. */
+        private boolean mSlideAir;
+
+        /**
+         * The box the frame tucks under where a slide has it ({@link SlideCut}, its eight numbers; null
+         * for none); {@link #setDragBox}, which follows, or {@link #cutAgain} cuts it there.
+         */
+        void setSlideBox(@Nullable float[] box) {
+            mBoxed = box != null;
+            mSlideAir = box != null;
+            if (box == null) return;
+            keepIn(box[0], box[1], box[2], box[3]);
+            System.arraycopy(box, 4, mAir, 0, 4);
+        }
+
+        /** The box the frame stands in changed where it stands ({@link #setSlideBox}). */
+        void cutAgain() {
             applyClip();
+        }
+
+        /** What cuts the frame now, as {@link #setSlideBox} takes it; null when nothing can. */
+        @Nullable
+        float[] cutNow() {
+            if (!mBoxed) return null;
+            return new float[] {mBox[0], mBox[1], mBox[2], mBox[3], mAir[0], mAir[1], mAir[2], mAir[3]};
+        }
+
+        /** The frame's whole window, as {@link #setSlideBox} takes it; null when it has none. */
+        @Nullable
+        float[] windowNow() {
+            if (mWindowRight <= mWindowLeft) return null;
+            return new float[] {mWindowLeft, mWindowTop, mWindowRight, mWindowBottom,
+                mAirSidePx, mAirTopPx, mAirSidePx, mAirBottomPx};
         }
 
         /** A gap drag moved the edges the frame tucks under; {@link #setDragBox}, which follows, cuts it there. */
@@ -7100,10 +7155,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // no cut and no fade at its top or bottom. Sideways its window still cuts it.
             mClipLifted = lifted();
             // The air is round the window: a part inside it is cut at its own edge.
-            mAir[0] = mBox[0] <= mWindowLeft + PushedEdge.EPS ? mAirSidePx : 0;
-            mAir[1] = mBox[1] <= mWindowTop + PushedEdge.EPS ? mAirTopPx : 0;
-            mAir[2] = mBox[2] >= mWindowRight - PushedEdge.EPS ? mAirSidePx : 0;
-            mAir[3] = mBox[3] >= mWindowBottom - PushedEdge.EPS ? mAirBottomPx : 0;
+            if (!mSlideAir) {
+                mAir[0] = mBox[0] <= mWindowLeft + PushedEdge.EPS ? mAirSidePx : 0;
+                mAir[1] = mBox[1] <= mWindowTop + PushedEdge.EPS ? mAirTopPx : 0;
+                mAir[2] = mBox[2] >= mWindowRight - PushedEdge.EPS ? mAirSidePx : 0;
+                mAir[3] = mBox[3] >= mWindowBottom - PushedEdge.EPS ? mAirBottomPx : 0;
+            }
             boolean any = false;
             LayoutParams params = getLayoutParams() instanceof LayoutParams ? (LayoutParams) getLayoutParams() : null;
             // Under a gap drag the box is the pane: one made smaller that stays inside its part is not cut.

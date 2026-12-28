@@ -1441,7 +1441,11 @@ public class TilingDesktopTest {
     }
 
     /** What changes how the panes stand, and with it what a slide has to carry along. */
-    private enum State { BAR_AT_BOTTOM, LONE_WINDOW_BARE, KEYBOARD_UP }
+    private enum State {
+        BAR_AT_BOTTOM, LONE_WINDOW_BARE, KEYBOARD_UP,
+        /** Fit panes off and the first gap dragged down: the panes under it are pushed past their window. */
+        PUSHED
+    }
 
     @Test public void noSlideJumps() {
         everySlideIsSmooth();
@@ -1457,6 +1461,11 @@ public class TilingDesktopTest {
 
     @Test public void noSlideJumpsToOrFromABareWindowWithBarsAtTheBottom() {
         everySlideIsSmooth(State.LONE_WINDOW_BARE, State.BAR_AT_BOTTOM);
+    }
+
+    /** Pong, 12-28: a pushed pane lost its cut and its fade for as long as it slid, and showed above the top bar. */
+    @Test public void noSlideJumpsWithPushedPanes() {
+        everySlideIsSmooth(State.PUSHED);
     }
 
     @Test public void noSlideJumpsOverTheKeyboard() {
@@ -1479,6 +1488,7 @@ public class TilingDesktopTest {
             host.motion = true;
             TilingDesktop desktop = rows(3, in);
             move.run(desktop);
+            if (move == Move.FOCUS && in.contains(State.PUSHED)) continue;
             assertEquals(move + " slides", move == Move.FOCUS ? 0 : 1, slides(desktop).size());
         }
         for (int panes = 1; panes <= 3; panes++) {
@@ -1614,6 +1624,14 @@ public class TilingDesktopTest {
         desktop.setFullScreenGrowth(out -> out.bottom = 300);
         desktop.run(TilingInput.Command.DOWN);
         for (int i = 1; i < panes; i++) desktop.run(TilingInput.Command.NEW_PANE);
+        if (in.contains(State.PUSHED) && panes > 1) {
+            idle();
+            assertTrue(desktop.setFitPanes(1, false));
+            TilingInput.Zone edge = TilingInput.edge(0, false);
+            desktop.onGapDragBegin(edge);
+            desktop.onGapDrag(edge, 0f, 900f);
+            desktop.onGapDragEnd();
+        }
         if (in.contains(State.KEYBOARD_UP)) {
             desktop.setKeyboardUp(() -> true);
             keepTall(desktop.view(), 1200);
@@ -1663,7 +1681,10 @@ public class TilingDesktopTest {
                 }
                 for (int part = 0; part < PARTS.length; part++) {
                     if (part == SOLID) continue;
-                    float most = Math.abs(end[part] - start[part]) * share + 3f;
+                    // What shows ends at the pane's side or at the cut, whichever comes first: the cut crosses at most the page.
+                    float way = part < CUT ? Math.abs(end[part] - start[part])
+                        : Math.max(desktop.view().getHeight(), Math.abs(end[part - CUT] - start[part - CUT]));
+                    float most = way * share + 3f;
                     float moved = now.getValue()[part] - before[part];
                     if (part == TEXT && Float.isNaN(now.getValue()[part]) != Float.isNaN(before[part])) {
                         jumps.add(name + " step " + i + ": pane " + now.getKey() + "'s text comes or goes on the way");
@@ -1680,9 +1701,11 @@ public class TilingDesktopTest {
     private static final float BEGUN = 0.3f;
 
     /** What {@link #shownNow} says of a pane, in px on the screen but for how solid the pane and its bar are, 0 to 100. */
-    private static final String[] PARTS = {"left", "top", "right", "bottom", "solidity", "text", "title bar", "bar's solidity"};
+    private static final String[] PARTS = {"left", "top", "right", "bottom", "solidity", "text", "title bar", "bar's solidity",
+        "cut at the left", "cut at the top", "cut at the right", "cut at the bottom"};
     private static final int SOLID = 4;
     private static final int TEXT = 5;
+    private static final int CUT = 8;
 
     /** Every pane on the page in front, those on their way out too, as it shows now ({@link #PARTS}); NaN: not there. */
     private static Map<Long, float[]> shownNow(TilingDesktop desktop) {
@@ -1690,6 +1713,7 @@ public class TilingDesktopTest {
         for (TilingDesktopView.PaneFrame frame : shownFrames(desktop)) {
             if (frame.getVisibility() != View.VISIBLE) continue;
             float[] box = shownBox(frame);
+            float[] cut = cutBox(frame, box);
             float[] shift = new float[2];
             frame.contentShift(shift);
             boolean bar = frame.hasTabBar() && frame.barShown() > 0.02f;
@@ -1697,9 +1721,19 @@ public class TilingDesktopTest {
                 + (frame.mTabBar.atBottom() ? frame.getHeight() - frame.mTabBar.heightPx() : frame.mTabBar.topOffset());
             shown.put(frame.mPaneId, new float[] {box[0], box[1], box[2], box[3], 100f * frame.getAlpha(),
                 // A closed pane gave its shell back: only its ground goes.
-                frame.terminal() == null ? Float.NaN : box[1] + textTop(frame) + shift[1], barTop, bar ? 100f * frame.barShown() : 0f});
+                frame.terminal() == null ? Float.NaN : box[1] + textTop(frame) + shift[1], barTop, bar ? 100f * frame.barShown() : 0f,
+                cut[0], cut[1], cut[2], cut[3]});
         }
         return shown;
+    }
+
+    /** What its window leaves to see of {@code frame}, which shows at {@code box}; NaN for a pane wholly out of it. */
+    private static float[] cutBox(TilingDesktopView.PaneFrame frame, float[] box) {
+        android.graphics.Rect clip = frame.getClipBounds();
+        if (clip == null) return box;
+        if (clip.isEmpty()) return new float[] {Float.NaN, Float.NaN, Float.NaN, Float.NaN};
+        return new float[] {Math.max(box[0], box[0] + clip.left), Math.max(box[1], box[1] + clip.top),
+            Math.min(box[2], box[0] + clip.right), Math.min(box[3], box[1] + clip.bottom)};
     }
 
     /** Adds to {@code jumps} what shows in one and not, or not there, in the other; a pane with no size shows nothing. */
@@ -1725,7 +1759,7 @@ public class TilingDesktopTest {
     }
 
     private static boolean seen(float[] pane) {
-        return pane[2] - pane[0] > 1f && pane[3] - pane[1] > 1f && pane[SOLID] > 2f;
+        return pane[2] - pane[0] > 1f && pane[3] - pane[1] > 1f && pane[SOLID] > 2f && !Float.isNaN(pane[CUT]);
     }
 
     /** A gap the finger let go of stands where it was dragged to: no pane goes back to slide there. */
@@ -5381,6 +5415,32 @@ public class TilingDesktopTest {
         bottom.liftTarget().setTranslationY(0f);
         assertEquals("put back, it dissolves again", com.termux.app.tiling.PushedEdge.BOTTOM,
             bottom.dissolvingSides());
+    }
+
+    /** Pong, 12-28: tapping from pane to pane, the pushed ones turned sharp at the edges for as long as they slid. */
+    @Test public void aPushedPaneDissolvesAllTheWayThroughASlide() {
+        host.motion = true;
+        TilingDesktop desktop = pushingRows();
+        landSlides();
+        pushTheBottomPaneDown(desktop);
+        desktop.focusPane(1);
+        landSlides();
+        idle();
+        assertEquals(com.termux.app.tiling.PushedEdge.BOTTOM, frame(desktop, 2).dissolvingSides());
+
+        desktop.focusPane(2);
+        assertEquals("one motion", 1, slides(desktop).size());
+        for (float share : new float[] {0f, 0.2f, 0.5f, 0.8f}) {
+            holdAt(desktop, share);
+            assertEquals("the pane that comes in, " + share, com.termux.app.tiling.PushedEdge.BOTTOM,
+                frame(desktop, 2).dissolvingSides());
+            if (share > 0f) assertEquals("the pane that goes out, " + share, com.termux.app.tiling.PushedEdge.TOP,
+                frame(desktop, 1).dissolvingSides());
+        }
+        landSlides();
+        idle();
+        assertEquals(com.termux.app.tiling.PushedEdge.TOP, frame(desktop, 1).dissolvingSides());
+        assertEquals(com.termux.app.tiling.PushedEdge.NONE, frame(desktop, 2).dissolvingSides());
     }
 
     /** Pong, 12-28: a pane pushed sideways dissolved short of the screen's side, a bare band beside it. */
