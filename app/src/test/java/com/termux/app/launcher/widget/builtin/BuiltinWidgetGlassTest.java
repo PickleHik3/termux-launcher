@@ -397,6 +397,7 @@ public class BuiltinWidgetGlassTest {
         boolean frameReady = true;
         int wallpaper = 0xFF202226;
         int floorShare = 0;
+        int tint = 0x4DE1E7F2;
 
         InkLook(@NonNull PaneSurfaceStyle look) { this.look = look; }
 
@@ -410,12 +411,13 @@ public class BuiltinWidgetGlassTest {
         }
         @Override public int widgetWallpaper(@NonNull Rect rootRect) { return wallpaper; }
         @Override public int floorShare() { return floorShare; }
+        @Override public int tinted(int ground) { return ground | 0x40; }
 
         @Override public boolean isPaneGlassActive() { return look.isPaneGlassActive(); }
         @Override public Bitmap paneGlassBlurFrame() { return look.paneGlassBlurFrame(); }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return look.paneGlassBlurFrameRect(); }
         @Override public android.graphics.ColorFilter paneGlassFrostFilter() { return null; }
-        @Override public int paneGlassTintColor() { return 0x4DE1E7F2; }
+        @Override public int paneGlassTintColor() { return tint; }
         @Override public android.graphics.drawable.Drawable paneGlassGrainLayer() { return null; }
         @Override public int paneGlassGrainStrength() { return 0; }
         @Override public float paneGlassCornerRadiusPx() { return 0f; }
@@ -502,6 +504,39 @@ public class BuiltinWidgetGlassTest {
         terminal.showEnded(true);
         assertTrue("ended: the card again", drawnOnBlack(terminal) != Color.BLACK);
         assertEquals("and its outline's ground", terminal.groundSurface(), terminal.outlinedOn());
+    }
+
+    /** A slider's tick reaches the terminal's ground at once, in the Look's Tint, not when it settles. */
+    @Test
+    public void aTerminalsGroundFollowsTheGlassAtEveryTick() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Page page = new Page(activity);
+        InkLook look = new InkLook(glass(true, Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888)));
+        page.glass = look;
+        java.util.List<Integer> grounds = new java.util.ArrayList<>();
+        TerminalWidgetView terminal = new TerminalWidgetView(activity, services, dayStyle());
+        terminal.groundedBy(() -> grounds.add(Color.argb(terminal.groundAlpha(Color.BLACK, Color.WHITE), 0, 0, 0)
+            | terminal.groundColour(Color.BLACK) & 0xFFFFFF));
+        terminal.bind(glassOn());
+        page.addView(terminal, new FrameLayout.LayoutParams(200, 100));
+        activity.setContentView(page);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        int hue = 0x40;
+        for (int tint : new int[] {0x70E1E7F2, 0xD0E1E7F2}) {
+            grounds.clear();
+            look.tint = tint;
+            terminal.onGlassStyle(look);
+            int laid = grounds.get(grounds.size() - 1);
+            assertEquals("laid with the tick", terminal.groundAlpha(), Color.alpha(laid));
+            assertTrue("in the Tint, and less of it on a nearly solid card: " + Color.blue(laid),
+                Color.blue(laid) > 0 && Color.blue(laid) < hue);
+            hue = Color.blue(laid);
+        }
+        grounds.clear();
+        look.tint = 0xD0E1A7F2;
+        terminal.onGlassStyle(look);
+        assertFalse("another Tint at the same strength", grounds.isEmpty());
     }
 
     private static int drawnOnBlack(@NonNull View view) {

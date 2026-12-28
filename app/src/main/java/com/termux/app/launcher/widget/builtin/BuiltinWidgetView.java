@@ -256,8 +256,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
     @Nullable private com.termux.app.terminal.PaneGlassBackdropView slab;
     /** The Look the slab wears now, or null while it wears none. */
     @Nullable private com.termux.app.terminal.PaneSurfaceStyle wornLook;
-    /** The alpha of the Look's tint the slab wears; what the card's ground is, see-through. */
-    private int wornTintAlpha;
+    /** The Look's tint as the slab wears it; its alpha is how see-through the card's ground is. */
+    private int wornTint;
     @Nullable private GlassSource glassSource;
     /**
      * The card's dress, shared with the AI pane: the glass entry (its door is the page, set while
@@ -886,7 +886,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
         if (bareWorn) return android.graphics.Color.alpha(bareDim);
         if (wornLook == null) return 255;
         int fill = android.graphics.Color.alpha(skin.fill());
-        return 255 - Math.round((255 - wornTintAlpha) * (255 - fill) / 255f);
+        return 255 - Math.round((255 - android.graphics.Color.alpha(wornTint)) * (255 - fill) / 255f);
     }
 
     /**
@@ -1047,12 +1047,12 @@ public abstract class BuiltinWidgetView extends FrameLayout
         slab.invalidateOutline();
         // The dress pass is where Live blur going on or off reaches the widgets.
         syncLiveGlass();
-        int tintAlpha = android.graphics.Color.alpha(source.paneGlassTintColor());
+        int tint = source.paneGlassTintColor();
         int share = ink == null ? 0 : ink.floorShare();
-        boolean chromeMoved = wornLook == null || tintAlpha != wornTintAlpha || share != wornFloorShare;
+        boolean chromeMoved = wornLook == null || tint != wornTint || share != wornFloorShare;
         wornFloorShare = share;
         wornLook = source;
-        wornTintAlpha = tintAlpha;
+        wornTint = tint;
         if (measureInk() || chromeMoved || styleMoved) applyChrome();
         return styleMoved;
     }
@@ -1228,7 +1228,22 @@ public abstract class BuiltinWidgetView extends FrameLayout
     /** The opaque wallpaper behind this widget, as the band samples it; the card's ground before any. */
     protected final int wallpaperBehind() {
         com.termux.app.chrome.WidgetInkSource ink = preview ? null : inkSource(fedLook);
-        return ink == null || !skin.place(this) ? groundSurface() : ink.widgetWallpaper(skin.rect());
+        if (ink == null || !skin.place(this)) return groundSurface();
+        int wallpaper = ink.widgetWallpaper(skin.rect());
+        android.graphics.ColorMatrix evenOut = wornLook == null ? null : ink.widgetEvenOut(skin.rect());
+        return evenOut == null ? wallpaper : com.termux.app.chrome.EvenOutMatrix.applyTo(evenOut, wallpaper);
+    }
+
+    /**
+     * {@code ground} with as much of the worn glass's Tint as shows on a card: the Tint is the
+     * slab's, and the card's fill, in no Tint, covers more of it the more solid the glass is.
+     */
+    protected final int glassTinted(int ground) {
+        com.termux.app.chrome.WidgetInkSource ink = wornLook == null ? null : inkSource(wornLook);
+        int card = cardAlpha();
+        if (ink == null || card == 0) return ground;
+        float slabs = android.graphics.Color.alpha(wornTint) * (255 - android.graphics.Color.alpha(skin.fill())) / 255f;
+        return androidx.core.graphics.ColorUtils.blendARGB(ground, ink.tinted(ground), Math.min(1f, slabs / card));
     }
 
     /** {@link #widgetId()} of a view no record stands behind. */

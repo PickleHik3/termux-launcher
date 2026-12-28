@@ -1254,6 +1254,9 @@ public class TerminalPaneController {
                 target.addView(this, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
+            slot.groundedBy(() -> {
+                if (mSlot == slot && isInSlot()) wearGround(slot);
+            });
             dress(slot);
         }
 
@@ -1280,6 +1283,12 @@ public class TerminalPaneController {
                 view.setTextBottomInsetPx(slot.textBottomInsetPx());
                 view.setHistoryBand(slot.historyBand());
             }
+            wearGround(slot);
+        }
+
+        /** The palette's background as the slot has it, behind the terminal. */
+        private void wearGround(@NonNull HostedFloatSlot slot) {
+            TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
             TerminalEmulator emulator = session == null ? null : session.getEmulator();
             int background = emulator != null
                 ? emulator.mColors.mCurrentColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND]

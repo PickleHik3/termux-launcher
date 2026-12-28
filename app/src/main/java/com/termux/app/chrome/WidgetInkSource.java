@@ -45,6 +45,12 @@ public interface WidgetInkSource {
         return 0;
     }
 
+    /** {@code ground} moved by what this glass's Tint adds to its own colour; its alpha is kept. */
+    @ColorInt
+    default int tinted(@ColorInt int ground) {
+        return ground;
+    }
+
     /** {@link ChromeInk#widgetWallpaper}. */
     @ColorInt int widgetWallpaper(@NonNull Rect rootRect);
 

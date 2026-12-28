@@ -357,8 +357,11 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         int share = floorShare();
         if (share <= 0) return card;
         return com.termux.app.look.TrmxGlass.lift(card, terminalGroundAlpha(card, wallpaperBehind(),
-            paletteBackground, paletteForeground), share);
+            groundColour(paletteBackground), paletteForeground), share);
     }
+
+    /** The palette's background with the Look's Tint, which the card's own tint would have brought. */
+    @Override public int groundColour(int paletteBackground) { return glassTinted(paletteBackground); }
 
     /**
      * The palette's background at the smallest alpha, no less than {@code cardAlpha}, at which its
@@ -377,17 +380,23 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     }
 
     /**
-     * How long the card's ground or corner has to rest before the pane in it is dressed again. A
-     * slider drags them through many values; the card's own clip follows every one in place, and
-     * the pane (its text clearance, its ground) is dressed once, where the slider settles.
+     * How long the card or its corner has to rest before the pane in it is dressed again. A
+     * slider drags them through many values; the card's own clip and the terminal's ground follow
+     * every one in place, and the pane (its text clearance) is dressed once, where the slider settles.
      */
     static final long REDRESS_SETTLE_MS = 250L;
 
     private final Runnable redressPane = this::redressPane;
 
+    /** Lays the ground of the pane in this card again; null until one came. */
+    @Nullable private Runnable layGround;
+
+    @Override public void groundedBy(@NonNull Runnable layAgain) { layGround = layAgain; }
+
     @Override protected void onCardChanged() {
         // Bare came or went, or its inks moved: the outline is drawn again.
         invalidate();
+        if (layGround != null && !ended) layGround.run();
         scheduleRedress();
     }
 
