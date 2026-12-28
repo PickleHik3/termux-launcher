@@ -26397,7 +26397,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mSheets.isCommandPaletteOpen() ? mSheets.commandPaletteIfBuilt() : null;
     }
 
-    /** The apps the desktop opens: the drawer's catalogue, Linux apps and the launcher's entries included. */
+    /** The apps the desktop opens: Android apps, Linux apps and the launcher's own entries. */
     @NonNull
     private List<com.termux.app.launcher.model.LauncherAppEntry> desktopCatalogue() {
         return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this).getAllApps();

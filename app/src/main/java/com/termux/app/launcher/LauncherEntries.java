@@ -6,8 +6,9 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.model.AppRef;
 
 /**
- * The launcher's own drawer entries: **Terminal**, which goes to the Terminal, and **Display**,
- * which opens the bare display (ADR 0008). Each is an {@link AppRef} under the reserved
+ * The launcher's own entries: **Terminal**, which goes to the Terminal, **Assistant**, which goes
+ * to the chat, and **Display**, which opens the bare display (ADR 0008). They go on the Dock or
+ * Home from edit mode and the palette finds them; the drawer does not list them. Each is an {@link AppRef} under the reserved
  * {@link #PACKAGE}, the way a Linux app is one under {@code X11Apps.PACKAGE}, so everything keyed
  * by {@code stableId} (ranking, pins, folders, search) takes them unchanged; the few places that
  * ask Android about a package check {@link #isEntry} first.
@@ -58,8 +59,8 @@ public final class LauncherEntries {
     }
 
     /**
-     * Whether {@code ref} may stand where apps are offered by how much they are used: the drawer's
-     * Suggestions, the palette's tiles and the Dock's Frequent apps. Terminal may not: it is where
+     * Whether {@code ref} may stand where apps are offered by how much they are used: the
+     * palette's tiles and the Dock's Frequent apps. Terminal may not: it is where
      * the user already is, and those places lead from it to the other apps.
      */
     public static boolean isOfferedByUse(@Nullable AppRef ref) {

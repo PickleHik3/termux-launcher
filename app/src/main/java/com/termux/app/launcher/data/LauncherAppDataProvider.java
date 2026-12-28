@@ -297,9 +297,9 @@ public final class LauncherAppDataProvider {
     }
 
     /**
-     * The launcher's own entries, listed with the Linux apps (ADR 0008): Terminal always, and
-     * Display wherever Linux apps are listed — a build with the server and Show Linux apps in
-     * drawer on.
+     * The launcher's own entries (ADR 0008): Terminal and Assistant always, and Display wherever
+     * Linux apps are listed — a build with the server and Show Linux apps in drawer on. The
+     * drawer itself leaves them out ({@link #getDrawerApps()}).
      */
     private void addLauncherEntries(@NonNull Snapshot snapshot) {
         addLauncherEntry(snapshot, com.termux.app.launcher.LauncherEntries.terminal(),
@@ -848,6 +848,17 @@ public final class LauncherAppDataProvider {
     @NonNull
     public synchronized List<LauncherAppEntry> getAllApps() {
         return visibleOnly(cachedApps);
+    }
+
+    /**
+     * What the drawer lists: {@link #getAllApps()} without the launcher's own entries. Those are
+     * put on the Dock or Home from edit mode, and the palette finds them by name.
+     */
+    @NonNull
+    public List<LauncherAppEntry> getDrawerApps() {
+        List<LauncherAppEntry> apps = new ArrayList<>(getAllApps());
+        apps.removeIf(entry -> com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef));
+        return apps;
     }
 
     @NonNull

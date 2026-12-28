@@ -123,7 +123,7 @@ Overview. Then tap the thing you want to change and its card rises from the bott
 - Touch and hold an empty area of Home: **Edit**, **Widgets**, **Wallpaper**, **Float terminal** and
   **Settings**.
 - Swipe up on an empty area of Home for the app drawer.
-- Open a terminal: tap **Terminal** in the drawer, or go down to Workspace 1.
+- Open a terminal: go down to Workspace 1, or tap **Terminal** in the command palette.
 - Tap Search in the Dock for the command palette: apps, actions, contacts and open windows in one
   list. See [Command palette and actions](Command_Palette_And_Actions.md).
 - Swipe up-right on **Ctrl** (the Trmx key), let go, then press **Enter** for a new pane. Swipe and

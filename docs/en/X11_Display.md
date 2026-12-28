@@ -8,7 +8,7 @@ so everything you know from Termux:X11 (its flags, its preferences, `pkill termu
 same way. This page is the short route from installing the pieces to running a desktop in a proot.
 
 There is nothing to switch on. The display starts when something asks for it: a Linux app tapped in
-the app drawer, the **Display** entry under **Linux apps**, or `termux-x11` run from a shell. Its
+the app drawer, **Display** in the command palette, or `termux-x11` run from a shell. Its
 window joins the Workspace you are in, like a new window, and leaves when the display stops. There
 is one display window at most.
 
@@ -40,8 +40,7 @@ display can be started from any shell.
    the package directly. Until the layouts are installed the display window says so, and its
    **Install what's missing** button installs them, with anything else Linux apps still lack, on
    the Installing screen.
-2. Open the bare display with **Display** under **Linux apps** in the app drawer, or start one from
-   any shell:
+2. Open the bare display with **Display** in the command palette, or start one from any shell:
 
    ```sh
    termux-x11 :0 &
@@ -384,9 +383,8 @@ slowdown.
 The Linux apps installed in your prefix appear in the app drawer under **Linux apps**, beside your
 Android apps, with their own icons. Tapping one on **Wayland Display** opens it in a window of its own.
 On **X11 Display** it starts the display if it is not running, opens the app on it full size, and opens
-or brings up the display window. Nothing to type. **Display**, in
-the same list, opens the bare display. They can be pinned and searched like any other app. `pkg install firefox`, and Firefox is in the
-drawer the next time you return to the launcher.
+or brings up the display window. Nothing to type. They can be pinned and searched like any other app.
+`pkg install firefox`, and Firefox is in the drawer the next time you return to the launcher.
 
 Apps installed inside a distro are listed the same way, under **Linux apps** in the drawer, and
 the launcher can set a distro up for you; see [Linux apps from a distro](Linux_Apps_From_A_Distro.md).

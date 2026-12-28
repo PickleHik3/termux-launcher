@@ -78,9 +78,8 @@ search bar stand at the top instead.
 Only Default has the Apps and Categories switch.
 
 - Hold an app for its menu; **Add to home** puts it on a Home page.
-- Beside your Android apps, the drawer lists the **Terminal** entry and, under **Linux apps**, the
-  Linux apps installed in Termux or in a distro, with a **Display** entry. A distro's app wears its
-  distro's logo. See [The Linux display](X11_Display.md).
+- Beside your Android apps, the drawer lists, under **Linux apps**, the Linux apps installed in
+  Termux or in a distro. A distro's app wears its distro's logo. See [The Linux display](X11_Display.md).
 - To hide an app, Android or Linux, hold it in the drawer and tap **Hide**. A pinned app stays pinned.
   **Settings → Home → Drawer → Hidden apps** lists the ones you hid; **Show** brings one back.
 
@@ -122,7 +121,11 @@ under **Check these**, and only happen if you tick them. The row stays until you
 ## The Terminal entry
 <!-- asked: how do I open the terminal from Home | the Terminal entry won't open | open terminal -->
 
-**Terminal** is the launcher's own entry in the app drawer, beside the Linux apps.
+**Terminal**, **Assistant** and **Display** are the launcher's own entries. They are not in the app
+drawer: add them to the [Dock](Dock.md) or to Home from edit mode, or find them by name in the
+[command palette](Command_Palette_And_Actions.md).
+
+With **Terminal** on the Dock or Home:
 
 - **Tap** it to go to the terminal at the pane you left, or to open one if there is none.
 - **Hold** it to open a new terminal floating over the page you are on.
