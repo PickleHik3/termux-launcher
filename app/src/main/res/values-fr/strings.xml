@@ -2119,7 +2119,7 @@
     <string name="palette_contact_call_failed">Impossible de composer ce numéro</string>
     <string name="palette_argument_notice">SAISISSEZ UNE VALEUR POUR %1$s, ⏎ POUR APPLIQUER</string>
     <string name="palette_meta_awaiting_value">valeur</string>
-    <string name="palette_meta_idle">↓ parcourir</string>
+    <string name="palette_meta_idle">↑ parcourir</string>
     <plurals name="palette_meta_results">
         <item quantity="one">%1$d résultat</item>
         <item quantity="many">%1$d résultats</item>

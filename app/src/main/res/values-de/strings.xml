@@ -2089,7 +2089,7 @@
     <string name="palette_contact_call_failed">Diese Nummer konnte nicht gewählt werden</string>
     <string name="palette_argument_notice">WERT FÜR %1$s EINGEBEN, ⏎ ZUM ANWENDEN</string>
     <string name="palette_meta_awaiting_value">Wert</string>
-    <string name="palette_meta_idle">↓ blättern</string>
+    <string name="palette_meta_idle">↑ blättern</string>
     <plurals name="palette_meta_results">
         <item quantity="one">%1$d Ergebnis</item>
         <item quantity="other">%1$d Ergebnisse</item>

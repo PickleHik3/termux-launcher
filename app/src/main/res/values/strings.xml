@@ -2333,7 +2333,7 @@
     <string name="palette_contact_call_failed">Couldn\'t dial this number</string>
     <string name="palette_argument_notice">TYPE A VALUE FOR %1$s, ⏎ TO APPLY</string>
     <string name="palette_meta_awaiting_value">value</string>
-    <string name="palette_meta_idle">↓ browse</string>
+    <string name="palette_meta_idle">↑ browse</string>
     <plurals name="palette_meta_results">
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>

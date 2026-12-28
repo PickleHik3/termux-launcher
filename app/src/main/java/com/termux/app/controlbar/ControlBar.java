@@ -3395,6 +3395,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncFrequentApps(false);
     }
 
+    /**
+     * The apps ({@code AppRef#stableId}) the Dock in front and the top bar offer by a tap: the
+     * pinned ones, folders' included, where its layout holds them, and the Frequent apps shown.
+     */
+    @NonNull
+    public java.util.Set<String> appsInFront() {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        DockLayout front = dockLayout(mDockKind);
+        if (front != null && front.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS))
+            ids.addAll(FrequentAppsSource.pinnedIds(mView.getContext()));
+        mView.addFrequentShown(ids);
+        if (mTopBar != null) mTopBar.addFrequentShown(ids);
+        return ids;
+    }
+
     /** The Frequent apps to the views whose rows hold them; {@code fresh}: their icons are made again. */
     private void syncFrequentApps(boolean fresh) {
         mView.setFrequentApps(frequentApps(false), fresh);

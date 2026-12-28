@@ -100,7 +100,7 @@ public class TerminalCommandPaletteControllerTest {
         ReflectionHelpers.setField(palette, "mContactsAccess", true);
         ReflectionHelpers.callInstanceMethod(palette, "onContactsLoaded",
             ReflectionHelpers.ClassParameter.from(java.util.List.class, Collections.singletonList(
-                new CommandPaletteContacts.Contact("Ana", 7, "k7"))));
+                new CommandPaletteContacts.Contact("Ana", 7, "k7", false))));
 
         java.util.List<CommandPaletteView.Row> rows = ReflectionHelpers.getField(palette, "mRows");
         CommandPaletteView.Row tile = null;

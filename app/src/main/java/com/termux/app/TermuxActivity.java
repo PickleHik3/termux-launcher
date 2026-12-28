@@ -26517,6 +26517,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             openOnDesktop(entry);
         }
 
+        @NonNull @Override public java.util.Set<String> appsInReach() {
+            java.util.Set<String> ids = mControlBar == null ? new java.util.HashSet<>() : mControlBar.appsInFront();
+            if (homeInFront() && mWidgetHostController != null)
+                mWidgetHostController.repository().addAppsOnHome(ids);
+            return ids;
+        }
+
         @Override public void openEditMode() {
             TermuxActivity.this.openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
         }
