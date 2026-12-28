@@ -227,8 +227,10 @@ Workspace with a pane for each program, and goes there while it works.
 - **Stop** in the message box, or beside the small face, ends the answer and the command.
 - **A Workspace it set up is yours.** Its programs run on after the answer, and after you delete the
   chat. **Go to** under the answer takes you back there.
-- **Show** under an answer lists the commands it ran and what they printed. **Open in Workspace** makes
-  its terminal one of yours; that chat can still use it.
+- **What it did stands where it did it**, between what it said before and after. **Show** lists the
+  commands and what they printed. A long piece of work folds to one line above the answer once it is done,
+  and **Show** opens all of it. **Open in Workspace** makes its terminal one of yours; that chat can still
+  use it.
 
 **Settings › AI features › Assistant** has more to choose. A change counts from the next answer, and only
 for answers from an online model.
@@ -243,6 +245,19 @@ for answers from an online model.
   forget what was said, or the service says the chat is too long.
 - **Summarise long chats** sums up the older part of a chat instead of leaving it out, and **Summarise
   at** is how long the chat gets first.
+
+## Ask in several chats at once
+<!-- asked: can the assistant answer two chats at the same time | why does my question wait | what does waiting for another chat mean | how many chats can work at once -->
+
+Ask something, start another chat with **+** and ask there too: with an [online model](#online-model) the
+Assistant works on up to four chats at the same time. Each has its own answer, terminal and **Stop**.
+
+- **The Chats list says what each is doing**: **Working**, **Waits for your answer** or **Waiting**. A dot on
+  the Chats button means a chat you are not looking at waits for your answer.
+- **A question that has to wait says what for.** With four chats at work it goes out as soon as one of them
+  is done.
+- **A local model answers one chat at a time.** The waiting question names the chat that is being answered,
+  and **Stop that answer** ends that one so yours comes next.
 
 ## Share a terminal with the Assistant
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal -->

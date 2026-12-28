@@ -64,6 +64,8 @@ public final class AssistantRows {
         public boolean jobLive;
         /** Which step of the answer its newest is, from 1. */
         public int jobStep;
+        /** It stands for all an ended answer did and said before its last words; and whether those rows are shown under it. */
+        public boolean folds, unfolded;
         /** The page's window shows the terminal; the shell is there to be opened. */
         public boolean jobInView, jobOpens;
         /** The page's terminal can be hidden, or shown again. */
@@ -184,6 +186,22 @@ public final class AssistantRows {
             return row;
         }
 
+        /** The one line for all of {@code job} and the words between its steps. */
+        @NonNull
+        static Row ofWork(long messageId, @NonNull AssistantJob job, boolean unfolded, @NonNull Context context) {
+            Row row = ofJob(messageId, job, 0, job.steps.size(), false, context);
+            Row work = new Row(Type.JOB, messageId, "", false, false, false, false, null, false, "w" + messageId);
+            work.job = job;
+            work.jobStep = row.jobStep;
+            work.folds = true;
+            work.unfolded = unfolded;
+            // Unfolded, the steps under it lead there themselves.
+            work.jobGoesTo = unfolded ? null : row.jobGoesTo;
+            work.jobGoesToPane = row.jobGoesToPane;
+            work.cardSignature = row.cardSignature + " " + unfolded;
+            return work;
+        }
+
         /** The part of an answer's row that has {@code words}: the first has the thinking, the last what can be done with the answer. */
         @NonNull
         private Row part(@NonNull String words, @NonNull String key, boolean first, boolean last) {
@@ -242,11 +260,16 @@ public final class AssistantRows {
         @NonNull String waitsTitle = "";
         /** The model that reads what a command prints. */
         @NonNull public String modelName = "";
+        /** The ended answers whose work the user has open. */
+        @NonNull public java.util.Set<Long> unfolded = Collections.emptySet();
         /** The summary the running answer is, with the lines that have come; null for any other answer. */
         @Nullable public AssistantMissed missed;
         /** The settings cards of this process's answers, by message; null for none. */
         @Nullable public java.util.Map<Long, SettingsCard> cards;
     }
+
+    /** From this many places with steps on, an ended answer folds what is above its last words. */
+    static final int FOLDS_FROM = 3;
 
     private AssistantRows() {
     }
@@ -361,9 +384,10 @@ public final class AssistantRows {
                                    boolean live, @NonNull Context context) {
         Row whole = at < rows.size() && rows.get(at).type == Type.ANSWER ? rows.remove(at) : null;
         List<Row> placed = new ArrayList<>();
-        int read = 0;
+        int read = 0, groups = 0;
         for (int from = 0, to; from < job.steps.size(); from = to) {
             to = job.groupEnd(from);
+            groups++;
             // A process that ended before the words were kept leaves fewer than the step was taken after.
             int end = Math.max(read, Math.min(job.steps.get(from).at, text.length()));
             String words = text.substring(read, end).trim();
@@ -376,6 +400,13 @@ public final class AssistantRows {
             placed.add(steps);
         }
         String words = text.substring(read).trim();
+        // With no last words the answer is among its steps.
+        if (!live && groups >= FOLDS_FROM && !words.isEmpty()) {
+            boolean unfolded = context.unfolded.contains(messageId);
+            if (unfolded) placed.get(0).goesOn = true;
+            else placed.clear();
+            placed.add(0, Row.ofWork(messageId, job, unfolded, context));
+        }
         if (whole != null && (!words.isEmpty() || whole.stopped || whole.copyShare || whole.retry)) {
             placed.add(whole.part(words, wordsKey(messageId, job.steps.size()), false, true));
         }

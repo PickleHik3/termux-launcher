@@ -355,6 +355,34 @@ public class AssistantChatViewTest {
         assertFalse("the user reads further up", chat.followsEnd());
     }
 
+    /** The rows Show brings come under the tapped line, which is the one the user looks at. */
+    @Test
+    public void whatShowOpensComesUnderTheTappedLine() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d);
+        AssistantJob job = AssistantJob.NONE;
+        StringBuilder said = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            said.append(i == 0 ? "" : "\n\n").append("Now part ").append(i);
+            job = job.with("make", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PROGRAM, said.length());
+        }
+        List<AssistantMessage> messages = Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
+            said + "\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, null, job.toJson()));
+        AssistantRows.Context context = new AssistantRows.Context();
+        chat.adapter().submit(AssistantRows.build(messages, -1, context));
+        layout(chat, w, h);
+        View line = chat.thread().getLayoutManager().findViewByPosition(1);
+        int top = line.getTop();
+        for (boolean open : new boolean[] {true, false}) {
+            context.unfolded = open ? java.util.Collections.singleton(2L) : java.util.Collections.emptySet();
+            chat.keepInPlace("w2", () -> chat.adapter().submit(AssistantRows.build(messages, -1, context)));
+            layout(chat, w, h);
+            assertEquals(open ? 27 : 3, chat.adapter().getItemCount());
+            assertEquals(top, chat.thread().getLayoutManager().findViewByPosition(1).getTop());
+        }
+    }
+
     /** Seen with eight apps: the card's end stood in view, and the line on who waits was scrolled away. */
     @Test
     public void aSummaryTallerThanTheRoomIsReadFromItsSentence() {

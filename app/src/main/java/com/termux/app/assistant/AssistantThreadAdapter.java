@@ -75,6 +75,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void goToWorkspace(int pane) {
         }
 
+        /** All that {@code row}'s answer did before its last words is shown under it, or folds again. */
+        default void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
+        }
+
         /** The chat's terminal opens in a Workspace. */
         default void openTerminal() {
         }
@@ -130,21 +134,33 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         notifyDataSetChanged();
     }
 
-    /** Shows {@code next}; only the rows that differ are told. */
+    /**
+     * Shows {@code next}; only the rows that differ are told. What came or went between rows that stay is
+     * told as that, so the list keeps the ones on screen where they are.
+     */
     void submit(@NonNull List<AssistantRows.Row> next) {
         List<AssistantRows.Row> old = rows;
         rows = next;
-        boolean sameShape = old.size() == next.size();
-        for (int i = 0; sameShape && i < next.size(); i++) {
-            if (!old.get(i).key.equals(next.get(i).key)) sameShape = false;
-        }
-        if (!sameShape) {
+        int shorter = Math.min(old.size(), next.size()), before = 0, after = 0;
+        while (before < shorter && old.get(before).key.equals(next.get(before).key)) before++;
+        while (after < shorter - before && old.get(old.size() - 1 - after).key.equals(next.get(next.size() - 1 - after).key)) after++;
+        if (before == 0 && after == 0) {
             notifyDataSetChanged();
             return;
         }
-        for (int i = 0; i < next.size(); i++) {
-            if (!old.get(i).equals(next.get(i))) notifyItemChanged(i);
+        int gone = old.size() - before - after, come = next.size() - before - after;
+        if (gone > 0) notifyItemRangeRemoved(before, gone);
+        if (come > 0) notifyItemRangeInserted(before, come);
+        for (int i = 0; i < before; i++) if (!old.get(i).equals(next.get(i))) notifyItemChanged(i);
+        for (int i = next.size() - after; i < next.size(); i++) {
+            if (!old.get(i - next.size() + old.size()).equals(next.get(i))) notifyItemChanged(i);
         }
+    }
+
+    /** Where the row with {@code key} is, or -1. */
+    int positionOf(@NonNull String key) {
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).key.equals(key)) return i;
+        return -1;
     }
 
     /**
@@ -1117,6 +1133,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             show = plain(context);
             show.setOnClickListener(v -> {
                 if (row == null) return;
+                if (row.folds) {
+                    actions.unfold(row, !row.unfolded);
+                    return;
+                }
                 if (!expanded.remove(row.key)) expanded.add(row.key);
                 bind(row, palette);
             });
@@ -1247,7 +1267,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 ran.setText(count == 0 ? context.getString(R.string.assistant_job_refused)
                     : context.getResources().getQuantityString(job.commandsOnly() ? R.plurals.assistant_job_ran
                         : R.plurals.assistant_job_steps, count, count));
-                show.setText(whole ? R.string.assistant_job_hide : R.string.assistant_job_show);
+                show.setText(whole || r.unfolded ? R.string.assistant_job_hide : R.string.assistant_job_show);
                 show.setTextColor(p.primary);
             }
 

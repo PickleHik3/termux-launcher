@@ -1006,6 +1006,19 @@ final class AssistantChatView extends LinearLayout {
         else scrollToEnd();
     }
 
+    /**
+     * Runs {@code change}, which gives or takes rows under the one with {@code key}: that one stays where it
+     * is, or goes up by the empty room a short chat has over its first message.
+     */
+    void keepInPlace(@NonNull String key, @NonNull Runnable change) {
+        View row = layout.findViewByPosition(adapter.positionOf(key));
+        int top = row == null ? 0 : layout.getDecoratedTop(row) - thread.getPaddingTop();
+        headsForEnd = false;
+        change.run();
+        int at = adapter.positionOf(key);
+        if (row != null && at >= 0) layout.scrollToPositionWithOffset(at, top);
+    }
+
     void scrollToEnd() {
         int last = adapter.getItemCount() - 1;
         headsForEnd = last >= 0;

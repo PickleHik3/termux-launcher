@@ -370,6 +370,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         page.postOnAnimation(renderRunnable);
     }
 
+    /** The ended answers whose work is shown whole; not saved, so a chat opens with each folded. */
+    private final java.util.Set<Long> unfolded = new java.util.HashSet<>();
+    /** The answer that was being written at the last render, 0 for none. */
+    private long written;
+    /** The thread is not to go to its end: rows come under one that was tapped. */
+    private boolean staysPut;
+
     private void render() {
         Conversation.Snapshot snap = conversation.snapshot();
         chatView.setChatsAsk(snap.asksElsewhere);
@@ -399,8 +406,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
         rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
+        boolean follow = !staysPut && (forceFollow || chatView.followsEnd());
+        // What they read further up while it wrote does not fold away under their eyes.
+        if (written != 0L && written != snap.generatingId && !follow && !staysPut) unfolded.add(written);
+        written = snap.generatingId;
+        rc.unfolded = unfolded;
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
-        boolean follow = forceFollow || chatView.followsEnd();
         forceFollow = false;
         chatView.adapter().submit(rows);
         chatView.showEmpty(rows.isEmpty());
@@ -898,6 +909,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         stage.letGo();
         AssistantShells.shared().openInWorkspace(shell);
         render();
+    }
+
+    @Override
+    public void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
+        if (unfold) unfolded.add(row.messageId);
+        else unfolded.remove(row.messageId);
+        staysPut = true;
+        chatView.keepInPlace(row.key, this::render);
+        staysPut = false;
     }
 
     /** As the user leaves it, it stays: for the next answer, any chat, and after a restart. */

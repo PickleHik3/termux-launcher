@@ -123,6 +123,26 @@ public class AssistantRowsTest {
         }
     }
 
+    @Test
+    public void aLongRunFoldsAboveItsLastWordsOnceItEnded() {
+        String text = "a\n\nb\n\nc\n\nDone.";
+        AssistantJob job = step(step(step(AssistantJob.NONE, "one", 1), "two", 4), "three", 7);
+        List<AssistantMessage> ended = Arrays.asList(user(1, "fix it"), worked(text, AssistantMessage.STATE_COMPLETE, job));
+        AssistantRows.Context context = new AssistantRows.Context();
+        assertEquals("[one, two, three] | Done.", told(build(ended, -1, context)));
+        context.unfolded = Collections.singleton(2L);
+        assertEquals("[one, two, three] | a | [one] | b | [two] | c | [three] | Done.", told(build(ended, -1, context)));
+        context.unfolded = Collections.emptySet();
+        // Without last words, what it said is only among its steps.
+        assertEquals("a | [one] | b | [two] | c | [three] | ", told(build(Arrays.asList(user(1, "fix it"),
+            worked("a\n\nb\n\nc", AssistantMessage.STATE_COMPLETE, job)), -1, context)));
+        context.generatingId = 2L;
+        context.liveText = text;
+        context.job = job;
+        assertEquals("a | [one] | b | [two] | c | *[three] | Done.", told(build(Arrays.asList(user(1, "fix it"),
+            answer(2, "", AssistantMessage.STATE_STREAMING, null)), -1, context)));
+    }
+
     /** The process ended before the newest words were kept, or before any were said. */
     @Test
     public void stepsAreAllThereWhenTheirWordsAreNot() {
