@@ -914,6 +914,10 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERMINAL_RETRO_EFFECT = "terminal_retro_effect";
         public static final String DEFAULT_TERMINAL_RETRO_EFFECT = "none";
 
+        /** What a CRT effect makes the Dock, the keyboard and the command palette of: graphite, ink or stone. */
+        public static final String KEY_TERMINAL_RETRO_CONTROLS = "terminal_retro_controls";
+        public static final String DEFAULT_TERMINAL_RETRO_CONTROLS = "graphite";
+
         /** How much of the terminal effect is drawn, 0 to 100; 50 is the look as designed. */
         public static final String KEY_TERMINAL_RETRO_STRENGTH = "terminal_retro_strength";
         public static final int DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH = 50;
@@ -2096,13 +2100,6 @@ public final class TermuxPreferenceConstants {
         /** Persist the user-controlled compact single-row status-bar state. */
         public static final String KEY_TOP_PANE_CLOCK_COLLAPSED = "top_pane_clock_collapsed";
         public static final boolean DEFAULT_TOP_PANE_CLOCK_COLLAPSED = true;
-
-        /**
-         * Rules that pin a notification into the top-pane widget slot, stored as a JSON array of
-         * {@code {id, package, match, clear}}. Empty leaves the feature idle.
-         */
-        public static final String KEY_ESSENTIAL_NOTIFICATION_RULES = "essential_notification_rules";
-        public static final String DEFAULT_ESSENTIAL_NOTIFICATION_RULES = "[]";
 
         /**
          * Defines the key for font size of termux terminal view.

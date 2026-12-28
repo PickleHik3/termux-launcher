@@ -33,6 +33,12 @@ public final class WorkspaceGround {
      */
     public static final int HOLE_STRIDE = 6;
 
+    /**
+     * Values per window for its dissolving sides ({@link com.termux.app.tiling.PushedEdge}): where the left, top,
+     * right and bottom fades end in clear, then the reach of each, 0 for a side that ends sharp; in screen px.
+     */
+    public static final int FADE_STRIDE = 8;
+
     private WorkspaceGround() {}
 
     /** Whether the screen point ({@code x}, {@code y}) stands in hole {@code index} of {@code holes}. */
@@ -62,6 +68,24 @@ public final class WorkspaceGround {
         float r = Math.min(holes[at + 4], Math.min(holes[at + 2] - holes[at], holes[at + 3] - holes[at + 1]) / 2f);
         into.addRoundRect(holes[at], holes[at + 1], holes[at + 2], holes[at + 3], r, r,
             Path.Direction.CW);
+    }
+
+    /**
+     * {@link #addHole} for window {@code i}, whose sides may dissolve ({@code fades}, {@link #FADE_STRIDE}): it is
+     * cut square there and keeps its other corners round, as the window does. {@code radii} is scratch, 8 long.
+     */
+    public static void addWindow(@NonNull Path into, @NonNull float[] holes, @NonNull float[] fades, int i,
+                                 @NonNull float[] radii) {
+        int at = i * HOLE_STRIDE;
+        int reach = i * FADE_STRIDE + 4;
+        float r = Math.min(holes[at + 4], Math.min(holes[at + 2] - holes[at], holes[at + 3] - holes[at + 1]) / 2f);
+        boolean left = fades[reach] > 0f, top = fades[reach + 1] > 0f;
+        boolean right = fades[reach + 2] > 0f, bottom = fades[reach + 3] > 0f;
+        radii[0] = radii[1] = left || top ? 0f : r;
+        radii[2] = radii[3] = right || top ? 0f : r;
+        radii[4] = radii[5] = right || bottom ? 0f : r;
+        radii[6] = radii[7] = left || bottom ? 0f : r;
+        into.addRoundRect(holes[at], holes[at + 1], holes[at + 2], holes[at + 3], radii, Path.Direction.CW);
     }
 
     /**

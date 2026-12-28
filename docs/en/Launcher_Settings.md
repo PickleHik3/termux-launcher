@@ -7,7 +7,7 @@ to the page that explains it.
 From 2.0, Settings holds behaviour only: anything you can see (glass, colours, sizes, the
 wallpaper, the Dock's rows and keys) is changed where it is, in [edit mode](Edit_Mode.md). Settings
 is grouped by place: **Home**, **Gestures**, **Workspace**, **AI features**, **Keyboard & input**
-and **System**, each one page, nothing deeper than two levels.
+and **System**. **Edit**, above them, opens edit mode.
 
 Open Settings by touching and holding an empty area of Home and tapping **Settings**, from the command palette,
 or from the **Settings** shortcut on the app icon in another launcher. Settings opens on its search
@@ -42,12 +42,13 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
 
 "Swipes and taps on the Dock, Home and terminal".
 
-- **Dock**: **Swipe on the Dock to move** and **Swipe direction** (**Natural** or
-  **Directional**). See [The Dock](Dock.md#moving-with-the-dock).
+- **Dock**: **Button hints** (hold a Dock button to see what it does), **Swipe on the Dock to move**
+  and **Swipe direction** (**Natural** or **Directional**). See [The Dock](Dock.md#moving-with-the-dock).
 - **Home**: what a swipe up, swipe down, double tap and two-finger swipes on Home's free space do.
   Each can open the command palette or the app drawer, go to the Workspace, open a floating
   terminal, open an app you pick, or, with the accessibility service or Shizuku on, pull down
-  notifications or quick settings or lock the screen.
+  notifications or quick settings or lock the screen. **More gestures** is there until one of those two is
+  on, and says how to get them.
 - **Workspace**: **Swipe on the terminal to switch windows**.
 
 ## Workspace
@@ -57,7 +58,7 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
 
 - **Windows**: **Workspaces** (**Below Home** or **Beside Home**) and **Fold panes into tabs**.
   See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md).
-- **Terminals**: **Scrollback**, **Bell**, **Terminal fonts** ([Terminal fonts](Terminal_Fonts.md)),
+- **Terminals**: **Scrollback**, **Bell**, **Command status on the cursor**, **Terminal fonts** ([Terminal fonts](Terminal_Fonts.md)),
   **TUI app themes** ([Tools that follow the terminal colours](Look_And_Themes.md#tools-that-follow-the-terminal-colours)),
   **Clipboard & compatibility** (what programs may read, and the keyboard resize workaround) and **Terminal core**
   (**Termux** or **libghostty**, for builds that have it; see
@@ -89,7 +90,7 @@ See [On-device AI](On_Device_AI.md). With an online model the Assistant can also
 - **Launcher keyboard**: **Keyboard layout**, **Edit layout**, **Layouts and keys**, **Height and
   key spacing** (opens edit mode), **Keyboard style**, **Key sound**, **Key preview** and **Vibrate
   on keypress**. See [Keyboard](Keyboard.md).
-- **Dock**: **Dock layout** opens Edit Dock. See [The Dock](Dock.md).
+- **Dock**: **Dock layout** opens Edit Dock, and **Button names** shows a small name under each icon. See [The Dock](Dock.md).
 - **Voice**: **Dictation**. See [Dictation](Voice_Input.md).
 - **Hardware keyboard** and, in builds with the display, **Input** for Linux apps.
 
@@ -124,7 +125,7 @@ settings for the app (**App info**) and tap **Language**. Settings here has no l
 older Android it always follows the phone. Any other language shows English.
 
 ### Backup & restore
-<!-- asked: how do i backup settings | how do I back up my settings | import settings wont work | export settings -->
+<!-- asked: how do i backup settings | how do I back up my settings | import settings wont work | export settings | does the backup include my files -->
 
 "Move your setup to another phone": **Export settings** saves your launcher setup to one `.zip`
 file (it suggests Downloads), and **Import settings** restores it, on this phone or a new one, on
@@ -143,6 +144,10 @@ The file holds:
 
 It leaves out your home folder, installed packages, tokens and API keys, usage history, the
 clipboard, notification history and widgets. A file over 20 MB is left out of the export.
+
+**It is not a backup of your files.** Uninstalling the app deletes your home folder and everything you
+installed; to keep those, follow
+[Back up your home folder and packages](Get_Started.md#back-up-your-home-folder-and-packages).
 
 Importing replaces your current launcher settings and restarts the launcher, which closes open
 terminals. Afterwards, add your widgets again, grant the permissions the launcher asks
@@ -166,8 +171,6 @@ it is. The same folder import is under **AI features → Local model**, in the l
 
 Import your settings first, then your models.
 
-For your home folder and packages, use `termux-backup` and `termux-restore` in the terminal.
-
 ### Permissions & services
 <!-- asked: how do i fix action needed | shizuku keeps disconnecting | wallpaper access -->
 
@@ -180,10 +183,10 @@ if you want the feature that needs it. See [Shizuku](Shizuku.md).
 <!-- asked: how do i export logs | launcher keeps crashing | log level -->
 
 "Logs and troubleshooting", the one place for logging: **Log level** (the launcher's),
-**Termux:API log level** (shown while Termux:API is installed), **Log keyboard input**, plugin and
-crash alerts, **Test privileged backend**, **Process limit** (whether Android stops the launcher's
-programs past its limit, and with Shizuku a way back to Android's default), **Copy diagnostics**, **Export logs** and **Clear
-logs**. Diagnostics can contain device, package and path details; review them before posting. See
+**Termux:API log level** (shown while Termux:API is installed), **Log keyboard input**,
+**Motion log** (page changes and resizes, for bug reports), plugin and crash alerts, **Test privileged backend**, **Process limit** (whether Android stops the launcher's
+programs past its limit, and with Shizuku a way back to Android's default), **Copy diagnostics**, **Export logs**,
+**Restart launcher** and **Clear logs**. Diagnostics can contain device, package and path details; review them before posting. See
 [Troubleshooting](Launcher_Troubleshooting.md).
 
 ### About & help
@@ -191,6 +194,6 @@ logs**. Diagnostics can contain device, package and path details; review them be
 
 "Guides and app information": **Help** (the in-app help), **Guide** (a page of pictures and short
 clips, in your browser), **Ask on Discord**, **Getting around**, **Send feedback**, **Version and build**, **What's new**, **Open-source
-licenses** and **Source code**. When reporting a bug, include the version and edition, Android
+licenses**, **Source code** and **Donate**. When reporting a bug, include the version and edition, Android
 version, device architecture and the shortest steps to reproduce it. See
 [Learn the launcher](Learn_The_Launcher.md#get-help).

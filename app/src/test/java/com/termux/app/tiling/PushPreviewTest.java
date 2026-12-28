@@ -68,16 +68,7 @@ public class PushPreviewTest {
             Windows.Edge e = edges.get(i);
             assertEquals(what + ", gap " + i, e.middleX(), plan.middleXAt(gap, d), 1f);
             assertEquals(what + ", gap " + i, e.middleY(), plan.middleYAt(gap, d), 1f);
-            float[] faces = plan.facesAt(gap, d);
-            assertEquals(e.handles() * 2, faces.length);
-            for (int h = 0; h < e.handles(); h++) {
-                String handle = what + ", gap " + i + " handle " + h;
-                float room = faces[h * 2 + 1] - faces[h * 2];
-                // One of no length shows nothing, wherever it is.
-                if (Math.max(room, e.handleRoom(h)) < 8f) continue;
-                assertEquals(handle, e.handleRoom(h), room, 2f);
-                assertEquals(handle, e.horizontal ? e.handleX(h) : e.handleY(h), (faces[h * 2] + faces[h * 2 + 1]) / 2f, 1f);
-            }
+            assertEquals(what + ", gap " + i, e.shownLength(), plan.lengthAt(gap, d), 2f);
         }
     }
 }

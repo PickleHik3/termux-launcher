@@ -100,10 +100,10 @@ public class KeyboardMoveTest {
                 float offset = KeyboardMove.keyboardOffsetPx(i / 50f, keyboard);
                 float dockTop = screen - ControlBarPlacement.bottomAbovePx(downRest,
                     ControlBarPlacement.drawnStackPx(stackUp, offset), 0) - bar;
-                assertEquals("at " + i, dockTop, KeyboardMove.roomBottomPx(down, down - up, offset), 0.01f);
-                float share = KeyboardMove.panesShare(true, offset, down - up);
+                assertEquals("at " + i, dockTop, KeyboardMove.roomBottomPx(down, down - up, offset, keyboard), 0.01f);
+                float share = KeyboardMove.panesShare(true, offset, down - up, keyboard);
                 assertEquals("the panes at " + i, dockTop, down - (down - up) * share, 0.01f);
-                assertEquals(1f - share, KeyboardMove.panesShare(false, offset, down - up), EPS);
+                assertEquals(1f - share, KeyboardMove.panesShare(false, offset, down - up, keyboard), EPS);
             }
         }
     }

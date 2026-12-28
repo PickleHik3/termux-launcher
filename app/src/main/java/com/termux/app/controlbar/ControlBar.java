@@ -1351,7 +1351,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int peek = handle && draws ? View.VISIBLE
             : !handle && mKeyboardPeek.getVisibility() == View.GONE ? View.GONE : View.INVISIBLE;
         if (mKeyboardPeek.getVisibility() == peek) return;
-        if (peek == View.VISIBLE) mKeyboardPeek.setInks(partInk(), lampAccent());
+        if (peek == View.VISIBLE) inkKeyboardPeek();
         mKeyboardPeek.setVisibility(peek);
     }
 
@@ -1686,6 +1686,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncAzRowPosition();
         // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
         mView.invalidate();
+    }
+
+    /**
+     * The rows that come and go with the keyboard stand {@code heightPx} tall in all on this frame, of
+     * {@code tallestPx} at the taller end; NaN at rest.
+     */
+    void rideRows(float heightPx, int tallestPx) {
+        mView.rideRows(heightPx, tallestPx);
+    }
+
+    /** Stands the folded tabs' row {@code offPx} below where it is laid out over the bar. */
+    void rideFoldRow(float offPx) {
+        mView.rideFoldRow(offPx);
     }
 
     /**
@@ -3457,6 +3470,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mRetroCase == null ? mHost.ink() : mRetroCase.inkOn(mHost.ink());
     }
 
+    private void inkKeyboardPeek() {
+        mKeyboardPeek.setInks(partInk(), lampAccent(), mRetroCase == null ? null : mRetroCase.inFront());
+    }
+
     /** What they light in: the lamp of the equipment the bar is dressed as, else the accent. */
     private int lampAccent() {
         return mRetroCase == null ? mHost.accent() : mRetroCase.lampOn(mHost.accent());
@@ -3481,7 +3498,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The case came to the front of a slide or left it: the parts that blend nothing change over ({@link #partInk}). */
     public void retroCaseTurned() {
-        mKeyboardPeek.setInks(partInk(), lampAccent());
+        inkKeyboardPeek();
         mHandle.setPillInk(partInk());
         if (mTitleLine != null && mTopBar != null) mTitleLine.setInk(mTopBar.inkColour());
         if (mDockLine != null) mDockLine.setInk(partInk());
@@ -3614,7 +3631,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         dressDockGlass(radius);
         mView.foldRow().dressPills(mHost::glass, true);
         dressHandle();
-        mKeyboardPeek.setInks(partInk(), lampAccent());
+        inkKeyboardPeek();
         if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
             // Only a card that can show wears glass; a hidden one keeps no entry.
             if (keyboardHandleShown() && mPeekRides && !mSheetBehind) {

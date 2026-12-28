@@ -315,7 +315,7 @@ on success. A mistake in the command line exits 2 without asking the launcher an
 | POST | `/v1/windows/{id}/close` | Close a window opened through this API |
 
 A pane shares the screen with whatever else is in the current window; a window is the same kind of
-full-size, own-chip surface `+` in the window strip creates. This route is for a script that wants
+full-size surface **New window** opens. This route is for a script that wants
 one of those for itself instead of a pane squeezed in beside the user's — tlstore-ui's own
 full-screen UI is the motivating case. It is background-safe exactly like the pane routes: the
 launcher only needs to be running, not in the foreground.
@@ -329,14 +329,14 @@ launcher only needs to be running, not in the foreground.
 - `command` — an argv array, or a string that is run through `sh -c`. Unlike `POST /v1/panes`, this
   is required: a window with nothing to run is just `launcherctl window open`'s job in the
   interactive UI (leader+Enter, or the Dock's New pane button), not this API's. The command runs through the
-  user's login shell, and the window is the command's: when it exits, the window closes and its
-  chip goes with it — unlike a pane opened through `POST /v1/panes`, where the shell stays behind.
+  user's login shell, and the window is the command's: when it exits, the window closes
+  with it — unlike a pane opened through `POST /v1/panes`, where the shell stays behind.
   If it was the last window, you are left with an empty home, as when you close the last window
   yourself.
-- `title` — the name shown on the window's chip. `cwd` — the folder the command starts in;
+- `title` — the name shown on the window's title. `cwd` — the folder the command starts in;
   defaults to the home directory here, while `launcherctl window open` sends the directory it runs
   in unless `--cwd` is given.
-- `focus` — default `true`, switches the window strip to it; `false` leaves whichever window is on
+- `focus` — default `true`, brings it to the front; `false` leaves whichever window is on
   screen alone while the new one keeps running behind it.
 - `print` — `"id"` answers a successful open with the window's pane id alone, one line of
   `text/plain`, as for `POST /v1/panes`.
@@ -434,11 +434,10 @@ routes exist for a process that does not: a coding agent's tool runner is typica
 parented to init with stdin on `/dev/null`, so nothing it prints can reach any terminal. Each route
 runs the very same code its escape sequence does — the app has one implementation per signal
 (`ShellSignals`), and the OSC handlers and these routes both call it — so a notification posted
-either way is indistinguishable, a ring set either way is the same ring, and the clipboard rules are
-the same rules.
+either way is indistinguishable, and progress and the clipboard follow the same rules.
 
 **Attribution.** None of these needs a pane id. The body's optional `pane` names the pane the
-signal belongs to (the window whose chip shows the ring, the pane a tapped notification returns
+signal belongs to (the pane an error marks, the pane a tapped notification returns
 to); without it the signal goes to the current pane. The shell client fills `pane` from
 `$TERMUX_LAUNCHER_PANE` when that is set, so from an ordinary shell the result is exactly what the
 escape sequence would have done; in an environment without it (opencode's tool runner) the current
@@ -447,8 +446,8 @@ session) is HTTP 409 `no_session`.
 
 **Background.** Like the pane routes, these only need the launcher to be *running*, not on screen:
 `activity_not_running` (409) means the process is gone. A notification sent while the user is in
-another app is precisely the case the shade is for; a progress report is state the chip picks up
-when the terminal is next seen. A clipboard read is the exception, see below.
+another app is precisely the case the shade is for; a progress report is kept with the
+pane until the terminal is next seen. A clipboard read is the exception, see below.
 
 `POST /v1/notify` takes:
 
@@ -691,7 +690,7 @@ same bearer token applies, with a per-route rate limit (30 a minute, 3 for reboo
 - `lock` turns the screen off.
 - `reboot` restarts the phone, into recovery or the bootloader when asked. The answer comes back
   as soon as the command is sent, since the restart ends the shell. It is off until the user turns
-  on "Let launcherctl restart the phone" under Settings, Privileged access: 403
+  on "Let launcherctl restart the phone" under **Settings → System → Permissions & services → Shizuku**: 403
   `reboot_not_allowed` while it is off. An unknown `target` is 400 `bad_request`.
 - `wifi`, `data`, `airplane` and `dnd` turn the setting on or off. `on` must be `true` or `false`,
   else 400 `bad_request`. `dnd` on means priority-only interruptions.
@@ -705,7 +704,7 @@ same bearer token applies, with a per-route rate limit (30 a minute, 3 for reboo
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | `/v1/panes/{id}/agent` | `{"state": "working\|blocked\|idle\|clear", "agent": "name"}`: what the coding agent in that pane is doing, shown on the window titles (`launcherctl agent`) |
-| POST | `/v1/agents/hooks` | Write the four Claude Code hooks that send those states into `~/.claude/settings.json`, leaving existing hooks alone (`launcherctl agent install-hooks`) |
+| POST | `/v1/agents/hooks` | Write the hooks that send those states: five for Claude Code into `~/.claude/settings.json`, Codex's into `~/.codex/hooks.json` and an OpenCode plugin file, leaving existing hooks alone (`launcherctl agent install-hooks`) |
 | GET | `/v1/x11/gpu` | Which graphics profile fits this phone for Linux apps: `gpu`, `recommended`, every `profiles` entry with `reason`, `installed`, `packages`, `env` and `server`, and `env_text`. `?format=env` answers the exports as shell lines (`launcherctl x11 gpu [--env]`); `?format=wayland-env&profile=P&x=:N` the exports an app picked to `P` gets in a Linux window |
 
 See [Agent status](Agent_Status.md) and [The Linux display](X11_Display.md#gpu-acceleration-for-your-apps).
@@ -804,7 +803,7 @@ Request fields beyond the OpenAI basics (`model`, `input`, `dimensions`):
 
 Each `data[i]` also reports `tokens` (the token count before any truncation; body and prefix combined, BOS/EOS excluded) and `truncated` (whether the body had to be cut to fit the model's window — the prefix itself is never the part that is cut). A long input is trimmed, never a 500. EmbeddingGemma 2 `.litertlm` models and MNN embedders expose no token count: their items carry `truncated: false` and no `tokens` field, and `usage.prompt_tokens` is `0`, so treat a missing `tokens` as "length unknown".
 
-Dawn brief items 5 and 6, useful for a client that indexes in the background: while a chat generation is running elsewhere in the process, embeddings run throttled (background thread priority) so they do not slow the live reply; every embedder's `/v1/models` entry states this policy as `_endpoint_throttle_while_generating: "priority"`, and `/v1/ai/runtime` `runtime.activeGeneration` says when it applies. A load that cannot fit in memory returns `503` with a `Retry-After` header and `code: "embedding_memory"`, distinct from the `429`/`Retry-After` a request over the 60/minute rate limit gets.
+For a client that indexes in the background: while a chat generation is running elsewhere in the process, embeddings run throttled (background thread priority) so they do not slow the live reply; every embedder's `/v1/models` entry states this policy as `_endpoint_throttle_while_generating: "priority"`, and `/v1/ai/runtime` `runtime.activeGeneration` says when it applies. A load that cannot fit in memory returns `503` with a `Retry-After` header and `code: "embedding_memory"`, distinct from the `429`/`Retry-After` a request over the 60/minute rate limit gets.
 
 LiteRT EmbeddingGemma `.tflite` installs require `sentencepiece.model` in the same model directory. New downloads fetch that sidecar automatically. Older installs that only contain the `.tflite` return `409 embedding_tokenizer_missing` until the model is re-downloaded or the sidecar is added.
 
@@ -1206,7 +1205,7 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
 ### Token errors (`401`)
 <!-- asked: how do i fix 401 token error | token rotation did not work | fix 401 -->
 - Read the current token: `cat ~/.launcherctl/token`.
-- Rotate it with `POST /v1/auth/rotate` or from **Settings → AI features → Local API → OpenAI endpoint → Recreate token**, then re-run your command.
+- Rotate it with `POST /v1/auth/rotate` or from **Settings → AI features → Local API → API base URL → Recreate token**, then re-run your command.
 - If you turned **Require API token** off, confirm you are still on `localhost` bind mode — LAN mode always requires the token.
 
 ### `Connection refused`

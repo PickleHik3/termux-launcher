@@ -34,6 +34,14 @@ public interface HostedFloatSlot {
     }
 
     /**
+     * Whether the controller lifts it over the keyboard while its pane is focused: a terminal widget. The
+     * desktop's panes and Floats stand clear of the keyboard by themselves.
+     */
+    default boolean liftedOverKeyboard() {
+        return !tiled();
+    }
+
+    /**
      * How far down the slot the text starts, in px ({@link com.termux.view.TerminalView#setTextTopInsetPx}):
      * a bare Workspace pane reaches under the top bar and keeps its grid below it. 0 elsewhere.
      */
@@ -63,6 +71,12 @@ public interface HostedFloatSlot {
      * a glass one so the wallpaper shows, as the card's own fill does.
      */
     int groundAlpha();
+
+    /**
+     * A pane came into this slot: {@code layAgain} lays its ground as {@link #groundAlpha(int, int)}
+     * and {@link #groundColour} have it then, and nothing else, for a card that changes under it.
+     */
+    default void groundedBy(@NonNull Runnable layAgain) { }
 
     /** The colour of the terminal's own ground over the card: the palette's background, or that moved by a Tint. */
     default int groundColour(int paletteBackground) {

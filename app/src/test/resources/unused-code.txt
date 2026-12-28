@@ -777,7 +777,6 @@ com.termux.app.editmode.EditModeCarry.Header.new(String, int, int, int, boolean)
 com.termux.app.editmode.EditModeController.LookTile.name
 com.termux.app.editmode.EditModeController.RowViews.property
 com.termux.app.editmode.EditModeController.RowViews.surface
-com.termux.app.editmode.EditModeController.SampleChoice.label
 com.termux.app.editmode.EditModeController.copyMenu()
 com.termux.app.editmode.EditModeController.dockTab()
 com.termux.app.editmode.EditModeController.openCard()
@@ -1723,8 +1722,6 @@ com.termux.app.tiling.PlaceMap.shareLine(Place, Place)
 com.termux.app.tiling.PushPreview.dragged()
 com.termux.app.tiling.PushPreview.mDragged
 com.termux.app.tiling.PushPreview.window
-com.termux.app.tiling.PushedEdge.cuts(float, float, float, float, float, float, float, float, float[])
-com.termux.app.tiling.PushedEdge.reaches(float[], float, float, float, float[])
 com.termux.app.tiling.RowSwipePolicy.follow(float, float, float)
 com.termux.app.tiling.RowSwipePolicy.follow(float, float, float, float)
 com.termux.app.tiling.RowSwipePolicy.followFolded(float, float, float)

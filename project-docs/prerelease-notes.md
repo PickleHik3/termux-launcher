@@ -194,7 +194,6 @@ These may change or be dropped before they reach a stable release.
 - Trmx: most guides and scripts written for Termux work as they are. A script that names Termux's own folder runs as Termux and says so; if a command fails over it, tap Made for Termux to run it again. [Following a Termux guide](https://github.com/PickleHik3/termux-launcher/blob/trmx-edition/docs/en/Termux_Guides.md) has the details.
 - Trmx: it has add-ons of its own now: [Termux:API](https://github.com/PickleHik3/termux-api/releases?q=trmx&expanded=true), [Termux:Styling](https://github.com/PickleHik3/termux-styling/releases?q=trmx&expanded=true) and [Termux:Boot](https://github.com/PickleHik3/termux-boot/releases?q=trmx&expanded=true). Take the newest `trmx` release of each; Termux:API needs this drop or a later one.
 - Trmx: commands that open apps or talk to the launcher, such as `am start` and `termux-reload-settings`, work now.
-- Trmx: its icon has a small x above the roof, so you can tell it from the Termux edition.
 - Trmx: Termux:Widget cannot talk to it yet, a Termux backup cannot be restored into it, and `pacman` is not supported.
 - Trmx: the store does not have Claude Code, Codex, opencode, dawn, fastfetch or terminal-browser for it yet, nor the sound and graphics add-ons for Linux apps.
 - Nix: setup does not offer Linux apps; add them with nix. New installs keep opening them on X11 Display.

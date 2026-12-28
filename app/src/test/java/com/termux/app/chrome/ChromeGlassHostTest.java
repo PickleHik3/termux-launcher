@@ -80,7 +80,7 @@ public class ChromeGlassHostTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void underACrtThePaletteIsAPieceOfTheSet() {
         RetroCaseSkin skin = new RetroCaseSkin(1f);
-        RetroCase worn = RetroCase.of(PaneRetroStyle.CRT, 0xFF1F2023, 0xFFD0BCFF);
+        RetroCase worn = RetroCase.of(PaneRetroStyle.CRT, RetroCase.Finish.INK, 0);
         skin.setCase(worn);
         mSurfaces.retroCase = skin;
         mSurfaces.dockedForm = false;
@@ -106,7 +106,7 @@ public class ChromeGlassHostTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void theDocksSheetGivesWayUnderASeeThroughKeyboardOnly() {
         RetroCaseSkin skin = new RetroCaseSkin(1f);
-        RetroCase worn = RetroCase.of(PaneRetroStyle.CRT, 0xFF1F2023, 0xFFD0BCFF);
+        RetroCase worn = RetroCase.of(PaneRetroStyle.CRT, RetroCase.Finish.INK, 0);
         skin.setCase(worn);
         skin.setShare(1f);
         mSurfaces.retroCase = skin;

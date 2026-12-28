@@ -405,9 +405,8 @@ Two things make this work:
   kitty, `window.padding` in alacritty).
 
 When an app is started from the drawer, the launcher exports the GPU settings from the table
-above for the profile you picked, or on **Automatic** for the best profile whose packages are
-installed (other than `software`, except on a chip known to freeze), so a GPU app is accelerated
-without any setup. A profile that needs a helper (virgl's `virgl_test_server_android`) gets it
+above for the profile you picked, or on **Automatic** for the best one that passed the graphics
+benchmark on this phone. Until the benchmark has run, that is `software`. A profile that needs a helper (virgl's `virgl_test_server_android`) gets it
 started before the app, once, unless one is already running. A picked profile that is not
 installed draws in software, and you are told. After `termux-x11-gpu-setup`, only the winner's packages remain. The first time the display is used, the text size and touch mode are set to values
 that suit a phone; both can be changed afterwards.
@@ -442,28 +441,6 @@ logging in as above.
 GPU profiles work inside the proot too: install the *distro's* Mesa, export the same
 variables in the proot shell, and, for the `virgl` profiles, keep `virgl_test_server_android`
 running in Termux and export `VTEST_SOCKET_NAME=/tmp/.virgl_test` inside the proot.
-
-### Phosh
-<!-- asked: how do I run Phosh on the X11 display | Phosh gives a no DRM FD available error on my phone | phoc compositor -->
-
-Phosh's compositor, `phoc`, can run on the display as an X11 client:
-
-```sh
-export WLR_BACKEND=x11 WLR_X11_OUTPUTS=1 WLR_NO_HARDWARE_CURSORS=1
-WLR_RENDERER=pixman phoc          # works everywhere, software rendering
-```
-
-The GPU path (`WLR_RENDERER=vulkan` on an Adreno phone) needs a Mesa built for the Android
-kernel driver (`-Dfreedreno-kmds=kgsl`) and the wlroots patches from
-[phosh-termux-gpu](https://github.com/Azkali/phosh-termux-gpu), which copies each frame out of
-Vulkan into the display over shared memory. Stock distro packages fail with "no DRM FD
-available" (the display has no DRI3 to offer) and their Turnip sees only llvmpipe. Keep apps on
-`GSK_RENDERER=cairo`.
-
-Checked on a Nothing Phone 2: `phoc` from a Debian trixie proot (`proot-distro install
-debian:trixie`, then `apt install phoc`) comes up on the display with the pixman renderer,
-unpatched. Newer `proot-distro` builds name images Docker-style (`debian:trixie`, `ubuntu:24.04`);
-the container is then just `debian`.
 
 ## When something is off
 <!-- asked: how do I fix a display that will not start | my Linux apps show a black screen instead of opening | display troubleshooting -->

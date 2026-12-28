@@ -12,7 +12,7 @@ App icons share the same grid; see [Home screen and apps](Home_Screen_And_Apps.m
 1. **Hold an empty cell** on the page. The menu offers **Edit**, **Widgets**, **Wallpaper**,
    **Float terminal** and **Settings**. If it offers **Unlock Home** in place of **Widgets**, Home is
    [locked](Home_Screen_And_Apps.md#lock-home): tap it, then hold again.
-2. Tap **Widgets**. The picker lists the launcher's own widgets first, under **Termux
+2. Tap **Widgets**. The picker lists the launcher's own widgets first, under **Trmx
    Launcher**, then the widgets of your other apps. Each card shows its sizes in cells and, for the launcher's own, what the widget is for.
 3. **Tap** a card to place the widget on the page you are on, at the size shown.
 
@@ -78,9 +78,11 @@ Every widget's settings have a **Glass** row:
 - **Bare** draws no card at all, only the content on the wallpaper. Glance is always Bare. A Bare Terminal keeps a thin outline so you can still see where it is.
 
 The Terminal's card in [edit mode](Edit_Mode.md) has an **Outline** switch. It starts on for a Bare
-Terminal and off for one with a card, and draws the thin line round either.
+Terminal and off for one with a card, and draws a thin line round either. With a CRT chosen as the
+widget's **Screen effect**, the outline is an old television's case instead, like the one round a
+Workspace's panes. Turn **Outline** off to keep the screen alone.
 
-Widgets wear the Look's glass and corners, never the Dock's or keyboard's own values.
+Widgets wear the Look's glass and corners (a Terminal in its CRT case is squarer), never the Dock's or keyboard's own values.
 
 To make one widget more or less see-through than the rest, open Edit mode and tap it: its card
 has an **Opacity** slider. A widget follows the Look until you move it; the dot at the end of the

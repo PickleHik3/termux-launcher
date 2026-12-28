@@ -5245,20 +5245,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
         strip.setStack(desktop == null ? null : desktop.view());
         strip.setDockCover(desktop == null ? Float.NaN : desktop.dockCoverPx());
-        if (desktop == null) {
-            strip.setStackHoles(null);
-        } else if (mWorkspaceHoles == null || mWorkspaceHolesOf != desktop) {
-            mWorkspaceHolesOf = desktop;
-            mWorkspaceHoles = new com.termux.app.chrome.GroundStripView.Holes() {
-                @Override public int outlines(@NonNull float[] into) { return desktop.windowOutlinesOnScreen(into); }
-                @Override public float loneBottom() { return desktop.loneBottomOnScreen(); }
-            };
-            strip.setStackHoles(mWorkspaceHoles);
-        }
+        strip.setStackHoles(desktop == null ? null : desktop.windowHoles());
     }
-
-    @Nullable private com.termux.app.chrome.GroundStripView.Holes mWorkspaceHoles;
-    @Nullable private com.termux.app.tiling.desktop.TilingDesktop mWorkspaceHolesOf;
 
     /**
      * Drops the ink's memoised answers when what it stands on at rest changed: the page in front's
@@ -7090,7 +7078,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardSurfaceDressedAsCard = capsule;
         float cornerRadiusPx = capsule ? keyboardCardCornersPx() : 0f;
         applyInAppKeyboardSurfaceClip(surfaceHost, capsule, cornerRadiusPx);
-        keyboardBed().setCard(capsule ? cornerRadiusPx : -1f);
+        setKeyboardCard(capsule ? cornerRadiusPx : -1f);
         // A floating keyboard wears its glass on its card's frame, handle row and keys in one
         // material, and paints nothing inside the card. A split keyboard is painted as the docked
         // one is; only its keys part.
@@ -7130,7 +7118,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (frame == null) return;
         if (keysHost.getBackground() != null) keysHost.setBackground(null);
         float radiusPx = frame.getResources().getDimension(R.dimen.floating_keyboard_card_radius);
-        keyboardBed().setCard(radiusPx);
+        setKeyboardCard(radiusPx);
         setKeyboardHostBackground(frame,
             buildInAppKeyboardSurfaceBackground(state, frame, true, radiusPx, true));
         mFloatingGlassDressed = true;
@@ -7184,6 +7172,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public void wear(
                         @Nullable com.termux.app.terminal.inappkeyboard.ScreenColours colours, boolean fades) {
+                    mRetro.dress(keyboardBed(), colours);
                     if (mInAppKeyboard != null) mInAppKeyboard.setScreenColours(colours, fades);
                 }
                 @Override public void show(int bed, int edge, float share, float t) {
@@ -7201,6 +7190,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.KeyboardBed keyboardBed() {
         if (mKeyboardBed == null) mKeyboardBed = new com.termux.app.chrome.KeyboardBed(dpToPx(1));
         return mKeyboardBed;
+    }
+
+    /** The corner of the card the keyboard is, px; negative where it is none. */
+    private void setKeyboardCard(float radiusPx) {
+        keyboardBed().setCard(radiusPx);
+        if (mInAppKeyboard != null) mInAppKeyboard.setCardCorner(radiusPx);
     }
 
     /** What the keyboard types into, or whether it is up, may have changed. */
@@ -13111,9 +13106,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return mPreferences.isTerminalCursorTrailEnabled()
                             ? mPreferences.getTerminalCursorTrailStyle()
                             : "off:" + mPreferences.getTerminalCursorTrailStyle();
-                    case EFFECT: return mPreferences.getTerminalRetroEffect();
-                    case EFFECT_STRENGTH: return mPreferences.getTerminalRetroStrength();
-                    case EFFECT_CURVE: return mPreferences.getTerminalRetroCurve();
+                    case EFFECT:
+                    case CONTROL_STYLE:
+                    case EFFECT_STRENGTH:
+                    case EFFECT_CURVE: return com.termux.app.editmode.EffectSettings.read(mPreferences, key);
                     // The Home card's Icon size, Monochrome icons and Labels, v2's settings.
                     case ICON_SIZE: return com.termux.app.place.layout.IconSize.of(
                         com.termux.app.place.layout.LayoutStore.shared(TermuxActivity.this)
@@ -13225,11 +13221,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         break;
                     }
                     case EFFECT:
+                    case CONTROL_STYLE:
                     case EFFECT_STRENGTH:
                     case EFFECT_CURVE:
-                        if (EFFECT.equals(key)) mPreferences.setTerminalRetroEffect((String) value);
-                        else if (EFFECT_STRENGTH.equals(key)) mPreferences.setTerminalRetroStrength((Integer) value);
-                        else mPreferences.setTerminalRetroCurve((Integer) value);
+                        com.termux.app.editmode.EffectSettings.write(mPreferences, key, value);
                         applyTrailStyleAndRetroEffect();
                         applyCursorTrailEnabledToPanes();
                         break;
@@ -13365,9 +13360,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_SCREEN_EVENTS.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_STRENGTH.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_CURVE.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.key)
+            || com.termux.app.editmode.EffectSettings.shows(key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_ANIMATIONS.key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_TEAR_RATE.key);
     }
@@ -19447,8 +19440,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyTrailStyleAndRetroEffect() {
         if (mPreferences == null)
             return;
-        mRetro.wear(mPreferences, getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
-            R.color.termux_surface_panel_high), resolveAzGestureAccentColor());
+        mRetro.wear(mPreferences);
         if (mPaneController == null)
             return;
         mPaneController.setCursorTrailStylePreference(mPreferences.getTerminalCursorTrailStyle());
@@ -20814,6 +20806,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setKeyboardSwipeTravel(reveal);
         if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.keyboardMoveFrame(
             com.termux.app.controlbar.KeyboardMove.keyboardOffsetPx(reveal, mKeyboardMoveTravelPx));
+        syncHomeFloor();
     }
 
     /** Runs the move from where it stands to up ({@code open}) or down, then lands it. */
@@ -20899,6 +20892,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.endKeyboardMove(open);
         mKeyboardMoveWindows = false;
+        syncHomeFloor();
     }
 
     /**
@@ -22608,9 +22602,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             roomTop = Math.max(roomTop, Math.round(at[1] - column.getTranslationY()));
         }
         // The floats breathe the Margin inside all that, the same air as the widget grid's rim.
-        mPaneController.setHomeFloatObstructions(roomTop, roomBottom, keyboardTop,
+        mPaneController.setHomeFloatObstructions(roomTop, roomBottom,
+            mHomeFloor.place(keyboardTop, mControlBarLayout, root),
             Math.round(dpToPx(chromeMarginDp())));
+        syncHomeFloor();
     }
+
+    /** What stands under Home's Floats with a keyboard over Home, on each frame it moves; from elsewhere, once it is gone there. */
+    private void syncHomeFloor() {
+        if (mTilingDesktop == null || mPageSlide.running()) return;
+        boolean home = mLastWallPage == com.termux.app.page.PageKind.HOME;
+        if (!home && sideRestKeyboardUp(com.termux.app.page.PageKind.HOME)) return;
+        mHomeFloor.tell(mTilingDesktop, mControlBarLayout, home, mKeyboardMoving ? findViewById(R.id.inapp_keyboard_container) : null);
+    }
+
+    private final com.termux.app.controlbar.HomeFloor mHomeFloor = new com.termux.app.controlbar.HomeFloor();
 
     /** Linux apps tapped in the drawer run on the display; this is what runs them. */
     private void installLinuxAppRunner() {
@@ -26194,7 +26200,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean keyboardGoingDown() {
-            return mInAppKeyboard != null && mInAppKeyboard.isGoingDown();
+            // The handle's drag too once it is let go to fall: no finger turns it from there.
+            return mKeyboardMoving && !mKeyboardMoveDragging && !mKeyboardMove.opening()
+                || mInAppKeyboard != null && mInAppKeyboard.isGoingDown();
         }
 
         @Override public boolean held() {
@@ -26257,7 +26265,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void barRode() {
-            // The Assistant's foot stands on the bar's drawn top on the same frame.
+            // Home's Floats and the Assistant's foot stand on the bar's drawn top on the same frame.
+            syncHomeFloor();
             mAssistantRide.apply();
             // The palette from the bar stands above it wherever it went (round 6).
             com.termux.app.terminal.TerminalCommandPaletteController palette =
@@ -27524,19 +27533,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Compares before setting: nothing redraws when nothing changed.
      */
     private void syncKeyboardGrip() {
-        // The floating card's handle follows the same inks, so a theme, scheme or accent change
-        // reaches it where it reaches the docked grip.
-        com.termux.app.controlbar.KeyboardHandleDrawable floatingArt = mFloatingHandleArt;
-        // On a Linux window's colours it is drawn in theirs, as the keys are.
+        // The floating card's handle follows with the docked one. Both are drawn in the keys' colours.
         com.termux.app.terminal.inappkeyboard.ScreenColours screen = mKeyboardColours.worn();
-        int handleInk = screen != null ? screen.ink : controlBarInk();
-        int handleAccent = screen != null ? screen.accent : resolveAzGestureAccentColor();
-        if (floatingArt != null) floatingArt.setInks(handleInk, handleAccent);
+        int ink = controlBarInk(), accent = resolveAzGestureAccentColor();
+        if (mFloatingHandleArt != null) mFloatingHandleArt.wear(screen, ink, accent);
+        if (mFloatingKeyboardFrame instanceof FloatingKeyboardFrame)
+            ((FloatingKeyboardFrame) mFloatingKeyboardFrame).setScreenColours(screen);
         com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
         if (grip == null) return;
         // A floating keyboard wears its own handle in its card; the peek card still stands for it away.
         boolean shown = mControlBar != null && mControlBar.keyboardGripShown() && !isKeyboardFloating();
-        if (shown) grip.setInks(handleInk, handleAccent);
+        if (shown) grip.wear(screen, ink, accent);
         grip.setShown(shown);
     }
 

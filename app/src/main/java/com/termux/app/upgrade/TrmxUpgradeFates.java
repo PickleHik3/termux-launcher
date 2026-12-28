@@ -100,6 +100,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.TERMINAL_CONTRAST.id, Fate.FRESH);
         m.put(SettingDeclarations.CURSOR_TRAIL.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT.id, Fate.FRESH);
+        m.put(SettingDeclarations.TERMINAL_CONTROL_STYLE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT_STRENGTH.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT_CURVE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_SCREEN_EVENTS.id, Fate.FRESH);
@@ -296,7 +297,7 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_APP_NOTIFICATION_HISTORY_MASK_CODES,
             TERMUX_APP.KEY_APP_NOTIFICATION_HISTORY_PACKAGES,
             TERMUX_APP.KEY_APP_NOTIFICATION_HISTORY_RETENTION_DAYS,
-            TERMUX_APP.KEY_ESSENTIAL_NOTIFICATION_RULES, TERMUX_APP.KEY_LAST_NOTIFICATION_ID,
+            TERMUX_APP.KEY_LAST_NOTIFICATION_ID,
             TERMUX_APP.KEY_CRASH_REPORT_NOTIFICATIONS_ENABLED,
             TERMUX_APP.KEY_PLUGIN_ERROR_NOTIFICATIONS_ENABLED,
             // Permissions and the system.

@@ -20,13 +20,11 @@ import com.termux.app.terminal.PaneRetroStyle;
 import com.termux.app.terminal.RetroVeil;
 
 /**
- * The terminal effect's scanlines, stripes and tint over the whole Workspace in one draw
- * ({@link RetroVeil}): the panes, the top row and the pills their text runs under, the Dock and the
- * keyboard are one screen, with one unbroken pattern across them. It stands over the chrome layer
- * and under the sheets, the menus and the editor, which stay plain.
- *
- * <p>Home is no terminal: the veil comes in with the Workspace as the stack leaves Home
- * ({@link #setShare}) and is gone at rest there.
+ * The terminal effect's scanlines, stripes and tint ({@link RetroVeil}) where no terminal draws them
+ * itself. On the ground under the panes ({@link #setBehind}) it lines what shows round a bare
+ * window, as far as one stands bare ({@link #setShare}). Over the panes it draws nothing on its own:
+ * a pane that is no terminal has it lay the lines over its box ({@link #drawOver}), and the
+ * terminals count their rows from where it is laid out.
  *
  * <p>It multiplies what is under it, and lays the same rows behind the window's clear pixels
  * ({@link RetroVeil#BEHIND_AGSL}) for the wallpaper the system draws there, read off a frame the
@@ -75,7 +73,7 @@ public final class RetroVeilView extends View {
         invalidate();
     }
 
-    /** How far the stack stands from Home toward a Workspace, 0 to 1 ({@link WorkspaceGround#share}). */
+    /** How much of the lines shows, 0 to 1. */
     public void setShare(float share) {
         if (share == mShare) return;
         mShare = share;
@@ -96,22 +94,14 @@ public final class RetroVeilView extends View {
          */
         int surfaces(@NonNull float[] into);
         /**
-         * Fills {@code into} the same way with where a pane lays these lines over itself: a veil that
-         * lies under the panes ({@link #setUnderPanes}) leaves those out.
+         * Fills {@code into} the same way with where a pane lays these lines over itself: those are
+         * left out.
          */
         default int screens(@NonNull float[] into) {
             return 0;
         }
     }
 
-    /**
-     * Whether it lies on the ground, under the panes and the chrome, and lines only what shows round them.
-     */
-    public void setUnderPanes(boolean under) {
-        mUnderPanes = under;
-    }
-
-    private boolean mUnderPanes;
     @NonNull private final float[] mScreens = new float[MOST_SURFACES * 4];
     @NonNull private final float[] mNextScreens = new float[MOST_SURFACES * 4];
     private int mScreenCount;
@@ -127,6 +117,7 @@ public final class RetroVeilView extends View {
     private int mSurfaceCount;
     @NonNull private final int[] mOrigin = new int[2];
 
+    /** For the one on the ground, under the panes and the chrome: it lines only what shows round them. */
     public void setBehind(@Nullable Behind behind) {
         mBehind = behind;
     }
@@ -137,9 +128,9 @@ public final class RetroVeilView extends View {
         return mFrame;
     }
 
-    /** Whether {@link #followBehind} has anything to follow: a tint, or panes to leave out, in sight. */
+    /** Whether {@link #followBehind} has anything to follow: it is in sight. */
     public boolean followsBehind() {
-        return mBehind != null && share() > 0f && (mUnderPanes || RetroVeil.tintAmount(mStyle) > 0f);
+        return mBehind != null && share() > 0f;
     }
 
     /**
@@ -149,7 +140,7 @@ public final class RetroVeilView extends View {
      */
     public void followBehind() {
         Behind behind = followsBehind() ? mBehind : null;
-        followScreens(mUnderPanes ? behind : null);
+        followScreens(behind);
         Bitmap frame = behind == null || RetroVeil.tintAmount(mStyle) <= 0f ? null : behind.frame();
         int count = 0;
         if (frame != null) {
@@ -189,8 +180,7 @@ public final class RetroVeilView extends View {
 
     /**
      * Lays the lines whole over {@code box} of {@code pane}, in whose px {@code canvas} is, on the rows
-     * they have on the screen: for a pane that draws none itself while the veil lays none
-     * (a Linux window under a case, {@link RetroCaseSkin}).
+     * they have on the screen: for a pane that draws none itself (a Linux window).
      */
     public void drawOver(@NonNull Canvas canvas, @NonNull View pane, @NonNull android.graphics.RectF box) {
         if (mStyle == PaneRetroStyle.NONE || mPainter.failed()) return;
@@ -210,7 +200,7 @@ public final class RetroVeilView extends View {
 
     @NonNull private final int[] mRootScratch = new int[2];
 
-    /** How much of the veil is drawn now, 0 for none: what the panes under it divide out. */
+    /** How much of the veil is drawn now, 0 for none. */
     public float share() {
         return mStyle == PaneRetroStyle.NONE || mPainter.failed() ? 0f : mShare;
     }

@@ -28,11 +28,12 @@ import java.util.function.LongToDoubleFunction;
  * rotating turns a T into left, top right, bottom right and back. Manual splits go further, down to
  * a minimum pane size. Closing a window lets its neighbour take its space; an empty window goes away.
  *
- * <p><b>Trade</b> (ADR 0069). An edge inside a part of a window (a grid over one long pane), and every
+ * <p><b>Trade</b> (ADR 0069). Another edge inside a part of a window, and every
  * edge of a Workspace whose Fit panes is on, moves space from one side to the other: home moves, each
  * pane keeps a least size, and nothing is ever hidden.
  *
- * <p><b>Push.</b> With Fit panes off, a window's outermost edge pushes. Its split keeps its home (its
+ * <p><b>Push.</b> With Fit panes off, a window's outermost edge pushes, and so does one between
+ * side-by-side panes that together are as wide as the window. Its split keeps its home (its
  * share) and how far each side is pushed past it. A drag on it changes one pane, the one behind the finger's first
  * movement, its far edge pinned: outward it grows and its window-mates slide aside at their own size,
  * clipped at the window's edge; back to home undoes that; past home it becomes smaller and its
@@ -84,8 +85,8 @@ public final class Windows {
         public final float minHeight;
         /**
          * How far a bare window reaches past the room on each side, in px ({@link #withBare}):
-         * a window of one tile then fills the screen, with no air round it. Null when every window
-         * keeps its frame.
+         * a window of one tile then fills the screen, with no air round it, unless {@link #framed} keeps
+         * its frame. Null where windows stand side by side, a gap apart.
          */
         @Nullable final float[] bleed;
         /** Which panes keep their frame alone in a window where the others go bare; null when none does. */
@@ -157,9 +158,17 @@ public final class Windows {
                 : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
         }
 
-        /** Whether the edge at {@code path} trades space between its two sides: any inside a part of a window, and all when panes fit. */
-        boolean trades(@NonNull int[] path) {
-            return fits || path.length > 0;
+        /**
+         * Whether {@code edge} trades space between its two sides: all when panes fit, else any inside a
+         * part of a window but one between side-by-side panes as wide together as the window
+         * ({@link Edge#across}), which pushes off the window's side as the outermost does.
+         */
+        boolean trades(@NonNull Edge edge) {
+            return trades(edge.path, edge.across);
+        }
+
+        private boolean trades(@NonNull int[] path, boolean across) {
+            return fits || path.length > 0 && !across;
         }
 
         /**
@@ -446,16 +455,14 @@ public final class Windows {
         final float extent;
         final float size1;
         final float size2;
+        /** Whether it parts side-by-side panes that together are as wide as their window. */
+        final boolean across;
         /** Where the edge may show, as {@link Placed#clip} for a pane. */
         @NonNull final Box clip;
-        /** What shows of each side's panes, in the order of their ids ({@link GapFaces}), and the stretches they face each other over. */
-        @NonNull private final float[] mFirst;
-        @NonNull private final float[] mSecond;
-        @NonNull private final float[] mFaces;
 
         Edge(int window, @NonNull int[] path, boolean horizontal, float left, float top, float right, float bottom,
              boolean atHome, @NonNull long[] firstIds, @NonNull long[] secondIds, float extent, float size1,
-             float size2, @NonNull Box clip, @NonNull float[] first, @NonNull float[] second) {
+             float size2, boolean across, @NonNull Box clip) {
             this.window = window;
             this.path = path;
             this.horizontal = horizontal;
@@ -469,11 +476,8 @@ public final class Windows {
             this.extent = extent;
             this.size1 = size1;
             this.size2 = size2;
+            this.across = across;
             this.clip = clip;
-            mFirst = first;
-            mSecond = second;
-            mFaces = new float[first.length * second.length / 8];
-            GapFaces.between(horizontal, first, second, shownFrom(), shownTo(), mFaces);
         }
 
         /** Whether {@code other} is the gap between the same two parts of the same window. */
@@ -482,32 +486,16 @@ public final class Windows {
                 && Arrays.equals(firstIds, other.firstIds) && Arrays.equals(secondIds, other.secondIds);
         }
 
-        /** The middle of what shows of the edge along it, and of the gap across it, as its panes are laid out: on whole pixels. */
+        /**
+         * The middle of what shows of the edge along it, and of the gap across it, as its panes are laid out: on
+         * whole pixels. The edge's one handle stands there: all of the edge moves together.
+         */
         public float middleX() {
             return horizontal ? (shownFrom() + shownTo()) / 2f : (Math.round(left) + Math.round(right)) / 2f;
         }
 
         public float middleY() {
             return horizontal ? (Math.round(top) + Math.round(bottom)) / 2f : (shownFrom() + shownTo()) / 2f;
-        }
-
-        /** How many handles the edge may carry: one for each pane of one side by each of the other. */
-        public int handles() {
-            return mFaces.length / 2;
-        }
-
-        /** The middle of handle {@code h}: of the gap across it, and of the stretch its two panes face each other over. */
-        public float handleX(int h) {
-            return horizontal ? (mFaces[h * 2] + mFaces[h * 2 + 1]) / 2f : middleX();
-        }
-
-        public float handleY(int h) {
-            return horizontal ? middleY() : (mFaces[h * 2] + mFaces[h * 2 + 1]) / 2f;
-        }
-
-        /** How long the stretch of handle {@code h} is, px: 0 where its two panes don't face each other. */
-        public float handleRoom(int h) {
-            return mFaces[h * 2 + 1] - mFaces[h * 2];
         }
 
         /** The stretch of the edge that shows, along it; none ({@code from} to {@code from}) when it does not. */
@@ -537,14 +525,7 @@ public final class Windows {
         public Edge scaledY(float k) {
             if (k == 1f) return this;
             return new Edge(window, path, horizontal, left, top * k, right, bottom * k, atHome, firstIds, secondIds,
-                extent, size1, size2, clip.scaledY(k), scaledY(mFirst, k), scaledY(mSecond, k));
-        }
-
-        @NonNull
-        private static float[] scaledY(@NonNull float[] rects, float k) {
-            float[] out = rects.clone();
-            for (int i = 1; i < out.length; i += 2) out[i] *= k;
-            return out;
+                extent, size1, size2, across, clip.scaledY(k));
         }
 
         /** Whether {@code id} lies on this edge's first (left or top) side. */
@@ -1240,7 +1221,7 @@ public final class Windows {
             }
             Box box = new Box(l, t, r, b, left);
             boxes.add(box);
-            lay(s.windows.get(i).root, i, new int[0], l, t, r, b, box, turned, false, metrics, placed, edges);
+            lay(s.windows.get(i).root, i, new int[0], l, t, r, b, box, true, turned, false, metrics, placed, edges);
         }
         int n = s.windows.size();
         float strip = n == 0 ? 0f : n * windowWidth + (n - 1) * windowGap;
@@ -1333,7 +1314,7 @@ public final class Windows {
     }
 
     private static void lay(@NonNull Node node, int window, @NonNull int[] path, float l, float t, float r, float b,
-                            @NonNull Box outer, boolean turned, boolean atHome, @NonNull Metrics m, @NonNull List<Placed> placed,
+                            @NonNull Box outer, boolean whole, boolean turned, boolean atHome, @NonNull Metrics m, @NonNull List<Placed> placed,
                             @NonNull List<Edge> edges) {
         if (node instanceof Leaf) {
             placed.add(new Placed(((Leaf) node).id, window, l, t, r, b, outer));
@@ -1350,46 +1331,31 @@ public final class Windows {
         float keep = KEEP_VISIBLE_DP * m.density;
         float grow1 = atHome ? 0f : Math.min(split.grow1, Math.max(0f, home2 - keep));
         float grow2 = atHome ? 0f : Math.min(split.grow2, Math.max(0f, home1 - keep));
+        // With the phone turned the edge may trade: what is pushed is fitted while it does, and stands again after.
+        if (!m.fits && grow1 + grow2 > 0f && m.trades(path, whole && !screenRows)) {
+            home1 = avail * (home1 + grow1) / (avail + grow1 + grow2);
+            home2 = avail - home1;
+            grow1 = 0f;
+            grow2 = 0f;
+        }
         float s1 = home1 + grow1;
         float s2 = home2 + grow2;
         float start = (screenRows ? t : l) - (split.anchorEnd ? grow1 + grow2 : 0f);
         int[] p1 = append(path, 0);
         int[] p2 = append(path, 1);
-        int from = placed.size();
         if (screenRows) {
-            lay(split.first, window, p1, l, start, r, start + s1, clip, turned, atHome, m, placed, edges);
-            lay(split.second, window, p2, l, start + s1 + m.gap, r, start + s1 + m.gap + s2, clip, turned, atHome, m, placed,
+            lay(split.first, window, p1, l, start, r, start + s1, clip, whole, turned, atHome, m, placed, edges);
+            lay(split.second, window, p2, l, start + s1 + m.gap, r, start + s1 + m.gap + s2, clip, whole, turned, atHome, m, placed,
                 edges);
-            long[] first = idsOf(split.first);
             edges.add(new Edge(window, path, true, l, start + s1, r, start + s1 + m.gap, grow1 + grow2 == 0f,
-                first, idsOf(split.second), extent, s1, s2, clip, shownOf(placed, from, from + first.length),
-                shownOf(placed, from + first.length, placed.size())));
+                idsOf(split.first), idsOf(split.second), extent, s1, s2, false, clip));
         } else {
-            lay(split.first, window, p1, start, t, start + s1, b, clip, turned, atHome, m, placed, edges);
-            lay(split.second, window, p2, start + s1 + m.gap, t, start + s1 + m.gap + s2, b, clip, turned, atHome, m, placed,
+            lay(split.first, window, p1, start, t, start + s1, b, clip, false, turned, atHome, m, placed, edges);
+            lay(split.second, window, p2, start + s1 + m.gap, t, start + s1 + m.gap + s2, b, clip, false, turned, atHome, m, placed,
                 edges);
-            long[] first = idsOf(split.first);
             edges.add(new Edge(window, path, false, start + s1, t, start + s1 + m.gap, b, grow1 + grow2 == 0f,
-                first, idsOf(split.second), extent, s1, s2, clip, shownOf(placed, from, from + first.length),
-                shownOf(placed, from + first.length, placed.size())));
+                idsOf(split.first), idsOf(split.second), extent, s1, s2, whole, clip));
         }
-    }
-
-    /** What shows of {@code placed}'s panes from {@code from} to {@code to}, as {@link GapFaces} takes them. */
-    @NonNull
-    private static float[] shownOf(@NonNull List<Placed> placed, int from, int to) {
-        float[] out = new float[(to - from) * 4];
-        for (int i = from; i < to; i++) {
-            Placed p = placed.get(i);
-            Box box = p.clip.meet(p.left, p.top, p.right, p.bottom);
-            int at = (i - from) * 4;
-            // A pane that fills its room has the room's own box for its shown part.
-            out[at] = Math.max(p.left, box.left);
-            out[at + 1] = Math.max(p.top, box.top);
-            out[at + 2] = Math.min(p.right, box.right);
-            out[at + 3] = Math.min(p.bottom, box.bottom);
-        }
-        return out;
     }
 
     // ---- push --------------------------------------------------------------------------------------
@@ -1425,7 +1391,7 @@ public final class Windows {
         }
 
         private boolean trades() {
-            return mMetrics.trades(mEdge.path);
+            return mMetrics.trades(mEdge);
         }
 
         /** The least travel (back, zero or negative) and the most (on) the drag can make. */
@@ -1473,7 +1439,7 @@ public final class Windows {
             float least1 = leastOf(split.first, turned, mEdge.horizontal, mMetrics);
             float least2 = leastOf(split.second, turned, mEdge.horizontal, mMetrics);
             float claim = least1 + least2 <= 0f ? 1f : Math.min(1f, TRADE_CLAIM * avail / (least1 + least2));
-            float now = split.share * avail;
+            float now = mEdge.size1;
             return new float[] {Math.min(now, least1 * claim), Math.max(now, avail - least2 * claim)};
         }
 
@@ -1497,9 +1463,10 @@ public final class Windows {
             if (trades()) {
                 if (avail <= 0f) return mStart;
                 float[] r = tradeRange(avail);
-                float size = Math.max(r[0], Math.min(r[1], home1 + travel));
+                // From what shows: a push held while the phone is turned is fitted there ({@link #lay}).
+                float size = Math.max(r[0], Math.min(r[1], mEdge.size1 + travel));
                 // At its stop, or not moved: nothing changes, and a size step that would do nothing is not offered.
-                if (Math.abs(size - home1) < 0.01f) return mStart;
+                if (Math.abs(size - mEdge.size1) < 0.01f) return mStart;
                 return withSplit(mStart, mEdge, split.withPush(size / avail, 0f, 0f, false));
             }
             float home2 = avail - home1;
@@ -1566,19 +1533,21 @@ public final class Windows {
     }
 
     /**
-     * {@code state} with no push left on an edge that trades space in {@code metrics}: each such split
+     * {@code state} with no push left, for a Workspace whose Fit panes is on: each pushed split
      * takes its parts' sizes as they stand and scales them to the room it has, home moving there, so
      * nothing reaches past its part and a pane made bigger stays the bigger one. {@code state} itself
-     * when there is nothing to fit.
+     * when there is nothing to fit, and with the switch off, where {@link #lay} fits a push only for
+     * as long as its edge trades.
      */
     @NonNull
     public static State fit(@NonNull State state, @NonNull Metrics metrics) {
+        if (!metrics.fits) return state;
         boolean pushed = false;
         for (Window window : state.windows) pushed |= pushed(window.root);
         if (!pushed) return state;
         State out = state;
         for (Edge edge : arrange(state, metrics).edges) {
-            if (edge.atHome || !metrics.trades(edge.path)) continue;
+            if (edge.atHome) continue;
             Split split = splitAt(out.windows.get(edge.window).root, edge.path);
             float sizes = edge.size1 + edge.size2;
             if (split == null || sizes <= 0f) continue;
@@ -1740,7 +1709,7 @@ public final class Windows {
         for (int i = 0; i < state.windows.size(); i++) {
             float left = i * (windowWidth + metrics.windowGap());
             lay(state.windows.get(i).root, i, new int[0], left, 0f, left + windowWidth, metrics.height,
-                new Box(left, 0f, left + windowWidth, metrics.height), turned, true, metrics, placed, edges);
+                new Box(left, 0f, left + windowWidth, metrics.height), true, turned, true, metrics, placed, edges);
         }
         Map<Long, Placed> out = new HashMap<>();
         for (Placed p : placed) out.put(p.id, p);

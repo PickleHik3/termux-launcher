@@ -218,7 +218,7 @@ final class FoldTabDrawer {
 
     /**
      * The tabs: each a capsule of the bar's glass, its corner the panes'; the focused pane's lit
-     * ({@link FoldTabs#LIT_FILL}, {@link FoldTabs#LIT_RIM}).
+     * ({@link FoldTabs#LIT_FILL}, {@link FoldTabs#LIT_RIM}), or sunk into a raised case.
      */
     void draw(@NonNull Canvas canvas) {
         float density = mKit.density;
@@ -227,7 +227,12 @@ final class FoldTabDrawer {
             RectF cell = cells.get(i);
             float corner = mCorner;
             ControlBarFront.FoldTab tab = mTabs.get(i);
-            if (tab.focused) drawLit(canvas, cell, corner, density);
+            com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+            boolean sunk = tab.focused && plastic != null && plastic.drawSunk(canvas, cell, corner);
+            // On a slide the wash goes as the recess comes.
+            float wash = sunk ? 1f - plastic.share() : 1f;
+            if (tab.focused && wash > 0f) drawLit(canvas, cell, corner, density, wash);
+            int ink = sunk ? plastic.markInk(mKit.ink) : mKit.ink;
             drawAttention(canvas, tab, cell, corner, density);
             String label = mLabels.get(i);
             float glyph = FoldTabs.GLYPH_DP * density;
@@ -238,10 +243,10 @@ final class FoldTabDrawer {
                 + (marked ? PaneMarkLook.tabRoomPx(density) : 0f);
             float left = Math.max(cell.left + FoldTabs.PAD_DP * density, cell.centerX() - content / 2f);
             mGlyph.set(left, cell.centerY() - glyph / 2f, left + glyph, cell.centerY() + glyph / 2f);
-            mTools.drawIcon(canvas, mKindIcons.get(tab.kind), mGlyph, glyph, mKit.ink);
+            mTools.drawIcon(canvas, mKindIcons.get(tab.kind), mGlyph, glyph, ink);
             float labelEnd = left + glyph;
             if (label != null) {
-                text.setColor(mKit.ink);
+                text.setColor(ink);
                 text.getFontMetrics(mMetrics);
                 canvas.drawText(label, left + glyph + gap,
                     cell.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);
@@ -270,16 +275,16 @@ final class FoldTabDrawer {
     @NonNull private final Paint mLit = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mLitRect = new RectF();
 
-    /** The focused pane's capsule: a wash and a rim of the bar's ink over its glass. */
-    private void drawLit(@NonNull Canvas canvas, @NonNull RectF cell, float corner, float density) {
+    /** The focused pane's capsule: a wash and a rim of the bar's ink over its glass, {@code by} of them. */
+    private void drawLit(@NonNull Canvas canvas, @NonNull RectF cell, float corner, float density, float by) {
         int ink = mKit.ink;
         mLit.setStyle(Paint.Style.FILL);
-        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, FoldTabs.LIT_FILL));
+        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, Math.round(by * FoldTabs.LIT_FILL)));
         canvas.drawRoundRect(cell, corner, corner, mLit);
         float stroke = FoldTabs.LIT_RIM_DP * density;
         mLit.setStyle(Paint.Style.STROKE);
         mLit.setStrokeWidth(stroke);
-        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, FoldTabs.LIT_RIM));
+        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, Math.round(by * FoldTabs.LIT_RIM)));
         mLitRect.set(cell);
         mLitRect.inset(stroke / 2f, stroke / 2f);
         float inner = Math.max(0f, corner - stroke / 2f);

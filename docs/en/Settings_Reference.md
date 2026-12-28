@@ -11,6 +11,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 |---|---|---|---|---|
 | Theme | `theme.mode` | system, light, dark, black | system | Whether the launcher follows the system's light or dark setting, stays light or dark, or goes dark on true black. |
 | Terminal contrast | `terminal.contrast` | softer, default, harder | default | How hard the terminal's colours are, from soft pastels to the deepest background and brightest text. |
+| Control style | `terminal.control_style` | graphite, ink, stone | graphite | How the Dock, keyboard and search look with a CRT effect. |
 | Effect strength | `terminal.effect_strength` | 0 to 100 | 50 | How strong the terminal effect looks, in percent. |
 | Screen curve | `terminal.effect_curve` | 0 to 100 | 35 | How far a CRT effect bends the terminal, in percent. |
 | Glance in search | `search.glance` | false, true | true | Shows the date, the weather and what is next when search opens. |

@@ -9,6 +9,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RenderNode;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -2036,6 +2037,7 @@ public class Keyboard2View extends View
     _pressFxEntries.clear();
     _density = getResources().getDisplayMetrics().density;
     boolean animateNextFrame = false;
+    drawKeyWell(canvas);
     float y = getPaddingTop() + _tc.margin_top;
     for (int rowIndex = 0; rowIndex < _keyboard.rows.size(); rowIndex++)
     {
@@ -2043,9 +2045,13 @@ public class Keyboard2View extends View
       y += row.shift * _tc.row_height;
       float x = _marginLeft + _tc.margin_left;
       float keyH = row.height * _tc.row_height - _tc.vertical_margin;
+      if (rowIndex > 0)
+        drawRowRule(canvas, y);
       for (int keyIndex = 0; keyIndex < row.keys.size(); keyIndex++)
       {
         KeyboardData.Key k = row.keys.get(keyIndex);
+        if (keyIndex > 0)
+          drawKeyRules(canvas, x, x + k.shift * _keyWidth, y, keyH);
         x += k.shift * _keyWidth;
         float keyW = _keyWidth * k.width - _tc.horizontal_margin;
         TouchFx touchFx = findTouchFx(k);
@@ -2312,7 +2318,7 @@ public class Keyboard2View extends View
   private void drawTouchFx(Canvas canvas, TouchFx fx, float x, float y,
       float keyW, float keyH, Theme.Computed.Key keyTheme, float strength)
   {
-    float radius = keyTheme.border_radius;
+    float radius = capCorner(keyTheme);
     float inset = Math.max(1f, Math.min(keyW, keyH) * 0.055f);
     _tmpRect.set(x + inset, y + inset, x + keyW - inset, y + keyH - inset);
     if (!fx.swiped)
@@ -2388,23 +2394,131 @@ public class Keyboard2View extends View
     super.onDetachedFromWindow();
   }
 
-  /** The foot every key stands on, px; 0 for flat caps. Local addition, see UPSTREAM.md. */
+  /** How the host has the caps drawn, null for the theme's own. Local addition, see UPSTREAM.md. */
+  private KeyDress _keyDress;
+  /** A push-button's foot, and Enter's under a cell, px. */
   private float _keyFootPx = 0f;
   private final Paint _raisedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint _rulePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final android.graphics.Matrix _lightMatrix = new android.graphics.Matrix();
+  /** The foot of a push-button and of a cell's Enter, dp. */
+  private static final float RAISED_FOOT_DP = 2f;
+  private static final float CELL_FOOT_DP = 3f;
 
-  /** Keys drawn as push-buttons on a foot {@code px} high, or as the theme's flat caps at 0. */
-  public void setKeyFoot(float px)
+  /** Keys drawn as {@code dress} says, or as the theme's flat caps for null. */
+  public void setKeyDress(KeyDress dress)
   {
-    if (px == _keyFootPx)
+    if (java.util.Objects.equals(dress, _keyDress))
       return;
-    _keyFootPx = px;
+    _keyDress = dress;
+    _keyFootPx = dress == null ? 0f : getResources().getDisplayMetrics().density
+        * (dress.cut == KeyDress.Cut.CELLS ? CELL_FOOT_DP : RAISED_FOOT_DP);
     invalidate();
   }
 
-  /** The foot the keys stand on, px. */
-  public float getKeyFoot()
+  public KeyDress getKeyDress()
   {
-    return _keyFootPx;
+    return _keyDress;
+  }
+
+  /** A cap's corner radius: the theme's, no rounder than the dress allows. */
+  private float capCorner(Theme.Computed.Key tc)
+  {
+    return _keyDress == null ? tc.border_radius
+        : Math.min(tc.border_radius, _keyDress.cornerDp * _density);
+  }
+
+  /** The corner of the card the keyboard stands on, px; negative where it is no card. */
+  private float _cardCornerPx = -1f;
+  /** How far the recess reaches past the keys, dp, and the least a key's corner keeps from its line. */
+  private static final float WELL_DP = 4f;
+  private static final float WELL_AIR_DP = 1f;
+
+  /** The corner of the card the host draws under the keys, px; negative for none. */
+  public void setCardCornerPx(float cornerPx)
+  {
+    if (cornerPx == _cardCornerPx)
+      return;
+    _cardCornerPx = cornerPx;
+    if (_keyDress != null && _keyDress.well != 0)
+      invalidate();
+  }
+
+  /**
+   * The corner of a recess {@code gap} inside a card's {@code card} corner (negative for no card) and {@code reach}
+   * past keys rounded by {@code key}: it runs with the card's, but no rounder than leaves the keys in its corners
+   * whole and no sharper than they are.
+   */
+  static float wellCorner(float card, float gap, float reach, float key, float air)
+  {
+    float most = ((reach + key) * SQRT2 - key - air) / (SQRT2 - 1f);
+    float with = card < 0f ? reach + key : card - gap;
+    return Math.max(key, Math.min(with, most));
+  }
+
+  private static final float SQRT2 = (float)Math.sqrt(2d);
+
+  /** The recess the keys stand in, one round all of them; only where the dress has one. */
+  private void drawKeyWell(Canvas canvas)
+  {
+    KeyDress dress = _keyDress;
+    if (dress == null || dress.well == 0)
+      return;
+    float left = _marginLeft + _tc.margin_left;
+    float top = getPaddingTop() + _tc.margin_top;
+    float below = _marginBottom + _tc.vertical_margin / 2f;
+    // Where the keys leave less room than two reaches, the recess ends midway to the edge.
+    float reach = Math.min(WELL_DP * _density, left / 2f);
+    _thinRect.set(left - reach, Math.max(0f, top - WELL_DP * _density),
+        getWidth() - _marginRight - _tc.margin_left + reach,
+        getHeight() - below + Math.min(WELL_DP * _density, below / 2f));
+    float r = wellCorner(_cardCornerPx, left - reach, reach, capCorner(_tc.key), WELL_AIR_DP * _density);
+    // Through a see-through recess its two lines would show as layers of their own.
+    boolean solid = Color.alpha(dress.well) == 255;
+    if (solid && dress.wellLip != 0)
+    {
+      _raisedPaint.setColor(dress.wellLip);
+      canvas.drawRoundRect(_thinRect, r, r, _raisedPaint);
+      _thinRect.bottom -= _density;
+    }
+    if (solid && dress.wellShade != 0)
+    {
+      _raisedPaint.setColor(dress.wellShade);
+      canvas.drawRoundRect(_thinRect, r, r, _raisedPaint);
+      _thinRect.top += _density;
+    }
+    _raisedPaint.setColor(dress.well);
+    canvas.drawRoundRect(_thinRect, r, r, _raisedPaint);
+    if (dress.cut != KeyDress.Cut.GLASS)
+      return;
+    _tmpRect.set(_thinRect);
+    drawTopLight(canvas, dress, r);
+  }
+
+  /** The line above the row whose keys start at {@code y}, midway in the gap; only between ruled keys. */
+  private void drawRowRule(Canvas canvas, float y)
+  {
+    if (_keyDress == null || _keyDress.cut != KeyDress.Cut.RULED)
+      return;
+    float at = y - _tc.vertical_margin / 2f;
+    _rulePaint.setColor(_keyDress.line);
+    _rulePaint.setStrokeWidth(_density);
+    canvas.drawLine(getPaddingLeft(), at, getWidth() - getPaddingRight(), at, _rulePaint);
+  }
+
+  /** The line between the key that ends its cell at {@code from} and the next one's at {@code to}: two where they stand apart. */
+  private void drawKeyRules(Canvas canvas, float from, float to, float y, float keyH)
+  {
+    if (_keyDress == null || _keyDress.cut != KeyDress.Cut.RULED)
+      return;
+    float half = _tc.horizontal_margin / 2f;
+    float top = y - _tc.vertical_margin / 2f;
+    float bottom = y + keyH + _tc.vertical_margin / 2f;
+    _rulePaint.setColor(_keyDress.line);
+    _rulePaint.setStrokeWidth(_density);
+    canvas.drawLine(to - half, top, to - half, bottom, _rulePaint);
+    if (to - from > _density)
+      canvas.drawLine(from - half, top, from - half, bottom, _rulePaint);
   }
 
   /** {@code color}, opaque, {@code share} of the way to the grey {@code level}. */
@@ -2461,16 +2575,90 @@ public class Keyboard2View extends View
     canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
   }
 
+  /** One cap as the host's [KeyDress] makes it. */
+  private void drawDressedKey(Canvas canvas, float x, float y, float keyW, float keyH, float r,
+      int fill, boolean down, boolean enter)
+  {
+    KeyDress dress = _keyDress;
+    if (dress.cut == KeyDress.Cut.RAISED)
+    {
+      drawRaisedKey(canvas, x, y, keyW, keyH, r, fill, down);
+      return;
+    }
+    _tmpRect.set(x, y, x + keyW, y + keyH);
+    _raisedPaint.setColor(down || enter ? fill : dress.laid(fill));
+    switch (dress.cut)
+    {
+      case RULED:
+        // The bed is the key; only what is down or is Enter has a face of its own.
+        if (!down && !enter)
+          return;
+        canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+        if (enter)
+          drawCapLine(canvas, r, dress.accent);
+        return;
+      case CELLS:
+        if (enter)
+        {
+          _raisedPaint.setColor(dress.accent & 0x00FFFFFF | fill & 0xFF000000);
+          canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+          _raisedPaint.setColor(fill);
+          _tmpRect.bottom -= _keyFootPx;
+          canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+          return;
+        }
+        canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+        drawCapLine(canvas, r, dress.line);
+        return;
+      default:
+        if (enter)
+        {
+          Shader light = dress.light(fill);
+          _lightMatrix.setScale(keyW, keyH);
+          _lightMatrix.postTranslate(x, y);
+          light.setLocalMatrix(_lightMatrix);
+          _raisedPaint.setShader(light);
+        }
+        canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+        _raisedPaint.setShader(null);
+        if (!enter)
+          drawTopLight(canvas, dress, r);
+    }
+  }
+
+  /** The light along the top of {@code _tmpRect}: it follows the corners and is gone where the sides begin. */
+  private void drawTopLight(Canvas canvas, KeyDress dress, float r)
+  {
+    Shader edge = dress.edge();
+    _lightMatrix.setScale(1f, r + _density);
+    _lightMatrix.postTranslate(0f, _tmpRect.top);
+    edge.setLocalMatrix(_lightMatrix);
+    _overrideBorderPaint.setShader(edge);
+    drawCapLine(canvas, r, 0xFF000000);
+    _overrideBorderPaint.setShader(null);
+  }
+
+  /** A line inside the edge of the cap in {@code _tmpRect}. */
+  private void drawCapLine(Canvas canvas, float r, int colour)
+  {
+    float half = _density / 2f;
+    _overrideBorderPaint.setStyle(Paint.Style.STROKE);
+    _overrideBorderPaint.setStrokeWidth(_density);
+    _overrideBorderPaint.setColor(colour);
+    _tmpRect.inset(half, half);
+    canvas.drawRoundRect(_tmpRect, Math.max(0f, r - half), Math.max(0f, r - half), _overrideBorderPaint);
+  }
+
   /** Draw borders and background of the key. */
   void drawKeyFrame(Canvas canvas, float x, float y, float keyW, float keyH,
       Theme.Computed.Key tc, boolean hasBackgroundOverride, int backgroundOverride,
       boolean hasBorderOverride, int borderOverride)
   {
-    if (_keyFootPx > 0.f)
+    if (_keyDress != null)
     {
-      drawRaisedKey(canvas, x, y, keyW, keyH, tc.border_radius,
+      drawDressedKey(canvas, x, y, keyW, keyH, capCorner(tc),
           hasBackgroundOverride ? backgroundOverride : tc.bg_paint.getColor(),
-          tc == _tc.key_activated);
+          tc == _tc.key_activated, tc == _tc.key_action);
       return;
     }
     float r = tc.border_radius;
@@ -2550,7 +2738,9 @@ public class Keyboard2View extends View
     {
       if (k.hasFlagsAny(KeyValue.FLAG_GREYED))
         return tc.greyedLabelColor;
-      return tc.secondaryLabelColor;
+      // A dressed key's own legend (Ctrl, Shift, Enter) is printed in full; its corners stay quiet.
+      if (_keyDress == null || sublabel)
+        return tc.secondaryLabelColor;
     }
     return sublabel ? tc.subLabelColor : tc.labelColor;
   }

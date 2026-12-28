@@ -79,19 +79,14 @@ final class WindowPipDrawer {
         float height = PageSegments.heightPx(bandTo - bandFrom, density);
         float top = PageSegments.top((bandFrom + bandTo) / 2f, height);
         int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
-        int onAccent = WindowPips.onAccent(mKit.accent);
-        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+        int onAccent = mKit.markInk(WindowPips.onAccent(mKit.ownAccent));
         boolean tab = form == WindowPips.Form.TAB;
         boolean glides = chrome && !Float.isNaN(litSlot) && litSlot != Math.rint(litSlot);
         if (glides) {
             PillThumb.edges(strip, litSlot - first, mGlide);
             WindowPips.lit(stripStart + mGlide[0], stripStart + mGlide[1], top, height, density, mEdges);
             set(mScratch, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
-            mFill.setStyle(Paint.Style.FILL);
-            mFill.setColor(mKit.accent);
-            float r = litCornerPx(mScratch, bandTo - bandFrom);
-            if (plastic != null) plastic.drawLampRim(canvas, mScratch, r);
-            canvas.drawRoundRect(mScratch, r, r, mFill);
+            mKit.drawMark(canvas, mScratch, litCornerPx(mScratch, bandTo - bandFrom));
         }
         for (int i = 0; i < n; i++) {
             ControlBarRows.Mark mark = rows.marks.get(first + i);
@@ -106,13 +101,16 @@ final class WindowPipDrawer {
             float scale = WindowPips.scale(pipEnd - start, height, density);
             boolean carriedHere = mark.target == carried;
             if ((mark.lit && chrome && !glides) || (carriedHere && !mark.lit)) {
-                mFill.setStyle(Paint.Style.FILL);
-                mFill.setColor(mark.lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.accent, 110));
                 WindowPips.lit(start, end, top, height, density, mEdges);
                 set(mScratch, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
                 float r = litCornerPx(mScratch, bandTo - bandFrom);
-                if (mark.lit && plastic != null) plastic.drawLampRim(canvas, mScratch, r);
-                canvas.drawRoundRect(mScratch, r, r, mFill);
+                if (mark.lit) {
+                    mKit.drawMark(canvas, mScratch, r);
+                } else {
+                    mFill.setStyle(Paint.Style.FILL);
+                    mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, 110));
+                    canvas.drawRoundRect(mScratch, r, r, mFill);
+                }
             }
             int ink = glides ? PillThumb.blend(idle, onAccent, Math.max(0f, 1f - Math.abs(litSlot - first - i)))
                 : !mark.lit ? idle : chrome ? onAccent : PillThumb.blend(idle, onAccent, litInk);

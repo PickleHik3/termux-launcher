@@ -1760,7 +1760,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     public void setTranslationY(float translationY) {
         super.setTranslationY(translationY);
-        if (mFoldRow != null) mFoldRow.setTranslationY(translationY);
+        if (mFoldRow != null) mFoldRow.setTranslationY(translationY + mFoldRowOffPx);
     }
 
     /** So does their column, with a rail that leaves through its side. */
@@ -4642,7 +4642,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             int save = canvas.save();
             canvas.clipRect(mTurnLeft, 0f, mTurnRight, getHeight());
             canvas.translate((mDockPage - mTurnPos) * mTurnSpanPx, 0f);
-            mButtonDrawer.drawPills(canvas, mTurnPills, plate -> false);
+            mButtonDrawer.drawPills(canvas, mTurnPills, plate -> false, plate -> false);
             mButtonDrawer.drawDividers(canvas, mTurnDividers);
             mTurnDrawer.draw(canvas, mTurnItems, mTurnCells, mTurnPills, mModifierLooks, mKeyTarget, mDisplayOpen,
                 mButtonArt, -1);
@@ -5367,7 +5367,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     appRowRoomPx(), mFold));
             }
             // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
-            boolean jump = fold || !isAttachedToWindow() || getHeight() <= 0
+            boolean jump = fold || ridesRows() || !isAttachedToWindow() || getHeight() <= 0
                 || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
                 || (moving && mPlaceFade);
             // Between Home and a Workspace the dock's height runs on the emphasized curve (#489).
@@ -5376,7 +5376,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (!mMorph.doneAt(now)) postMorphFrame();
         }
         invalidateOutline();
-        notifyMorphBounds();
+        // Riding the keyboard the bounds hold either end's rows: nothing to lay out.
+        if (!ridesRows()) notifyMorphBounds();
     }
 
     /**
@@ -5385,6 +5386,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     public int morphBoundsPx() {
         if (mMorph == null) return -1;
+        if (ridesRows()) return Math.max(mRowsTallestPx, mTargetPx);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (folding(now)) {
             return (int) Math.ceil(ControlBarFold.boundsPx(twoRowsRoomPx(), mTargetPx, mFold,
@@ -5396,9 +5398,39 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The outline's drawn height now, px: the view's height at rest or for a rail. */
     private float outlineHeightPx() {
         if (mMorph == null) return getHeight();
+        if (ridesRows()) return mRowsRidePx;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (folding(now)) return ControlBarFold.heightPx(twoRowsRoomPx(), appRowRoomPx(), mFold);
         return mMorph.heightAt(now);
+    }
+
+    /** The outline's height while the keyboard moves and takes rows away or brings them, px; NaN at rest. */
+    private float mRowsRidePx = Float.NaN;
+    private int mRowsTallestPx;
+
+    private boolean ridesRows() {
+        return !Float.isNaN(mRowsRidePx) && !paletteOpen();
+    }
+
+    /** How far below its place over the bar the folded tabs' row stands, on a bar whose rows come or go under it, px. */
+    private float mFoldRowOffPx;
+
+    void rideFoldRow(float offPx) {
+        if (offPx == mFoldRowOffPx) return;
+        mFoldRowOffPx = offPx;
+        mFoldRow.setTranslationY(getTranslationY() + offPx);
+    }
+
+    /** {@link ControlBar#rideRows}: the outline alone moves; the bounds change once at each end. */
+    void rideRows(float heightPx, int tallestPx) {
+        if (Float.compare(heightPx, mRowsRidePx) == 0 && tallestPx == mRowsTallestPx) return;
+        int before = morphBoundsPx();
+        mRowsRidePx = heightPx;
+        mRowsTallestPx = tallestPx;
+        if (ridesRows() && morphing()) landMorph();
+        invalidateOutline();
+        invalidate();
+        if (morphBoundsPx() != before) notifyMorphBounds();
     }
 
     // ---- the keyboard fold (ControlBarFold) -----------------------------------------------------
@@ -5602,7 +5634,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private final float[] mPillNow = new float[4];
     @NonNull private final float[] mPillAlong = new float[2];
     @NonNull private final RectF mPillRect = new RectF();
-    @NonNull private final Paint mPlaceThumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** What drawContent's pill draws: its own track and thumb, and its lit pip's share of the on-accent ink. */
     private boolean mPillChrome = true;
     private float mPillLitInk = 1f;
@@ -5716,10 +5747,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void drawPillThumb(@NonNull Canvas canvas, @NonNull float[] edges) {
         mPillRect.set(edges[0], edges[1], edges[2], edges[3]);
         float corner = PlaceMorph.cornerPx(mPillRect.width(), mPillRect.height());
-        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
-        if (plastic != null) plastic.drawLampRim(canvas, mPillRect, corner);
-        mPlaceThumbPaint.setColor(mKit.accent);
-        canvas.drawRoundRect(mPillRect, corner, corner, mPlaceThumbPaint);
+        mKit.drawMark(canvas, mPillRect, corner);
     }
 
     /**
@@ -5727,7 +5755,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * build (below Android 10) has no node to record into: the arriving parts show at once.
      */
     private void snapshotForMorph() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRows == null
+        if (ridesRows() || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRows == null
             || getWidth() <= 0 || getHeight() <= 0 || !isAttachedToWindow()) {
             mSnapShown = false;
             return;
@@ -6109,8 +6137,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mPlace.setCornerPx(pill);
         // The plates in the card's corners run with its arc (DockCard): the card as it now stands.
         // On a side Dock that scrolls they pass the corners, so each keeps its own.
-        if (mRail.scrolls()) mKit.card.set(0f, 0f, 0f, 0f, mFlush);
-        else mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), mFlush);
+        mKit.card.set(getWidth(), contentHeightPx() + mRail.pastPx(), topCornerPx(), bottomCornerPx(), mFlush);
+        mKit.card.setPassing(mRail.scrolls());
         if (mReelOn) {
             // The reel is a piece like any other, wherever on the grid it stands.
             RectF reel = mReelDrawer.rect();
@@ -6672,7 +6700,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (!mLeaves) syncPlayerPlate();
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
         if (!mGlide.running()) {
-            mButtonDrawer.drawPills(canvas, mButtonPills, mReadingsOnly);
+            mButtonDrawer.drawPills(canvas, mButtonPills, mReadingsOnly, mFullLine);
             mButtonDrawer.drawDividers(canvas, mButtonDividers);
             int whole = canvas.save();
             if (!mItemHole.isEmpty()) canvas.clipOutRect(mItemHole);
@@ -6681,7 +6709,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             drawCarried(canvas);
             return;
         }
-        mGlide.drawOnWay(mButtonPills, true, () -> mButtonDrawer.drawPills(canvas, mButtonPills, mReadingsOnly));
+        mGlide.drawOnWay(mButtonPills, true,
+            () -> mButtonDrawer.drawPills(canvas, mButtonPills, mReadingsOnly, mFullLine));
         mGlide.drawOnWay(mButtonDividers, false, () -> mButtonDrawer.drawDividers(canvas, mButtonDividers));
         // Each item is the Dock's drawing cut to that item, where it is on its way.
         for (DockGlide.Piece piece : mGlide.pieces()) {
@@ -7010,6 +7039,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean reads = false;
         for (int i = 0; i < mStatusItems.count() && !reads; i++) reads = inside(plate, mStatusItems.get(i).drawn);
         return reads && holdsNone(plate, mToolCells) && holdsNone(plate, mButtonCells) && !inside(plate, mBadge);
+    }
+
+    /** Whether a reading on a group's plate stands higher than its glyph and number on one line. */
+    @NonNull private final java.util.function.Predicate<RectF> mFullLine = this::holdsFullLine;
+
+    private boolean holdsFullLine(@NonNull RectF plate) {
+        for (int i = 0; i < mStatusItems.count(); i++) {
+            StatusItemCells.Cell cell = mStatusItems.get(i);
+            if (inside(plate, cell.drawn)
+                && DockItemForm.of(cell.block, cell.widthDp, cell.lines) != DockItemForm.Form.GLYPH_LINE) return true;
+        }
+        return false;
     }
 
     private static boolean holdsNone(@NonNull RectF plate, @NonNull List<RectF> cells) {

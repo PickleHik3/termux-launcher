@@ -312,6 +312,36 @@ public class BareChoiceTest {
             BuiltinWidgetGlass.CONFIG_KEY, BuiltinWidgetGlass.BARE), true);
     }
 
+    /**
+     * With a CRT on, the outline is a television's case, nearly square whatever the Look's corner; the
+     * terminal keeps its rows and columns. No outline, or an effect that is no television, is the card as it was.
+     */
+    @Test
+    @Config(sdk = 33)
+    public void anOutlinedTerminalWithACrtOnStandsInACase() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TerminalWidgetView terminal = new TerminalWidgetView(activity, services, dayStyle());
+        live(activity, new InkLook(), terminal, null);
+        float card = terminal.cardRadiusPx();
+        float clear = terminal.cornerRadiusPx();
+        float set = com.termux.app.chrome.RetroCaseSkin.cabinetCornerPx(
+            activity.getResources().getDisplayMetrics().density);
+        assertTrue("the Look's corner is wider than a set's", card > set);
+
+        for (String[] at : new String[][] {{"crt", "on", "case"}, {"crt", "off", ""}, {"crt_green", "on", "case"},
+                {"starfield", "on", ""}, {"none", "on", ""}, {"crt", "on", "case"}, {"none", "off", ""}}) {
+            Bundle settings = new Bundle();
+            settings.putString(TerminalWidgetView.KEY_EFFECT, at[0]);
+            settings.putString(TerminalWidgetView.KEY_OUTLINE, at[1]);
+            terminal.bind(settings);
+            String on = at[0] + ", outline " + at[1];
+            boolean cased = !at[2].isEmpty();
+            assertEquals(on, cased, terminal.isCased());
+            assertEquals(on + ": the corner", cased ? set : card, terminal.cardRadiusPx(), 0.01f);
+            assertEquals(on + ": the terminal keeps its size", clear, terminal.cornerRadiusPx(), 0.01f);
+        }
+    }
+
     private static Bundle put(BuiltinWidgetView.ConfigField field, Bundle settings, boolean on) {
         return BuiltinWidgetRows.with(settings, field.key,
             BuiltinWidgetRows.switched(field, on, settings));

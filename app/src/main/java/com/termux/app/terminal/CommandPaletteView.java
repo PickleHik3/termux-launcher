@@ -507,18 +507,20 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
 
     /** The words and fills of the case, over the ones chosen for glass. */
     private void inkForCase(@NonNull RetroCase worn, double target) {
-        mOnSurface = worn.ink;
-        mOnSurfaceVariant = InAppKeyboardPaletteFactory.ensureContrast(
-            ColorUtils.blendARGB(worn.ink, worn.key, 0.3f), worn.key, target);
-        mMeta = mOnSurfaceVariant;
+        // The glance and the names between the chips stand on the slab, the chips' own words on their caps.
+        mOnSurface = worn.letter;
+        mOnSurfaceVariant = InAppKeyboardPaletteFactory.ensureContrast(worn.dim, worn.bed, target);
+        mMeta = InAppKeyboardPaletteFactory.ensureContrast(worn.dim, worn.key, target);
         mPrimary = InAppKeyboardPaletteFactory.ensureContrast(worn.lit, worn.bed, target);
-        mSelectedFill = worn.lit;
-        mSelectedInk = worn.litInk;
-        mSelectedMeta = worn.litInk;
-        mChipFill = worn.well;
+        mSelectedFill = worn.enter;
+        mSelectedInk = worn.enterInk;
+        mSelectedMeta = InAppKeyboardPaletteFactory.ensureContrast(
+            ColorUtils.blendARGB(worn.enterInk, worn.enter, 0.2f), worn.enter, target);
+        mChipFill = worn.functionKey;
+        int glass = ColorUtils.compositeColors(worn.entry, worn.bed);
         mDisplayInk = worn.displayInk;
         mDisplayMeta = InAppKeyboardPaletteFactory.ensureContrast(
-            ColorUtils.blendARGB(worn.displayInk, worn.display, 0.35f), worn.display, target);
+            ColorUtils.blendARGB(worn.displayInk, glass, 0.35f), glass, target);
     }
 
     /** The case's display, from {@code top} to the card's foot: the query's line, and the argument's under it. */
@@ -528,7 +530,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         mRect.set(mFrame.left + side, top + dp(DISPLAY_TOP), mFrame.right - side, mFrame.bottom - foot);
         // Concentric with the card it stands in, no rounder than a pill.
         float radius = Math.min(dp(FILTER_ROW_H) - foot, mRect.height()) / 2f;
-        skin.drawDisplay(canvas, mRect, Math.min(radius, Math.max(dp(4f), mRadius - foot)));
+        skin.drawEntry(canvas, mRect, Math.min(radius, Math.max(dp(4f), mRadius - foot)));
     }
 
     /** Where the query's and the argument's lines start and end, and how far they stand up from the card's foot. */
@@ -1358,10 +1360,10 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         boolean lit = focused && skin != null;
         if (skin != null) {
             mKeyRect.set(tile);
-            mKeyRadius = radius;
-            skin.drawKey(canvas, mKeyRect, focused, false, mKeyShape);
+            mKeyRadius = skin.cornerPx(radius);
+            skin.drawPiece(canvas, mKeyRect, RetroCaseSkin.Piece.CHIP, focused, false, mKeyShape);
             // What is printed stands on the key's face, over its foot.
-            tile.offset(0f, skin.printShiftPx(false));
+            tile.offset(0f, skin.printShiftPx(RetroCaseSkin.Piece.CHIP, false));
         } else {
             mFill.setShader(null);
             mFill.setColor(withBodyAlpha(focused ? mTileFocusFill : mTileFill, alpha));

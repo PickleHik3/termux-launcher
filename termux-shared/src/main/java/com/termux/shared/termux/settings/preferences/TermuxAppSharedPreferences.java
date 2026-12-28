@@ -1775,6 +1775,17 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT, value, false);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_CONTROLS}. */
+    public String getTerminalRetroControls() {
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS, TERMUX_APP.DEFAULT_TERMINAL_RETRO_CONTROLS, true);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_CONTROLS}. */
+    public void setTerminalRetroControls(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS, value, false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_STRENGTH}. */
     public int getTerminalRetroStrength() {
         return Math.max(0, Math.min(100, SharedPreferenceUtils.getInt(mSharedPreferences,
@@ -3397,19 +3408,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public void setTopPaneClockAmPmEnabled(boolean value) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
             TERMUX_APP.KEY_TOP_PANE_CLOCK_AM_PM, value, false);
-    }
-
-    public String getEssentialNotificationRules() {
-        return SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_ESSENTIAL_NOTIFICATION_RULES,
-            TERMUX_APP.DEFAULT_ESSENTIAL_NOTIFICATION_RULES, true);
-    }
-
-    public void setEssentialNotificationRules(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences,
-            TERMUX_APP.KEY_ESSENTIAL_NOTIFICATION_RULES,
-            value == null || value.isEmpty()
-                ? TERMUX_APP.DEFAULT_ESSENTIAL_NOTIFICATION_RULES : value, true);
     }
 
     /** {default, min, max} font sizes in px for {@code context}'s screen, from the font size adapter. */

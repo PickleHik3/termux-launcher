@@ -17,15 +17,6 @@
             app:entryValues="@array/notification_badge_style_values" />
     </PreferenceCategory>
 
-    <PreferenceCategory app:title="@string/settings_notifications_pinned_header">
-        <Preference
-            app:key="essential_notification_rules_manage"
-            app:persistent="false"
-            app:title="@string/settings_essential_notifications_title"
-            app:summary="@string/settings_essential_notifications_summary"
-            app:fragment="com.termux.app.fragments.settings.termux.EssentialNotificationRulesFragment" />
-    </PreferenceCategory>
-
     <PreferenceCategory app:title="@string/settings_notifications_shell_header">
         <Preference
             app:key="notification_history_shell"

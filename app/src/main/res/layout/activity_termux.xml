@@ -400,9 +400,8 @@
 
         </com.termux.app.chrome.LiveBackdropFrameLayout>
 
-        <!-- The terminal effect's scanlines and tint over the whole Workspace in one draw: the panes,
-             the top row, the pills, the Dock and the keyboard are one screen, and what opens over
-             them stays plain. Invisible with no effect and on Home. -->
+        <!-- Lays the terminal effect's lines over a pane that is no terminal, when that pane draws, and
+             is what every pane counts its rows from. Never visible itself. -->
         <com.termux.app.chrome.RetroVeilView
             android:id="@+id/retro_veil"
             android:layout_width="match_parent"

@@ -45,10 +45,11 @@ Wallpaper tint, as the windows are; Docked, the joined frame is the margin and k
 _Avoid_: bars layer, lower chrome
 
 **Case**:
-The solid plastic the Dock, bars, keyboard, command palette and pane frames are made of on a
-Workspace while a CRT effect is on, so the panes read as the screens of a television set
-(`RetroCase`, painted by `RetroCaseSkin`). Only the keyboard's lets anything through, and only at an
-Opacity the person set. Its pieces are the slab, the well, the key, the display and the cabinet. _ADR 0074._
+What the Dock, bars, keyboard and command palette are made of on a Workspace while a screen effect
+is on, so they belong with the panes (`RetroCase`, painted by `RetroCaseSkin`). A CRT's comes in
+three **Control styles** and frames the panes too; TFT and Starfield have one each. Only the
+keyboard's lets anything through, and only at an Opacity the person set. Its pieces are the slab, the
+well, the key, the display and the cabinet. _ADR 0074, 0077._
 _Avoid_: deck look, bezel, skin (the painter, not the look)
 
 **Content layer**:
@@ -56,6 +57,11 @@ The tier of glass the chrome stands on or beside: tiled panes, the bare window, 
 windows, Home widgets, the AI page's cards. It wears the Look, or the Windows' own values, as they
 are (`TrmxGlass`, ADR 0031 amendment of 2026-12-17).
 _Avoid_: base layer, background tier
+
+**Control style**:
+What a CRT makes the controls of: Graphite, Ink or Stone (`terminal.control_style`,
+`RetroCase.Finish`), lit in the CRT's colour. The panes' frames are the same in all three. _ADR 0077._
+_Avoid_: theme, skin, Standard (there is no fourth)
 
 **Counter table**:
 The tally of every hold release, guard hit and invariant, one line per name with its count, first and last time and last detail. It lives outside the motion log's ring, so it survives the ring rolling over; `launcherctl motion-log dump` ends with it after a `--- counters ---` line and `motion-log clear` resets it. It counts only while the motion log is on. The 2.0 release bar reads it: every guard and an unexpected backstop at zero after a day of use.
@@ -229,9 +235,9 @@ floor. It shows a Workspace's Wallpaper tint whole. Edit mode's own glass is flo
 _Avoid_: elevated (v1's rule), floating (that is a dock Style)
 
 **Screen veil**:
-The one layer that lays a screen effect's lines and tint over the whole Workspace, Dock and keyboard
-included, and behind its clear parts (`RetroVeilView`). It fades out on the way Home. The bend and the
-glow are each pane's own. Under a CRT it lays nothing: the chrome wears a **Case**. _ADR 0070._
+The painter of a screen effect's lines and tint (`RetroVeilView`). It lays them on the ground round a
+bare window and lends them to a pane that is no terminal; over the chrome it lays nothing, which
+wears a **Case**. _ADR 0070, 0077._
 _Avoid_: overlay, scanline layer
 
 **Shared frame**:

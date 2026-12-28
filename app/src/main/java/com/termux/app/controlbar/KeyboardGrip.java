@@ -105,9 +105,9 @@ public final class KeyboardGrip implements View.OnTouchListener {
         return mShown;
     }
 
-    /** The scheme's ink and the accent the press glows in. */
-    public void setInks(int ink, int accent) {
-        mHandle.setInks(ink, accent);
+    /** The colours the keyboard wears, or for null the scheme's ink and the accent the press glows in. */
+    public void wear(@Nullable com.termux.app.terminal.inappkeyboard.ScreenColours screen, int ink, int accent) {
+        mHandle.wear(screen, ink, accent);
     }
 
     /** The handle drawn in the keyboard's glass. */

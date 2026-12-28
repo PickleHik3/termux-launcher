@@ -111,14 +111,31 @@ public class TermuxInAppKeyboardTest {
 
     /** The app started with a CRT on: the keyboard is made after its colours were told. */
     @Test
-    public void aKeyboardMadeUnderACrtHasRaisedKeys() {
+    public void aKeyboardMadeUnderACrtHasItsKeys() {
         mController.setScreenColours(ScreenColours.of(com.termux.app.chrome.RetroCase.of(
-            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4), 100), false);
+            com.termux.app.terminal.PaneRetroStyle.CRT, com.termux.app.chrome.RetroCase.Finish.INK, 0), 100), false);
         mController.applyScreenColours();
         mPreferences.setInAppKeyboardEnabled(true);
         mController.onCreate(null);
 
-        assertTrue(((Keyboard2View) mHost.attachedView).getKeyFoot() > 0f);
+        assertEquals(juloo.keyboard2.KeyDress.Cut.RULED, ((Keyboard2View) mHost.attachedView).getKeyDress().cut);
+    }
+
+    /** A floating card has no room for a rim round the keys' recess; put back along the bottom, they stand in it again. */
+    @Test
+    public void onlyAKeyboardThatDoesNotFloatHasItsKeysInARecess() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        mController.setScreenColours(ScreenColours.of(com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, com.termux.app.chrome.RetroCase.Finish.STONE, 0), 100), false);
+        mController.applyScreenColours();
+        Keyboard2View keys = (Keyboard2View) mHost.attachedView;
+
+        assertNotEquals(0, keys.getKeyDress().well);
+        mController.onKeyboardFormChanged(com.termux.app.place.PlaceLayout.KeyboardForm.FLOATING);
+        assertEquals(0, keys.getKeyDress().well);
+        mController.onKeyboardFormChanged(com.termux.app.place.PlaceLayout.KeyboardForm.DOCKED);
+        assertNotEquals(0, keys.getKeyDress().well);
     }
 
     @Test

@@ -129,7 +129,7 @@ launcherctl window focus <id>
 launcherctl window close <id>
 ```
 
-`open` opens a whole new full-size window with its own chip, not a pane beside the one on screen.
+`open` opens a whole new full-size window with its own title, not a pane beside the one on screen.
 The command is required, and the window closes when it ends. `--cwd` is the folder it starts in,
 the folder the command runs in by default; `--no-focus` keeps the current window in front while
 the new one runs behind it. The `pane` commands reach the new window's pane by its `id` (also

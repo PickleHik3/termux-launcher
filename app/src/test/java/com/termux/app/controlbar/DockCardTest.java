@@ -1,6 +1,8 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.graphics.RectF;
 
@@ -53,5 +55,17 @@ public class DockCardTest {
         assertEquals(18f, bottom[1], EPS);
         assertEquals(12f, bottom[2], EPS);
         assertEquals(12f, bottom[3], EPS);
+    }
+
+    /** A side Dock's plates pass the corners as they scroll; a button cut to nothing else still clears them at either end. */
+    @Test public void aScrollingCardLeavesItsArcToThePiecesThatAskForIt() {
+        DockCard card = new DockCard(1f);
+        card.set(100f, 300f, 50f, 50f, ControlBarPlacement.FlushEdge.NONE);
+        card.setPassing(true);
+        RectF first = new RectF(10f, 12f, 90f, 60f);
+        assertFalse(card.corners(first, 4f));
+        assertTrue(card.cornersAtRest(first, 4f));
+        assertEquals(38f, card.corner(0), EPS);
+        assertFalse(card.cornersAtRest(new RectF(10f, 120f, 90f, 168f), 4f));
     }
 }

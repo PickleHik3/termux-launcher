@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The Trmx key's glyph: the Command key with its south-east loop carved out and the launcher's
-  notification mark (ic_service_notification) set in the corner. White like the Roundline icons,
+  notification mark (ic_service_notification) set in the corner, without its x, which would be too
+  small to read there. White like the Roundline icons,
   so the keyboard tints it.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
