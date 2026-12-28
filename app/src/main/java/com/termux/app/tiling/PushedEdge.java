@@ -37,48 +37,23 @@ public final class PushedEdge {
     /** Where each {@link #KEEP} stop stands, as a share of the reach. */
     static final float[] AT = {0f, 0.25f, 0.5f, 0.75f, 1f};
 
-    private static final float[] NO_AIR = new float[4];
-
     private PushedEdge() {}
 
     /**
-     * As {@link #cuts(float, float, float, float, float, float, float, float, float[], float[])}
-     * with no air round the window.
-     */
-    public static int cuts(float left, float top, float right, float bottom,
-                           float windowLeft, float windowTop, float windowRight, float windowBottom,
-                           @NonNull float[] out) {
-        return cuts(left, top, right, bottom, windowLeft, windowTop, windowRight, windowBottom, NO_AIR, out);
-    }
-
-    /**
-     * How far the pane {@code left..right} x {@code top..bottom} reaches past each side of its window,
-     * the window carried out on each side over its {@code air} ({@link #SIDES} order: up to the top
-     * bar's edge, down to the Dock's or the keyboard's, and to the screen's sides or the window
-     * beside): a pane pushed past the window goes on under the air and dissolves where it ends,
-     * leaving no band of bare wallpaper between. Same as {@link #cuts(float, float, float, float, float, float, float, float, float[])}
-     * otherwise; the clip is the same box.
+     * How far the pane {@code left..right} x {@code top..bottom} reaches past each side of its window
+     * (any one coordinate space, px), into {@code out} in {@link #SIDES} order; 0 for a side within
+     * {@link #EPS}. The window is carried out on each side over its {@code air} (the same order: up to
+     * the top bar's edge, down to the Dock's or the keyboard's, and to the screen's sides or the window
+     * beside): a pane pushed past the window goes on under the air and dissolves where it ends, leaving
+     * no band of bare wallpaper between. Answers the cut sides' bits.
      */
     public static int cuts(float left, float top, float right, float bottom,
                            float windowLeft, float windowTop, float windowRight, float windowBottom,
                            @NonNull float[] air, @NonNull float[] out) {
-        return cutsPast(left, top, right, bottom, windowLeft - air[0], windowTop - air[1], windowRight + air[2],
-            windowBottom + air[3], out);
-    }
-
-    /**
-     * How far the pane {@code left..right} x {@code top..bottom} reaches past each side of its window
-     * {@code windowLeft..windowRight} x {@code windowTop..windowBottom} (any one coordinate space,
-     * px), into {@code out} in {@link #SIDES} order; 0 for a side within {@link #EPS}. Answers the
-     * cut sides' bits.
-     */
-    private static int cutsPast(float left, float top, float right, float bottom,
-                                float windowLeft, float windowTop, float windowRight, float windowBottom,
-                                @NonNull float[] out) {
-        out[0] = past(windowLeft - left);
-        out[1] = past(windowTop - top);
-        out[2] = past(right - windowRight);
-        out[3] = past(bottom - windowBottom);
+        out[0] = past(windowLeft - air[0] - left);
+        out[1] = past(windowTop - air[1] - top);
+        out[2] = past(right - windowRight - air[2]);
+        out[3] = past(bottom - windowBottom - air[3]);
         int sides = NONE;
         for (int i = 0; i < 4; i++) if (out[i] > 0f) sides |= SIDES[i];
         return sides;
@@ -86,12 +61,6 @@ public final class PushedEdge {
 
     private static float past(float by) {
         return by > EPS ? by : 0f;
-    }
-
-    /** As {@link #reaches(float[], float, float, float, float[], float[])} with no air. */
-    public static boolean reaches(@NonNull float[] cuts, float shownWidth, float shownHeight, float maxPx,
-                                  @NonNull float[] out) {
-        return reaches(cuts, shownWidth, shownHeight, maxPx, NO_AIR, out);
     }
 
     /**

@@ -233,6 +233,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /** Where the windows stand, which the tint leaves out; null for none. */
     public void setStackHoles(@Nullable Holes holes) {
+        if (mHoles == holes) return;
         mHoles = holes;
         mHoleCount = 0;
         mWindowHoleCount = 0;

@@ -10,44 +10,45 @@ import org.junit.Test;
 public class PushedEdgeTest {
 
     /** 12 px of air at the sides, 16 over the window, 20 under it. */
+    private static final float[] NO_AIR = new float[4];
     private static final float[] AIR = {12f, 16f, 12f, 20f};
     private final float[] cuts = new float[4];
     private final float[] reach = new float[4];
 
     @Test public void aPanePushedDownIsCutAtTheBottomByHowFarItWent() {
         // A stacked split: the lower pane slid 300 px down past a 0..1000 window.
-        int sides = PushedEdge.cuts(0f, 600f, 500f, 1300f, 0f, 0f, 500f, 1000f, cuts);
+        int sides = PushedEdge.cuts(0f, 600f, 500f, 1300f, 0f, 0f, 500f, 1000f, NO_AIR, cuts);
         assertEquals(PushedEdge.BOTTOM, sides);
         assertArrayEquals(new float[]{0f, 0f, 0f, 300f}, cuts, 0f);
     }
 
     @Test public void everySideCanBeCut() {
-        assertEquals(PushedEdge.LEFT, PushedEdge.cuts(-300f, 0f, 500f, 1000f, 0f, 0f, 1000f, 1000f, cuts));
-        assertEquals(PushedEdge.RIGHT, PushedEdge.cuts(600f, 0f, 1400f, 1000f, 0f, 0f, 1000f, 1000f, cuts));
-        assertEquals(PushedEdge.TOP, PushedEdge.cuts(0f, -200f, 1000f, 400f, 0f, 0f, 1000f, 1000f, cuts));
+        assertEquals(PushedEdge.LEFT, PushedEdge.cuts(-300f, 0f, 500f, 1000f, 0f, 0f, 1000f, 1000f, NO_AIR, cuts));
+        assertEquals(PushedEdge.RIGHT, PushedEdge.cuts(600f, 0f, 1400f, 1000f, 0f, 0f, 1000f, 1000f, NO_AIR, cuts));
+        assertEquals(PushedEdge.TOP, PushedEdge.cuts(0f, -200f, 1000f, 400f, 0f, 0f, 1000f, 1000f, NO_AIR, cuts));
         assertEquals(PushedEdge.LEFT | PushedEdge.RIGHT,
-            PushedEdge.cuts(-100f, 0f, 1100f, 1000f, 0f, 0f, 1000f, 1000f, cuts));
+            PushedEdge.cuts(-100f, 0f, 1100f, 1000f, 0f, 0f, 1000f, 1000f, NO_AIR, cuts));
     }
 
     @Test public void aPaneThatOnlyEndsAtTheEdgeIsNotCut() {
-        assertEquals(PushedEdge.NONE, PushedEdge.cuts(0f, 0f, 1000f, 1000f, 0f, 0f, 1000f, 1000f, cuts));
-        assertEquals(PushedEdge.NONE, PushedEdge.cuts(-0.5f, -0.5f, 1000.5f, 1000.5f, 0f, 0f, 1000f, 1000f, cuts));
+        assertEquals(PushedEdge.NONE, PushedEdge.cuts(0f, 0f, 1000f, 1000f, 0f, 0f, 1000f, 1000f, NO_AIR, cuts));
+        assertEquals(PushedEdge.NONE, PushedEdge.cuts(-0.5f, -0.5f, 1000.5f, 1000.5f, 0f, 0f, 1000f, 1000f, NO_AIR, cuts));
     }
 
     @Test public void aSecondWindowCutsAgainstItsOwnEdges() {
-        assertEquals(PushedEdge.RIGHT, PushedEdge.cuts(1500f, 0f, 2400f, 900f, 1000f, 0f, 2000f, 900f, cuts));
+        assertEquals(PushedEdge.RIGHT, PushedEdge.cuts(1500f, 0f, 2400f, 900f, 1000f, 0f, 2000f, 900f, NO_AIR, cuts));
     }
 
     @Test public void theReachGrowsWithTheCutUpToTheMost() {
         float max = 56f; // 28 dp at 2x
         float[] c = {10f, 0f, 0f, 400f};
-        assertTrue(PushedEdge.reaches(c, 500f, 800f, max, reach));
+        assertTrue(PushedEdge.reaches(c, 500f, 800f, max, NO_AIR, reach));
         assertArrayEquals(new float[]{10f, 0f, 0f, 56f}, reach, 0f);
     }
 
     @Test public void facingFadesNeverCross() {
         float[] c = {200f, 0f, 200f, 0f};
-        PushedEdge.reaches(c, 60f, 800f, 56f, reach);
+        PushedEdge.reaches(c, 60f, 800f, 56f, NO_AIR, reach);
         assertEquals(30f, reach[0], 0f);
         assertEquals(30f, reach[2], 0f);
     }
@@ -77,7 +78,7 @@ public class PushedEdgeTest {
     }
 
     @Test public void noCutNoFade() {
-        assertFalse(PushedEdge.reaches(new float[4], 500f, 800f, 56f, reach));
+        assertFalse(PushedEdge.reaches(new float[4], 500f, 800f, 56f, NO_AIR, reach));
     }
 
     @Test public void aCutSideTakesTheHaloBackToWhereItsFadeStarts() {

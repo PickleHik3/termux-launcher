@@ -619,21 +619,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mView;
     }
 
+    /** What the Wallpaper tint asks of the windows: where they stand, and how they dissolve. */
+    @NonNull private final com.termux.app.chrome.GroundStripView.Holes mWindowHoles =
+        new com.termux.app.chrome.GroundStripView.Holes() {
+            @Override public int outlines(@NonNull float[] into) { return windowOutlinesOnScreen(into); }
+            @Override public void fades(@NonNull float[] into, int count) { windowFadesOnScreen(into, count); }
+            @Override public float loneBottom() { return loneBottomOnScreen(); }
+        };
+
+    /** The windows as the Wallpaper tint reads them; always the same one. */
+    @NonNull
+    public com.termux.app.chrome.GroundStripView.Holes windowHoles() {
+        return mWindowHoles;
+    }
+
     /**
      * Writes where each shown window stands on screen, as {@link TilingDesktopView#windowOutlinesOnScreen}
      * does; returns how many. The Wallpaper tint leaves them out.
      */
-    public int windowOutlinesOnScreen(@NonNull float[] into) {
+    int windowOutlinesOnScreen(@NonNull float[] into) {
         return mView.windowOutlinesOnScreen(into);
     }
 
     /** How those windows dissolve at their sides, as {@link TilingDesktopView#windowFadesOnScreen} writes it. */
-    public void windowFadesOnScreen(@NonNull float[] into, int count) {
+    void windowFadesOnScreen(@NonNull float[] into, int count) {
         mView.windowFadesOnScreen(into, count);
     }
 
     /** Where the bare window in front ends at rest, px on screen, however the Workspaces slide; NaN with none. */
-    public float loneBottomOnScreen() {
+    float loneBottomOnScreen() {
         return mBareFront == TilingStack.NO_PANE ? Float.NaN
             : mView.restingBottomOnScreen(mBareFrontPage, mBareFront);
     }
