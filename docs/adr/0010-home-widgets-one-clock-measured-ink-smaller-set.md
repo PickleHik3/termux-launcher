@@ -91,9 +91,9 @@ the card and for Bare. Until it is moved it follows the background (on while Bar
 put back where that stands it follows it again. It is measured on the terminal's ground as worn, not
 on the wallpaper alone: a dark palette on a light card would swallow the card's ink.
 
-**Amended 2026-12-28.** On glass a terminal's ground, the palette's background, is the card's one tint,
-at the see-through every widget's card has; the card lays none of its own while a terminal stands on
-it. It had been laid over the card's, so the glass was tinted twice and thickened again until the
+**Amended 2026-12-28.** On glass a terminal's ground, the palette's background moved by the Look's Tint, is
+the card's one tint, at the see-through every widget's card has; the card lays none of its own while a
+terminal stands on it. It had been laid over the card's, so the glass was tinted twice and thickened again until the
 palette's words read. Only **Thicker glass behind text** thickens it now, as ADR 0014 has it for all
 glass (the developer: with the Reading switches off it is glass like everything else). A Bare terminal
 keeps its measured ground.

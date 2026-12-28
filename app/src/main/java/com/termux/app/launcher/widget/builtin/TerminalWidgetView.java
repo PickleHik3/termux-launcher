@@ -254,7 +254,10 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         if (ended == value) return;
         ended = value;
         // No pane stands on the card until a shell runs again.
-        if (value) woreGround(0);
+        if (value) {
+            layGround = null;
+            woreGround(0);
+        }
         if (endedLabel != null) endedLabel.setVisibility(value ? VISIBLE : GONE);
     }
 
@@ -388,7 +391,7 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
 
     private final Runnable redressPane = this::redressPane;
 
-    /** Lays the ground of the pane in this card again; null until one came. */
+    /** Lays the ground of the pane in this card again; null with none, as it holds the pane and its shell. */
     @Nullable private Runnable layGround;
 
     @Override public void groundedBy(@NonNull Runnable layAgain) { layGround = layAgain; }
@@ -396,7 +399,7 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     @Override protected void onCardChanged() {
         // Bare came or went, or its inks moved: the outline is drawn again.
         invalidate();
-        if (layGround != null && !ended) layGround.run();
+        if (layGround != null) layGround.run();
         scheduleRedress();
     }
 

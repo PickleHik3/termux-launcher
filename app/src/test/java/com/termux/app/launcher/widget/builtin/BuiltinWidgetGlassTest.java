@@ -537,6 +537,12 @@ public class BuiltinWidgetGlassTest {
         look.tint = 0xD0E1A7F2;
         terminal.onGlassStyle(look);
         assertFalse("another Tint at the same strength", grounds.isEmpty());
+
+        terminal.showEnded(true);
+        grounds.clear();
+        look.tint = 0x70E1E7F2;
+        terminal.onGlassStyle(look);
+        assertTrue("ended: no pane to lay one for", grounds.isEmpty());
     }
 
     private static int drawnOnBlack(@NonNull View view) {
