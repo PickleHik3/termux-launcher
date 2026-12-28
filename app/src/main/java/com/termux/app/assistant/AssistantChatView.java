@@ -1011,9 +1011,9 @@ final class AssistantChatView extends LinearLayout {
         bell.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         int size = AssistantUi.dp(context, AssistantRail.ICON_DP);
         LayoutParams bp = new LayoutParams(size, size);
-        bp.setMarginEnd(AssistantUi.dp(context, AssistantRail.WORDS_DP - AssistantRail.ICON_START_DP - AssistantRail.ICON_DP));
+        bp.setMarginEnd(AssistantUi.dp(context, AssistantRail.WORDS_DP - AssistantRail.ICON_ON_RULE_DP - AssistantRail.ICON_DP));
         row.addView(bell, 0, bp);
-        row.setPaddingRelative(AssistantUi.dp(context, AssistantRail.ICON_START_DP), row.getPaddingTop(), row.getPaddingEnd(), row.getPaddingBottom());
+        row.setPaddingRelative(AssistantUi.dp(context, AssistantRail.ICON_ON_RULE_DP), row.getPaddingTop(), row.getPaddingEnd(), row.getPaddingBottom());
         TextView sums = AssistantUi.text(context);
         AssistantUi.labelSmall(sums, palette.primary);
         sums.setSingleLine(true);

@@ -23,8 +23,8 @@ class AssistantRail extends LinearLayout {
     static final int ROW_INSET_DP = RULE_START_DP + RULE_DP + AFTER_RULE_DP - TEXT_INSET_DP;
     /** Where the words of every such line begin, whether a circle or an icon stands before them, dp. */
     static final int WORDS_DP = ROW_INSET_DP + TEXT_INSET_DP;
-    /** The icon of a line that stands alone, and where it begins, dp. */
-    static final int ICON_DP = 16, ICON_START_DP = TEXT_INSET_DP - 1;
+    /** The icon of a line that stands alone, and where it begins: its edge under the words', or its middle over the thin line, dp. */
+    static final int ICON_DP = 16, ICON_START_DP = TEXT_INSET_DP - 1, ICON_ON_RULE_DP = RULE_START_DP + (RULE_DP - ICON_DP) / 2;
     private static final float MARK_DP = 3.5f;
 
     private final Paint rule = new Paint();

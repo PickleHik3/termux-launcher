@@ -1378,6 +1378,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             boolean lines = !r.jobLive && (!folds || unfolded && !r.folds);
             boolean looksIn = unfolded || r.inFold;
             boolean marks = folds || r.inFold;
+            // The way to the terminal stands under the newest step: where it is not seen yet, that one opens to it, whatever it was.
+            boolean leads = r.jobOpens && r.jobGoesTo == null && !looksIn;
             // Under a folded answer's line the thin one goes on from row to row: the thread draws it.
             steps.show(works ? 1 : lines ? job.steps.size() : 0, marks, folds, p);
             working.setPaddingRelative(r.inFold ? AssistantUi.dp(context, AssistantRail.ROW_INSET_DP) : 0, 0, 0, 0);
@@ -1385,8 +1387,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             for (int i = 0; lines && i < job.steps.size(); i++) {
                 String step = r.key + "#" + i;
                 boolean open = expanded.contains(step);
-                // The way to the terminal stands under the newest step: that one opens to it, whatever it was.
-                steps.at(i).show(job.steps.get(i), p, marks, false, open, r.jobOpens && i == job.steps.size() - 1, () -> toggle(step));
+                steps.at(i).show(job.steps.get(i), p, marks, false, open, leads && i == job.steps.size() - 1, () -> toggle(step));
                 looksIn |= open;
             }
             AssistantUi.setVisible(steps, steps.getChildCount() > 0);
