@@ -215,6 +215,69 @@ public class ControlBarFrequentAppsTest {
         assertEquals("not opened as well", Collections.singletonList("menu a"), heard);
     }
 
+    private void asPage() {
+        DockLayout paged = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.UNITS).withFrequentPage(true)))));
+        bar.setDockLayouts(DockLayouts.linked(paged, paged));
+        lay();
+        // The Dock settles at one row less.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000L));
+        lay();
+        t = SystemClock.uptimeMillis();
+    }
+
+    /** As a page of the pinned apps they are reached by the same swipe, and only there can they be touched. */
+    @Test public void asThePinsLastPageTheyAnswerOnlyInFront() {
+        asPage();
+        assertEquals("the pins' page and theirs", 2, view.appPageCount());
+        assertEquals(0, view.appPage());
+        assertTrue(view.mFrequent.cells.isEmpty());
+        view.setAppPage(1, false);
+        assertTrue(shown().size() > 3);
+        assertEquals(shown().size(), view.mFrequent.cells.size());
+        touch(MotionEvent.ACTION_DOWN, icon(2).centerX(), icon(2).centerY(), 0);
+        touch(MotionEvent.ACTION_UP, icon(2).centerX(), icon(2).centerY(), 50L);
+        assertEquals(Collections.singletonList("open c"), heard);
+    }
+
+    /** With no app opened yet there is no empty page to swipe to; it comes with the first one, and stays in front. */
+    @Test public void thePageComesWithTheFirstAppAndStaysInFrontAsThePinsPagesChange() {
+        List<LauncherAppEntry> all = ranked;
+        ranked = Collections.emptyList();
+        bar.refreshFrequentApps();
+        asPage();
+        assertEquals(1, view.appPageCount());
+        ranked = all;
+        bar.refreshFrequentApps();
+        assertEquals(2, view.appPageCount());
+        view.setAppPage(1, false);
+        List<PinnedItem> many = new ArrayList<>();
+        for (int i = 0; i < 12; i++) many.add(new PinnedAppItem(ref("pin" + i)));
+        new LauncherConfigRepository(com.termux.shared.termux.settings.preferences
+            .TermuxAppSharedPreferences.build(activity, false)).savePinnedItems(many);
+        bar.refreshPinnedApps();
+        lay();
+        assertTrue("" + view.appPageCount(), view.appPageCount() > 2);
+        assertEquals("still theirs", view.appPageCount() - 1, view.appPage());
+        assertTrue(!view.mFrequent.cells.isEmpty());
+    }
+
+    /** An app carried off their page finds the pins under it, to be dropped among them. */
+    @Test public void anIconCarriedOverTheDeckTurnsToThePinsAndBackWhenItLeaves() {
+        asPage();
+        view.setAppPage(1, false);
+        view.beginFrequentLift(0);
+        AppDeckLayout.Geometry deck = view.deckGeometry();
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        float top = at[1] + view.contentTopPx();
+        assertTrue(view.hoverLiftedApp(at[0] + deck.deckRight / 2f, top + deck.iconCentreY));
+        assertEquals("the pins", 0, view.appPage());
+        assertTrue(!view.hoverLiftedApp(at[0] + deck.deckRight / 2f, top + deck.deckTop - 400f));
+        assertEquals("back", 1, view.appPage());
+        view.endDeckCarry();
+    }
+
     private static ControlBarView.PinnedApp tileOf(LauncherAppEntry entry) {
         return new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), entry.label, entry.appRef.packageName, entry);
     }

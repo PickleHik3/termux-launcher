@@ -163,6 +163,7 @@
     <string name="dock_things_form">Forme</string>
     <string name="dock_quick_drawer">Tiroir d’applis</string>
     <string name="dock_apps_az">Rangée A–Z</string>
+    <string name="dock_apps_frequent">Page d’applis fréquentes</string>
     <string name="dock_frequent_show">Afficher</string>
     <string name="dock_frequent_show_all">Toutes</string>
     <string name="dock_frequent_show_linux">Applis Linux</string>

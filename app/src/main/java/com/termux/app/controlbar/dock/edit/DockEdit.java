@@ -1911,6 +1911,68 @@ public final class DockEdit {
         return finish(layouts, kind, layouts.of(kind).withFrequent(usual ? null : show), null);
     }
 
+    /**
+     * The frequent apps become the last page of the Apps item at {@code apps}. An item of their own at
+     * {@code from} goes into it, and the Apps item takes its room where the two touched; null for one from
+     * the list. The result's spot is the Apps item's.
+     */
+    @NonNull
+    public static Result frequentInto(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot from,
+                                      @Nullable Spot apps) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        int at = indexOf(layout, apps);
+        DockItem onto = at < 0 ? null : pageOf(layout, apps.row, apps.page).get(at);
+        if (onto == null || onto.block() != DockBlock.PINNED_APPS) return Result.refused(DockRefusal.NO_ITEM);
+        if (layout.rows().get(apps.row).isTop()) return Result.refused(DockRefusal.NO_ROOM_THERE);
+        DockItem now = onto.withFrequentPage(true);
+        if (from != null) {
+            int own = indexOf(layout, from);
+            DockItem gone = own < 0 ? null : pageOf(layout, from.row, from.page).get(own);
+            if (gone == null || gone.block() != DockBlock.FREQUENT_APPS) return Result.refused(DockRefusal.NO_ITEM);
+            List<DockItem> left = new ArrayList<>(pageOf(layout, from.row, from.page));
+            left.remove(own);
+            layout = setPage(layout, from.row, from.page, left);
+            boolean beside = from.row == apps.row && from.page == apps.page && gone.line() == onto.line()
+                && gone.height() == onto.height() && (gone.end() == onto.first() || gone.first() == onto.end());
+            if (beside) now = now.withFirst(Math.min(onto.first(), gone.first())).withWidth(onto.width() + gone.width());
+        }
+        List<DockItem> items = new ArrayList<>(pageOf(layout, apps.row, apps.page));
+        items.set(items.indexOf(onto), now);
+        return finish(layouts, kind, setPage(layout, apps.row, apps.page, items), Spot.at(apps.row, apps.page, now));
+    }
+
+    /**
+     * Gives the Apps item at {@code spot} its page of the frequent apps, or takes it away. Given, an item of
+     * their own in this Dock goes into it ({@link #frequentInto}), since the Dock shows them once.
+     */
+    @NonNull
+    public static Result setFrequentPage(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
+                                         boolean on) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        if (on) return frequentInto(layouts, kind, spotOf(layout, DockBlock.FREQUENT_APPS), spot);
+        int at = indexOf(layout, spot);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
+        List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
+        items.set(at, items.get(at).withFrequentPage(false));
+        return finish(layouts, kind, setPage(layout, spot.row, spot.page, items), spot);
+    }
+
+    /** Where the first {@code block} of {@code layout} stands; null without one. */
+    @Nullable
+    private static Spot spotOf(@NonNull DockLayout layout, @NonNull DockBlock block) {
+        for (int row = 0; row < layout.rows().size(); row++) {
+            List<List<DockItem>> pages = layout.rows().get(row).pages();
+            for (int page = 0; page < pages.size(); page++) {
+                for (DockItem item : pages.get(page)) if (item.block() == block) return Spot.at(row, page, item);
+            }
+        }
+        return null;
+    }
+
     /** How the Now playing item at {@code spot} looks and behaves. */
     @NonNull
     public static Result setMediaLook(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,

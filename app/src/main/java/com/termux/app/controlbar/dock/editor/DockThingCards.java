@@ -220,8 +220,12 @@ final class DockThingCards {
             LinearLayout apps = run(context, column);
             moveInto(apps, editMode.appsRows());
             azOption(context, apps, controller, spot);
+            switchRow(context, apps, R.string.dock_apps_frequent, item.frequentPage(),
+                (button, checked) -> controller.setFrequentPage(spot, checked));
+            // What the page shows stands right under its switch.
+            if (item.frequentPage()) frequentApps(context, column, apps, controller);
         }
-        if (item.block() == DockBlock.FREQUENT_APPS) frequentApps(context, column, controller);
+        if (item.block() == DockBlock.FREQUENT_APPS) frequentApps(context, column, run(context, column), controller);
         if (item.block() == DockBlock.MEDIA) nowPlaying(context, run(context, column), controller, spot, item, editMode);
         // The deck draws its plane and reflections on any row, the top one included.
         if (item.block() == DockBlock.PINNED_APPS) lookOptions(context, run(context, column), controller);
@@ -259,10 +263,13 @@ final class DockThingCards {
             controller.setMediaLook(spot, controller.mediaLook(spot).withHides(checked)));
     }
 
-    /** The Frequent apps' own rows: which apps it shows, then the hidden ones, each a tap from coming back. */
+    /**
+     * The Frequent apps' own rows: which apps they show, among {@code options}, then the hidden ones, each a
+     * tap from coming back.
+     */
     private static void frequentApps(@NonNull Context context, @NonNull LinearLayout column,
-                                     @NonNull DockEditorController controller) {
-        LinearLayout segment = DockEditorLook.row(context, run(context, column),
+                                     @NonNull LinearLayout options, @NonNull DockEditorController controller) {
+        LinearLayout segment = DockEditorLook.row(context, options,
             context.getString(R.string.dock_frequent_show), true);
         for (FrequentShow show : FrequentShow.values()) {
             DockEditorLook.chip(context, segment, context.getString(show == FrequentShow.LINUX

@@ -198,7 +198,12 @@ public final class DockPickerCatalogue {
 
     /** Whether {@code layout} holds {@code block} on any row: a block stands once in a Dock. */
     public static boolean placed(@NonNull DockLayout layout, @NonNull DockBlock block) {
-        for (DockRow row : layout.rows()) if (row.holds(block)) return true;
+        for (DockRow row : layout.rows()) if (placed(row, block)) return true;
         return false;
+    }
+
+    /** Whether {@code row} shows {@code block}: the frequent apps as the last page of its Apps item too. */
+    static boolean placed(@NonNull DockRow row, @NonNull DockBlock block) {
+        return row.holds(block) || block == DockBlock.FREQUENT_APPS && row.frequentPage();
     }
 }

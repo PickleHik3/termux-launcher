@@ -3417,7 +3417,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             boolean holds = false;
             for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) {
                 holds |= (row.isTop() == top || (!top && kind == mStageKind))
-                    && row.holds(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS);
+                    && (row.holds(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS) || row.frequentPage());
             }
             // The editor's sheet shows the item with its apps before it is added.
             holds |= !top && mStageBoard && kind == mStageKind;
