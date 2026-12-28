@@ -813,7 +813,8 @@ final class LandingSlide {
         mT = share;
         for (int i = 0; i < mFrames.size(); i++) rideStep(i);
         rideLeaving();
-        if (!mFrames.isEmpty()) page.showEdgesAt(edgeScaleNow());
+        if (page.handlesGoAlong()) page.moveHandles(mT);
+        else if (!mFrames.isEmpty()) page.showEdgesAt(edgeScaleNow());
     }
 
     /** What the gaps between the panes are shortened by where the ride stands. */
@@ -875,6 +876,7 @@ final class LandingSlide {
         }
         letLeavingGo();
         settleTexts();
+        page.landHandles();
         page.showEdgesAt(mEdgeScaleFrom);
         mHost.slideEnded(this);
     }
@@ -1323,7 +1325,7 @@ final class LandingSlide {
         showFloats(1f);
         if (mNarrowsAtEnd) page.setViewport(false, mBareAtLast);
         if (mRide) settleTexts();
-        else page.landHandles();
+        page.landHandles();
         List<Windows.Box> boxes = mBoxes;
         Map<Long, Windows.Box> clips = mClips;
         List<Windows.Edge> edges = mEdges;

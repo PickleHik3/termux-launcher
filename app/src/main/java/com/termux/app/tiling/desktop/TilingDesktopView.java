@@ -376,6 +376,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private int mAirTopPx;
     private int mAirBottomPx;
     private int mAirSidePx;
+    /** The air of a window's side with another window beside it: half the space between, px. */
+    private int mAirBetweenPx;
+    /** How many windows the room shows side by side. */
+    private int mWindowsShown = 1;
     /** The zone the finger went down in; CONTENT when the view is not tracking a gap. */
     @NonNull private TilingInput.Zone mZone = TilingInput.zoneNone();
     private boolean mTracking;
@@ -618,15 +622,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * Android's bars reach over the view's top and bottom. The pages' viewports and the border
      * hold both read it, as {@link #roomBounds} rounds it. {@code airTop},
      * {@code airBottom} and {@code airSide} are the air above, below and at each side, which a pushed
-     * pane goes on into ({@link #mAirTopPx}).
+     * pane goes on into ({@link #mAirTopPx}); {@code airBetween} is that beside another window, of which
+     * the room shows {@code windowsShown}.
      */
     void setRoom(@NonNull RectF room, @NonNull RectF fullRoom, @NonNull RectF bareRoom, int top, int bottom,
-                 int airTop, int airBottom, int airSide) {
+                 int airTop, int airBottom, int airSide, int airBetween, int windowsShown) {
         mInsetTop = Math.max(0, top);
         mInsetBottom = Math.max(0, bottom);
         mAirTopPx = Math.max(0, airTop);
         mAirBottomPx = Math.max(0, airBottom);
         mAirSidePx = Math.max(0, airSide);
+        mAirBetweenPx = Math.max(0, airBetween);
+        mWindowsShown = windowsShown;
         trackpadAreaChanged();
         roomBounds(room, mRoomPx);
         roomBounds(fullRoom, mFullRoomPx);
@@ -3752,11 +3759,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (before != null && !before.givesToRide()) before = null;
         Map<PaneFrame, float[]> from = before == null ? null : new HashMap<>();
         List<PaneFrame> leaving = before == null ? Collections.emptyList() : before.giveTo(from);
+        float[] handles = before == null ? null : page.handlesNow();
         finishSlides();
         if (!rides) return;
         LandingSlide ride = LandingSlide.ride(page, mSlideHost, from);
         mSlides.add(ride);
-        if (before != null) ride.goOnFrom(before, leaving);
+        if (before != null) {
+            ride.goOnFrom(before, leaving);
+            page.rideHandles(ride, handles);
+        }
         syncRideClip();
     }
 
@@ -4375,7 +4386,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int airTop = fullScreen || bare ? 0 : Math.min(mAirTopPx, top);
             int airBottom = fullScreen || bare ? 0 : mAirBottomPx;
             mViewportEnd = height + airBottom;
-            mViewportAirSide = fullScreen || bare ? 0 : mAirSidePx;
+            mAired = !fullScreen && !bare;
+            mViewportAirSide = mAired ? rowAir() : 0;
             clipViewport(-airTop, width + mViewportAirSide);
             placeStrip(left, top, stripLeft, stripTop);
             if (params.leftMargin == left && params.topMargin == top && params.width == width
@@ -4413,6 +4425,34 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private int mViewportEnd;
         /** The air the viewport draws in at each side, px. */
         private int mViewportAirSide;
+        /** Whether it has air at all: a full-screen or bare pane fills the screen. */
+        private boolean mAired;
+        /** The row's windows: how many, and from where to where they stand in the strip. */
+        private int mRowWindows;
+        private float mRowLeft;
+        private float mRowRight;
+
+        /** The air at the row's two ends: out to the view's sides, but where a window out of sight stands beside. */
+        private int rowAir() {
+            return mRowWindows <= mWindowsShown ? mAirSidePx : mAirBetweenPx;
+        }
+
+        /** The air of a window at its side at {@code x} in the strip. */
+        private int airAt(float x) {
+            return x <= mRowLeft + PushedEdge.EPS || x >= mRowRight - PushedEdge.EPS ? rowAir() : mAirBetweenPx;
+        }
+
+        /** The row is {@code boxes} now: its ends have the air they give. */
+        private void setRow(@NonNull List<Windows.Box> boxes) {
+            mRowWindows = boxes.size();
+            mRowLeft = boxes.isEmpty() ? 0f : boxes.get(0).left;
+            mRowRight = boxes.isEmpty() ? 0f : boxes.get(boxes.size() - 1).right;
+            if (!mAired || mViewportAirSide == rowAir()) return;
+            int width = mViewportClip.right - mViewportAirSide;
+            mViewportAirSide = rowAir();
+            clipViewport(mViewportClip.top, width + mViewportAirSide);
+        }
+
         /** Its pane comes back from full screen, to the Dock on its way up: past the floor the keyboard has put. */
         private boolean mComesBack;
         /** The panes ride the keyboard: on their way up they still reach below the room they go to. */
@@ -4611,8 +4651,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float[] cutOf(@NonNull Windows.Box clip, @Nullable Windows.Box window) {
             Windows.Box of = window == null ? clip : window;
             return new float[] {clip.left, clip.top, clip.right, clip.bottom,
-                clip.left <= of.left + PushedEdge.EPS ? mAirSidePx : 0, clip.top <= of.top + PushedEdge.EPS ? mAirTopPx : 0,
-                clip.right >= of.right - PushedEdge.EPS ? mAirSidePx : 0,
+                clip.left <= of.left + PushedEdge.EPS ? airAt(of.left) : 0, clip.top <= of.top + PushedEdge.EPS ? mAirTopPx : 0,
+                clip.right >= of.right - PushedEdge.EPS ? airAt(of.right) : 0,
                 clip.bottom >= of.bottom - PushedEdge.EPS ? mAirBottomPx : 0};
         }
 
@@ -4655,11 +4695,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         void setWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Windows.Box> clips,
                         @NonNull List<Windows.Edge> edges, float edgeScaleY) {
+            setRow(boxes);
             LandingSlide slide = slideOn(this);
             if (slide != null) slide.holdWindows(boxes, clips, edges, edgeScaleY);
             // The same gaps in other places: their handles go there with the panes. A slide may take several
             // renders to begin (a drop, then the mode's end): each is held against what stood before the first.
-            if (slide != null && slide.recording() && !slide.rides()) {
+            // So is a ride that took a slide over (rideHandles); any other shortens the gaps as it goes.
+            if (slide != null && slide.recording() && (!slide.rides() || slide.mGapsStood != null)) {
                 if (slide.mGapsStood == null) {
                     slide.mGapsStood = mEdges;
                     slide.mHandlesStood = handlesNow();
@@ -4671,8 +4713,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 Windows.Box clip = clips.get(e.getKey());
                 Windows.Box window = clip == null ? null : windowHolding(boxes, clip);
                 // A frame on its way to a new place takes its new window's cut on the way (LandingSlide#holdWindows).
-                if (slide != null && slide.holds(e.getValue())) e.getValue().setWindow(window);
-                else e.getValue().setWindowBox(clip, window);
+                if (slide != null && slide.holds(e.getValue())) e.getValue().setWindow(this, window);
+                else e.getValue().setWindowBox(this, clip, window);
             }
             mClips = clips;
             // A handle still dimming keeps its gap through the layout its drag ends in; other gaps have none lit.
@@ -4683,7 +4725,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (int i = 0; i < mWindowLefts.length; i++) mWindowLefts[i] = boxes.get(i).stop;
             mEdges = edges;
             mEdgeScaleY = edgeScaleY;
-            showEdgesAt(slide != null && slide.rides() ? slide.edgeScaleNow() : edgeScaleY);
+            showEdgesAt(slide != null && slide.rides() && !handlesGoAlong() ? slide.edgeScaleNow() : edgeScaleY);
         }
 
         /** The handles between the panes stand where edges shortened by {@code scaleY} do. */
@@ -4706,6 +4748,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Whether the handles go along in the slide that begins: it moves the gaps there were. */
         boolean handlesGoAlong() {
             return mHandlesFrom != null;
+        }
+
+        /**
+         * The keyboard's {@code ride} took a slide over, whose handles stood at {@code stood}: they go on from
+         * there with the panes. Null: that slide hid them, and they stay so until the ride lands.
+         */
+        void rideHandles(@NonNull LandingSlide ride, @Nullable float[] stood) {
+            ride.mGapsStood = mEdges;
+            ride.mHandlesStood = stood;
+            mHandlesFrom = stood;
+            mHandlesGone = 0f;
+            setHandlesShown(stood != null);
         }
 
         /** The slide is {@code share} of its way: the handles too, where they go along. */
@@ -7149,21 +7203,27 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * The frame tucks under {@code box}'s edges (its window's, or its part of it), wherever a push
          * moves it; {@code window} is the whole window, which has the air beyond.
          */
-        void setWindowBox(@Nullable Windows.Box box, @Nullable Windows.Box window) {
+        void setWindowBox(@NonNull Page page, @Nullable Windows.Box box, @Nullable Windows.Box window) {
             mBoxed = box != null;
             mSlideAir = false;
             if (box != null) keepIn(box.left, box.top, box.right, box.bottom);
-            setWindow(window);
+            setWindow(page, window);
             applyClip();
         }
 
-        /** The frame's window, which has the air beyond; null for none. */
-        void setWindow(@Nullable Windows.Box window) {
+        /** The frame's window on {@code page}, which has the air beyond; null for none. */
+        void setWindow(@NonNull Page page, @Nullable Windows.Box window) {
+            mWindowAirLeft = window == null ? 0 : page.airAt(window.left);
+            mWindowAirRight = window == null ? 0 : page.airAt(window.right);
             mWindowLeft = window == null ? 0f : window.left;
             mWindowRight = window == null ? 0f : window.right;
             mWindowTop = window == null ? 0f : window.top;
             mWindowBottom = window == null ? 0f : window.bottom;
         }
+
+        /** The air at its window's two sides, px. */
+        private int mWindowAirLeft;
+        private int mWindowAirRight;
 
         /** On its way in a slide the air past the frame's box goes with it ({@link #setSlideBox}); else its window has it. */
         private boolean mSlideAir;
@@ -7197,7 +7257,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float[] windowNow() {
             if (mWindowRight <= mWindowLeft) return null;
             return new float[] {mWindowLeft, mWindowTop, mWindowRight, mWindowBottom,
-                mAirSidePx, mAirTopPx, mAirSidePx, mAirBottomPx};
+                mWindowAirLeft, mAirTopPx, mWindowAirRight, mAirBottomPx};
         }
 
         /** A gap drag moved the edges the frame tucks under; {@link #setDragBox}, which follows, cuts it there. */
@@ -7223,9 +7283,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mClipLifted = lifted();
             // The air is round the window: a part inside it is cut at its own edge.
             if (!mSlideAir) {
-                mAir[0] = mBox[0] <= mWindowLeft + PushedEdge.EPS ? mAirSidePx : 0;
+                mAir[0] = mBox[0] <= mWindowLeft + PushedEdge.EPS ? mWindowAirLeft : 0;
                 mAir[1] = mBox[1] <= mWindowTop + PushedEdge.EPS ? mAirTopPx : 0;
-                mAir[2] = mBox[2] >= mWindowRight - PushedEdge.EPS ? mAirSidePx : 0;
+                mAir[2] = mBox[2] >= mWindowRight - PushedEdge.EPS ? mWindowAirRight : 0;
                 mAir[3] = mBox[3] >= mWindowBottom - PushedEdge.EPS ? mAirBottomPx : 0;
             }
             boolean any = false;

@@ -85,8 +85,8 @@ public final class Windows {
         public final float minHeight;
         /**
          * How far a bare window reaches past the room on each side, in px ({@link #withBare}):
-         * a window of one tile then fills the screen, with no air round it. Null when every window
-         * keeps its frame.
+         * a window of one tile then fills the screen, with no air round it, unless {@link #framed} keeps
+         * its frame. Null where windows stand side by side, a gap apart.
          */
         @Nullable final float[] bleed;
         /** Which panes keep their frame alone in a window where the others go bare; null when none does. */
