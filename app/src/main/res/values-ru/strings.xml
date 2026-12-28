@@ -2716,7 +2716,7 @@
     <string name="help_topic_empty_reveal">Отодвиньте виджет, чтобы освободить место.</string>
     <string name="help_show_gesture">Показать жест</string>
     <string name="help_settings_title">Справка</string>
-    <string name="help_settings_summary">Открывает справку по текущему месту: главный экран или терминал.</string>
+    <string name="help_settings_summary">Открывает экран справки.</string>
     <string name="help_topic_stats_title">Индикаторы</string>
     <string name="help_topic_corners_title">Где найти справку</string>
     <string name="help_topic_keys_title">Клавиши на Dock</string>

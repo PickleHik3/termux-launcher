@@ -77,7 +77,7 @@ public final class LauncherToolRegistry {
     public static final String CATEGORY_CLIPBOARD = "clipboard";
     public static final String CATEGORY_APPEARANCE = "appearance";
     public static final String CATEGORY_APP = "app";
-    /** The pane wall's places: Widgets, Terminal, Display. */
+    /** Going to a place: Home, the terminal, the Linux display, the Assistant. */
     public static final String CATEGORY_WALL = "wall";
     /** Installed Android apps, contributed by the palette rather than by tools. */
     public static final String CATEGORY_APPS = "apps";

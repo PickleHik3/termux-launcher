@@ -2681,7 +2681,7 @@
     <string name="help_topic_empty_reveal">Aparta un widget para hacer sitio.</string>
     <string name="help_show_gesture">Mostrar gesto</string>
     <string name="help_settings_title">Ayuda</string>
-    <string name="help_settings_summary">Abre la ayuda del lugar donde estás: Inicio o Terminal.</string>
+    <string name="help_settings_summary">Abre la pantalla de ayuda.</string>
     <string name="help_topic_stats_title">Elementos de estado</string>
     <string name="help_topic_corners_title">Encontrar ayuda</string>
     <string name="help_topic_keys_title">Teclas en el Dock</string>

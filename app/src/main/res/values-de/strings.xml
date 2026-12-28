@@ -2646,7 +2646,7 @@
     <string name="help_topic_empty_reveal">Schiebe ein Widget zur Seite, um Platz zu schaffen.</string>
     <string name="help_show_gesture">Geste zeigen</string>
     <string name="help_settings_title">Hilfe</string>
-    <string name="help_settings_summary">Öffnet die Hilfe für den Ort, an dem du bist: Home oder Terminal.</string>
+    <string name="help_settings_summary">Öffnet die Hilfe.</string>
     <string name="help_topic_stats_title">Statuselemente</string>
     <string name="help_topic_corners_title">Hilfe finden</string>
     <string name="help_topic_keys_title">Tasten im Dock</string>

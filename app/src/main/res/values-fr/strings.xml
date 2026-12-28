@@ -2681,7 +2681,7 @@
     <string name="help_topic_empty_reveal">Déplacez un widget pour faire de la place.</string>
     <string name="help_show_gesture">Montrer le geste</string>
     <string name="help_settings_title">Aide</string>
-    <string name="help_settings_summary">Ouvre l’aide de l’endroit où vous êtes : l’accueil ou le terminal.</string>
+    <string name="help_settings_summary">Ouvre l’écran d’aide.</string>
     <string name="help_topic_stats_title">Éléments d’état</string>
     <string name="help_topic_corners_title">Trouver de l’aide</string>
     <string name="help_topic_keys_title">Touches dans le Dock</string>

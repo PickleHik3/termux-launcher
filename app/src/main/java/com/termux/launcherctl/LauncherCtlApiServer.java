@@ -3653,9 +3653,10 @@ public class LauncherCtlApiServer {
             "is a size in dp.\n" +
             "get prints the value and whose it is; reset puts the shipped one back.\n" +
             "\n" +
-            "What edit mode sets is under config: look (the Look), look.custom.*, and the own\n" +
-            "values of the Dock (look.control-bar.*), the keyboard (look.keyboard.*) and the\n" +
-            "windows (look.windows.*). launcherctl config list shows them.\n" +
+            "What edit mode sets is under config: look (the Look), look.custom.*, look.corners,\n" +
+            "look.tint, look.film_grain, look.edge_width, and the own values of the Dock\n" +
+            "(look.control-bar.*), the keyboard (look.keyboard.*) and the windows\n" +
+            "(look.windows.*). launcherctl config list shows them.\n" +
             "\n" +
             "Examples:\n" +
             "  launcherctl look set depth 30\n" +

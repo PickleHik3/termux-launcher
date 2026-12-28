@@ -688,35 +688,35 @@ public final class SettingDeclarations {
         "Shows status where it last stood, or hides it. Status says where.")
         .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
 
-    /** The processor reading in the dock's status, on by default. A Dock the user arranged holds its own items instead. */
+    /** The processor reading, on by default. A Dock the user arranged holds its own items instead. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_CPU = barReading("bar.show_processor",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_CPU, "Processor", "Shows how busy the processor is in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_CPU, "Processor", "Shows how busy the processor is, where Status stands. A Dock you arranged keeps its own items.",
         "hide the processor in the dock");
 
-    /** The memory reading in the dock's status, on by default. */
+    /** The memory reading, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_RAM = barReading("bar.show_memory",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_RAM, "Memory", "Shows how much memory is in use in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_RAM, "Memory", "Shows how much memory is in use, where Status stands. A Dock you arranged keeps its own items.",
         "hide the memory in the dock");
 
-    /** The battery reading in the dock's status, on by default. */
+    /** The battery reading, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_BATTERY = barReading("bar.show_battery",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_BATTERY, "Battery", "Shows the battery's charge in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_BATTERY, "Battery", "Shows the battery's charge, where Status stands. A Dock you arranged keeps its own items.",
         "hide the battery in the dock");
 
-    /** The weather reading in the dock's status, on by default. */
+    /** The weather reading, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_WEATHER = barReading("bar.show_weather",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_WEATHER, "Weather", "Shows the weather and temperature in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_WEATHER, "Weather", "Shows the weather and temperature, where Status stands. A Dock you arranged keeps its own items.",
         "hide the weather in the dock");
 
     /** What is playing, in the weather's place while something plays; on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_MEDIA = barReading("bar.show_media",
         TERMUX_APP.KEY_TRMX_BAR_SHOW_MEDIA, "Now playing",
-        "Shows what is playing in the dock's status, in the weather's place.",
+        "Shows what is playing in the weather's place. A Dock you arranged keeps its own items.",
         "hide the music in the dock");
 
     /** Swiping on the Dock moves between places, as a flick on the four-arrow button does; on by default. */

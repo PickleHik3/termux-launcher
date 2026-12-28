@@ -2681,7 +2681,7 @@
     <string name="help_topic_empty_reveal">Afaste um widget para abrir espaço.</string>
     <string name="help_show_gesture">Mostrar gesto</string>
     <string name="help_settings_title">Ajuda</string>
-    <string name="help_settings_summary">Abre a ajuda de onde você está: Início ou Terminal.</string>
+    <string name="help_settings_summary">Abre a tela de ajuda.</string>
     <string name="help_topic_stats_title">Itens de status</string>
     <string name="help_topic_corners_title">Encontrar ajuda</string>
     <string name="help_topic_keys_title">Teclas no Dock</string>

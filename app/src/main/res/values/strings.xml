@@ -2931,7 +2931,7 @@
     <string name="help_topic_empty_reveal">Move a widget aside to make room.</string>
     <string name="help_show_gesture">Show gesture</string>
     <string name="help_settings_title">Help</string>
-    <string name="help_settings_summary">Open help for where you are: Home or the Terminal.</string>
+    <string name="help_settings_summary">Open the help screen.</string>
     <string name="help_topic_stats_title">Status items</string>
     <string name="help_topic_corners_title">Find help</string>
     <string name="help_topic_keys_title">Keys in the Dock</string>

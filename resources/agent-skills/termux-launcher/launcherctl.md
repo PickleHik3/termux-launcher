@@ -352,8 +352,9 @@ launcherctl layout set <kind> FILE
 - `config`: ids, values and defaults are in `docs/Settings_Reference.md`. A value outside a
   setting's range is refused with the range, and nothing changes.
 - The look edit mode sets is under `config`: `look` (the Look), `look.custom.*`, `look.corners`,
-  `look.tint`, and the own values of the Dock (`look.control-bar.opacity`, `.blur`), the keyboard
-  (`look.keyboard.*`) and the windows (`look.windows.*`); `follow` puts an own value back on the Look.
+  `look.tint`, `look.film_grain`, `look.edge_width`, and the own values of the Dock
+  (`look.control-bar.opacity`, `.blur`), the keyboard (`look.keyboard.*`) and the windows
+  (`look.windows.*`); `follow` puts an own value back on the Look.
 - `look`: Global's `depth`, `shine`, `vibrancy`, `corners`, `margin`, `opacity`, `tint`, `colour`;
   with `--element background`, the Terminal's `opacity`, `blur` and `dim`. A property that moved to
   `config` is refused with the setting to use.
