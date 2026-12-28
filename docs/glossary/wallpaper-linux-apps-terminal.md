@@ -108,8 +108,7 @@ listed in the drawer under Linux Apps beside the Android apps. Under **X11 Displ
 **display**, opening the **Display place** if none is up; under **Wayland Display** it opens a **Linux
 window**. Opened from Home, either joins the Workspace visited last as a new **window** (a new
 Workspace only when no window is open anywhere). One marked `Terminal=true` opens a new terminal
-**window** under either. A **desktop**,
-the **Terminal** entry and the Display entry are listed with them.
+**window** under either. A **desktop** is listed with them.
 _Avoid_: X11 app (some run in a terminal), desktop entry (the file, not the app)
 
 **Managed wallpaper**:

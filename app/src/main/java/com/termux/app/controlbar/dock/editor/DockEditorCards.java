@@ -514,7 +514,10 @@ public final class DockEditorCards {
     @NonNull
     private static String appName(@NonNull Context context, @NonNull DockAct act) {
         com.termux.app.launcher.model.LauncherAppEntry entry = appOf(context, act);
-        return entry == null || entry.label == null || entry.label.isEmpty() ? act.packageName() : entry.label;
+        if (entry != null && entry.label != null && !entry.label.isEmpty()) return entry.label;
+        // One of the launcher's own or a Linux app that is not listed now: its package is made up,
+        // so the act is named for what it is.
+        return madeUp(act) ? context.getString(R.string.dock_editor_act_app) : act.packageName();
     }
 
     /** The app {@code act} opens; null when none is installed or the apps have not loaded. */
@@ -524,11 +527,13 @@ public final class DockEditorCards {
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context);
         com.termux.app.launcher.model.LauncherAppEntry entry = act.activity() == null ? null
             : provider.findByRef(new com.termux.app.launcher.model.AppRef(act.packageName(), act.activity()));
-        // The launcher's entries share one made-up package, and so do the Linux apps: by package, one
-        // that is not listed now would come back as another.
-        if (entry != null || com.termux.app.launcher.LauncherEntries.PACKAGE.equals(act.packageName())
-            || com.termux.app.x11.X11Apps.PACKAGE.equals(act.packageName())) return entry;
-        return provider.findDefaultByPackage(act.packageName());
+        return entry != null ? entry : provider.findDefaultByPackage(act.packageName());
+    }
+
+    /** Whether {@code act} opens one of the launcher's own entries or a Linux app, which no Android package stands behind. */
+    private static boolean madeUp(@NonNull DockAct act) {
+        return com.termux.app.launcher.LauncherEntries.PACKAGE.equals(act.packageName())
+            || com.termux.app.x11.X11Apps.PACKAGE.equals(act.packageName());
     }
 
     /** The table's name for an entry. */
