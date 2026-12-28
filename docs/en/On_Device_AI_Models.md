@@ -30,8 +30,8 @@ Every catalogue row shows **License: <id>** before you download. **Gemma** links
 Gemma terms and **CC-BY-4.0** to the Creative Commons page. There is no separate accept dialog in
 the Local model page; only `tai download` asks for `--accept-terms`.
 
-The embedders serve search by meaning, not chat: programs use them through
-[`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings). The EmbeddingGemma 2 files are single `.litertlm` files
+The embedders serve search by meaning, not chat: the Assistant finds settings with them, and programs use
+them through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings). The EmbeddingGemma 2 files are single `.litertlm` files
 with the tokenizer inside, read up to 2048 tokens, take text only for now, and only one LiteRT
 embedder is loaded at a time.
 

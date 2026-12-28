@@ -146,6 +146,8 @@ setup-toolkits --disable eyeCandy
 setup-toolkits --enable python --no-switch   # edit the file, switch later yourself
 ```
 
+The GIF logo is `~/Pictures/gif/skel.gif`: copy one of your own over it to change it, with no switch.
+
 The defaults are shell, eye-candy, editor and build on; node, go and
 python off, because a toolchain nobody asked for is a few hundred MB of
 download. `editor` implies `build`: a Neovim distro compiles treesitter
@@ -244,6 +246,9 @@ home.file.".local/bin/xdg-open" = {
   '';
 };
 ```
+
+There is no clipboard tool inside the proot either; [`launcherctl clipboard`](LauncherCtl.md#clipboard) copies
+and pastes.
 
 ### SSH into the phone
 <!-- asked: how do i connect to my phone over ssh? | ssh server is not accepting connections | ssh access -->

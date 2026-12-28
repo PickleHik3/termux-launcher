@@ -82,7 +82,10 @@ maker decides whether that sends it online.
 
 **Use first: Local does not keep everything on the phone.** Once an online model is set up:
 
-- a feature with no local model to run uses the online one, on a phone too small for a local model too;
+- a feature on **Automatic** uses the online one when it has no local model to run. The Assistant can run any
+  installed chat model. **Tidy dictation** and **App categories** run only
+  [their own](#device-tiers-and-what-automatic-picks), and on a phone with 6 GB of RAM or less none, so there
+  they always go online;
 - **Tidy dictation** on **Automatic** also sends the text there when its local model has no room in memory.
   With a local model you picked, the text stays on the phone and is left as heard at those times.
 
@@ -162,7 +165,8 @@ The launcher puts the phone in a tier by its RAM. Swap and "virtual RAM" do not 
 
 Whisper picks the English-only file when the phone is set to English. When the automatic pick is
 not installed, the feature falls back down its chain: for example, Tidy dictation tries E4B next
-and then raw text.
+and then raw text, and search by meaning takes the other EmbeddingGemma 2 file and then
+EmbeddingGemma 300M.
 
 ## Connect an AI app
 <!-- asked: how do i connect another app to local ai | my ai client cannot connect to the endpoint | openai endpoint -->
