@@ -401,6 +401,53 @@ public class TilingDesktopTest {
         assertTrue("full height", added[3] > first[3]);
     }
 
+    @Test public void theWelcomePlaysInAWindowsFirstTwoTerminals() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW));
+        idle();
+        assertEquals("the first, its split, one more, a new window", List.of(true, true, false, true), host.welcomes);
+    }
+
+    @Test public void withPanesFoldedTheWelcomePlaysInANewWorkspaceOnly() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(foldingLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW));
+        idle();
+        assertEquals(List.of(true, false, false), host.welcomes);
+    }
+
+    /** A saved Workspace opens with all its panes in place before any of their shells starts. */
+    @Test public void theWelcomePlaysInTwoTerminalsOfAWindowThatOpensWithThree() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        for (int i = 0; i < 2; i++) stack.openIn(Place.workspace(1), PaneSpec.shell(null), false);
+        store.save(TilingDesktopStore.encode(stack, new HashMap<>()));
+        start().run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(List.of(true, true, false), host.welcomes);
+    }
+
+    @Test public void terminalsThatComeBackKeepTheWelcomeStill() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        stack.openIn(Place.workspace(1), PaneSpec.shell(null), false);
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(1L, "ended-1");
+        shells.put(2L, "ended-2");
+        store.save(TilingDesktopStore.encode(stack, shells));
+        start().run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(List.of(false, false), host.welcomes);
+    }
+
     @Test public void withAutoTileOffANewTerminalIsAFullScreenWindowAndTheSwitchIsKept() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -12460,7 +12507,10 @@ public class TilingDesktopTest {
         int shellsLeft;
         /** Shells asked for and not given. */
         int refused;
-        @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
+        /** Of each terminal opened as its own, whether its welcome plays. */
+        final List<Boolean> welcomes = new ArrayList<>();
+        @Override @Nullable public TerminalSession createShell(@Nullable String cwd, boolean welcome) {
+            welcomes.add(welcome);
             if (refuseShells && shellsLeft-- <= 0) {
                 refused++;
                 return null;
@@ -12477,7 +12527,7 @@ public class TilingDesktopTest {
         final TilingDesktop.FailsafeShells failsafeShells = new TilingDesktop.FailsafeShells() {
             @Override public boolean ready() { return ready || setupFailed; }
             @Override @Nullable public TerminalSession create(@Nullable String cwd) {
-                TerminalSession shell = createShell(cwd);
+                TerminalSession shell = createShell(cwd, false);
                 if (shell != null) failsafe.add(shell);
                 return shell;
             }
@@ -12490,7 +12540,7 @@ public class TilingDesktopTest {
                                                                       boolean stayBehind) {
             if (refuseCommands) return null;
             commandStays.add(stayBehind);
-            return createShell(cwd);
+            return createShell(cwd, false);
         }
         /** Programs started again in new shells, each with the folder it was asked for. */
         final List<com.termux.app.tiling.PaneProgram> restored = new ArrayList<>();

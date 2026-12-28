@@ -21981,7 +21981,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override @Nullable public TerminalSession create(@Nullable String cwd) {
-            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true);
+            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true, false);
         }
     };
 
@@ -24457,11 +24457,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPaneController != null && mPaneController.setActivePaneFontSize(size);
     }
 
-    /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
-    @Nullable TerminalSession createShellForCwd(@Nullable String cwd) {
-        return createShellForCwd(cwd, null);
-    }
-
     /**
      * A shell that first runs {@code command} (argv; empty for a plain shell) in {@code cwd}. With
      * {@code stayBehind} it then stays behind as the user's login shell; without, the session ends
@@ -24621,12 +24616,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
+    /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
     @Nullable TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName) {
-        return createShellForCwd(cwd, sessionName, false);
+        return createShellForCwd(cwd, sessionName, false, false);
     }
 
     @Nullable private TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName,
-                                                        boolean failsafe) {
+                                                        boolean failsafe, boolean welcome) {
         if (mTermuxService == null) return null;
         if (mTermuxService.getTermuxSessionsSize()
                 >= com.termux.app.terminal.TermuxTerminalSessionActivityClient.MAX_SESSIONS) {
@@ -24635,8 +24631,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return null;
         }
         if (cwd == null) cwd = getProperties().getDefaultWorkingDirectory();
+        com.termux.shared.shell.command.ExecutionCommand shell = new com.termux.shared.shell.command.ExecutionCommand(
+            com.termux.shared.termux.shell.TermuxShellManager.getNextShellId(), null, null, null, cwd,
+            com.termux.shared.shell.command.ExecutionCommand.Runner.TERMINAL_SESSION.getName(), failsafe);
+        shell.shellName = sessionName;
         com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
-            mTermuxService.createTermuxSession(null, null, null, cwd, failsafe, sessionName);
+            mTermuxService.createTermuxSession(shell, welcome);
         return created == null ? null : created.getTerminalSession();
     }
 
@@ -27497,8 +27497,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mTermuxService == null ? null : mTermuxService.getTerminalSessionForHandle(handle);
         }
 
-        @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
-            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null);
+        @Override @Nullable public TerminalSession createShell(@Nullable String cwd, boolean welcome) {
+            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null,
+                false, welcome && !isReducedMotionEnabled());
         }
 
         @Override @Nullable public TerminalSession createCommandShell(@NonNull java.util.List<String> command,

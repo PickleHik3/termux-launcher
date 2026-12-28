@@ -121,8 +121,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /** The running shell with handle {@code handle}, or null. */
         @Nullable TerminalSession liveShell(@NonNull String handle);
 
-        /** A new shell in {@code cwd} (null: the home directory), or null when none could start. */
-        @Nullable TerminalSession createShell(@Nullable String cwd);
+        /**
+         * A new shell in {@code cwd} (null: the home directory), or null when none could start; with
+         * {@code welcome} its welcome's logo arrives moving.
+         */
+        @Nullable TerminalSession createShell(@Nullable String cwd, boolean welcome);
 
         /**
          * A new shell running {@code command} (a program and its arguments); with
@@ -2827,7 +2830,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed || terminals.isEmpty() || !mHost.shellsReady()) return null;
         List<TerminalSession> shells = new ArrayList<>();
         for (MadeUp terminal : terminals) {
-            TerminalSession shell = terminal.command.isEmpty() ? mHost.createShell(null)
+            TerminalSession shell = terminal.command.isEmpty() ? mHost.createShell(null, false)
                 : mHost.createCommandShell(terminal.command, null, terminal.title, false);
             if (shell == null) {
                 for (TerminalSession started : shells) mHost.killShell(started);
@@ -6236,7 +6239,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     }
                     if (shell == null) {
                         shell = failsafe != null ? failsafe.create(pane.workingDirectory())
-                            : mHost.createShell(pane.workingDirectory());
+                            : mHost.createShell(pane.workingDirectory(), playsWelcome(id));
                     }
                     if (shell == null) {
                         frame.setNotReady(mFailedSetup.get());
@@ -6259,6 +6262,30 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             else offerRowActions(rowView);
         }
         if (changed) scheduleSave();
+    }
+
+    /** The welcome's logo arrives moving in this many terminals of a window; the ones after it show it still. */
+    private static final int WELCOMES_IN_A_WINDOW = 2;
+
+    /**
+     * Whether the welcome plays in terminal {@code id}: it gets its first shell, so is not one that comes
+     * back, and is among the first of its window, so is no Float. With panes folded into tabs a new one is
+     * often a glance away and back, so there only a Workspace's first.
+     */
+    private boolean playsWelcome(long id) {
+        Place place = mShells.containsKey(id) ? null : mStack.placeOf(id);
+        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
+        if (workspace == null) return false;
+        Windows.State windows = windowsOf(workspace, metrics());
+        List<Long> beside = windows.panesWith(id);
+        if (beside.isEmpty()) return false;
+        if (foldsPanes()) {
+            beside.clear();
+            for (long pane : windows.panes()) beside.add(pane);
+        }
+        int before = 0;
+        for (long pane : beside) if (mShells.containsKey(pane)) before++;
+        return before < (foldsPanes() ? 1 : WELCOMES_IN_A_WINDOW);
     }
 
     /**
