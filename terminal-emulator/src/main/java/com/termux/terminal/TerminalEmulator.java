@@ -2010,7 +2010,6 @@ public final class TerminalEmulator {
         mGhosttyImages = new GhosttyImages(mGhostty, mSession, TerminalEmulator::monotonicMillis, cache);
     }
 
-    /** Hand the bytes to Ghostty in one write. Nothing is copied until the next sync. */
     /** When the Ghostty core was last handed output. */
     private long mGhosttyWrittenAt;
     /** With no output for this long, none is waiting for the rest of an escape sequence. */
@@ -2024,18 +2023,18 @@ public final class TerminalEmulator {
         if (mGhostty == null) return mKittyGraphics.keepLastFrame(image);
         if (mClock.nowMillis() - mGhosttyWrittenAt < GHOSTTY_QUIET_MILLIS) return false;
         // Ghostty keeps images per screen and works on the one in front, so a program's full screen steps
-        // aside for it. Mode 47 only switches; the cursor it copies to the main screen is one no way back
-        // to that screen uses (1049 restores the saved one, 47 and 1047 copy again).
+        // aside for it. Mode 47 switches and takes the cursor along: each screen gets its own back, the main
+        // one because a resize meanwhile goes by it.
         flushBatchedOutput();
         boolean aside = isAlternateBufferActive();
-        if (aside) writeGhostty("\033[?47l");
+        if (aside) writeGhostty("\0337\033[?47l");
         boolean there = mGhostty != null && mGhostty.imageInfo(image, new long[3]);
         if (there) {
             StringBuilder deletes = new StringBuilder();
             for (int i = 1; i < frames; i++) deletes.append("\033_Ga=d,d=f,q=2,r=1,i=").append(image).append("\033\\");
             writeGhostty(deletes.toString());
         }
-        if (aside) writeGhostty("\033[?47h");
+        if (aside) writeGhostty("\0338\033[?47h\0338");
         flushBatchedOutput();
         return there;
     }
@@ -2045,6 +2044,7 @@ public final class TerminalEmulator {
         writeGhostty(bytes, bytes.length);
     }
 
+    /** Hand the bytes to Ghostty in one write. Nothing is copied until the next sync. */
     private void writeGhostty(byte[] buffer, int length) {
         if (length <= 0) return;
         // A hold past its deadline ends before more output is parsed, as the Java core's does on

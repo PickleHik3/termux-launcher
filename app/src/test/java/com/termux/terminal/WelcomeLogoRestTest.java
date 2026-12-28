@@ -84,4 +84,30 @@ public class WelcomeLogoRestTest {
         for (int i = 0; i < 20; i++) terminal.append(delete, delete.length);
         assertFalse(Arrays.equals(opening, shown(terminal)));
     }
+
+    /** A shell that is slow to start prints its welcome late, and the logo still arrives in full. */
+    @Test public void aWelcomeThatComesLateIsNotCutShort() throws Exception {
+        TerminalSession session = new TerminalSession("sh", "/", new String[0], new String[0], 100, null);
+        TerminalEmulator terminal = terminal();
+        ReflectionHelpers.setField(session, "mEmulator", terminal);
+        WelcomeLogo.rest(session, new android.os.Handler(android.os.Looper.getMainLooper()));
+        pass(2800);
+        show(terminal, "play-dark");
+        byte[] prompt = "\r\n\n\n\n$ ".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        terminal.append(prompt, prompt.length);
+        pass(1500);
+        assertEquals("it still plays", WelcomeLogo.FRAMES, frames(terminal));
+        pass(6000);
+        assertEquals(1, frames(terminal));
+    }
+
+    private static void pass(long millis) {
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(millis));
+    }
+
+    private static int frames(TerminalEmulator terminal) {
+        KittyGraphicsProtocol kitty = ReflectionHelpers.getField(terminal, "mKittyGraphics");
+        KittyImageStore store = ReflectionHelpers.getField(kitty, "store");
+        return KittyImageStore.frameCount(store.get(LOGO));
+    }
 }

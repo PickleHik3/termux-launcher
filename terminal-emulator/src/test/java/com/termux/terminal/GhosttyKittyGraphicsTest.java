@@ -596,6 +596,21 @@ public class GhosttyKittyGraphicsTest extends TerminalTestCase {
         assertEquals("room beside the logo", 1, collect().size());
     }
 
+    /** The keyboard comes up over the program: the pane is shorter by the time the main screen is back. */
+    public void testTheWelcomeStaysPutWhenThePaneGetsShorterUnderAProgram() throws Exception {
+        if (!ghostty(41, 12)) return;
+        mTerminal.setClockForTests(() -> mNow);
+        enterString(new String(welcome("play-dark"), java.nio.charset.StandardCharsets.UTF_8) + "\r\n\n\n\nmain$ ");
+        enterString("\033[?1049h\033[H\033[32mprogram\033[12;3H");
+        mNow += 3000;
+        assertTrue(mTerminal.keepLastFrame(LOGO, 31));
+        enterString("x");
+        assertEquals("the program's cursor is where it was", "x", mTerminal.getScreen().getSelectedText(2, 11, 2, 11));
+        mTerminal.resize(41, 7, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS);
+        enterString("\033[?1049l!");
+        assertEquals("main$ !", mTerminal.getScreen().getSelectedText(0, 4, 6, 4));
+    }
+
     private static final int LOGO = 0x74726D78;
 
     private int[] shownPixels() {
