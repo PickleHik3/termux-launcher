@@ -57,7 +57,6 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 - `docs/Terminal_Kitty_Protocols.md` — Which graphics and protocols work beyond stock Termux: images, kitty keyboard, text sizing, clipboard, cursor trail.
 - `docs/Terminal_Modernization.md` — Old link; points to the terminal pages above.
 - `docs/Programs_Inside_The_Terminal.md` — What can a program or agent in this terminal rely on that stock Termux lacks, and the two things that bite.
-- `docs/Building_Terminal_Showcase_Tools.md` — How are the animated fastfetch and sigye builds made from pinned recipes.
 
 ## On-device AI and voice
 

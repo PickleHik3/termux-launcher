@@ -68,7 +68,7 @@ The first updates the Termux package environment. The second asks Android for sh
 - [The environment Linux apps get](Linux_Environment.md): the variables every shell and app gets, and where to put your own.
 - [On-device AI](On_Device_AI.md) and [On-device AI models](On_Device_AI_Models.md): local models, voice, the OpenAI-compatible endpoint.
 - [Dictation](Voice_Input.md) and [Text to speech](Text_To_Speech.md): speak instead of typing, cleanup, read aloud, `tai speak`.
-- [tlstore](Tlstore.md): the tool store (fastfetch, sigye, kitten, coding agents, btop).
+- [tlstore](Tlstore.md): the launcher's own store for terminal tools, coding agents and the fish setup.
 - [Permissions and Shizuku](Shizuku.md): what each permission is for, and the privileged backend.
 
 On-device AI is optional. Nothing in the terminal or the launcher needs a model, an API token or Shizuku.
@@ -93,6 +93,6 @@ The Nix and VAJ editions retire with version 2.0: see [Moving to the Trmx editio
 ## Project
 <!-- asked: how do I find the source code repository | changelog link is broken on my device | developer documentation -->
 
-- [Showcase tools](Building_Terminal_Showcase_Tools.md), [Developer docs](Developer_Docs.md), [Releases and changelog](https://github.com/PickleHik3/termux-launcher/releases), [Source repository](https://github.com/PickleHik3/termux-launcher).
+- [Developer docs](Developer_Docs.md), [Releases and changelog](https://github.com/PickleHik3/termux-launcher/releases), [Source repository](https://github.com/PickleHik3/termux-launcher).
 
 This guide covers the launcher's own behaviour. General shell commands, Linux packages and programming-language setup are covered by the upstream [Termux wiki](https://github.com/termux/termux-app/wiki).
