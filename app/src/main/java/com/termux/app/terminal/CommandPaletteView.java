@@ -362,6 +362,9 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     /** The selected row: secondary container under on-secondary-container ink. */
     private int mSelectedFill;
     private int mSelectedInk;
+    /** What a call chip's phone is drawn in, and the icon it was last given to. */
+    private int mActionInk;
+    @Nullable private Drawable mActionInked;
     /** A contact's circle and the letters on it. */
     private int mInitialsFill;
     private int mInitialsInk;
@@ -654,6 +657,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             mWarm = InAppKeyboardPaletteFactory.ensureContrast(
                 ContextCompat.getColor(context, R.color.termux_place_display), mCase.bed, target);
         }
+        mActionInk = InAppKeyboardPaletteFactory.ensureContrast(mOnSurface, mChipFill | 0xFF000000, target);
+        mActionInked = null;
         mGlanceIconsStale = true;
         invalidate();
     }
@@ -1549,6 +1554,10 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         // and the alpha restored, like the row icons: one shared
         // instance is painted for every contact row at once.
         Drawable icon = action.icon;
+        if (mActionInked != icon) {
+            icon.setTint(mActionInk);
+            mActionInked = icon;
+        }
         float iconSize = dp(ACTION_ICON_DP);
         float iconLeft = chip.centerX() - iconSize / 2f;
         float iconTop = chip.centerY() - iconSize / 2f;

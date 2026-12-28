@@ -2017,11 +2017,13 @@ public final class TerminalCommandPaletteController
         return mWindowIcon;
     }
 
-    /** The phone inside a contact row's call chip; white, so it reads on the glass. */
+    /** The phone inside a contact row's call chip; the view inks it for the chip. */
     @Nullable
     private Drawable callIcon() {
-        if (mCallIcon == null)
-            mCallIcon = ContextCompat.getDrawable(mUiContext, R.drawable.ic_palette_dial);
+        if (mCallIcon == null) {
+            Drawable icon = ContextCompat.getDrawable(mUiContext, R.drawable.ic_palette_dial);
+            mCallIcon = icon == null ? null : icon.mutate();
+        }
         return mCallIcon;
     }
 

@@ -214,6 +214,25 @@ public class CommandPaletteViewTest {
         return words;
     }
 
+    /** A white phone vanished on the light theme's pale call button. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "notnight")
+    public void theCallButtonsPhoneReadsOnTheButtonInLight() {
+        CommandPaletteView view = palette();
+        view.refreshPalette();
+        view.setRows(Collections.singletonList(CommandPaletteView.Row.entry("Ann", null, "", true, null,
+            new CommandPaletteView.Row.Action(new android.graphics.drawable.ColorDrawable(0xFFFFFFFF)))), 0);
+        Bitmap shot = Bitmap.createBitmap(420, 920, Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(shot));
+        android.util.SparseArray<RectF> chips = ReflectionHelpers.getField(view, "mActionRects");
+        RectF chip = chips.get(0);
+        int phone = shot.getPixel(Math.round(chip.centerX()), Math.round(chip.centerY()));
+        int button = shot.getPixel(Math.round(chip.centerX()), Math.round(chip.top + 3f));
+        assertTrue(Integer.toHexString(phone) + " on " + Integer.toHexString(button),
+            androidx.core.graphics.ColorUtils.calculateContrast(phone | 0xFF000000, button | 0xFF000000) >= 3.0);
+    }
+
     /** The one rectangle drawn only in the caret's on half. */
     private static float caretHeight(CommandPaletteView view) {
         ReflectionHelpers.setField(view, "mCaretOn", true);
