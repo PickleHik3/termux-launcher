@@ -39,8 +39,12 @@ import java.util.function.Supplier;
  * next question on.
  */
 final class AssistantAgent {
-    /** The most steps of one answer before it says where it stands. */
-    static final int MAX_STEPS = 60;
+    /**
+     * No answer is meant to reach this: a job takes the steps it takes. It is a fuse for a model that
+     * goes round and round on the user's own key while nobody looks; past it the answer says where it
+     * stands, and the user's next message goes on from there.
+     */
+    static final int MAX_STEPS = 400;
 
     @NonNull final ToolRegistry tools;
     @NonNull final File home;
