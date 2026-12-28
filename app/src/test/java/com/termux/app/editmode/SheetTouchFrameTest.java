@@ -48,6 +48,8 @@ public class SheetTouchFrameTest {
     private SheetTouchFrame mFrame;
     private ScrollView mCard;
     private FrameLayout mHandle;
+    /** The last touch the handle itself was given: a tap is one that ends in a lift. */
+    private int mHandleHeard;
     private SheetRise mRise;
     private boolean mLifted;
     private long mTime;
@@ -64,7 +66,12 @@ public class SheetTouchFrameTest {
         content.addView(new View(context), new LinearLayout.LayoutParams(WIDTH, 3 * CARD_TOP));
         mCard.addView(content);
         mFrame.addView(mCard, new FrameLayout.LayoutParams(WIDTH, HEIGHT - CARD_TOP, Gravity.BOTTOM));
-        mHandle = new FrameLayout(context);
+        mHandle = new FrameLayout(context) {
+            @Override public boolean onTouchEvent(MotionEvent event) {
+                mHandleHeard = event.getActionMasked();
+                return super.onTouchEvent(event);
+            }
+        };
         mHandle.setClickable(true);
         FrameLayout.LayoutParams handle = new FrameLayout.LayoutParams(WIDTH, 60);
         handle.topMargin = CARD_TOP - 60;
@@ -133,6 +140,35 @@ public class SheetTouchFrameTest {
         send(MotionEvent.ACTION_UP, x, y);
     }
 
+    /** Both fingers of a two-finger event, one above the other. */
+    private void fingers(int action, float first, float second) {
+        MotionEvent.PointerProperties[] props = {new MotionEvent.PointerProperties(),
+            new MotionEvent.PointerProperties()};
+        MotionEvent.PointerCoords[] coords = {new MotionEvent.PointerCoords(), new MotionEvent.PointerCoords()};
+        props[1].id = 1;
+        coords[0].x = 500;
+        coords[0].y = first;
+        coords[1].x = 700;
+        coords[1].y = second;
+        MotionEvent event = MotionEvent.obtain(mDownTime, mTime, action, 2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
+        mFrame.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    /** The second finger alone, moved to {@code y}. */
+    private void second(float y) {
+        mTime += 16;
+        MotionEvent.PointerProperties[] props = {new MotionEvent.PointerProperties()};
+        MotionEvent.PointerCoords[] coords = {new MotionEvent.PointerCoords()};
+        props[0].id = 1;
+        coords[0].x = 700;
+        coords[0].y = y;
+        MotionEvent event = MotionEvent.obtain(mDownTime, mTime, MotionEvent.ACTION_MOVE, 1, props, coords,
+            0, 0, 1f, 1f, 0, 0, 0, 0);
+        mFrame.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
     private void drag(float x, float y, float dx, float dy) {
         send(MotionEvent.ACTION_DOWN, x, y);
         for (int step = 1; step <= 5; step++) {
@@ -182,6 +218,43 @@ public class SheetTouchFrameTest {
     }
 
     @Test
+    public void aFingerThatCatchesCoastingRowsStillLowersTheCardPastTheirTop() {
+        mRise.set(true);
+        mCard.scrollTo(0, 100);
+        mCard.fling(3000);
+        send(MotionEvent.ACTION_DOWN, 500, 1200);
+        move(500, 1200, 1500, 10, 16);
+        assertEquals(0, mCard.getScrollY());
+        assertTrue("the card goes on with the finger: " + mRise.at(), mRise.at() < 0.8f);
+    }
+
+    @Test
+    public void aSecondFingerOnScrollingRowsGoesOnScrollingThem() {
+        mRise.set(true);
+        mCard.scrollTo(0, 100);
+        send(MotionEvent.ACTION_DOWN, 500, 1200);
+        move(500, 1200, 1240, 2, 16);
+        fingers(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 1240, 1300);
+        fingers(MotionEvent.ACTION_POINTER_UP, 1240, 1300);
+        // The finger that is left goes past the rows' top and back up.
+        for (int y = 1310; y <= 1500; y += 10) second(y);
+        assertFalse(mLifted);
+        for (int y = 1490; y >= 1300; y -= 10) second(y);
+        assertTrue("the rows still go with it", mCard.getScrollY() > 0);
+    }
+
+    @Test
+    public void aPushOnTheHandleWhereTheCardCannotGoIsNoTap() {
+        mRise.set(true);
+        send(MotionEvent.ACTION_DOWN, 500, 970);
+        move(500, 970, 970 - mSlop - 5, 3, 16);
+        lift(500, 970 - mSlop - 5);
+        settle();
+        assertEquals("a tap would lower the card against the finger", MotionEvent.ACTION_CANCEL, mHandleHeard);
+        assertEquals(1f, mRise.at(), 0f);
+    }
+
+    @Test
     public void theHandleMovesTheCardUnderTheFingerAndNeverTheRows() {
         mCard.scrollTo(0, 50);
         send(MotionEvent.ACTION_DOWN, 500, 970);
@@ -204,6 +277,13 @@ public class SheetTouchFrameTest {
         send(MotionEvent.ACTION_DOWN, 500, 1700);
         settle();
         assertEquals("it waits under the finger", caught, mRise.at(), 0f);
+        send(MotionEvent.ACTION_UP, 500, 1700);
+        for (int frame = 0; frame < 60; frame++) ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS);
+        assertEquals("a tap lets it go on", 1f, mRise.at(), 0f);
+        mRise.settle(false, 0f, TRAVEL);
+        for (int frame = 0; frame < 5; frame++) ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS);
+        send(MotionEvent.ACTION_DOWN, 500, 1700);
+        caught = mRise.at();
         move(500, 1700, 1690, 2, 16);
         assertEquals("and moves with it at once", caught + 10f / TRAVEL, mRise.at(), 0.005f);
     }

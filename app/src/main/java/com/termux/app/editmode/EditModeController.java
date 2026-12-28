@@ -517,6 +517,8 @@ public final class EditModeController {
     @NonNull private final SheetRise mRise;
     /** The way between the sheet's two heights as last placed, px; 0 where it has one. */
     private int mSheetTravel;
+    /** The card's part of it: less, or none, for a card held up over the system keyboard. */
+    private int mCardTravel;
     /** The low pose while the sheet is between its heights, {@link #mPose} being the raised one; else null. */
     @Nullable private MiniatureGeometry.Pose mLowPose;
     /** The next placement glides the miniature (Edit Dock's board came or went). */
@@ -1265,6 +1267,7 @@ public final class EditModeController {
         mPose = null;
         mLowPose = null;
         mSheetTravel = 0;
+        mCardTravel = 0;
         mGlideNext = false;
         mRise.set(false);
         mOutlines = null;
@@ -1393,6 +1396,8 @@ public final class EditModeController {
 
     /** The shell back at full size, read by accessibility and free to promote its panes again; safe from any state. */
     private void restoreMiniature() {
+        // Nothing may shrink the shell again: a sheet still on its way is at its height.
+        mRise.set(mRise.raised());
         Miniature miniature = mMiniature;
         if (miniature != null) miniature.restore();
         holdDesktop(false);
@@ -4878,12 +4883,22 @@ public final class EditModeController {
         followBars(overlay);
         MiniatureGeometry.Room room = room(overlay);
         MiniatureGeometry.Pose pose = mArranging ? boardPose(room) : null;
+        int ime = 0;
+        if (mImeBottomPx > 0) {
+            overlay.getLocationInWindow(mAtWindow);
+            ime = EditModePlacement.imeOverlapPx(true, mImeBottomPx, overlay.getRootView().getHeight(),
+                mAtWindow[1] + overlay.getHeight());
+        }
+        mIme = ime;
+        mCardWholePx = ime > 0 ? focusedCardWholePx(overlay) : 0;
         MiniatureGeometry.Pose low = null;
         mSheetTravel = 0;
+        mCardTravel = 0;
         if (pose == null) {
             low = MiniatureGeometry.pose(room, false);
             MiniatureGeometry.Pose raised = MiniatureGeometry.pose(room, true);
             mSheetTravel = low.sheetTop - raised.sheetTop;
+            mCardTravel = low.cardTop(room, ime, mCardWholePx) - raised.cardTop(room, ime, mCardWholePx);
             boolean between = mRise.moving() && mSheetTravel > 0;
             pose = between || mRise.raised() ? raised : low;
             if (!between) low = null;
@@ -4893,14 +4908,6 @@ public final class EditModeController {
         mRoom = room;
         boolean glide = mGlideNext;
         mGlideNext = false;
-        int ime = 0;
-        if (mImeBottomPx > 0) {
-            overlay.getLocationInWindow(mAtWindow);
-            ime = EditModePlacement.imeOverlapPx(true, mImeBottomPx, overlay.getRootView().getHeight(),
-                mAtWindow[1] + overlay.getHeight());
-        }
-        mIme = ime;
-        mCardWholePx = ime > 0 ? focusedCardWholePx(overlay) : 0;
         // Every view stands where the pose comes to rest; a glide carries them there by translation
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
@@ -5174,7 +5181,7 @@ public final class EditModeController {
         }
 
         @Override public float travel() {
-            return mArranging ? 0f : mSheetTravel;
+            return mArranging ? 0f : mCardTravel;
         }
 
         @Override @NonNull public SheetRise rise() {
@@ -5208,7 +5215,7 @@ public final class EditModeController {
     @androidx.annotation.VisibleForTesting
     void setSheetRaised(boolean raised) {
         if (mRise.raised() == raised && !mRise.moving()) return;
-        mRise.settle(raised, 0f, mSheetDrags.travel());
+        mRise.settle(raised, 0f, mArranging ? 0f : mSheetTravel);
     }
 
     /** Whether the sheet stands raised, for a test. */

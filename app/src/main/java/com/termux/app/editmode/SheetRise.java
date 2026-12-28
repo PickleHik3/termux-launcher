@@ -113,7 +113,8 @@ final class SheetRise {
         stop();
         mRaised = true;
         float from = mAt;
-        long duration = Math.round(1000d * SheetDrag.carrySeconds(velocity, after));
+        long duration = AnimationSpeed.isOff(mContext) ? 1L
+            : Math.round(1000d * SheetDrag.carrySeconds(velocity, after));
         run(Math.max(1L, duration), seconds -> from + SheetDrag.carried(velocity, seconds) / travel, then);
     }
 
@@ -140,6 +141,8 @@ final class SheetRise {
             }
         });
         mSettle = settle;
+        // Off its rest from now, not from the first frame: the screen placed in between stays here.
+        lift();
         settle.start();
     }
 
@@ -147,11 +150,14 @@ final class SheetRise {
         float next = Math.max(0f, Math.min(1f, at));
         if (next == mAt) return;
         mAt = next;
-        if (!mMoving) {
-            mMoving = true;
-            mListener.lifted();
-        }
+        lift();
         mListener.moved();
+    }
+
+    private void lift() {
+        if (mMoving) return;
+        mMoving = true;
+        mListener.lifted();
     }
 
     private void land() {

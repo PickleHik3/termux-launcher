@@ -31,7 +31,10 @@ public final class SheetTouchFrame extends FrameLayout {
         /** Whether {@code child} of this frame is the sheet's handle: a drag on it never scrolls the rows. */
         boolean isHandle(@NonNull View child);
 
-        /** The way between the sheet's two heights now, px; 0 where it has one (a wide pane, the Dock's Layout tab). */
+        /**
+         * How far the card goes between the sheet's two heights now, px; 0 where it stands the same in
+         * both (a wide pane, the Dock's Layout tab, a card typed into over the system keyboard).
+         */
         float travel();
 
         /** The sheet's height, which the drags move. */
@@ -55,6 +58,10 @@ public final class SheetTouchFrame extends FrameLayout {
     private float mLastY;
     /** The drag is the rows' own: the sheet takes it over where they reach their top. */
     private boolean mRowsDrag;
+    /** Where the rows stood when the finger was down on them. */
+    private int mRowsFrom;
+    /** The finger went down on a sheet still settling, and holds it. */
+    private boolean mCaught;
     /** The drag is the sheet's: the frame has it until the finger lifts. */
     private boolean mClaimed;
     /** What a scroll by whole px has still to give the rows. */
@@ -88,7 +95,11 @@ public final class SheetTouchFrame extends FrameLayout {
         if (action == MotionEvent.ACTION_MOVE && rowsHandOver(event)) {
             super.requestDisallowInterceptTouchEvent(false);
         }
+        // A second finger is a pinch or the card's own gesture: never the sheet's. Told here, for a
+        // scroll that has the drag keeps the frame from intercepting.
+        if (action == MotionEvent.ACTION_POINTER_DOWN && !mClaimed) mGrabbed = null;
         boolean handled = super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_DOWN) mRowsFrom = rowsScrolled();
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             forget();
             if (mVelocity != null) mVelocity.recycle();
@@ -109,6 +120,7 @@ public final class SheetTouchFrame extends FrameLayout {
                 // A finger on a sheet still settling catches it there.
                 if (mGrabbed == null || !sheet.rise().settling()) return false;
                 sheet.rise().hold();
+                mCaught = true;
                 mClaimed = true;
                 return true;
             case MotionEvent.ACTION_MOVE: {
@@ -121,8 +133,12 @@ public final class SheetTouchFrame extends FrameLayout {
                 if (mRowsDrag) return false;
                 float dx = event.getX() - mDownX;
                 float dy = event.getY() - mDownY;
-                switch (SheetDrag.judge(dx, dy, mSlop, sheet.travel() > 0f, sheet.rise().at(),
-                    mOnHandle || rowsScrolled() <= 0)) {
+                SheetDrag.Verdict verdict = SheetDrag.judge(dx, dy, mSlop, sheet.travel() > 0f,
+                    sheet.rise().at(), rowsScrolled() <= 0);
+                // The handle has no rows: any drag on it is the sheet's, also one it cannot follow, which
+                // would else end as a tap and move the sheet the other way.
+                if (mOnHandle && verdict == SheetDrag.Verdict.ROWS) verdict = SheetDrag.Verdict.SHEET;
+                switch (verdict) {
                     case SHEET:
                         mClaimed = true;
                         // From where the slop ended, so the sheet starts under the finger with no jump.
@@ -139,10 +155,6 @@ public final class SheetTouchFrame extends FrameLayout {
                         return false;
                 }
             }
-            case MotionEvent.ACTION_POINTER_DOWN:
-                // A second finger is a pinch or the card's own gesture: never the sheet's.
-                mGrabbed = null;
-                return false;
             default:
                 return false;
         }
@@ -201,14 +213,21 @@ public final class SheetTouchFrame extends FrameLayout {
         mRows = null;
         mOnHandle = false;
         mRowsDrag = false;
+        mRowsFrom = 0;
+        mCaught = false;
         mClaimed = false;
         mRowsRest = 0f;
     }
 
-    /** Whether the rows' own drag goes on down past their top, where the sheet can still lower. */
+    /**
+     * Whether the rows' own drag goes on down past their top, where the sheet can still lower. A
+     * finger that lands on rows still coasting is theirs from the first touch, and the frame is
+     * never asked: that the rows moved under it tells the same.
+     */
     private boolean rowsHandOver(@NonNull MotionEvent event) {
         Sheet sheet = mSheet;
-        return sheet != null && mRowsDrag && mGrabbed != null && mRows != null && !mClaimed
+        return sheet != null && mGrabbed != null && mRows != null && !mClaimed
+            && (mRowsDrag || rowsScrolled() != mRowsFrom)
             && event.getPointerCount() == 1 && event.getY() > mLastY && rowsScrolled() <= 0
             && sheet.rise().at() > 0f && sheet.travel() > 0f;
     }
@@ -255,6 +274,16 @@ public final class SheetTouchFrame extends FrameLayout {
         SheetRise rise = sheet.rise();
         float travel = sheet.travel();
         ScrollView rows = mRows;
+        if (travel <= 0f) {
+            // Its two heights became one under the finger (the phone was turned): the height it had.
+            rise.settle(rise.raised(), 0f, 0f);
+            return;
+        }
+        if (mCaught && Math.abs(mLastY - mDownY) <= mSlop) {
+            // A tap on a sheet on its way: it goes on. On the handle a tap turns it round.
+            rise.settle(mOnHandle != rise.raised(), 0f, travel);
+            return;
+        }
         float left = (1f - rise.at()) * travel;
         if (left <= 0f && !mOnHandle) {
             // It stands raised: the speed is the rows'. A flick down stops at their top.
