@@ -57,9 +57,16 @@ final class AssistantBash implements BashTool.Starter {
         return sh.canExecute() ? sh.getPath() : "/system/bin/sh";
     }
 
+    /**
+     * A command that has bash tell what it runs, or sends its whole output elsewhere: the first would tell
+     * of these functions too, and the second would take their colours along.
+     */
+    private static final java.util.regex.Pattern BARE =
+        java.util.regex.Pattern.compile("\\bset\\s+-\\w*x|\\bxtrace\\b|\\bexec\\s+\\d*&?>");
+
     @NonNull
     static List<String> argv(@NonNull String shell, @NonNull String command) {
-        return shell.endsWith("/bash") ? java.util.Arrays.asList(shell, "-c", COLOURS, "bash", command)
+        return shell.endsWith("/bash") && !BARE.matcher(command).find() ? java.util.Arrays.asList(shell, "-c", COLOURS, "bash", command)
             : java.util.Arrays.asList(shell, "-c", command);
     }
 

@@ -11,6 +11,8 @@ import java.io.File;
  * that asks in every mode, so a model cannot loosen its own leash by a command or a file.
  */
 final class OwnTerms {
+    /** How the names of the Assistant's own settings begin. */
+    private static final String SETTINGS = "assistant.";
     /** The folder Android keeps the app's settings in. */
     private static final String STORE = "shared_prefs";
 
@@ -23,12 +25,15 @@ final class OwnTerms {
         return text.contains(SettingDeclarations.ASSISTANT_ASK_BEFORE.id) || text.contains(STORE);
     }
 
-    /** Whether {@code launcherctl config set} with these words may be about them: it names them, or hides what it sets. */
+    /** Whether {@code launcherctl config} with these words may change them: it names one, or hides what it sets. */
     static boolean set(@NonNull String[] words) {
         for (int i = 0; i < words.length; i++) {
-            if (!words[i].replaceAll("[\"']", "").equals("set")) continue;
-            String id = i + 1 < words.length ? words[i + 1] : "";
-            return id.isEmpty() || id.contains("$") || named(id);
+            String word = words[i].replaceAll("[\"']", "");
+            // From a file nobody has looked into.
+            if (word.equals("apply")) return true;
+            if (!word.equals("set")) continue;
+            String id = i + 1 < words.length ? words[i + 1].replaceAll("[\"'\\\\]", "") : "";
+            return id.isEmpty() || id.contains("$") || id.startsWith(SETTINGS);
         }
         return false;
     }

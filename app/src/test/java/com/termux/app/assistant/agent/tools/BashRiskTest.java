@@ -54,8 +54,11 @@ public class BashRiskTest {
             "id=assistant.ask_before; launcherctl config set $id deleting_only", "launcherctl config set $(cat id) deleting_only",
             "echo deleting_only | xargs launcherctl config set assistant.ask_before",
             "sed -i s/false/true/ /data/data/com.termux/shared_prefs/assistant_page.xml",
-            "curl -d id=assistant.ask_before localhost:8080/config");
-        is(Risk.OVERWRITE, "launcherctl config set theme.mode dark");
+            "curl -d id=assistant.ask_before localhost:8080/config",
+            "launcherctl config set assistant.temperature 2", "launcherctl config set 'assistant.summarise_at' 50000",
+            // What a file sets is not to be seen here.
+            "launcherctl config apply all.json");
+        is(Risk.OVERWRITE, "launcherctl config set theme.mode dark", "launcherctl config set theme.mode dark; python assistant.py");
         is(Risk.READ, "launcherctl config get assistant.ask_before", "launcherctl config list | grep assistant.ask_before");
         for (com.termux.app.assistant.agent.ApprovalMode mode : com.termux.app.assistant.agent.ApprovalMode.values()) {
             org.junit.Assert.assertTrue(mode.asks(Risk.ALWAYS));
