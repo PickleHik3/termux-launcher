@@ -88,12 +88,15 @@ public final class ScreenColours {
         return mCase;
     }
 
-    /** How the case has its keys made; null for the theme's flat caps. */
+    /**
+     * How the case has its keys made; null for the theme's flat caps. They stand in the case's recess, but straight
+     * on the slab of a {@code floating} card, whose edge is too near its keys for a rim round one.
+     */
     @Nullable
-    juloo.keyboard2.KeyDress keyDress() {
+    juloo.keyboard2.KeyDress keyDress(boolean floating) {
         com.termux.app.chrome.RetroCase worn = mCase;
         if (worn == null) return null;
-        int well = laid(worn.well);
+        int well = floating ? 0 : laid(worn.well);
         switch (worn.finish) {
             case INK: return new juloo.keyboard2.KeyDress(juloo.keyboard2.KeyDress.Cut.RULED,
                 worn.line, worn.lit, 1f, 4f, 0, 0, 0);

@@ -121,6 +121,23 @@ public class TermuxInAppKeyboardTest {
         assertEquals(juloo.keyboard2.KeyDress.Cut.RULED, ((Keyboard2View) mHost.attachedView).getKeyDress().cut);
     }
 
+    /** A floating card has no room for a rim round the keys' recess; put back along the bottom, they stand in it again. */
+    @Test
+    public void onlyAKeyboardThatDoesNotFloatHasItsKeysInARecess() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        mController.setScreenColours(ScreenColours.of(com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, com.termux.app.chrome.RetroCase.Finish.STONE, 0), 100), false);
+        mController.applyScreenColours();
+        Keyboard2View keys = (Keyboard2View) mHost.attachedView;
+
+        assertNotEquals(0, keys.getKeyDress().well);
+        mController.onKeyboardFormChanged(com.termux.app.place.PlaceLayout.KeyboardForm.FLOATING);
+        assertEquals(0, keys.getKeyDress().well);
+        mController.onKeyboardFormChanged(com.termux.app.place.PlaceLayout.KeyboardForm.DOCKED);
+        assertNotEquals(0, keys.getKeyDress().well);
+    }
+
     @Test
     public void withNothingClaimingTypingThePasteGoesBackToTheCaller() {
         assertFalse(mController.pasteThroughKeyboard());

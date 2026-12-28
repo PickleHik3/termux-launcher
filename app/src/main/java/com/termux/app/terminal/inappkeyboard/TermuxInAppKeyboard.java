@@ -1090,6 +1090,7 @@ public final class TermuxInAppKeyboard {
         if (mDestroyed || mForm == form)
             return;
         mForm = form;
+        if (mKeyboardView != null) applyKeyDress();
         if (!mEnabled)
             return;
         applyKeyboardForm();
@@ -2062,7 +2063,8 @@ public final class TermuxInAppKeyboard {
     private void applyKeyDress() {
         ScreenColours screen = mScreenColours;
         mKeyboardView.setCardCornerPx(mCardCornerPx);
-        mKeyboardView.setKeyDress(screen == null ? null : screen.keyDress());
+        mKeyboardView.setKeyDress(screen == null ? null
+            : screen.keyDress(mForm == PlaceLayout.KeyboardForm.FLOATING));
     }
 
     /**

@@ -229,7 +229,9 @@ final class FoldTabDrawer {
             ControlBarFront.FoldTab tab = mTabs.get(i);
             com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
             boolean sunk = tab.focused && plastic != null && plastic.drawSunk(canvas, cell, corner);
-            if (tab.focused && !sunk) drawLit(canvas, cell, corner, density);
+            // On a slide the wash goes as the recess comes.
+            float wash = sunk ? 1f - plastic.share() : 1f;
+            if (tab.focused && wash > 0f) drawLit(canvas, cell, corner, density, wash);
             int ink = sunk ? plastic.markInk(mKit.ink) : mKit.ink;
             drawAttention(canvas, tab, cell, corner, density);
             String label = mLabels.get(i);
@@ -273,16 +275,16 @@ final class FoldTabDrawer {
     @NonNull private final Paint mLit = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mLitRect = new RectF();
 
-    /** The focused pane's capsule: a wash and a rim of the bar's ink over its glass. */
-    private void drawLit(@NonNull Canvas canvas, @NonNull RectF cell, float corner, float density) {
+    /** The focused pane's capsule: a wash and a rim of the bar's ink over its glass, {@code by} of them. */
+    private void drawLit(@NonNull Canvas canvas, @NonNull RectF cell, float corner, float density, float by) {
         int ink = mKit.ink;
         mLit.setStyle(Paint.Style.FILL);
-        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, FoldTabs.LIT_FILL));
+        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, Math.round(by * FoldTabs.LIT_FILL)));
         canvas.drawRoundRect(cell, corner, corner, mLit);
         float stroke = FoldTabs.LIT_RIM_DP * density;
         mLit.setStyle(Paint.Style.STROKE);
         mLit.setStrokeWidth(stroke);
-        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, FoldTabs.LIT_RIM));
+        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, Math.round(by * FoldTabs.LIT_RIM)));
         mLitRect.set(cell);
         mLitRect.inset(stroke / 2f, stroke / 2f);
         float inner = Math.max(0f, corner - stroke / 2f);
