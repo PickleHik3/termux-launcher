@@ -112,9 +112,10 @@ public final class DockActionFace {
                 return com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts.labelFor(context.getResources(), chosen);
             case FORM:
                 switch (chosen) {
+                    // A button saved for the split keyboard of 1.x gives the docked one, and says so.
+                    case "split":
                     case "docked": return context.getString(com.termux.R.string.appearance_form_docked);
                     case "floating": return context.getString(com.termux.R.string.appearance_form_floating);
-                    case "split": return context.getString(com.termux.R.string.appearance_form_split);
                     default: return chosen;
                 }
             default:

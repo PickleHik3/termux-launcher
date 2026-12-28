@@ -1,0 +1,274 @@
+package com.termux.app.assistant.agent;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * What a chat's model has been told and has done, as chat completions take it: the user's messages,
+ * the model's answers with the calls they made, and each call's result. It is kept whole and sent
+ * again with the next question; {@link #fit} decides what of it a request carries.
+ *
+ * <p>One rule holds everywhere: an answer that made calls is followed by one result for each, and is
+ * sent with all of them or not at all. A server refuses a chat where that is broken.
+ */
+public final class AgentTranscript {
+    /** The role of the mark a summary leaves in what a chat keeps; never sent. */
+    static final String COMPACTION = "compaction";
+    /** Stands where an older result was. */
+    static final String OLD_OUTPUT = "(older output left out)";
+    /** Stands where an older call's long arguments were; still an object, as arguments must be. */
+    static final String OLD_ARGUMENTS = "{\"note\":\"(older arguments left out)\"}";
+    /** A result or arguments shorter than this are never worth replacing. */
+    private static final int WORTH_CUTTING = 400;
+    /** What a service wants back with a call. */
+    private static final String EXTRA = "extra_content";
+    /** The most of the window kept free for the answer. */
+    private static final int ANSWER_RESERVE_TOKENS = 8192;
+
+    private final List<JSONObject> messages = new ArrayList<>();
+    /** Told each message an answer adds, so it can be kept as it is made; null while a chat is put together. */
+    @Nullable private Consumer<JSONObject> onAppend;
+
+    /** What a request carries. */
+    public static final class Fit {
+        @NonNull public final JSONArray messages;
+        /** Older turns were left out whole. */
+        public final boolean turnsLeftOut;
+
+        Fit(@NonNull JSONArray messages, boolean turnsLeftOut) {
+            this.messages = messages;
+            this.turnsLeftOut = turnsLeftOut;
+        }
+    }
+
+    /** A question. One straight after another joins it: a chat never has two in a row. */
+    public void addUser(@NonNull String text) {
+        JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
+        if (last != null && "user".equals(last.optString("role"))) put(last, "content", last.optString("content") + "\n\n" + text);
+        else messages.add(message("user", text));
+    }
+
+    /** An earlier answer's words, from a chat that kept no more of it. */
+    public void addAnswer(@NonNull String text) {
+        messages.add(message("assistant", text));
+    }
+
+    /** A message as an earlier answer of this class made it, or the mark it left where it summed the chat up. */
+    public void addKept(@NonNull JSONObject message) {
+        if (!COMPACTION.equals(message.optString("role"))) {
+            messages.add(message);
+            return;
+        }
+        // What was kept word for word then stands just before the mark; all before that is the summary now.
+        int keep = Math.max(0, Math.min(messages.size(), message.optInt("keep", 0)));
+        List<JSONObject> kept = new ArrayList<>(messages.subList(messages.size() - keep, messages.size()));
+        messages.clear();
+        messages.add(message("user", AgentCompaction.SUMMARY + message.optString("summary")));
+        for (JSONObject each : kept) {
+            if ("user".equals(each.optString("role")) && messages.size() == 1) addUser(each.optString("content"));
+            else messages.add(each);
+        }
+    }
+
+    /** What all of it comes to in tokens, roughly, were it sent whole. */
+    int tokens() {
+        int total = 0;
+        for (JSONObject message : messages) total += tokens(message);
+        return total;
+    }
+
+    /** The messages a summary would replace, as text; null when the newest part is all there is. */
+    @Nullable
+    String olderPart(int keepTokens) {
+        int cut = AgentCompaction.cut(messages, keepTokens);
+        return cut <= 0 ? null : AgentCompaction.told(messages, cut);
+    }
+
+    /**
+     * Puts {@code summary} in the place of the older part: the same part {@link #olderPart} told. The
+     * chat's keeper is told with a mark, so the chat reads the same when it is put together again.
+     */
+    void sumUp(@NonNull String summary, int keepTokens) {
+        int cut = AgentCompaction.cut(messages, keepTokens);
+        if (cut <= 0) return;
+        int keep = messages.size() - cut;
+        JSONObject mark = put(put(put(new JSONObject(), "role", COMPACTION), "summary", summary), "keep", keep);
+        addKept(mark);
+        if (onAppend != null) onAppend.accept(mark);
+    }
+
+    /** From now on every message an answer adds is told to {@code sink}, on the thread that adds it. */
+    public void keepWith(@Nullable Consumer<JSONObject> sink) {
+        mend();
+        onAppend = sink;
+    }
+
+    private void added(JSONObject message) {
+        messages.add(message);
+        if (onAppend != null) onAppend.accept(message);
+    }
+
+    /**
+     * The model's answer; {@code calls} as {@code {id, name, arguments}}, empty for words alone.
+     * {@code thought}: what {@link StreamReply#thought} gave, null for nothing.
+     */
+    void addAssistant(@NonNull String text, @NonNull List<StreamReply.Call> calls, @Nullable JSONObject thought) {
+        JSONObject message = message("assistant", text);
+        if (thought != null) for (Iterator<String> keys = thought.keys(); keys.hasNext(); ) {
+            String key = keys.next();
+            put(message, key, thought.opt(key));
+        }
+        if (!calls.isEmpty()) {
+            JSONArray list = new JSONArray();
+            for (StreamReply.Call call : calls) {
+                // A null extra is not put at all.
+                list.put(put(put(put(put(new JSONObject(), "id", call.id), "type", "function"), "function",
+                    put(put(new JSONObject(), "name", call.name), "arguments", call.arguments.toString())), EXTRA, call.extra));
+            }
+            put(message, "tool_calls", list);
+        }
+        added(message);
+    }
+
+    void addResult(@NonNull String callId, @NonNull String text) {
+        added(put(message("tool", text), "tool_call_id", callId));
+    }
+
+    /**
+     * Makes the rule of this class true again after a process that died between a call and its
+     * result: a call left without one gets "interrupted", and a result without its call goes.
+     */
+    void mend() {
+        List<JSONObject> mended = new ArrayList<>();
+        for (int i = 0; i < messages.size(); i++) {
+            JSONObject message = messages.get(i);
+            String role = message.optString("role");
+            if ("tool".equals(role)) continue;
+            mended.add(message);
+            JSONArray calls = message.optJSONArray("tool_calls");
+            if (!"assistant".equals(role) || calls == null) continue;
+            for (int c = 0; c < calls.length(); c++) {
+                JSONObject call = calls.optJSONObject(c);
+                String id = call == null ? "" : call.optString("id");
+                JSONObject result = null;
+                for (int j = i + 1; j < messages.size() && "tool".equals(messages.get(j).optString("role")); j++) {
+                    if (id.equals(messages.get(j).optString("tool_call_id"))) result = messages.get(j);
+                }
+                mended.add(result != null ? result : put(message("tool", "Interrupted: this did not finish."), "tool_call_id", id));
+            }
+        }
+        messages.clear();
+        messages.addAll(mended);
+    }
+
+    /**
+     * The messages of a request that has {@code windowTokens} in all and spends {@code fixedTokens}
+     * of them on the system prompt and the tools. While it does not fit: first the long results and
+     * arguments of earlier turns give way to a line, oldest first; then earlier turns go whole;
+     * last, the long results of this turn but those of its newest step. The newest question is
+     * always sent. What another model than {@code model} thought is left out.
+     */
+    @NonNull
+    public Fit fit(int windowTokens, int fixedTokens, @NonNull String model) {
+        int budget = windowTokens - fixedTokens - Math.min(ANSWER_RESERVE_TOKENS, windowTokens / 4);
+        List<JSONObject> sent = new ArrayList<>(messages.size());
+        int total = 0;
+        for (JSONObject each : messages) {
+            JSONObject message = each.has(StreamReply.MODEL) && !model.equals(each.optString(StreamReply.MODEL)) ? unthought(each) : each;
+            sent.add(message);
+            total += tokens(message);
+        }
+        int turn = lastIndexOf(sent, "user", sent.size());
+        for (int i = 0; i < turn && total > budget; i++) {
+            JSONObject cut = cut(sent.get(i));
+            if (cut == null) continue;
+            total += tokens(cut) - tokens(sent.get(i));
+            sent.set(i, cut);
+        }
+        boolean leftOut = false;
+        while (total > budget && turn > 0) {
+            // The oldest turn: from the first message to the next question.
+            int next = 1;
+            while (next < sent.size() && !"user".equals(sent.get(next).optString("role"))) next++;
+            for (int i = 0; i < next; i++) total -= tokens(sent.remove(0));
+            turn -= next;
+            leftOut = true;
+        }
+        int step = lastIndexOf(sent, "assistant", sent.size());
+        for (int i = Math.max(0, turn); i < step && total > budget; i++) {
+            JSONObject cut = cut(sent.get(i));
+            if (cut == null) continue;
+            total += tokens(cut) - tokens(sent.get(i));
+            sent.set(i, cut);
+        }
+        return new Fit(new JSONArray(sent), leftOut);
+    }
+
+    /** {@code message} without what its model thought: only that model can read it. */
+    @NonNull
+    private static JSONObject unthought(@NonNull JSONObject message) {
+        try {
+            JSONObject copy = new JSONObject(message.toString());
+            for (String key : StreamReply.THOUGHT_KEYS) copy.remove(key);
+            JSONArray calls = copy.optJSONArray("tool_calls");
+            for (int i = 0; calls != null && i < calls.length(); i++) calls.getJSONObject(i).remove(EXTRA);
+            return copy;
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** {@code message} with its long result or arguments replaced, or null when it has none. */
+    @Nullable
+    private static JSONObject cut(@NonNull JSONObject message) {
+        String role = message.optString("role");
+        try {
+            if ("tool".equals(role)) {
+                if (message.optString("content").length() < WORTH_CUTTING) return null;
+                return new JSONObject(message.toString()).put("content", OLD_OUTPUT);
+            }
+            JSONArray calls = message.optJSONArray("tool_calls");
+            if (calls == null) return null;
+            JSONObject copy = null;
+            for (int i = 0; i < calls.length(); i++) {
+                JSONObject function = calls.getJSONObject(i).optJSONObject("function");
+                if (function == null || function.optString("arguments").length() < WORTH_CUTTING) continue;
+                if (copy == null) copy = new JSONObject(message.toString());
+                copy.getJSONArray("tool_calls").getJSONObject(i).getJSONObject("function").put("arguments", OLD_ARGUMENTS);
+            }
+            return copy;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    private static int lastIndexOf(List<JSONObject> list, String role, int before) {
+        for (int i = before - 1; i >= 0; i--) if (role.equals(list.get(i).optString("role"))) return i;
+        return -1;
+    }
+
+    private static int tokens(@NonNull JSONObject message) {
+        return AgentCompaction.tokens(message);
+    }
+
+    private static JSONObject message(String role, String content) {
+        return put(put(new JSONObject(), "role", role), "content", content);
+    }
+
+    private static JSONObject put(JSONObject object, String key, Object value) {
+        try {
+            return object.put(key, value);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

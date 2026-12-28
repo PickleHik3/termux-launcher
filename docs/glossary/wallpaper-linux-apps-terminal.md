@@ -11,7 +11,7 @@ a sheet, not a menu: it has more to show.
 _Avoid_: context popup, anchored menu (the class), popup, context menu
 
 **Command palette**:
-The launcher's one search: apps, Linux apps, Home actions, contacts, sessions and open windows in one ranked list, where a leading `>` keeps only the actions. There is one palette: a card of its own floating above the **Dock** and the keyboard, on glass held legible in every Look (it opened inside the Dock's glass until 2026-12-17). Its results are one row of chips, each an icon and a name with its chord under it, starting from the best match and scrolling sideways, above the search line on the card's bottom edge (one row since 2026-12-17; a column of rows before); Down and Up walk the row. With nothing typed the chips are the most-used ones, All apps among them, under the **Glance line**: **Glance**'s reading on one line (date and weather at the start, the one item at the end), which a hold offers to hide (`GlanceReading`, the one reading the widget and the line share). Its rows follow the place in front: terminal actions only with a terminal window in front, Home's rows (Add widget) only on Home. `bar.search` and `app.command_palette` are two ids for it; the Dock has one button for it, Command palette on the magnifier (the bar's Search tool, `search`, which a placed `app.command_palette` becomes; 2026-12-14). In code `TerminalCommandPaletteController` (one presentation; the older terminal and Home presentations and their keycap strip were removed 2026-12-02).
+The launcher's one search: apps, Linux apps, Home actions, contacts, sessions and open windows in one ranked list, where a leading `>` keeps only the actions. There is one palette: a card of its own floating above the **Dock** and the keyboard, on glass held legible in every Look (it opened inside the Dock's glass until 2026-12-17). Its results are tiles, each an icon and a name with its chord under it, two to a line (more on a wide card, one with very large text): the best match stands at the start of the line beside the search line on the card's bottom edge, the rest fill the lines upward, and past four lines they scroll (two columns since 2026-12-28; one row of chips before, a column before that). Up and Down walk the lines, Left and Right go along one once an arrow walked onto them or with nothing typed. With nothing typed the tiles are the most-used ones, All apps among them, and two people last, on the top line: those opened from the palette lately, then the starred contacts (`CommandPaletteStrip.people`). An app **in reach** where the palette opened, in the Dock in front or on Home's pages with Home in front (`CommandPaletteTrmxHost.appsInReach`), steps behind every other row used; a search finds it as before. Over them stands the **Glance line**: **Glance**'s reading on one line (date and weather at the start, the one item at the end), which a hold offers to hide (`GlanceReading`, the one reading the widget and the line share). Its rows follow the place in front: terminal actions only with a terminal window in front, Home's rows (Add widget) only on Home. `bar.search` and `app.command_palette` are two ids for it; the Dock has one button for it, Command palette on the magnifier (the bar's Search tool, `search`, which a placed `app.command_palette` becomes; 2026-12-14). In code `TerminalCommandPaletteController` (one presentation; the older terminal and Home presentations and their keycap strip were removed 2026-12-02).
 _Avoid_: command dock, search sheet, launcher search, keycap strip
 
 **Commit** (a key):
@@ -108,8 +108,7 @@ listed in the drawer under Linux Apps beside the Android apps. Under **X11 Displ
 **display**, opening the **Display place** if none is up; under **Wayland Display** it opens a **Linux
 window**. Opened from Home, either joins the Workspace visited last as a new **window** (a new
 Workspace only when no window is open anywhere). One marked `Terminal=true` opens a new terminal
-**window** under either. A **desktop**,
-the **Terminal** entry and the Display entry are listed with them.
+**window** under either. A **desktop** is listed with them.
 _Avoid_: X11 app (some run in a terminal), desktop entry (the file, not the app)
 
 **Managed wallpaper**:
@@ -156,8 +155,8 @@ _Avoid_: cut-out, foreground, segmentation
 One piece of glass whose look can be set: the **Dock**, the keyboard, **windows** (every kind wears
 one card), the sheets (search, the drawer, Overview, menus, notices) and the Home widgets. In code it
 is a `SurfaceSlot`. The Dock, the keyboard and windows may each hold an **own value** for Opacity and
-Blur and otherwise follow **Global**; the sheets and the Home widgets hold nothing of their own and
-always wear the Look (ADR 0031). AGENTS.md's "Hit every surface" uses the word more broadly, for
+Blur and otherwise follow **Global**; the sheets hold nothing of their own and wear the
+Dock's, and the Home widgets always wear the Look (ADR 0031). AGENTS.md's "Hit every surface" uses the word more broadly, for
 every path a change has to cover.
 _Avoid_: panel, layer, widget (for the Home widgets' glass say "the Widgets surface")
 _ADR 0031: no look value is held per kind of page. Every element can still store its own Tint, Grain, Depth, Corners and Rim (`LookGrid`'s per-element cells), though the Dock and Keyboard cards offer only Opacity and Frost._
@@ -172,8 +171,9 @@ it off for new panes until the app is updated. In code a `TerminalContent` behin
 _Avoid_: core (in prose), backend, Ghostty mode, renderer (drawing is the same for both)
 
 **Terminal entry**:
-The launcher's own app entry, listed in the drawer: a tap goes to the terminal at the pane you
-left, opening one if there is none; a long press opens a new **Float** on the page you are on.
+The launcher's own app entry, for the Dock and Home: a tap goes to the terminal at the pane you
+left, opening one if there is none; a long press opens a new **Float** on the page you are on. The
+drawer lists none of the launcher's own entries (Terminal, Assistant, Display; decided 2026-12-28).
 _Avoid_: terminal icon (in prose), Create Pane, Open Workspace
 
 **Use as**:

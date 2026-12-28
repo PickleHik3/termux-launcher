@@ -70,7 +70,6 @@ public class StatusBarPreferencesFragmentTest {
         assertNotNull(screen.findPreference("status_bar_cutout_mode"));
         // Moved to the Notifications page, which has one home now: no link row here either.
         assertNull(screen.findPreference("top_pane_notification_access"));
-        assertNull(screen.findPreference("essential_notification_rules_manage"));
         assertNull(screen.findPreference("status_bar_notifications_link"));
 
         // Moved to the Terminal page: not reachable here any more.

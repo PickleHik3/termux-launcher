@@ -211,8 +211,7 @@ public final class PaneWallLayout extends ViewGroup
      * How much of each side border the phone's back swipe leaves to the wall, in dp. The side
      * borders lie inside the back swipe's strip, which takes any sideways drag that starts there,
      * so a hold could never page from them. Android grants a window 200dp of such exclusions per
-     * edge; the A–Z pull tab ({@code AzPullTabLayer}) asks for its 56dp touch on a side too, so
-     * the wall keeps to the rest.
+     * edge; the wall keeps well under it.
      */
     private static final float SIDE_BACK_EXCLUSION_DP = 144f;
     /** The side stretches last handed to {@link #setSystemGestureExclusionRects}, in px. */

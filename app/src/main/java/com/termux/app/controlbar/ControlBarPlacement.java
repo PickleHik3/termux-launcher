@@ -301,6 +301,18 @@ public final class ControlBarPlacement {
         return Math.max(0, Math.round(barBottomAbovePx - Math.max(0f, drawnStackPx)));
     }
 
+    /**
+     * How far a Docked rail's card runs on past the bar to the screen's edge, px: over the camera's
+     * room there, which the rail's buttons stand clear of ({@code edgeMarginPx} in the host, whose own
+     * edge is {@code hostEdgeGapPx} in from the screen's). 0 off a side edge, and where Android's
+     * buttons stand on that side ({@code navigationPx}), which draw their own ground.
+     */
+    public static int sideFootPx(@NonNull FlushEdge edge, int navigationPx, int edgeMarginPx,
+                                 int hostEdgeGapPx) {
+        if (edge != FlushEdge.LEFT && edge != FlushEdge.RIGHT || navigationPx > 0) return 0;
+        return Math.max(0, edgeMarginPx) + Math.max(0, hostEdgeGapPx);
+    }
+
     /** The bar's bottom above the screen's bottom on a stack drawn {@code drawnStackPx} tall. */
     public static float bottomAbovePx(int navigationPx, float drawnStackPx, int gapPx) {
         float stack = Math.max(0f, drawnStackPx);

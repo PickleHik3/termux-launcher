@@ -34,7 +34,7 @@ public class TrmxConfTest {
     }
 
     /** A surface value that can follow Global, and one that refuses 99 only while saving. */
-    private static final SettingDeclaration SURFACE = SettingDeclaration.integer("look.dock.opacity",
+    private static final SettingDeclaration SURFACE = SettingDeclaration.integer("look.control-bar.opacity",
         SettingDeclaration.Store.APP_PREFERENCES, "x", 0, 100, 1, 50, SettingRefresh.LISTENER);
     private static final SettingDeclaration LATE = SettingDeclaration.integer("late.fail",
         SettingDeclaration.Store.APP_PREFERENCES, "y", 0, 100, 1, 0, SettingRefresh.LISTENER);
@@ -103,21 +103,21 @@ public class TrmxConfTest {
     @Test
     public void aRefusalWhileSavingRollsBackEarlierLines() {
         surfaces.own = 10;
-        TrmxConf.Outcome out = sync("cutout.inset = 12\nlook.dock.opacity = 40\nlate.fail = 5\n");
+        TrmxConf.Outcome out = sync("cutout.inset = 12\nlook.control-bar.opacity = 40\nlate.fail = 5\n");
         assertEquals(TrmxConf.Kind.FAILED, out.kind);
         assertEquals(Arrays.asList("line 3: late.fail refuses 5"), out.errors);
         assertEquals("4", registry.get("cutout.inset"));
-        assertEquals("10", registry.get("look.dock.opacity"));
+        assertEquals("10", registry.get("look.control-bar.opacity"));
         assertNull(record.held);
         assertTrue(refreshed.isEmpty());
     }
 
     @Test
     public void aRollbackPutsAFollowerBackOnFollowing() {
-        TrmxConf.Outcome out = sync("look.dock.opacity = 40\nlate.fail = 5\n");
+        TrmxConf.Outcome out = sync("look.control-bar.opacity = 40\nlate.fail = 5\n");
         assertEquals(TrmxConf.Kind.FAILED, out.kind);
         assertNull(surfaces.own);
-        assertEquals("70", registry.get("look.dock.opacity"));
+        assertEquals("70", registry.get("look.control-bar.opacity"));
     }
 
     @Test
@@ -154,11 +154,11 @@ public class TrmxConfTest {
     public void defaultResetsAndFollowPutsASurfaceBackOnGlobal() {
         store.putInt("status_bar_cutout_margin", 8);
         surfaces.own = 10;
-        TrmxConf.Outcome out = sync("cutout.inset = default\nlook.dock.opacity = follow\n");
+        TrmxConf.Outcome out = sync("cutout.inset = default\nlook.control-bar.opacity = follow\n");
         assertEquals(TrmxConf.Kind.APPLIED, out.kind);
         assertEquals("4", registry.get("cutout.inset"));
         assertNull(surfaces.own);
-        assertTrue(registry.follows("look.dock.opacity"));
+        assertTrue(registry.follows("look.control-bar.opacity"));
     }
 
     @Test
@@ -179,10 +179,10 @@ public class TrmxConfTest {
     @Test
     public void exportWritesFollowForASurfaceOnGlobalAndReappliesCleanly() {
         String onGlobal = SettingsFile.export(registry);
-        assertTrue(onGlobal, onGlobal.contains("\nlook.dock.opacity = follow"));
+        assertTrue(onGlobal, onGlobal.contains("\nlook.control-bar.opacity = follow"));
         surfaces.own = 25;
         String detached = SettingsFile.export(registry);
-        assertTrue(detached, detached.contains("\nlook.dock.opacity = 25"));
+        assertTrue(detached, detached.contains("\nlook.control-bar.opacity = 25"));
         assertFalse(detached, detached.contains("= follow"));
         // an exported file applies clean, and leaves a follower following
         surfaces.own = null;
@@ -201,13 +201,13 @@ public class TrmxConfTest {
     public void aRollbackAlsoPutsBackInheritanceWhenOwnValueEqualsGlobal() {
         surfaces.global = 70;
         // following Global at 70; the file sets own 70 (a 70 -> 70 change), then a late refusal
-        TrmxConf.Outcome out = sync("look.dock.opacity = 70\nlate.fail = 5\n");
+        TrmxConf.Outcome out = sync("look.control-bar.opacity = 70\nlate.fail = 5\n");
         assertEquals(TrmxConf.Kind.FAILED, out.kind);
         assertNull(surfaces.own);
-        assertTrue(registry.follows("look.dock.opacity"));
+        assertTrue(registry.follows("look.control-bar.opacity"));
         // and the other way: own 70, the file says follow, a late refusal
         surfaces.own = 70;
-        out = sync("look.dock.opacity = follow\nlate.fail = 6\n");
+        out = sync("look.control-bar.opacity = follow\nlate.fail = 6\n");
         assertEquals(TrmxConf.Kind.FAILED, out.kind);
         assertEquals(Integer.valueOf(70), surfaces.own);
     }

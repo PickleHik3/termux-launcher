@@ -76,9 +76,10 @@ final class KeyboardPeekView extends View {
         setVisibility(GONE);
     }
 
-    /** The scheme's ink and the accent the press glows in. */
-    void setInks(int ink, int accent) {
+    /** The scheme's ink, the accent the press glows in and the case the bar is dressed as; null for none. */
+    void setInks(int ink, int accent, @Nullable com.termux.app.chrome.RetroCase worn) {
         mHandle.setInks(ink, accent);
+        mHandle.setCase(worn);
     }
 
     /** The card's handle. */

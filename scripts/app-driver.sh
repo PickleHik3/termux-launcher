@@ -5,10 +5,15 @@
 #   ad lease acquire --any "what you are checking"    # prints the slot; then `ad -s SLOT emu start`
 #   SLOT=<slot> scripts/app-driver.sh COMMAND
 #
+# SLOT=hub is the developer's test device with a real GPU. It takes the arm64 build (apk-store get REF --abi
+# arm64-v8a) and a phone's shape until `done`. `update` installs there; `fresh` does not, as ad wipes no real device.
+#
 #   fresh [apk]     wipe-install the debug APK, wait for the bootstrap, clear the first run (2-3 min)
 #   update [apk]    install over the top (keeps data), relaunch
 #   ready           start the app, wait for the bootstrap, clear the first-run flow, cards and tips; ends on Home
-#   sh 'CMD'        run CMD in the terminal's own environment (launcherctl works), print its output
+#   sh 'CMD'        run CMD in the terminal's own environment (launcherctl works), print its output. The app
+#                   is started first when it is not running: Android gives a stopped app no network
+#   ai              setup's AI card, on its list of models to download; restarts the app
 #   term 'CMD'      run CMD in a new window on screen, print what the window shows; exit 1 if it failed
 #   run ID [N=V]    a command palette action, e.g. workspace.go.2 or overview.toggle; go anywhere
 #                   this way and swipe only when the swipe is the check (sh 'launcherctl action list')
@@ -40,7 +45,7 @@
 #
 # A smoke run checks that each screen opened and nothing crashed; judging the shots is yours.
 # Env: SLOT (required), OUT (shots, default /tmp/trmx-shots/$SLOT), PKG (default com.termux), AD (path to
-# ad), APK (the build to install, default this checkout's debug x86_64 one: gradle-slot :app:assembleDebug).
+# ad), APK (the build to install, default this checkout's debug one for the slot: gradle-slot :app:assembleDebug).
 set -u
 usage() { sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 2; }
 [ $# -gt 0 ] || usage
@@ -55,9 +60,22 @@ export AD_RUNAS_PRELUDE="P=$F; export HOME=\$P/home PREFIX=\$P/usr TMPDIR=\$P/us
 fails=0
 a() { "$AD" -s "$SLOT" "$@"; }
 die() { echo "FAIL $*" >&2; exit 1; }
-# Emulators only, whatever the name: `fresh` wipes data, and the rest taps and types.
+# Emulators and the hub only, whatever the name: `fresh` wipes data, and the rest taps and types. The hub is
+# the device whose serial its line in ad's targets gives, so a phone that answers in its place is refused.
+ABI=x86_64 STOCK=com.google.android.apps.nexuslauncher/.NexusLauncherActivity
 case "$(a shell 'getprop ro.boot.qemu; getprop ro.kernel.qemu')" in
-    *1*) ;; *) die "$SLOT is not a running emulator you hold the lease on" ;;
+    *1*) ;;
+    *)  hw=$(sed -n 's/^hub[[:space:]].*[[:space:]]hw=\([^[:space:]]*\).*/\1/p' "$HOME/.config/ad/targets" 2>/dev/null)
+        [ "$SLOT" = hub ] && [ -n "$hw" ] && [ "$(a shell getprop ro.serialno)" = "$hw" ] ||
+            die "$SLOT is not a running emulator you hold the lease on, nor the hub"
+        # Its Trmx holds the ssh server that installs go through.
+        [ "$PKG" != io.trmx.tl ] || die "Trmx on the hub is its way in: drive com.termux there"
+        ABI=arm64-v8a STOCK=com.android.launcher3/.uioverrides.QuickstepLauncher
+        if [ "$1" != done ] && ! a shell wm size | grep -q 'Override size: 1080x2340'; then
+            a shell 'input keyevent 224; settings put system accelerometer_rotation 0; settings put system user_rotation 0
+                wm size 1080x2340; wm density 420' >/dev/null || die "could not give the hub a phone's shape (do you hold its lease?)"
+            sleep 3
+        fi ;;
 esac
 tree() { a ui 2>/dev/null; }
 step() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
@@ -65,10 +83,12 @@ step() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fai
 within() { local end=$((SECONDS + $1)); shift; until "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 1; done; }
 sees() { local t; t=$(tree); grep -qE "$1" <<<"$t"; }
 tshell() { a runas "$PKG" "$1"; }
+# runas reaches the app's files with the app stopped too, but a command then has no network.
+app_shell() { [ -n "$(a shell "pidof $PKG")" ] || { start; within 30 answers; }; tshell "$1"; }
 # Until the screen is still; one that never is (a video wallpaper, a program running) is said and passed.
 rest() { local o; o=$(a wait --still 6 2>&1) || echo "     $o" >&2; }
 shot() { mkdir -p "$OUT"; rest; a shot "$OUT/$1.png"; }
-apk() { echo "${APK:-$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk}"; }
+apk() { echo "${APK:-$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_$ABI.apk}"; }
 
 bootstrapped() { local o; o=$(a shell "run-as $PKG ls files/usr/bin/login" 2>/dev/null); [[ $o == files/usr/bin/login* ]]; }
 # The buttons that lead through the first run and close the one-time cards, by the names their texts have in
@@ -121,8 +141,14 @@ start() { # am warns on stderr when the app is already in front
     a shell cmd package set-home-activity "$ACT" >/dev/null
     a shell am start -W -n "$ACT" >/dev/null 2>&1
 }
+apk_package() {
+    local aapt; aapt=$(ls -d "$HOME"/Android/Sdk/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+    [ -z "$aapt" ] || "$aapt" dump packagename "$1" 2>/dev/null
+}
 install() { # install <apk or ""> [--fresh]
     local f=${1:-$(apk)}; [ -f "$f" ] || die "no $f; build it: gradle-slot :app:assembleDebug"
+    # By what the APK is, not by PKG: Trmx installed over itself on the hub stops the server it came through.
+    [ "$SLOT" != hub ] || [ "$(apk_package "$f")" = com.termux ] || die "only com.termux goes on the hub, and $f is not known to be it"
     a install "$f" ${2:-} | tail -1 | grep -q Success || die "install of $f"
     # An APK of another edition goes in beside the app, and an install that never arrived says nothing.
     [ "$(a shell "md5sum \$(pm path $PKG | cut -d: -f2 | head -n 1) </dev/null" | cut -c1-32)" = "$(md5sum <"$f" | cut -c1-32)" ] ||
@@ -273,6 +299,18 @@ as_it_was() { # [KEEP]
 }
 answers() { [ -n "$(front)" ]; }
 restart() { a stop "$PKG" >/dev/null 2>&1; start; within 30 answers; }
+# Setup shows the card only to someone who said yes to AI, and that answer is a preference. Written before
+# the stop: Android brings a stopped home screen back at once, and it reads its preferences then.
+ai() {
+    local f=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
+    tshell "grep -q 'name=\"setup_wants_ai\"' $f || sed -i 's|</map>|<boolean name=\"setup_wants_ai\" value=\"true\" /></map>|' $f
+        sed -i 's|name=\"setup_wants_ai\" value=\"false\"|name=\"setup_wants_ai\" value=\"true\"|' $f" >/dev/null
+    a stop "$PKG" >/dev/null 2>&1
+    a shell am start -W -n "$ACT" --ez com.termux.app.extra.SHOW_SETUP_CARDS true \
+        --es com.termux.app.extra.SETUP_CARD_ID ai >/dev/null 2>&1
+    within 30 sees "$(sed -n 's/.*<string name="tai_welcome_title">\(.*\)<\/string>.*/\1/p' "$ROOT"/app/src/main/res/values/*.xml | head -n 1)" || die "the list of models did not open; see $(shot stuck)"
+    echo "ok   ai"
+}
 # Auto-rotate goes first: written right after the rotation, Android turns it off again within 0.3 s.
 turned() { a shell "settings put system accelerometer_rotation $2; settings put system user_rotation $1"; }
 setting() { local o; o=$(tshell "launcherctl config set $(printf '%q %q' "$1" "$2")" 2>&1); grep -q '"ok":true' <<<"$o" || { echo "${o:0:300}" >&2; return 1; }; }
@@ -337,15 +375,16 @@ case "$1" in
 fresh)  install "${2:-}" --fresh ;;
 update) install "${2:-}" ;;
 smoke)  case "${2:-}" in edit) smoke_edit "${3:-}" ;; "") smoke ;; *) usage ;; esac ;;
-ready|home|drawer|settings) "$1" ;;
+ready|home|drawer|settings|ai) "$1" ;;
 edit)   edit "${2:-}" "${3:-}" ;;
 run)    : "${2:?ID}"; run "$(printf '%q ' "${@:2}")" ;;
-sh)     tshell "${2:?CMD}" ;;
+sh)     app_shell "${2:?CMD}" ;;
 film)   : "${2:?NAME}" "${3:?CMD}"; film "$2" "$3" ;;
 term)   term "${2:?CMD}" ;;
 shot)   shot "${2:?NAME}" ;;
 done)
-    a shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+    a shell cmd package set-home-activity "$STOCK"
+    [ "$SLOT" != hub ] || a shell 'wm size reset; wm density reset'
     a stop "$PKG"; a lease release ;;
 in)     in_states "${@:2}" ;;
 both)   both "${2:?OLD.apk}" "${@:3}" ;;

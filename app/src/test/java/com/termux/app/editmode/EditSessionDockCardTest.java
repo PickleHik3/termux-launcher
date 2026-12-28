@@ -14,7 +14,6 @@ import org.junit.Test;
 public class EditSessionDockCardTest {
 
     static final class Fake implements EditSession.Bar {
-        String detail = DETAIL_GLYPHS;
 
         @Override public boolean reading() { return true; }
         @Override public void setReading(boolean on) {}
@@ -22,8 +21,6 @@ public class EditSessionDockCardTest {
         @Override public void setRailSide(@NonNull String side) {}
         @NonNull @Override public String tools(@NonNull String place) { return "-"; }
         @Override public void setTools(@NonNull String place, @NonNull String tools) {}
-        @NonNull @Override public String readingDetail() { return detail; }
-        @Override public void setReadingDetail(@NonNull String value) { detail = value; }
 
         int apps;
 
@@ -62,16 +59,5 @@ public class EditSessionDockCardTest {
 
     EditSession begin() {
         return EditSession.begin(new StoredTrmxLookStore(new MemoryLookStore()), null, null, null, fake);
-    }
-
-    @Test
-    public void indicatorsChoiceIsOneStepAndUndoPutsGlyphsBack() {
-        EditSession session = begin();
-        session.setBarReadingDetail(EditSession.Bar.DETAIL_VALUES);
-        assertEquals("values", fake.detail);
-        assertEquals(1, session.changeCount());
-        session.undo();
-        assertEquals("glyphs", fake.detail);
-        assertFalse(session.canUndo());
     }
 }

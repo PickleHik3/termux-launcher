@@ -25,7 +25,7 @@ public final class InAppKeyboardExtraKeys {
 
     /**
      * The launcher action offered in the catalogue beside the keyboard's own keys: it steps the
-     * keyboard between docked, floating and split. A {@code tool:} name resolves through
+     * keyboard between docked and floating. A {@code tool:} name resolves through
      * {@link KeyValue#getKeyByName} like any other, so nothing here is special-cased for it.
      */
     public static final String KEY_CYCLE_KEYBOARD_FORM = "tool:keyboard.cycle_form";

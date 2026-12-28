@@ -131,7 +131,7 @@ public final class KeyEdits implements KeyboardData.MapKey {
         String[] slots = identity == null ? null : mEdits.get(identity);
         if (slots == null) return key;
         // A key whose tap is edited no longer says at its centre which key it was: it carries
-        // that on itself, through every copy (the split keyboard's halves included).
+        // that on itself, through every copy.
         KeyboardData.Key edited = key.withOrigin(key.keys[0]);
         for (int slot = 0; slot < SLOTS && slot < key.keys.length; slot++) {
             String value = slots[slot];

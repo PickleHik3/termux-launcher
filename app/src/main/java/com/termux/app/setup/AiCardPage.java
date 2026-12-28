@@ -405,7 +405,7 @@ final class AiCardPage implements SetupCardPage {
         } else {
             TextView size = SetupUi.text(context, 13f, false, SetupUi.onSurfaceVariant(mRoot));
             size.setText(row.sizeText);
-            side.addView(size);
+            side.addView(size, ownWidth());
             if (!downloading) {
                 CheckBox box = new CheckBox(context);
                 box.setChecked(ticked);
@@ -415,7 +415,7 @@ final class AiCardPage implements SetupCardPage {
                     if (checked) mTicked.add(row.id); else mTicked.remove(row.id);
                     render();
                 });
-                side.addView(box);
+                side.addView(box, ownWidth());
                 line.setOnClickListener(v -> box.toggle());
             }
         }
@@ -424,5 +424,11 @@ final class AiCardPage implements SetupCardPage {
         sp.leftMargin = SetupUi.dp(context, 8);
         line.addView(side, sp);
         return line;
+    }
+
+    /** As wide as its content, so the size and the tick box both end at the row's edge whatever their widths. */
+    private static LinearLayout.LayoutParams ownWidth() {
+        return new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 }

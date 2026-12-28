@@ -30,21 +30,33 @@ public final class LayoutCommand {
         StringBuilder out = new StringBuilder();
         for (LayoutKind kind : LayoutKind.values()) {
             // A retired name (display, assistant) still works and names the Terminal's (ADR 0025).
-            if (!kind.retired()) out.append(kind.key).append(", ");
+            if (!kind.retired() && worn(kind)) out.append(kind.key).append(", ");
         }
         return out.append(SIZES).toString();
     }
 
     /** Whether {@code name} names a document. */
     public static boolean isName(@Nullable String name) {
-        return SIZES.equals(name) || LayoutKind.forKey(name) != null;
+        return SIZES.equals(name) || kind(name) != null;
+    }
+
+    /** Whether a page wears {@code kind}, itself or through the kind that took its place. */
+    static boolean worn(@NonNull LayoutKind kind) {
+        // Kept for the documents an older version stored; no page wears it.
+        return kind != LayoutKind.TERMINAL_MINIMAL;
+    }
+
+    @Nullable
+    private static LayoutKind kind(@Nullable String name) {
+        LayoutKind kind = LayoutKind.forKey(name);
+        return kind != null && worn(kind) ? kind : null;
     }
 
     /** The document {@code name} names, as JSON; null for an unknown name. */
     @Nullable
     public static String get(@NonNull LayoutStore store, @Nullable String name) {
         if (SIZES.equals(name)) return LayoutsJson.write(store.current().sizes());
-        LayoutKind kind = LayoutKind.forKey(name);
+        LayoutKind kind = kind(name);
         return kind == null ? null : LayoutsJson.write(store.current().kind(kind));
     }
 
@@ -58,7 +70,7 @@ public final class LayoutCommand {
         if (SIZES.equals(name)) {
             return withReplaceNote(LayoutsJson.validateSizes(json));
         }
-        return withReplaceNote(LayoutsJson.validate(LayoutKind.forKey(name), json));
+        return withReplaceNote(LayoutsJson.validate(kind(name), json));
     }
 
     @Nullable
@@ -82,7 +94,7 @@ public final class LayoutCommand {
                 store.updateSizes(before -> sizes);
             } else {
                 KindLayout layout = LayoutsJson.parseKind(json);
-                store.update(LayoutKind.forKey(name), before -> layout);
+                store.update(kind(name), before -> layout);
             }
         } catch (JSONException e) {
             return "not a layout document: " + e.getMessage();

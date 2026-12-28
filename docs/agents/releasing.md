@@ -27,23 +27,17 @@ receives `dev` by merging:
   its sources or to the id, and commit its output.
 
 **Companion apps** (PickleHik3/termux-api, termux-styling, termux-boot) are forks with one branch per
-edition (`master` / `nix-pkg` / `io-vaj-package`, tags `vX.Y.Z` / `nix-vX.Y.Z` / `vX.Y.Z-vaj`),
+edition (`master` / `nix-pkg` / `io-vaj-package` / `trmx-edition`, tags `vX.Y.Z` / `nix-vX.Y.Z` / `vX.Y.Z-vaj` / `trmx-vX.Y.Z`),
 released on their own cadence and not part of a launcher cut (Nix ones via
 `github_release_build.yml` with `nix-v*` tags). Each is signed with the shared
 `testkey_untrusted.jks`, the same key as the launcher's published APKs; that is what lets it join the
 edition's `sharedUserId`. Both publish the release build type. `targetSdk` stays 28 (AGENTS.md). In
 termux-boot the edition is three values at the top of `app/build.gradle`.
 
-**The next pre-release drop also releases the Trmx edition's three add-ons, for the first time** (built
-2026-12-27, branch `trmx-edition` in each repository): their API needs a Trmx app newer than 2.0.0-pre.14,
-so they follow the drop's own releases, the same day: the card on the Nix and VAJ editions opens
-`docs/en/Moving_To_Trmx.md`, which links to them. For termux-api `trmx-v0.53.2`, termux-styling `trmx-v0.32.3` and
-termux-boot `trmx-v0.8.2`: push the tag on that branch first (without it GitHub would tag `master`, another
-edition's code), then
+The Trmx edition's add-ons are the branch `trmx-edition` of each repository, tags `trmx-vX.Y.Z`. Push the tag
+on that branch first (without it GitHub would tag `master`, another edition's code), then
 `gh workflow run github_release_build.yml --repo PickleHik3/<repo> --ref trmx-edition -f release_tag=<tag>`;
-`-f dry_run=true` builds and checks without publishing. Then fill in the README ("none yet" in the editions
-table, "there are none for `io.trmx.tl` yet") and `docs/en/Get_Started.md` ("the Trmx edition has none yet"),
-and shorten this paragraph to the branch and the tag form.
+`-f dry_run=true` builds and checks without publishing. Their API needs a Trmx app newer than 2.0.0-pre.14.
 
 ## Versioning and tags
 

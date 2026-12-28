@@ -80,6 +80,28 @@ final class BarDrawKit {
         return mSkin == null ? glassInk : mSkin.inkOn(glassInk);
     }
 
+    /** {@code colour}, a fill of the bar's glass, as much of it as is left while the case comes in ({@link CapsuleGlass#glassLeft}). */
+    int onGlass(int colour) {
+        return ColorUtils.setAlphaComponent(colour, Math.round((colour >>> 24) * capsule.glassLeft()));
+    }
+
+    /** The place of what is in front: the accent's fill on glass, turning into the case's mark as that comes in. */
+    void drawMark(@NonNull android.graphics.Canvas canvas, @NonNull RectF at, float radius) {
+        com.termux.app.chrome.RetroCaseSkin skin = plastic();
+        if (skin == null || !skin.hides()) {
+            fill.setStyle(Paint.Style.FILL);
+            fill.setColor(onGlass(ownAccent));
+            canvas.drawRoundRect(at, radius, radius, fill);
+        }
+        if (skin != null) skin.drawMark(canvas, at, radius);
+    }
+
+    /** What is printed on {@link #drawMark}, given what reads on the accent. */
+    int markInk(int onAccent) {
+        com.termux.app.chrome.RetroCaseSkin skin = plastic();
+        return skin == null ? onAccent : skin.markInk(onAccent);
+    }
+
     /** What a mark's halo is made of, so it stands off what it lies on: the capsules' backing, or the case. */
     int haloBacking() {
         com.termux.app.chrome.RetroCase front = mSkin == null ? null : mSkin.inFront();

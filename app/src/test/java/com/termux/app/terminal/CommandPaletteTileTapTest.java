@@ -20,7 +20,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 
-/** A tap opens the chip under it: the chips stand in one row from the best match. */
+/** A tap opens the tile under it: the best match stands beside the search line, the rest above. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class,
     qualifiers = "w360dp-h640dp-xxhdpi")
@@ -58,11 +58,17 @@ public class CommandPaletteTileTapTest {
         return view;
     }
 
-    /** Taps along the row's middle from the frame's start to its end: the chips it opens, in order. */
-    private List<String> hitsAlongTheRow(CommandPaletteView view) {
+    /** The middle of the {@code line}th line, counted up from the search line. */
+    private static float lineY(CommandPaletteView view, int line) {
         float density = view.getResources().getDisplayMetrics().density;
-        float y = 200f * density + (CommandPaletteTiles.VERTICAL_PAD_DP
-            + CommandPaletteTiles.TILE_H_DP / 2f) * density;
+        return view.filterBand().top - (CommandPaletteTiles.VERTICAL_PAD_DP + CommandPaletteTiles.TILE_H_DP / 2f
+            + line * (CommandPaletteTiles.TILE_H_DP + CommandPaletteTiles.TILE_GAP_DP)) * density;
+    }
+
+    /** Taps along a line's middle from the frame's start to its end: the tiles it opens, in order. */
+    private List<String> hitsAlong(CommandPaletteView view, int line) {
+        float density = view.getResources().getDisplayMetrics().density;
+        float y = lineY(view, line);
         long t = SystemClock.uptimeMillis();
         List<String> hits = new ArrayList<>();
         for (float x = 8f * density; x < view.getWidth() - 8f * density; x += 4f * density) {
@@ -76,23 +82,29 @@ public class CommandPaletteTileTapTest {
         return hits;
     }
 
-    /** A drag that does not scroll the row (up or down over it) opens nothing (review P2). */
-    @Test public void aSteepDragOverAChipOpensNothing() {
+    /** A drag that has nothing to scroll opens nothing, whichever way it goes (review P2). */
+    @Test public void aDragOverATileOpensNothing() {
         CommandPaletteView view = palette("f");
         float density = view.getResources().getDisplayMetrics().density;
         float x = 8f * density + 30f * density;
-        float y = 200f * density + (CommandPaletteTiles.VERTICAL_PAD_DP
-            + CommandPaletteTiles.TILE_H_DP / 2f) * density;
+        float y = lineY(view, 0);
         long t = SystemClock.uptimeMillis();
         calls.clear();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, y - 20f * density, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x + 2f, y, 0));
+        float far = 20f * density;
+        for (float[] by : new float[][] {{0f, -far}, {far, 0f}}) {
+            view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+            view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x + by[0], y + by[1], 0));
+            view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x + 2f, y, 0));
+        }
+        // A quick flick, with no move told between the press and the release.
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, lineY(view, 1), 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
         assertEquals(Arrays.asList(), calls);
     }
 
-    @Test public void theChipsStandInOneRowFromTheBestMatch() {
+    @Test public void theTilesStandTwoToALineFromTheSearchLineUp() {
         CommandPaletteView view = palette("f");
-        assertEquals(Arrays.asList("row 0", "row 1", "row 2", "row 3"), hitsAlongTheRow(view));
+        assertEquals(Arrays.asList("row 0", "row 1"), hitsAlong(view, 0));
+        assertEquals(Arrays.asList("row 2", "row 3"), hitsAlong(view, 1));
     }
 }

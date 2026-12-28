@@ -31,7 +31,6 @@ public final class Rest {
     public static final class Inputs {
         /** The page's own remembered keyboard. */
         public final boolean keyboardRemembered;
-        public final boolean homeAlwaysOn;
         public final boolean inAppKeyboard;
         /** Read by Home: a Home float holds the focus, so its extra-keys set is the bar's. */
         public final boolean floatFocused;
@@ -44,7 +43,6 @@ public final class Rest {
 
         private Inputs(Builder b) {
             this.keyboardRemembered = b.keyboardRemembered;
-            this.homeAlwaysOn = b.homeAlwaysOn;
             this.inAppKeyboard = b.inAppKeyboard;
             this.floatFocused = b.floatFocused;
             this.androidKeyboard = b.androidKeyboard;
@@ -55,7 +53,6 @@ public final class Rest {
         /** Sets the facts by name; every one it is not told is false. */
         public static final class Builder {
             private boolean keyboardRemembered;
-            private boolean homeAlwaysOn;
             private boolean inAppKeyboard;
             private boolean floatFocused;
             private boolean androidKeyboard;
@@ -63,7 +60,6 @@ public final class Rest {
             private boolean mouseMode;
 
             public Builder keyboardRemembered(boolean v) { keyboardRemembered = v; return this; }
-            public Builder homeAlwaysOn(boolean v) { homeAlwaysOn = v; return this; }
             public Builder inAppKeyboard(boolean v) { inAppKeyboard = v; return this; }
             public Builder floatFocused(boolean v) { floatFocused = v; return this; }
             public Builder androidKeyboard(boolean v) { androidKeyboard = v; return this; }
@@ -82,7 +78,6 @@ public final class Rest {
             if (!(o instanceof Inputs)) return false;
             Inputs other = (Inputs) o;
             return keyboardRemembered == other.keyboardRemembered
-                && homeAlwaysOn == other.homeAlwaysOn
                 && inAppKeyboard == other.inAppKeyboard
                 && floatFocused == other.floatFocused
                 && androidKeyboard == other.androidKeyboard
@@ -94,7 +89,6 @@ public final class Rest {
         public int hashCode() {
             int h = 0;
             h = h * 31 + (keyboardRemembered ? 1 : 0);
-            h = h * 31 + (homeAlwaysOn ? 1 : 0);
             h = h * 31 + (inAppKeyboard ? 1 : 0);
             h = h * 31 + (floatFocused ? 1 : 0);
             h = h * 31 + (androidKeyboard ? 1 : 0);
@@ -107,7 +101,6 @@ public final class Rest {
         @Override
         public String toString() {
             return "Inputs{keyboardRemembered=" + keyboardRemembered
-                + ", homeAlwaysOn=" + homeAlwaysOn
                 + ", inAppKeyboard=" + inAppKeyboard
                 + ", floatFocused=" + floatFocused
                 + ", androidKeyboard=" + androidKeyboard

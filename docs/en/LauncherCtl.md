@@ -129,7 +129,7 @@ launcherctl window focus <id>
 launcherctl window close <id>
 ```
 
-`open` opens a whole new full-size window with its own chip, not a pane beside the one on screen.
+`open` opens a whole new full-size window with its own title, not a pane beside the one on screen.
 The command is required, and the window closes when it ends. `--cwd` is the folder it starts in,
 the folder the command runs in by default; `--no-focus` keeps the current window in front while
 the new one runs behind it. The `pane` commands reach the new window's pane by its `id` (also
@@ -368,48 +368,43 @@ launcherctl config get terminal.scrollback
 ## look
 <!-- asked: how do I set dock opacity | look set widgets is not allowed | change dock blur -->
 
-```text
-launcherctl look get PROPERTY [--element ELEMENT]
-launcherctl look set PROPERTY VALUE [--element ELEMENT]
-launcherctl look reset [PROPERTY] [--element ELEMENT]
+What edit mode sets is a setting like any other, under [config](#config): `look` (the Look),
+`look.custom.*` (the Custom Look), `look.corners`, `look.tint`, `look.film_grain` and
+`look.edge_width` for every surface, and the own values of the Dock (`look.control-bar.*`), the
+keyboard (`look.keyboard.*`) and the windows (`look.windows.*`). An own value set to `follow` goes
+back to the Look. [Settings reference](Settings_Reference.md#look) lists them with their ranges.
+
+```sh
+launcherctl config set look frost
+launcherctl config set look.control-bar.opacity 60
+launcherctl config set look.control-bar.opacity follow
 ```
 
-Reads and sets the look the way edit mode's cards do, and nothing more.
-
-- **Global**, without `--element`: `blur`, `opacity`, `tint`, `colour`, `corners`, `depth`, `edge`,
-  `grain`, `rim`, `vibrancy` and `margin`.
-- **A surface's own look**, with `--element status`, `dock` or `keyboard`: `opacity` and `blur`
-  only. Setting one gives that surface its own value; everything else about it is Global's, so
-  `--element` with any other property is refused.
-- **The Terminal's Background**, with `--element background`: `opacity`, `blur` and `dim`
-  (Wallpaper dim). These are the Terminal's own and never follow Global.
-
-The look is the same on every page, so there is no `--page` or `--kind`. Menus, dialogs and
-widgets wear Global and have no look of their own; `--element widgets`, `sheets` and `terminal`
-are refused.
+`launcherctl look` sets the few values that are kept apart from those:
 
 ```text
-launcherctl look set opacity 60 --element dock
+launcherctl look get PROPERTY [--element background]
+launcherctl look set PROPERTY VALUE [--element background]
+launcherctl look reset [PROPERTY] [--element background]
+```
+
+- **Global**, without `--element`: `depth`, `shine`, `vibrancy`, `corners` and `margin`.
+- **The Terminal's Background**, with `--element background`: `opacity`, `blur` and `dim`
+  (Wallpaper dim).
+
+```sh
+launcherctl look set depth 30
 launcherctl look set dim 30 --element background
 ```
 
-Values are numbers, except `blur`, which takes a step from 0 to 7 or a size in dp such as `12dp`
-(the Terminal's blur is always a size in dp, up to 48); `colour`, which takes `primary`,
-`secondary` or `tertiary`; `rim`, which takes `off`, `hairline` or `bright`; and `corners`, which
-takes dp or `auto`. A value outside a property's range is held to it.
+Values are numbers. The Background's `blur` is a size in dp, up to 48. A value outside a
+property's range is held to it.
 
-`get` answers the value and whose it is: the element's own (`"from":"dock"`), Global's
-(`"from":"Global"`), the shipped look (`"from":"shipped"`) or, for the Background, the Terminal's
-(`"from":"Terminal"`). `set` changes one value and the launcher redraws at once. `reset` puts an
-element back on Global, which is the reset arrow in the editor; without a property it resets
-everything the element owns. Without `--element` it resets Global's own values, and for the
-Background it puts the shipped numbers back.
-
-```sh
-launcherctl look set opacity 60 --element dock
-launcherctl look get opacity --element dock
-launcherctl look reset --element dock
-```
+`get` answers the value and whose it is: Global's (`"from":"Global"`), the shipped look
+(`"from":"shipped"`) or the Terminal's (`"from":"Terminal"`). `set` changes one value and the
+launcher redraws at once. `reset` puts the shipped value back; without a property it resets every
+one of them. A property or an element that has moved to `config` is refused, naming the setting to
+use.
 
 ## layout
 <!-- asked: how do I replace the home layout | layout set rejected my file with a bad field | get home layout -->
@@ -419,8 +414,8 @@ launcherctl layout get <kind>
 launcherctl layout set <kind> FILE
 ```
 
-Prints or replaces one layout document (ADR 0020). `<kind>` is `home`, `terminal`,
-`terminal_minimal` or `sizes` (the sizes every kind shares); `display` is accepted and is the
+Prints or replaces one layout document (ADR 0020). `<kind>` is `home`, `terminal` or
+`sizes` (the sizes every kind shares); `display` is accepted and is the
 Terminal's. `set` checks the file
 first and refuses it with the bad field named; nothing changes then. `set` replaces the whole
 document: a field left out falls back to its default, so start from `layout get`. A known field

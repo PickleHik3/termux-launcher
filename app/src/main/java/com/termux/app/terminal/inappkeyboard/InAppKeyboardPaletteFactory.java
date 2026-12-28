@@ -364,11 +364,11 @@ public final class InAppKeyboardPaletteFactory {
         boolean night = in.night;
         int glassBase = in.glassBase;
         int baseKey = base.keyBackground;
-        int baseSpace = base.spaceBarBackground;
         int baseFunction = base.functionKeyBackground;
+        int baseSpace = in.functionInk != 0 ? baseFunction : base.spaceBarBackground;
         int baseLabel = base.labelColor;
         int baseSubLabel = base.subLabelColor;
-        int baseFunctionLabel = base.functionLabelColor;
+        int baseFunctionLabel = in.functionInk != 0 ? in.functionInk : base.functionLabelColor;
         if (look.obsidianTint) {
             night = ColorUtils.calculateLuminance(glassBase) < 0.5d;
             baseKey = chipOn(glassBase, KEY_LIFT);
@@ -914,17 +914,22 @@ public final class InAppKeyboardPaletteFactory {
         @NonNull final int[] roles;
         /** Whether the keys lie on a flat colour rather than glass: their caps are unshaded, and solid but at a key opacity. */
         final boolean flat;
+        /**
+         * What a key that types no letter is printed in, the space bar's cap being one of theirs then; 0 for
+         * the quieter of the roles' two inks and a space bar like the letters.
+         */
+        @ColorInt final int functionInk;
         private final int mHash;
 
         GlassInputs(String variant, @NonNull GlassLook look, @NonNull int[] faces,
                     int keyOpacityPercent, int tone, boolean night, float density,
                     @ColorInt int glassBase, @NonNull int[] roles) {
-            this(variant, look, faces, keyOpacityPercent, tone, night, density, glassBase, roles, false);
+            this(variant, look, faces, keyOpacityPercent, tone, night, density, glassBase, roles, false, 0);
         }
 
         GlassInputs(String variant, @NonNull GlassLook look, @NonNull int[] faces,
                     int keyOpacityPercent, int tone, boolean night, float density,
-                    @ColorInt int glassBase, @NonNull int[] roles, boolean flat) {
+                    @ColorInt int glassBase, @NonNull int[] roles, boolean flat, @ColorInt int functionInk) {
             if (roles.length != ROLE_COUNT)
                 throw new IllegalArgumentException("roles: " + roles.length);
             this.variant = variant == null || "dock".equals(variant) ? "system" : variant;
@@ -937,6 +942,7 @@ public final class InAppKeyboardPaletteFactory {
             this.glassBase = glassBase;
             this.roles = roles.clone();
             this.flat = flat;
+            this.functionInk = functionInk;
             int h = this.variant.hashCode();
             h = 31 * h + look.hashCode();
             h = 31 * h + java.util.Arrays.hashCode(this.faces);
@@ -947,6 +953,7 @@ public final class InAppKeyboardPaletteFactory {
             h = 31 * h + glassBase;
             h = 31 * h + java.util.Arrays.hashCode(this.roles);
             h = 31 * h + (flat ? 1 : 0);
+            h = 31 * h + functionInk;
             mHash = h;
         }
 
@@ -956,6 +963,7 @@ public final class InAppKeyboardPaletteFactory {
             GlassInputs that = (GlassInputs) other;
             return mHash == that.mHash && keyOpacityPercent == that.keyOpacityPercent
                 && tone == that.tone && night == that.night && flat == that.flat
+                && functionInk == that.functionInk
                 && Float.compare(density, that.density) == 0 && glassBase == that.glassBase
                 && variant.equals(that.variant) && look.equals(that.look)
                 && java.util.Arrays.equals(faces, that.faces)

@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.notifications.NotificationDots;
 
 import java.util.List;
@@ -77,6 +78,8 @@ final class ToolDrawer {
 
     /** The room a name keeps from the curve of what it stands on, dp. */
     static final float NAME_AIR_DP = 1f;
+    /** The same from the sides of a cap, which are seen. */
+    private static final float NAME_CAP_AIR_DP = 3f;
     @NonNull private final NameFit mFit = new NameFit();
     @NonNull private final Paint.FontMetrics mNameMetrics = new Paint.FontMetrics();
     @NonNull private final RectF mNamePlate = new RectF();
@@ -101,14 +104,13 @@ final class ToolDrawer {
         // The line the letters stand on, the glyph and the name centred as one.
         float baseline = cell.centerY() + (size + dp(NAME_GAP_DP) - height) / 2f - metrics.ascent;
         mFit.begin(cell);
-        if (cap != null) mFit.keepIn(cap, capCorner, baseline, dp(NAME_AIR_DP));
+        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+        float air = dp(NAME_AIR_DP + (plastic == null ? 0f : (NAME_CAP_AIR_DP - NAME_AIR_DP) * plastic.toolCap()));
+        if (cap != null) mFit.keepIn(cap, capCorner, baseline, air);
         float plate = DockButtonDrawer.plateOf(cell, plates, dp(DockButtonLook.PLATE_DP), mNamePlate);
         if (plate >= 0f) {
-            // On a case the key ends inside its well, and its name with it.
-            com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
-            float gap = plastic == null ? 0f : dp(KEY_GAP_DP) * plastic.share();
-            mNamePlate.inset(gap, gap);
-            mFit.keepIn(mNamePlate, Math.max(0f, plate - gap), baseline, dp(NAME_AIR_DP));
+            // A case has no capsule round its tools: the name keeps to the piece's own corner.
+            mFit.keepIn(mNamePlate, plastic == null ? plate : plastic.cornerPx(plate), baseline, air);
         }
         return baseline;
     }
@@ -190,18 +192,18 @@ final class ToolDrawer {
             boolean lit = litTools.contains(mToolOrder.get(i));
             com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
             boolean glass = plastic == null || !plastic.hides();
-            if (lit && glass) drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.litInk(), 51));
+            if (lit && glass) drawDisc(canvas, i, mKit.onGlass(ColorUtils.setAlphaComponent(mKit.litInk(), 51)));
             if (plastic != null) {
                 shapeDisc(i);
-                plastic.drawKey(canvas, mLit, lit, i == pressed, mKeyShape);
+                plastic.drawPiece(canvas, mLit, PIECE, lit, i == pressed, mKeyShape);
             } else if (i == pressed) {
                 drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.ink,
                     Math.round(255f * DockButtonLook.PRESSED_PLATE)));
             }
             int ink = lit ? mKit.litInk() : ColorUtils.setAlphaComponent(mKit.ink, 220);
-            if (lit && plastic != null) ink = ColorUtils.blendARGB(ink, plastic.worn().litInk, plastic.share());
+            if (plastic != null) ink = plastic.printOn(PIECE, lit, ink);
             int printed = canvas.save();
-            if (plastic != null) canvas.translate(0f, plastic.printShiftPx(i == pressed));
+            if (plastic != null) canvas.translate(0f, plastic.printShiftPx(PIECE, i == pressed));
             drawPrint(canvas, i, ink, names);
             canvas.restoreToCount(printed);
         }
@@ -230,6 +232,8 @@ final class ToolDrawer {
         drawIcon(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink);
     }
 
+    @NonNull private final GlyphInk mGlyphs = new GlyphInk();
+
     /** The apps of {@code pinned} from {@code first} on as plain icons with their dots, one in each of {@code cells}. */
     void drawApps(@NonNull Canvas canvas, @NonNull List<RectF> cells, @NonNull List<ControlBarView.PinnedApp> pinned,
                   int first, @NonNull Set<String> dotPackages) {
@@ -242,7 +246,12 @@ final class ToolDrawer {
             int l = Math.round(cell.centerX() - size / 2f);
             int t = Math.round(cell.centerY() - size / 2f);
             icon.setBounds(l, t, l + size, t + size);
-            icon.draw(canvas);
+            if (LauncherEntries.wearsGlyph(app.entry)) {
+                mGlyphs.set(mKit.ink);
+                mGlyphs.draw(canvas, icon);
+            } else {
+                icon.draw(canvas);
+            }
             if (NotificationDots.shows(true, app.packageName, dotPackages)) {
                 float r = NotificationDots.radiusPx(size, mKit.density);
                 NotificationDots.centre(l, t, l + size, t + size, mDotXY);
@@ -267,7 +276,8 @@ final class ToolDrawer {
         float in = mLitInsetPx + (mKit.plastic() == null ? 0f : dp(KEY_GAP_DP));
         out.set(cell.left + in, cell.top + in, cell.right - in, cell.bottom - in);
         float disc = Math.min(out.width(), out.height()) / 2f;
-        return named(i) ? Math.min(disc, dp(DockButtonLook.PLATE_CORNER_DP)) : disc;
+        float corner = named(i) ? Math.min(disc, dp(DockButtonLook.PLATE_CORNER_DP)) : disc;
+        return mKit.plastic() == null ? corner : mKit.plastic().cornerPx(corner);
     }
 
     /** Whether the tool at {@code i} carries its name under its glyph. */
@@ -283,22 +293,24 @@ final class ToolDrawer {
         mKeyShape.draw(canvas, mFill);
     }
 
-    /** The air round a key in its well, dp. */
+    @NonNull private static final com.termux.app.chrome.RetroCaseSkin.Piece PIECE =
+        com.termux.app.chrome.RetroCaseSkin.Piece.TOOL;
+
+    /** The air between two pieces, half of it each side of one, dp. */
     static final float KEY_GAP_DP = 1.5f;
 
     /** What {@link #shapeDisc} shaped last. */
     @NonNull private final com.termux.app.chrome.RetroCaseSkin.Shape mKeyShape =
         (canvas, paint) -> canvas.drawPath(mLitPath, paint);
 
-    /** The lit shape at {@code i} into {@link #mLitPath} and {@link #mLit}, cut to its plate; a key keeps its air from both. */
+    /** The lit shape at {@code i} into {@link #mLitPath} and {@link #mLit}, cut to its plate; a piece keeps its air from the next. */
     private void shapeDisc(int i) {
         RectF cell = mToolCells.get(i);
         float gapPx = mKit.plastic() == null ? 0f : dp(KEY_GAP_DP);
         float r = litShape(i, mLit);
         float plate = DockButtonDrawer.plateOf(cell, mPlates, dp(DockButtonLook.PLATE_DP), mPlate);
         if (plate >= 0f) {
-            mPlate.inset(gapPx, gapPx);
-            plate = Math.max(0f, plate - gapPx);
+            if (mKit.plastic() != null) plate = mKit.plastic().cornerPx(plate);
             // A key is rounded where it ends, not where its cell does: the plate is the lower of the two.
             if (gapPx > 0f) {
                 mLit.top = Math.max(mLit.top, mPlate.top);
@@ -307,7 +319,9 @@ final class ToolDrawer {
             }
         }
         mLitPath.rewind();
-        mLitPath.addRoundRect(mLit, r, r, android.graphics.Path.Direction.CW);
+        // A cap at the end of a side Dock runs with the bar's round end, as a button's does.
+        if (gapPx > 0f && mKit.card.cornersAtRest(mLit, r)) mLitPath.set(mKit.card.path(mLit, 0f));
+        else mLitPath.addRoundRect(mLit, r, r, android.graphics.Path.Direction.CW);
         if (plate < 0f) return;
         mPlatePath.rewind();
         mPlatePath.addRoundRect(mPlate, plate, plate, android.graphics.Path.Direction.CW);

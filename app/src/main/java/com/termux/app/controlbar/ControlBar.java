@@ -1242,11 +1242,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * Whether the handle in the keyboard's own glass draws: on a Workspace where the handle stands
      * and the peek card is not the strip's owner ({@link KeyboardHandle#peekOwnsStrip}), and on
-     * Home, which has no card, unless Home keeps its keyboard up.
+     * Home, which has no card.
      */
     public boolean keyboardGripShown() {
         KeyboardHandle.Listener keyboard = mHost.keyboardHandle();
-        if (mHomeKeyboardHandle) return keyboard.applies() && !keyboard.homeKeepsKeyboardUp();
+        if (mHomeKeyboardHandle) return keyboard.applies();
         return keyboardHandleShown() && !mPeekOwns;
     }
 
@@ -1351,7 +1351,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int peek = handle && draws ? View.VISIBLE
             : !handle && mKeyboardPeek.getVisibility() == View.GONE ? View.GONE : View.INVISIBLE;
         if (mKeyboardPeek.getVisibility() == peek) return;
-        if (peek == View.VISIBLE) mKeyboardPeek.setInks(partInk(), lampAccent());
+        if (peek == View.VISIBLE) inkKeyboardPeek();
         mKeyboardPeek.setVisibility(peek);
     }
 
@@ -1397,6 +1397,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Where the activity hears of full screen and asks about motion. */
     public void setFullScreenHost(@Nullable FullScreenHost host) {
         mFullScreenHost = host;
+        // A bar built over a pane that is full screen already (a switch to dark) read so before this.
+        if (host != null && mFull.fullScreen()) host.onFullScreenChanged(true);
     }
 
     // ---- what the activity tells it --------------------------------------------------------------
@@ -1689,6 +1691,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
+     * The rows that come and go with the keyboard stand {@code heightPx} tall in all on this frame, of
+     * {@code tallestPx} at the taller end; NaN at rest.
+     */
+    void rideRows(float heightPx, int tallestPx) {
+        mView.rideRows(heightPx, tallestPx);
+    }
+
+    /** Stands the folded tabs' row {@code offPx} below where it is laid out over the bar. */
+    void rideFoldRow(float offPx) {
+        mView.rideFoldRow(offPx);
+    }
+
+    /**
      * How far Home's top row has folded away over the keyboard, 0 to 1: the keyboard's reveal on
      * the frame the bar rides ({@link ControlBarFold#fraction}).
      */
@@ -1865,11 +1880,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     modifiers.tap(button);
                     return;
                 }
-                if (mHintCard != null && mHintCard.isShowing() && mHintButton != null && mHintButton.tap().equals(act)) {
-                    lockThroughHint();
-                } else {
-                    modifiers.hold(button);
-                }
+                modifiers.hold(button);
                 return;
             }
             case ACTION: {
@@ -2116,7 +2127,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         sDockPages[mDockKind.ordinal()] = page;
         if (!rows.equals(mView.buttonRows())) {
             // The App buttons' icons follow what the view places (DockButtonArt).
-            if (mPlayerMoves) mView.fadeButtonRows(rows);
+            if (mPlayerMoves) mView.moveButtonRows(rows);
             else mView.setButtonRows(rows, mLandsItem);
             syncAzRow();
         }
@@ -2563,7 +2574,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         new PlayerPresence(this::onPlayerCameOrWent, () -> this.mMediaCardShown);
     /** The status card is open on what plays: its item stays until it closes. */
     private boolean mMediaCardShown;
-    /** The next rows differ by a player that came or went ({@link ControlBarView#fadeButtonRows}). */
+    /** The next rows differ by a player that came or went ({@link ControlBarView#moveButtonRows}). */
     private boolean mPlayerMoves;
 
     /**
@@ -2590,12 +2601,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private void onPlayerCameOrWent() {
         mPlayerMoves = true;
-        mFeed.topFades = true;
+        mFeed.topMoves = true;
         try {
             syncButtonRows();
         } finally {
             mPlayerMoves = false;
-            mFeed.topFades = false;
+            mFeed.topMoves = false;
         }
     }
 
@@ -2679,8 +2690,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * How far the card runs on below the bar on this frame ({@code footPx}) and the most it ever
-     * does ({@code reachPx}), px ({@link ControlBarPlacement#footPx}). The glass is laid the whole
+     * How far the card runs on past the bar's flush edge on this frame ({@code footPx}) and the most it
+     * ever does ({@code reachPx}), px: below a row ({@link ControlBarPlacement#footPx}), out to the
+     * screen's side from a rail ({@link ControlBarPlacement#sideFootPx}). The glass is laid the whole
      * reach once, so a frame moves only the outline; a new reach dresses the glass again.
      */
     public void setFoot(int footPx, int reachPx) {
@@ -2690,6 +2702,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFootReachPx = reach;
         mView.setFootReachPx(reach);
         restyle(false);
+    }
+
+    /** How far a rail's card runs on past the bar to the screen's side, under a camera there, px. */
+    public int sideFootPx() {
+        return mView.form().isRail() ? mView.footPx() : 0;
     }
 
     /**
@@ -2761,9 +2778,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return new android.view.animation.PathInterpolator(ease[0], ease[1], ease[2], ease[3]);
     }
 
-    /** Whether the bar slides to its place. */
+    /** Whether the bar slides to its place; before the activity listens it is not on screen yet, and stands there. */
     private boolean slides() {
-        return !(mFullScreenHost != null && mFullScreenHost.reducedMotion())
+        return mFullScreenHost != null && !mFullScreenHost.reducedMotion()
             && android.animation.ValueAnimator.areAnimatorsEnabled()
             && com.termux.app.tiling.desktop.StackMotion.moveMs(mView.getContext()) > 0L;
     }
@@ -3384,6 +3401,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncFrequentApps(false);
     }
 
+    /**
+     * The apps ({@code AppRef#stableId}) the Dock in front and the top bar offer by a tap: the
+     * pinned ones, folders' included, where its layout holds them, and the Frequent apps shown.
+     */
+    @NonNull
+    public java.util.Set<String> appsInFront() {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        DockLayout front = dockLayout(mDockKind);
+        if (front != null && front.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS))
+            ids.addAll(FrequentAppsSource.pinnedIds(mView.getContext()));
+        mView.addFrequentShown(ids);
+        if (mTopBar != null) mTopBar.addFrequentShown(ids);
+        return ids;
+    }
+
     /** The Frequent apps to the views whose rows hold them; {@code fresh}: their icons are made again. */
     private void syncFrequentApps(boolean fresh) {
         mView.setFrequentApps(frequentApps(false), fresh);
@@ -3404,7 +3436,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             boolean holds = false;
             for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) {
                 holds |= (row.isTop() == top || (!top && kind == mStageKind))
-                    && row.holds(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS);
+                    && (row.holds(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS) || row.frequentPage());
             }
             // The editor's sheet shows the item with its apps before it is added.
             holds |= !top && mStageBoard && kind == mStageKind;
@@ -3457,6 +3489,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mRetroCase == null ? mHost.ink() : mRetroCase.inkOn(mHost.ink());
     }
 
+    private void inkKeyboardPeek() {
+        mKeyboardPeek.setInks(partInk(), lampAccent(), mRetroCase == null ? null : mRetroCase.inFront());
+    }
+
     /** What they light in: the lamp of the equipment the bar is dressed as, else the accent. */
     private int lampAccent() {
         return mRetroCase == null ? mHost.accent() : mRetroCase.lampOn(mHost.accent());
@@ -3481,7 +3517,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The case came to the front of a slide or left it: the parts that blend nothing change over ({@link #partInk}). */
     public void retroCaseTurned() {
-        mKeyboardPeek.setInks(partInk(), lampAccent());
+        inkKeyboardPeek();
         mHandle.setPillInk(partInk());
         if (mTitleLine != null && mTopBar != null) mTitleLine.setInk(mTopBar.inkColour());
         if (mDockLine != null) mDockLine.setInk(partInk());
@@ -3614,7 +3650,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         dressDockGlass(radius);
         mView.foldRow().dressPills(mHost::glass, true);
         dressHandle();
-        mKeyboardPeek.setInks(partInk(), lampAccent());
+        inkKeyboardPeek();
         if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
             // Only a card that can show wears glass; a hidden one keeps no entry.
             if (keyboardHandleShown() && mPeekRides && !mSheetBehind) {
@@ -5500,10 +5536,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     // ---- a held button's hint, and what a press did ------------------------------------------------
 
     @Nullable private DockHintCard mHintCard;
-    /** The button the hint is about, for its row. */
-    @Nullable private com.termux.app.controlbar.dock.DockButton mHintButton;
-    /** The view the hinted button stands in, and its cell there. */
-    @Nullable private ControlBarView mHintFrom;
     @Nullable private Runnable mEditDock;
 
     /** Who opens the Dock's editor for a hint's Edit Dock; null: the row does nothing. */
@@ -5511,7 +5543,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mEditDock = editDock;
     }
 
-    /** Button hints: holding a Dock button says what it does; off, it holds the key. */
+    /** Button hints: holding one of the launcher's own buttons says what it does. */
     public void setHints(boolean on) {
         mFeed.hints.set(on);
         if (!on && mHintCard != null) mHintCard.dismiss();
@@ -5524,32 +5556,32 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
-                          @NonNull android.graphics.Rect cell, boolean usable) {
-        return showHint(from, button, cell, usable, null);
+                          @NonNull android.graphics.Rect cell) {
+        return showHint(from, button, cell, null);
     }
 
     @Override
     public boolean onHintAsked(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
-                               @NonNull android.graphics.Rect cell, boolean usable, @NonNull Runnable gone) {
-        if (!showHint(from, button, cell, usable, gone)) return false;
+                               @NonNull android.graphics.Rect cell, @NonNull Runnable gone) {
+        if (!showHint(from, button, cell, gone)) return false;
         // As once a finger has lifted: a bar raised in full screen stays under the card.
         scheduleIdle();
         return true;
     }
 
     private boolean showHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
-                             @NonNull android.graphics.Rect cell, boolean usable, @Nullable Runnable gone) {
-        if (mHintCard == null) mHintCard = new DockHintCard(mView, this::onHintRow);
+                             @NonNull android.graphics.Rect cell, @Nullable Runnable gone) {
+        if (mHintCard == null) mHintCard = new DockHintCard(mView, hint -> {
+            if (mEditDock != null) mEditDock.run();
+        });
         int[] at = new int[2];
         from.getLocationOnScreen(at);
         cell.offset(at[0], at[1]);
         com.termux.app.controlbar.dock.DockAct up = button.up();
         DockHintText words = DockHintText.of(from.getContext(), button, from.nameOf(button.tap()),
-            up == null ? null : from.nameOf(up), usable, gone != null,
+            up == null ? null : from.nameOf(up),
             DockPreview.of(button.tap(), modes(), mDesktop::splitOutcome, mDesktop::paneOutcome, joinsBeside()));
         if (!mHintCard.show(words, cell, isRail(from), gone)) return false;
-        mHintButton = button;
-        mHintFrom = from;
         if (mWatch != null) mWatch.onButtonHint();
         return true;
     }
@@ -5660,33 +5692,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onHintGone() {
         if (mHintCard != null) mHintCard.dismiss();
-        forgetHint();
     }
 
     @Override
     public void onHintLeft() {
         if (mHintCard != null) mHintCard.leave();
-        forgetHint();
-    }
-
-    private void forgetHint() {
-        mHintButton = null;
-        mHintFrom = null;
-    }
-
-    /** The hint's row was chosen: the modifier stays on, or the Dock's editor opens. */
-    private void onHintRow(@NonNull DockHintText hint) {
-        if (hint.locks) lockThroughHint();
-        else if (!hint.holds && mEditDock != null) mEditDock.run();
-    }
-
-    /** The hinted modifier stays on, as its card says: armed or locked before, it is not let go. */
-    private void lockThroughHint() {
-        com.termux.app.controlbar.dock.DockButton hinted = mHintButton;
-        ControlBarView from = mHintFrom;
-        if (mHintCard != null) mHintCard.dismiss();
-        forgetHint();
-        if (hinted != null && from != null) onDockLock(from, hinted.tap());
     }
 
     @Override

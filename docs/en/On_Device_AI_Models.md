@@ -30,8 +30,8 @@ Every catalogue row shows **License: <id>** before you download. **Gemma** links
 Gemma terms and **CC-BY-4.0** to the Creative Commons page. There is no separate accept dialog in
 the Local model page; only `tai download` asks for `--accept-terms`.
 
-The embedders serve search, not chat. The **Dawn notes** feature uses EmbeddingGemma 2
-so Dawn notes can find notes by meaning. The EmbeddingGemma 2 files are single `.litertlm` files
+The embedders serve search by meaning, not chat: the Assistant finds settings with them, and programs use
+them through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings). The EmbeddingGemma 2 files are single `.litertlm` files
 with the tokenizer inside, read up to 2048 tokens, take text only for now, and only one LiteRT
 embedder is loaded at a time.
 
@@ -159,7 +159,7 @@ on Tier 2 phones and `gemma-4-e4b-it-litert-lm` on Tier 3.
 ## How loading works
 <!-- asked: how do I load an AI model myself | my AI model turns off by itself | load model -->
 
-You rarely need to load a model by hand. With **Model autoload** on, a request for a model:
+You rarely need to load a model by hand. With **Load models automatically** on, a request for a model:
 
 - uses it if it is already loaded;
 - loads it if it is installed and its safety check (the preflight) is clean;

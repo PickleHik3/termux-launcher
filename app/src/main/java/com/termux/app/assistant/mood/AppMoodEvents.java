@@ -16,15 +16,10 @@ public final class AppMoodEvents {
     public static final int SEND = 0;
     public static final int ANSWER_DONE = 1;
     public static final int ERROR = 2;
-    public static final int SETTING_APPLIED = 3;
-    /** No matching setting, or the apply failed. */
-    public static final int SETTING_FAILED = 4;
 
     // Per event: chemical, delta pairs. The event number is the saturation source id.
     private static final int[][] CHEMICALS = {
         {ADRENALINE},
-        {DOPAMINE, ENDORPHINS},
-        {CORTISOL, DOPAMINE, SEROTONIN},
         {DOPAMINE, ENDORPHINS},
         {CORTISOL, DOPAMINE, SEROTONIN},
     };
@@ -34,8 +29,6 @@ public final class AppMoodEvents {
         {0.08f, 0.05f},
         // Enough to show as concern, and faded away within a few minutes on the page's clock.
         {0.30f, -0.15f, -0.15f},
-        {0.25f, 0.15f},
-        {0.20f, -0.10f, -0.10f},
     };
 
     private AppMoodEvents() {

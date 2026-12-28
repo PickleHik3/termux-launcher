@@ -55,23 +55,6 @@ public class SystemImeOverHomeTest {
             KeyboardOverlayPolicy.overlapPx(false, DOCK, STACK_MARGIN, 0, IME - NAV_BAR));
     }
 
-    @Test
-    public void floatsKeepTheirRoomAndMeetTheStackTheKeyboardPushedUp() {
-        int restStackBottom = WINDOW_BOTTOM - NAV_BAR - STACK_MARGIN;
-        int push = KeyboardOverlayPolicy.systemImeTakePx(IME, NAV_BAR, 0);
-        int pushedStackBottom = restStackBottom - push;
-
-        assertEquals("the keyboard's top is the dock riding on it",
-            pushedStackBottom - DOCK,
-            KeyboardOverlayPolicy.homeKeyboardTopPx(false, push, pushedStackBottom, DOCK));
-        assertEquals("nothing up: no keyboard top", -1,
-            KeyboardOverlayPolicy.homeKeyboardTopPx(false, 0, restStackBottom, DOCK));
-        int inAppStack = DOCK + 700;
-        assertEquals("the in-app keyboard, in the stack, as before",
-            restStackBottom - inAppStack,
-            KeyboardOverlayPolicy.homeKeyboardTopPx(true, 0, restStackBottom, inAppStack));
-    }
-
     /** Where the content column ends, the root fitting {@code rootFitBottomPx} at its bottom. */
     private static int contentBottom(boolean home, int rootFitBottomPx) {
         int rootInnerBottom = WINDOW_BOTTOM - rootFitBottomPx;

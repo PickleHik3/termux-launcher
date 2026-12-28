@@ -465,7 +465,7 @@ public final class StackOverviewModel {
     @NonNull
     public static CardFacts.Workspace schematic(@NonNull TilingWorkspace workspace, long lit) {
         List<TilingPane> floats = new ArrayList<>();
-        for (TilingPane pane : workspace.floats()) if (!pane.isMinimised()) floats.add(pane);
+        for (TilingPane pane : TilingStack.stacked(workspace.floats())) if (!pane.isMinimised()) floats.add(pane);
         // A maximised pane in focus fills the Workspace, as the desktop shows it (#425).
         TilingPane focused = workspace.focusedPane();
         if (focused != null && focused.isMaximised() && !focused.isMinimised() && !focused.isFloat()) {

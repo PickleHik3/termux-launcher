@@ -169,6 +169,8 @@ public class TaiRemoteClientTest {
         String body = "[{\"error\":{\"code\":429,\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.RetryInfo\","
             + "\"retryDelay\": \"17s\"}]}}]";
         assertEquals(17_000L, TaiRemoteClient.rateLimitWaitMs(429, null, body, 0, 120_000L, 0L));
+        // An account with nothing left is not asked again.
+        assertEquals(-1L, TaiRemoteClient.rateLimitWaitMs(429, null, "{\"error\":{\"code\":\"insufficient_quota\"}}", 0, 120_000L, 0L));
         // The header wins over the body.
         assertEquals(2_000L, TaiRemoteClient.rateLimitWaitMs(429, "2", body, 0, 120_000L, 0L));
     }
@@ -210,6 +212,24 @@ public class TaiRemoteClientTest {
         assertEquals(200, reply.status);
         assertEquals(2, transport.sent.size());
         assertEquals(Collections.singletonList(3_000L), slept);
+    }
+
+    /** A model that takes neither answers all the same: each refused setting is left out, the rest stays. */
+    @Test
+    public void exchange_leavesOutTheSettingsAServerRefuses() throws Exception {
+        FakeTransport transport = new FakeTransport(
+            new TaiRemoteClient.Reply(400, "{'error':{'message':\"Unsupported value: 'temperature' does not support 0.2 with this model.\"}}", null),
+            new TaiRemoteClient.Reply(422, "{'detail':[{'type':'extra_forbidden','loc':['body','reasoning_effort']}]}", null),
+            new TaiRemoteClient.Reply(200, chatReply("ok"), null));
+        TaiRemoteClient.Reply reply = TaiRemoteClient.exchange(new JSONObject().put("model", "m").put("temperature", 0.2)
+            .put("reasoning_effort", "high").put("max_tokens", 9), 120_000L, transport, ms -> { });
+        assertEquals(200, reply.status);
+        assertEquals(3, transport.sent.size());
+        JSONObject second = new JSONObject(transport.sent.get(1)), third = new JSONObject(transport.sent.get(2));
+        assertFalse(second.has("temperature"));
+        assertEquals("high", second.getString("reasoning_effort"));
+        assertFalse(third.has("reasoning_effort"));
+        assertEquals(9, third.getInt("max_tokens"));
     }
 
     @Test
@@ -424,6 +444,22 @@ public class TaiRemoteClientTest {
         JSONObject retry = TaiRemoteClient.retryBody(sent, 400, "{\"error\":{\"message\":\"response_format is not supported\"}}");
         assertNotNull(retry);
         assertFalse(retry.has("response_format"));
+    }
+
+    @Test
+    public void retry_givesAnAnswerWithoutAThoughtAnEmptyOneWhereTheServiceMissesIt() throws Exception {
+        JSONObject sent = new JSONObject().put("model", "deepseek-reasoner").put("reasoning_effort", "high").put("messages", new JSONArray()
+            .put(new JSONObject().put("role", "user").put("content", "go"))
+            .put(new JSONObject().put("role", "assistant").put("content", "").put("reasoning_content", "Hm."))
+            .put(new JSONObject().put("role", "assistant").put("content", "Done.")));
+        String error = "{\"error\":{\"message\":\"The `reasoning_content` in the thinking mode must be passed back to the API.\"}}";
+        JSONObject retry = TaiRemoteClient.retryBody(sent, 400, error);
+        assertNotNull(retry);
+        assertEquals("high", retry.getString("reasoning_effort"));
+        JSONArray messages = retry.getJSONArray("messages");
+        assertFalse(messages.getJSONObject(0).has("reasoning_content"));
+        assertEquals("Hm.", messages.getJSONObject(1).getString("reasoning_content"));
+        assertEquals("", messages.getJSONObject(2).getString("reasoning_content"));
     }
 
     @Test

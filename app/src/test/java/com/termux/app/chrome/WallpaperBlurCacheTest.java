@@ -382,12 +382,9 @@ public class WallpaperBlurCacheTest {
     public void whileTheProgramOwnsTheColourTheFramesBakeNone() {
         source.colourOnDraw = true;
         source.vibrancyPercent = 140;
-        source.frameTint = GlassFrameTint.of(60, 10, 0xFF4F378B, 0xFFD0BCFF);
         cache.obtain(8, wallpaperFrame);
         assertEquals("the raw blur", 100, cache.bakedVibrancy());
-        assertEquals(GlassFrameTint.NONE, cache.bakedFrameTint());
         assertEquals("what the program applies", 140, cache.glassVibrancyPercent());
-        assertEquals(source.frameTint, cache.glassFrameTint());
         assertTrue(cache.glassColourOnDraw());
 
         // A colour change re-blurs nothing: the frames never carried it (#321).
@@ -401,7 +398,22 @@ public class WallpaperBlurCacheTest {
         source.colourOnDraw = false;
         cache.obtain(8, wallpaperFrame);
         assertEquals(80, cache.bakedVibrancy());
-        assertEquals(source.frameTint, cache.bakedFrameTint());
+    }
+
+    /** A new Vibrancy re-bakes every frame that bakes one; the bare wallpaper is never baked. */
+    @Test
+    public void aNewVibrancyRebakes() {
+        Bitmap plain = cache.obtain(12, wallpaperFrame);
+        int blurs = cache.blursRun();
+
+        source.vibrancyPercent = 140;
+        Bitmap vivid = cache.obtain(12, wallpaperFrame);
+        assertNotSame(plain, vivid);
+        assertEquals("re-baked", blurs + 1, cache.blursRun());
+        assertSame(vivid, cache.obtain(12, wallpaperFrame));
+        Bitmap wall = cache.obtain(0, wallpaperFrame);
+        assertSame("radius 0 is the wallpaper itself",
+            source.captured.get(source.captured.size() - 1), wall);
     }
 
     /** A level stored while nobody is choosing tells the owner the levels settled. */

@@ -44,7 +44,6 @@ public class HomePageFrontTest {
         }
         @Override public void releaseHomeFloatFocus() { leaving++; }
         @Override public boolean homeFloatFocused() { return false; }
-        @Override public boolean homeHoldsKeyboardUp() { return false; }
         @Override public boolean lowerKeyboard() { return false; }
         @Nullable @Override public PageKind committedKind() { return pages.committedKind(); }
         @NonNull @Override public View view() { throw new UnsupportedOperationException(); }

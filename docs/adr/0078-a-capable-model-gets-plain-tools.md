@@ -1,0 +1,134 @@
+---
+status: accepted
+date: 2026-12-28
+amends: 0035 (a capable model's settings change may apply without a tap, once the user said so for the chat), 0075 §2 and §4 (commands ask by risk, not each one; the everyday command is a program, not a terminal)
+---
+
+# A capable model gets plain tools, a small one stays guided
+
+Decided with the developer on 2026-12-28.
+
+The Assistant was built for a model on the phone: a window of 2048 to 4096 tokens, a shortlist of
+eight settings the app picks, guide parts sent with the question. Online models were then let in
+through the same engine with tools added beside it (ADR 0075). They inherited every limit made for
+the small one: the on-device model's window, a chat sent as text with no memory of what a tool
+printed, a shell as the only way to touch a file, and a card before each `ls`.
+
+## Decision
+
+1. **Two ways to answer, chosen by what the model can do.** *Guided* is the engine as it was, for a
+   model that takes no tools or has a small window: nothing in ADR 0035 or 0022 changes for it.
+   *Agent* is for a model that takes tools and has room for them. Where a model runs does not
+   decide; today every on-device model is guided and every online model that takes tools is an
+   agent.
+2. **The agent is a loop and a list of tools** (`assistant/agent`): the model answers or calls
+   tools, the app runs them and sends back what they returned, until the model answers with words.
+   The loop knows no tool by name. A tool is a name, a schema, a risk for the arguments it was given
+   and a run (`AgentTool`); adding one is adding a class.
+3. **The tools are the plain ones of a Linux machine**: `read`, `write`, `edit`, `ls`, `grep`,
+   `bash`, and `tool_search`, which brings in those not sent with every request. The file tools run
+   in the app; `bash` is a program started for that one command, so its output and exit code are
+   exact and nothing is guessed from a screen.
+4. **The launcher is one tool.** Settings, panes, Workspaces, apps and notifications are reached
+   through `launcher`, which calls what `launcherctl` calls, so the tool and the command cannot
+   differ. Help is the guide as files the model reads and searches like any others.
+5. **The Assistant's terminal stays, as the place for what needs a terminal**: a program that asks
+   questions, one that keeps running, a Workspace of panes. The page shows it as before. Its tools
+   come through `tool_search`. What `bash` runs shows in it too, copied there as it prints: the
+   program stays one of its own, the shell in the terminal knows nothing of it and gets an Enter
+   after it, and the model is told what the program said, never what the screen shows. A shell that
+   is busy, not there or in a Workspace shows nothing of it, and the page shows its last lines. The
+   user can hide the terminal, and it stays as they left it. (Typing a wrapper at the shell was
+   tried on paper: the first command would wait for the shell, and its end would again be a guess
+   from the prompt whenever the wrapper did not come back.)
+6. **The system prompt is short and the user's to change** (Settings), with a reset. The app adds
+   what only it knows and the user need not write: the phone, the shell, the prefix, the date, where
+   the guide lies. It is the same for every request of a chat.
+7. **A chat keeps what its tools were asked and what they returned**, and sends it again with the
+   next question. When it no longer fits, its older part is summed up as pi does it: the newest
+   20 000 tokens stay word for word, the model writes the rest down once, and the summary stands in
+   its place. This starts when 16 384 tokens of the window are left, or at a length the user set;
+   the user may turn it off. The window is the served model's own, never the on-device model's:
+   looked up by name in a list taken from pi's catalog (`model-windows.json`), 128 000 for a model
+   the list does not know, or what the user says. A request a service refuses as too long is
+   summed up and sent once more. What the model thought before its calls goes back to it with them, in
+   the field it came in and only to the model that thought it, as pi does: DeepSeek refuses a request
+   without it. A service that refuses the field gets the request again without it. Claude signs its
+   thought for the conversation it came from and refuses the request once that has changed, by a tool
+   more or by a summary: the request says that such a thought is to be left out instead, as pi's does.
+8. **Asking goes by risk**, in one of three modes the user picks:
+
+   | Mode | Asks before |
+   |---|---|
+   | Ask | anything that changes something |
+   | Auto (the default) | what changes or loses a file of the user's own, and a settings change |
+   | Full | what loses something of the user's: a delete, a move, a git command that is hard to take back |
+
+   The chat's own is what lies in its folder, whoever put it there: it is the chat's to change and
+   delete, unasked, in Auto and Full. Writing over a file of the user's is a change, not a loss: it
+   asks in Auto and not in Full. A command that writes to a file of the user's that is not there yet
+   makes one and asks nothing. In every mode these ask: a root action, typing in a terminal the
+   user shared, sending notifications to a service, and changing the mode itself or anything else
+   the user set for the Assistant, or applying a settings file, which may hold those.
+
+   "Allow for this chat" holds as in ADR 0075 §2: for that chat, until the process ends, never
+   written down. It is kept apart for changing the user's files, for losing them, for settings and
+   for each shared terminal (ADR 0075 §9), so a yes to one is no yes to another; a yes to a root
+   action, to sending notifications, to a setting changed by a command or to losing something in a
+   shared terminal is for that once. Telling a harmful command from a harmless
+   one is a guess from its words, once it is taken apart as a shell does it (`ShellLine`, `BashRisk`, `CommandRisk`),
+   and from what the shell and Python scripts it runs would do (`PythonRisk`); one that cannot be taken apart asks. The card then shows the lines that made it ask. It is a seat belt for mistakes, not a wall:
+   a program in another language, or a path only running it would tell, is not seen through.
+9. **A settings change asks with its card** in Ask and Auto, as in ADR 0035, and the card's
+   "Allow for this chat" is its "don't ask again": later changes of that chat then apply at once. In Full they apply at
+   once from the first. Either way each is checked against the registry and each has Undo; the
+   registry's check is never skipped.
+10. **Each chat has a folder of its own** to work in, `~/.assistant/chats/<id>`, under the hidden
+    folder where the Assistant's own things live, as other agents keep theirs. What it writes
+    elsewhere is the user's files. Nothing walls it off: it is the same user as every other program
+    here.
+
+11. **Chats are answered side by side.** A chat has one answer at a time; an online model answers up to
+    four chats at once, each with its own steps, cards, terminal and Stop, and a yes in one is no yes in
+    another. Four, because each may hold a shell, a program and a screen in a process that never ends,
+    and a free service takes few requests a minute. On the phone it is one, whose memory holds one model
+    at work. What finds no place waits, says what for, and goes out oldest first. The face, the status
+    line and the mood are the open chat's: an idle chat has an idle face while another works. The list
+    says which chats work, and a dot on its button that one waits for the user.
+12. **Steps stand where they were taken**, between the words before and after them. A step keeps how
+    long the answer was at that moment, so the order is the same while it is written, when the chat is
+    opened again and after the app was ended midway. Each step that ended is one quiet line with an icon
+    for its kind, which opens to all of it and what it printed. Three or more in one place are one line;
+    so is all above an answer's last words, once it has ended with steps in three or more places (chosen
+    by the developer from pictures, over leaving it all and over never folding). These lines look like
+    the model's thinking, with no box: a card is only for a step that asks. Boxes among the words looked
+    like the message box (chosen from pictures, over a count in the row under the answer and over a
+    small chip). What such a line opens is one close list: a circle on the thin line for each step, and
+    the words between them small, since they are not the answer (the developer's wish).
+13. **In doubt, as pi does it** (the developer, 2026-12-28): the goal is what pi's users have, with as
+    little steering of the model as can be. So a command has no time limit unless the model gives one,
+    the same call may be made again and again, and a request that fails in passing (a server's own fault,
+    a stream that broke off) is sent again three times, 2, 4 and 8 seconds apart. What the app adds to pi
+    is what a phone's owner needs and a model does not see: the questions of §8, the refusals that belong
+    to them, and Stop.
+14. **The face's mood is asked for by a part of the prompt that the user can switch off** (Settings,
+    Moods on the face; the developer's wish, 2026-12-28). It stands after the user's own instructions,
+    which it never changes, and the editor of the instructions shows its text. It asks for the eight
+    feelings in words, with a strength, and not for the eight chemicals of Kindalive that the app turns
+    them into: asked for chemicals, the same models moved our face less. It is on by default, since the
+    mood was asked for before there was a switch.
+15. **A model on the phone is not asked for its mood** (the developer's wish, 2026-12-28): only a
+    capable model can drive one. The face shows instead what the answer is doing (`AssistantLook`):
+    it thinks, works, asks, answers, and for a moment shows how it went. The same looks stand in for
+    the mood of an online model while Moods on the face is off. They are the ones the face wears
+    while it watches the terminal, which come first while it does.
+
+## Consequences
+
+- `AssistantEngine` loses its online branches once the agent answers for those models; the guide
+  tools and the settings shortlist are then the guided way's alone.
+- The limits of ADR 0075 (24 rounds, 6000 characters of one output) become a fuse no real work meets
+  and a cut the tools make of their own output, head and tail.
+- A model on the user's own server is an agent when it takes tools, however small it is. If such a
+  model does badly, whether the user may pick Guided for it is still to be decided; the app does not
+  guess from a name.

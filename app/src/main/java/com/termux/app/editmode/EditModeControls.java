@@ -72,8 +72,6 @@ public final class EditModeControls {
             null, R.string.appearance_row_keyboard_width));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_FLOAT_HEIGHT), kb,
             null, R.string.appearance_row_keyboard_float_height));
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), kb,
-            null, R.string.appearance_row_keyboard_split_gap));
         own(list, TrmxSurface.CONTROL_BAR, bar, R.string.edit_mode_bar_opacity, R.string.edit_mode_bar_blur);
         // On Docked the keyboard wears the bar's Opacity and Blur, and its card shows the bar's rows.
         list.get(list.size() - 2).alsoOn = kb;
@@ -97,8 +95,8 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.TINT, global, TrmxLookIds.TINT, R.string.edit_mode_tint));
         list.add(new Control(EditSession.Setting.DEPTH, global, "look.depth", R.string.edit_mode_depth));
         list.add(new Control(EditSession.Setting.SHINE, global, "look.shine", R.string.edit_mode_shine));
-        list.add(new Control(EditSession.Setting.EDGE_WIDTH, global, "look.edge_width", R.string.edit_mode_edge_width));
-        list.add(new Control(EditSession.Setting.GRAIN, global, "look.grain", R.string.edit_mode_grain));
+        list.add(new Control(EditSession.Setting.EDGE_WIDTH, global, TrmxLookIds.EDGE_WIDTH, R.string.edit_mode_edge_width));
+        list.add(new Control(EditSession.Setting.GRAIN, global, TrmxLookIds.FILM_GRAIN, R.string.edit_mode_grain));
         // Reading (#500): Contrast, the one reading control for every surface.
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTRAST), global,
             "terminal.contrast", R.string.edit_mode_contrast));
@@ -169,6 +167,8 @@ public final class EditModeControls {
             "terminal.cursor_blink", R.string.edit_mode_cursor_animation));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.EFFECT), win,
             "terminal.effect", R.string.edit_mode_effect));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTROL_STYLE), win,
+            "terminal.control_style", R.string.edit_mode_control_style));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EFFECT_STRENGTH), win,
             "terminal.effect_strength", R.string.edit_mode_effect_strength));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EFFECT_CURVE), win,
@@ -191,8 +191,6 @@ public final class EditModeControls {
             null, R.string.settings_x11_android_keyboard_title));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_AUTO_KEYBOARD), win,
             null, R.string.settings_x11_keyboard_follows_text_title));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DISPLAY_KEYBOARD_MODE), win,
-            null, R.string.settings_x11_keyboard_over_display_title));
         return Collections.unmodifiableList(list);
     }
 

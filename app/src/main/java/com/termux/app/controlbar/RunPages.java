@@ -30,6 +30,20 @@ public final class RunPages {
         return paged(fit, pins) ? AppDeckLayout.pageCount(pins, fit - 1) : 1;
     }
 
+    /**
+     * How many pins a page shows where a page of the frequent apps follows them: the next-apps cell
+     * always stands, so one fewer than fit. With no pins, or no room for one and the cell, there is no
+     * page to turn to.
+     */
+    public static int perPageBeforeFrequent(int fit, int pins) {
+        return pins > 0 && fit >= 2 ? fit - 1 : Math.max(0, fit);
+    }
+
+    /** How many pages the run has with the frequent apps' the last; with no pins theirs is the only one. */
+    public static int pageCountWithFrequent(int fit, int pins) {
+        return pins > 0 && fit >= 2 ? AppDeckLayout.pageCount(pins, fit - 1) + 1 : 1;
+    }
+
     /** The page {@code step} from {@code page}, held to the first and last: a swipe's, which never wraps. */
     public static int stepped(int page, int step, int pages) {
         return Math.max(0, Math.min(Math.max(1, pages) - 1, page + Integer.signum(step)));

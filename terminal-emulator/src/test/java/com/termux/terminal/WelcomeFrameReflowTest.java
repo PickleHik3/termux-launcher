@@ -5,8 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Text a shell printed once, framed, and the pane resized afterwards: the resize path the
- * launcher's welcome ({@code motd.sh}) relies on. A narrower pane wraps every printed line longer
+ * Text a shell printed once, framed, and the pane resized afterwards, as a program's greeting is. A narrower pane wraps every printed line longer
  * than itself onto the next row and a wider one joins them again, so a frame with a right edge
  * drawn to the print-time width tears, while a frame that is only a left edge with short corner
  * stubs keeps its glyphs in the first two columns at any width. Runs on the Standard engine;
@@ -27,7 +26,7 @@ public class WelcomeFrameReflowTest extends TerminalTestCase {
         "╰───────────────────────╯",
     };
 
-    /** Why the welcome has no right edge: printed at its full width, the box tears on narrowing. */
+    /** Printed at its full width, the box tears on narrowing. */
     public void testAClosedBoxAtTheFullWidthTearsWhenThePaneNarrows() {
         int width = CLOSED_BOX[1].length();
         print(width, CLOSED_BOX);

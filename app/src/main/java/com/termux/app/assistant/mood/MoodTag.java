@@ -89,6 +89,8 @@ public final class MoodTag {
             String pair = body.substring(from, to).trim();
             from = to + 1;
             if (pair.isEmpty()) continue;
+            // Some write "calm: 0.3" or "calm=0.3".
+            pair = pair.replace(':', ' ').replace('=', ' ');
             int space = firstSpace(pair);
             String word = (space < 0 ? pair : pair.substring(0, space)).toLowerCase(Locale.ROOT);
             int emotion = indexOf(word);

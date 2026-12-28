@@ -23,12 +23,6 @@ public final class PushPreview {
     /** Numbers per gap: the middle of what shows of it (along it, across it) and how long that is. */
     private static final int GAP = 3;
     private static final int ACROSS = 1;
-    /** Each gap's two sides, as rows of this plan's panes; reused by every move ({@link GapFaces}). */
-    @NonNull private final int[][] mFirsts;
-    @NonNull private final int[][] mSeconds;
-    @NonNull private final float[][] mFirstShown;
-    @NonNull private final float[][] mSecondShown;
-    @NonNull private final float[][] mFaces;
     @NonNull private final boolean[] mFlat;
     /** How far a straight line between two samples may stand off the layout, px. */
     private static final float SLACK_PX = 0.5f;
@@ -63,19 +57,9 @@ public final class PushPreview {
         mFirstEdge = firstEdge;
         mDragged = dragged;
         mGaps = gaps.size();
-        mFirsts = new int[mGaps][];
-        mSeconds = new int[mGaps][];
-        mFirstShown = new float[mGaps][];
-        mSecondShown = new float[mGaps][];
-        mFaces = new float[mGaps][];
         mFlat = new boolean[mGaps];
         for (int g = 0; g < mGaps; g++) {
             Windows.Edge e = gaps.get(g);
-            mFirsts[g] = rowsOf(ids, e.firstIds);
-            mSeconds[g] = rowsOf(ids, e.secondIds);
-            mFirstShown[g] = new float[e.firstIds.length * 4];
-            mSecondShown[g] = new float[e.secondIds.length * 4];
-            mFaces[g] = new float[e.handles() * 2];
             mFlat[g] = e.horizontal;
         }
         this.travels = travels;
@@ -169,9 +153,10 @@ public final class PushPreview {
             for (int i = 0; i < ids.length; i++) {
                 if (ids[i] != p.id) continue;
                 int at = i * PANE;
-                row[at] = p.left;
+                // The frame, which may go on past the pane's place under a camera at a side.
+                row[at] = p.left - p.reachLeft;
                 row[at + 1] = p.top;
-                row[at + 2] = p.right - p.left;
+                row[at + 2] = p.right + p.reachRight - row[at];
                 row[at + 3] = p.bottom - p.top;
                 row[at + 4] = p.clip.left;
                 row[at + 5] = p.clip.top;
@@ -263,39 +248,9 @@ public final class PushPreview {
         return at(ids.length * PANE + gap * GAP + (mFlat[gap] ? ACROSS : 0), d);
     }
 
-    /**
-     * Gap {@code gap}'s handles after a travel of {@code d}, as {@link Windows.Edge#handleX(int)} and
-     * the rest have them: the stretch of each along the gap, (from, to). Good until the next call.
-     */
-    @NonNull
-    public float[] facesAt(int gap, float d) {
-        shownAt(mFirsts[gap], d, mFirstShown[gap]);
-        shownAt(mSeconds[gap], d, mSecondShown[gap]);
-        float middle = at(ids.length * PANE + gap * GAP, d);
-        float half = at(ids.length * PANE + gap * GAP + 2, d) / 2f;
-        GapFaces.between(mFlat[gap], mFirstShown[gap], mSecondShown[gap], middle - half, middle + half, mFaces[gap]);
-        return mFaces[gap];
-    }
-
-    private void shownAt(@NonNull int[] panes, float d, @NonNull float[] out) {
-        for (int k = 0; k < panes.length; k++) {
-            int i = panes[k];
-            float left = leftAt(i, d);
-            float top = topAt(i, d);
-            out[k * 4] = Math.max(left, clipLeftAt(i, d));
-            out[k * 4 + 1] = Math.max(top, clipTopAt(i, d));
-            out[k * 4 + 2] = Math.min(left + widthAt(i, d), clipRightAt(i, d));
-            out[k * 4 + 3] = Math.min(top + heightAt(i, d), clipBottomAt(i, d));
-        }
-    }
-
-    @NonNull
-    private static int[] rowsOf(@NonNull long[] ids, @NonNull long[] of) {
-        int[] out = new int[of.length];
-        for (int k = 0; k < of.length; k++) {
-            for (int i = 0; i < ids.length; i++) if (ids[i] == of[k]) out[k] = i;
-        }
-        return out;
+    /** How long what shows of gap {@code gap} is after a travel of {@code d} ({@link Windows.Edge#shownLength}). */
+    public float lengthAt(int gap, float d) {
+        return at(ids.length * PANE + gap * GAP + 2, d);
     }
 
     /** Whether a travel of {@code d} leaves the anchored pane at its home. */

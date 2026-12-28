@@ -16,7 +16,6 @@ import com.termux.ai.AiModelDownloads;
 import com.termux.app.launcher.LauncherLockAccessibilityAccess;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.settings.UseAsSetting;
-import com.termux.app.statusbar.EssentialNotificationRules;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -76,9 +75,6 @@ public final class SetupCardSystem {
             done.add(SetupCards.NOTIFICATIONS);
         if (LauncherNotificationAccess.isEnabled(context))
             done.add(SetupCards.NOTIFICATION_ACCESS);
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-        if (!EssentialNotificationRules.load(prefs).isEmpty())
-            done.add(SetupCards.PINNED);
         if (isDefaultHome(context))
             done.add(SetupCards.HOME);
         if (MesaSetupRun.cardState(context) == MesaFirstSetup.CardState.DONE)

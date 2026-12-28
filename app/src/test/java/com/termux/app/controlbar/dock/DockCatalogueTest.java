@@ -74,9 +74,9 @@ public class DockCatalogueTest {
         DockCatalogue.Button form = DockCatalogue.ofAction("keyboard.set_form");
         assertNotNull(form);
         assertEquals(DockCatalogue.Value.FORM, form.value);
-        assertEquals("keyboard.set_form:form=split", form.carrying("split"));
-        assertSame(form, DockCatalogue.ofAction("keyboard.set_form:form=split"));
-        assertEquals("split", form.valueIn("keyboard.set_form:form=split"));
+        assertEquals("keyboard.set_form:form=floating", form.carrying("floating"));
+        assertSame(form, DockCatalogue.ofAction("keyboard.set_form:form=floating"));
+        assertEquals("floating", form.valueIn("keyboard.set_form:form=floating"));
         assertNull("no value carried", form.valueIn("keyboard.set_form"));
         assertNotNull(form.defaultValue());
         DockCatalogue.Button layout = DockCatalogue.ofAction("keyboard.select_layout");

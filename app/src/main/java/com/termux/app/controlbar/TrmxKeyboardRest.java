@@ -10,7 +10,7 @@ package com.termux.app.controlbar;
  *   up, the bar kept riding where it stood and the drawer kept the room above it. Under the bar it
  *   goes down for real, and the drawer's close brings back a keyboard you raised.</li>
  *   <li>Home is committed in front: Home arrives without the keyboard, unless Home asks for it (the
- *   Home keyboard always on, or the page in front left with it up: v1's Home keyboard memory). A
+ *   page in front left with it up: v1's Home keyboard memory). A
  *   keyboard you raised is only away for Home: the Workspace coming back brings it back.</li>
  * </ul>
  */
@@ -37,7 +37,7 @@ public final class TrmxKeyboardRest {
      * became Home ({@code wasHome} false, {@code home} true; a drag toward Home that is let go back
      * commits nothing, so the Workspace keeps its keyboard), the keyboard is up (or parked for a
      * hardware keyboard, which Home's arrival makes away for Home instead), and Home does not
-     * ask for it ({@code homeWantsKeyboard}: always on, or the page left with it up).
+     * ask for it ({@code homeWantsKeyboard}: the page left with it up).
      */
     public static boolean downOnHomeCommitted(boolean wasHome, boolean home, boolean keyboardUp,
                                               boolean homeWantsKeyboard) {

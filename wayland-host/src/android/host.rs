@@ -542,12 +542,14 @@ pub struct Toplevel {
     /// the map request (X11).
     class: WindowClass,
     /// The launcher shows it full screen (its SetFullscreen).
-    fullscreen: bool,
+    pub fullscreen: bool,
     /// Since when it has had its first buffer and waits for its xdg parent's announce
     /// (`announce_or_wait`); None when it does not wait.
     parent_wait: Option<Instant>,
     /// It asked for full screen before it was announced; the launcher hears it at announce.
-    asked_fullscreen: bool,
+    pub asked_fullscreen: bool,
+    /// It asked for full screen, or to leave it, and waits for the configure that answers.
+    owes_fullscreen: bool,
     /// The scale the launcher shows this toplevel at: its app's own, else the screen's density.
     scale: f64,
     /// A Wayland desktop's window (`pixel_clients`), decided at the first configure: a pane
@@ -1499,11 +1501,12 @@ impl State {
     }
 
     /// Sets or clears the full-screen state the launcher decided; the size comes with the view's
-    /// next configure.
+    /// next configure. An app that asked is answered, also when nothing changes.
     fn set_fullscreen(&mut self, id: i64, on: bool) {
         let Some(i) = self.toplevel_index(id) else { return };
         let t = &mut self.toplevels[i];
-        if t.fullscreen == on {
+        let owed = std::mem::take(&mut t.owes_fullscreen);
+        if t.fullscreen == on && !owed {
             return;
         }
         t.fullscreen = on;
@@ -1517,13 +1520,33 @@ impl State {
                     }
                 });
                 if x.is_initial_configure_sent() {
-                    x.send_pending_configure();
+                    if owed {
+                        x.send_configure();
+                    } else {
+                        x.send_pending_configure();
+                    }
                 }
             }
             Shell::X11(w) => {
                 let _ = w.set_fullscreen(on);
             }
             Shell::Layer(..) => {}
+        }
+    }
+
+    /// An xdg client asks for full screen or to leave it. The launcher's choice is the one answer it
+    /// gets: a configure sent before that would say no, which a browser takes as final. One the
+    /// launcher does not know yet is answered with the state as it stands.
+    fn ask_fullscreen(&mut self, surface: ToplevelSurface, on: bool) {
+        if let Some(i) = self.toplevel_index_for(surface.wl_surface()) {
+            self.request_fullscreen(i, on);
+            if self.toplevels[i].announced {
+                self.toplevels[i].owes_fullscreen = true;
+                return;
+            }
+        }
+        if surface.is_initial_configure_sent() {
+            surface.send_configure();
         }
     }
 
@@ -2405,7 +2428,10 @@ impl State {
                 self.toplevels[i].paced.remove_buffer();
                 if let Shell::Xdg(t) = &self.toplevels[i].shell {
                     // An unmapped xdg_toplevel starts over: its next bufferless commit must get
-                    // an initial configure again, and it maps as a new window.
+                    // an initial configure again, and it maps as a new window, not a full screen one.
+                    t.with_pending_state(|s| {
+                        s.states.unset(xdg_toplevel::State::Fullscreen);
+                    });
                     t.reset_initial_configure_sent();
                     self.withdraw(i);
                 }
@@ -3328,6 +3354,7 @@ impl State {
             class: WindowClass::Main,
             fullscreen: false,
             asked_fullscreen: false,
+            owes_fullscreen: false,
             scale: self.output_scale,
             pixel: false,
             output_integer: integer_scale(self.output_scale),
@@ -3388,6 +3415,7 @@ impl State {
         t.view_size = None;
         t.clamp_logged = false;
         t.fullscreen = false;
+        t.owes_fullscreen = false;
         if self.focused == Some(id) && id > 0 {
             self.release_all_keys();
             self.focused = None;
@@ -4149,22 +4177,11 @@ impl XdgShellHandler for State {
     }
 
     fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<WlOutput>) {
-        if let Some(i) = self.toplevel_index_for(surface.wl_surface()) {
-            self.request_fullscreen(i, true);
-        }
-        // Answered at once with the state as it stands; the launcher's choice follows.
-        if surface.is_initial_configure_sent() {
-            surface.send_configure();
-        }
+        self.ask_fullscreen(surface, true);
     }
 
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
-        if let Some(i) = self.toplevel_index_for(surface.wl_surface()) {
-            self.request_fullscreen(i, false);
-        }
-        if surface.is_initial_configure_sent() {
-            surface.send_configure();
-        }
+        self.ask_fullscreen(surface, false);
     }
 
     /// A drag on the app's own title bar: the launcher lifts the window as a carry. Resize

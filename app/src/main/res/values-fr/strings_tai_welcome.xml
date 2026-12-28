@@ -13,8 +13,8 @@
     <string name="tai_welcome_row_tidy_line">Corrige la ponctuation après la dictée.</string>
     <string name="tai_welcome_row_e4b_assistant_title">Assistant</string>
     <string name="tai_welcome_row_e4b_assistant_line">Répond aux questions et classe mieux les applis.</string>
-    <string name="tai_welcome_row_dawn_title">Intégration des notes Dawn</string>
-    <string name="tai_welcome_row_dawn_line">Permet à Dawn de trouver des notes par le sens, pas seulement par les mots saisis.</string>
+    <string name="tai_welcome_row_search_title">Recherche par le sens</string>
+    <string name="tai_welcome_row_search_line">Aide l’Assistant à trouver des paramètres par le sens.</string>
     <string name="tai_welcome_installed">Installé</string>
     <string name="tai_welcome_footer">Sélection : %1$s · %2$s libres</string>
     <string name="tai_welcome_wifi_only">Wi-Fi uniquement</string>

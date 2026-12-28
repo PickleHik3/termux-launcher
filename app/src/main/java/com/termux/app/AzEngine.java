@@ -45,13 +45,8 @@ public final class AzEngine {
         /** Whether the launcher's app catalogue is on at all. */
         boolean catalogEnabled();
 
-        /** The letters' view in use: the Dock's, a side column's or the pull tab's; null for none. */
+        /** The letters' view in use: the Dock's or a side column's; null for none. */
         @Nullable AzScrubRowView row();
-
-        /** How far the pull tab's slide has carried the row from where it rests, px (0 for any other). */
-        float rowSlideX();
-
-        float rowSlideY();
 
         /** The screen edge the letters are docked against; the fan opens away from it. */
         @NonNull PlaceLayout.Edge barEdge();
@@ -481,7 +476,7 @@ public final class AzEngine {
         int stripIconSizePx = Math.round(strip.iconSizePx);
         for (com.termux.app.launcher.model.LauncherAppEntry entry : entries) {
             Drawable artwork = com.termux.app.launcher.data.LauncherAppDataProvider
-                .artworkFor(mActivity, entry);
+                .artworkFor(mActivity, entry, host.labelInk());
             Drawable icon = artwork != null ? artwork : mActivity.getPackageManager().getDefaultActivityIcon();
             mAzStripIcons.add(icon);
             mAzStripVisuals.add(shelf().resolveFocusOutlineVisual(icon, stripIconSizePx));
@@ -614,9 +609,8 @@ public final class AzEngine {
     private AzScrubGesture.Bounds azBarScreenBounds() {
         if (row() == null) return AzScrubGesture.Bounds.EMPTY;
         row().getLocationOnScreen(mAzViewLocation);
-        // Where the bar rests, not where the pull tab's slide has carried it this frame.
-        float left = mAzViewLocation[0] - azRowSlideX();
-        float top = mAzViewLocation[1] - azRowSlideY();
+        float left = mAzViewLocation[0];
+        float top = mAzViewLocation[1];
         return new AzScrubGesture.Bounds(left, top, left + row().getWidth(),
             top + row().getHeight());
     }
@@ -673,7 +667,7 @@ public final class AzEngine {
         Drawable focusedIcon = interactionMode == LauncherAzGestureFxView.InteractionMode.ICON_TRACK_LOCKED
             && focusResult != null
             && focusResult.entry != null
-            ? com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(mActivity, focusResult.entry)
+            ? focusedArtwork(focusResult.entry)
             : null;
         if (focusedIcon == null && interactionMode == LauncherAzGestureFxView.InteractionMode.ICON_TRACK_LOCKED
             && focusResult != null && focusResult.entry != null) {
@@ -686,6 +680,26 @@ public final class AzEngine {
             : null;
         applyAzFxFocusedAppIcon(focusedIcon, focusedLabel);
     }
+
+    /** The held app's artwork for its bubble. A glyph's inked copy is kept while it is held: the bubble grows again for a new one. */
+    @Nullable
+    private Drawable focusedArtwork(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+        LauncherAzGestureFxView bubble = labelOverlay();
+        if (bubble == null || !com.termux.app.launcher.LauncherEntries.wearsGlyph(entry))
+            return com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(mActivity, entry);
+        int ink = bubble.labelInk();
+        if (mFocusedGlyph == null || mFocusedGlyphOf != entry || mFocusedGlyphInk != ink) {
+            mFocusedGlyph = com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(mActivity, entry, ink);
+            mFocusedGlyphOf = entry;
+            mFocusedGlyphInk = ink;
+        }
+        return mFocusedGlyph;
+    }
+
+    @Nullable private Drawable mFocusedGlyph;
+    @Nullable private com.termux.app.launcher.model.LauncherAppEntry mFocusedGlyphOf;
+    private int mFocusedGlyphInk;
+
     public void populateRawBounds(@Nullable View view, @NonNull RectF out) {
         if (view == null || !view.isShown() || view.getWidth() <= 0 || view.getHeight() <= 0) {
             out.setEmpty();
@@ -932,21 +946,9 @@ public final class AzEngine {
             labelOverlay().clearDrag();
         }
     }
-    /**
-     * The letters' rectangle as the scrub measures it: where the view stands on the screen, less
-     * whatever part of the pull tab's slide is still in flight, so a finger that took the tab is
-     * judged against the bar where it is about to stand rather than where the spring has it now.
-     */
+    /** The letters' rectangle as the scrub measures it: where the view stands on the screen. */
     private void populateAzRowRawBounds() {
         populateRawBounds(row(), mAzRowRawBounds);
-        if (mAzRowRawBounds.isEmpty()) return;
-        mAzRowRawBounds.offset(-azRowSlideX(), -azRowSlideY());
-    }
-    private float azRowSlideX() {
-        return mHost.rowSlideX();
-    }
-    private float azRowSlideY() {
-        return mHost.rowSlideY();
     }
     /**
      * The map between the canonical bottom-bar frame the whole scrub is written in and the screen

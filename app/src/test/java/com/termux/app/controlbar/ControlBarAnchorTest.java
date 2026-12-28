@@ -98,7 +98,7 @@ public class ControlBarAnchorTest {
 
         com.termux.app.chrome.RetroCaseSkin skin = new com.termux.app.chrome.RetroCaseSkin(1f);
         com.termux.app.chrome.RetroCase worn = com.termux.app.chrome.RetroCase.of(
-            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF1F2023, 0xFFD0BCFF);
+            com.termux.app.terminal.PaneRetroStyle.CRT, com.termux.app.chrome.RetroCase.Finish.STONE, 0);
         bar.setRetroCase(skin);
         skin.setCase(worn);
         skin.setShare(1f);

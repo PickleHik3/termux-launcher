@@ -22,9 +22,10 @@ import java.util.Collections;
 public class TrmxLookSettingsAdapterTest {
 
     private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
+    private int redressed;
     private final SettingsRegistry registry = new SettingsRegistry(which -> {
         throw new AssertionError("a look id reads no registry store");
-    }, Collections.emptyList(), Collections.singletonList(new TrmxLookSettingsAdapter(store)));
+    }, Collections.emptyList(), Collections.singletonList(new TrmxLookSettingsAdapter(store, () -> redressed++)));
 
     @Test
     public void aBarsOwnOpacityIsSavedInTheStoreAndReadBack() {
@@ -108,8 +109,8 @@ public class TrmxLookSettingsAdapterTest {
 
     @Test
     public void surfacesThatAlwaysWearTheLookHoldNoOwnId() {
-        assertNull(new TrmxLookSettingsAdapter(store).declaration("look.sheets.blur"));
-        assertNull(new TrmxLookSettingsAdapter(store).declaration("look.dock.opacity"));
+        assertNull(new TrmxLookSettingsAdapter(store, () -> { }).declaration("look.sheets.blur"));
+        assertNull(new TrmxLookSettingsAdapter(store, () -> { }).declaration("look.dock.opacity"));
         assertTrue(TrmxLookSettingsAdapter.claims("look.keyboard.opacity"));
     }
 
@@ -118,5 +119,30 @@ public class TrmxLookSettingsAdapterTest {
         registry.set("look.keyboard.opacity", "35");
         assertEquals("look.keyboard.opacity = 35", SettingsFile.line(registry, "look.keyboard.opacity"));
         assertEquals("look.windows.blur = follow", SettingsFile.line(registry, "look.windows.blur"));
+    }
+
+    /** Edit mode's Grain row copies this id: it follows Blur until set, and can go back. */
+    @Test
+    public void theGrainFollowsBlurUntilItIsSet() {
+        assertNotNull(registry.set("look", "custom").change());
+        assertNotNull(registry.set("look.custom.blur", "0").change());
+        assertEquals("0", registry.get("look.film_grain"));
+        assertEquals("look.film_grain = follow", SettingsFile.line(registry, "look.film_grain"));
+        assertNotNull(registry.set("look.film_grain", "5").change());
+        assertEquals(5, store.grainStop());
+        assertEquals("look.film_grain = 5", SettingsFile.line(registry, "look.film_grain"));
+        assertEquals("look.film_grain is 0–7", registry.set("look.film_grain", "8").refusal().reason);
+        assertNotNull(registry.set("look.film_grain", "follow").change());
+        assertFalse(store.grainSet());
+    }
+
+    /** Edit mode's Edge width row copies this id. */
+    @Test
+    public void theEdgeWidthIsSavedWhereTheGlassReadsItAndDrawnAtOnce() {
+        assertNotNull(registry.set("look.edge_width", "40").change());
+        assertEquals(40, store.edgeWidth());
+        assertEquals("the look store does not watch this value: the write asks for the redraw", 1, redressed);
+        assertEquals("look.edge_width = 40", SettingsFile.line(registry, "look.edge_width"));
+        assertNotNull(registry.set("look.edge_width", "9").refusal());
     }
 }

@@ -21,8 +21,9 @@ and VAJ editions do.
 
 Until 2.0.0 is out, the Trmx edition comes as a pre-release only.
 
-Open it once and let it finish its first start. Both apps are called **Trmx Launcher**: the new one's
-icon has a small x above the roof.
+Open it once and let it finish its first start. The two apps have much the same name and icon. To see
+which one you are in, open **Settings → System → About & help → Version and build**: the new one's
+package name is `io.trmx.tl`.
 
 ## 2. Take your settings along
 <!-- asked: how do I move my launcher settings to Trmx | my Dock layout did not copy to the new edition | import settings from Nix edition -->

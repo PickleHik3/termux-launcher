@@ -2,7 +2,7 @@
 <!-- What a feature asks the first time it is used, when its model is not on the phone yet. -->
 <resources>
     <string name="first_use_dictation_title">Dictate on this phone?</string>
-    <string name="first_use_dictation_body">A %1$s download, once. After that, what you say stays on this phone.</string>
+    <string name="first_use_dictation_body">A %1$s download, once. After that, your voice stays on this phone.</string>
     <string name="first_use_dictation_google">Use Google\'s</string>
     <string name="first_use_dictation_other">Use the phone\'s</string>
     <string name="first_use_dictation_never">Dictation doesn\'t run on this phone.</string>

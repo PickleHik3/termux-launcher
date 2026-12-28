@@ -239,6 +239,15 @@ public final class AppNotice {
         else MAIN.post(clear);
     }
 
+    /** Takes down the {@link #undoable} notice that offers {@code undo}, once that is no longer possible. */
+    @MainThread
+    public static void withdraw(@NonNull Context context, @NonNull Runnable undo) {
+        Activity fromContext = activityOf(context);
+        Activity activity = usable(fromContext) ? fromContext : current();
+        AppNoticeHostView host = usable(activity) ? hostFor(activity) : null;
+        if (host != null) host.withdraw(undo);
+    }
+
     /** A notice held for exactly as long as its kind is worth, rather than short-or-long. */
     public static void held(@Nullable Context context, @NonNull AppNoticeItem.Kind kind,
                             @Nullable CharSequence message, @NonNull AppNoticeItem.Hold hold) {

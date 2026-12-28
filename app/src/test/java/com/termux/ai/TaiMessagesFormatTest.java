@@ -73,6 +73,40 @@ public class TaiMessagesFormatTest {
         assertTrue(body.toString().contains("a.txt"));
     }
 
+    /** The server signs a thought for the conversation it came from and refuses it changed: it goes back as it came. */
+    @Test
+    public void aThoughtGoesBackSignedAndFirstInItsTurn() throws Exception {
+        String kept = "{'role':'assistant','content':'','reasoning_details':[{'type':'reasoning.text','text':'Hm.','signature':'x','index':0},"
+            + "{'type':'reasoning.encrypted','data':'D','index':1},{'type':'reasoning.text','text':'Nobody signed this.'}],'tool_calls':["
+            + "{'id':'c1','type':'function','function':{'name':'ping','arguments':''}}]},{'role':'tool','tool_call_id':'c1','content':'pong'}]}";
+        JSONObject body = request("{'model':'m','reasoning_effort':'high','tools':" + TOOLS + ",'messages':[{'role':'user','content':'Look'}," + kept);
+        assertEquals("user:text assistant:thinking,redacted_thinking,tool_use user:tool_result", outline(body.getJSONArray("messages")));
+        JSONArray turn = body.getJSONArray("messages").getJSONObject(1).getJSONArray("content");
+        assertEquals("Hm. x", turn.getJSONObject(0).getString("thinking") + " " + turn.getJSONObject(0).getString("signature"));
+        assertEquals("D", turn.getJSONObject(1).getString("data"));
+        assertEquals("high", body.getJSONObject("output_config").getString("effort"));
+        assertTrue(TaiMessagesFormat.bindsThoughts(body.toString()));
+
+        JSONObject plain = request("{'model':'m','messages':[{'role':'user','content':'What is \\'block_binding\\': ?'}," + kept);
+        assertFalse("without tools no thought is sent", plain.toString().contains("Hm."));
+        assertFalse(TaiMessagesFormat.bindsThoughts(plain.toString()));
+    }
+
+    /** Claude before 4.6 takes neither; each is refused by itself. */
+    @Test
+    public void aModelThatTakesNoThinkingIsAskedWithout() throws Exception {
+        JSONObject body = request("{'model':'m','reasoning_effort':'high','tools':" + TOOLS + ",'messages':[{'role':'user','content':'Look'},"
+            + "{'role':'assistant','content':'Done.','reasoning_details':[{'type':'reasoning.text','text':'Hm.','signature':'x'}]},"
+            + "{'role':'user','content':'Again'}]}");
+        JSONObject calm = TaiMessagesFormat.retryBody(body, 400, "{'error':{'message':'This model does not support the effort parameter.'}}");
+        assertFalse(calm.has("output_config"));
+        assertTrue(calm.has("thinking"));
+        JSONObject bare = TaiMessagesFormat.retryBody(calm, 400, "{'error':{'message':'adaptive thinking is not supported on this model'}}");
+        assertFalse(bare.has("thinking"));
+        assertEquals("user:text assistant:text user:text", outline(bare.getJSONArray("messages")));
+        assertNull("nothing left to leave out", TaiMessagesFormat.retryBody(bare, 400, "{'error':{'message':'thinking'}}"));
+    }
+
     @Test
     public void aPictureGoesAsItsBytesOrItsAddress() throws Exception {
         JSONArray content = request("{'model':'m','messages':[{'role':'user','content':[{'type':'text','text':'What is it?'},"
@@ -109,6 +143,7 @@ public class TaiMessagesFormatTest {
         JSONObject message = choice.getJSONObject("message");
         assertEquals("On it.", message.getString("content"));
         assertEquals("Hm.", message.getString("reasoning_content"));
+        assertEquals("x", message.getJSONArray("reasoning_details").getJSONObject(0).getString("signature"));
         JSONObject call = message.getJSONArray("tool_calls").getJSONObject(0);
         assertEquals("toolu_1", call.getString("id"));
         assertEquals("ls", new JSONObject(call.getJSONObject("function").getString("arguments")).getString("command"));
@@ -145,6 +180,8 @@ public class TaiMessagesFormatTest {
             "{'type':'message_stop'}"));
         assertEquals("On it.", sink.text("content"));
         assertEquals("Hm.", sink.text("reasoning_content"));
+        JSONArray thoughts = new JSONArray(sink.text("reasoning_details"));
+        assertEquals("Hm. x", thoughts.getJSONObject(0).getString("text") + " " + thoughts.getJSONObject(0).getString("signature"));
         assertEquals("0 toolu_1 run {'command':'ls'}|1 toolu_2 ping {}", sink.calls());
         JSONObject last = sink.events.get(sink.events.size() - 1);
         assertEquals("tool_calls", last.getJSONArray("choices").getJSONObject(0).getString("finish_reason"));

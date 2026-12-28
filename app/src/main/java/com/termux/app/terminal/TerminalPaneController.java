@@ -1254,6 +1254,9 @@ public class TerminalPaneController {
                 target.addView(this, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
+            slot.groundedBy(() -> {
+                if (mSlot == slot && isInSlot()) wearGround(slot);
+            });
             dress(slot);
         }
 
@@ -1265,12 +1268,13 @@ public class TerminalPaneController {
                 frame.setPaneShape(slot.cornerRadiusPx(), false);
                 frame.setBareRoom(slot.bareRoom());
                 frame.setTiled(slot.tiled());
+                frame.setSideInsets(slot.textLeftInsetPx(), slot.textRightInsetPx());
                 frame.setRimStrokePx(0f);
                 PaneRetroStyle own = slot.ownScreenEffect();
                 frame.setRetroStyle(own != null ? own : PaneRetroStyle.fromId(mRetroEffectId));
-                frame.setGlassListener((bend, rect, tint, groundTint) -> {
+                frame.setGlassListener((bend, rect, tint) -> {
                     tellSlotCurve(slot, frame, bend, rect);
-                    setTint(slot, tint, groundTint);
+                    setTint(slot, tint);
                 });
             }
             // A bare Workspace pane reaches under the top bar: its grid starts below it.
@@ -1280,6 +1284,12 @@ public class TerminalPaneController {
                 view.setTextBottomInsetPx(slot.textBottomInsetPx());
                 view.setHistoryBand(slot.historyBand());
             }
+            wearGround(slot);
+        }
+
+        /** The palette's background as the slot has it, behind the terminal. */
+        private void wearGround(@NonNull HostedFloatSlot slot) {
+            TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
             TerminalEmulator emulator = session == null ? null : session.getEmulator();
             int background = emulator != null
                 ? emulator.mColors.mCurrentColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND]
@@ -1313,16 +1323,12 @@ public class TerminalPaneController {
         }
 
         private int mTint = 0xFFFFFFFF;
-        private int mGroundTint = 0xFFFFFFFF;
 
-        /** The ground under the picture, here ({@code tint}) and round it, takes the phosphor's colour. */
-        private void setTint(@NonNull HostedFloatSlot slot, int tint, int groundTint) {
-            if (groundTint != mGroundTint) {
-                mGroundTint = groundTint;
-                slot.tinted(groundTint);
-            }
+        /** The ground under the picture, here and round it, takes the phosphor's colour. */
+        private void setTint(@NonNull HostedFloatSlot slot, int tint) {
             if (tint == mTint) return;
             mTint = tint;
+            slot.tinted(tint);
             invalidate();
         }
 
@@ -1339,7 +1345,7 @@ public class TerminalPaneController {
             if (worn != null) worn.setGlassListener(null);
             if (mSlot != null) {
                 mSlot.curved(0f, mCurveInSlot);
-                setTint(mSlot, 0xFFFFFFFF, 0xFFFFFFFF);
+                setTint(mSlot, 0xFFFFFFFF);
             }
             // The band under a Workspace's top bar was the slot's: the view leaves it behind.
             TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
@@ -1361,7 +1367,7 @@ public class TerminalPaneController {
             // A Workspace gives its tiles the room above the keyboard: they end over it by themselves,
             // on the way there too. The edge here is Home's, and stays as Home left it where there is
             // no Home, so a tile lifted for it stood over the pane above with no keyboard up.
-            int lift = focused && !mSlot.tiled() ? liftPx(target) : 0;
+            int lift = focused && mSlot.liftedOverKeyboard() ? liftPx(target) : 0;
             if (lift == 0) {
                 // Only a lift of this float's own is undone: the grid moves its cells too.
                 if (mLifted == target) putLiftBack();

@@ -62,9 +62,14 @@ public final class KeyboardMove {
      * How far the room's bottom, the Dock's top, stands below its up rest while the keyboard stands
      * {@code offsetPx} below its own ({@link #keyboardOffsetPx}), px. The keyboard may travel further
      * than the room's {@code roomTravelPx}: the Dock waits at its rest until the keyboard has come
-     * that far ({@link ControlBarPlacement#bottomAbovePx}), and on the way down rests before it.
+     * that far ({@link ControlBarPlacement#bottomAbovePx}), and on the way down rests before it. A Dock
+     * with fewer rows once the keyboard is down goes further than the keyboard's {@code travelPx}: evenly
+     * over all of that.
      */
-    public static float roomLeftPx(float offsetPx, float roomTravelPx) {
+    public static float roomLeftPx(float offsetPx, float roomTravelPx, float travelPx) {
+        if (travelPx > 0f && roomTravelPx > travelPx) {
+            return roomTravelPx * Math.max(0f, Math.min(1f, offsetPx / travelPx));
+        }
         return Math.max(0f, Math.min(offsetPx, roomTravelPx));
     }
 
@@ -73,8 +78,8 @@ public final class KeyboardMove {
      * rest, px: {@code downBottomPx} with it down and {@code roomTravelPx} higher with it up, on the
      * Dock's top all the way between them.
      */
-    public static float roomBottomPx(float downBottomPx, float roomTravelPx, float offsetPx) {
-        return downBottomPx - roomTravelPx + roomLeftPx(offsetPx, roomTravelPx);
+    public static float roomBottomPx(float downBottomPx, float roomTravelPx, float offsetPx, float travelPx) {
+        return downBottomPx - roomTravelPx + roomLeftPx(offsetPx, roomTravelPx, travelPx);
     }
 
     /**
@@ -82,9 +87,9 @@ public final class KeyboardMove {
      * the keyboard stands {@code offsetPx} below its up rest: they go with the Dock's top over the
      * {@code roomTravelPx} it goes ({@link #roomLeftPx}), so none waits for it or runs ahead.
      */
-    public static float panesShare(boolean opening, float offsetPx, float roomTravelPx) {
+    public static float panesShare(boolean opening, float offsetPx, float roomTravelPx, float travelPx) {
         if (roomTravelPx <= 0f) return 1f;
-        float down = roomLeftPx(offsetPx, roomTravelPx) / roomTravelPx;
+        float down = roomLeftPx(offsetPx, roomTravelPx, travelPx) / roomTravelPx;
         return opening ? 1f - down : down;
     }
 

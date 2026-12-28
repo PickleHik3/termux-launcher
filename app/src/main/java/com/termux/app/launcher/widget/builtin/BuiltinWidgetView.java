@@ -256,8 +256,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
     @Nullable private com.termux.app.terminal.PaneGlassBackdropView slab;
     /** The Look the slab wears now, or null while it wears none. */
     @Nullable private com.termux.app.terminal.PaneSurfaceStyle wornLook;
-    /** The alpha of the Look's tint the slab wears; what the card's ground is, see-through. */
-    private int wornTintAlpha;
+    /** The Look's tint as the slab wears it; its alpha is how see-through the card's ground is. */
+    private int wornTint;
     @Nullable private GlassSource glassSource;
     /**
      * The card's dress, shared with the AI pane: the glass entry (its door is the page, set while
@@ -348,6 +348,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * shapes the layout cut from it all read it, so a Corners change re-dresses them in place.
      */
     private final BuiltinWidgetCorner corner;
+    /** The Look's corner itself, which {@link #mostCornerPx} may hold {@link #corner} under. */
+    private float lookCornerPx;
 
     protected BuiltinWidgetView(@NonNull Context context, @NonNull BuiltinWidgetKind kind,
                                 @NonNull BuiltinWidgetServices services,
@@ -358,6 +360,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
         this.hostStyle = style;
         this.style = style;
         skin.setGround(style.card);
+        lookCornerPx = style.cornerRadiusPx;
         corner = new BuiltinWidgetCorner(style.cornerRadiusPx, style.density);
         background = new View(context);
         background.setId(android.R.id.background);
@@ -413,6 +416,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
             // The re-dress settles the style; the rebuild below builds in it.
             syncGlassRegistration();
         }
+        // The settings may hold the corner tighter, or let it go: the slab is cut at it too.
+        if (wearCorner(lookCornerPx)) dressSlab();
         rebuild();
     }
 
@@ -647,7 +652,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
         hostStyle = next;
         resolveStyle();
         // Freshly resolved, so the Look's corner as stored now; the rebuild cuts its shapes at it.
-        corner.set(next.cornerRadiusPx);
+        lookCornerPx = next.cornerRadiusPx;
+        corner.set(Math.min(lookCornerPx, mostCornerPx()));
         applyChrome();
         // Built below whatever the dress settles, so its own restyle is not built twice.
         dressSlab();
@@ -711,22 +717,32 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * the slab take it where they stand. Redraws only.
      */
     private void takeCorner(@NonNull com.termux.app.terminal.PaneSurfaceStyle source) {
-        if (!corner.set(com.termux.app.terminal.PaneGlass.radiusPx(source,
-                getResources().getDisplayMetrics().density))) {
-            return;
-        }
+        wearCorner(com.termux.app.terminal.PaneGlass.radiusPx(source, getResources().getDisplayMetrics().density));
+    }
+
+    /** Wears {@code look}, the Look's corner, as far as {@link #mostCornerPx} lets it; whether the corner moved. */
+    private boolean wearCorner(float look) {
+        lookCornerPx = look;
+        if (!corner.set(Math.min(look, mostCornerPx()))) return false;
         if (background.getBackground() instanceof GradientDrawable)
             ((GradientDrawable) background.getBackground()).setCornerRadius(groundRadiusPx());
         background.invalidateOutline();
         content.invalidateOutline();
         onCornerChanged();
+        return true;
     }
+
+    /** The widest corner the widget wears with its settings, whatever the Look's is; no limit but for a card with a shape of its own. */
+    protected float mostCornerPx() { return Float.MAX_VALUE; }
 
     /** The Look's corner moved under the widget, already re-dressed in place; see {@link #lookCornerRadiusPx}. */
     protected void onCornerChanged() { }
 
     /** The Look's corner as this widget wears it now, before the card holds it to its size. */
     protected final float lookCornerRadiusPx() { return corner.radiusPx(); }
+
+    /** The Look's corner itself, though the widget wears a tighter one ({@link #mostCornerPx}). */
+    protected final float ownLookCornerPx() { return lookCornerPx; }
 
     /**
      * The card's corner at its size now: the Look's, never more than a third of the card's
@@ -775,10 +791,27 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * round the whole square card.
      */
     private void wearOnSlab(@NonNull com.termux.app.terminal.PaneSurfaceStyle look) {
-        com.termux.app.terminal.PaneGlass.apply(look, this, slab, slabRadiusPx());
+        if (groundInContent()) {
+            com.termux.app.terminal.PaneGlass.applyUntinted(look, this, slab, slabRadiusPx());
+        } else {
+            com.termux.app.terminal.PaneGlass.apply(look, this, slab, slabRadiusPx());
+        }
         slab.setTiles(cardTiles, cardTileRadii, look);
         slab.setRim(slabRimRadius(), look);
         slab.setScreenCurve(glassCurve, glassCurveRect);
+    }
+
+    /**
+     * Whether what stands on the card brings the card's ground itself, at {@link #cardAlpha}: on
+     * glass the card then lays no tint and no fill of its own, or the glass would be tinted twice.
+     */
+    protected boolean groundInContent() { return false; }
+
+    /** {@link #groundInContent} changed its answer: the glass is dressed again, in place. */
+    protected final void onGroundInContentChanged() {
+        if (wornLook == null) return;
+        if (slab != null) wearOnSlab(wornLook);
+        applyChrome();
     }
 
     private float glassCurve;
@@ -853,7 +886,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
         if (bareWorn) return android.graphics.Color.alpha(bareDim);
         if (wornLook == null) return 255;
         int fill = android.graphics.Color.alpha(skin.fill());
-        return 255 - Math.round((255 - wornTintAlpha) * (255 - fill) / 255f);
+        return 255 - Math.round((255 - android.graphics.Color.alpha(wornTint)) * (255 - fill) / 255f);
     }
 
     /**
@@ -1014,10 +1047,12 @@ public abstract class BuiltinWidgetView extends FrameLayout
         slab.invalidateOutline();
         // The dress pass is where Live blur going on or off reaches the widgets.
         syncLiveGlass();
-        int tintAlpha = android.graphics.Color.alpha(source.paneGlassTintColor());
-        boolean chromeMoved = wornLook == null || tintAlpha != wornTintAlpha;
+        int tint = source.paneGlassTintColor();
+        int share = ink == null ? 0 : ink.floorShare();
+        boolean chromeMoved = wornLook == null || tint != wornTint || share != wornFloorShare;
+        wornFloorShare = share;
         wornLook = source;
-        wornTintAlpha = tintAlpha;
+        wornTint = tint;
         if (measureInk() || chromeMoved || styleMoved) applyChrome();
         return styleMoved;
     }
@@ -1184,6 +1219,33 @@ public abstract class BuiltinWidgetView extends FrameLayout
      */
     protected final int groundSurface() { return skin.ground(); }
 
+    /** {@link com.termux.app.chrome.WidgetInkSource#floorShare} of the glass worn; 0 with none. */
+    private int wornFloorShare;
+
+    /** How far the glass worn may be thickened for the text on it, in percent; 0 with none worn. */
+    protected final int floorShare() { return wornLook == null ? 0 : wornFloorShare; }
+
+    /** The opaque wallpaper behind this widget, as the band samples it; the card's ground before any. */
+    protected final int wallpaperBehind() {
+        com.termux.app.chrome.WidgetInkSource ink = preview ? null : inkSource(fedLook);
+        if (ink == null || !skin.place(this)) return groundSurface();
+        int wallpaper = ink.widgetWallpaper(skin.rect());
+        android.graphics.ColorMatrix evenOut = wornLook == null ? null : ink.widgetEvenOut(skin.rect());
+        return evenOut == null ? wallpaper : com.termux.app.chrome.EvenOutMatrix.applyTo(evenOut, wallpaper);
+    }
+
+    /**
+     * {@code ground} with as much of the worn glass's Tint as shows on a card: the Tint is the
+     * slab's, and the card's fill, in no Tint, covers more of it the more solid the glass is.
+     */
+    protected final int glassTinted(int ground) {
+        com.termux.app.chrome.WidgetInkSource ink = wornLook == null ? null : inkSource(wornLook);
+        int card = cardAlpha();
+        if (ink == null || card == 0) return ground;
+        float slabs = android.graphics.Color.alpha(wornTint) * (255 - android.graphics.Color.alpha(skin.fill())) / 255f;
+        return androidx.core.graphics.ColorUtils.blendARGB(ground, ink.tinted(ground), Math.min(1f, slabs / card));
+    }
+
     /** {@link #widgetId()} of a view no record stands behind. */
     public static final int NO_WIDGET_ID = Integer.MIN_VALUE;
 
@@ -1343,7 +1405,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
             background.setBackground(android.graphics.Color.alpha(bareDim) == 0 ? null
                 : new SoftDim(bareDim));
         } else if (wornLook != null) {
-            if (android.graphics.Color.alpha(skin.fill()) == 0) {
+            if (groundInContent() || android.graphics.Color.alpha(skin.fill()) == 0) {
                 background.setBackground(null);
             } else {
                 GradientDrawable fill = new GradientDrawable();

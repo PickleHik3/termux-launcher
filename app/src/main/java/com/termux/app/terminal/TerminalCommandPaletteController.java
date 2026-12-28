@@ -41,10 +41,12 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import juloo.keyboard2.KeyValue;
 
@@ -290,6 +292,8 @@ public final class TerminalCommandPaletteController
      * Rebuilt with the rows so a stale icon can never outlive the app row it belonged to.
      */
     private final Map<String, Drawable> mRowIcons = new HashMap<>();
+    /** The keys of {@link #mRowIcons} that are the launcher's own bare glyphs, which the view inks. */
+    private final Set<String> mRowGlyphs = new HashSet<>();
     /** The phone inside a contact row's call chip; white, so it reads on the glass. */
     @Nullable private Drawable mCallIcon;
     @Nullable private Drawable mWindowIcon;
@@ -311,8 +315,8 @@ public final class TerminalCommandPaletteController
         java.util.Collections.emptyList();
     /** Whether contact search is live: the permission granted. */
     private boolean mContactsAccess;
-    /** Whether {@link #mContacts} is this show's load, rather than the empty list it starts as. */
-    private boolean mContactsLoaded;
+    /** The row keys of the apps one tap away where this show opened ({@link CommandPaletteTrmxHost#appsInReach}). */
+    @NonNull private Set<String> mAppsInReach = new HashSet<>();
     /** Whether this show already asked for contact access; the allow row stays hidden once it has. */
     private boolean mContactsRequested;
 
@@ -553,6 +557,7 @@ public final class TerminalCommandPaletteController
         mCaptureStroke = "";
         mCaptureConflict = null;
         mFocus = 0;
+        mOnTiles = false;
         mOpen = true;
         mKeysUnder.opening();
         com.termux.app.chrome.UnderGlass.over(this);
@@ -566,11 +571,13 @@ public final class TerminalCommandPaletteController
         mContactShortcuts = TerminalCommandPalette.buildContactShortcuts();
         // Contact search is live only with contact access; the cache warms
         // with the palette so a first query does not sweep the contacts itself.
-        mContacts = java.util.Collections.emptyList();
-        mContactsLoaded = false;
         mContactsAccess = ContextCompat.checkSelfPermission(mUiContext,
             Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
         mContactsRequested = false;
+        // The last show's list stands until this one's is in, so the people are there at once.
+        if (!mContactsAccess) mContacts = java.util.Collections.emptyList();
+        mAppsInReach = new HashSet<>();
+        for (String app : mTrmxHost.appsInReach()) mAppsInReach.add(CommandPaletteStrip.appKey(app));
         if (mContactsAccess) {
             CommandPaletteContacts.load(mUiContext, this::onContactsLoaded);
         }
@@ -1355,6 +1362,7 @@ public final class TerminalCommandPaletteController
         mRowEntries.clear();
         mTapOnly.clear();
         mRowIcons.clear();
+        mRowGlyphs.clear();
         switch (mMode) {
             case ARGUMENT:
                 rows.add(CommandPaletteView.Row.notice(mUiContext
@@ -1472,8 +1480,7 @@ public final class TerminalCommandPaletteController
         for (CommandPaletteFilter.Entry entry : found) {
             com.termux.app.launcher.model.LauncherAppEntry app = appsByKey.get(entry.iconKey);
             if (app != null) {
-                Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app);
-                if (artwork != null) mRowIcons.put(entry.iconKey, artwork);
+                putRowIcon(entry.iconKey, app);
             }
             addEntryRow(rows, entry);
         }
@@ -1482,7 +1489,7 @@ public final class TerminalCommandPaletteController
             if (offersShell()) {
                 // With nothing else listed the keys reach it at once; under other rows, a tap.
                 addEntryRow(rows, TerminalCommandPalette.buildShellEntry(mUiContext, query.text,
-                    found.isEmpty() ? "↓ ⏎" : ""));
+                    found.isEmpty() ? "↑ ⏎" : ""));
             } else if (found.isEmpty()) {
                 rows.add(CommandPaletteView.Row.notice(
                     mUiContext.getString(R.string.palette_no_match, upper(mQuery))));
@@ -1569,13 +1576,22 @@ public final class TerminalCommandPaletteController
 
     /**
      * The empty query: the rows the user uses most (actions and contacts run here, apps opened
-     * anywhere, by decayed use, {@link CommandPaletteStrip#pickTileKeys} ranking them), All apps as one tile
-     * among them. Typing replaces them with the results.
+     * anywhere, by decayed use, {@link CommandPaletteStrip#pickTileKeys} ranking them), the apps in
+     * reach behind the others, All apps as one tile among them and two people last. Typing replaces
+     * them with the results.
      */
     private void buildMostUsedTiles(@NonNull List<CommandPaletteView.Row> rows) {
         TileResolver resolver = new TileResolver();
+        List<String> starred = new ArrayList<>();
+        if (mContactsAccess) {
+            for (CommandPaletteContacts.Contact contact : mContacts) {
+                if (contact.starred) starred.add(CommandPaletteStrip.contactKey(contact.contactId,
+                    contact.lookupKey, contact.firstNumber()));
+            }
+        }
         List<String> keys = CommandPaletteStrip.pickTileKeys(
-            CommandPaletteStrip.tileUsage(mRowUsage, mAppUsage), resolver::canResolve,
+            CommandPaletteStrip.tileUsage(mRowUsage, mAppUsage), mAppsInReach,
+            CommandPaletteStrip.people(mRowUsage, starred, resolver::canResolve), resolver::canResolve,
             DEFAULT_TILE_TOOLS, BAR_TILE_COUNT, CommandPaletteTrmxSet.TOOL_ALL_APPS);
         for (String key : keys) {
             CommandPaletteFilter.Entry entry = resolver.resolved.get(key);
@@ -1631,14 +1647,17 @@ public final class TerminalCommandPaletteController
         String shortcut = entry.shortcutLabel();
         Drawable callIcon = contact ? callIcon() : null;
         // An app's icon already says it is an app; the word stays for the screen reader.
-        rows.add(CommandPaletteView.Row.entry(entry.title, description, shortcut,
+        CommandPaletteView.Row row = CommandPaletteView.Row.entry(entry.title, description, shortcut,
             entry.isAppRow() && entry.hint == null ? "" : shortcut, entry.enabled,
             entry.iconKey != null ? mRowIcons.get(entry.iconKey)
                 : CommandPalettePlaceRows.CATEGORY_WINDOWS.equals(entry.category)
                     ? windowIcon() : null,
             // A contact row carries its call button; no other row has one, the allow row included.
             // A search result and a most-used tile alike: the icon loads with the first one.
-            callIcon != null ? new CommandPaletteView.Row.Action(callIcon) : null));
+            callIcon != null ? new CommandPaletteView.Row.Action(callIcon) : null);
+        if (contact) row = row.withInitials(CommandPaletteTiles.initials(entry.title));
+        else if (entry.iconKey != null && mRowGlyphs.contains(entry.iconKey)) row = row.withGlyph();
+        rows.add(row);
         mRowEntries.add(entry);
     }
 
@@ -1699,17 +1718,13 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * Down or Up on the results ({@code forward} for Down): Down to the next chip along the row,
-     * a weaker match, and Up back toward the best one at its start
-     * ({@link CommandPaletteTiles#step}); Left and Right stay the query's caret. Stops at either
-     * end.
+     * An arrow on the results: Up to the line above, a weaker match, and Down back toward the best
+     * one beside the query line ({@link CommandPaletteTiles#step}). Stops at the ends.
      */
-    private void moveFocus(boolean forward) {
+    private void moveFocus(@NonNull CommandPaletteTiles.Way way) {
         if (mView == null || mRowEntries.isEmpty()) return;
-        int count = mRowEntries.size();
-        boolean[] selectable = new boolean[count];
-        for (int i = 0; i < count; i++) selectable[i] = mRowEntries.get(i) != null;
-        int next = CommandPaletteTiles.step(mFocus, forward, selectable, count);
+        mOnTiles = true;
+        int next = mView.step(mFocus, way);
         if (next == mFocus) return;
         mFocus = next;
         CommandPaletteFilter.Entry picked = mRowEntries.get(next);
@@ -1783,14 +1798,13 @@ public final class TerminalCommandPaletteController
             }
             com.termux.app.launcher.model.LauncherAppEntry app = mApps.get(stableId);
             if (app == null || CommandPaletteTrmxSet.isLauncherItself(mUiContext, app)) return null;
-            Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app);
             // A tile opens an app as the app rows do, ending in the same hint.
             CommandPaletteTrmxSet.Row row =
                 new CommandPaletteTrmxSet.Row(CommandPaletteTrmxSet.sectionOf(app), app);
             CommandPaletteFilter.Entry entry = CommandPaletteTrmxSet.entryFor(mUiContext, row,
                 CommandPaletteTrmxSet.hintText(mUiContext,
                     CommandPaletteTrmxSet.hintOf(row, mTrmxHost::windowOpen)), mAppShortcuts);
-            if (artwork != null && entry.iconKey != null) mRowIcons.put(entry.iconKey, artwork);
+            if (entry.iconKey != null) putRowIcon(entry.iconKey, app);
             return entry;
         }
 
@@ -1808,7 +1822,7 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * The contact a tile key names, from this show's contact cache once it has loaded; null before
+     * The contact a tile key names, from the contact cache; null before the first one has loaded
      * (the tiles fill in when it lands) and without contact access.
      */
     @Nullable
@@ -1817,7 +1831,6 @@ public final class TerminalCommandPaletteController
         JSONObject arguments = CommandPaletteStrip.argumentsOf(key);
         long contactId = arguments == null ? -1 : arguments.optLong("contact_id", -1);
         if (contactId < 0) return null;
-        if (!mContactsLoaded) return null;
         for (CommandPaletteContacts.Contact contact : mContacts)
             if (contact.contactId == contactId) return contact;
         return null;
@@ -1894,17 +1907,19 @@ public final class TerminalCommandPaletteController
 
         @Override public void onBackspace() { backspace(); }
         @Override public void onCommit() { commit(); }
-        @Override public void onCursor(int delta) { moveQueryCursor(delta); }
-        @Override public void onLine(int delta) { moveFocus(delta > 0); }
+        @Override public void onCursor(int delta) { moveAlong(delta); }
+        @Override public void onLine(int delta) {
+            moveFocus(delta > 0 ? CommandPaletteTiles.Way.DOWN : CommandPaletteTiles.Way.UP);
+        }
         @Override public boolean onKeyCode(int keyCode) { return handleKeyCode(keyCode); }
     }
 
     private boolean handleKeyCode(int keyCode) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_DPAD_UP: moveFocus(false); return true;
-            case KeyEvent.KEYCODE_DPAD_DOWN: moveFocus(true); return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT: moveQueryCursor(-1); return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: moveQueryCursor(1); return true;
+            case KeyEvent.KEYCODE_DPAD_UP: moveFocus(CommandPaletteTiles.Way.UP); return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: moveFocus(CommandPaletteTiles.Way.DOWN); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT: moveAlong(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: moveAlong(1); return true;
             case KeyEvent.KEYCODE_DEL: backspace(); return true;
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER: commit(); return true;
@@ -1942,6 +1957,19 @@ public final class TerminalCommandPaletteController
         return Math.max(0, Math.min(mQueryCursor, mQuery.length()));
     }
 
+    /**
+     * Whether Up or Down walked onto the results: Left and Right then go along their lines, until
+     * the query changes.
+     */
+    private boolean mOnTiles;
+
+    /** Left or Right: along the results once an arrow walked onto them, or with nothing typed to edit; else the caret. */
+    private void moveAlong(int delta) {
+        if (delta != 0 && mMode != Mode.ARGUMENT && (mOnTiles || mQuery.isEmpty()))
+            moveFocus(delta < 0 ? CommandPaletteTiles.Way.LEFT : CommandPaletteTiles.Way.RIGHT);
+        else moveQueryCursor(delta);
+    }
+
     private void moveQueryCursor(int delta) {
         if (mQuery.isEmpty()) return;
         int moved = Math.max(0, Math.min(clampedQueryCursor() + delta, mQuery.length()));
@@ -1952,6 +1980,7 @@ public final class TerminalCommandPaletteController
 
     private void onQueryChanged() {
         mGlanceOffer = false;
+        mOnTiles = false;
         if (mMode == Mode.ARGUMENT) {
             // Nothing is focusable in argument mode; the buffer itself is the target.
             mFocus = -1;
@@ -1979,9 +2008,16 @@ public final class TerminalCommandPaletteController
 
     private void onContactsLoaded(@NonNull List<CommandPaletteContacts.Contact> contacts) {
         mContacts = contacts;
-        mContactsLoaded = true;
         // The tiles the empty query offers can hold a contact.
         if (mOpen && mMode == Mode.LIST) rebuildRows();
+    }
+
+    /** The icon {@code app}'s row wears; one of the launcher's own is a copy, for the view to ink. */
+    private void putRowIcon(@NonNull String key, @NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
+        Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app, android.graphics.Color.WHITE);
+        if (artwork == null) return;
+        mRowIcons.put(key, artwork);
+        if (com.termux.app.launcher.LauncherEntries.wearsGlyph(app)) mRowGlyphs.add(key);
     }
 
     /** The glyph a window jump row wears, so it is not a blank tile. */
@@ -1992,11 +2028,13 @@ public final class TerminalCommandPaletteController
         return mWindowIcon;
     }
 
-    /** The phone inside a contact row's call chip; white, so it reads on the glass. */
+    /** The phone inside a contact row's call chip; the view inks it for the chip. */
     @Nullable
     private Drawable callIcon() {
-        if (mCallIcon == null)
-            mCallIcon = ContextCompat.getDrawable(mUiContext, R.drawable.ic_palette_dial);
+        if (mCallIcon == null) {
+            Drawable icon = ContextCompat.getDrawable(mUiContext, R.drawable.ic_palette_dial);
+            mCallIcon = icon == null ? null : icon.mutate();
+        }
         return mCallIcon;
     }
 

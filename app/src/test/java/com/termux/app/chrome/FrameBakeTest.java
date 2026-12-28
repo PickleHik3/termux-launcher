@@ -31,12 +31,12 @@ public class FrameBakeTest {
     public void aBlurredFrameCarriesTheGlassColour() {
         Bitmap blurred = filled(MUTED);
 
-        Bitmap frame = FrameBake.finish(blurred, 12, 150, GlassFrameTint.NONE, false);
+        Bitmap frame = FrameBake.finish(blurred, 12, 150, false);
 
         assertNotNull(frame);
         assertTrue("the blurred copy is the bake's own, and let go", blurred.isRecycled());
         assertEquals("Vibrancy is baked into what the glass samples",
-            GlassVibrancy.apply(GlassVibrancy.bakeMatrix(150, GlassFrameTint.NONE), MUTED),
+            GlassVibrancy.apply(GlassVibrancy.bakeMatrix(150), MUTED),
             frame.getPixel(0, 0));
     }
 

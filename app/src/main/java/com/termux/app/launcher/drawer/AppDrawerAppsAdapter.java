@@ -1,5 +1,6 @@
 package com.termux.app.launcher.drawer;
 
+import android.graphics.Color;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -22,7 +23,7 @@ import java.util.List;
  * The artwork comes from {@link AppShelf#bindRenderedIcon} — the same rendered, byte-budgeted
  * cache the dock draws from, so a drawer cell and a dock icon of the same pixel size are literally
  * one drawable, rendered on the worker and faded in when it is not held yet — the label colour
- * from {@link AppShelf#getLauncherTextColor()}, the tap from
+ * from {@link AppShelf#drawerTextColor()}, the tap from
  * {@link AppShelf#launchEntryFromDrawer} and the long press from
  * {@link AppShelf#bindDrawerAppContextLongPress}. A cell that owned any of those would be
  * the second copy that drifts: the dock's launch ladder alone carries the clone-profile branch, the
@@ -78,6 +79,8 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     private static final Object HIGHLIGHT_PAYLOAD = new Object();
     /** The glass a result row adds under a see-through sheet ({@link AppDrawerResultVeil}); 0 for none. */
     private int mResultVeil;
+    /** The ink that reads on that veil; transparent for the card's own. */
+    private int mResultInk;
     private static final Object VEIL_PAYLOAD = new Object();
 
     public AppDrawerAppsAdapter(@Nullable AppShelf shelf) {
@@ -259,12 +262,14 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     }
 
     /**
-     * The veil every search result's row wears ({@link AppDrawerResultVeil}), set where the drawer's
-     * glass is dressed; the rows on screen take it at once, a change only.
+     * The veil every search result's row wears ({@link AppDrawerResultVeil}) and the ink that reads
+     * on it (transparent for the card's own), set where the drawer's glass is dressed; the rows on
+     * screen take them at once, a change only.
      */
-    public void setResultVeil(int veil) {
-        if (mResultVeil == veil) return;
+    public void setResultVeil(int veil, int ink) {
+        if (mResultVeil == veil && mResultInk == ink) return;
         mResultVeil = veil;
+        mResultInk = ink;
         if (mSearchRowPresentation && getItemCount() > 0) {
             notifyItemRangeChanged(0, getItemCount(), VEIL_PAYLOAD);
         }
@@ -314,6 +319,11 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
         return new Cell(root);
     }
 
+    private void veil(@NonNull AppDrawerSearchResultRowView row) {
+        int card = mShelf == null ? Color.WHITE : mShelf.drawerTextColor();
+        row.setReadingVeil(mResultVeil, Color.alpha(mResultInk) == 0 ? card : mResultInk);
+    }
+
     /** True when every queued payload is a highlight or veil change, so the row need not rebind. */
     private static boolean onlyLightPayloads(@NonNull List<Object> payloads) {
         for (Object payload : payloads) {
@@ -331,7 +341,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
                 if (payload == HIGHLIGHT_PAYLOAD) {
                     holder.cell.setKeyboardHighlight(position == mHighlightedPosition);
                 } else if (holder.cell instanceof AppDrawerSearchResultRowView) {
-                    ((AppDrawerSearchResultRowView) holder.cell).setReadingVeil(mResultVeil);
+                    veil((AppDrawerSearchResultRowView) holder.cell);
                 }
             }
             return;
@@ -354,7 +364,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
             CategoryLabelLookup lookup = mCategoryLookup;
             ((AppDrawerSearchResultRowView) holder.cell).setCategoryLabel(
                 lookup == null ? null : lookup.categoryLabelFor(item.app));
-            ((AppDrawerSearchResultRowView) holder.cell).setReadingVeil(mResultVeil);
+            veil((AppDrawerSearchResultRowView) holder.cell);
         }
 
         // Last, and not optional. A cell the auto-scroll binds mid-scrub has to arrive already

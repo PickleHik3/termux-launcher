@@ -22,8 +22,9 @@ import java.util.Set;
  *   <li>{@code max_tokens} must be there, and it counts the model's thinking too, so a cap made for
  *   the answer alone gets {@link #THINKING_ROOM} on top.</li>
  *   <li>{@code temperature}, {@code top_p} and {@code top_k} stay out: newer Claude models refuse them.</li>
- *   <li>The model's thinking is not sent back: the shape above has no place for its signature, and a
- *   history with all of it left out is accepted.</li>
+ *   <li>With tools the model's thinking goes back as it came, in {@code reasoning_details} as OpenRouter
+ *   writes it. It is signed for the conversation it came from, and one that has changed since (a tool more,
+ *   an older part summed up) is refused whole; {@link #BETA} has the server leave the thought out instead.</li>
  *   <li>A call and its result only stand as such beside the tools they came from. A request that
  *   offers none has them as plain text.</li>
  * </ul>
@@ -33,8 +34,14 @@ final class TaiMessagesFormat {
     static final String VERSION = "2023-06-01";
     /** What a capped answer gets on top for the model's thinking. */
     static final int THINKING_ROOM = 4_096;
-    /** The cap for a request that names none. */
-    static final int DEFAULT_MAX_TOKENS = 16_000;
+    /** The cap for a request that names none: what every Claude since 4 can write. */
+    static final int DEFAULT_MAX_TOKENS = 32_000;
+    /** The {@code anthropic-beta} that {@code block_binding} needs; see {@link #bindsThoughts}. */
+    static final String BETA = "thinking-binding-controls-2026-08-01";
+    private static final String DETAILS = "reasoning_details";
+    private static final String THOUGHT = "reasoning.text";
+    /** A thought the server gives in its own cipher only. */
+    private static final String SEALED = "reasoning.encrypted";
 
     private static final String JSON_ONLY = "Answer with JSON only: no other words and no code fence.";
 
@@ -69,6 +76,9 @@ final class TaiMessagesFormat {
             body.put("tools", tools);
             JSONObject choice = toolChoice(chat.opt("tool_choice"));
             if (choice != null) body.put("tool_choice", choice);
+            // As pi asks: it thinks as long as it sees fit, and says what about.
+            body.put("thinking", new JSONObject().put("type", "adaptive").put("display", "summarized")
+                .put("block_binding", new JSONObject().put("prefix_mismatch_behavior", "drop_block")));
         } else if (!system.isEmpty()) {
             body.put("system", system);
         }
@@ -76,20 +86,62 @@ final class TaiMessagesFormat {
         JSONArray stops = stops(chat.opt("stop"));
         if (stops.length() > 0) body.put("stop_sequences", stops);
         if (chat.optBoolean("stream", false)) body.put("stream", true);
+        String effort = chat.optString("reasoning_effort", "");
+        if (!effort.isEmpty()) body.put("output_config", new JSONObject().put("effort", effort));
         return body;
     }
 
+    /** Whether {@code body}, as it is written out, needs {@link #BETA}. A quote inside a text is escaped, so only a key matches. */
+    static boolean bindsThoughts(@NonNull String body) {
+        return body.contains("\"block_binding\":");
+    }
+
+    /** Whether {@code body} gives the model thoughts of its own back. */
+    static boolean sendsThoughts(@NonNull JSONObject body) {
+        String text = body.toString();
+        return text.contains("\"type\":\"thinking\"") || text.contains("\"type\":\"redacted_thinking\"");
+    }
+
     /**
-     * The body to ask again with after a server that has no room for {@code max_tokens}, or
-     * {@code null}: the cap the caller named, without the room for thinking.
+     * The body to ask again with, or {@code null}. A server with no room for {@code max_tokens} gets
+     * the cap the caller named, without the room for thinking; one that does not take the effort or
+     * the thinking, as models before 4.6, gets the body without.
      */
     @Nullable
     static JSONObject retryBody(@NonNull JSONObject sent, int status, @Nullable String errorBody) throws JSONException {
+        if (status != 400 && status != 422 || errorBody == null) return null;
+        String error = errorBody.toLowerCase(Locale.ROOT);
         int cap = sent.optInt("max_tokens", 0);
-        if (status != 400 || cap <= THINKING_ROOM || errorBody == null
-            || !errorBody.toLowerCase(Locale.ROOT).contains("max_tokens")) return null;
-        return new JSONObject(sent.toString())
-            .put("max_tokens", cap == DEFAULT_MAX_TOKENS ? THINKING_ROOM : cap - THINKING_ROOM);
+        if (cap > THINKING_ROOM && error.contains("max_tokens")) {
+            return new JSONObject(sent.toString())
+                .put("max_tokens", cap == DEFAULT_MAX_TOKENS ? THINKING_ROOM : cap - THINKING_ROOM);
+        }
+        if (sent.has("output_config") && (error.contains("effort") || error.contains("output_config"))) {
+            JSONObject retry = new JSONObject(sent.toString());
+            retry.remove("output_config");
+            return retry;
+        }
+        return error.contains("thinking") || error.contains("signature") || error.contains("anthropic-beta")
+            ? withoutThoughts(sent) : null;
+    }
+
+    /** {@code sent} with no word of thinking, or {@code null} when it has none. */
+    @Nullable
+    private static JSONObject withoutThoughts(@NonNull JSONObject sent) throws JSONException {
+        JSONObject retry = new JSONObject(sent.toString());
+        boolean had = retry.remove("thinking") != null;
+        JSONArray turns = retry.optJSONArray("messages");
+        for (int i = 0; turns != null && i < turns.length(); i++) {
+            JSONArray content = turns.getJSONObject(i).optJSONArray("content");
+            if (content == null) continue;
+            JSONArray rest = new JSONArray();
+            for (int j = 0; j < content.length(); j++) {
+                if (!content.getJSONObject(j).optString("type").endsWith("thinking")) rest.put(content.get(j));
+            }
+            had |= rest.length() < content.length();
+            turns.getJSONObject(i).put("content", rest);
+        }
+        return had ? retry : null;
     }
 
     /** The conversation as it grows: one turn a side, results of calls first in the turn after them. */
@@ -123,6 +175,10 @@ final class TaiMessagesFormat {
                     return;
                 case "assistant":
                     answerOpenCalls();
+                    // A turn may not end with a thought, so one with nothing after it stays out.
+                    if (offersTools && (blocks.length() > 0 || message.optJSONArray("tool_calls") != null)) {
+                        put("assistant", thoughts(message.optJSONArray(DETAILS)));
+                    }
                     put("assistant", blocks);
                     addCalls(message.optJSONArray("tool_calls"));
                     return;
@@ -188,6 +244,35 @@ final class TaiMessagesFormat {
             JSONArray content = turn == null ? null : turn.optJSONArray("content");
             return content == null ? null : content.optJSONObject(content.length() - 1);
         }
+    }
+
+    /** The thoughts of a kept answer as the blocks they were. One without a signature is refused, so it stays out. */
+    @NonNull
+    private static JSONArray thoughts(@Nullable JSONArray details) throws JSONException {
+        JSONArray blocks = new JSONArray();
+        for (int i = 0; details != null && i < details.length(); i++) {
+            JSONObject detail = details.optJSONObject(i);
+            if (detail == null) continue;
+            if (THOUGHT.equals(detail.optString("type")) && !detail.isNull("signature")) {
+                blocks.put(new JSONObject().put("type", "thinking").put("thinking", detail.isNull("text") ? "" : detail.optString("text"))
+                    .put("signature", detail.optString("signature")));
+            } else if (SEALED.equals(detail.optString("type"))) {
+                blocks.put(new JSONObject().put("type", "redacted_thinking").put("data", detail.optString("data")));
+            }
+        }
+        return blocks;
+    }
+
+    /** A thinking block as {@link #thoughts} takes it back, or {@code null} for any other and for one nobody signed. */
+    @Nullable
+    private static JSONObject detail(@NonNull JSONObject block, int index) throws JSONException {
+        String type = block.optString("type", "");
+        if ("redacted_thinking".equals(type)) {
+            return new JSONObject().put("type", SEALED).put("data", block.optString("data", "")).put("index", index);
+        }
+        if (!"thinking".equals(type) || block.optString("signature", "").isEmpty()) return null;
+        return new JSONObject().put("type", THOUGHT).put("text", block.optString("thinking", ""))
+            .put("signature", block.getString("signature")).put("index", index);
     }
 
     /** An OpenAI message's content as blocks; blank text is refused by the format, so it stays out. */
@@ -311,9 +396,12 @@ final class TaiMessagesFormat {
         StringBuilder text = new StringBuilder();
         StringBuilder thinking = new StringBuilder();
         JSONArray calls = new JSONArray();
+        JSONArray details = new JSONArray();
         for (int i = 0; i < content.length(); i++) {
             JSONObject block = content.optJSONObject(i);
             if (block == null) continue;
+            JSONObject detail = detail(block, i);
+            if (detail != null) details.put(detail);
             switch (block.optString("type", "")) {
                 case "text":
                     text.append(block.optString("text", ""));
@@ -330,6 +418,7 @@ final class TaiMessagesFormat {
         }
         JSONObject answer = new JSONObject().put("role", "assistant").put("content", text.toString());
         if (thinking.length() > 0) answer.put("reasoning_content", thinking.toString());
+        if (details.length() > 0) answer.put(DETAILS, details);
         if (calls.length() > 0) answer.put("tool_calls", calls);
         JSONObject usage = message.optJSONObject("usage");
         JSONObject completion = new JSONObject().put("id", message.optString("id", ""))
@@ -397,6 +486,8 @@ final class TaiMessagesFormat {
         private int promptTokens;
         /** The calls so far, by the index of their block. */
         private final Map<Integer, Call> calls = new HashMap<>();
+        /** The thinking blocks that are still coming, by their index. */
+        private final Map<Integer, JSONObject> thoughts = new HashMap<>();
 
         private static final class Call {
             final int index;
@@ -414,7 +505,7 @@ final class TaiMessagesFormat {
             return "message_stop".equals(event.optString("type", ""));
         }
 
-        /** The chunk for {@code event}; {@code null} for a ping, a signature or an event not known here. */
+        /** The chunk for {@code event}; {@code null} for a ping or an event not known here. */
         @Nullable
         JSONObject accept(@NonNull JSONObject event) throws JSONException {
             int block = event.optInt("index", 0);
@@ -432,6 +523,11 @@ final class TaiMessagesFormat {
                 case "content_block_delta":
                     return delta(block, event.optJSONObject("delta"));
                 case "content_block_stop":
+                    JSONObject thought = thoughts.remove(block);
+                    if (thought != null) {
+                        JSONObject detail = detail(thought, block);
+                        return detail == null ? null : chunk(new JSONObject().put(DETAILS, new JSONArray().put(detail)), null);
+                    }
                     Call call = calls.get(block);
                     if (call == null || call.written) return null;
                     // A call with nothing to say, or one whose input came whole.
@@ -448,6 +544,10 @@ final class TaiMessagesFormat {
             if (block == null) return null;
             String type = block.optString("type", "");
             if ("text".equals(type)) return text("content", block.optString("text", ""));
+            if (type.endsWith("thinking")) {
+                thoughts.put(index, new JSONObject(block.toString()));
+                return text("reasoning_content", block.optString("thinking", ""));
+            }
             if (!"tool_use".equals(type)) return null;
             Call call = new Call(calls.size(), block.optJSONObject("input"));
             calls.put(index, call);
@@ -462,7 +562,11 @@ final class TaiMessagesFormat {
                 case "text_delta":
                     return text("content", delta.optString("text", ""));
                 case "thinking_delta":
+                    grow(index, "thinking", delta);
                     return text("reasoning_content", delta.optString("thinking", ""));
+                case "signature_delta":
+                    grow(index, "signature", delta);
+                    return null;
                 case "input_json_delta":
                     Call call = calls.get(index);
                     String piece = delta.optString("partial_json", "");
@@ -470,6 +574,11 @@ final class TaiMessagesFormat {
                 default:
                     return null;
             }
+        }
+
+        private void grow(int index, @NonNull String key, @NonNull JSONObject delta) throws JSONException {
+            JSONObject thought = thoughts.get(index);
+            if (thought != null) thought.put(key, thought.optString(key, "") + delta.optString(key, ""));
         }
 
         @NonNull

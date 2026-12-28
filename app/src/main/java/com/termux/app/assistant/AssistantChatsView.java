@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.Spannable;
@@ -13,33 +14,39 @@ import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
 
 /**
- * The Chats list (sheet 05): back, title, New chat, a search field, and the chats in day groups. It
- * is a second child of the page's pane and slides over the chat, so it keeps the pane's glass.
+ * The Chats list (sheet 05): back, title, New chat, a search field, and the newest chats in day groups. A row
+ * at its end leads to the older ones on the History page, which is this list again with a trash can for New
+ * chat. A long press selects chats to delete together. It is a second child of the page's pane and slides
+ * over the chat, so it keeps the pane's glass.
  */
 final class AssistantChatsView extends FrameLayout {
 
@@ -50,7 +57,10 @@ final class AssistantChatsView extends FrameLayout {
 
         void onOpen(long chatId);
 
-        void onDelete(long chatId, @NonNull String title);
+        /** Asks whether to delete {@code chatIds}, never none; {@code title} is the first one's. */
+        void onDelete(@NonNull List<Long> chatIds, @NonNull String title);
+
+        void onHistory();
 
         void onQuery(@NonNull String query);
     }
@@ -59,27 +69,42 @@ final class AssistantChatsView extends FrameLayout {
     static final class Data {
         @NonNull final List<AssistantChatGroups.Item> items;
         @NonNull final Map<Long, CharSequence> previews;
+        /** What a chat does now, in a word; none for a chat at rest. */
+        @NonNull final Map<Long, String> states;
         final boolean anyChats;
         @NonNull final String query;
+        /** The History page, not the list of the newest. */
+        final boolean history;
 
         Data(@NonNull List<AssistantChatGroups.Item> items, @NonNull Map<Long, CharSequence> previews,
-             boolean anyChats, @NonNull String query) {
+             @NonNull Map<Long, String> states, boolean anyChats, @NonNull String query, boolean history) {
+            this.history = history;
             this.items = items;
             this.previews = previews;
+            this.states = states;
             this.anyChats = anyChats;
             this.query = query;
         }
     }
 
     private static final long SEARCH_DEBOUNCE_MS = 150L;
+    /** The row's inset, the mark before a chat that can be selected and the room after it, dp. */
+    private static final int ROW_PAD_DP = 16, ROW_CORNER_DP = 16, MARK_DP = 22, AFTER_MARK_DP = 14;
+    private static final long MARKS_MS = 160L;
+    /** The History page comes in from this far aside, dp. */
+    private static final int PAGE_SHIFT_DP = 32;
+    private static final Object MARKS = new Object();
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ImageButton back;
     private final TextView title;
     private final ImageButton newChat;
+    /** Deletes the selected chats, or on the History page all it lists. */
+    private final ImageButton trash;
     private final LinearLayout searchBox;
     private final EditText search;
     private final ImageButton clear;
+    private final FrameLayout body;
     private final RecyclerView list;
     private final LinearLayout empty;
     private final TextView emptyTitle;
@@ -90,6 +115,10 @@ final class AssistantChatsView extends FrameLayout {
     @Nullable private Listener listener;
     @Nullable private Data data;
     private long currentChatId = -1;
+    /** The selected chats and their titles; a search may leave some of them out of sight. Empty while none are being selected. */
+    private final Map<Long, String> selected = new LinkedHashMap<>();
+    /** Where the list stood when the History page took its place. */
+    @Nullable private Parcelable leftAt;
     private boolean suppressQuery;
     private final Runnable queryRunnable = new Runnable() {
         @Override public void run() {
@@ -121,6 +150,9 @@ final class AssistantChatsView extends FrameLayout {
         bar.addView(title, tp);
         newChat = AssistantUi.iconButton(context, R.drawable.ic_assistant_add, R.string.assistant_new_chat, 0, 24f);
         bar.addView(newChat, new LinearLayout.LayoutParams(size, size));
+        trash = AssistantUi.iconButton(context, R.drawable.ic_symbol_delete, R.string.assistant_delete, 0, 24f);
+        trash.setVisibility(GONE);
+        bar.addView(trash, new LinearLayout.LayoutParams(size, size));
         column.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             AssistantUi.dp(context, 56)));
 
@@ -149,7 +181,7 @@ final class AssistantChatsView extends FrameLayout {
         sp.setMargins(inset, AssistantUi.dp(context, 8), inset, 0);
         column.addView(searchBox, sp);
 
-        FrameLayout body = new FrameLayout(context);
+        body = new FrameLayout(context);
         list = new RecyclerView(context);
         list.setLayoutManager(new LinearLayoutManager(context));
         list.setAdapter(adapter);
@@ -189,6 +221,10 @@ final class AssistantChatsView extends FrameLayout {
         emptyNew.setOnClickListener(v -> {
             if (listener != null) listener.onNewChat();
         });
+        trash.setOnClickListener(v -> {
+            Map<Long, String> chats = isSelecting() ? selected : listed();
+            if (listener != null && !chats.isEmpty()) listener.onDelete(new ArrayList<>(chats.keySet()), chats.values().iterator().next());
+        });
         clear.setOnClickListener(v -> search.setText(""));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -227,6 +263,7 @@ final class AssistantChatsView extends FrameLayout {
         palette = p;
         AssistantUi.tint(back, p.onSurface);
         AssistantUi.tint(newChat, p.onSurface);
+        AssistantUi.tint(trash, p.onSurface);
         AssistantUi.tint(clear, p.onSurfaceVariant);
         AssistantUi.type(title, 22f, 28f, false, p.onSurface);
         AssistantUi.body(search, p.onSurface);
@@ -251,11 +288,81 @@ final class AssistantChatsView extends FrameLayout {
         return search.getText().toString().trim();
     }
 
+    /** The list is about to open: on the newest chats, whatever it was left with. */
+    void startOver() {
+        resetSearch();
+        selected.clear();
+        leftAt = null;
+        if (data != null && data.history) {
+            data = null;
+            adapter.items = Collections.emptyList();
+            adapter.notifyDataSetChanged();
+        }
+        dressBar();
+    }
+
+    boolean isSelecting() {
+        return !selected.isEmpty();
+    }
+
+    void stopSelecting() {
+        if (selected.isEmpty()) return;
+        selected.clear();
+        marksChanged(true);
+    }
+
+    /** A chat is selected, or no longer; with the last one let go the selecting ends. */
+    private void toggle(@NonNull AssistantChat chat) {
+        boolean before = isSelecting();
+        if (selected.remove(chat.id) == null) selected.put(chat.id, displayTitle(chat));
+        marksChanged(before != isSelecting());
+    }
+
+    /** The rows show what is selected; {@code slide}: the marks come in or go. */
+    private void marksChanged(boolean slide) {
+        dressBar();
+        adapter.notifyItemRangeChanged(0, adapter.getItemCount(), MARKS);
+        for (int i = 0; slide && i < list.getChildCount(); i++) {
+            RecyclerView.ViewHolder holder = list.getChildViewHolder(list.getChildAt(i));
+            if (holder instanceof RowHolder) ((RowHolder) holder).slideMarks();
+        }
+    }
+
+    private void dressBar() {
+        Context context = getContext();
+        boolean selecting = isSelecting(), history = data != null && data.history;
+        title.setText(selecting ? context.getResources().getQuantityString(R.plurals.assistant_chats_selected, selected.size(), selected.size())
+            : context.getString(history ? R.string.assistant_history : R.string.assistant_chats_title));
+        back.setImageResource(selecting ? R.drawable.ic_assistant_close : R.drawable.ic_assistant_back);
+        back.setContentDescription(context.getString(selecting ? R.string.assistant_select_stop : R.string.assistant_back));
+        AssistantUi.setVisible(newChat, !selecting && !history);
+        // While the older chats are searched it would be unclear whether it clears them all or what was found.
+        AssistantUi.setVisible(trash, selecting || history && data.query.isEmpty() && !data.items.isEmpty());
+        trash.setContentDescription(context.getString(selecting ? R.string.assistant_delete : R.string.assistant_history_clear));
+    }
+
+    /** The chats the list shows and their titles, in its order. */
+    @NonNull
+    private Map<Long, String> listed() {
+        Map<Long, String> chats = new LinkedHashMap<>();
+        for (AssistantChatGroups.Item item : adapter.items) if (item.chat != null) chats.put(item.chat.id, displayTitle(item.chat));
+        return chats;
+    }
+
     void bind(@NonNull Data next, long currentChat) {
+        boolean turned = data != null && data.history != next.history;
+        LinearLayoutManager rows = (LinearLayoutManager) list.getLayoutManager();
+        if (turned && next.history) leftAt = rows.onSaveInstanceState();
+        // Undo brings the History row back under the edge of a list that stands at its end.
+        boolean toHistory = !turned && !adapter.items.isEmpty() && !list.canScrollVertically(1) && !endsInHistory(adapter.items) && endsInHistory(next.items);
         data = next;
         currentChatId = currentChat;
         adapter.items = next.items;
+        if (!next.anyChats) selected.clear();
+        dressBar();
         adapter.notifyDataSetChanged();
+        if (turned) turnTo(rows, next.history);
+        else if (toHistory) rows.scrollToPosition(next.items.size() - 1);
         boolean hasRows = !next.items.isEmpty();
         boolean searching = !next.query.isEmpty();
         AssistantUi.setVisible(searchBox, next.anyChats);
@@ -277,6 +384,22 @@ final class AssistantChatsView extends FrameLayout {
         }
     }
 
+    private static boolean endsInHistory(@NonNull List<AssistantChatGroups.Item> items) {
+        return !items.isEmpty() && items.get(items.size() - 1).older > 0;
+    }
+
+    /** The other page is in: its rows come from the side it lies on, and the list stands where it was left. */
+    private void turnTo(@NonNull LinearLayoutManager rows, boolean history) {
+        if (history) rows.scrollToPositionWithOffset(0, 0);
+        else if (leftAt != null) rows.onRestoreInstanceState(leftAt);
+        int shift = AssistantUi.dp(this, PAGE_SHIFT_DP);
+        body.animate().cancel();
+        body.setAlpha(0f);
+        body.setTranslationX(history ? shift : -shift);
+        body.animate().alpha(1f).translationX(0f).setDuration(AssistantPageController.CHATS_SLIDE_MS)
+            .setInterpolator(new DecelerateInterpolator()).start();
+    }
+
     // ---------------------------------------------------------------------------- adapter
 
     private final class ListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -287,7 +410,8 @@ final class AssistantChatsView extends FrameLayout {
         }
 
         @Override public int getItemViewType(int position) {
-            return items.get(position).header != null ? 0 : 1;
+            AssistantChatGroups.Item item = items.get(position);
+            return item.header != null ? 0 : item.chat != null ? 1 : 2;
         }
 
         @NonNull @Override
@@ -302,7 +426,7 @@ final class AssistantChatsView extends FrameLayout {
                 header.setLayoutParams(lp);
                 return new RecyclerView.ViewHolder(header) { };
             }
-            return new RowHolder(context);
+            return viewType == 1 ? new RowHolder(context) : new HistoryHolder(context);
         }
 
         @Override
@@ -314,11 +438,84 @@ final class AssistantChatsView extends FrameLayout {
                 header.setText(item.header.label);
             } else if (item.chat != null && holder instanceof RowHolder) {
                 ((RowHolder) holder).bind(item.chat);
+            } else if (holder instanceof HistoryHolder) {
+                ((HistoryHolder) holder).bind(item.older);
             }
         }
     }
 
+    /** The last row of the list: how many older chats there are, and the way to them. */
+    private final class HistoryHolder extends RecyclerView.ViewHolder {
+        private final ImageView icon;
+        private final TextView name;
+        private final TextView count;
+        private final ImageView chevron;
+
+        HistoryHolder(@NonNull Context context) {
+            super(new LinearLayout(context));
+            LinearLayout row = (LinearLayout) itemView;
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(AssistantUi.dp(context, ROW_PAD_DP), 0, AssistantUi.dp(context, ROW_PAD_DP), 0);
+            row.setMinimumHeight(AssistantUi.dp(context, 56));
+            row.setLayoutParams(rowParams(context));
+            row.setBackground(AssistantUi.lineRipple(context, ROW_CORNER_DP));
+            icon = new ImageView(context);
+            icon.setImageResource(R.drawable.ic_assistant_chats);
+            row.addView(icon, markParams(context));
+            name = AssistantUi.text(context);
+            name.setText(R.string.assistant_history);
+            name.setSingleLine(true);
+            row.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            count = AssistantUi.text(context);
+            count.setSingleLine(true);
+            count.setEllipsize(TextUtils.TruncateAt.END);
+            count.setGravity(Gravity.END);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            cp.setMarginStart(AssistantUi.dp(context, 12));
+            row.addView(count, cp);
+            chevron = new ImageView(context);
+            chevron.setImageResource(R.drawable.ic_assistant_chevron);
+            chevron.setRotation(-90f);
+            LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(AssistantUi.dp(context, 18), AssistantUi.dp(context, 18));
+            vp.setMarginStart(AssistantUi.dp(context, 4));
+            row.addView(chevron, vp);
+            row.setOnClickListener(v -> {
+                if (listener != null) listener.onHistory();
+            });
+        }
+
+        void bind(int older) {
+            AssistantUi.label(name, palette.onSurface);
+            AssistantUi.meta(count, palette.onSurfaceVariant);
+            count.setText(getResources().getQuantityString(R.plurals.assistant_history_older, older, older));
+            icon.setColorFilter(palette.onSurfaceVariant);
+            chevron.setColorFilter(palette.onSurfaceVariant);
+            // It leads away from what is being selected.
+            itemView.setEnabled(!isSelecting());
+            itemView.setAlpha(isSelecting() ? 0.38f : 1f);
+        }
+    }
+
+    @NonNull
+    private static RecyclerView.LayoutParams rowParams(@NonNull Context context) {
+        RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        int side = AssistantUi.dp(context, 4);
+        lp.setMargins(side, 0, side, 0);
+        return lp;
+    }
+
+    /** What stands before a row's words: a chat's mark, the History row's clock. */
+    @NonNull
+    private static LinearLayout.LayoutParams markParams(@NonNull Context context) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(AssistantUi.dp(context, MARK_DP), AssistantUi.dp(context, MARK_DP));
+        lp.setMarginEnd(AssistantUi.dp(context, AFTER_MARK_DP));
+        return lp;
+    }
+
     private final class RowHolder extends RecyclerView.ViewHolder {
+        /** Whether the chat is selected; there only while chats are being selected. */
+        private final ImageView mark;
         private final TextView titleView;
         private final TextView time;
         private final TextView preview;
@@ -327,16 +524,21 @@ final class AssistantChatsView extends FrameLayout {
         RowHolder(@NonNull Context context) {
             super(new LinearLayout(context));
             LinearLayout row = (LinearLayout) itemView;
-            row.setOrientation(LinearLayout.VERTICAL);
-            int h = AssistantUi.dp(context, 16);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            int h = AssistantUi.dp(context, ROW_PAD_DP);
             int v = AssistantUi.dp(context, 12);
             row.setPadding(h, v, h, v);
             row.setMinimumHeight(AssistantUi.dp(context, 72));
-            RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-            int side = AssistantUi.dp(context, 4);
-            lp.setMargins(side, 0, side, 0);
-            row.setLayoutParams(lp);
+            row.setLayoutParams(rowParams(context));
+            mark = new ImageView(context);
+            row.addView(mark, markParams(context));
+            LinearLayout words = new LinearLayout(context);
+            words.setOrientation(LinearLayout.VERTICAL);
+            // Sliding, the words pass over the mark's place, outside of what holds them.
+            words.setClipChildren(false);
+            row.setClipChildren(false);
+            row.setForeground(AssistantUi.lineRipple(context, ROW_CORNER_DP));
+            row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             LinearLayout top = new LinearLayout(context);
             top.setOrientation(LinearLayout.HORIZONTAL);
             top.setGravity(Gravity.CENTER_VERTICAL);
@@ -350,39 +552,55 @@ final class AssistantChatsView extends FrameLayout {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             tp.setMarginStart(AssistantUi.dp(context, 12));
             top.addView(time, tp);
-            row.addView(top);
+            words.addView(top);
             preview = AssistantUi.text(context);
             preview.setSingleLine(true);
             preview.setEllipsize(TextUtils.TruncateAt.END);
-            row.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            words.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             row.setOnClickListener(v1 -> {
-                if (chat != null && listener != null) listener.onOpen(chat.id);
+                if (chat == null) return;
+                if (isSelecting()) toggle(chat);
+                else if (listener != null) listener.onOpen(chat.id);
             });
             row.setOnLongClickListener(v1 -> {
                 if (chat == null) return false;
-                v1.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                PopupMenu menu = new PopupMenu(v1.getContext(), v1, Gravity.END);
-                menu.getMenu().add(R.string.assistant_delete);
-                final AssistantChat target = chat;
-                menu.setOnMenuItemClickListener(item -> {
-                    if (listener != null) listener.onDelete(target.id, displayTitle(target));
-                    return true;
-                });
-                menu.show();
+                toggle(chat);
                 return true;
             });
+            ViewCompat.replaceAccessibilityAction(row, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                context.getString(R.string.assistant_select), null);
+        }
+
+        /**
+         * The words make room for the mark as it appears, or go back over its place. The time stays where it is;
+         * on the way back a long title starts over it, so it shows as the title leaves.
+         */
+        void slideMarks() {
+            int way = AssistantUi.dp(itemView, MARK_DP + AFTER_MARK_DP) * (itemView.getLayoutDirection() == LAYOUT_DIRECTION_RTL ? -1 : 1);
+            for (View moved : new View[] {titleView, preview}) {
+                moved.setTranslationX(isSelecting() ? -way : way);
+                moved.animate().translationX(0f).setDuration(MARKS_MS).setInterpolator(new DecelerateInterpolator()).start();
+            }
+            View shown = isSelecting() ? mark : time;
+            shown.setAlpha(0f);
+            shown.animate().alpha(1f).setDuration(MARKS_MS).start();
         }
 
         void bind(@NonNull AssistantChat c) {
             chat = c;
             Data d = data;
-            boolean current = c.id == currentChatId;
+            boolean chosen = selected.containsKey(c.id);
+            // While chats are selected the filled rows are those, not the one that is open.
+            boolean current = isSelecting() ? chosen : c.id == currentChatId;
             Context context = itemView.getContext();
-            itemView.setBackground(current ? AssistantUi.fill(palette.secondaryContainer, AssistantUi.dp(context, 16)) : null);
-            int ink = current ? palette.onSecondaryContainer : palette.onSurface;
+            AssistantUi.setVisible(mark, isSelecting());
+            mark.setImageResource(chosen ? R.drawable.ic_symbol_check_circle : R.drawable.ic_symbol_radio_unchecked);
+            mark.setColorFilter(chosen ? palette.primary : palette.onSurfaceVariant);
+            itemView.setSelected(chosen);
+            itemView.setBackground(current ? AssistantUi.fill(palette.secondaryContainer, AssistantUi.dp(context, ROW_CORNER_DP)) : null);
             int inkVariant = current ? palette.onSecondaryContainer : palette.onSurfaceVariant;
-            AssistantUi.label(titleView, ink);
+            AssistantUi.label(titleView, palette.onSurface);
             AssistantUi.meta(time, inkVariant);
             AssistantUi.bodySmall(preview, inkVariant);
             String query = d == null ? "" : d.query;
@@ -390,9 +608,16 @@ final class AssistantChatsView extends FrameLayout {
             time.setText(AssistantChatGroups.timeLabel(c.updatedMs, System.currentTimeMillis(), TimeZone.getDefault(),
                 Locale.getDefault(), android.text.format.DateFormat.is24HourFormat(context)));
             CharSequence text = d == null ? null : d.previews.get(c.id);
+            String state = d == null ? null : d.states.get(c.id);
+            if (state != null) {
+                SpannableString said = new SpannableString(state);
+                if (!current) said.setSpan(new ForegroundColorSpan(palette.primary), 0, state.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                said.setSpan(new StyleSpan(Typeface.BOLD), 0, state.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text = text == null || text.length() == 0 ? said : TextUtils.concat(said, "  ·  ", text);
+            }
             preview.setText(text == null ? "" : text);
             String description = displayTitle(c) + ", " + time.getText() + (text == null ? "" : ", " + text);
-            itemView.setContentDescription(current
+            itemView.setContentDescription(c.id == currentChatId
                 ? description + ", " + context.getString(R.string.assistant_current_chat) : description);
         }
 

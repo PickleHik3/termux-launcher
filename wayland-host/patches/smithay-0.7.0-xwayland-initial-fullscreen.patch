@@ -1,0 +1,57 @@
+--- a/src/xwayland/xwm/mod.rs
++++ b/src/xwayland/xwm/mod.rs
+@@ -1526,6 +1526,12 @@
+                     // to prevent `set_mapped` and `configure` from failing.
+                     surface.state.lock().unwrap().override_redirect = false;
+ 
++                    // A window that wants to open full screen says so in _NET_WM_STATE before it is
++                    // mapped (EWMH); only a mapped one sends the client message.
++                    if let Err(err) = surface.read_initial_fullscreen() {
++                        warn!(window = ?r.window, ?err, "Failed to read the initial _NET_WM_STATE");
++                    }
++
+                     drop(_guard);
+                     state.map_window_request(xwm_id, surface);
+                 }
+--- a/src/xwayland/xwm/surface.rs
++++ b/src/xwayland/xwm/surface.rs
+@@ -864,6 +864,39 @@
+         Ok(())
+     }
+ 
++    /// Takes over whether the client wrote _NET_WM_STATE_FULLSCREEN on the window itself, which it
++    /// may do only until the window is mapped. The other states stay the window manager's.
++    pub(super) fn read_initial_fullscreen(&self) -> Result<(), ConnectionError> {
++        let conn = self.conn.upgrade().ok_or(ConnectionError::UnknownError)?;
++        let atoms = match conn
++            .get_property(
++                false,
++                self.window,
++                self.atoms._NET_WM_STATE,
++                AtomEnum::ATOM,
++                0,
++                1024,
++            )?
++            .reply_unchecked()
++        {
++            Ok(atoms) => atoms,
++            Err(ConnectionError::ParseError(_)) => return Ok(()),
++            Err(err) => return Err(err),
++        };
++        let fullscreen = atoms
++            .as_ref()
++            .and_then(|atoms| atoms.value32())
++            .is_some_and(|mut atoms| atoms.any(|atom| atom == self.atoms._NET_WM_STATE_FULLSCREEN));
++
++        let mut state = self.state.lock().unwrap();
++        if fullscreen {
++            state.net_state.insert(self.atoms._NET_WM_STATE_FULLSCREEN);
++        } else {
++            state.net_state.remove(&self.atoms._NET_WM_STATE_FULLSCREEN);
++        }
++        Ok(())
++    }
++
+     fn read_window_property_string(&self, atom: impl Into<Atom>) -> Result<Option<String>, ConnectionError> {
+         let conn = self.conn.upgrade().ok_or(ConnectionError::UnknownError)?;
+         let reply = match conn

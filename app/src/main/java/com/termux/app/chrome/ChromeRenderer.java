@@ -77,23 +77,6 @@ public final class ChromeRenderer {
         }
 
         /**
-         * The frames' tint: the shared glass's Tint amount, hue and Opacity
-         * ({@link GlassFrameTint}), none without preferences. The accent is resolved only when
-         * the amount and the opacity leave the frame something to carry.
-         */
-        @Override
-        default int glassFrameTint() {
-            TermuxAppSharedPreferences preferences = preferences();
-            if (preferences == null) return GlassFrameTint.NONE;
-            int amount = preferences.getSurfaceGlobalValue(
-                TermuxAppSharedPreferences.SurfaceProperty.TINT);
-            int opacity = preferences.getSurfaceGlobalValue(
-                TermuxAppSharedPreferences.SurfaceProperty.OPACITY);
-            if (GlassFrameTint.strength(amount, opacity) <= 0f) return GlassFrameTint.NONE;
-            return new GlassSurfaceFactory(this).look(amount).frameTint(opacity);
-        }
-
-        /**
          * The user's one legibility control, which multiplies every band's contrast target. Read
          * from the preferences' "Terminal contrast" choice; default while there are none.
          */
@@ -228,16 +211,16 @@ public final class ChromeRenderer {
         @Nullable
         @Override
         default Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
-                                 int frameTint, boolean hardware) {
-            return FrameBake.bake(context(), sourceBitmap, blurRadiusDp, vibrancy, frameTint, hardware);
+                                 boolean hardware) {
+            return FrameBake.bake(context(), sourceBitmap, blurRadiusDp, vibrancy, hardware);
         }
 
         /** Draws a composed frame straight into the frame bake's GPU pass. */
         @Nullable
         @Override
         default Bitmap bakeDrawing(@NonNull WallpaperBlurCache.FrameDrawing drawing, int blurRadiusDp,
-                                   int vibrancy, int frameTint, boolean hardware) {
-            return FrameBake.bakeDrawing(context(), drawing, blurRadiusDp, vibrancy, frameTint, hardware);
+                                   int vibrancy, boolean hardware) {
+            return FrameBake.bakeDrawing(context(), drawing, blurRadiusDp, vibrancy, hardware);
         }
 
         // ---- chrome state

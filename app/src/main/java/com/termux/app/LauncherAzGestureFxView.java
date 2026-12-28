@@ -458,6 +458,11 @@ public final class LauncherAzGestureFxView extends View {
         invalidate();
     }
 
+    /** What is written on the strip's plank and the preview bubble, a bare glyph among the icons too. */
+    int labelInk() {
+        return darkThemeActive ? Color.rgb(230, 224, 233) : Color.rgb(29, 27, 32);
+    }
+
     public void clearDrag() {
         setFocusedIconOutline(null, null);
         dragActive = false;
@@ -955,9 +960,7 @@ public final class LauncherAzGestureFxView extends View {
         @NonNull AzFloatingStripPolicy.LabelSide labelSide,
         float alpha
     ) {
-        previewLabelPaint.setColor(darkThemeActive
-            ? withAlpha(Color.rgb(230, 224, 233), Math.round(245f * alpha))
-            : withAlpha(Color.rgb(29, 27, 32), Math.round(235f * alpha)));
+        previewLabelPaint.setColor(withAlpha(labelInk(), Math.round((darkThemeActive ? 245f : 235f) * alpha)));
 
         float horizontalPadding = dp(7f);
         int maxInnerWidth = Math.round(clamp(getWidth() * 0.30f, dp(78f), dp(124f)));

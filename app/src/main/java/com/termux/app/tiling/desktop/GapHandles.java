@@ -11,11 +11,11 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 /**
- * The handles on the gaps between panes (spec "The tiling wall", Handles). Each stands between two
- * panes, on the middle of the stretch they face each other over, and moves only as they do. Those of
- * the gap a finger is on light up where they stand, growing into the accent, and dim back when let
- * go: they are all that the drag moves. One gap is lit at a time. The page's strip draws them, so
- * they slide with the panes; a stretch too short to hold its handle shows none.
+ * The handles on the gaps between panes (spec "The tiling wall", Handles): one on the middle of each,
+ * however many panes stand along it, as a drag moves all of the gap. That of the gap a finger is on
+ * lights up where it stands, growing into the accent, and dims back when let go. One gap is lit at a
+ * time. The page's strip draws them, so they slide with the panes; a gap that shows too little to
+ * hold its handle shows none.
  */
 final class GapHandles {
 
@@ -32,7 +32,7 @@ final class GapHandles {
 
     private final float mDensity;
     @NonNull private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** The strip whose handles are lit (it draws them), and which of its gaps they are on. */
+    /** The strip whose handle is lit (it draws it), and which of its gaps it is on. */
     @Nullable private View mStrip;
     private int mGap = -1;
     private float mLit;
@@ -119,7 +119,7 @@ final class GapHandles {
     }
 
     /**
-     * A handle of gap {@code gap} on {@code strip}, its middle at ({@code x}, {@code y}), lying along
+     * The handle of gap {@code gap} on {@code strip}, its middle at ({@code x}, {@code y}), lying along
      * a {@code horizontal} gap or standing along an upright one, with {@code roomPx} to stand in. At
      * rest it lies on whole pixels, so the upright and the flat ones look the same.
      */

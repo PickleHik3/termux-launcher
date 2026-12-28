@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="first_use_dictation_title">Ditar neste celular?</string>
-    <string name="first_use_dictation_body">Um download de %1$s, uma só vez. Depois, o que você fala fica neste celular.</string>
+    <string name="first_use_dictation_body">Um download de %1$s, uma só vez. Depois, sua voz fica neste celular.</string>
     <string name="first_use_dictation_google">Usar o do Google</string>
     <string name="first_use_dictation_other">Usar o do celular</string>
     <string name="first_use_dictation_never">O ditado não funciona neste celular.</string>

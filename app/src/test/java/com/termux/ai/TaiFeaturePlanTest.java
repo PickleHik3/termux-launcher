@@ -451,6 +451,18 @@ public class TaiFeaturePlanTest {
     }
 
     @Test
+    public void aLocalPickIsNeverHandedToTheProvider() {
+        installE2b();
+        remoteConfigured = true;
+        remotePrefers = false;
+        prefs.put(TaiFunction.TIDY_DICTATION.modelKey, E2B);
+        TaiFeaturePlan picked = pong(TaiFunction.TIDY_DICTATION);
+        assertEquals(Where.ON_DEVICE, picked.where);
+        assertEquals(Reason.PICK, picked.modelReason);
+        assertNull(picked.remoteFallback);
+    }
+
+    @Test
     public void aRemotePickIsAPickAndOffStaysOff() {
         installE2b();
         remoteConfigured = true;

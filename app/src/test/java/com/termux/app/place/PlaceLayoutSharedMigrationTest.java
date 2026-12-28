@@ -11,7 +11,6 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import com.termux.app.page.PageKind;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
@@ -111,7 +110,7 @@ public class PlaceLayoutSharedMigrationTest {
 
         // The stored form; the keyboard itself wears the one form Home's layout holds.
         assertEquals("split", read("layout.landscape.keyboard_form"));
-        assertEquals(0.9f, store.dockHeightScale(PlaceOrientation.LANDSCAPE), 0.0001f);
+        assertEquals(0.9f, ((Number) read("layout.landscape.dock_height")).floatValue(), 0.0001f);
         assertEquals(0.25f, store.floatingKeyboardX(PlaceOrientation.LANDSCAPE), 0.0001f);
         assertEquals(0.75f, store.floatingKeyboardY(PlaceOrientation.LANDSCAPE), 0.0001f);
         // Nothing the terminal never stored is pinned: it still answers with the default.
@@ -119,16 +118,14 @@ public class PlaceLayoutSharedMigrationTest {
     }
 
     @Test
-    public void theGridComesFromHomeAndTheKeyboardModeFromTheDisplay() {
-        // The terminal has no grid and never read a keyboard mode, so its copies of those two are
-        // not what anybody saw: Home's grid and the display's mode are.
+    public void theGridComesFromHome() {
+        // The terminal has no grid, so its copy is not what anybody saw: Home's is.
         seedThreeDifferentPlaces();
         PlaceLayoutStore store = store();
         assertEquals(6, store.widgetColumns(PlaceOrientation.PORTRAIT));
         // One grid for both orientations (ADR 0020 §12): landscape reads the portrait count.
         assertEquals(store.widgetRows(PlaceOrientation.PORTRAIT),
             store.widgetRows(PlaceOrientation.LANDSCAPE));
-        assertEquals(KeyboardMode.RESIZE, store.keyboardMode(PlaceOrientation.LANDSCAPE));
     }
 
     @Test

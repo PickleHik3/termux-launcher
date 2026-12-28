@@ -667,7 +667,7 @@ public class GlassRefractionTest {
         assertEquals("kept through the other knobs", 50, wide.withShine(80).withConcave(true).edgeSharePercent);
         assertEquals(10, look.withEdgeShare(1).edgeSharePercent);
         assertEquals("kept through the colour", 50,
-            wide.withColour(60, 30).edgeSharePercent);
+            wide.withColour(70).edgeSharePercent);
         assertTrue(GlassRefraction.seamReachPx(wide, DENSITY, 0f) > GlassRefraction.seamReachPx(look, DENSITY, 0f));
         String agsl = GlassRefraction.AGSL;
         assertTrue(agsl.contains("uniform float uLensShare;\n"));

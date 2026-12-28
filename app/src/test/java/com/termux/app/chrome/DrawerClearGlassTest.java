@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
+import android.graphics.Color;
 import android.os.Build;
 import android.os.Looper;
 import android.view.View;
@@ -16,8 +17,10 @@ import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.drawer.AppDrawerContentView;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -103,6 +106,16 @@ public class DrawerClearGlassTest {
 
         assertNull(style.paneGlassBlurFrame());
         assertFalse(style.isPaneGlassActive());
+    }
+
+    /** A pale veil over a dark card asks for dark text, whatever reads on the card itself. */
+    @Test
+    public void theInkOnAVeilIsSolvedWithTheVeilOverTheCard() {
+        AppShelf shelf = new AppShelf(root);
+        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE, Color.WHITE);
+        DrawerCardGlassStyle style = cardStyle(true);
+        assertTrue(ColorUtils.calculateLuminance(style.inkOver(shelf, 0x99FFFFFF)) < 0.1);
+        assertTrue(ColorUtils.calculateLuminance(style.inkOver(shelf, 0x99000000)) > 0.5);
     }
 
     /** Turned on its side with the drawer open, the search bar's glass is as wide as the bar. */

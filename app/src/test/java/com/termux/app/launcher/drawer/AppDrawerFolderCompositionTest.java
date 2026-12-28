@@ -29,6 +29,21 @@ public class AppDrawerFolderCompositionTest {
         assertEquals(4, AppDrawerItemComposer.compose(apps, snapshot, false,
             AppDrawerViewType.VERTICAL).size());
     }
+    /** The drawer no longer lists the launcher's own entries; a folder the user made of them stays. */
+    @Test public void aFolderOfOnlyTheLaunchersOwnEntriesStandsWhereItsNameSorts() {
+        Store store = new Store();
+        store.raw = "{\"schemaVersion\":5,\"items\":[],\"folders\":[{\"id\":\"f\",\"title\":\"Bash\",\"apps\":["
+            + "{\"packageName\":\"launcher:entry\",\"activityName\":\"terminal\"},"
+            + "{\"packageName\":\"launcher:entry\",\"activityName\":\"display\"}]},"
+            + "{\"id\":\"g\",\"title\":\"Gone\",\"apps\":[{\"packageName\":\"x\",\"activityName\":\"A\"}]}],\"appIconOverrides\":[]}";
+        LauncherConfigSnapshot snapshot = new LauncherConfigRepository(store).loadSnapshot();
+        List<AppDrawerItem> mixed = AppDrawerItemComposer.compose(Arrays.asList(entry("a"), entry("b"), entry("c")),
+            snapshot, true, AppDrawerViewType.VERTICAL);
+        assertEquals("the folder, and none for apps that are uninstalled", 4, mixed.size());
+        assertEquals(AppDrawerItem.Kind.FOLDER, mixed.get(2).kind);
+        assertEquals("Bash", mixed.get(2).folder.title);
+    }
+
     private static LauncherAppEntry entry(String id) {
         return new LauncherAppEntry(new AppRef(id, "A"), id, null);
     }
