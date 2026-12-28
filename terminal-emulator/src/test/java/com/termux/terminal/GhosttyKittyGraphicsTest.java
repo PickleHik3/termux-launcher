@@ -544,6 +544,44 @@ public class GhosttyKittyGraphicsTest extends TerminalTestCase {
         assertEquals(2, mRecording.delays.size());
     }
 
+    /** The launcher's welcome: its logo arrives, rests, and then holds no more than a still one would. */
+    public void testTheWelcomesLogoPlaysOnceAndLeavesOnlyItself() throws Exception {
+        String logo = Base64.getEncoder().encodeToString(welcome("dark.png"));
+        if (!ghostty(41, 10)) return;
+        enterString(apc("a=T,i=1,f=100,c=16,r=3,C=1,q=2", logo));
+        int[] still = mBitmaps.pixels.get(collect().get(0).getBitmap()).clone();
+
+        if (!ghostty(41, 10)) return;
+        enterString(new String(welcome("play-dark"), java.nio.charset.StandardCharsets.UTF_8));
+        assertFalse("it opens on the prompt", java.util.Arrays.equals(still, shownPixels()));
+        int ticks = 0;
+        for (; mRecording.pending != null && ticks < 200; ticks++) {
+            mNow += 33;
+            Runnable tick = mRecording.pending;
+            mRecording.pending = null;
+            tick.run();
+            collect();
+        }
+        assertTrue("it moved: " + ticks, ticks > 20);
+        assertNull("it rests", mRecording.pending);
+        assertTrue("on the logo", java.util.Arrays.equals(still, shownPixels()));
+
+        enterString(new String(welcome("settle"), java.nio.charset.StandardCharsets.UTF_8));
+        assertTrue("still the logo", java.util.Arrays.equals(still, shownPixels()));
+        assertNull(mRecording.pending);
+        // 31 of the store's 32 MB: there is room for it beside the logo only once the frames are gone.
+        enterString(apc("a=t,i=20,f=32,s=1024,v=7936,o=z,q=2", zeros(1024 * 7936 * 4)));
+        assertEquals("the logo stays beside it", 1, collect().size());
+    }
+
+    private int[] shownPixels() {
+        return mBitmaps.pixels.get(collect().get(0).getBitmap()).clone();
+    }
+
+    private static byte[] welcome(String name) throws Exception {
+        return java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../app/src/main/assets/motd/" + name));
+    }
+
     // ---- memory ----
 
     public void testBitmapsAreFreedOnTrimAndClose() {

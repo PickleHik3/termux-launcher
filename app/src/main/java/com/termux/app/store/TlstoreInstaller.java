@@ -86,6 +86,10 @@ public final class TlstoreInstaller {
     /** {@code motd.sh} ships at the assets root, not under {@code tlstore/}: it is the launcher's
      *  own welcome text, not part of the pinned tlstore release (see {@code app/tlstore.lock}). */
     private static final String MOTD_ASSET = "motd.sh";
+    /** The welcome's logo as it arrives, made by {@code scripts/welcome-motion.py}; {@code motd.sh} prints them. */
+    private static final String[] MOTION_ASSETS = {"motd/play-dark", "motd/play-light", "motd/settle"};
+    /** Where they go in the store's folder. */
+    @VisibleForTesting static final String MOTION_DIR = "welcome";
     /** {@code tlstore/tlstore-ui-<abi>}, e.g. {@code tlstore/tlstore-ui-arm64-v8a}. */
     private static final String TLSTORE_UI_ASSET_PREFIX = "tlstore/tlstore-ui-";
 
@@ -193,7 +197,7 @@ public final class TlstoreInstaller {
         return new TlstoreInstaller(new File(BIN_DIR), new File(LIBEXEC_DIR),
             new File(DATA_HOME_DIR), app.getPackageName(), release + "/"
                 + app.getResources().getConfiguration().getLocales().get(0).getLanguage(),
-            name -> MOTD_ASSET.equals(name) ? MotdScript.open(app) : app.getAssets().open(name));
+            name -> MOTD_ASSET.equals(name) ? MotdScript.open(app, new File(LIBEXEC_DIR, MOTION_DIR)) : app.getAssets().open(name));
     }
 
     // ---- The static face the launcher uses -------------------------------------------------
@@ -281,6 +285,7 @@ public final class TlstoreInstaller {
             } catch (IOException e) {
                 Logger.logInfo(LOG_TAG, "No trusted.pub asset yet; installing tlstore without it");
             }
+            installMotion();
             installMotd();
             if (!keepInstalled) installTlstoreUi();
             writeAtomically(markerFile(), bytes(marker), true, false);
@@ -322,6 +327,19 @@ public final class TlstoreInstaller {
     }
 
     // ---- The greeting ------------------------------------------------------------------------
+
+    /** The welcome's animation; without it the welcome shows its logo still. */
+    private void installMotion() {
+        File dir = new File(libexecDir, MOTION_DIR);
+        try {
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Failed to create " + dir);
+            for (String asset : MOTION_ASSETS) try (InputStream in = assets.open(asset)) {
+                writeAtomically(new File(dir, new File(asset).getName()), in, true, false);
+            }
+        } catch (IOException e) {
+            Logger.logErrorExtended(LOG_TAG, "Failed to install the welcome's animation: " + e.getMessage());
+        }
+    }
 
     /**
      * Write {@code ~/.termux/motd.sh} the first time, and rewrite it on an asset change only
