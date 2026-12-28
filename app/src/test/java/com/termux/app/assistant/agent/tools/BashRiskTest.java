@@ -13,7 +13,7 @@ public class BashRiskTest {
 
     @Test
     public void lookingIsARead() {
-        is(Risk.READ, "ls -la", "cat a.txt | grep foo | wc -l", "git status && git log --oneline -5", "command -v rg",
+        is(Risk.READ, "kill -0 123 && echo up", "ls -la", "cat a.txt | grep foo | wc -l", "git status && git log --oneline -5", "command -v rg",
             "find . -name '*.md'", "sed -n 1,5p file", "echo hi 2>&1", "ls 2>/dev/null", "FOO=1 env", "pkg list-installed",
             "git branch", "du -sh ~ 2>&1 | tail -1", "/usr/bin/cat x");
     }

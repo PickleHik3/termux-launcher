@@ -12,6 +12,10 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.TaiRemoteClient;
+import com.termux.app.assistant.agent.AgentPrompt;
+import com.termux.app.assistant.agent.ApprovalMode;
+import com.termux.app.assistant.agent.ToolRegistry;
+import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.shared.termux.settings.registry.InMemorySettingStore;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
@@ -32,7 +36,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
-/** An online model working in the Assistant's terminal, through the engine: asked first, told what came of it. */
+/** An online model working in the Assistant's terminal as an agent, through the engine: asked first, told what came of it. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class AssistantTerminalLoopTest {
@@ -48,6 +52,7 @@ public class AssistantTerminalLoopTest {
     private AssistantTerminal.Result result = new AssistantTerminal.Result("ok", 0, false);
     private final AtomicLong clock = new AtomicLong(1000);
     private Runnable whileRunning = () -> { };
+    private int cancels;
     private Runnable whileAsked = () -> ConversationFakes.stopAll(this.engine);
     private String model = "remote/openai/gpt-oss-120b";
     private File file;
@@ -58,6 +63,8 @@ public class AssistantTerminalLoopTest {
         new SettingsRegistry(which -> memory,
             SettingDeclarations.ALL);
     private AssistantEngine engine;
+    private AssistantAgent agent;
+    private File home;
     private long chat;
 
     @Before
@@ -73,7 +80,9 @@ public class AssistantTerminalLoopTest {
             }
             Object says = reply;
             return new ChatTransport.Call() {
-                @Override public void cancel() { }
+                @Override public void cancel() {
+                    cancels++;
+                }
 
                 @Override public void await() throws Exception {
                     if (says instanceof FeatureRequest.Event) {
@@ -92,7 +101,7 @@ public class AssistantTerminalLoopTest {
         };
         engine = new AssistantEngine(store, transport, () -> 8192, Runnable::run, Runnable::run, Runnable::run,
             clock::get, () -> registry, new AssistantCards(), () -> model);
-        engine.setTerminal(new AssistantTerminal() {
+        AssistantTerminal terminal = new AssistantTerminal() {
             @NonNull @Override public Result run(long id, int pane, @NonNull String command, long ms, @NonNull BooleanSupplier cancelled) {
                 typed.add((pane == 0 ? "" : pane + ": ") + command);
                 whileRunning.run();
@@ -149,7 +158,17 @@ public class AssistantTerminalLoopTest {
             @Override public void endAllChats() {
                 typed.add("end all");
             }
-        }, approvals);
+        };
+        engine.setTerminal(terminal, approvals);
+        home = new File(ApplicationProvider.getApplicationContext().getCacheDir(), "home_" + System.nanoTime());
+        ToolRegistry tools = new ToolRegistry().add(new BashTool((command, directory) -> {
+            throw new java.io.IOException("not in this test: " + command);
+        }, null));
+        AssistantTerminalTools.addTo(tools, terminal);
+        agent = new AssistantAgent(tools, home, () -> ApprovalMode.ASK, () -> null,
+            (folder, name) -> new AgentPrompt.Place("Launcher", "Android", "bash", "/usr", home.getPath(), folder.getPath(), "today", name),
+            name -> 100_000);
+        engine.setAgent(agent);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
                 AssistantJob job = engine.liveJob(messageId);
@@ -185,12 +204,14 @@ public class AssistantTerminalLoopTest {
     }
 
     private static String[] run(String command) throws Exception {
-        return new String[]{"run_command", new JSONObject().put("command", command).toString()};
+        return new String[]{AssistantTerminalTools.RUN, new JSONObject().put("command", command).toString()};
     }
 
     private AssistantMessage ask(String question, Object... answers) {
         replies.clear();
         replies.addAll(java.util.Arrays.asList(answers));
+        // As if it had looked for them already.
+        agent.activated(chat).addAll(AssistantTerminalTools.NAMES);
         assertTrue(engine.send(chat, question));
         List<AssistantMessage> all = store.messages(chat);
         return all.get(all.size() - 1);
@@ -265,11 +286,11 @@ public class AssistantTerminalLoopTest {
 
     @Test
     public void aWorkspaceIsSetUpOnOneYesAndItsPanesAreReachedByNumber() throws Exception {
-        String[] build = {"build_workspace", "{\"name\":\"Show\",\"commands\":[\"btop\",\"cmatrix\"]}"};
+        String[] build = {AssistantTerminalTools.BUILD, "{\"name\":\"Show\",\"commands\":[\"btop\",\"cmatrix\"]}"};
         AssistantMessage answer = ask("make a dashboard", build,
-            new String[]{"run_command", "{\"command\":\"htop\",\"pane\":1}"},
-            new String[]{"run_command", "{\"command\":\"htop\",\"pane\":2}"}, "There you go.");
-        assertEquals(java.util.Arrays.asList("Show: [btop, cmatrix]", "1: htop"), typed);
+            new String[]{AssistantTerminalTools.RUN, "{\"command\":\"touch h\",\"pane\":1}"},
+            new String[]{AssistantTerminalTools.RUN, "{\"command\":\"touch h\",\"pane\":2}"}, "There you go.");
+        assertEquals(java.util.Arrays.asList("Show: [btop, cmatrix]", "1: touch h"), typed);
         assertEquals(2, asked.size());
         assertTrue(lastToolResult(3).startsWith("Pane 2 is not there"));
         AssistantJob job = AssistantJob.fromJson(answer.job);
@@ -317,12 +338,12 @@ public class AssistantTerminalLoopTest {
     public void allowingItsOwnTerminalDoesNotAllowTheUsers() throws Exception {
         shares.add(new AssistantTerminal.Shared(2, "~/site", "", false));
         word = AssistantApprovals.Answer.ALLOW_CHAT;
-        String[] inTheirs = {"run_command", "{\"command\":\"ls\",\"pane\":2}"};
-        ask("look", run("ls"), run("pwd"), inTheirs, inTheirs, "Done.");
+        String[] inTheirs = {AssistantTerminalTools.RUN, "{\"command\":\"touch c\",\"pane\":2}"};
+        ask("look", run("touch a"), run("touch b"), inTheirs, inTheirs, "Done.");
         assertEquals(2, asked.size());
         // Even ctrl+c: what runs there may be theirs.
         engine.takenBack(chat, 2);
-        ask("stop it", new String[]{"type_in_terminal", "{\"text\":\"ctrl+c\",\"pane\":2}"}, "Done.");
+        ask("stop it", new String[]{AssistantTerminalTools.TYPE, "{\"text\":\"ctrl+c\",\"pane\":2}"}, "Done.");
         assertEquals(3, asked.size());
     }
 
@@ -330,13 +351,13 @@ public class AssistantTerminalLoopTest {
     @Test
     public void aWordTheUsersShellTakesFromItsHistoryIsNotTyped() throws Exception {
         shares.add(new AssistantTerminal.Shared(2, "~/site", "", false));
-        ask("run it", new String[]{"run_command", "{\"command\":\"sudo !!\",\"pane\":2}"}, "No.");
+        ask("run it", new String[]{AssistantTerminalTools.RUN, "{\"command\":\"sudo !!\",\"pane\":2}"}, "No.");
         assertTrue(lastToolResult(1).startsWith("Nothing ran"));
         assertTrue(asked.isEmpty() && typed.isEmpty());
         for (String safe : new String[]{"[ a != b ]", "! true", "echo hi!", "awk '!seen[$0]++' keys.md"})
-            assertFalse(safe, AssistantTerminalTurn.mayCallUpHistory(safe));
+            assertFalse(safe, AssistantTerminalTools.mayCallUpHistory(safe));
         for (String not : new String[]{"^build^clean", "echo !rm", "echo \"it's !rm 'x'\"", "echo '\\'!rm", "echo 'a'!rm"})
-            assertTrue(not, AssistantTerminalTurn.mayCallUpHistory(not));
+            assertTrue(not, AssistantTerminalTools.mayCallUpHistory(not));
     }
 
     @Test
@@ -345,17 +366,17 @@ public class AssistantTerminalLoopTest {
         String full = new String(new char[600]).replace("\0", line);
         List<AssistantTerminal.Shared> two = java.util.Arrays.asList(
             new AssistantTerminal.Shared(2, "a", full, false), new AssistantTerminal.Shared(3, "b", full + "last", true));
-        String shown = AssistantTerminalTurn.shown(two, 4096);
+        String shown = AssistantTerminalTools.shown(two, 4096);
         assertTrue(shown.endsWith("last\n]"));
         assertTrue("" + ContextFitter.estimateTokens(shown), ContextFitter.estimateTokens(shown) < 4096 * 6 / 10);
-        assertNull(AssistantTerminalTurn.shown(new ArrayList<>(), 4096));
+        assertNull(AssistantTerminalTools.shown(new ArrayList<>(), 4096));
     }
 
     /** The card shows a line for each pane: a command of two would read as another one. */
     @Test
     public void aWorkspaceWithAPaneTheCardCannotShowIsNotSetUp() throws Exception {
         for (String commands : new String[]{"[\"btop\\nrm -r x\"]", "[\"\"]", "[]", "[\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\"]", "[\"ls \\u202e\"]"}) {
-            ask("make a dashboard", new String[]{"build_workspace", "{\"name\":\"Show\",\"commands\":" + commands + "}"}, "No.");
+            ask("make a dashboard", new String[]{AssistantTerminalTools.BUILD, "{\"name\":\"Show\",\"commands\":" + commands + "}"}, "No.");
             assertTrue(commands, lastToolResult(bodies.size() - 1).startsWith("Nothing was opened"));
         }
         assertTrue(typed.isEmpty() && asked.isEmpty());
@@ -388,14 +409,14 @@ public class AssistantTerminalLoopTest {
 
     @Test
     public void runIsForOneCommandAndAllowIsForThisChatOnly() throws Exception {
-        ask("a", run("ls"), run("pwd"), "done");
+        ask("a", run("touch a"), run("touch b"), "done");
         assertEquals(2, asked.size());
         word = AssistantApprovals.Answer.ALLOW_CHAT;
-        ask("b", run("ls"), run("pwd"), "done");
-        ask("c", run("ls"), "done");
+        ask("b", run("touch a"), run("touch b"), "done");
+        ask("c", run("touch a"), "done");
         assertEquals(3, asked.size());
         chat = store.createChat(2);
-        ask("d", run("ls"), "done");
+        ask("d", run("touch a"), "done");
         assertEquals(4, asked.size());
     }
 
@@ -433,6 +454,7 @@ public class AssistantTerminalLoopTest {
         result = new AssistantTerminal.Result("compiling", null, true);
         ask("build it", run("make"), (Runnable) () -> ConversationFakes.stopAll(engine));
         assertEquals(java.util.Arrays.asList("make", "interrupt"), typed);
+        assertEquals("The request that was just going out ends too", 1, cancels);
     }
 
     @Test
@@ -449,8 +471,8 @@ public class AssistantTerminalLoopTest {
     public void whatTheCardCannotShowIsNeverTyped() throws Exception {
         approvalsForAll();
         typed.clear();
-        ask("tidy up", run("echo \u202Egpj.exe"), new String[]{"type_in_terminal", new JSONObject().put("text", "\u0012rm").toString()},
-            new String[]{"type_in_terminal", new JSONObject().put("text", "rm n\t").toString()}, run("echo a\tb \uD83D\uDC69\u200D\uD83D\uDCBB\npwd"), "Done.");
+        ask("tidy up", run("echo \u202Egpj.exe"), new String[]{AssistantTerminalTools.TYPE, new JSONObject().put("text", "\u0012rm").toString()},
+            new String[]{AssistantTerminalTools.TYPE, new JSONObject().put("text", "rm n\t").toString()}, run("echo a\tb \uD83D\uDC69\u200D\uD83D\uDCBB\npwd"), "Done.");
         assertTrue(lastToolResult(bodies.size() - 4).contains("U+202E"));
         assertTrue(lastToolResult(bodies.size() - 3).contains("U+0012"));
         assertTrue(lastToolResult(bodies.size() - 2).contains("a tab"));
@@ -480,6 +502,7 @@ public class AssistantTerminalLoopTest {
         word = null;
         whileAsked = engine::deleteAllChats;
         replies.addAll(java.util.Arrays.asList(run("rm -r notes"), "never sent"));
+        agent.activated(chat).addAll(AssistantTerminalTools.NAMES);
         assertTrue(engine.send(chat, "clean up"));
         assertFalse(ConversationFakes.answers(engine));
         assertEquals(java.util.Collections.singletonList("end all"), typed);
@@ -490,52 +513,41 @@ public class AssistantTerminalLoopTest {
     public void theNextQuestionKnowsWhatRanBefore() throws Exception {
         ask("make it", run("mkdir site"), "Made.");
         ask("and now?", "Nothing left.");
-        String told = bodies.get(2).getJSONArray("messages").getJSONObject(0).getString("content");
-        assertTrue(told, told.contains("- mkdir site (exit code 0)"));
-        assertTrue("in the shell the user has", told.contains("in fish syntax"));
-    }
-
-    @Test
-    public void aModelThatNeverStopsIsAskedToAnswer() throws Exception {
-        approvalsForAll();
-        Object[] answers = new Object[AssistantTerminalTurn.MAX_ROUNDS + 1];
-        java.util.Arrays.fill(answers, run("ls"));
-        answers[answers.length - 1] = "Enough.";
-        assertEquals("Enough.", ask("loop", answers).text);
-        assertFalse(bodies.get(bodies.size() - 1).has("tools"));
-        typed.clear();
-        answers = new Object[AssistantTerminalTurn.MAX_ROUNDS + 9];
-        java.util.Arrays.fill(answers, run("ls"));
-        AssistantMessage unfinished = ask("loop on", answers);
-        assertNull("and no card says that no setting fits", unfinished.card);
-        assertEquals("Calls that come with no tools offered are not done", AssistantTerminalTurn.MAX_ROUNDS, typed.size());
+        assertTrue(sent(2), sent(2).contains("mkdir site") && sent(2).contains("(exit code 0)"));
+        String offered = bodies.get(2).getJSONArray("tools").toString();
+        assertTrue("in the shell the user has", offered.contains("in fish syntax"));
     }
 
     @Test
     public void anOnDeviceModelIsOfferedNoTerminal() {
         model = "gemma-4-e2b-it";
         ask("list my files", "I can't do that here.");
-        assertFalse(bodies.get(0).toString().contains("run_command"));
-    }
-
-    @Test
-    public void oldOutputIsLeftOutBeforeTheNewest() throws Exception {
-        JSONArray messages = new JSONArray();
-        for (int i = 0; i < 9; i++) {
-            messages.put(new JSONObject().put("role", "tool").put("content", new String(new char[6000]).replace('\0', 'x')));
-        }
-        AssistantTerminalTurn.trimOldOutput(messages);
-        assertEquals(AssistantTerminalTurn.OLD_OUTPUT, messages.getJSONObject(0).getString("content"));
-        assertEquals(6000, messages.getJSONObject(8).getString("content").length());
-        assertEquals(6000, messages.getJSONObject(3).getString("content").length());
+        assertFalse(bodies.get(0).toString().contains(AssistantTerminalTools.RUN));
     }
 
     @Test
     public void ctrlCNeedsNoWord() throws Exception {
-        ask("stop it", new String[]{"type_in_terminal", "{\"text\":\"ctrl+c\"}"}, "Stopped.");
+        ask("stop it", new String[]{AssistantTerminalTools.TYPE, "{\"text\":\"ctrl+c\"}"}, "Stopped.");
         assertTrue(asked.isEmpty());
         assertEquals(java.util.Collections.singletonList("\u0003"), typed);
         assertNull(engine.liveJob(1));
+    }
+
+    /** The card is all the user has to go by, for a program as for the terminal. */
+    @Test
+    public void aProgramWithACharacterTheCardCannotShowIsNotAskedAbout() throws Exception {
+        ask("tidy up", new String[]{"bash", new JSONObject().put("command", "rm ~/a\u202Egpj.exe").toString()}, "Done.");
+        assertTrue(lastToolResult(1), lastToolResult(1).contains("U+202E"));
+        assertTrue(asked.isEmpty());
+    }
+
+    /** What the answer did so far is too much for a model on the phone, and the service was just left. */
+    @Test
+    public void aLocalModelChosenWhileACommandWaitedEndsTheAnswer() throws Exception {
+        whileRunning = () -> model = "gemma-4-e2b-it";
+        AssistantMessage answer = ask("fix the links", run("npm run links"), "Done.");
+        assertEquals(AssistantMessage.STATE_STOPPED, answer.state);
+        assertEquals(1, bodies.size());
     }
 
     private void approvalsForAll() {

@@ -30,7 +30,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -49,8 +48,6 @@ final class AssistantAgent {
 
     @NonNull final ToolRegistry tools;
     @NonNull final File home;
-    /** Whether agent answers are on at all. */
-    @NonNull private final BooleanSupplier enabled;
     @NonNull private final Supplier<ApprovalMode> mode;
     /** The user's own opening of the prompt; null or blank for the app's. */
     @NonNull private final Supplier<String> ownPrompt;
@@ -72,12 +69,11 @@ final class AssistantAgent {
         @NonNull AgentPrompt.Place place(@NonNull File chatFolder, @Nullable String model);
     }
 
-    AssistantAgent(@NonNull ToolRegistry tools, @NonNull File home, @NonNull BooleanSupplier enabled,
+    AssistantAgent(@NonNull ToolRegistry tools, @NonNull File home,
                    @NonNull Supplier<ApprovalMode> mode, @NonNull Supplier<String> ownPrompt, @NonNull PlaceSource place,
                    @NonNull Function<String, Integer> window) {
         this.tools = tools;
         this.home = home;
-        this.enabled = enabled;
         this.mode = mode;
         this.ownPrompt = ownPrompt;
         this.place = place;
@@ -100,7 +96,7 @@ final class AssistantAgent {
         AssistantAgentSettings settings = new AssistantAgentSettings(app);
         Function<String, Integer> known = windows(app);
         return new AssistantAgent(tools, new File(TermuxConstants.TERMUX_HOME_DIR_PATH),
-            () -> AgentAnswers.enabled(app), settings::mode, settings::instructions,
+            settings::mode, settings::instructions,
             (folder, model) -> new AgentPrompt.Place(appName, system, new File(AssistantBash.shell()).getName(),
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
@@ -182,9 +178,6 @@ final class AssistantAgent {
         if (run != null) run.run();
     }
 
-    boolean enabled() {
-        return enabled.getAsBoolean();
-    }
 
     @NonNull
     ApprovalMode mode() {

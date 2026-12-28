@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.ai.TaiRemoteClient;
 import com.termux.app.assistant.ChatTransport;
 
 import org.json.JSONArray;
@@ -62,6 +63,7 @@ public class AgentLoopTest {
             };
         };
         loop = new AgentLoop(transport, transport, tools);
+        loop.retryMs = 1;
         File dir = new File(System.getProperty("java.io.tmpdir"));
         context = new ToolContext(1, 2, dir, dir, stopped::get, piece -> { }, activated);
     }
@@ -116,6 +118,41 @@ public class AgentLoopTest {
 
     private JSONArray sent(int request) throws JSONException {
         return bodies.get(request).getJSONArray("messages");
+    }
+
+    private static FeatureRequest.Event error(int status, String code, String mark, Object value) throws JSONException {
+        return FeatureRequest.Event.of(new JSONObject().put("error", new JSONObject().put("code", code).put("message", "refused"))
+            .put("tai", new JSONObject().put("remote", true).put("_statusCode", status).put(mark, value)));
+    }
+
+    @Test
+    public void aRequestThatFailedInPassingIsSentAgainThreeTimesAtMost() throws Exception {
+        FeatureRequest.Event broken = error(502, "server_error", TaiRemoteClient.PASSING, true);
+        // The model's call as Groq says it could not be read, and as other services pass it on.
+        FeatureRequest.Event lost = error(400, "tool_use_failed", TaiRemoteClient.FAILED_GENERATION, "{\"name\":\"look\",");
+        String leaked = "<|start|>assistant<|channel|>commentary to=functions.look <|message|>{}<|call|>";
+        transcript.addUser("look around");
+        replies.addAll(List.of(broken, lost, leaked, calls("look", "{}"), broken, "All clear."));
+        assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+        assertEquals(1, ran.size());
+        assertEquals(sent(0).toString(), sent(3).toString());
+        assertFalse(sent(5).toString().contains("<|call|>"));
+
+        transcript.addUser("and now?");
+        replies.addAll(List.of(broken, broken, broken, broken));
+        assertEquals(AgentLoop.End.FAILED, run(ApprovalMode.AUTO, 10).end);
+        assertTrue(replies.isEmpty());
+    }
+
+    @Test
+    public void aLostNetworkFailsAFirstRequestAtOnceAndIsWaitedOutInTheMiddleOfWork() throws Exception {
+        FeatureRequest.Event offline = error(502, "remote_unreachable", "ok", false);
+        transcript.addUser("look around");
+        replies.add(offline);
+        assertEquals(AgentLoop.End.FAILED, run(ApprovalMode.AUTO, 10).end);
+
+        replies.addAll(List.of(calls("look", "{}"), offline, "All clear."));
+        assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
     }
 
     @Test
@@ -205,17 +242,6 @@ public class AgentLoopTest {
         JSONArray kept = transcript.fit(100_000, 0).messages;
         assertEquals(4, kept.length());
         assertEquals(AgentLoop.STOPPED, kept.getJSONObject(3).getString("content"));
-    }
-
-    @Test
-    public void theSameCallOverAndOverIsNotRunAgain() throws Exception {
-        transcript.addUser("go");
-        for (int i = 0; i < 5; i++) replies.add(calls("look", "{}"));
-        replies.add("I am stuck.");
-
-        run(ApprovalMode.AUTO, 10);
-
-        assertEquals(AgentLoop.SAME_CALL_MOST, ran.size());
     }
 
     @Test

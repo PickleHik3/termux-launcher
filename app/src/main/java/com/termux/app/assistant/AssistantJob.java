@@ -144,6 +144,7 @@ public final class AssistantJob {
         return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode + " " + last.output.length();
     }
 
+    @VisibleForTesting
     @NonNull
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn) {
         return with(command, state, workspace, pane, usersOwn, Kind.COMMAND, -1);

@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -21,6 +22,14 @@ public interface AgentTool {
 
     /** What this call would do. Must be cheap and change nothing. */
     @NonNull Risk risk(@NonNull JSONObject args, @NonNull ToolContext context);
+
+    /**
+     * Why this call cannot be done as it is written, for the model; null when it can. Looked at before
+     * the user is asked: nobody is asked about what would not run, or what the card could not show.
+     */
+    @Nullable default String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return null;
+    }
 
     /** Does it. A throw is told to the model as the call's error, with the exception's message. */
     @NonNull ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception;

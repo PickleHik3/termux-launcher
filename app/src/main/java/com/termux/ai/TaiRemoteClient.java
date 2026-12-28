@@ -66,6 +66,8 @@ public final class TaiRemoteClient {
     public static final String RETRY_AT_MS = "retry_at_ms";
     /** The text the model wrote for a call the server refused to parse (Groq's tool_use_failed). */
     public static final String FAILED_GENERATION = "failed_generation";
+    /** Set on an error of the moment (a server's own fault, a broken connection): the same request may well be answered. */
+    public static final String PASSING = "passing";
     /** The error code of a request refused because it offered tools ({@link #refusesTools}). */
     public static final String NO_TOOLS = "remote_no_tools";
     static final String PATH_CHAT = "/chat/completions";
@@ -87,6 +89,9 @@ public final class TaiRemoteClient {
     /** A 2×2 solid red PNG, for the "does this model see images" probe. */
     static final String PROBE_IMAGE_DATA_URL = "data:image/png;base64,"
         + "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==";
+
+    /** An account with nothing left, whatever status that came with: no moment's trouble. */
+    private static final Pattern NO_CREDIT = Pattern.compile("quota|billing|budget|balance|credit", Pattern.CASE_INSENSITIVE);
 
     /** The outcome of {@link #checkUrl}. */
     public enum UrlVerdict {
@@ -334,6 +339,7 @@ public final class TaiRemoteClient {
         JSONObject wanted = outgoing;
         for (String key : TUNING) if (outgoing.has(key) && REFUSED.contains(refusal(wanted, key))) outgoing = without(outgoing, key);
         long started = System.currentTimeMillis();
+        boolean reached = false;
         HttpURLConnection connection = null;
         try {
             int bodyRetries = 0;
@@ -375,29 +381,46 @@ public final class TaiRemoteClient {
                 JSONObject failed = source(status, errorCode(status, errorBody), errorMessage(status, errorBody));
                 long serverWait = status == 429 ? serverWaitMs(retryAfter, errorBody, System.currentTimeMillis()) : -1L;
                 if (serverWait >= 0) failed.put(RETRY_AT_MS, System.currentTimeMillis() + serverWait);
+                // A full server (429, 503, 529) was asked again above.
+                if (status >= 500 && status != 501 && status != 503 && status != 529) failed.put(PASSING, true);
                 emitError(sink, failed);
                 return;
             }
+            reached = true;
+            boolean[] finished = new boolean[1];
+            TaiManager.OpenAiStreamSink told = new TaiManager.OpenAiStreamSink() {
+                @Override public void onEvent(@NonNull JSONObject event) throws IOException {
+                    finished[0] |= finishes(event);
+                    sink.onEvent(event);
+                }
+
+                @Override public void onDone() throws IOException {
+                    sink.onDone();
+                }
+            };
             SseReader reader = new SseReader();
             TaiMessagesFormat.Stream messages = format == TaiRemoteFormat.MESSAGES ? new TaiMessagesFormat.Stream() : null;
             try (BufferedReader lines = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = lines.readLine()) != null) {
                     String data = reader.accept(line);
-                    if (data != null && deliver(data, messages, sink)) return;
+                    if (data != null && deliver(data, messages, told)) return;
                 }
                 String rest = reader.finish();
-                if (rest != null && deliver(rest, messages, sink)) return;
+                if (rest != null && deliver(rest, messages, told)) return;
             }
             if (cancel.isCancelled()) {
                 emitError(sink, cancelledSource());
                 return;
             }
+            if (!finished[0]) throw new java.io.EOFException("the answer broke off");
             logExchange("POST", pathOf(format) + " (stream)", 200, System.currentTimeMillis() - started);
             sink.onDone();
         } catch (IOException e) {
             logExchange("POST", pathOf(format) + " (stream)", 0, System.currentTimeMillis() - started);
-            emitError(sink, cancel.isCancelled() ? cancelledSource() : transportError(e));
+            JSONObject failed = cancel.isCancelled() ? cancelledSource() : transportError(e);
+            if (reached && !cancel.isCancelled()) failed.put(PASSING, true);
+            emitError(sink, failed);
         } finally {
             if (connection != null) connection.disconnect();
         }
@@ -668,6 +691,13 @@ public final class TaiRemoteClient {
         return retry;
     }
 
+    /** Whether {@code chunk} says why the answer ended: without one, a stream that stops was cut off. */
+    private static boolean finishes(@NonNull JSONObject chunk) {
+        JSONArray choices = chunk.optJSONArray("choices");
+        JSONObject choice = choices == null ? null : choices.optJSONObject(0);
+        return choice != null && !choice.isNull("finish_reason");
+    }
+
     /**
      * How long to wait before asking again after {@code status}, or {@code -1} for no retry: a 429
      * earns one at most {@link #MAX_RATE_LIMIT_RETRIES} times, a busy server (503, 529) at most
@@ -883,6 +913,8 @@ public final class TaiRemoteClient {
             // may still read the call from it.
             String generated = error == null ? "" : error.optString(FAILED_GENERATION, "");
             if (!generated.isEmpty()) failed.put(FAILED_GENERATION, generated);
+            int status = failed.optInt("_statusCode");
+            if ((status >= 500 || status == 429) && !NO_CREDIT.matcher(code + " " + message).find()) failed.put(PASSING, true);
             emitError(sink, failed);
             return true;
         }

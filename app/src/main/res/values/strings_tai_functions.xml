@@ -30,7 +30,7 @@
     <string name="tai_fn_name_tidy_dictation">Tidy dictation</string>
     <string name="tai_fn_name_read_aloud">Read aloud</string>
     <string name="tai_fn_name_app_categories">App categories</string>
-    <string name="tai_fn_name_embeddings">Dawn notes</string>
+    <string name="tai_fn_name_embeddings">Search by meaning</string>
 
     <!-- What a function row says. -->
     <string name="tai_fn_automatic">Automatic (%1$s)</string>

@@ -94,16 +94,23 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     long the answer was at that moment, so the order is the same while it is written, when the chat is
     opened again and after the app was ended midway. Each step that ended is one quiet line with an icon
     for its kind, which opens to all of it and what it printed. Three or more in one place are one line;
-    so is all above an answer's last words, once it has ended with steps in three or more places (chosen by the developer from pictures, over leaving it all and over never folding).
-    These lines look like the model's thinking, with no box: a card is only for a step that asks. Boxes
-    among the words looked like the message box (chosen from pictures, over a count in the row under the
-    answer and over a small chip).
+    so is all above an answer's last words, once it has ended with steps in three or more places (chosen
+    by the developer from pictures, over leaving it all and over never folding). These lines look like
+    the model's thinking, with no box: a card is only for a step that asks. Boxes among the words looked
+    like the message box (chosen from pictures, over a count in the row under the answer and over a
+    small chip).
+13. **In doubt, as pi does it** (the developer, 2026-12-28): the goal is what pi's users have, with as
+    little steering of the model as can be. So a command has no time limit unless the model gives one,
+    the same call may be made again and again, and a request that fails in passing (a server's own fault,
+    a stream that broke off) is sent again three times, 2, 4 and 8 seconds apart. What the app adds to pi
+    is what a phone's owner needs and a model does not see: the questions of §8, the refusals that belong
+    to them, and Stop.
 
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide
   tools and the settings shortlist are then the guided way's alone.
-- The limits of ADR 0075 (24 rounds, 6000 characters of one output) become a budget the loop keeps
+- The limits of ADR 0075 (24 rounds, 6000 characters of one output) become a fuse no real work meets
   and a cut the tools make of their own output, head and tail.
 - A model on the user's own server is an agent when it takes tools, however small it is. If such a
   model does badly, whether the user may pick Guided for it is still to be decided; the app does not

@@ -1,8 +1,10 @@
 package com.termux.app.assistant.agent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.ai.TaiRemoteClient;
 import com.termux.app.assistant.ChatTransport;
 import com.termux.app.assistant.ContextFitter;
 
@@ -103,13 +105,15 @@ public final class AgentLoop {
 
     static final String STOPPED = "Stopped by the user.";
     static final String DENIED = "The user did not allow this. Do not try it another way; say what you wanted to do and why.";
-    /** The same call this many times running is not run again. */
-    static final int SAME_CALL_MOST = 3;
+    /** How often a request that failed in passing is sent again, as pi does it. */
+    static final int RETRIES_MOST = 3;
 
     @NonNull private final ChatTransport transport;
     /** For a request whose reply is no part of the answer: the summary of a chat grown too long. */
     @NonNull private final ChatTransport aside;
     @NonNull private final ToolRegistry tools;
+    /** The wait before the first of them, doubled for each after it. */
+    @VisibleForTesting long retryMs = 2000;
 
     public AgentLoop(@NonNull ChatTransport transport, @NonNull ChatTransport aside, @NonNull ToolRegistry tools) {
         this.transport = transport;
@@ -126,9 +130,8 @@ public final class AgentLoop {
     public Outcome run(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
                        @NonNull Gate gate, @NonNull Listener listener) {
         boolean worked = false;
-        String lastCall = null;
-        int sameCalls = 0;
         boolean recovered = false;
+        int retries = 0;
         for (int step = 1; ; step++) {
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             // Past its steps it is asked once more with no tools, so the work ends in words on where it stands.
@@ -138,6 +141,8 @@ public final class AgentLoop {
             StreamReply reply = new StreamReply();
             AtomicBoolean failed = new AtomicBoolean();
             AtomicBoolean tooLong = new AtomicBoolean();
+            AtomicBoolean passing = new AtomicBoolean();
+            AtomicBoolean unreached = new AtomicBoolean();
             ChatTransport.Call call;
             try {
                 call = transport.start(body(request, transcript, context, last).toString(), event -> {
@@ -149,6 +154,9 @@ public final class AgentLoop {
                         case ERROR:
                             failed.set(true);
                             tooLong.set(isTooLong(event));
+                            // A call the service could not read often comes out right the next time.
+                            passing.set(!mark(event, TaiRemoteClient.PASSING).isEmpty() || !mark(event, TaiRemoteClient.FAILED_GENERATION).isEmpty());
+                            unreached.set("remote_unreachable".equals(event.errorCode));
                             return;
                         case DONE:
                             return;
@@ -171,6 +179,14 @@ public final class AgentLoop {
                 }
                 return new Outcome(End.FAILED, worked);
             }
+            // With nothing done yet, a phone that is offline hears so at once.
+            boolean again = passing.get() || worked && unreached.get()
+                || !failed.get() && reply.calls().isEmpty() && isLeakedCall(reply.text);
+            if (again && retries < RETRIES_MOST) {
+                if (!pause(retryMs << retries++, context)) return new Outcome(End.STOPPED, worked);
+                step--;
+                continue;
+            }
             if (failed.get()) {
                 // The window was guessed too large: the chat is summed up to half of what was sent, and sent once more.
                 if (tooLong.get() && !recovered && request.compaction.enabled && reply.text.length() == 0
@@ -181,6 +197,7 @@ public final class AgentLoop {
                 }
                 return new Outcome(End.FAILED, worked);
             }
+            retries = 0;
             String said = reply.text.toString();
             List<StreamReply.Call> calls = reply.calls();
             if (calls.isEmpty() || last) {
@@ -193,16 +210,10 @@ public final class AgentLoop {
             listener.onStep(said);
             boolean stopped = false;
             for (StreamReply.Call made : calls) {
-                String signature = made.name + " " + made.arguments;
-                sameCalls = signature.equals(lastCall) ? sameCalls + 1 : 1;
-                lastCall = signature;
                 ToolResult result;
                 if (stopped || context.cancelled.getAsBoolean()) {
                     stopped = true;
                     result = ToolResult.error(STOPPED);
-                } else if (sameCalls > SAME_CALL_MOST) {
-                    result = ToolResult.error("You made this same call " + SAME_CALL_MOST
-                        + " times running. It is not run again: try another way, or tell the user where you are stuck.");
                 } else {
                     result = call(made, request.mode, context, gate, listener);
                     worked = true;
@@ -229,6 +240,8 @@ public final class AgentLoop {
         } catch (JSONException e) {
             return ToolResult.error("The arguments were not valid JSON (" + e.getMessage() + "). Call it again.");
         }
+        String refusal = tool.refusal(args, context);
+        if (refusal != null) return ToolResult.error(refusal);
         Risk risk;
         try {
             risk = tool.risk(args, context);
@@ -248,6 +261,35 @@ public final class AgentLoop {
             String message = e.getMessage();
             return ToolResult.error(message == null || message.isEmpty() ? e.getClass().getSimpleName() : message);
         }
+    }
+
+    /** A mark the client left on an error, or empty. */
+    @NonNull
+    private static String mark(@NonNull FeatureRequest.Event error, @NonNull String name) {
+        JSONObject tai = error.openAi == null ? null : error.openAi.optJSONObject("tai");
+        return tai == null ? "" : tai.optString(name, "");
+    }
+
+    /** Waits, and says whether the answer is still wanted. */
+    private static boolean pause(long ms, @NonNull ToolContext context) {
+        long end = System.nanoTime() + ms * 1_000_000;
+        while (!context.cancelled.getAsBoolean()) {
+            long left = (end - System.nanoTime()) / 1_000_000;
+            if (left <= 0) return true;
+            try {
+                Thread.sleep(Math.min(100, left));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a reply's text is a call in the model's own markup, which some services pass on as words. */
+    private static boolean isLeakedCall(@NonNull CharSequence said) {
+        String text = said.toString();
+        return text.contains("<|call|>") || text.contains("<|channel|>") || text.contains("to=functions.");
     }
 
     /** Whether a service refused a request for being longer than its model takes. Services word it in many ways. */

@@ -29,7 +29,7 @@ public enum TaiFunction {
     READ_ALOUD(null, null, Store.TAI, TaiTierPolicy.WithoutModel.NONE),
     /** Sorting apps into categories. */
     APP_CATEGORIES(null, null, Store.TAI, TaiTierPolicy.WithoutModel.OFF),
-    /** Dawn search: the embedder of the Dawn notes integration (Dawn notes is the only app that uses it). */
+    /** Search by meaning: the embedder the Assistant finds settings with, and programs such as Dawn use. */
     EMBEDDINGS(null, null, Store.TAI, TaiTierPolicy.WithoutModel.NONE),
     /**
      * Dawn chat: Dawn notes asking a chat model about the notes it found. It runs on the assistant's

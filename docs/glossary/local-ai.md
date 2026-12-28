@@ -2,8 +2,19 @@
 
 Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
+**Agent**, **Guided**:
+The two ways the Assistant answers (ADR 0077). An agent is an online model that takes tools: it reads and
+changes files, runs commands and calls the launcher until it answers with words (`AgentLoop`). A guided
+model, every on-device one, gets one request with what the app picked for the question.
+_Avoid_: agent mode, tool turn
+
+**Ask before**:
+What an agent asks the user about first, by the risk of each call (`Risk`, `ApprovalMode`): every change,
+changes to the user's files and settings (Auto, the default), or only losses (Full).
+_Avoid_: permissions, sandbox
+
 **Assistant's terminal**:
-The shell an online model runs commands in, one a chat, apart from the user's own (`AssistantShells`,
+The shell an online model runs terminal programs in, one a chat, apart from the user's own (`AssistantShells`,
 ADR 0075). While it works the AI page shows it in a window among the dots; "Open in Workspace" makes
 it a pane of the user's. The panes of a Workspace it sets up are the user's from the start. A terminal
 the user shares with a chat stays theirs: the model reads it, and types there on the user's yes.
@@ -21,8 +32,9 @@ _Avoid_: default assistant model (its old name), current model, loaded model (a 
 default without being loaded)
 
 **Feature** (AI feature):
-A launcher task that uses a model: the assistant, cleanup, app sorting, Dawn search, Dawn chat, voice
-typing, read aloud. Each has its own row under AI features › What uses it. In code it is a `TaiFunction`.
+A launcher task that uses a model: the assistant, cleanup, app sorting, search by meaning, chat in
+programs, voice typing, read aloud. Each has its own row under AI features › What uses it, except chat in
+programs, which follows the Assistant's. In code it is a `TaiFunction`.
 _Avoid_: function (in prose), role, task
 
 **Feature check**:
@@ -31,8 +43,8 @@ and speculative decoding on and off, and records the result the feature load pla
 _Avoid_: speed test, feature bench
 
 **Feature group**:
-Features that work together and stay loaded together while in use: voice typing and cleanup, Dawn
-search and Dawn chat, a spoken Dawn conversation.
+Features that work together and stay loaded together while in use: voice typing and cleanup, search
+by meaning and chat in programs, a spoken conversation with a program such as dawn.
 _Avoid_: session, bundle
 
 **Feature load plan**:
@@ -58,10 +70,8 @@ _Avoid_: GPU path (the code's name for the family rule), GPU support
 The user guide (`docs/en`) packed into the APK at build time for the Assistant's help answers: one
 entry a heading, with the page, the heading's anchor, its text and its **asked as** lines, the ways a
 person would ask for that section, written as `<!-- asked: one | two -->` under the heading. Built
-every build, never committed (`bundleGuideIndex`, read by `GuideIndex`). A cloud model reads it
-through the **guide tools** (search, read a section, list pages or sections), answered on the phone
-by word matching, then answers in one more request that carries what it read; an on-device model gets
-the best sections with the question (`AssistantHelpTurn`).
+every build, never committed (`bundleGuideIndex`, read by `GuideIndex`). A guided model gets the best
+sections with the question (`AssistantHelpTurn`); an agent reads the pages as files (ADR 0077).
 _Avoid_: docs bundle, embeddings, knowledge base
 
 **Launcherctl**:

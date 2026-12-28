@@ -24,7 +24,7 @@ Open **Settings → AI features**. The page asks two questions, and keeps the re
   [**Local model**](#local-model), and, once an online model is set up, **Use first**: which of the two
   answers when both can.
 - **What uses it**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
-  and search by meaning, each with where it runs now. See [What uses it](#what-uses-it).
+  and **Search by meaning**, each with where it runs now. See [What uses it](#what-uses-it).
 - **More**: **Benchmark**, **Local API** (**API base URL**, **Load models automatically**, **Require API
   token**, **LAN access**), **Advanced** (**Parameters**, the global overrides such as **Idle unload**,
   10 minutes by default, **Memory limits**, **Runtime logs** and **Share diagnostics log**; see
@@ -129,9 +129,7 @@ feature runs now: **Local**, **Online**, **Off** or **Not set**.
 | **Tidy dictation** | Cleans up a dictation once you stop |
 | **Read aloud** | Speaks text for [text to speech](Text_To_Speech.md) |
 | **App categories** | Sorts the app drawer into categories |
-
-The last row picks the model for search by meaning: the Assistant finds settings with it, and programs use
-it through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings).
+| **Search by meaning** | Lets the Assistant find settings by meaning, and programs search through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings) |
 
 **Dictation**, **Tidy dictation** and **Read aloud** open their own page, with the model and the
 settings together. The others open a picker with up to five sections:
@@ -232,10 +230,15 @@ tools: the Assistant notices this at the first question and carries on without t
 It can also set up a Workspace for you: "make a dashboard with a clock and what is running" opens a new
 Workspace with a pane for each program, and goes there while it works.
 
-- **It asks first.** Each command is shown with **Run**, **Don't run** and **Allow for this chat**.
-  Allowing lasts for that chat until the launcher restarts.
+- **It asks before it touches what is yours.** Changing, moving or deleting a file of yours, or changing
+  a setting, waits for your **Run** or **Don't run**. **Allow for this chat** lasts for that chat until the
+  launcher restarts. What only looks, and work in the chat's own folder, `~/.assistant/chats`, goes ahead.
+  Choose what it asks about with **Ask before** (below).
+- **A script is read before it runs.** When a shell or Python script would delete or overwrite something
+  of yours, the question shows those lines. Programs in other languages are not looked through, so keep a
+  backup of what matters.
 - **It has its own terminal**, one for each chat. It reads or types in one of yours only when you
-  share it (below). Its commands reach the same files yours do, so read a command before you run it.
+  share it (below).
 - **You see it work.** The terminal opens in the upper part of the AI page while a command runs. **Hide
   terminal** closes it, and it stays closed for every chat until you tap **Show terminal**: the chat then
   shows the command and the last lines it printed. On a phone turned on its side there is no room for the

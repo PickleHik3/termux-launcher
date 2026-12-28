@@ -250,7 +250,7 @@ public class ToolsTest {
             new WriteTool().summary(args("path", "~/diary.txt", "content", "todo\n"), context));
         // And a script that deletes shows the line that does.
         file(work, "cleanup.sh", "echo tidying\nrm -rf ~/eval-out\n");
-        assertEquals("sh cleanup.sh\n# in cleanup.sh: rm -rf ~/eval-out", bash().summary(args("command", "sh cleanup.sh"), context));
+        assertEquals("sh cleanup.sh\n# in cleanup.sh:\nrm -rf ~/eval-out", bash().summary(args("command", "sh cleanup.sh"), context));
     }
 
     @Test(timeout = 20_000)

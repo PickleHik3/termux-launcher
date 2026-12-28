@@ -14,8 +14,8 @@
     <string name="tai_check_name_cleanup">Pulir dictado</string>
     <string name="tai_check_name_sorting">Categorías de apps</string>
     <string name="tai_check_name_assistant">Asistente</string>
-    <string name="tai_check_name_dawn_chat">Chat de Dawn</string>
-    <string name="tai_check_name_dawn_search">Búsqueda de Dawn</string>
+    <string name="tai_check_name_program_chat">Chat en programas</string>
+    <string name="tai_check_name_search">Búsqueda por significado</string>
     <string name="tai_check_name_read_aloud">Leer en voz alta</string>
     <string name="tai_check_figure_cleanup">Un minuto de voz pulido en %1$s s</string>
     <string name="tai_check_figure_sorting">%1$s s por app</string>

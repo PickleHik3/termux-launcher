@@ -117,6 +117,47 @@ public class TaiRemoteFormatTest {
         assertEquals(java.util.Arrays.asList("0.2", "", "", "0.2"), temperatures);
     }
 
+    /** What a new try may cure is marked, and an answer that broke off is no whole answer. */
+    @Test
+    public void aFailureOfTheMomentIsToldFromOneThatStays() throws Exception {
+        String words = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"}}]}\n\n";
+        String ended = "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n";
+        assertEquals("Hi, passing", streamed("200 OK", words));
+        assertEquals("Hi, done", streamed("200 OK", words + ended));
+        assertEquals("Hi, done", streamed("200 OK", words + "data: [DONE]\n\n"));
+        assertEquals("Hi, passing", streamed("200 OK", words + "data: {\"error\":{\"message\":\"Upstream failed\"}}\n\n"));
+        assertEquals("stays", streamed("200 OK", "data: {\"error\":{\"status_code\":429,\"message\":\"You exceeded your current quota\"}}\n\n"));
+        assertEquals("passing", streamed("502 Bad Gateway", "{}"));
+        assertEquals("stays", streamed("401 Unauthorized", "{}"));
+    }
+
+    /** What the reader of a stream hears when the server answers so. */
+    @NonNull
+    private static String streamed(@NonNull String status, @NonNull String body) throws Exception {
+        List<String> heard = new ArrayList<>();
+        try (MessagesServer server = new MessagesServer() {
+            @Override void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+                                  @NonNull String asked) throws Exception {
+                reply(client, status, "text/event-stream", body);
+            }
+        }) {
+            new TaiRemoteClient(null, server.address() + "/v1", "key-1", TaiRemoteFormat.OPENAI).chatCompletionsStream(chat(), 5_000L,
+                new TaiManager.OpenAiStreamSink() {
+                    private boolean failed;
+
+                    @Override public void onEvent(@NonNull JSONObject event) {
+                        failed = event.has("error");
+                        JSONObject tai = event.optJSONObject("tai");
+                        if (failed) heard.add(tai != null && tai.optBoolean(TaiRemoteClient.PASSING) ? "passing" : "stays");
+                        else if (body.contains("Hi") && heard.isEmpty()) heard.add("Hi");
+                    }
+
+                    @Override public void onDone() { if (!failed) heard.add("done"); }
+                }, new TaiRemoteClient.Cancel());
+        }
+        return String.join(", ", heard);
+    }
+
     /** One request a connection; what a real server would refuse lands in {@link #refused}. */
     private static class MessagesServer implements AutoCloseable {
         final List<String> refused = Collections.synchronizedList(new ArrayList<>());
