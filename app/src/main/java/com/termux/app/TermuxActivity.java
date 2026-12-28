@@ -26196,7 +26196,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean keyboardGoingDown() {
-            return mInAppKeyboard != null && mInAppKeyboard.isGoingDown();
+            // The handle's drag too once it is let go to fall: no finger turns it from there.
+            return mKeyboardMoving && !mKeyboardMoveDragging && !mKeyboardMove.opening()
+                || mInAppKeyboard != null && mInAppKeyboard.isGoingDown();
         }
 
         @Override public boolean held() {

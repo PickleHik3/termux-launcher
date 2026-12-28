@@ -1549,6 +1549,85 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * A row that shows with the keyboard down only came once the keyboard had landed: the panes gave
+     * its room up at once and bare wallpaper stood above the Dock while it grew.
+     */
+    @Test public void aRowOfTheKeyboardDownOpensInTheRoomTheKeyboardLeaves() {
+        assertRowsRide(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN);
+    }
+
+    @Test public void aTypingRowClosesAsTheKeyboardGoes() {
+        assertRowsRide(com.termux.app.controlbar.dock.DockRow.Show.TYPING);
+    }
+
+    /** The Dock's top is where the panes end on every frame of a keyboard going down, turned round and gone. */
+    private void assertRowsRide(com.termux.app.controlbar.dock.DockRow.Show show) {
+        boolean downOnly = show == com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN;
+        List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>();
+        rows.add(DockButtonRowsTest.keyRow(show));
+        rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS));
+        com.termux.app.controlbar.dock.DockLayout dock = com.termux.app.controlbar.dock.DockLayout.of(rows);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayouts.linked(dock, dock));
+        bar.onFrontChanged();
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        keyboard.shown = true;
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        lay(host);
+        layout.sync();
+        lay(host);
+        layout.ride(0f);
+        int up = workspaces.getHeight();
+        float upTop = layout.drawnOutlineTopAbovePx();
+        int told = layout.keyboardRoomChangePx(false);
+
+        keyboard.headingUp = false;
+        frame(host, layout, keyboard, 1f);
+        int down = workspaces.getHeight();
+        assertEquals("the panes were told their room as it began", down - up, told);
+        assertTrue("the row counts in it", downOnly ? told < 600 : told > 600);
+        boolean opened = false;
+        for (float offset : new float[] {1f, 100f, 300f, 480f, 560f, 590f, 560f, 300f, 20f, 300f, 580f, 600f}) {
+            frame(host, layout, keyboard, offset);
+            assertEquals("the Dock's top at " + offset,
+                upTop - KeyboardMove.roomLeftPx(offset, told, 600f), layout.drawnOutlineTopAbovePx(), 1.01f);
+            assertEquals("no other layout on the way", down, workspaces.getHeight());
+            opened |= bar.typing() != downOnly;
+        }
+        assertTrue(opened);
+
+        float landing = layout.drawnOutlineTopAbovePx();
+        keyboard.shown = false;
+        keyboard.downLaidOutPx = 600;
+        layout.sync();
+        lay(host);
+        layout.ride(600f);
+        assertFalse(bar.typing());
+        assertEquals("the landing moves nothing", landing, layout.drawnOutlineTopAbovePx(), 1.01f);
+        assertEquals("and resizes nothing", down, workspaces.getHeight());
+
+        told = layout.keyboardRoomChangePx(true);
+        assertEquals("coming back up", up - down, told);
+    }
+
+    /** One frame of the keyboard's way, {@code offsetPx} below its up rest, and the pass it asks for. */
+    private void frame(RelativeLayout host, ControlBarLayout layout, KeyboardHost keyboard, float offsetPx) {
+        layout.ride(offsetPx);
+        keyboard.runPosted();
+        lay(host);
+        layout.ride(offsetPx);
+    }
+
+    /**
      * Review of 515013b04f: a keyboard turned round on its way down never stops counting as up,
      * so only the move's frames can tell the Workspaces it is coming back. They stand on it again.
      */

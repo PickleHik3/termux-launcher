@@ -256,7 +256,8 @@ public class ControlBarOverKeyboardTest {
             float share = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
             stack.setTranslationY(share);
             layout.ride(share);
-            assertEquals("reveal " + reveal + ": nothing posted", 0, posted.size());
+            // Landed, the rows the keyboard took away give up their room: one pass, as the morph's end has.
+            assertEquals("reveal " + reveal + ": nothing posted", reveal < 1f ? 0 : 1, posted.size());
             assertEquals("reveal " + reveal + ": nothing laid out", false,
                 bar.view().isLayoutRequested() || host.isLayoutRequested());
             assertEquals("reveal " + reveal, Math.min(H - REST, keyboardDrawnTop()) - MARGIN,

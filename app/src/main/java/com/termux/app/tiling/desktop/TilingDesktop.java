@@ -6031,9 +6031,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             roomTravel = down - keyboardUpRoomBottom();
         }
         mView.setKeyboardMoveTop(!knowsDown || mKeyboardMoveTravelPx <= 0 ? Float.NaN
-            : com.termux.app.controlbar.KeyboardMove.roomBottomPx(down, roomTravel, riseLeftPx) + edgePx());
+            : com.termux.app.controlbar.KeyboardMove.roomBottomPx(down, roomTravel, riseLeftPx,
+                mKeyboardMoveTravelPx) + edgePx());
         mView.rideKeyboard(com.termux.app.controlbar.KeyboardMove.panesShare(mKeyboardMoveOpening,
-            riseLeftPx, roomTravel));
+            riseLeftPx, roomTravel, mKeyboardMoveTravelPx));
     }
 
     /** The Dock covers its whole width from {@code coverPx} of the Workspaces' view on this frame ({@link SlideFloor#reachPx}). */
