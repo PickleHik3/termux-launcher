@@ -70,6 +70,10 @@ public final class AgentLoop {
 
         default void onResult(@NonNull String callId, @NonNull ToolResult result) {
         }
+
+        /** The chat has outgrown the model's window: its older part is being written down. */
+        default void onSummingUp() {
+        }
     }
 
     /** What one answer is made with. */
@@ -96,10 +100,13 @@ public final class AgentLoop {
     static final int SAME_CALL_MOST = 3;
 
     @NonNull private final ChatTransport transport;
+    /** For a request whose reply is no part of the answer: the summary of a chat grown too long. */
+    @NonNull private final ChatTransport aside;
     @NonNull private final ToolRegistry tools;
 
-    public AgentLoop(@NonNull ChatTransport transport, @NonNull ToolRegistry tools) {
+    public AgentLoop(@NonNull ChatTransport transport, @NonNull ChatTransport aside, @NonNull ToolRegistry tools) {
         this.transport = transport;
+        this.aside = aside;
         this.tools = tools;
     }
 
@@ -118,6 +125,8 @@ public final class AgentLoop {
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             // Past its steps it is asked once more with no tools, so the work ends in words on where it stands.
             boolean last = step > request.maxSteps;
+            sumUpIfDue(request, transcript, context, listener);
+            if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             StreamReply reply = new StreamReply();
             AtomicBoolean failed = new AtomicBoolean();
             ChatTransport.Call call;
@@ -220,6 +229,41 @@ public final class AgentLoop {
             String message = e.getMessage();
             return ToolResult.error(message == null || message.isEmpty() ? e.getClass().getSimpleName() : message);
         }
+    }
+
+    /**
+     * When the chat has outgrown the window, has the model write down its older part and puts that in
+     * its place. A summary that fails changes nothing: the request then leaves the oldest out instead.
+     */
+    private void sumUpIfDue(Request request, AgentTranscript transcript, ToolContext context, Listener listener) {
+        int fixed;
+        try {
+            fixed = ContextFitter.estimateTokens(request.system) + ContextFitter.estimateTokens(tools.schemas(context.activated).toString());
+        } catch (JSONException e) {
+            return;
+        }
+        if (!AgentCompaction.due(transcript.tokens(), fixed, request.windowTokens)) return;
+        String older = transcript.olderPart(request.windowTokens);
+        if (older == null) return;
+        listener.onSummingUp();
+        StringBuilder summary = new StringBuilder();
+        AtomicBoolean failed = new AtomicBoolean();
+        try {
+            JSONObject body = new JSONObject().put("model", request.model).put("stream", true).put("messages", new JSONArray()
+                .put(new JSONObject().put("role", "system").put("content", AgentCompaction.SYSTEM))
+                .put(new JSONObject().put("role", "user").put("content",
+                    // The writer's own window is the same: a part too long for it keeps its start and its end.
+                    ToolOutput.headAndTail(older, Math.max(4000, request.windowTokens * 2)))));
+            aside.start(body.toString(), event -> {
+                if (context.cancelled.getAsBoolean()) throw new java.io.IOException("stopped");
+                if (event.type == FeatureRequest.Event.Type.ERROR) failed.set(true);
+                else if (event.type == FeatureRequest.Event.Type.TEXT) summary.append(event.text);
+            }).await();
+        } catch (Exception e) {
+            return;
+        }
+        if (failed.get() || summary.toString().trim().isEmpty() || context.cancelled.getAsBoolean()) return;
+        transcript.sumUp(summary.toString().trim(), request.windowTokens);
     }
 
     /** Stopped while it wrote: what it had said stays in the chat, its unfinished calls do not. */

@@ -791,7 +791,16 @@ public final class AssistantEngine implements Conversation.Runner {
             return call;
         };
         g.startMs = clock.getAsLong();
-        AgentLoop.Outcome outcome = new AgentLoop(watched, agent.tools).run(
+        // A summary's words are none of the answer's: only Stop reaches that request.
+        ChatTransport aside = (body, sink) -> {
+            g.call = null;
+            g.cancelSent.set(false);
+            ChatTransport.Call call = transport.start(body, sink);
+            g.call = call;
+            if (g.stopped) cancelCall(g);
+            return call;
+        };
+        AgentLoop.Outcome outcome = new AgentLoop(watched, aside, agent.tools).run(
             new AgentLoop.Request(modelId, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode()),
             transcript, context, turn, turn);
         turn.end();

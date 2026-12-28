@@ -60,7 +60,7 @@ public class AgentLoopTest {
                 }
             };
         };
-        loop = new AgentLoop(transport, tools);
+        loop = new AgentLoop(transport, transport, tools);
         File dir = new File(System.getProperty("java.io.tmpdir"));
         context = new ToolContext(1, 2, dir, dir, stopped::get, piece -> { }, activated);
     }
@@ -101,8 +101,10 @@ public class AgentLoopTest {
         return chunks.toArray(new JSONObject[0]);
     }
 
+    private int window = 100_000;
+
     private AgentLoop.Outcome run(ApprovalMode mode, int steps) {
-        return loop.run(new AgentLoop.Request("m", "SYSTEM", 100_000, steps, mode), transcript, context,
+        return loop.run(new AgentLoop.Request("m", "SYSTEM", window, steps, mode), transcript, context,
             (tool, args, risk) -> {
                 asked.add(tool.name());
                 return allow;
@@ -224,6 +226,40 @@ public class AgentLoopTest {
 
         assertFalse(bodies.get(2).has("tools"));
         assertEquals(2, ran.size());
+    }
+
+    @Test
+    public void aChatGrownPastTheWindowHasItsOlderPartSummedUpAndReadsTheSameWhenPutTogetherAgain() throws Exception {
+        window = 12_000;
+        List<JSONObject> kept = new ArrayList<>();
+        transcript.addUser("first question " + "a".repeat(15000));
+        kept.add(new JSONObject().put("role", "user").put("content", "first question " + "a".repeat(15000)));
+        transcript.keepWith(kept::add);
+        replies.add("First answer " + "b".repeat(15000));
+        run(ApprovalMode.AUTO, 10);
+        transcript.addUser("second question");
+        kept.add(new JSONObject().put("role", "user").put("content", "second question"));
+        // Past the window now: the first request is the summary's, then the answer is made.
+        replies.add("## Goal\nThe user asked a first question.");
+        replies.add(calls("look", "{}"));
+        replies.add("Second answer.");
+
+        assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+
+        JSONObject asked = bodies.get(1);
+        assertFalse(asked.has("tools"));
+        assertTrue(asked.getJSONArray("messages").getJSONObject(1).getString("content").contains("[User]\nfirst question"));
+        JSONArray after = sent(3);
+        assertTrue(after.getJSONObject(1).getString("content").startsWith(AgentCompaction.SUMMARY + "## Goal"));
+        assertTrue(after.getJSONObject(1).getString("content").endsWith("second question"));
+        assertEquals("look done", after.getJSONObject(3).getString("content"));
+        assertFalse(after.toString().contains("bbbbbbbb"));
+
+        // Put together again from what was kept, it is the same chat.
+        AgentTranscript again = new AgentTranscript();
+        for (JSONObject each : kept) again.addKept(each);
+        again.keepWith(null);
+        assertEquals(transcript.fit(100_000, 0).messages.toString(), again.fit(100_000, 0).messages.toString());
     }
 
     @Test

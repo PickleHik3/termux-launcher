@@ -3,8 +3,6 @@ package com.termux.app.assistant.agent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.assistant.ContextFitter;
-
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -22,6 +20,8 @@ import java.util.function.Consumer;
  * sent with all of them or not at all. A server refuses a chat where that is broken.
  */
 public final class AgentTranscript {
+    /** The role of the mark a summary leaves in what a chat keeps; never sent. */
+    static final String COMPACTION = "compaction";
     /** Stands where an older result was. */
     static final String OLD_OUTPUT = "(older output left out)";
     /** Stands where an older call's long arguments were; still an object, as arguments must be. */
@@ -59,9 +59,48 @@ public final class AgentTranscript {
         messages.add(message("assistant", text));
     }
 
-    /** A message as an earlier answer of this class made it. */
+    /** A message as an earlier answer of this class made it, or the mark it left where it summed the chat up. */
     public void addKept(@NonNull JSONObject message) {
-        messages.add(message);
+        if (!COMPACTION.equals(message.optString("role"))) {
+            messages.add(message);
+            return;
+        }
+        // What was kept word for word then stands just before the mark; all before that is the summary now.
+        int keep = Math.max(0, Math.min(messages.size(), message.optInt("keep", 0)));
+        List<JSONObject> kept = new ArrayList<>(messages.subList(messages.size() - keep, messages.size()));
+        messages.clear();
+        messages.add(message("user", AgentCompaction.SUMMARY + message.optString("summary")));
+        for (JSONObject each : kept) {
+            if ("user".equals(each.optString("role")) && messages.size() == 1) addUser(each.optString("content"));
+            else messages.add(each);
+        }
+    }
+
+    /** What all of it comes to in tokens, roughly, were it sent whole. */
+    int tokens() {
+        int total = 0;
+        for (JSONObject message : messages) total += tokens(message);
+        return total;
+    }
+
+    /** The messages a summary would replace, as text; null when the newest part is all there is. */
+    @Nullable
+    String olderPart(int windowTokens) {
+        int cut = AgentCompaction.cut(messages, windowTokens);
+        return cut <= 0 ? null : AgentCompaction.told(messages, cut);
+    }
+
+    /**
+     * Puts {@code summary} in the place of the older part: the same part {@link #olderPart} told. The
+     * chat's keeper is told with a mark, so the chat reads the same when it is put together again.
+     */
+    void sumUp(@NonNull String summary, int windowTokens) {
+        int cut = AgentCompaction.cut(messages, windowTokens);
+        if (cut <= 0) return;
+        int keep = messages.size() - cut;
+        JSONObject mark = put(put(put(new JSONObject(), "role", COMPACTION), "summary", summary), "keep", keep);
+        addKept(mark);
+        if (onAppend != null) onAppend.accept(mark);
     }
 
     /** From now on every message an answer adds is told to {@code sink}, on the thread that adds it. */
@@ -192,10 +231,7 @@ public final class AgentTranscript {
     }
 
     private static int tokens(@NonNull JSONObject message) {
-        int tokens = ContextFitter.estimateTokens(message.optString("content"));
-        JSONArray calls = message.optJSONArray("tool_calls");
-        if (calls != null) tokens += ContextFitter.estimateTokens(calls.toString());
-        return tokens;
+        return AgentCompaction.tokens(message);
     }
 
     private static JSONObject message(String role, String content) {
