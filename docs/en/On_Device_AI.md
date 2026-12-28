@@ -232,10 +232,10 @@ tools: the Assistant notices this at the first question and carries on without t
 It can also set up a Workspace for you: "make a dashboard with a clock and what is running" opens a new
 Workspace with a pane for each program, and goes there while it works.
 
-- **It asks before it touches what is yours.** Changing, moving or deleting a file of yours, or changing
+- **It asks before it changes what is yours.** Changing, moving or deleting a file of yours, or changing
   a setting, waits for your **Run** or **Don't run**. **Allow for this chat** lasts for that chat until the
-  launcher restarts. What only looks, and work in the chat's own folder, `~/.assistant/chats`, goes ahead.
-  Choose what it asks about with **Ask before** (below).
+  launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the
+  chat's own folder, `~/.assistant/chats`. Choose what it asks about with **Ask before** (below).
 - **A script is read before it runs.** When a shell or Python script would delete or overwrite something
   of yours, the question shows those lines. Programs in other languages are not looked through, so keep a
   backup of what matters.

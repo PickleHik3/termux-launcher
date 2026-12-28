@@ -14,9 +14,9 @@ Latest stable: v1.3.0.
 <!-- The whole Discord post: at most five short lines on what users will notice in this drop, in plain
 words, then "Performance and bug fixes" when the drop has changes or fixes. Replace at every drop;
 fact-checked with the rest. -->
-- With an online model the Assistant now works like a coding agent: it reads and changes files, runs commands, and asks before it touches what is yours
-- The app drawer, search and menus take the Dock's opacity and blur
-- Search shows results and your most-used apps in two columns, with people you contact on top
+- With an online model the Assistant now works like a coding agent: it reads and changes files, runs commands, and asks before it changes files of yours
+- The app drawer, search and menus follow the Dock's opacity and blur
+- Search shows results and your most-used apps in two columns, with two of your contacts on top before you type
 - The CRT effect has three control styles for the Dock, keyboard and search, and TFT and Starfield have looks of their own
 - A shorter terminal welcome, with a logo that draws itself
 - Performance and bug fixes
@@ -32,30 +32,32 @@ Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the lo
 
 ### New
 The Assistant
-- An online model works like a coding agent: it reads, searches and changes files, runs commands and changes settings. Anything that would change your own files or settings asks first.
+- An online model that can use tools works like a coding agent: it reads, searches and changes files, runs commands and changes settings. It reads files without asking, and asks before it changes or deletes files of yours or changes a setting. It can't look inside scripts other than shell and Python, so keep a backup of what matters.
 - The Assistant answers up to four chats at the same time with an online model. A question that has to wait says what it waits for.
-- Older chats are under History, where one tap clears them; the Chats list keeps the 15 newest. Hold a chat to select several and delete them together.
+- The Chats list keeps the 15 newest; older ones are under History, where the trash can deletes them all at once. Hold a chat to select several and delete them together.
+- Hide terminal keeps the Assistant's terminal closed while it works; the chat then shows the last lines.
 - Settings for an online model's answers in Settings › AI features: Ask before, your own Instructions, Moods on the face, Temperature, Thinking, Context window and Summarise long chats.
 
 The Dock, Home and search
-- Search shows results and your most-used apps in two columns. Before you type, it leaves out apps already in your Dock or on Home while there are others to show, and the top line is two people you contact.
+- Search shows results and your most-used apps in two columns. Before you type, apps already in the Dock, or on Home when you search from there, give way to others, and the top line is two people: contacts you opened from search lately, then your starred ones. That line needs access to your contacts.
 - Drop Frequent apps onto your pinned apps in Edit Dock to make them an extra page there.
 - Floating terminals on Home move up over the keyboard while you type, and back when it closes.
 
 The terminal and Workspaces
-- The CRT effect has three control styles, Graphite, Ink and Stone, for the Dock, keyboard and search. TFT and Starfield have one of their own each. Pick them in edit mode under Workspace, Look, which now starts with the screen effect.
-- With a CRT effect, a new pane starts black, with a bright line that opens into the picture. A Terminal widget with Outline on gets the same solid case as your panes.
-- The terminal's welcome is two short sentences, and its logo draws itself in the first two terminals of a window.
+- On a Workspace, the CRT effect has three control styles, Graphite, Ink and Stone, for the Dock, keyboard and search. TFT and Starfield each bring their own. Pick the effect and its style in edit mode under Workspace, Look, which now starts with the screen effect.
+- With a CRT effect, a new pane starts black, with a bright line that opens into the picture. A Terminal widget with CRT as its own Screen effect and Outline on gets the same solid case as your panes.
+- The terminal's welcome is two short sentences, and its logo draws itself in the first terminals you open in a window.
 - With Fit panes off, panes side by side can be pushed off the side of the screen too, as they can be up and down.
 - In landscape, panes, a Docked Dock and a Docked keyboard reach the edge of the screen on the camera's side, with their text and buttons clear of the camera.
-- A Linux app can fill the screen when it asks to, from a video's full screen button or as a game starts. Back ends it.
+- With Display server set to Wayland Display, a Linux app can fill the screen when it asks to, from a video's full screen button or as a game starts. Back ends it.
 
 tlstore
-- The agent skills are an item of their own, in every edition: `tlstore install launcher-skill`.
+- The skills that teach a coding agent, such as Claude Code or Codex, how to use this launcher are an item of their own, in every edition: `tlstore install launcher-skill`.
 
 ### Changes
-- The app drawer, search and menus take the Dock's opacity and blur, so a solid Dock opens a solid drawer. The drawer has the same fine edge as the Dock.
-- Terminal, Assistant and Display are no longer listed in the app drawer. Add them to the Dock or Home from edit mode, or find them in search. Ones you already placed stay.
+- The app drawer, search and menus follow the Dock's opacity and blur, so a solid Dock opens a solid drawer. While see-through they always keep some blur, so text stays readable. The drawer has the same fine edge as the Dock.
+- If you already use a screen effect, your Dock, keyboard and search look different on a Workspace: a CRT starts in Graphite instead of your theme's colours, and TFT and Starfield have their own look instead of glass.
+- Terminal, Assistant and Display are no longer listed in the app drawer. Add them to the Dock or Home from edit mode, or find them in the launcher's search (not the drawer's). Ones you already placed stay.
 - Hold an arrow, Backspace or Page up on the Dock and it repeats at once; hold Ctrl or Alt and it stays on. Only the launcher's own buttons, such as Fit panes, still show what they do.
 - The app icon has a small x above the roof, the same in the Termux and Trmx editions, and so has the logo in the terminal's welcome.
 - What the Assistant did stands in the chat as quiet lines. Tap one to see the whole command and what it printed.
@@ -64,21 +66,21 @@ tlstore
 - The border between panes has one handle, at its middle.
 - In AI features, Dawn notes is now called Search by meaning.
 - The CRT, TFT and Starfield effects take less graphics work while you type and scroll.
-- The user guide is corrected throughout, which also gives the Assistant better answers. It shows how to back up and restore your home folder as well as your packages.
-- `launcherctl look` refuses values that no longer change anything and names the setting to use instead. Grain and Edge width can be set with `launcherctl config`.
-- Gone, as they no longer did anything in 2.0: Keyboard behaviour in the display's settings, and the "Pinned notifications" setup card. The A–Z letters' Pull tab is gone too; where it was still saved, the letters stand as a column on Home's side.
+- The user guide, which the Assistant answers from, is corrected throughout. It shows how to back up and restore your home folder as well as your packages.
+- `launcherctl look` no longer sets opacity, blur, tint, colour, grain, rim or edge, nor the Dock's and keyboard's look, and says what to use instead. A tint you set with it is gone: use `launcherctl config set look.custom.tint`. Grain and Edge width can be set with `launcherctl config` too.
+- Gone, as they no longer did anything in 2.0: Keyboard behaviour in the display's settings, with its button on the display's touchpad, and the "Pinned notifications" setup card. The A–Z letters' Pull tab is gone too; where it was still saved, the letters stand as a column on Home's side.
 
 ### Fixes
 The Assistant and AI
 - When an online service refuses a request, the Assistant shows the reason it gave.
-- Asked to change the Look, the Assistant gives you a button to it in Settings, so your own opacity and blur values are not lost.
+- Asked to change the Look, the Assistant shows you where it is in Settings instead of changing it, so your own opacity and blur values are not lost.
 - Undo on an Assistant change puts the Dock, keyboard or windows back to following the Look, if they did before.
 - Tidy dictation keeps your words on the phone when you picked a local model, also when there is no room for it in memory.
 - Sorting apps into categories with an online model says Online model, not On this device.
 - Settings and setup say correctly what the accessibility service and notification access are used for.
 
 Home, the Dock and the drawer
-- Home no longer brings the keyboard up on every visit where 1.x was set to keep it always on.
+- Home no longer brings the keyboard up on every visit if you had set it to stay on in an early pre-release, and your widgets get that room back.
 - The app drawer is blurred the first time it opens after a restart, and app names in it stay readable on clear glass.
 - App buttons on the Dock no longer lose their icon after you come back to Home.
 - In Edit Dock, the app list under App… scrolls on every screen, and an app button shows the app's name instead of its package.
@@ -109,7 +111,7 @@ or drop: reason (docs/agents/releasing.md, "Promoting from pre to a stable"). --
 These may change or be dropped before they reach a stable release.
 
 - **New in v2.0.0-pre.16**:
-  - The Assistant as an agent with an online model: plain file and command tools, asking by risk, chats side by side, History and its settings (ADR 0078, feat/assistant-agent, feat/assistant-chat-history, feat/assistant-preset-moods). <!-- stays: P1, P2 -->
+  - The Assistant as an agent with an online model: it works in your files and runs commands, asks before it changes what is yours, answers several chats at once, and has History and its own settings (ADR 0078, feat/assistant-agent, feat/assistant-chat-history, feat/assistant-preset-moods). <!-- stays: P1, P2 -->
   - Control styles for the screen effects (ADR 0077, feat/effect-control-styles, perf/effects-pass). <!-- stays: P1, P2 -->
   - The drawer, search and menus in the Dock's opacity and blur (fix/drawer-glass-cohesion). <!-- stays: P1, P2 -->
   - Search in two columns, with people on top (feat/palette-two-columns). <!-- stays: P1, P2 -->
