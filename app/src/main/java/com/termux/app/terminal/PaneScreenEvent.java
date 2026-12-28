@@ -28,7 +28,7 @@ public final class PaneScreenEvent {
         NONE(0, 0L, false),
         /** A bell: one horizontal tear band plus a red/blue split. */
         BELL_TEAR(1, 150L, false),
-        /** The pane opened: a bright line that rides in with the pane and widens to the screen as it lands. */
+        /** The pane opened: a bright line on a black screen that rides in with the pane and widens to the picture as it lands. */
         POWER_ON(2, 400L, false),
         /** The pane closes: the picture squashes into a bright line ({@link #OFF_LINE_MS}) that fades on a black screen. */
         POWER_OFF(3, 280L, false),
