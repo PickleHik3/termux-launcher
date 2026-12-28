@@ -264,7 +264,10 @@ fails when the catalogue has gone stale.
   lit top edge (`drawRaisedKey`), fine lines between the keys in place of caps (`drawRowRule` and
   `drawKeyRules`, called from `onDraw`), outlined cells, or see-through caps with a gradient Enter; and the
   recess they stand in (`drawKeyWell`, its corner from `setCardCornerPx`); null, the
-  default, keeps the theme's flat caps. A dressed key's middle legend is not dimmed (`labelColor`). The launcher sets it while a screen effect is on. A push-button's
+  default, keeps the theme's flat caps. A dressed key's middle legend is not dimmed (`labelColor`). The launcher sets it while a screen effect is on. A cap with a colour
+  override is drawn in full in every cut, and a border override as a line inside its edge. Overrides picked for other
+  caps than the ones shown (`setKeyColorOverrides`' second argument) lose the legend colours that do not read
+  there. A push-button's
   colour that is see-through has its parts drawn beside each other (`drawThinKey`, Android 10 and later),
   so none shows through another.
 - Enter's north swipe in the bundled `termux_launcher_qwerty.xml` (2026-10-09) is

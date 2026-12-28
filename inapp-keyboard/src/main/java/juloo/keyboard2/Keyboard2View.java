@@ -111,6 +111,7 @@ public class Keyboard2View extends View
   private final Paint _overrideBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint _overrideBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private SparseArray<KeyColorOverride> _keyColorOverrides = new SparseArray<>();
+  private boolean _overridesOnOtherCaps;
   private OnKeyPaintListener _keyPaintListener;
   private String _lastPaintedKeyId;
   private float _density;
@@ -304,7 +305,17 @@ public class Keyboard2View extends View
 
   public void setKeyColorOverrides(Map<String, KeyColorOverride> overrides)
   {
+    setKeyColorOverrides(overrides, false);
+  }
+
+  /**
+   * [otherCaps]: the caps are not the ones the overrides were picked for, so a key that keeps its cap
+   * takes only the legend colours that read on it, and the theme's own for the rest.
+   */
+  public void setKeyColorOverrides(Map<String, KeyColorOverride> overrides, boolean otherCaps)
+  {
     requireMainThread();
+    _overridesOnOtherCaps = otherCaps;
     _keyColorOverrides.clear();
     if (overrides != null) {
       for (Map.Entry<String, KeyColorOverride> e : overrides.entrySet()) {
@@ -343,6 +354,20 @@ public class Keyboard2View extends View
       if (hasSecondaryBottom) secondaryBottom = o.secondaryBottomLabel;
       hasBorder = o.borderColor != null;
       if (hasBorder) border = o.borderColor;
+    }
+
+    /** Leaves out the legend colours that do not read on [cap]. The corners' legends are small and need more. */
+    void keepReadable(int cap)
+    {
+      hasPrimary = hasPrimary && contrast(primary, cap) >= 3f;
+      hasSecondary = hasSecondary && contrast(secondary, cap) >= 4.5f;
+      hasSecondaryBottom = hasSecondaryBottom && contrast(secondaryBottom, cap) >= 4.5f;
+    }
+
+    private static float contrast(int a, int b)
+    {
+      float la = Color.luminance(a), lb = Color.luminance(b);
+      return (Math.max(la, lb) + 0.05f) / (Math.min(la, lb) + 0.05f);
     }
   }
 
@@ -2154,7 +2179,11 @@ public class Keyboard2View extends View
     OverrideSlots slots = _overrideSlots;
     slots.clear();
     if (!isKeyDown && colorOverride != null)
+    {
       slots.set(colorOverride);
+      if (_overridesOnOtherCaps && !slots.hasBackground)
+        slots.keepReadable(capColour(tc_key));
+    }
     drawKeyFrame(canvas, x, y, keyW, keyH, tc_key, slots.hasBackground, slots.background,
         slots.hasBorder, slots.border);
     if (touchFx != null && fxStrength > 0f)
@@ -2464,9 +2493,23 @@ public class Keyboard2View extends View
     canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
   }
 
-  /** One cap as the host's [KeyDress] makes it. */
+  /** What a key's legends stand on: its cap, and as much of the bed as shows through it. */
+  private int capColour(Theme.Computed.Key tc)
+  {
+    KeyDress dress = _keyDress;
+    int bed = dress != null && dress.well != 0 ? dress.well : _theme.colorKeyboard;
+    int cap = tc.bg_paint.getColor();
+    if (dress != null && tc != _tc.key_action)
+      cap = dress.cut == KeyDress.Cut.RULED ? 0 : dress.laid(cap);
+    float share = Color.alpha(cap) / 255f;
+    return Color.rgb(Math.round(Color.red(bed) + (Color.red(cap) - Color.red(bed)) * share),
+        Math.round(Color.green(bed) + (Color.green(cap) - Color.green(bed)) * share),
+        Math.round(Color.blue(bed) + (Color.blue(cap) - Color.blue(bed)) * share));
+  }
+
+  /** One cap as the host's [KeyDress] makes it; a [picked] fill, the user's own, is laid on in full. */
   private void drawDressedKey(Canvas canvas, float x, float y, float keyW, float keyH, float r,
-      int fill, boolean down, boolean enter)
+      int fill, boolean picked, boolean down, boolean enter)
   {
     KeyDress dress = _keyDress;
     if (dress.cut == KeyDress.Cut.RAISED)
@@ -2475,12 +2518,12 @@ public class Keyboard2View extends View
       return;
     }
     _tmpRect.set(x, y, x + keyW, y + keyH);
-    _raisedPaint.setColor(down || enter ? fill : dress.laid(fill));
+    _raisedPaint.setColor(down || enter || picked ? fill : dress.laid(fill));
     switch (dress.cut)
     {
       case RULED:
-        // The bed is the key; only what is down or is Enter has a face of its own.
-        if (!down && !enter)
+        // The bed is the key; only what is down, picked or Enter has a face of its own.
+        if (!down && !enter && !picked)
           return;
         canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
         if (enter)
@@ -2500,7 +2543,7 @@ public class Keyboard2View extends View
         drawCapLine(canvas, r, dress.line);
         return;
       default:
-        if (enter)
+        if (enter && !picked)
         {
           Shader light = dress.light(fill);
           _lightMatrix.setScale(keyW, keyH);
@@ -2546,8 +2589,13 @@ public class Keyboard2View extends View
     if (_keyDress != null)
     {
       drawDressedKey(canvas, x, y, keyW, keyH, capCorner(tc),
-          hasBackgroundOverride ? backgroundOverride : tc.bg_paint.getColor(),
+          hasBackgroundOverride ? backgroundOverride : tc.bg_paint.getColor(), hasBackgroundOverride,
           tc == _tc.key_activated, tc == _tc.key_action);
+      if (hasBorderOverride)
+      {
+        _tmpRect.set(x, y, x + keyW, y + keyH);
+        drawCapLine(canvas, capCorner(tc), borderOverride);
+      }
       return;
     }
     float r = tc.border_radius;
