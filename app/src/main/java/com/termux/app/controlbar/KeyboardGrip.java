@@ -33,9 +33,12 @@ public final class KeyboardGrip implements View.OnTouchListener {
     /** The host's clip while its top is cut ({@link #cutGlassTop}); reused, setClipBounds copies it. */
     @NonNull private final Rect mCut = new Rect();
     private int mCutPx;
-    /** Re-places the handle when the host's size changes; one instance, so detaching can remove it. */
+    /**
+     * Re-places the handle when the host's size changes, or its sides: turned round, the phone has the
+     * camera's room at the other one. One instance, so detaching can remove it.
+     */
     private final View.OnLayoutChangeListener mLayoutListener = (v, l, t, r, b, ol, ot, or, ob) -> {
-        if (r - l != or - ol || b - t != ob - ot) place();
+        if (l != ol || r != or || b - t != ob - ot) place();
     };
 
     public KeyboardGrip(@NonNull Context context, @NonNull KeyboardHandle.Listener listener) {
@@ -142,11 +145,13 @@ public final class KeyboardGrip implements View.OnTouchListener {
         host.setClipBounds(mCut);
     }
 
-    /** The handle's bounds: the band across the host's top while shown, else none. */
+    /** The handle's bounds: the band across the top of the host's keys while shown, else none. */
     private void place() {
         View host = mHost;
         if (host == null) return;
-        if (mShown && host.getWidth() > 0) mHandle.setBounds(0, 0, host.getWidth(), bandPx());
+        // Over the keys: the glass may run on past them, under a camera at one side.
+        if (mShown && host.getWidth() > 0)
+            mHandle.setBounds(host.getPaddingLeft(), 0, host.getWidth() - host.getPaddingRight(), bandPx());
         else mHandle.setBounds(0, 0, 0, 0);
         host.invalidate();
     }
@@ -155,8 +160,8 @@ public final class KeyboardGrip implements View.OnTouchListener {
     @Override
     public boolean onTouch(@NonNull View view, @NonNull MotionEvent ev) {
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            if (!mShown || !KeyboardHandle.onHandle(ev.getX(), ev.getY(), view.getWidth(), bandPx(),
-                    mDensity)) return false;
+            if (!mShown || !KeyboardHandle.onHandle(ev.getX() - view.getPaddingLeft(), ev.getY(),
+                    view.getWidth() - view.getPaddingLeft() - view.getPaddingRight(), bandPx(), mDensity)) return false;
         } else if (!mTouch.tracking()) {
             return false;
         }
