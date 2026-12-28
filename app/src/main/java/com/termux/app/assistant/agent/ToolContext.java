@@ -1,0 +1,61 @@
+package com.termux.app.assistant.agent;
+
+import androidx.annotation.NonNull;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/** What a tool is given for one answer: where the chat works, whether it was stopped, where progress goes. */
+public final class ToolContext {
+    /** The chat's own folder: relative paths start here, and so does every command. */
+    @NonNull public final File workDir;
+    /** The user's home, for {@code ~}. */
+    @NonNull public final File home;
+    /** True once the user stopped the answer: a long tool ends early. */
+    @NonNull public final BooleanSupplier cancelled;
+    /** What a running tool prints, as it comes; shown, never sent to the model. */
+    @NonNull public final Consumer<String> progress;
+    /** Names of the deferred tools this chat has brought in. The caller keeps it for the chat. */
+    @NonNull public final Set<String> activated;
+
+    public ToolContext(@NonNull File workDir, @NonNull File home, @NonNull BooleanSupplier cancelled,
+                       @NonNull Consumer<String> progress, @NonNull Set<String> activated) {
+        this.workDir = workDir;
+        this.home = home;
+        this.cancelled = cancelled;
+        this.progress = progress;
+        this.activated = activated;
+    }
+
+    /** The file a tool's {@code path} names: {@code ~} is home, a relative path starts at the chat's folder. */
+    @NonNull
+    public File resolve(@NonNull String path) {
+        String p = path.trim();
+        File file;
+        if (p.equals("~")) file = home;
+        else if (p.startsWith("~/")) file = new File(home, p.substring(2));
+        else if (p.startsWith("/")) file = new File(p);
+        else file = new File(workDir, p);
+        try {
+            return file.getCanonicalFile();
+        } catch (IOException e) {
+            return file.getAbsoluteFile();
+        }
+    }
+
+    /** Whether {@code file} lies in the chat's folder (or is it). */
+    public boolean inWorkDir(@NonNull File file) {
+        String root;
+        String path;
+        try {
+            root = workDir.getCanonicalPath();
+            path = file.getCanonicalPath();
+        } catch (IOException e) {
+            return false;
+        }
+        return path.equals(root) || path.startsWith(root + File.separator);
+    }
+}

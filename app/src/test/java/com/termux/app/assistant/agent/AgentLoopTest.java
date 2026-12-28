@@ -1,0 +1,243 @@
+package com.termux.app.assistant.agent;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import androidx.annotation.NonNull;
+
+import com.termux.ai.FeatureRequest;
+import com.termux.app.assistant.ChatTransport;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** The loop against a model that says what the test wrote for it. */
+public class AgentLoopTest {
+    /** What the model replies, one entry a request: a String is words, a JSONObject[] its chunks. */
+    private final List<Object> replies = new ArrayList<>();
+    private final List<JSONObject> bodies = new ArrayList<>();
+    private final List<String> ran = new ArrayList<>();
+    private final List<String> asked = new ArrayList<>();
+    private final Set<String> activated = new HashSet<>();
+    private final AtomicBoolean stopped = new AtomicBoolean();
+    private final AgentTranscript transcript = new AgentTranscript();
+    private boolean allow = true;
+    private ToolRegistry tools;
+    private AgentLoop loop;
+    private ToolContext context;
+
+    @Before
+    public void setUp() {
+        tools = new ToolRegistry().add(tool("look", Risk.READ, false)).add(tool("wipe", Risk.DESTRUCTIVE, false))
+            .add(tool("root", Risk.ALWAYS, false)).add(tool("rare", Risk.READ, true));
+        ChatTransport transport = (body, sink) -> {
+            bodies.add(new JSONObject(body));
+            Object reply = replies.remove(0);
+            return new ChatTransport.Call() {
+                @Override public void cancel() { }
+
+                @Override public void await() throws Exception {
+                    if (reply instanceof FeatureRequest.Event) {
+                        sink.onEvent((FeatureRequest.Event) reply);
+                    } else if (reply instanceof String) {
+                        sink.onEvent(FeatureRequest.Event.of(chunk(new JSONObject().put("content", reply))));
+                    } else {
+                        for (JSONObject delta : (JSONObject[]) reply) sink.onEvent(FeatureRequest.Event.of(chunk(delta)));
+                    }
+                    sink.onEvent(FeatureRequest.Event.done());
+                }
+            };
+        };
+        loop = new AgentLoop(transport, tools);
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        context = new ToolContext(dir, dir, stopped::get, piece -> { }, activated);
+    }
+
+    private AgentTool tool(String name, Risk risk, boolean deferred) {
+        return new AgentTool() {
+            @NonNull @Override public String name() { return name; }
+            @NonNull @Override public String description() { return name + " things"; }
+            @NonNull @Override public JSONObject parameters() throws JSONException {
+                return new JSONObject().put("type", "object");
+            }
+            @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) { return risk; }
+            @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
+                ran.add(name + args);
+                if (args.has("stop")) stopped.set(true);
+                if (args.has("fail")) throw new IllegalStateException("it broke");
+                return ToolResult.ok(name + " done");
+            }
+            @Override public boolean deferred() { return deferred; }
+        };
+    }
+
+    private static JSONObject chunk(JSONObject delta) throws JSONException {
+        return new JSONObject().put("choices", new JSONArray().put(new JSONObject().put("delta", delta)));
+    }
+
+    /** A reply that calls {@code name}, its arguments split in two pieces as a stream sends them. */
+    private static JSONObject[] calls(String... nameAndArgs) throws JSONException {
+        List<JSONObject> chunks = new ArrayList<>();
+        for (int i = 0; i < nameAndArgs.length; i += 2) {
+            String args = nameAndArgs[i + 1];
+            int half = args.length() / 2;
+            chunks.add(new JSONObject().put("tool_calls", new JSONArray().put(new JSONObject().put("index", i / 2)
+                .put("id", "c" + i).put("function", new JSONObject().put("name", nameAndArgs[i]).put("arguments", args.substring(0, half))))));
+            chunks.add(new JSONObject().put("tool_calls", new JSONArray().put(new JSONObject().put("index", i / 2)
+                .put("function", new JSONObject().put("arguments", args.substring(half))))));
+        }
+        return chunks.toArray(new JSONObject[0]);
+    }
+
+    private AgentLoop.Outcome run(ApprovalMode mode, int steps) {
+        return loop.run(new AgentLoop.Request("m", "SYSTEM", 100_000, steps, mode), transcript, context,
+            (tool, args, risk) -> {
+                asked.add(tool.name());
+                return allow;
+            }, new AgentLoop.Listener() { });
+    }
+
+    private JSONArray sent(int request) throws JSONException {
+        return bodies.get(request).getJSONArray("messages");
+    }
+
+    @Test
+    public void aCallsResultGoesBackAndTheChatKeepsBoth() throws Exception {
+        transcript.addUser("look around");
+        replies.add(calls("look", "{\"at\":\"here\"}"));
+        replies.add("All clear.");
+
+        AgentLoop.Outcome outcome = run(ApprovalMode.AUTO, 10);
+
+        assertEquals(AgentLoop.End.ANSWERED, outcome.end);
+        assertTrue(outcome.worked);
+        assertEquals(List.of("look{\"at\":\"here\"}"), ran);
+        JSONArray second = sent(1);
+        assertEquals("SYSTEM", second.getJSONObject(0).getString("content"));
+        assertEquals("look", second.getJSONObject(2).getJSONArray("tool_calls").getJSONObject(0).getJSONObject("function").getString("name"));
+        assertEquals("c0", second.getJSONObject(3).getString("tool_call_id"));
+        assertEquals("look done", second.getJSONObject(3).getString("content"));
+
+        // The next question carries what the tool was asked and what it returned.
+        transcript.addUser("and now?");
+        replies.add("Still clear.");
+        run(ApprovalMode.AUTO, 10);
+        assertEquals("look done", sent(2).getJSONObject(3).getString("content"));
+        assertEquals("and now?", sent(2).getJSONObject(5).getString("content"));
+    }
+
+    @Test
+    public void theModeDecidesWhatIsAskedAndANoIsToldToTheModel() throws Exception {
+        transcript.addUser("go");
+        replies.add(calls("look", "{}", "wipe", "{}", "root", "{}"));
+        replies.add("Done.");
+        run(ApprovalMode.AUTO, 10);
+        assertEquals(List.of("wipe", "root"), asked);
+
+        asked.clear();
+        replies.add(calls("look", "{}", "wipe", "{}", "root", "{}"));
+        replies.add("Done.");
+        transcript.addUser("again");
+        run(ApprovalMode.FULL, 10);
+        assertEquals(List.of("root"), asked);
+
+        asked.clear();
+        ran.clear();
+        allow = false;
+        replies.add(calls("wipe", "{}"));
+        replies.add("I wanted to wipe.");
+        transcript.addUser("once more");
+        run(ApprovalMode.ASK, 10);
+        assertTrue(ran.isEmpty());
+        JSONArray last = sent(bodies.size() - 1);
+        assertEquals(AgentLoop.DENIED, last.getJSONObject(last.length() - 1).getString("content"));
+    }
+
+    @Test
+    public void whatTheModelGetsWrongIsToldToItNotThrown() throws Exception {
+        transcript.addUser("go");
+        replies.add(calls("nothing", "{}", "look", "{not json", "look", "{\"fail\":1}", "rare", "{}"));
+        replies.add("Sorry.");
+
+        assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.FULL, 10).end);
+
+        JSONArray second = sent(1);
+        assertTrue(second.getJSONObject(3).getString("content").contains("no tool named nothing. You have: look, wipe, root."));
+        assertTrue(second.getJSONObject(4).getString("content").contains("not valid JSON"));
+        assertEquals("it broke", second.getJSONObject(5).getString("content"));
+        // A deferred tool nobody brought in cannot be called, and is not offered.
+        assertTrue(second.getJSONObject(6).getString("content").contains("no tool named rare"));
+        assertEquals(3, bodies.get(0).getJSONArray("tools").length());
+    }
+
+    @Test
+    public void aToolBroughtInIsOfferedFromTheNextRequest() throws Exception {
+        transcript.addUser("go");
+        activated.add("rare");
+        replies.add("ok");
+        run(ApprovalMode.AUTO, 10);
+        assertEquals(4, bodies.get(0).getJSONArray("tools").length());
+    }
+
+    @Test
+    public void stoppedInAStepEveryCallStillHasAResult() throws Exception {
+        transcript.addUser("go");
+        replies.add(calls("look", "{\"stop\":1}", "wipe", "{}"));
+
+        assertEquals(AgentLoop.End.STOPPED, run(ApprovalMode.FULL, 10).end);
+
+        assertEquals(1, ran.size());
+        AgentTranscript read = AgentTranscript.fromJson(transcript.toJson());
+        JSONArray kept = read.fit(100_000, 0).messages;
+        assertEquals(4, kept.length());
+        assertEquals(AgentLoop.STOPPED, kept.getJSONObject(3).getString("content"));
+    }
+
+    @Test
+    public void theSameCallOverAndOverIsNotRunAgain() throws Exception {
+        transcript.addUser("go");
+        for (int i = 0; i < 5; i++) replies.add(calls("look", "{}"));
+        replies.add("I am stuck.");
+
+        run(ApprovalMode.AUTO, 10);
+
+        assertEquals(AgentLoop.SAME_CALL_MOST, ran.size());
+    }
+
+    @Test
+    public void outOfStepsItIsAskedOnceMoreWithNoToolsAndSaysWhereItStands() throws Exception {
+        transcript.addUser("go");
+        replies.add(calls("look", "{\"n\":1}"));
+        replies.add(calls("look", "{\"n\":2}"));
+        replies.add("Half done.");
+
+        assertEquals(AgentLoop.End.OUT_OF_STEPS, run(ApprovalMode.AUTO, 2).end);
+
+        assertFalse(bodies.get(2).has("tools"));
+        assertEquals(2, ran.size());
+    }
+
+    @Test
+    public void aFailedRequestEndsItWithTheErrorAndTheChatStaysWhole() throws Exception {
+        transcript.addUser("go");
+        replies.add(calls("look", "{}"));
+        replies.add(FeatureRequest.Event.error("server_busy", "busy"));
+
+        AgentLoop.Outcome outcome = run(ApprovalMode.AUTO, 10);
+
+        assertEquals(AgentLoop.End.FAILED, outcome.end);
+        assertEquals("server_busy", outcome.error.errorCode);
+        assertEquals(3, transcript.size());
+    }
+}

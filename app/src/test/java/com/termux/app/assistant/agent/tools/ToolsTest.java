@@ -1,0 +1,217 @@
+package com.termux.app.assistant.agent.tools;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.assistant.agent.AgentTool;
+import com.termux.app.assistant.agent.Risk;
+import com.termux.app.assistant.agent.ToolContext;
+import com.termux.app.assistant.agent.ToolRegistry;
+import com.termux.app.assistant.agent.ToolResult;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** The plain tools on real files and a real shell. */
+public class ToolsTest {
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
+    private final AtomicBoolean stopped = new AtomicBoolean();
+    private final StringBuilder progress = new StringBuilder();
+    private final Set<String> activated = new HashSet<>();
+    private File work;
+    private File home;
+    private ToolContext context;
+
+    @Before
+    public void setUp() throws Exception {
+        home = folder.newFolder("home").getCanonicalFile();
+        work = new File(home, "chat");
+        assertTrue(work.mkdirs());
+        context = new ToolContext(work, home, stopped::get, progress::append, activated);
+    }
+
+    private ToolResult run(AgentTool tool, Object... keysAndValues) throws Exception {
+        return tool.run(args(keysAndValues), context);
+    }
+
+    private static JSONObject args(Object... keysAndValues) throws Exception {
+        JSONObject args = new JSONObject();
+        for (int i = 0; i < keysAndValues.length; i += 2) args.put((String) keysAndValues[i], keysAndValues[i + 1]);
+        return args;
+    }
+
+    private File file(File dir, String name, String text) throws Exception {
+        File file = new File(dir, name);
+        file.getParentFile().mkdirs();
+        java.nio.file.Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+        return file;
+    }
+
+    private static String text(File file) throws Exception {
+        return new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    public void aLongFileIsReadInPartsThatSayWhereToGoOn() throws Exception {
+        StringBuilder lines = new StringBuilder();
+        for (int i = 1; i <= 5000; i++) lines.append("line ").append(i).append('\n');
+        file(work, "long.txt", lines.toString());
+
+        ToolResult first = run(new ReadTool(), "path", "long.txt");
+        assertTrue(first.text.startsWith("line 1\n"));
+        assertTrue(first.text.endsWith("[lines 1-2000 of 5000; continue with offset=2001]"));
+
+        ToolResult part = run(new ReadTool(), "path", "long.txt", "offset", 4999, "limit", "10");
+        assertEquals("line 4999\nline 5000\n", part.text);
+        assertTrue(run(new ReadTool(), "path", "long.txt", "offset", 6000).error);
+    }
+
+    @Test
+    public void readSaysWhatItCannotRead() throws Exception {
+        file(work, "blob", "a\u0000b");
+        assertTrue(run(new ReadTool(), "path", "blob").text.contains("not a text file"));
+        assertTrue(run(new ReadTool(), "path", "nope").text.startsWith("No such file"));
+        assertTrue(run(new ReadTool(), "path", "~").text.contains("use ls"));
+    }
+
+    @Test
+    public void writeMakesFoldersAndOnlyReplacingTheUsersOwnFileIsDestructive() throws Exception {
+        WriteTool write = new WriteTool();
+        assertFalse(run(write, "path", "a/b/new.txt", "content", "hello").error);
+        assertEquals("hello", text(new File(work, "a/b/new.txt")));
+
+        File theirs = file(home, "notes.txt", "mine");
+        assertEquals(Risk.CHANGE, write.risk(args("path", "a/b/new.txt"), context));
+        assertEquals(Risk.CHANGE, write.risk(args("path", "~/brand-new.txt"), context));
+        assertEquals(Risk.DESTRUCTIVE, write.risk(args("path", "~/notes.txt"), context));
+        assertEquals(Risk.DESTRUCTIVE, write.risk(args("path", "../notes.txt"), context));
+        assertEquals("mine", text(theirs));
+    }
+
+    @Test
+    public void editReplacesExactPiecesOfTheFileAsItWas() throws Exception {
+        File file = file(work, "code.txt", "alpha\nbeta\ngamma\nbeta2\n");
+        JSONArray edits = new JSONArray()
+            .put(args("oldText", "gamma", "newText", "GAMMA"))
+            .put(args("oldText", "alpha", "newText", "beta\nALPHA"));
+        assertFalse(run(new EditTool(), "path", "code.txt", "edits", edits).error);
+        assertEquals("beta\nALPHA\nbeta\nGAMMA\nbeta2\n", text(file));
+    }
+
+    @Test
+    public void anEditThatCouldMeanTwoPlacesOrNoneChangesNothing() throws Exception {
+        File file = file(work, "code.txt", "one two one\n");
+        EditTool edit = new EditTool();
+        assertTrue(run(edit, "path", "code.txt", "edits", new JSONArray().put(args("oldText", "one", "newText", "1")))
+            .text.contains("more than once"));
+        assertTrue(run(edit, "path", "code.txt", "edits", new JSONArray().put(args("oldText", "three", "newText", "3")))
+            .text.contains("not in the file"));
+        assertTrue(run(edit, "path", "code.txt", "edits", new JSONArray()
+            .put(args("oldText", "two", "newText", "2")).put(args("oldText", "one two", "newText", "x")))
+            .text.contains("overlap"));
+        assertEquals("one two one\n", text(file));
+        // The one edit sent bare, as some models do.
+        assertFalse(run(edit, "path", "code.txt", "oldText", "two", "newText", "2").error);
+        assertEquals("one 2 one\n", text(file));
+    }
+
+    @Test
+    public void lsListsHiddenFilesAndMarksFolders() throws Exception {
+        file(work, "b.txt", "");
+        file(work, ".hidden", "");
+        file(work, "sub/inner.txt", "");
+        assertEquals(".hidden\nb.txt\nsub/\n", run(new LsTool()).text);
+    }
+
+    @Test
+    public void grepFindsLinesBelowAFolderWithinItsLimits() throws Exception {
+        file(work, "a.md", "nothing\nThe Needle here\n");
+        file(work, "sub/b.txt", "needle too\n");
+        file(work, "sub/c.md", "needle (third\n");
+        file(work, ".git/objects/x", "needle in git\n");
+        file(work, "blob", "needle\u0000");
+        GrepTool grep = new GrepTool();
+
+        assertEquals("sub/b.txt:1: needle too\nsub/c.md:1: needle (third\n", run(grep, "pattern", "needle").text);
+        assertEquals("a.md:2: The Needle here\nsub/c.md:1: needle (third\n",
+            run(grep, "pattern", "needle", "ignoreCase", true, "glob", "*.md").text);
+        assertEquals("sub/c.md:1: needle (third\n", run(grep, "pattern", "needle (", "literal", true).text);
+        assertTrue(run(grep, "pattern", "needle (").text.startsWith("Not a regular expression"));
+        assertTrue(run(grep, "pattern", "needle", "ignoreCase", true, "limit", 2).text.endsWith("[more matches not shown: narrow the pattern or the path]\n"));
+        assertEquals("No matches in 3 files.", run(grep, "pattern", "absent").text);
+        assertEquals("sub/c.md:1: needle (third\n", run(grep, "pattern", "needle", "glob", "sub/*.md").text);
+    }
+
+    private static BashTool bash() {
+        return new BashTool((command, directory) ->
+            new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start());
+    }
+
+    @Test
+    public void bashReturnsWhatWasPrintedAndHowItEnded() throws Exception {
+        file(work, "here.txt", "");
+        ToolResult ok = run(bash(), "command", "ls; echo to-err 1>&2");
+        assertFalse(ok.error);
+        assertEquals("here.txt\nto-err\n", ok.text);
+        assertEquals("here.txt\nto-err\n", progress.toString());
+
+        ToolResult failed = run(bash(), "command", "echo before; exit 3");
+        assertTrue(failed.error);
+        assertEquals("before\n[exit code 3]", failed.text);
+        assertEquals("(no output)", run(bash(), "command", "true").text);
+        // Nothing can be typed: a program that asks reads the end and goes on.
+        assertEquals("got:\n", run(bash(), "command", "read answer; echo got:$answer").text);
+    }
+
+    @Test(timeout = 20_000)
+    public void bashEndsAProgramThatRunsTooLongOrIsStopped() throws Exception {
+        ToolResult late = run(bash(), "command", "echo started; exec sleep 30", "timeout", 1);
+        assertTrue(late.error);
+        assertEquals("started\n[stopped: still running after 1 s]", late.text);
+
+        stopped.set(true);
+        assertTrue(run(bash(), "command", "exec sleep 30").text.endsWith("[stopped by the user]"));
+    }
+
+    @Test(timeout = 20_000)
+    public void bashKeepsTheStartAndTheEndOfALongOutput() throws Exception {
+        ToolResult result = run(bash(), "command", "echo FIRST; seq 1 20000; echo LAST");
+        assertTrue(result.text.startsWith("FIRST\n1\n"));
+        assertTrue(result.text.endsWith("20000\nLAST\n"));
+        assertTrue(result.text.contains("characters left out"));
+        assertTrue(result.text.length() < 31_000);
+    }
+
+    @Test
+    public void toolSearchBringsInWhatItFinds() throws Exception {
+        AgentTool terminal = new AgentTool() {
+            @Override public String name() { return "terminal"; }
+            @Override public String description() { return "Type at a program that asks questions"; }
+            @Override public JSONObject parameters() { return new JSONObject(); }
+            @Override public Risk risk(JSONObject args, ToolContext context) { return Risk.CHANGE; }
+            @Override public ToolResult run(JSONObject args, ToolContext context) { return ToolResult.ok(""); }
+            @Override public boolean deferred() { return true; }
+            @Override public String keywords() { return "interactive tty ssh"; }
+        };
+        ToolRegistry registry = new ToolRegistry().add(new LsTool()).add(terminal);
+        ToolSearchTool search = new ToolSearchTool(registry);
+
+        assertTrue(run(search, "query", "bake a cake").text.startsWith("No other tool"));
+        assertTrue(activated.isEmpty());
+        assertTrue(run(search, "query", "an interactive program").text.contains("- terminal:"));
+        assertTrue(activated.contains("terminal"));
+        // What is always sent is never a find.
+        assertFalse(run(search, "query", "ls folder").text.contains("- ls"));
+    }
+}
