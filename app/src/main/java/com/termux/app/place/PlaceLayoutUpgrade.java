@@ -13,7 +13,6 @@ import com.termux.app.dock.DockStyle;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.place.layout.Layouts;
 import com.termux.app.place.layout.LayoutsJson;
@@ -57,16 +56,6 @@ final class PlaceLayoutUpgrade {
     private static final int FLAT_VERSION = 16;
 
     @VisibleForTesting static final String KEY_MIGRATED = "place.migrated";
-
-    /**
-     * Set once {@link #resetPortraitKeyboardResizeOnce} has run, on every install, fresh ones
-     * included. A flag of its own and not a {@link #VERSION} step: the pre-release line ships the
-     * same reset under this same key at a lower version number, and a version bump there would
-     * make a later move to this line skip its own steps. One key for both, so it runs once across
-     * them.
-     */
-    @VisibleForTesting static final String KEY_KEYBOARD_OVERLAY_RESET_DONE =
-        "place_keyboard_overlay_reset_done";
 
     /**
      * Set once {@link #dropStaleLandscapeGridOnce} has run. While one grid served both
@@ -122,7 +111,7 @@ final class PlaceLayoutUpgrade {
     private static final String KEY_KEYBOARD_FLOAT_Y = "keyboard_float_y";
     /** The order of the Dock card's old Bars list: {@code layout.<orientation>.bar_order}. */
     private static final String KEY_BAR_ORDER = "bar_order";
-    /** {@code layout.home.keyboard_shown}: Home's keyboard is always on. */
+    /** {@code layout.home.keyboard_shown}: 1.x's Home keyboard was always on. */
     private static final String KEY_HOME_KEYBOARD = "keyboard_shown";
 
     /** Home's dock style before version 9: {@code layout.home.dock_style}. */
@@ -205,7 +194,6 @@ final class PlaceLayoutUpgrade {
         PlaceLayoutUpgrade upgrade = new PlaceLayoutUpgrade(preferences, flat);
         upgrade.migrateIfNeeded();
         upgrade.retireMinimalMode();
-        upgrade.resetPortraitKeyboardResizeOnce();
         upgrade.foldIntoLayoutsIfNeeded();
         upgrade.useLayoutDocumentsIfFolded();
         upgrade.foldSharedChromeIfNeeded();
@@ -405,28 +393,6 @@ final class PlaceLayoutUpgrade {
     private void retireMinimalMode() {
         String minimal = LayoutKeys.PLACE + KEY_MINIMAL;
         if (mStore.contains(minimal)) mStore.edit().remove(minimal).apply();
-    }
-
-    /**
-     * Once per install, after the migration: a portrait keyboard mode stored as Resize goes, so the
-     * display reads the Overlay default. Before Overlay was the portrait default, the Layout
-     * editor of the time wrote back the Resize it was falling back to, so a stored portrait Resize
-     * is far more often that visit than a choice; the touchpad's mode button switches it back.
-     * Every layout's portrait key, since the minimal and Home layouts seed from the normal one and
-     * the display wears the normal or the minimal one. A stored Overlay and landscape are left
-     * alone: landscape always defaulted to Overlay, so what it holds was chosen. The flag is set
-     * whether or not anything was removed, so a fresh install never runs it and a Resize picked
-     * after it is kept.
-     */
-    private void resetPortraitKeyboardResizeOnce() {
-        if (mStore.getBoolean(KEY_KEYBOARD_OVERLAY_RESET_DONE, false)) return;
-        String resize = KeyboardMode.RESIZE.storageValue();
-        SharedPreferences.Editor editor = mStore.edit();
-        for (LayoutVariant variant : LayoutVariant.values()) {
-            String key = layoutKey(variant, PlaceOrientation.PORTRAIT, KEY_KEYBOARD_MODE);
-            if (resize.equals(mStore.getString(key, null))) editor.remove(key);
-        }
-        editor.putBoolean(KEY_KEYBOARD_OVERLAY_RESET_DONE, true).apply();
     }
 
     /**

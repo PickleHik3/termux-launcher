@@ -605,7 +605,7 @@ cannot read (a bad placement edge, `icon_size` not s/m/l/xl, a negative
 `*_order`, a size outside its range) answers 400 `invalid_layout` with the field named and the
 stored document unchanged; fields this build does not know are accepted. An unknown kind
 answers 400 `bad_kind`. Kinds:
-`home`, `terminal`, `terminal_minimal`, `sizes`; `display` is accepted and is the Terminal's
+`home`, `terminal`, `sizes`; `display` is accepted and is the Terminal's
 document.
 
 ### Device routes: vibrate, torch, battery, volume, toast, wallpaper

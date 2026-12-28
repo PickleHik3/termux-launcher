@@ -67,30 +67,6 @@ public final class SettingDeclarations {
         .saidAs("animations are too slow", "animations are too fast", "my phone feels slow",
             "turn the animations off", "the motion makes me dizzy");
 
-    /** How a page turns on Home: Slide is the one way left (#513). */
-    @NonNull
-    public static final SettingDeclaration PAGE_TRANSITION = SettingDeclaration.choice(
-        "motion.page_transition", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_home_page_transition",
-        Arrays.asList("slide"),
-        Arrays.asList("slide"), "slide", false,
-        SettingRefresh.LISTENER).described("Page transition",
-        "How Home's pages turn. Slide is the only way left; an older choice is read as Slide.")
-        .saidAs("swiping between pages looks odd", "change the page animation",
-            "pages slide too much", "swiping between pages is laggy");
-
-    /**
-     * Choice names that were retired and still apply, as the choice they now mean: an old terl.conf
-     * naming the Carousel page effect gets Slide instead of being refused. Not listed, not exported.
-     */
-    @Nullable
-    static String retiredChoice(@NonNull String id, @NonNull String name) {
-        // Slide only since #513: every retired page effect reads as Slide.
-        if (PAGE_TRANSITION.id.equals(id) && java.util.Arrays.asList("carousel", "depth", "fade",
-            "stack").contains(name)) return "slide";
-        return null;
-    }
-
     /** Little glitches that play on an idle terminal. */
     @NonNull
     public static final SettingDeclaration IDLE_ANIMATIONS = SettingDeclaration.bool(
@@ -547,17 +523,6 @@ public final class SettingDeclarations {
             "I want to feel the keys");
 
     /**
-     * Under the Trmx desktop, the extra-keys row above the keyboard; off by default (#424). Not
-     * offered by the Assistant.
-     */
-    @NonNull
-    public static final SettingDeclaration TRMX_EXTRA_KEYS = SettingDeclaration.bool(
-        "terl.extra_keys", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_EXTRA_KEYS,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_EXTRA_KEYS, SettingRefresh.RESTYLE).described("Extra keys row",
-        "The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor.")
-        .saidAs("show the extra keys", "bring back the key row above the keyboard").notOffered();
-
-    /**
      * Under the Trmx desktop, the control bar's Drawer item in Home's row; on by default (#436).
      * Not offered by the Assistant.
      */
@@ -723,50 +688,35 @@ public final class SettingDeclarations {
         "Shows status where it last stood, or hides it. Status says where.")
         .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
 
-    /**
-     * How the dock's indicators read (#493): the glyphs alone, or each with its percentage where
-     * the dock has the room. The Dock card's Indicators row writes it.
-     */
-    @NonNull
-    public static final SettingDeclaration BAR_READING_DETAIL = SettingDeclaration.choice(
-        "bar.reading_detail", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL,
-        Arrays.asList(TERMUX_APP.TRMX_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TRMX_BAR_READING_DETAIL_VALUES),
-        Arrays.asList(TERMUX_APP.TRMX_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TRMX_BAR_READING_DETAIL_VALUES),
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_DETAIL, false, SettingRefresh.RESTYLE).described("Indicators",
-        "Shows the processor, memory and battery as glyphs, or with their percentage beside them.")
-        .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs")
-        .notOffered();
-
-    /** The processor reading in the dock's status, on by default. The Dock card's Readings row writes it. */
+    /** The processor reading, on by default. A Dock the user arranged holds its own items instead. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_CPU = barReading("bar.show_processor",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_CPU, "Processor", "Shows how busy the processor is in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_CPU, "Processor", "Shows how busy the processor is, where Status stands. A Dock you arranged keeps its own items.",
         "hide the processor in the dock");
 
-    /** The memory reading in the dock's status, on by default. */
+    /** The memory reading, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_RAM = barReading("bar.show_memory",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_RAM, "Memory", "Shows how much memory is in use in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_RAM, "Memory", "Shows how much memory is in use, where Status stands. A Dock you arranged keeps its own items.",
         "hide the memory in the dock");
 
-    /** The battery reading in the dock's status, on by default. */
+    /** The battery reading, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_BATTERY = barReading("bar.show_battery",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_BATTERY, "Battery", "Shows the battery's charge in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_BATTERY, "Battery", "Shows the battery's charge, where Status stands. A Dock you arranged keeps its own items.",
         "hide the battery in the dock");
 
-    /** The weather reading in the dock's status, on by default. */
+    /** The weather reading, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_WEATHER = barReading("bar.show_weather",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_WEATHER, "Weather", "Shows the weather and temperature in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_WEATHER, "Weather", "Shows the weather and temperature, where Status stands. A Dock you arranged keeps its own items.",
         "hide the weather in the dock");
 
     /** What is playing, in the weather's place while something plays; on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_MEDIA = barReading("bar.show_media",
         TERMUX_APP.KEY_TRMX_BAR_SHOW_MEDIA, "Now playing",
-        "Shows what is playing in the dock's status, in the weather's place.",
+        "Shows what is playing in the weather's place. A Dock you arranged keeps its own items.",
         "hide the music in the dock");
 
     /** Swiping on the Dock moves between places, as a flick on the four-arrow button does; on by default. */
@@ -778,15 +728,15 @@ public final class SettingDeclarations {
             "Swipe the Dock or a window's title bar to move to the next window or Workspace.")
         .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
 
-    /** Holding a Dock button shows what it does; on by default. */
+    /** Holding one of the launcher's own Dock buttons shows what it does; on by default. */
     @NonNull
     public static final SettingDeclaration DOCK_HINTS = SettingDeclaration.bool(
         "gestures.dock_hints", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_DOCK_HINTS, TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_HINTS,
         SettingRefresh.LISTENER).described("Button hints",
-            "Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux.")
-        .saidAs("what does this dock button do", "stop showing hints when I hold a dock key",
-            "hold ctrl on the dock");
+            "Hold a Dock button such as Fit panes to see what it does. Keys and apps have no hint.")
+        .saidAs("what does this dock button do", "what do the dock icons mean",
+            "stop showing hints when I hold a dock button");
 
     /** A small name under each of the Dock's icon buttons; on for a new install. */
     @NonNull
@@ -1165,7 +1115,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final List<SettingDeclaration> ALL =
         Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST,
-            ANIMATION_SPEED, PAGE_TRANSITION, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
+            ANIMATION_SPEED, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
             WALLPAPER_PARALLAX, REDUCE_IDLE, GLASS_REFRACTION,
             TERMINAL_EFFECT, TERMINAL_CONTROL_STYLE, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
@@ -1174,7 +1124,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_CURSOR_ANIMATION, TERMINAL_CURSOR_COMMANDS, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, LINUX_APPS_ALONE, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
-            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_RAIL_SIZE, BAR_READING, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
+            TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_RAIL_SIZE, BAR_READING, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_LOCK_LAYOUT, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_FRAME_SINGLE_DISPLAY, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

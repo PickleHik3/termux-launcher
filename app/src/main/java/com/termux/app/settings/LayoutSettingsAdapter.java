@@ -124,7 +124,18 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
         int dot = rest.indexOf('.');
         if (dot <= 0 || dot == rest.length() - 1) return null;
         String document = rest.substring(0, dot);
-        return LayoutCommand.isName(document) ? new Target(document, rest.substring(dot + 1)) : null;
+        String path = rest.substring(dot + 1);
+        return LayoutCommand.isName(document) && !unread(path) ? new Target(document, path) : null;
+    }
+
+    /**
+     * Whether nothing on screen reads the field any more, though a document may still hold it: the
+     * Dock's design and height, and what a bar once wore.
+     */
+    private static boolean unread(@NonNull String path) {
+        String field = path.substring(path.lastIndexOf('.') + 1);
+        return LayoutsJson.DOCK_DESIGN.equals(field) || LayoutsJson.DOCK_HEIGHT.equals(field)
+            || path.contains(LayoutsJson.DRESS_PREFIX);
     }
 
     @Nullable
@@ -150,12 +161,6 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
             case IconSize.FIELD:
                 return declaration.described("Icon size", "How large app icons are on Home.")
                     .shownAs("s, m, l or xl", IconSize.DEFAULT.key);
-            case LayoutsJson.DOCK_HEIGHT:
-                return declaration.described("Dock height" + orientation,
-                    "How tall the dock is, as a multiple of the standard height.")
-                    .shownAs(TERMUX_APP.MIN_APP_LAUNCHER_BAR_HEIGHT + " to "
-                        + TERMUX_APP.MAX_APP_LAUNCHER_BAR_HEIGHT,
-                        String.valueOf(TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT));
             case LayoutsJson.KEYBOARD_HEIGHT:
                 return declaration.described("Keyboard height" + orientation,
                     "How tall the in-app keyboard is, as a multiple of the standard height.")
@@ -178,7 +183,8 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
         List<SettingDeclaration> all = new ArrayList<>();
         try {
             List<String> names = new ArrayList<>();
-            for (LayoutKind kind : LayoutKind.values()) if (!kind.retired()) names.add(kind.key);
+            for (LayoutKind kind : LayoutKind.values())
+                if (!kind.retired() && LayoutCommand.worn(kind)) names.add(kind.key);
             names.add(LayoutCommand.SIZES);
             Map<String, Map<String, String>> fields = mMain.call(() -> {
                 Map<String, Map<String, String>> byName = new LinkedHashMap<>();
@@ -202,6 +208,7 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
             });
             for (Map.Entry<String, Map<String, String>> document : fields.entrySet()) {
                 for (String path : document.getValue().keySet()) {
+                    if (unread(path)) continue;
                     all.add(describe(SettingDeclaration.text(
                         PREFIX + document.getKey() + "." + path, "", SettingRefresh.LISTENER),
                         new Target(document.getKey(), path)));

@@ -321,8 +321,13 @@ impl XwmHandler for State {
         // never picks a window by position. The X server does (see `raise`).
         let size = window.geometry().size;
         let _ = window.configure(Rectangle::new((0, 0).into(), size));
+        let fullscreen = window.is_fullscreen();
         self.add_toplevel(Shell::X11(window));
         let i = self.toplevels.len() - 1;
+        // It says on itself that it is full screen already: so it is until the launcher, which hears
+        // of it with the announce, says otherwise.
+        self.toplevels[i].fullscreen = fullscreen;
+        self.toplevels[i].asked_fullscreen = fullscreen;
         self.set_class(i);
         self.announce(i);
     }

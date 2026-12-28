@@ -30,9 +30,9 @@ import com.termux.app.window.WindowLayers;
 /**
  * The card a held Dock button raises over itself ({@link DockHintText}): its name, what it does, in
  * words and for some in pictures ({@link DockPreview}), and one row. The pictures play once as the card
- * comes and again at a tap; that runs nothing the button does. The finger that raised it is still the Dock's, so the Dock hands its moves here: on the
- * row (or anywhere on the card, when the row holds the button) the row lights. Lifted elsewhere,
- * the card stays a while for a tap; a press outside it takes it down.
+ * comes and again at a tap; that runs nothing the button does. The finger that raised it is still the
+ * Dock's, so the Dock hands its moves here: on the row, the row lights. Lifted elsewhere, the card
+ * stays a while for a tap; a press outside it takes it down.
  *
  * <p>A screen reader asks for the same card with no finger on the Dock ({@code gone} given): it is
  * read out, stays until its row, Back or a press outside takes it down, and then says so.
@@ -64,13 +64,10 @@ final class DockHintCard {
     @NonNull private final int[] mAt = new int[2];
     @Nullable private PopupWindow mPopup;
     @Nullable private DockHintText mHint;
-    @Nullable private View mCard;
     @Nullable private TextView mRow;
     @Nullable private DockPreviewView mPictures;
     /** The finger is on the pictures: lifted there, they play again. */
     private boolean mOnPictures;
-    /** The finger has held the button from here: its lift takes the card down. */
-    private boolean mHeld;
     /** Told once a card that was asked for is down; null for a finger's. */
     @Nullable private Runnable mGone;
 
@@ -150,8 +147,7 @@ final class DockHintCard {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackground(PhysicalSurfaceViews.rowStateLayer(context,
             PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED)));
-        // A repeat needs the finger that raised the card; the others take a tap once it has lifted.
-        if (!hint.holds || hint.locks) row.setOnClickListener(v -> choose());
+        row.setOnClickListener(v -> choose());
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Math.round(ROW_DP * density));
         rowParams.setMargins(pad / 2, pad / 2 - (pictures == null ? air : 0), pad / 2, 0);
@@ -212,11 +208,9 @@ final class DockHintCard {
 
         mPopup = popup;
         mHint = hint;
-        mCard = slab;
         mRow = row;
         mPictures = pictures;
         mOnPictures = false;
-        mHeld = false;
         mGone = gone;
         int[] at = place(width, height, over, viewport, edge, gap, rail);
         popup.showAtLocation(mOwner, Gravity.TOP | Gravity.LEFT, at[0], at[1]);
@@ -291,13 +285,10 @@ final class DockHintCard {
 
     /** The finger is at ({@code rawX}, {@code rawY}): lights the row under it; whether it is there. */
     boolean move(float rawX, float rawY) {
-        DockHintText hint = mHint;
         TextView row = mRow;
-        View card = mCard;
-        if (!isShowing() || hint == null || row == null || card == null) return false;
-        boolean on = under(hint.holds ? card : row, rawX, rawY);
-        if (on && hint.holds) mHeld = true;
-        row.setPressed(on || mHeld);
+        if (!isShowing() || row == null) return false;
+        boolean on = under(row, rawX, rawY);
+        row.setPressed(on);
         mOnPictures = mPictures != null && under(mPictures, rawX, rawY);
         return on || mOnPictures;
     }
@@ -308,17 +299,11 @@ final class DockHintCard {
         return mHit.contains((int) rawX, (int) rawY);
     }
 
-    /**
-     * The finger lifted: a row under it is chosen, pictures under it play again, a held button's card
-     * goes, else the card stays a while.
-     */
+    /** The finger lifted: a row under it is chosen, pictures under it play again, else the card stays a while. */
     void lift() {
-        DockHintText hint = mHint;
         TextView row = mRow;
-        if (!isShowing() || hint == null || row == null) return;
-        if (mHeld) {
-            dismiss();
-        } else if (row.isPressed()) {
+        if (!isShowing() || row == null) return;
+        if (row.isPressed()) {
             choose();
         } else if (mOnPictures) {
             mOnPictures = false;
@@ -345,8 +330,7 @@ final class DockHintCard {
     private void choose() {
         DockHintText hint = mHint;
         // Edit Dock takes the screen reader with it.
-        if (hint != null && !hint.locks) leave();
-        else dismiss();
+        leave();
         if (hint != null) mListener.onRow(hint);
     }
 
@@ -366,11 +350,9 @@ final class DockHintCard {
         mOwner.removeCallbacks(mExpire);
         mPopup = null;
         mHint = null;
-        mCard = null;
         mRow = null;
         mPictures = null;
         mOnPictures = false;
-        mHeld = false;
         Runnable gone = mGone;
         mGone = null;
         if (gone != null) mOwner.post(gone);

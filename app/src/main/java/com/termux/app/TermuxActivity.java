@@ -624,8 +624,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private Boolean mAppliedChromeHome;
     /** Swipe down on Home pulling the system shade live; made on the first such swipe. */
     @Nullable private com.termux.app.launcher.home.ShadePullInjector mShadePull;
-    /** Always on as last applied to the widget grid; null until the first pass reads it. */
-    @Nullable private Boolean mAppliedHomeAlwaysOn;
     /** What the launcher keeps about its layout; built on the preferences when first asked. */
     @Nullable private PlaceLayoutStore mPlaceLayoutStore;
     /** Edit mode's Display tab over the Display's input settings; made on first use. */
@@ -634,7 +632,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.x11.DisplayInputSettings displayInput() {
         if (mDisplayInput == null) {
-            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this, this::placeLayoutStore);
+            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this);
         }
         return mDisplayInput;
     }
@@ -831,7 +829,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return new com.termux.app.page.Rest.Inputs.Builder()
             .keyboardRemembered(store != null && place != null && (home
                 ? homePageKeyboardRemembered(store) : store.wasKeyboardOpen(place)))
-            .homeAlwaysOn(store != null && store.isHomeKeyboardAlwaysOn())
             .inAppKeyboard(isInAppKeyboardEnabled())
             .floatFocused(mPaneController != null && mPaneController.focusedHomeFloat() != null)
             .androidKeyboard(mPreferences != null && mPreferences.isX11AndroidKeyboardEnabled())
@@ -1572,9 +1569,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public boolean homeFloatFocused() {
                 return mPaneController != null && mPaneController.focusedHomeFloat() != null;
             }
-            @Override public boolean homeHoldsKeyboardUp() {
-                return TermuxActivity.this.homeHoldsKeyboardUp();
-            }
             @Override public boolean lowerKeyboard() {
                 if (mInAppKeyboard == null || !mInAppKeyboard.isVisible()) return false;
                 mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
@@ -1615,36 +1609,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, mDisplayServer);
     /** Where mouse mode's touchpad stands in the keyboard's frame. */
     private final com.termux.app.x11.DisplayTouchpadSeat mTouchpadSeat =
-        new com.termux.app.x11.DisplayTouchpadSeat(this,
-            new com.termux.app.x11.DisplayTouchpadSeat.Host() {
-                @Nullable @Override public com.termux.app.x11.X11PaneFrame displayFrame() {
-                    return mPaneWallController == null ? null : mPaneWallController.displayWindow();
-                }
-                @Nullable @Override public com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard inAppKeyboard() {
-                    return mInAppKeyboard;
-                }
-                @Override public boolean isInAppKeyboardShown() {
-                    return TermuxActivity.this.isInAppKeyboardShown();
-                }
-                @NonNull @Override public PlaceLayout.KeyboardForm inAppKeyboardForm() {
-                    return TermuxActivity.this.inAppKeyboardForm();
-                }
-                @Nullable @Override public PlaceLayoutStore placeLayoutStore() {
-                    return TermuxActivity.this.placeLayoutStore();
-                }
-                @NonNull @Override public PlaceOrientation currentPlaceOrientation() {
-                    return TermuxActivity.this.currentPlaceOrientation();
-                }
-                @Override public void keyboardModeChanged() {
-                    mGeometry.requestNow(GeometryScheduler.Reason.KEYBOARD,
-                        GeometryScheduler.ResizePolicy.NOW);
-                    mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
-                        | ChromeRenderer.SCOPE_ACCESSORY_RENDER | ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
-                }
-            });
+        new com.termux.app.x11.DisplayTouchpadSeat();
     /** The Display place's mouse-mode frame: the touchpad, and the keyboard parked behind it. */
     private final com.termux.app.x11.DisplayTouchpad mTouchpad =
-        new com.termux.app.x11.DisplayTouchpad(this, new com.termux.app.x11.DisplayTouchpad.Host() {
+        new com.termux.app.x11.DisplayTouchpad(new com.termux.app.x11.DisplayTouchpad.Host() {
             @Nullable @Override public com.termux.app.x11.X11PaneFrame displayFrame() {
                 return mPaneWallController == null ? null : mPaneWallController.displayWindow();
             }
@@ -6519,7 +6487,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private PlaceLayout.KeyboardForm inAppKeyboardForm() {
         if (isKeyboardFloating()) return PlaceLayout.KeyboardForm.FLOATING;
-        if (isInAppKeyboardSplit()) return PlaceLayout.KeyboardForm.SPLIT;
         return PlaceLayout.KeyboardForm.DOCKED;
     }
 
@@ -6647,12 +6614,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int getInAppKeyboardBackdropOpacityPercent() {
         // Trmx fades the tint, not the stack.
         return TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_BACKDROP_OPACITY;
-    }
-
-    /** Whether the keyboard on screen is the split one: the docked keyboard with its keys parted. */
-    private boolean isInAppKeyboardSplit() {
-        return mInAppKeyboard != null
-            && mInAppKeyboard.getForm() == PlaceLayout.KeyboardForm.SPLIT;
     }
 
     /** True when the keyboard renders as the floating Rounded surface. */
@@ -7080,8 +7041,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyInAppKeyboardSurfaceClip(surfaceHost, capsule, cornerRadiusPx);
         setKeyboardCard(capsule ? cornerRadiusPx : -1f);
         // A floating keyboard wears its glass on its card's frame, handle row and keys in one
-        // material, and paints nothing inside the card. A split keyboard is painted as the docked
-        // one is; only its keys part.
+        // material, and paints nothing inside the card.
         if (inAppKeyboardForm() == PlaceLayout.KeyboardForm.FLOATING) {
             dressFloatingKeyboardGlass(state, surfaceHost);
             return;
@@ -12024,8 +11984,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mInAppKeyboard.onCreate(savedInstanceState);
         // A cold start on a place whose type is Floating has to be hosted before the first
         // geometry pass, or the stack reserves a keyboard that is not in it. The keyboard hears
-        // the type here too: the place pass that normally tells it ran before it existed, so a
-        // stored split came up docked until the next arrangement change.
+        // the type here too: the place pass that normally tells it ran before it existed.
         PlaceLayout.KeyboardForm form = pageLayout().keyboardForm;
         mFloatingKeyboard.onKeyboardFormResolved(form);
         mInAppKeyboard.onKeyboardFormChanged(form);
@@ -12960,30 +12919,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyBarDeck();
             }
 
-            @NonNull @Override public String readingDetail() {
-                return mPreferences == null ? DETAIL_GLYPHS : mPreferences.getTrmxBarReadingDetail();
-            }
-
-            @Override public void setReadingDetail(@NonNull String detail) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarReadingDetail(detail);
-                applyBarReadingDetail();
-            }
-
-            @NonNull @Override public String readings() {
-                return mPreferences == null ? "-" : com.termux.app.controlbar.BarReadingSwitches.shownList(
-                    mPreferences::isTrmxBarReadingOn);
-            }
-
-            @Override public void setReadings(@NonNull String shown) {
-                if (mPreferences == null) return;
-                for (com.termux.app.controlbar.ReadingKind kind : com.termux.app.controlbar.BarReadingSwitches.SWITCHED) {
-                    mPreferences.setTrmxBarReadingOn(com.termux.app.controlbar.BarReadingSwitches.keyOf(kind),
-                        com.termux.app.controlbar.BarReadingSwitches.listed(shown, kind));
-                }
-                applyBarReadingDetail();
-            }
-
             @Override public boolean reading() {
                 return mPreferences == null || mPreferences.isTrmxBarReadingShown();
             }
@@ -13154,8 +13089,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return Math.round(mPreferences.getInAppKeyboardFloatingWidthScale() * 100f);
                     case KEYBOARD_FLOAT_HEIGHT:
                         return Math.round(mPreferences.getInAppKeyboardFloatingHeightScale() * 100f);
-                    case KEYBOARD_SPLIT_GAP:
-                        return Math.round(mPreferences.getInAppKeyboardSplitGapFraction() * 100f);
                     default: return null;
                 }
             }
@@ -13178,11 +13111,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case FOLD_TABS: mPreferences.setTrmxWindowsFoldTabs((Integer) value != 0); break;
                     case DOCK_CLOCK_FACE:
                         mPreferences.setTrmxDockClockFace((String) value);
-                        applyBarReadingDetail();
+                        applyBarFaces();
                         break;
                     case DOCK_NAVIGATION_LOOK:
                         mPreferences.setTrmxDockNavigationLook((String) value);
-                        applyBarReadingDetail();
+                        applyBarFaces();
                         break;
                     case UNFOCUSED_DIM: mPreferences.setTrmxWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTrmxWindowsRimColour((String) value); break;
@@ -13301,12 +13234,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mKeyboardGeometry.invalidateMeasurementAndForceLayout();
                         break;
                     }
-                    case KEYBOARD_SPLIT_GAP:
-                        mPreferences.setInAppKeyboardSplitGapFraction(
-                            com.termux.app.editmode.KeyboardCardRules.splitGapPercent((Integer) value) / 100f);
-                        // The keyboard reads its shapes again, as the earlier editor had it.
-                        if (mInAppKeyboard != null) { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
-                        break;
                     case ICON_SIZE: {
                         com.termux.app.place.layout.IconSize size =
                             com.termux.app.place.layout.IconSize.forKey((String) value);
@@ -14429,8 +14356,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyWidgetGridPreference() {
         PlaceLayoutStore store = placeLayoutStore();
         if (mWidgetHostController == null || store == null) return;
-        // The rows always on gave the keyboard stay given on every pass (PlaceKeyboard).
-        int keyboardRows = store.isHomeKeyboardAlwaysOn() ? store.homeKeyboardRows() : 0;
+        // A Home whose keyboard was always on (1.x) gets back the rows that keyboard took.
+        boolean rowsReturned = mWidgetHostController.repository().hasGridRowSnapshot();
+        if (rowsReturned) mWidgetHostController.repository().restoreGridRows();
         // Each orientation its own grid, one widget layout (ADR 0020 §13): landscape's count
         // where it holds one, portrait's where it follows. While both draw the same grid,
         // landscape wears portrait's layout as it is, under portrait's name, so a turn moves no
@@ -14453,19 +14381,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceOrientation worn = ownLandscapeLayout
             ? PlaceOrientation.LANDSCAPE : PlaceOrientation.PORTRAIT;
         boolean moved = mWidgetHostController.repository().applyOrientation(
-            worn.storageValue(), wantedRows - keyboardRows, wantedColumns);
+            worn.storageValue(), wantedRows, wantedColumns);
         // The stored count is the user's; the wall holds what fits of it, and the pane works that
         // out again whenever the wall changes size. Home's Margin is the grid's rim, so it is
         // part of what fits.
         if (mWidgetPaneController != null) {
-            mWidgetPaneController.applyWantedGrid(wantedRows, wantedColumns,
-                keyboardRows, chromeMarginDp());
+            mWidgetPaneController.applyWantedGrid(wantedRows, wantedColumns, chromeMarginDp());
         } else {
-            mWidgetHostController.applyGrid(wantedRows - keyboardRows, wantedColumns);
+            mWidgetHostController.applyGrid(wantedRows, wantedColumns);
         }
         // The grid is unchanged on a turn of the screen that only swapped the layouts, so the
         // host's own redraw does not fire; the pane is asked to draw itself again here instead.
-        if (moved && mWidgetPaneController != null) mWidgetPaneController.redraw();
+        if ((moved || rowsReturned) && mWidgetPaneController != null) mWidgetPaneController.redraw();
     }
 
     /**
@@ -14777,8 +14704,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Folds every number the layout pass reads besides the layout itself into one key. */
     private long placeLayoutPassSizes() {
-        long key = Float.floatToIntBits(mAppliedDockHeightScale);
-        key = key * 31 + Float.floatToIntBits(mAppliedKeyboardHeightScale);
+        long key = Float.floatToIntBits(mAppliedKeyboardHeightScale);
         key = key * 31 + mAppliedKeyboardChinDp;
         key = key * 31 + mLastDisplayCutoutInsetLeft;
         key = key * 31 + mLastDisplayCutoutInsetRight;
@@ -14790,8 +14716,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void doSyncPlaceLayout() {
-        // The dock's height, the keyboard's height and its chin are the orientation's, so a turn
-        // of the screen, or a grip dragged, has to re-read them. The look
+        // The keyboard's height and its chin are the orientation's, so a turn of the screen, or a
+        // grip dragged, has to re-read them. The look
         // itself is every place's, so nothing else here depends on where the wall stands.
         Trace.beginSection("Place.sizes");
         boolean sizesMoved = applyPlaceSizes();
@@ -14802,8 +14728,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAppliedPlaceLayout = layout;
         // A keyboard switched off goes down here, on the same pass everything else follows the
         // layout on. Switched on again it waits for the next tap; the palette's own Keyboard on/off
-        // raises it itself, before this pass ever sees the change. Compared within Home or within
-        // the other pages: Home's is always on, not the switch.
+        // raises it itself, before this pass ever sees the change. The switch is not Home's.
         if (previous != null && previous.home == layout.home
             && previous.keyboardShown && !layout.keyboardShown
             && mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
@@ -14835,7 +14760,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.endSection();
         Trace.beginSection("Place.hosts");
         Trace.beginSection("Place.hosts.widgetGrid");
-        boolean alwaysOnChanged = syncHomeKeyboardAlwaysOn();
         applyWidgetGridPreference();
         Trace.endSection();
         Trace.beginSection("Place.hosts.azBar");
@@ -14853,62 +14777,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Place.dockDress");
         if (sizesMoved) applySizedSurfaces();
         Trace.endSection();
-        // Always on brings the keyboard up on Home, or takes it down, once the grid has its rows.
-        if (alwaysOnChanged && mLastWallPage == com.termux.app.page.PageKind.HOME)
-            applyPlaceKeyboard(mLastWallPage);
         mPlacePassGate.ran(layout, pageLayoutsRevision(), placeLayoutPassSizes());
     }
 
-    /**
-     * Always on (the Home layout's keyboard element shown): turned on, the widget grid gives the
-     * keyboard the rows it covers, through the repository's shrink that keeps the wall as it stood,
-     * and a one-line notice says what moved; put away again, that wall is put back if nothing was
-     * edited meanwhile. Only a change is acted on, so the first pass after a start reads the state
-     * the grid was saved in and moves nothing.
-     *
-     * @return whether always on changed on this pass
-     */
-    private boolean syncHomeKeyboardAlwaysOn() {
-        PlaceLayoutStore store = placeLayoutStore();
-        if (store == null || mWidgetHostController == null) return false;
-        boolean on = store.isHomeKeyboardAlwaysOn();
-        Boolean applied = mAppliedHomeAlwaysOn;
-        mAppliedHomeAlwaysOn = on;
-        if (applied == null || applied == on) return false;
-        com.termux.app.launcher.widget.LauncherWidgetRepository widgets =
-            mWidgetHostController.repository();
-        if (on) {
-            int rows = com.termux.app.place.PlaceKeyboard.keyboardRows(
-                inAppKeyboardKeysPx(Math.max(0, mKeyboardGeometry.desiredHeightPx())),
-                mWidgetPaneController == null ? 0 : mWidgetPaneController.gridHeightPx(),
-                widgets.gridDefinition().rows);
-            com.termux.app.launcher.widget.WidgetReflowReport report =
-                rows > 0 ? widgets.shrinkGridRows(rows) : null;
-            store.setHomeKeyboardRows(report == null ? 0 : rows);
-            mSheets.showAlwaysOnNotice(report);
-        } else {
-            widgets.restoreGridRows();
-            store.setHomeKeyboardRows(0);
-        }
-        if (mWidgetPaneController != null) mWidgetPaneController.redraw();
-        return true;
-    }
-
-    /** The three sizes as last applied, so a place or a turn that moves one is noticed. */
-    private float mAppliedDockHeightScale = Float.NaN;
+    /** The keyboard's sizes as last applied, so a place or a turn that moves one is noticed. */
     private float mAppliedKeyboardHeightScale = Float.NaN;
     private int mAppliedKeyboardChinDp = -1;
 
     /** Whether the sizes the orientation on screen asks for have moved since. */
     private boolean applyPlaceSizes() {
         if (mPreferences == null) return false;
-        float dock = mPreferences.getAppLauncherBarHeightScale();
         float keyboard = mPreferences.getInAppKeyboardHeightScale();
         int chin = mPreferences.getInAppKeyboardBottomPadding();
-        boolean moved = Float.compare(dock, mAppliedDockHeightScale) != 0
-            || Float.compare(keyboard, mAppliedKeyboardHeightScale) != 0
+        boolean moved = Float.compare(keyboard, mAppliedKeyboardHeightScale) != 0
             || chin != mAppliedKeyboardChinDp;
-        mAppliedDockHeightScale = dock;
         mAppliedKeyboardHeightScale = keyboard;
         mAppliedKeyboardChinDp = chin;
         return moved;
@@ -14999,7 +14881,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         roomIn.imeLiftPx = mImeLiftPx;
         roomIn.keyboardOverlays = keyboardOverlays;
         roomIn.overHome = mLastWallPage == com.termux.app.page.PageKind.HOME;
-        roomIn.homeKeyboardAlwaysOn = isHomeKeyboardAlwaysOn();
         roomIn.systemImeTakePx = systemImeTakePx();
         roomIn.travelHoldsContent = mKeyboardTravel.holds();
         roomIn.heldReservationPx = mKeyboardTravel.reservationPx();
@@ -15038,7 +14919,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home floats are laid out between the status bar and the dock, and lifted over the
         // keyboard: they hear the stack's rows from this pass.
         Trace.beginSection("KeyboardGeometry.homeFloats");
-        mHomeFloatKeyboardPx = room.heightPx;
         mHomeFloatKeyboardShown = state.keyboardShown;
         mHomeFloatImePushPx = room.homeFloatImePushPx;
         // Which side's rest has its keyboard up, for a crossing's two ends. In front of the AI page
@@ -15051,7 +14931,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             terminalInFront ? state.keyboardShown
                 : homeInFront && sideRestKeyboardUp(com.termux.app.page.PageKind.TERMINAL));
         // Home stays where it is under a keyboard raised on demand; it writes only on a change.
-        mKeyboardRenderer.setHomeCover(homeRowsCovered(), systemImeTakePx());
+        mKeyboardRenderer.setHomeCover(systemImeTakePx());
         syncHomeFloatObstructions();
         mKeyboardTravel.setOverlapPx(room.contentOverlapPx);
         Trace.endSection();
@@ -17055,7 +16935,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME) mPicker.closeNow();
             }
         });
-        // Last, so every surface above has had the stroke: on Home with always on, a typed
+        // Last, so every surface above has had the stroke: on Home with the keyboard up, a typed
         // character no binding took opens the palette with it (spec §5.2). Code points only — a
         // key event reaches here as one after the bindings have passed it by.
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
@@ -17099,7 +16979,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
                 if (!com.termux.app.place.PlaceKeyboard.backClosesKeyboard(
-                        mLastWallPage, committedKeyboardVisible(), isHomeKeyboardAlwaysOn())
+                        mLastWallPage, committedKeyboardVisible())
                     || !mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return false;
                 applyBorderKeyboardSwipe(false, true);
                 rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
@@ -19824,7 +19704,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // -------------------------------------------------------------- notices
         @Override public @NonNull TerminalDress.Source terminalDressSource() { return TermuxActivity.this.terminalDressSource(); }
         @Override public boolean isWallpaperPickerOpen() { return mPicker.isOpen(); }
-        @Override public void showToast(String text, boolean longDuration) { TermuxActivity.this.showToast(text, longDuration); }
         // -------------------------------------------------------------- folder rename
         @Override public @Nullable LauncherConfigRepository launcherConfigRepository() { return mLauncherConfigRepository; }
         @Override public void restoreInAppKeyboardTypingClaim() { TermuxActivity.this.restoreInAppKeyboardTypingClaim(); }
@@ -19966,7 +19845,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : mKeyboardGeometry.desiredHeightPx());
         }
         @Override public int imeLiftPx() { return mImeLiftPx; }
-        @Override public boolean homeKeyboardAlwaysOn() { return isHomeKeyboardAlwaysOn(); }
     }
 
     /**
@@ -20192,14 +20070,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether the Home page in front was left with its keyboard up and keeps it. */
     private boolean homePageKeyboardRemembered(@NonNull PlaceLayoutStore store) {
         int front = mHomeSeam.pageInFront();
-        return front >= 0 && com.termux.app.place.PlaceKeyboard.homePageKeyboardUp(false,
+        return front >= 0 && com.termux.app.place.PlaceKeyboard.homePageKeyboardUp(
             store.wasHomePageKeyboardOpen(front), homePageHoldsTerminal(front));
     }
 
     /**
      * Home page {@code pageId}'s keyboard as a crossing end carries it: the keyboard on screen for
-     * the page that owns it, every other page's memory, up only where it holds a terminal (or
-     * always on).
+     * the page that owns it, every other page's memory, up only where it holds a terminal.
      */
     private int homePageKeyboard(int pageId) {
         PlaceLayoutStore store = placeLayoutStore();
@@ -20212,7 +20089,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (pageId == homeKeyboardPageId())
             return com.termux.app.place.PlaceKeyboard.pageKeyboard(committedKeyboardVisible());
         return com.termux.app.place.PlaceKeyboard.pageKeyboard(
-            com.termux.app.place.PlaceKeyboard.homePageKeyboardUp(store.isHomeKeyboardAlwaysOn(),
+            com.termux.app.place.PlaceKeyboard.homePageKeyboardUp(
                 store.wasHomePageKeyboardOpen(pageId), homePageHoldsTerminal(pageId)));
     }
 
@@ -20266,15 +20143,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether Home keeps its keyboard up whatever a float does with it: always on. Home's memory
-     * of a visit is not this: a float's keyboard still goes with the float.
-     */
-    private boolean homeHoldsKeyboardUp() {
-        PlaceLayoutStore store = placeLayoutStore();
-        return store != null && store.isHomeKeyboardAlwaysOn();
-    }
-
-    /**
      * A Home terminal's focus ended or was lost: the keyboard's owner decides what that means for
      * the keyboard (the in-app keyboard only; the system IME is not its to lower).
      */
@@ -20323,7 +20191,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The keyboard swipe on a Home page (spec §5.1). Up is the palette gesture: the palette opens
      * with its keyboard, and its close takes the keyboard it raised down again
      * ({@code TerminalCommandPaletteController.open}). Down closes an open palette, and with it its
-     * keyboard; always on keeps the keyboard up.
+     * keyboard.
      *
      * @return whether the swipe was spent here; false leaves it to the plain keyboard swipe
      */
@@ -20335,7 +20203,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 palette.collapse();
                 return true;
             }
-            if (isHomeKeyboardAlwaysOn()) return true;
             onHomeKeyboardPutAway();
             return false;
         }
@@ -20370,7 +20237,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || action == com.termux.app.launcher.home.HomeGestures.Action.NONE
             : action == com.termux.app.launcher.home.HomeGestures.Action.NONE
                 || mSheets.isCommandPaletteOpen()
-                || (committedKeyboardVisible() && !isHomeKeyboardAlwaysOn());
+                || committedKeyboardVisible();
     }
 
     /**
@@ -20464,12 +20331,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         showEnableAccessibilityLockDialog();
     }
 
-    /** Whether the Home layout keeps the keyboard up on Home (always on). */
-    private boolean isHomeKeyboardAlwaysOn() {
-        PlaceLayoutStore store = placeLayoutStore();
-        return store != null && store.isHomeKeyboardAlwaysOn();
-    }
-
     // ---- The keyboard swipe under the finger (wall/KeyboardReveal) --------------------------
     // The same reveal the wall's slide draws the keyboard through between two places
     // (PageSlide): the keyboard pre-rolled below the screen, the content held at its room,
@@ -20495,7 +20356,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * it back on), one already where the swipe points, the editors and the drawer owning the
      * stack, and reduced motion ({@link com.termux.app.terminal.inappkeyboard.KeyboardTravelGate}).
      * {@code forMove}: the keyboard's one move asks, whose show or hide is already decided, so a
-     * Home page's swipe rules (the palette gesture, always on) do not apply to it.
+     * Home page's swipe rules (the palette gesture) do not apply to it.
      */
     private int beginKeyboardSwipeTravel(boolean opening, boolean forMove) {
         com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why why = keyboardTravelRefusal(opening, forMove);
@@ -20563,7 +20424,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Read only where they decide: a Home swipe's release (applyHomeKeyboardSwipe).
         ask.homePaletteGesture = ask.home && !forMove && mSheets.isHomePaletteGestureEnabled();
         ask.paletteOpen = ask.home && !forMove && mSheets.isCommandPaletteOpen();
-        ask.homeAlwaysOn = ask.home && !forMove && isHomeKeyboardAlwaysOn();
         return com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.why(ask);
     }
 
@@ -21723,7 +21583,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Back's first step under Trmx: the launcher's keyboard goes down, alone, as its hide key puts
      * it down; whatever it was typing into stays for the next press ({@link
-     * com.termux.app.chrome.TrmxBackPolicy#keyboardTakesBack}).
+     * com.termux.app.chrome.TrmxBackPolicy.Surface#KEYBOARD}).
      */
     private boolean closeKeyboardForBack() {
         // The wallpaper picker covers the keyboard: a press spent on it would seem to do nothing.
@@ -21740,8 +21600,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mInAppKeyboard.cancelHeightAdjustment();
             return true;
         }
-        if (!com.termux.app.chrome.TrmxBackPolicy.keyboardTakesBack(
-                keyboardUp, onHome, isHomeKeyboardAlwaysOn())) return false;
+        if (!keyboardUp) return false;
         hideKeyboardByHand();
         mSurfaceLongPress.onKeyboardPutDown();
         if (onHome) rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
@@ -22122,7 +21981,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override @Nullable public TerminalSession create(@Nullable String cwd) {
-            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true);
+            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true, false);
         }
     };
 
@@ -22483,35 +22342,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         input.requestFocus();
     }
 
-    /** The keyboard's room as the last geometry pass laid it. */
-    private int mHomeFloatKeyboardPx;
+    /** Whether the keyboard is up, as the last geometry pass laid it. */
     private boolean mHomeFloatKeyboardShown;
     /** How far the system keyboard pushes the stack up, as the last geometry pass laid it. */
     private int mHomeFloatImePushPx;
 
     /**
-     * Whether Home's rows stand at their keyboard-down rect under a raised keyboard: a Home whose
-     * keyboard is raised on demand (#309). A property of Home's rest, whatever page is in front.
-     */
-    private boolean homeRowsCovered() {
-        return !com.termux.app.place.HomeKeyboardCover.liftsRows(
-            com.termux.app.page.PageKind.HOME, isHomeKeyboardAlwaysOn());
-    }
-
-    /**
      * The top of what covers Home from below, on screen, or -1 with no keyboard up; floats and the
-     * pill both meet it. While covered ({@link #homeRowsCovered}) it is the keyboard's true top: for
+     * pill both meet it. It is the keyboard's true top: for
      * the in-app keyboard the container's bottom less the keyboard's laid-out height and its
      * bottom margin (0 while it is not laid out); for the system
-     * keyboard {@link #systemImeTopOnScreenPx}. Always-on Home keeps the dock riding the keyboard,
-     * so it is the stack's top, as before.
+     * keyboard {@link #systemImeTopOnScreenPx}.
      */
     private int homeKeyboardTopOnScreenPx(int stackBottomPx) {
-        if (!homeRowsCovered()) {
-            return KeyboardOverlayPolicy.homeKeyboardTopPx(mHomeFloatKeyboardShown,
-                mHomeFloatImePushPx, stackBottomPx, mHomeFloatKeyboardPx,
-                Math.max(0, stackBottomPx - mHomeFloatKeyboardPx));
-        }
         int columnPx = 0;
         View column = findViewById(R.id.inapp_keyboard_container);
         if (column != null) {
@@ -23092,14 +22935,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mFrameContent.isMouseMode();
     }
 
-    /** The parting of a split keyboard in the keyboard view's pixels; null when it has none. */
-    @Nullable
-    /**
-     * Dresses the touchpad for where it stands and answers its layout: in a split keyboard's
-     * parting it takes the seat a key would take there, with the caps' radius and fill, so it
-     * reads as one more key on the keyboard's background; anywhere else it is the panel over the
-     * whole frame.
-     */
     /** Whether the pane's own widget picker follows the Look (registered once, below). */
     private boolean mPanePickerFollowsLook;
 
@@ -23410,6 +23245,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void goToWindow(long id) {
                     if (mTilingDesktop != null) mTilingDesktop.showLinuxWindow(id);
                 }
+                @Override public com.termux.app.tiling.desktop.LinuxFullScreen fullScreen() { return mTilingDesktop; }
                 @Override public void notice(@NonNull String text) { showToast(text, true); }
                 @Override public void windowsChanged() {
                     if (mTilingDesktop != null && mLinuxWindows != null) {
@@ -24621,11 +24457,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPaneController != null && mPaneController.setActivePaneFontSize(size);
     }
 
-    /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
-    @Nullable TerminalSession createShellForCwd(@Nullable String cwd) {
-        return createShellForCwd(cwd, null);
-    }
-
     /**
      * A shell that first runs {@code command} (argv; empty for a plain shell) in {@code cwd}. With
      * {@code stayBehind} it then stays behind as the user's login shell; without, the session ends
@@ -24785,12 +24616,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
+    /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
     @Nullable TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName) {
-        return createShellForCwd(cwd, sessionName, false);
+        return createShellForCwd(cwd, sessionName, false, false);
     }
 
     @Nullable private TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName,
-                                                        boolean failsafe) {
+                                                        boolean failsafe, boolean welcome) {
         if (mTermuxService == null) return null;
         if (mTermuxService.getTermuxSessionsSize()
                 >= com.termux.app.terminal.TermuxTerminalSessionActivityClient.MAX_SESSIONS) {
@@ -24799,8 +24631,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return null;
         }
         if (cwd == null) cwd = getProperties().getDefaultWorkingDirectory();
+        com.termux.shared.shell.command.ExecutionCommand shell = new com.termux.shared.shell.command.ExecutionCommand(
+            com.termux.shared.termux.shell.TermuxShellManager.getNextShellId(), null, null, null, cwd,
+            com.termux.shared.shell.command.ExecutionCommand.Runner.TERMINAL_SESSION.getName(), failsafe);
+        shell.shellName = sessionName;
         com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
-            mTermuxService.createTermuxSession(null, null, null, cwd, failsafe, sessionName);
+            mTermuxService.createTermuxSession(shell, welcome);
         return created == null ? null : created.getTerminalSession();
     }
 
@@ -25416,6 +25252,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             @Override public boolean showScale(long linuxId) {
                                 return mLinuxWindows != null && mLinuxWindows.showScaleRail(linuxId);
                             }
+                            @Override public void panesLaidOut() {
+                                if (mLinuxWindows != null) mLinuxWindows.onTilesLaidOut();
+                            }
                             // The pill's Settings: the per-app list, going on to this window's app's page.
                             @Override public void openSettings(long linuxId) {
                                 com.termux.app.wayland.LinuxWindowsController.App shown =
@@ -25737,7 +25576,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setTopBarCameraBox(mCameraBox, screenTopCornerPx());
         syncPanesFullScreenTop();
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
-        applyBarReadingDetail();
+        applyBarFaces();
         applyBarStatusPlace();
         // The stored Apps per page and Reflection (#501), from the first frame after each start.
         applyBarDeck();
@@ -25842,8 +25681,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
-                || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
@@ -25863,11 +25700,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
             }
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK.equals(key)
-                || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)) {
-                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK.equals(key)) {
+                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarFaces);
             }
             // A write to the Reading row's settings turns the slot on or off.
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
@@ -26308,7 +26143,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Hands the bar the face its clock item wears and the look of its navigation item. */
-    private void applyBarReadingDetail() {
+    private void applyBarFaces() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setClockFace(mPreferences.getTrmxDockClockFace());
         mControlBar.setNavigationLook(mPreferences.getTrmxDockNavigationLook());
@@ -26680,6 +26515,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void open(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
             openOnDesktop(entry);
+        }
+
+        @NonNull @Override public java.util.Set<String> appsInReach() {
+            java.util.Set<String> ids = mControlBar == null ? new java.util.HashSet<>() : mControlBar.appsInFront();
+            if (homeInFront() && mWidgetHostController != null)
+                mWidgetHostController.repository().addAppsOnHome(ids);
+            return ids;
         }
 
         @Override public void openEditMode() {
@@ -27265,10 +27107,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return keyboardHandleAppliesNow();
         }
 
-        @Override public boolean homeKeepsKeyboardUp() {
-            return isHomeKeyboardAlwaysOn();
-        }
-
         @Override public void shownChanged() {
             syncKeyboardGrip();
         }
@@ -27583,7 +27421,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The tiling desktop committed {@code front} in front ({@link com.termux.app.tiling.desktop.TilingDesktop.CommitListener}). */
     private void onFrontCommitted(@NonNull com.termux.app.tiling.Place front) {
-        // Home arrives without the keyboard unless Home asks for it (always on, or the page in
+        // Home arrives without the keyboard unless Home asks for it (the page in
         // front left with it up: v1's Home keyboard memory), put down once Home is committed,
         // so a drag toward Home that is let go back leaves the Workspace's keyboard (pong, 11-28).
         // It slides down as the one move and is only away for Home: the Workspace coming back
@@ -27666,8 +27504,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mTermuxService == null ? null : mTermuxService.getTerminalSessionForHandle(handle);
         }
 
-        @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
-            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null);
+        @Override @Nullable public TerminalSession createShell(@Nullable String cwd, boolean welcome) {
+            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null,
+                false, welcome && !isReducedMotionEnabled());
         }
 
         @Override @Nullable public TerminalSession createCommandShell(@NonNull java.util.List<String> command,
@@ -27901,8 +27740,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
             // Home's rule only: with a Workspace in front Home is not there (mLastWallPage is
-            // HOME for every Workspace), and Home may keep a keyboard always on.
-            if (homeInFrontNow() && !homeHoldsKeyboardUp()) feedHomeTerminalKeyboard(event);
+            // HOME for every Workspace).
+            if (homeInFrontNow()) feedHomeTerminalKeyboard(event);
         }
 
         @Override public void onTapBesideHomeFloats() {
@@ -27910,7 +27749,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop != null) mTilingDesktop.onTapBesideHomeFloats();
             // Only Back or a tap outside the terminal puts Home's keyboard away (the crossing
             // rule's Q1): the page in front is left with it down.
-            if (!homeInFrontNow() || homeHoldsKeyboardUp()) return;
+            if (!homeInFrontNow()) return;
             feedHomeTerminalKeyboard(KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY);
             rememberHomePageKeyboard(homeKeyboardPageId(), false);
         }

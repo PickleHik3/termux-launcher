@@ -117,6 +117,37 @@ public class TaiRemoteFormatTest {
         assertEquals(java.util.Arrays.asList("0.2", "", "", "0.2"), temperatures);
     }
 
+    /** One chat's thought that a service refuses says nothing of the model: the other chats go on asking it to think. */
+    @Test
+    public void aRefusedThoughtTurnsThinkingOffForNoOtherChat() throws Exception {
+        List<Boolean> thinks = Collections.synchronizedList(new ArrayList<>());
+        try (MessagesServer server = new MessagesServer() {
+            @Override void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+                                  @NonNull String body) throws Exception {
+                thinks.add(new JSONObject(body).has("thinking"));
+                if (body.contains("signature")) reply(client, "400 Bad Request", "application/json",
+                    "{\"error\":{\"message\":\"messages.1.content.0: Invalid `signature` in `thinking` block\"}}");
+                else super.answer(client, request, key, version, body);
+            }
+        }) {
+            JSONObject tool = new JSONObject().put("type", "function").put("function", new JSONObject().put("name", "ls"));
+            String fresh = new JSONObject(chat()).put("tools", new JSONArray().put(tool)).toString();
+            JSONObject thought = new JSONObject().put("type", "reasoning.text").put("text", "Hm.").put("signature", "x");
+            JSONObject spoilt = new JSONObject(fresh);
+            spoilt.getJSONArray("messages").put(new JSONObject().put("role", "assistant").put("content", "Done.")
+                .put("reasoning_details", new JSONArray().put(thought))).put(new JSONObject().put("role", "user").put("content", "Again"));
+            for (String chat : new String[] {spoilt.toString(), fresh}) {
+                new TaiRemoteClient(null, server.address(), "key-1", TaiRemoteFormat.MESSAGES).chatCompletionsStream(chat, 5_000L,
+                    new TaiManager.OpenAiStreamSink() {
+                        @Override public void onEvent(@NonNull JSONObject event) { }
+
+                        @Override public void onDone() { }
+                    }, new TaiRemoteClient.Cancel());
+            }
+        }
+        assertEquals(java.util.Arrays.asList(true, false, true), thinks);
+    }
+
     /** The server takes the word on what to do with a thought that no longer fits only beside this header. */
     @Test
     public void aRequestWithToolsToAMessagesServerNamesTheBetaItNeeds() throws Exception {

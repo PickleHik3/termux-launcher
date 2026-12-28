@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Where a command or a script runs, and so which of the paths it names are the chat's own. */
 final class Ground {
@@ -22,7 +23,12 @@ final class Ground {
     private static final int SCRIPTS_DEEP = 3;
     private static final int INNER_MOST = 40;
     private static final int WORDS_MOST = 100_000;
+    /** How much of what the command writes into one file is kept, and how much is copied for all of them. */
+    private static final int KEPT_MOST = (int) BashTool.SCRIPT_MOST_BYTES;
+    private static final int COPIED_MOST = 8_000_000;
     private static final int LINE_SHOWN = 120;
+    /** {@code {a,~/b}} is two paths, and one of them lies outside. */
+    private static final Pattern BRACES_OUT = Pattern.compile("\\{([^{}]*,)?(~|/|\\.\\.)");
 
     /** What is on the phone, for the guess to look at. Paths are whole, {@code ~/…}, or start at the chat's folder. */
     interface Look {
@@ -80,7 +86,7 @@ final class Ground {
     private Map<String, String> written;
     private int scripts;
     private int inner;
-    /** How many words may still be looked at, for all grounds of one command: the user waits for it. */
+    /** How many words may still be looked at, and how much text copied, for all grounds of one command: the user waits for it. */
     private int[] left;
 
     private Ground() {
@@ -114,7 +120,7 @@ final class Ground {
         start.stays = inChatFolder;
         start.why = why;
         start.written = new HashMap<>();
-        start.left = new int[]{WORDS_MOST};
+        start.left = new int[]{WORDS_MOST, COPIED_MOST};
         return start;
     }
 
@@ -190,7 +196,12 @@ final class Ground {
     /** The command writes {@code text} to {@code path}, which it may run later. */
     void wrote(@NonNull String path, @NonNull String text) {
         String before = written.get(whole(path));
-        written.put(whole(path), before == null ? text : before + "\n" + text);
+        String now = before == null ? text : before + "\n" + text;
+        if (now.length() > KEPT_MOST) now = now.substring(0, KEPT_MOST);
+        left[1] -= now.length();
+        // A command that writes so much is a strange one: the rest of it is not looked at, and it asks.
+        if (left[1] < 0) left[0] = -1;
+        else written.put(whole(path), now);
     }
 
     /** What stands in the script {@code named}, or null when it cannot be read. */
@@ -231,13 +242,14 @@ final class Ground {
 
     boolean own(@NonNull String path) {
         if (path.isEmpty() || path.equals(".") || path.equals("..") || path.startsWith("../") || path.contains("/../")
-            || path.endsWith("/..")) return false;
+            || path.endsWith("/..") || path.indexOf('{') >= 0 && BRACES_OUT.matcher(path).find()) return false;
         if (path.startsWith(ShellLine.TEMP)) return true;
         if (away) return false;
         int hole = hole(path);
         int folder = hole < 0 ? -1 : path.lastIndexOf('/', hole);
         if (path.startsWith("/") || path.startsWith("~")) return look.own(hole < 0 ? path : path.substring(0, Math.max(0, folder)));
-        return hole < 0 || folder > 0 || path.charAt(hole) == '*' ? stays : stays && closed;
+        // What stands before the hole keeps it in the folder: app-$v and app/$v.
+        return hole != 0 || path.charAt(hole) == '*' ? stays : stays && closed;
     }
 
     /** What writing to {@code path} does, adding to it as well: a file of the user's is then not as it was. */

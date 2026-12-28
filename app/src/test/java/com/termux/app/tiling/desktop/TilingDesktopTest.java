@@ -401,6 +401,53 @@ public class TilingDesktopTest {
         assertTrue("full height", added[3] > first[3]);
     }
 
+    @Test public void theWelcomePlaysInAWindowsFirstTwoTerminals() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW));
+        idle();
+        assertEquals("the first, its split, one more, a new window", List.of(true, true, false, true), host.welcomes);
+    }
+
+    @Test public void withPanesFoldedTheWelcomePlaysInANewWorkspaceOnly() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(foldingLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW));
+        idle();
+        assertEquals(List.of(true, false, false), host.welcomes);
+    }
+
+    /** A saved Workspace opens with all its panes in place before any of their shells starts. */
+    @Test public void theWelcomePlaysInTwoTerminalsOfAWindowThatOpensWithThree() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        for (int i = 0; i < 2; i++) stack.openIn(Place.workspace(1), PaneSpec.shell(null), false);
+        store.save(TilingDesktopStore.encode(stack, new HashMap<>()));
+        start().run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(List.of(true, true, false), host.welcomes);
+    }
+
+    @Test public void terminalsThatComeBackKeepTheWelcomeStill() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        stack.openIn(Place.workspace(1), PaneSpec.shell(null), false);
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(1L, "ended-1");
+        shells.put(2L, "ended-2");
+        store.save(TilingDesktopStore.encode(stack, shells));
+        start().run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(List.of(false, false), host.welcomes);
+    }
+
     @Test public void withAutoTileOffANewTerminalIsAFullScreenWindowAndTheSwitchIsKept() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -2289,6 +2336,42 @@ public class TilingDesktopTest {
         assertEquals("under what it drew", 0xFF445566, drawn.getPixel(drawn.getWidth() / 2, (drew + shown) / 2));
     }
 
+    /** An app beside the window in use neither takes the screen nor hands it to that window. */
+    @Test public void aLinuxAppGetsTheWholeScreenOnlyWhileItsWindowIsInUse() {
+        TilingDesktop desktop = start();
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        desktop.focusPane(1L);
+        idle();
+        assertNotEquals("the terminal is in use", app, desktop.frontFocusedPaneId());
+        assertFalse(desktop.setLinuxFullScreen(70, true));
+        assertFalse(desktop.frontFullScreen());
+
+        desktop.showLinuxWindow(70);
+        idle();
+        assertTrue(desktop.setLinuxFullScreen(70, true));
+        assertTrue(desktop.isLinuxFullScreen(70));
+        assertTrue(desktop.setLinuxFullScreen(70, false));
+        assertFalse(desktop.isLinuxFullScreen(70));
+    }
+
+    /** A Float an app fills the screen from is the same Float after it. */
+    @Test public void aFloatedLinuxAppGetsTheWholeScreenAndGoesBackToItsFloat() {
+        TilingDesktop desktop = start();
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        assertTrue(desktop.stack().pane(app).isFloat());
+
+        assertTrue(desktop.setLinuxFullScreen(70, true));
+        assertTrue(desktop.isLinuxFullScreen(70));
+        assertTrue(desktop.setLinuxFullScreen(70, false));
+        assertTrue(desktop.stack().pane(app).isFloat());
+    }
+
     /** A closing app's view may stay in its pane: the pane slides shut in its glass, not as a slab of the app's colour. */
     @Test public void aClosingLinuxWindowGoesInItsGlass() {
         host.motion = true;
@@ -2307,6 +2390,33 @@ public class TilingDesktopTest {
         assertEquals("on its way out", 1, slides(desktop).get(0).leaving().size());
         holdAt(desktop, 0.3f);
         for (int colour : columnOf(window)) assertNotEquals(0xFF445566, colour);
+    }
+
+    /** A shell that ended beside a Linux window went over bare wallpaper: that window had no shell's ground to lend it. */
+    @Test public void aShellClosingBesideALinuxWindowGoesInItsOwnGlass() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        host.linux.views.put(70L, new DrawnApp());
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        landSlides();
+        TilingDesktopView.PaneFrame shell = frame(desktop, 1);
+        ((ViewGroup) shell).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(0x40FFFFFF));
+
+        // The view of a shell that ended is taken before the desktop hears of it (TerminalPaneController).
+        ((ViewGroup) shell).removeViewAt(0);
+        desktop.onHostedShellEnded(1L);
+        assertSame("on its way out", shell, slides(desktop).get(0).leaving().get(0));
+        holdAt(desktop, 0.3f);
+        int[] column = columnOf(shell);
+        assertEquals(0x40, android.graphics.Color.alpha(column[column.length / 2]), 1);
+
+        desktop.beginKeyboardMove(true, 800, -800);
+        desktop.keyboardMoveFrame(700f);
+        assertNotNull("still on its way out", shell.getParent());
+        column = columnOf(shell);
+        assertEquals("with the keyboard coming up", 0x40, android.graphics.Color.alpha(column[column.length / 2]), 1);
     }
 
     /** An app that draws its whole view, and the room it grows into in the colour of its last row. */
@@ -12424,7 +12534,10 @@ public class TilingDesktopTest {
         int shellsLeft;
         /** Shells asked for and not given. */
         int refused;
-        @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
+        /** Of each terminal opened as its own, whether its welcome plays. */
+        final List<Boolean> welcomes = new ArrayList<>();
+        @Override @Nullable public TerminalSession createShell(@Nullable String cwd, boolean welcome) {
+            welcomes.add(welcome);
             if (refuseShells && shellsLeft-- <= 0) {
                 refused++;
                 return null;
@@ -12441,7 +12554,7 @@ public class TilingDesktopTest {
         final TilingDesktop.FailsafeShells failsafeShells = new TilingDesktop.FailsafeShells() {
             @Override public boolean ready() { return ready || setupFailed; }
             @Override @Nullable public TerminalSession create(@Nullable String cwd) {
-                TerminalSession shell = createShell(cwd);
+                TerminalSession shell = createShell(cwd, false);
                 if (shell != null) failsafe.add(shell);
                 return shell;
             }
@@ -12454,7 +12567,7 @@ public class TilingDesktopTest {
                                                                       boolean stayBehind) {
             if (refuseCommands) return null;
             commandStays.add(stayBehind);
-            return createShell(cwd);
+            return createShell(cwd, false);
         }
         /** Programs started again in new shells, each with the folder it was asked for. */
         final List<com.termux.app.tiling.PaneProgram> restored = new ArrayList<>();

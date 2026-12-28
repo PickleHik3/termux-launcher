@@ -108,7 +108,8 @@ import java.util.concurrent.Executors;
  * when the launcher pauses; a restart reads it back: a shell still running reattaches by its
  * handle, and one that is gone opens again in its saved directory.
  */
-public final class TilingDesktop implements TilingDesktopView.Listener, com.termux.app.tiling.DisplayPlaceEdit {
+public final class TilingDesktop implements TilingDesktopView.Listener, com.termux.app.tiling.DisplayPlaceEdit,
+    LinuxFullScreen {
 
     /** What the desktop needs from the activity. */
     public interface Host {
@@ -120,8 +121,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /** The running shell with handle {@code handle}, or null. */
         @Nullable TerminalSession liveShell(@NonNull String handle);
 
-        /** A new shell in {@code cwd} (null: the home directory), or null when none could start. */
-        @Nullable TerminalSession createShell(@Nullable String cwd);
+        /**
+         * A new shell in {@code cwd} (null: the home directory), or null when none could start; with
+         * {@code welcome} its welcome's logo arrives moving.
+         */
+        @Nullable TerminalSession createShell(@Nullable String cwd, boolean welcome);
 
         /**
          * A new shell running {@code command} (a program and its arguments); with
@@ -2541,6 +2545,27 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return true;
     }
 
+    /**
+     * The app of Linux host window {@code linuxId} asks for the whole screen, or to give it back.
+     * Only the pane in use gets it, so an app out of sight or beside takes nothing from the user.
+     */
+    @Override
+    public boolean setLinuxFullScreen(long linuxId, boolean on) {
+        long id = paneOfLinux(linuxId);
+        if (mDestroyed || id == TilingStack.NO_PANE) return false;
+        if (on) return id == frontFocusedPaneId() && setFrontFullScreen(true);
+        if (id == frontFocusedPaneId()) return setFrontFullScreen(false);
+        if (!mStack.setFullScreen(id, false)) return false;
+        focusChanged();
+        return true;
+    }
+
+    @Override
+    public boolean isLinuxFullScreen(long linuxId) {
+        TilingPane pane = mStack.pane(paneOfLinux(linuxId));
+        return pane != null && pane.isFullScreen();
+    }
+
     /** Whether a Linux window is open whose host window id {@code hostIds} accepts, in any place. */
     public boolean hasLinuxApp(@NonNull java.util.function.LongPredicate hostIds) {
         return linuxAppPane(hostIds) != TilingStack.NO_PANE;
@@ -2805,7 +2830,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed || terminals.isEmpty() || !mHost.shellsReady()) return null;
         List<TerminalSession> shells = new ArrayList<>();
         for (MadeUp terminal : terminals) {
-            TerminalSession shell = terminal.command.isEmpty() ? mHost.createShell(null)
+            TerminalSession shell = terminal.command.isEmpty() ? mHost.createShell(null, false)
                 : mHost.createCommandShell(terminal.command, null, terminal.title, false);
             if (shell == null) {
                 for (TerminalSession started : shells) mHost.killShell(started);
@@ -5239,6 +5264,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.os.Trace.endSection();
         android.os.Trace.beginSection("Render.focus");
         applyFocus();
+        TilingPaneContent linux = mLinux.isEmpty() ? null : mHost.content(PaneKind.LINUX_APP);
+        if (linux != null) linux.panesLaidOut();
         android.os.Trace.endSection();
         MarkSource markSource = mMarkSource;
         android.os.Trace.beginSection("Render.marks");
@@ -6212,7 +6239,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     }
                     if (shell == null) {
                         shell = failsafe != null ? failsafe.create(pane.workingDirectory())
-                            : mHost.createShell(pane.workingDirectory());
+                            : mHost.createShell(pane.workingDirectory(), playsWelcome(id));
                     }
                     if (shell == null) {
                         frame.setNotReady(mFailedSetup.get());
@@ -6235,6 +6262,30 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             else offerRowActions(rowView);
         }
         if (changed) scheduleSave();
+    }
+
+    /** The welcome's logo arrives moving in this many terminals of a window; the ones after it show it still. */
+    private static final int WELCOMES_IN_A_WINDOW = 2;
+
+    /**
+     * Whether the welcome plays in terminal {@code id}: it gets its first shell, so is not one that comes
+     * back, and is among the first of its window, so is no Float. With panes folded into tabs a new one is
+     * often a glance away and back, so there only a Workspace's first.
+     */
+    private boolean playsWelcome(long id) {
+        Place place = mShells.containsKey(id) ? null : mStack.placeOf(id);
+        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
+        if (workspace == null) return false;
+        Windows.State windows = windowsOf(workspace, metrics());
+        List<Long> beside = windows.panesWith(id);
+        if (beside.isEmpty()) return false;
+        if (foldsPanes()) {
+            beside.clear();
+            for (long pane : windows.panes()) beside.add(pane);
+        }
+        int before = 0;
+        for (long pane : beside) if (mShells.containsKey(pane)) before++;
+        return before < (foldsPanes() ? 1 : WELCOMES_IN_A_WINDOW);
     }
 
     /**

@@ -749,4 +749,34 @@ public class DockEditTest {
         assertTrue(moved.message(), moved.isOk());
         assertEquals(look, DockEdit.itemAt(moved.layouts().of(H), moved.spot()).media());
     }
+
+    /** Dropped into the apps beside them, the frequent apps leave the row with no hole: the apps take their room. */
+    @Test
+    public void theFrequentAppsLetGoIntoTheAppsBecomeTheirLastPage() {
+        DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 0, 5 * C);
+        DockItem frequent = DockItem.block(DockBlock.FREQUENT_APPS, 5 * C, 5 * C);
+        DockLayouts beside = DockLayouts.linked(layout(DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(apps, frequent))),
+            base().of(T));
+        DockEdit.Result in = DockEdit.frequentInto(beside, H, DockEdit.Spot.of(0, 0, 5 * C), DockEdit.Spot.of(0, 0, 0));
+        assertTrue(in.message(), in.isOk());
+        assertEquals(Collections.singletonList(apps.withWidth(10 * C).withFrequentPage(true)),
+            in.layouts().of(H).rows().get(0).itemsOf(0));
+        assertEquals(DockEdit.Spot.of(0, 0, 0), in.spot());
+        // The card's switch does the same with the item wherever it stands, and off gives a plain item back.
+        DockLayouts over = DockLayouts.linked(layout(DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(frequent)), DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(apps))),
+            base().of(T));
+        DockLayouts on = ok(DockEdit.setFrequentPage(over, H, DockEdit.Spot.of(1, 0, 0), true));
+        assertFalse("shown once", on.of(H).holds(DockBlock.FREQUENT_APPS));
+        assertTrue(on.of(H).rows().get(1).frequentPage());
+        assertEquals("not beside: they keep their width", 5 * C, on.of(H).rows().get(1).itemsOf(0).get(0).width());
+        assertFalse(ok(DockEdit.setFrequentPage(on, H, DockEdit.Spot.of(1, 0, 0), false)).of(H).rows().get(1).frequentPage());
+    }
+
+    @Test
+    public void theTopRowsAppsTakeNoFrequentPage() {
+        DockLayouts top = DockLayouts.linked(layout(DockRow.of(DockRow.Show.TOP, false,
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 5 * C)))), base().of(T));
+        assertFalse(DockEdit.frequentInto(top, H, null, DockEdit.Spot.of(0, 0, 0)).isOk());
+    }
 }

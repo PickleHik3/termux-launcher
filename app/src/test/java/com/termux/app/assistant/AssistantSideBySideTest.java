@@ -33,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -208,6 +209,9 @@ public class AssistantSideBySideTest {
         until("it waits", () -> is(b, AssistantMessage.STATE_WAITING) && waitsFor(b) == Conversation.Waits.What.ANSWER);
         assertEquals(a, engine.waits(answer(b).id).chatId);
         assertFalse(engine.isGenerating(b));
+        // Before the model changes it has to be done looking for a place, or it may find one with the other.
+        until("it has looked", () -> ((ThreadPoolExecutor) stream).getActiveCount() == 1);
+        control.submit(() -> { }).get();
         // An online model needs none of the phone's memory.
         model = "remote/one";
         long c = ask("talk rain");

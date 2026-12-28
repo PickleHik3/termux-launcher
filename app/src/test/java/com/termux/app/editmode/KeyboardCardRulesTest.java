@@ -22,26 +22,9 @@ public class KeyboardCardRulesTest {
     }
 
     @Test
-    public void splitGapStandsOnlyForSplit() {
-        for (KeyboardForm form : KeyboardForm.values()) {
-            assertEquals(form.toString(), form == KeyboardForm.SPLIT,
-                KeyboardCardRules.showsSplitGap(form));
-        }
-        assertFalse(KeyboardCardRules.showsSplitGap(null));
-    }
-
-    @Test
     public void theFormRowOffersDockedAndFloating() {
         assertArrayEquals(new KeyboardForm[] {KeyboardForm.DOCKED, KeyboardForm.FLOATING},
             KeyboardCardRules.forms());
-    }
-
-    @Test
-    public void theKeyboardWearsTheStoredFormExceptSplit() {
-        assertEquals(KeyboardForm.DOCKED, KeyboardForm.worn(KeyboardForm.DOCKED));
-        assertEquals(KeyboardForm.FLOATING, KeyboardForm.worn(KeyboardForm.FLOATING));
-        assertEquals(KeyboardForm.DOCKED, KeyboardForm.worn(KeyboardForm.SPLIT));
-        assertEquals(KeyboardForm.DOCKED, KeyboardForm.worn(null));
     }
 
     @Test
@@ -70,8 +53,6 @@ public class KeyboardCardRulesTest {
         assertEquals(100, KeyboardCardRules.widthPercent(400));
         assertEquals(60, KeyboardCardRules.floatingHeightPercent(10));
         assertEquals(160, KeyboardCardRules.floatingHeightPercent(900));
-        assertEquals(0, KeyboardCardRules.splitGapPercent(-1));
-        assertEquals(45, KeyboardCardRules.splitGapPercent(99));
     }
 
     /** Docked's one sheet: the card offers the values the keyboard wears, never dead controls. */

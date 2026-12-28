@@ -72,6 +72,10 @@ measuring on pong; AGENTS.md's rule on touching a real phone applies.
    it by cycles per frame: time under "waiting for GPU completion" times `gpufreq`
    (the trace needs the `power/gpu_frequency` ftrace event). A pane that glass stands over is drawn once and kept as
    a picture (`UnderGlass`): glass that reads the pane again redraws the pane.
+   A screen effect's shader runs for every pixel of its pane each time the pane draws, so typing and output
+   pay for it. What is the same all over the pane is worked out on the CPU, once per effect made, and a pixel
+   of empty glass returns before the reads round a glyph. Only a `return` with much work after it saves
+   anything: on an Adreno 640 a texture read inside a short `if` ran whether or not the `if` held.
 8. **Nothing starts at zero.** A settle or a move whose start is on screen already begins one frame in, and
    what the lift does not need (rendering places out of sight, badges) waits until the landed frame is on
    screen (`FirstDrawGate`) or for a quiet moment (`IdleSteps`).

@@ -352,9 +352,6 @@ public final class SettingDeclaration {
     String parseChoice(@NonNull String text) {
         String name = text.trim().toLowerCase(Locale.ROOT);
         if (choices.contains(name)) return name;
-        String other = freeform == null ? null : freeform.apply(text.trim());
-        if (other != null) return other;
-        String retired = SettingDeclarations.retiredChoice(id, name);
-        return retired != null && choices.contains(retired) ? retired : null;
+        return freeform == null ? null : freeform.apply(text.trim());
     }
 }

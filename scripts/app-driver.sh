@@ -11,7 +11,9 @@
 #   fresh [apk]     wipe-install the debug APK, wait for the bootstrap, clear the first run (2-3 min)
 #   update [apk]    install over the top (keeps data), relaunch
 #   ready           start the app, wait for the bootstrap, clear the first-run flow, cards and tips; ends on Home
-#   sh 'CMD'        run CMD in the terminal's own environment (launcherctl works), print its output
+#   sh 'CMD'        run CMD in the terminal's own environment (launcherctl works), print its output. The app
+#                   is started first when it is not running: Android gives a stopped app no network
+#   ai              setup's AI card, on its list of models to download; restarts the app
 #   term 'CMD'      run CMD in a new window on screen, print what the window shows; exit 1 if it failed
 #   run ID [N=V]    a command palette action, e.g. workspace.go.2 or overview.toggle; go anywhere
 #                   this way and swipe only when the swipe is the check (sh 'launcherctl action list')
@@ -81,6 +83,8 @@ step() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fai
 within() { local end=$((SECONDS + $1)); shift; until "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 1; done; }
 sees() { local t; t=$(tree); grep -qE "$1" <<<"$t"; }
 tshell() { a runas "$PKG" "$1"; }
+# runas reaches the app's files with the app stopped too, but a command then has no network.
+app_shell() { [ -n "$(a shell "pidof $PKG")" ] || { start; within 30 answers; }; tshell "$1"; }
 # Until the screen is still; one that never is (a video wallpaper, a program running) is said and passed.
 rest() { local o; o=$(a wait --still 6 2>&1) || echo "     $o" >&2; }
 shot() { mkdir -p "$OUT"; rest; a shot "$OUT/$1.png"; }
@@ -295,6 +299,18 @@ as_it_was() { # [KEEP]
 }
 answers() { [ -n "$(front)" ]; }
 restart() { a stop "$PKG" >/dev/null 2>&1; start; within 30 answers; }
+# Setup shows the card only to someone who said yes to AI, and that answer is a preference. Written before
+# the stop: Android brings a stopped home screen back at once, and it reads its preferences then.
+ai() {
+    local f=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
+    tshell "grep -q 'name=\"setup_wants_ai\"' $f || sed -i 's|</map>|<boolean name=\"setup_wants_ai\" value=\"true\" /></map>|' $f
+        sed -i 's|name=\"setup_wants_ai\" value=\"false\"|name=\"setup_wants_ai\" value=\"true\"|' $f" >/dev/null
+    a stop "$PKG" >/dev/null 2>&1
+    a shell am start -W -n "$ACT" --ez com.termux.app.extra.SHOW_SETUP_CARDS true \
+        --es com.termux.app.extra.SETUP_CARD_ID ai >/dev/null 2>&1
+    within 30 sees "$(sed -n 's/.*<string name="tai_welcome_title">\(.*\)<\/string>.*/\1/p' "$ROOT"/app/src/main/res/values/*.xml | head -n 1)" || die "the list of models did not open; see $(shot stuck)"
+    echo "ok   ai"
+}
 # Auto-rotate goes first: written right after the rotation, Android turns it off again within 0.3 s.
 turned() { a shell "settings put system accelerometer_rotation $2; settings put system user_rotation $1"; }
 setting() { local o; o=$(tshell "launcherctl config set $(printf '%q %q' "$1" "$2")" 2>&1); grep -q '"ok":true' <<<"$o" || { echo "${o:0:300}" >&2; return 1; }; }
@@ -359,10 +375,10 @@ case "$1" in
 fresh)  install "${2:-}" --fresh ;;
 update) install "${2:-}" ;;
 smoke)  case "${2:-}" in edit) smoke_edit "${3:-}" ;; "") smoke ;; *) usage ;; esac ;;
-ready|home|drawer|settings) "$1" ;;
+ready|home|drawer|settings|ai) "$1" ;;
 edit)   edit "${2:-}" "${3:-}" ;;
 run)    : "${2:?ID}"; run "$(printf '%q ' "${@:2}")" ;;
-sh)     tshell "${2:?CMD}" ;;
+sh)     app_shell "${2:?CMD}" ;;
 film)   : "${2:?NAME}" "${3:?CMD}"; film "$2" "$3" ;;
 term)   term "${2:?CMD}" ;;
 shot)   shot "${2:?NAME}" ;;

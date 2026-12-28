@@ -22,10 +22,10 @@ public class HomeBackTest {
 
     /**
      * Widgets are a concrete controller, so the widget answer is not faked here: it is null, and
-     * the float's path (focused, not held up, keyboard lowered) is what these tests drive.
+     * the float's path (focused, keyboard lowered) is what these tests drive.
      */
     private static final class FakeHost implements HomePageHost {
-        boolean floatFocused = true, held, keyboardUp;
+        boolean floatFocused = true, keyboardUp;
         int lowered;
 
         @Nullable @Override public WidgetPaneController widgets() { return null; }
@@ -33,7 +33,6 @@ public class HomeBackTest {
         @Override public void batchBarRefresh(@NonNull Runnable work) { work.run(); }
         @Override public void releaseHomeFloatFocus() { }
         @Override public boolean homeFloatFocused() { return floatFocused; }
-        @Override public boolean homeHoldsKeyboardUp() { return held; }
         @Override public boolean lowerKeyboard() {
             if (!keyboardUp) return false;
             lowered++;
@@ -49,15 +48,6 @@ public class HomeBackTest {
         host.keyboardUp = true;
         assertTrue(new HomePage(1, host).onBack());
         assertEquals(1, host.lowered);
-    }
-
-    @Test
-    public void homeHoldingTheKeyboardUpLeavesBackUnspent() {
-        FakeHost host = new FakeHost();
-        host.keyboardUp = true;
-        host.held = true;
-        assertFalse(new HomePage(1, host).onBack());
-        assertEquals(0, host.lowered);
     }
 
     @Test

@@ -103,9 +103,9 @@ public final class RetroVeil {
     }
 
     /**
-     * The uniforms and functions both programs share. {@code veilAt(q)} is what the veil multiplies
-     * the screen by at {@code q}, a point in the veil's own px; {@code gapAt(q)} is 0 in the middle
-     * of a lit row and 1 in the middle of a gap.
+     * The uniforms and functions both programs share. {@code gapAt(q)}, at a point in the veil's own px, is 0 in
+     * the middle of a lit row and 1 in the middle of a gap; {@code veilAt(gap, 1 - stripesAt(q.x))} is what the
+     * veil multiplies the screen by there. A pane works each out once a pixel, so they are told to it.
      */
     static final String AGSL =
         "uniform float uPeriod;\n"
@@ -117,19 +117,22 @@ public final class RetroVeil {
         // The phosphor's colour, and how far it tints the screen (RetroVeil#tintAmount).
         + "uniform float4 uScreenTint;\n"
         + "const float TAU = 6.2831853;\n"
-        + "float gapAt(float2 q) {\n"
-        + "    float2 g = 0.5 - 0.5 * cos(TAU * q / uPeriod);\n"
-        + "    float2 thin = g * g * g * g;\n"
-        + "    return mix(g.y, max(thin.x, thin.y), uGrid);\n"
+        + "half gapAt(float2 q) {\n"
+        + "    half2 g = half2(0.5 - 0.5 * cos(TAU * q / uPeriod));\n"
+        + "    half2 thin = g * g * g * g;\n"
+        + "    return mix(g.y, max(thin.x, thin.y), half(uGrid));\n"
         + "}\n"
         // Three smooth stripes a third of a period apart, each 1 in its own middle.
-        + "float3 stripesAt(float x) {\n"
-        + "    return 0.5 + 0.5 * cos(TAU * (x / uPeriod - float3(1.0, 3.0, 5.0) / 6.0));\n"
+        + "half3 stripesAt(float x) {\n"
+        + "    return half3(0.5 + 0.5 * cos(TAU * (x / uPeriod - float3(1.0, 3.0, 5.0) / 6.0)));\n"
         + "}\n"
-        + "float3 veilAt(float2 q) {\n"
-        + "    float gap = 1.0 - min(" + GAP + " * uAmount, " + MOST_GAP + ") * gapAt(q);\n"
-        + "    float3 stripe = 1.0 - " + STRIPE + " * uStripes * uAmount * (1.0 - stripesAt(q.x));\n"
-        + "    return gap * stripe * mix(float3(1.0), uScreenTint.rgb, uScreenTint.a);\n"
+        + "float gapDepth() {\n"
+        + "    return min(" + GAP + " * uAmount, " + MOST_GAP + ");\n"
+        + "}\n"
+        + "half3 veilAt(half gap, half3 unlit) {\n"
+        + "    half3 stripe = 1.0 - " + STRIPE + " * half(uStripes * uAmount) * unlit;\n"
+        + "    return (1.0 - half(gapDepth()) * gap) * stripe\n"
+        + "        * mix(half3(1.0), half3(uScreenTint.rgb), half(uScreenTint.a));\n"
         + "}\n";
 
     /**

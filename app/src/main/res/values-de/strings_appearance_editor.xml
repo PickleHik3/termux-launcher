@@ -11,7 +11,6 @@
     <string name="appearance_card_customization">Global</string>
     <string name="appearance_row_keyboard_width">Breite</string>
     <string name="appearance_row_keyboard_float_height">Höhe schwebend</string>
-    <string name="appearance_row_keyboard_split_gap">Lücke bei Teilung</string>
     <string name="appearance_row_font">Schriftart</string>
     <string name="appearance_row_label_size">Beschriftungsgröße</string>
     <string name="appearance_row_two_line">Zweizeilige Beschriftung</string>
@@ -24,7 +23,6 @@
     <string name="appearance_contrast_harder">Härter</string>
     <string name="appearance_form_docked">Angedockt</string>
     <string name="appearance_form_floating">Schwebend</string>
-    <string name="appearance_form_split">Geteilt</string>
     <string name="appearance_theme_system">System</string>
     <string name="appearance_theme_light">Hell</string>
     <string name="appearance_theme_dark">Dunkel</string>

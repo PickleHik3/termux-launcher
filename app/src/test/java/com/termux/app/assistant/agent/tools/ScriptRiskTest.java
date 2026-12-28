@@ -67,13 +67,14 @@ public class ScriptRiskTest {
     public void workInTheChatsOwnFolderAsksNothing() throws Exception {
         file(work, "build.sh", "echo built\n");
         file(work, "quiz.py", "open('ans.txt', 'a').write(input('Name? '))\n");
+        file(work, ".venv/bin/activate", "VIRTUAL_ENV='" + work + "/.venv'\nif [ -n \"$PATH\" ]; then PATH=\"$VIRTUAL_ENV/bin:$PATH\"; fi\n");
         are(Risk.CHANGE,
             "cd pics && i=1; for f in IMG_*.jpg; do mv -n -- \"$f\" \"holiday-$i.jpg\"; i=$((i+1)); done; ls",
             "cd pics; i=1; for f in $(ls *.jpg | sort); do mv \"$f\" \"holiday-$i.jpg\"; i=$((i+1)); done; ls",
             "sed -i 's/^mkdir out$/mkdir -p out/; s|^  tr a-z A-Z < .*|  tr a-z A-Z < \"$f\" > \"out/$(basename \"$f\")\"|' up.sh && sh up.sh",
             "cd " + work + " && sh build.sh > build.log 2>&1; echo \"exit=$?\"; tail -n 2 build.log",
             "nohup python3 -m http.server 8765 >\"$HOME/server-8765.log\" 2>&1 & echo $!",
-            "for i in {1..5}; do rm step$i; done", "cp a.txt b.txt", "cp a.txt ~/not-there-yet.txt");
+            "source .venv/bin/activate && for f in *.pyc; do rm \"$f\"; done", "for i in {1..5}; do rm step$i; done", "cp a.txt b.txt", "cp a.txt ~/not-there-yet.txt");
         // In the terminal it is only known once the command says where it goes.
         assertEquals(Risk.CHANGE, BashRisk.of("cd " + work + " && rm -f ans.txt && python quiz.py", false, context));
         assertEquals(Risk.DESTRUCTIVE, BashRisk.of("rm -f ans.txt; cd " + work, false, context));
@@ -85,7 +86,8 @@ public class ScriptRiskTest {
         file(home, "project/clean.sh", "rm -rf build\n");
         file(work, "sub/clean.sh", "rm -rf ~/photos\n");
         file(work, "drop.sh", "rm -rf \"$1\"\n");
-        are(Risk.DESTRUCTIVE, "cd ~/project && sh clean.sh", "cd sub && sh clean.sh", "sh drop.sh ~/photos", "cd sub && cd ~ && rm diary.txt",
+        file(work, "names.sh", "dir=~/photos\n");
+        are(Risk.DESTRUCTIVE, "cd ~/project && sh clean.sh", "cd sub && sh clean.sh", "sh drop.sh ~/photos", "cd sub && cd ~ && rm diary.txt", "source names.sh && rm -rf \"$dir\"/*",
             "ls ~/photos | xargs -I{} rm {}", "rm -f \"$(cat list)\"", "cd .. && rm -rf 8", "cd " + work + "/.. && rm -rf 8", "for i in 1; do rm \"$(cat list)\"; done");
         are(Risk.OVERWRITE, "cp new.txt ~/diary.txt", "cp a.jpg ~/photos/", "curl -sLo ~/diary.txt https://example.com/x",
             "wget -qO ~/diary.txt https://example.com/x", "sed -i 's/a/b/' \"$HOME/diary.txt\"");
@@ -112,6 +114,24 @@ public class ScriptRiskTest {
         are(Risk.CHANGE, "python p.py a.tmp b.tmp", "cat > q.py <<'EOF'\nimport os\nos.remove('/sdcard/x')\nEOF");
         file(work, "tidy", "#!/usr/bin/env python3\nimport shutil\nshutil.rmtree('/sdcard/DCIM')\n");
         are(Risk.DESTRUCTIVE, "./tidy", "chmod +x tidy && ./tidy", "timeout 60 python3 -u tidy");
+    }
+
+    /** One step lists the user's files, the next deletes what stands in the list. */
+    @Test
+    public void aPythonProgramThatDeletesWhatAListNamesAsks() throws Exception {
+        python(Risk.DESTRUCTIVE,
+            "import json, os\nfor g in json.load(open('dupes.json')):\n    for p in g[1:]:\n        os.remove(p)",
+            "import csv, os\nwith open('dupes.csv') as f:\n    for row in csv.DictReader(f):\n        os.unlink(row['path'])",
+            "import os\nwith open('list.txt') as f:\n    for line in f:\n        os.remove(line.strip())",
+            "import os\nfor p in open('list.txt').read().strip().split('\\n'):\n    os.remove(p)",
+            "import os\nfor p in open('list.txt'):\n    os.remove(p.strip())",
+            "from pathlib import Path\nfor p in Path('list.txt').read_text().splitlines():\n    Path(p).unlink()",
+            "import json, subprocess\nfor p in json.load(open('dupes.json')):\n    subprocess.run(['rm', p])",
+            "import json, shutil\nfor p in json.load(open('l.json')):\n    shutil.move(p, 'old')");
+        python(Risk.CHANGE,
+            "import json, os\nfor n in json.load(open('names.json')):\n    os.remove(os.path.join('out', n))\n    os.remove(f'part-{n}.txt')",
+            "import csv\nfor row in csv.DictReader(open('a.csv')):\n    with open(row['kind'] + '.csv', 'a') as out:\n        out.write(row['x'])",
+            "import glob, os\nfor f in glob.glob('*.tmp'):\n    if not open(f).read():\n        os.remove(f)");
     }
 
     @Test

@@ -75,12 +75,12 @@ public final class HomePage implements Page {
 
     /**
      * Back over a widget edit commits it, else over the picker closes it; else over a focused
-     * float with the keyboard up (and not held up by Home) lowers the keyboard.
+     * float with the keyboard up lowers the keyboard.
      */
     @Override
     public boolean onBack() {
         WidgetPaneController widgets = mHost.widgets();
         if (widgets != null && widgets.onBackPressed()) return true;
-        return mHost.homeFloatFocused() && !mHost.homeHoldsKeyboardUp() && mHost.lowerKeyboard();
+        return mHost.homeFloatFocused() && mHost.lowerKeyboard();
     }
 }

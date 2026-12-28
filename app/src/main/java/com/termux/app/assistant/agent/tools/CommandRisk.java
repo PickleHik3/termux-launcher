@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * What one program does with the words it is given, for {@link BashRisk}, which finds the programs in
@@ -33,6 +34,9 @@ final class CommandRisk {
     private static final Set<String> PRIVATE = set("termux-sms-list", "termux-sms-inbox", "termux-call-log", "termux-contact-list",
         "termux-notification-list", "termux-clipboard-get");
     private static final String SQL_WRITES = "(?is).*\\b(delete|drop|update|insert|replace|alter|create)\\b.*";
+    /** A text in an awk program or what it prints in parentheses, and what writes a file or runs a command once those are out of the way. */
+    private static final Pattern AWK_TEXT = Pattern.compile("(?<=\\bprintf?)\\s*\\([^()]*\\)|\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"", Pattern.DOTALL);
+    private static final Pattern AWK_WRITES = Pattern.compile("\\bsystem\\s*\\(|\\bprintf?\\b[^;}\n]*(>|(?<!\\|)\\|(?!\\|))|\\|\\s*getline");
     private static final String VERSION = "v?[0-9][0-9.]*";
 
     private CommandRisk() {
@@ -65,7 +69,7 @@ final class CommandRisk {
             case "ssh":
                 for (int i = 0; i < rest.length; i++) {
                     if (rest[i].startsWith("-")) i += rest[i].matches("-[a-zA-Z]*[bcDEeFIiJLlmOopQRSWw]") ? 1 : 0;
-                    else return max(Risk.CHANGE, elsewhere(from(rest, i + 1), here));
+                    else return max(Risk.CHANGE, elsewhere(from(rest, i + 1 < rest.length && rest[i + 1].equals("--") ? i + 2 : i + 1), here));
                 }
                 return Risk.CHANGE;
             case "proot-distro":
@@ -84,9 +88,17 @@ final class CommandRisk {
             case "gawk":
                 if (has(rest, "inplace")) return each(named, here);
                 // Its program may write files and run commands of its own.
-                return String.join(" ", rest).matches("(?s).*(\\bsystem\\s*\\(|[>|]\\s*\").*") ? Risk.OVERWRITE : Risk.READ;
+                return AWK_WRITES.matcher(AWK_TEXT.matcher(String.join(" ", rest)).replaceAll("\"\"")).find() ? Risk.OVERWRITE : Risk.READ;
             case "mogrify":
+            case "sponge":
                 return each(named, here);
+            case "pandoc":
+                String made = value(rest, 'o', "--output");
+                return made == null ? Risk.CHANGE : max(Risk.CHANGE, here.writes(made));
+            case "scp":
+                if (named.size() < 2 || named.get(named.size() - 1).indexOf(':') > 0) return Risk.CHANGE;
+                named.replaceAll(path -> path.substring(path.indexOf(':') + 1));
+                return copies(rest, named, here);
             case "sort":
             case "tree":
                 String into = value(rest, 'o', "--output");
@@ -446,6 +458,7 @@ final class CommandRisk {
             boolean names = rest[i].matches(command.equals("curl") ? "-[a-zA-Z#]*o|--output" : "-[a-zA-Z]*[oO]|--output-document|--output-file");
             if (names && !rest[i + 1].equals("-")) worst = max(worst, here.writes(rest[i + 1]));
         }
+        for (String word : rest) if (word.matches("--output(-document|-file)?=[^-].*")) worst = max(worst, here.writes(word.substring(word.indexOf('=') + 1)));
         return worst;
     }
 

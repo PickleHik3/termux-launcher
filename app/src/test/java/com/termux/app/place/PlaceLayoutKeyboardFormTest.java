@@ -59,8 +59,8 @@ public class PlaceLayoutKeyboardFormTest {
     /** The key the value is under is a contract with {@code launcherctl config}. */
     @Test
     public void theStoredKeyIsTheOneTheSpecNames() {
-        store().setPlaceKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        assertEquals("split", prefs.getString("layout.home.portrait.keyboard_form", null));
+        store().setPlaceKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.FLOATING);
+        assertEquals("floating", prefs.getString("layout.home.portrait.keyboard_form", null));
     }
 
     /** A change to the type has to retire a held layout, or nothing re-runs its geometry. */
@@ -113,15 +113,12 @@ public class PlaceLayoutKeyboardFormTest {
         }
     }
 
-    /** A Split stored before Trmx reads as Docked on the card, and Docked is then no change. */
+    /** 1.x's split keyboard is gone: one stored, or in a layout file, is the docked keyboard. */
     @Test
-    public void aStoredSplitReadsAsDockedOnTheCard() {
-        PlaceLayoutStore store = store();
-        store.setPlaceKeyboardForm(P, KeyboardForm.SPLIT);
-        KeyboardOptions card = card(store, PageKind.HOME);
-        assertEquals(KeyboardForm.DOCKED, card.form());
-        card.setForm(KeyboardForm.DOCKED);
-        assertEquals(KeyboardForm.SPLIT, store.placeKeyboardForm(P));
+    public void aStoredSplitIsTheDockedKeyboard() {
+        store();
+        prefs.edit().putString("layout.home.portrait.keyboard_form", "split").commit();
+        assertEveryPageWears("stored split", store(), KeyboardForm.DOCKED);
     }
 
     /** Edit mode's Revert, after the card was used from a Workspace, writes the form back. */
@@ -162,17 +159,16 @@ public class PlaceLayoutKeyboardFormTest {
     // ------------------------------------------------------------------ the cycle
 
     @Test
-    public void cyclingForwardGoesDockedFloatingSplitAndRound() {
+    public void cyclingForwardGoesDockedFloatingAndRound() {
         assertEquals(KeyboardForm.FLOATING, KeyboardForm.DOCKED.cycled(1));
-        assertEquals(KeyboardForm.SPLIT, KeyboardForm.FLOATING.cycled(1));
-        assertEquals(KeyboardForm.DOCKED, KeyboardForm.SPLIT.cycled(1));
+        assertEquals(KeyboardForm.DOCKED, KeyboardForm.FLOATING.cycled(1));
     }
 
     @Test
     public void aWholeTurnInEitherDirectionLandsWhereItStarted() {
         for (KeyboardForm form : KeyboardForm.values()) {
-            assertEquals(form, form.cycled(3));
-            assertEquals(form, form.cycled(-3));
+            assertEquals(form, form.cycled(2));
+            assertEquals(form, form.cycled(-2));
             assertEquals(form, form.cycled(0));
             assertEquals(form, form.cycled(1).cycled(-1));
         }
@@ -181,7 +177,7 @@ public class PlaceLayoutKeyboardFormTest {
     @Test
     public void storageValuesRoundTripAndAnUnknownOneFallsBack() {
         for (KeyboardForm form : KeyboardForm.values()) {
-            assertEquals(form, KeyboardForm.parse(form.storageValue(), KeyboardForm.SPLIT));
+            assertEquals(form, KeyboardForm.parse(form.storageValue(), KeyboardForm.values()[1 - form.ordinal()]));
         }
         assertEquals(KeyboardForm.DOCKED, KeyboardForm.parse(null, KeyboardForm.DOCKED));
         assertEquals(KeyboardForm.DOCKED, KeyboardForm.parse("", KeyboardForm.DOCKED));

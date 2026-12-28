@@ -1409,25 +1409,12 @@ public final class TermuxPreferenceConstants {
 
         public static final float MAX_IN_APP_KEYBOARD_FLOATING_HEIGHT_SCALE = 1.6f;
 
-        /**
-         * Defines the gap a split keyboard parts its rows by, as a fraction of the keyboard's
-         * width. Per orientation for the same reason as the floating width: a landscape keyboard
-         * is wide enough to give a quarter of itself away, a portrait one is not.
-         */
+        /** The gap of 1.x's split keyboard, per orientation: never read, only cleared by an appearance reset. */
         public static final String KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION =
             "in_app_keyboard_split_gap_fraction";
 
         public static final String KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION_LANDSCAPE =
             "in_app_keyboard_split_gap_fraction_landscape";
-
-        public static final float DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION = 0.12f;
-
-        public static final float DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION_LANDSCAPE = 0.25f;
-
-        /** No gap is a docked keyboard; half the width would leave nothing to type on. */
-        public static final float MIN_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION = 0.0f;
-
-        public static final float MAX_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION = 0.45f;
 
         /**
          * Defines the extra air in dp under the last key row, inside the keyboard's own surface.
@@ -1670,16 +1657,6 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TRMX_BAR_READING = true;
 
         /**
-         * How the dock's indicators read (#493): "glyphs", the filled glyphs alone (the default,
-         * today's look), or "values", each glyph with its percentage beside it where the dock has
-         * the room; where it has not, the glyphs stand alone.
-         */
-        public static final String KEY_TRMX_BAR_READING_DETAIL = "terl_bar_reading_detail";
-        public static final String TRMX_BAR_READING_DETAIL_GLYPHS = "glyphs";
-        public static final String TRMX_BAR_READING_DETAIL_VALUES = "values";
-        public static final String DEFAULT_VALUE_TRMX_BAR_READING_DETAIL = TRMX_BAR_READING_DETAIL_GLYPHS;
-
-        /**
          * Which readings the dock's status shows, each on by default: the processor, memory,
          * battery, weather and what is playing. Their own keys under Trmx: the classic status
          * row's switches start off for the processor, memory and battery.
@@ -1698,7 +1675,7 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
         public static final boolean DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES = true;
 
-        /** Holding a Dock button says what it does; off, the hold holds the key itself. */
+        /** Holding one of the launcher's own Dock buttons says what it does. */
         public static final String KEY_TRMX_DOCK_HINTS = "terl_dock_hints";
         public static final boolean DEFAULT_VALUE_TRMX_DOCK_HINTS = true;
 

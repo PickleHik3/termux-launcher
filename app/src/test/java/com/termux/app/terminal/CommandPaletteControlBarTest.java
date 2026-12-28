@@ -64,9 +64,9 @@ public class CommandPaletteControlBarTest {
         assertEquals(1, trmx.drawers);
     }
 
-    /** Down walks along the row away from the best match, Up back to it; the ends hold. */
+    /** Up walks the lines away from the best match, Down back to it, and then Left and Right along one. */
     @Test
-    public void downAndUpWalkTheRowFromTheBestMatch() {
+    public void theArrowsWalkTheTilesFromTheBestMatch() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
         palette.setTrmxHost(new RecordingTrmxHost());
@@ -75,17 +75,22 @@ public class CommandPaletteControlBarTest {
         palette.handleSoftKeyboardCodePoint('>', false);
         int best = focus(palette);
 
-        press(palette, KeyEvent.KEYCODE_DPAD_UP);
-        assertEquals("nothing before the best match", best, (int) focus(palette));
-        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
-        int next = focus(palette);
-        assertTrue("Down takes a later chip", next > best);
-        // Left and Right are the caret's, so the selection holds.
-        press(palette, KeyEvent.KEYCODE_DPAD_LEFT);
+        // Something is typed: Left and Right are the caret's until Up or Down is pressed.
         press(palette, KeyEvent.KEYCODE_DPAD_RIGHT);
-        assertEquals(next, (int) focus(palette));
-        press(palette, KeyEvent.KEYCODE_DPAD_UP);
         assertEquals(best, (int) focus(palette));
+        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        assertEquals("nothing nearer than the best match", best, (int) focus(palette));
+        press(palette, KeyEvent.KEYCODE_DPAD_UP);
+        int above = focus(palette);
+        assertTrue("Up takes a later tile", above > best);
+        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        press(palette, KeyEvent.KEYCODE_DPAD_RIGHT);
+        assertEquals("Right goes along the line", best + 1, (int) focus(palette));
+        // Typing gives them back to the caret.
+        palette.handleSoftKeyboardCodePoint('s', false);
+        int first = focus(palette);
+        press(palette, KeyEvent.KEYCODE_DPAD_RIGHT);
+        assertEquals(first, (int) focus(palette));
     }
 
     @Test
@@ -276,14 +281,14 @@ public class CommandPaletteControlBarTest {
         typeAndEnter(palette, "zqxjvwq");
         assertTrue("Enter alone runs nothing", palette.isOpen());
         assertEquals(0, host.sessionAsks);
-        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        press(palette, KeyEvent.KEYCODE_DPAD_UP);
         press(palette, KeyEvent.KEYCODE_ENTER);
         assertFalse(palette.isOpen());
-        assertEquals("Down, then Enter, goes to the shell", 1, host.sessionAsks);
+        assertEquals("Up, then Enter, goes to the shell", 1, host.sessionAsks);
 
         palette.toggle();
         type(palette, "zqxjvwq");
-        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        press(palette, KeyEvent.KEYCODE_DPAD_UP);
         typeAndEnter(palette, "z");
         assertEquals("typing on takes the selection back off the shell", 1, host.sessionAsks);
         palette.dismissImmediately();

@@ -83,7 +83,7 @@ public class EffectsPresetTest {
     /** What the presets leave alone, and why: a new setting goes here or gets a line in Effect. */
     private static final Set<String> NOT_AN_EFFECT = new HashSet<>(Arrays.asList(
         // How fast and which way things move, which cost the same.
-        "motion.animation_speed", "motion.page_transition",
+        "motion.animation_speed",
         // Off until asked for, and asked for in edit mode beside what they belong to.
         "motion.idle_animations", "motion.idle_tear_rate",
         // How the terminal effect looks once it is on.

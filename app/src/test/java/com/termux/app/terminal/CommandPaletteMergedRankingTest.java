@@ -196,7 +196,7 @@ public class CommandPaletteMergedRankingTest {
 
     @Test
     public void contactMatches_carryTheirLevel() {
-        CommandPaletteContacts.Contact sam = new CommandPaletteContacts.Contact("Sam Rivera", 1, "k1");
+        CommandPaletteContacts.Contact sam = new CommandPaletteContacts.Contact("Sam Rivera", 1, "k1", false);
         sam.addNumber("+1 555 010 9999");
         List<CommandPaletteContacts.Contact> contacts = Collections.singletonList(sam);
         assertEquals(CommandPaletteFilter.SCORE_TITLE_PREFIX,

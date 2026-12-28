@@ -53,6 +53,9 @@ public final class LinuxAppContent implements TilingPaneContent {
             return false;
         }
 
+        /** The panes were laid out again: a window's full screen may have ended. */
+        default void panesLaidOut() {}
+
         /** Opens the settings of window {@code linuxId}'s app: its own page, else the list of apps. */
         default void openSettings(long linuxId) {}
     }
@@ -117,6 +120,11 @@ public final class LinuxAppContent implements TilingPaneContent {
     @Override
     public boolean showScale(long paneId, long contentId) {
         return mHost.showScale(contentId);
+    }
+
+    @Override
+    public void panesLaidOut() {
+        mHost.panesLaidOut();
     }
 
     @Nullable

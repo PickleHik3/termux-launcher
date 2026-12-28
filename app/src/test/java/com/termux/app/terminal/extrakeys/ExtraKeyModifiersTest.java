@@ -39,7 +39,7 @@ public class ExtraKeyModifiersTest {
         assertEquals(OFF, m.state(SpecialButton.SHIFT));
         m.tap(SpecialButton.SHIFT);
         m.hold(SpecialButton.SHIFT);
-        assertEquals(OFF, m.state(SpecialButton.SHIFT));
+        assertEquals("one that was armed is kept on", LOCKED, m.state(SpecialButton.SHIFT));
     }
 
     @Test

@@ -1213,9 +1213,10 @@ public final class TerminalActionDispatcher {
                     String requested = arguments.optString("form", "").trim();
                     if (requested.isEmpty()) return error(400, "bad_request", "Missing 'form'");
                     KeyboardForm form = KeyboardForm.parse(requested, KeyboardForm.DOCKED);
-                    if (!form.storageValue().equals(requested))
+                    // A Dock button or a key saved for the split keyboard of 1.x gives the docked one.
+                    if (!form.storageValue().equals(requested) && !"split".equals(requested))
                         return error(400, "bad_request",
-                            "Invalid 'form'; expected docked, floating, or split");
+                            "Invalid 'form'; expected docked or floating");
                     if (!host.isInAppKeyboardEnabled())
                         return error(409, "unavailable", "The in-app keyboard is not enabled");
                     if (!host.setKeyboardForm(form))

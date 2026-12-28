@@ -59,6 +59,9 @@ public final class InAppKeyboardColorScheme {
     private static final String JSON_SECONDARY = "secondary";
     private static final String JSON_SECONDARY_BOTTOM = "secondaryBottom";
 
+    /** A letter on a cap the user picked is about as strong as the letters round it, not barely legible. */
+    private static final double PICKED_CAP_CONTRAST = 9d;
+
     /** Currently resolved color of every slot, pinned or dynamic. Always usable. */
     private final int[] mSwatches;
     /** Last known Material defaults; dynamic slots mirror these. */
@@ -381,8 +384,52 @@ public final class InAppKeyboardColorScheme {
         return result;
     }
 
+    /**
+     * {@link #resolvedOverrides()} while the keyboard wears other colours than the theme's (a
+     * screen effect's, a Linux window's), whose letters are {@code letter} and {@code subLetter}: a
+     * key keeps the colours the user picked, on a picked cap with its unpainted letters made to read
+     * there, and one painted in a colour of the theme goes with the keys round it.
+     */
+    @NonNull
+    public Map<String, Keyboard2View.KeyColorOverride> pickedOverrides(@ColorInt int letter,
+                                                                      @ColorInt int subLetter) {
+        Map<String, Keyboard2View.KeyColorOverride> result = new HashMap<>();
+        for (Map.Entry<String, Assignment> entry : mAssignments.entrySet()) {
+            Assignment a = entry.getValue();
+            Integer cap = picked(a.background);
+            Integer primary = picked(a.primary);
+            Integer secondary = picked(a.secondary);
+            Integer secondaryBottom = picked(a.secondaryBottom);
+            Integer border = picked(a.border);
+            if (cap == null && primary == null && secondary == null && secondaryBottom == null && border == null)
+                continue;
+            if (cap != null) cap |= 0xFF000000;
+            if (cap != null && primary == null)
+                primary = InAppKeyboardPaletteFactory.ensureContrast(letter, cap, PICKED_CAP_CONTRAST);
+            if (cap != null && secondary == null)
+                secondary = InAppKeyboardPaletteFactory.ensureContrast(subLetter, cap);
+            result.put(entry.getKey(),
+                new Keyboard2View.KeyColorOverride(cap, primary, secondary, secondaryBottom, border));
+        }
+        return result;
+    }
+
+    /**
+     * Whether the user coloured the keyboard as a whole, a palette or a background of their own,
+     * with {@code selectedTheme} chosen. Painted keys do not: they stand among any others.
+     */
+    public boolean coloursWholeKeyboard(@Nullable String selectedTheme) {
+        return shouldApplyImportedPalette(selectedTheme) || picked(mKeyboardBackgroundSwatch) != null;
+    }
+
     private Integer resolve(int index) {
         return index < 0 ? null : mSwatches[index];
+    }
+
+    /** The colour of a slot the user gave one; null for none and for one of the theme's. */
+    @Nullable
+    private Integer picked(int index) {
+        return isSwatchPinned(index) ? mSwatches[index] : null;
     }
 
     @NonNull

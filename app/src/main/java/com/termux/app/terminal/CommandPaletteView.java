@@ -42,14 +42,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The command palette's drawn surface: a query line under one row of result chips across the
- * card, the best match at the row's start and the rest following it, scrolling sideways past the
- * card's width ({@link CommandPaletteTiles}), on its own glass or over a glass the host gives it.
+ * The command palette's drawn surface: a query line under lines of result tiles, the best match
+ * beside the query line and the rest filling the lines upward, scrolling past the fourth
+ * ({@link CommandPaletteTiles}), on its own glass or over a glass the host gives it.
  *
  * <p>Everything is drawn on one canvas rather than composed from child views because the whole
  * rectangle is spring-animated from the space bar every frame: a view tree would need a measure
- * and layout pass per frame, and the clipped, sideways-scrolling row with its focus wash has no
- * natural widget anyway.
+ * and layout pass per frame, and the clipped list that stands on its bottom edge with its focus
+ * wash has no natural widget anyway.
  *
  * <p>The backdrop blur is not drawn here. The host stacks the panel's backdrop
  * ({@code chrome.PanelBackdrop}) clipped to this rectangle's outline underneath; this view draws
@@ -115,6 +115,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         final boolean enabled;
         /** Leading artwork, for app rows; text rows leave the gutter out entirely. */
         @Nullable final Drawable icon;
+        /** The letters of the circle a contact wears in the icon's place; empty for every other row. */
+        @NonNull final String initials;
         /**
          * Trailing chip the row carries, or {@code null} for rows without one.
          * The contact results' call button: the one row kind with an action
@@ -124,7 +126,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
 
         private Row(int kind, @NonNull String primary, @Nullable String description,
                     @NonNull String shortcut, @NonNull String detail, boolean enabled,
-                    @Nullable Drawable icon, @Nullable Action action) {
+                    @Nullable Drawable icon, @NonNull String initials, @Nullable Action action) {
             this.kind = kind;
             this.primary = primary;
             this.description = description;
@@ -132,17 +134,18 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             this.detail = detail;
             this.enabled = enabled;
             this.icon = icon;
+            this.initials = initials;
             this.action = action;
         }
 
         @NonNull
         public static Row category(@NonNull String label) {
-            return new Row(KIND_CATEGORY, label, null, "", "", true, null, null);
+            return new Row(KIND_CATEGORY, label, null, "", "", true, null, "", null);
         }
 
         @NonNull
         public static Row notice(@NonNull String text) {
-            return new Row(KIND_NOTICE, text, null, "", "", true, null, null);
+            return new Row(KIND_NOTICE, text, null, "", "", true, null, "", null);
         }
 
         @NonNull
@@ -171,8 +174,19 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                                 @NonNull String shortcut, @NonNull String detail,
                                 boolean enabled, @Nullable Drawable icon,
                                 @Nullable Action action) {
-            return new Row(KIND_ENTRY, title, description, shortcut, detail, enabled, icon,
+            return new Row(KIND_ENTRY, title, description, shortcut, detail, enabled, icon, "",
                 action);
+        }
+
+        /** This row led by a circle of {@code initials}, as a contact is. */
+        @NonNull
+        Row withInitials(@NonNull String initials) {
+            return new Row(kind, primary, description, shortcut, detail, enabled, icon, initials, action);
+        }
+
+        /** Whether something stands before the name. */
+        boolean isLed() {
+            return icon != null || !initials.isEmpty();
         }
 
         /**
@@ -221,6 +235,10 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     private static final float ACTION_TAP_SLOP_DP = 12f;
     /** Room kept beside the selected chip as the row scrolls to it, so the next one peeks. */
     private static final float VIEWPORT_SLACK = 26f;
+    /** A contact's letters, as a share of its circle's radius. */
+    private static final float INITIALS_SIZE = 0.8f;
+    /** How much of the accent a contact's circle takes over the glass. */
+    private static final float INITIALS_TINT = 0.36f;
     private static final float HAIRLINE = 1f;
     /** Head of the argument row when the caller does not supply one of its own. */
     private static final String DEFAULT_ARGUMENT_PROMPT = "arg ❯";
@@ -272,6 +290,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint mMono = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    /** A contact's letters, heavier than the names since they are small. */
+    private final TextPaint mInitials = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     /** The system sans: the control bar's query line, count chip and tile names. */
     private final TextPaint mSans = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
@@ -279,12 +299,19 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     // grown to the rows.
     private boolean mOverHostGlass;
     private boolean[] mTileEntry = new boolean[0];
-    private float[] mTileLeftDp = new float[0];
-    private float[] mTileWidthDp = new float[0];
-    /** The row's content width, side pads included. */
+    /** Each row's bottom edge, up from the results' own; its height; and its place along the line. */
+    private float[] mTileUpDp = new float[0];
+    private float[] mTileHeightDp = new float[0];
+    private int[] mTileColumn = new int[0];
+    /** The rest of a name or a notice on its second line; null for one that keeps to one line. */
+    private String[] mTileSecond = new String[0];
+    /** One tile's width and height. */
+    private float mTileWidthDp;
+    private float mTileLineDp = CommandPaletteTiles.TILE_H_DP;
+    /** The results' whole height, the pads above and below included. */
     private float mTileContentDp;
     @Nullable private List<Row> mTileRows;
-    /** The width and type scale the chips were measured for: either changing measures them again. */
+    /** The width and type scale the tiles were measured for: either changing measures them again. */
     private float mTileFitWidth = -1f;
     private float mTileFitScale = -1f;
     private int mTileFill;
@@ -335,6 +362,12 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     /** The selected row: secondary container under on-secondary-container ink. */
     private int mSelectedFill;
     private int mSelectedInk;
+    /** What a call chip's phone is drawn in, and the icon it was last given to. */
+    private int mActionInk;
+    @Nullable private Drawable mActionInked;
+    /** A contact's circle and the letters on it. */
+    private int mInitialsFill;
+    private int mInitialsInk;
     private int mSelectedMeta;
     private float mRadius;
     private float mBodyAlpha;
@@ -378,21 +411,22 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     /** Prompt drawn at the head of the argument row; capture mode replaces the default. */
     @NonNull private String mArgumentPrompt = DEFAULT_ARGUMENT_PROMPT;
     private String mArgumentValue = "";
+    /** How far the results are scrolled up from the best match, px. */
     private float mScrollOffset;
 
     private final float mTouchSlop;
     /** True while the offset is the finger's rather than the focused row's. */
     private boolean mUserScrolled;
     private boolean mDragging;
-    /** The finger went past the slop from a press on the row: its release is no tap. */
-    private boolean mMovedOnRow;
+    /** The finger went past the slop from a press on the card: its release is no tap. */
+    private boolean mMovedOnCard;
     /** Pending long-press callback, or null when none is armed. */
     @Nullable private Runnable mLongPress;
     /** Set once a long press has acted, so the following UP does not also tap the row. */
     private boolean mLongPressFired;
     private float mDownX;
     private float mDownY;
-    private float mLastTouchX;
+    private float mLastTouchY;
     private final PaletteAccessibility mAccessibility;
     @Nullable private VelocityTracker mVelocity;
     private float mFlingVelocity;
@@ -404,6 +438,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mMono.setTypeface(Typeface.MONOSPACE);
         mSans.setTypeface(Typeface.DEFAULT);
+        mInitials.setTypeface(Typeface.DEFAULT_BOLD);
+        mInitials.setTextAlign(Paint.Align.CENTER);
         mStroke.setStyle(Paint.Style.STROKE);
         mStroke.setStrokeWidth(HAIRLINE * mDensity);
         setClickable(true);
@@ -517,6 +553,9 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         mSelectedMeta = InAppKeyboardPaletteFactory.ensureContrast(
             ColorUtils.blendARGB(worn.enterInk, worn.enter, 0.2f), worn.enter, target);
         mChipFill = worn.functionKey;
+        // As quiet as the call button beside it: a lit round would read as the selected key.
+        mInitialsFill = worn.functionKey;
+        mInitialsInk = InAppKeyboardPaletteFactory.ensureContrast(worn.lit, worn.functionKey, target);
         int glass = ColorUtils.compositeColors(worn.entry, worn.bed);
         mDisplayInk = worn.displayInk;
         mDisplayMeta = InAppKeyboardPaletteFactory.ensureContrast(
@@ -597,6 +636,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         mSelectedInk = InAppKeyboardPaletteFactory.ensureContrast(roles.onSecondaryContainer,
             chipOverGlass, target);
         mSelectedMeta = ColorUtils.setAlphaComponent(mSelectedInk, 212);
+        mInitialsFill = ColorUtils.blendARGB(overGlass | 0xFF000000, mPrimary, INITIALS_TINT);
+        mInitialsInk = InAppKeyboardPaletteFactory.ensureContrast(onSurface, mInitialsFill, target);
         // Tiles are a faint wash of the ink with its own hairline; the selected one takes the
         // scheme accent's tint and outline.
         mTileFill = ColorUtils.setAlphaComponent(mOnSurface, 15);
@@ -616,6 +657,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             mWarm = InAppKeyboardPaletteFactory.ensureContrast(
                 ContextCompat.getColor(context, R.color.termux_place_display), mCase.bed, target);
         }
+        mActionInk = InAppKeyboardPaletteFactory.ensureContrast(mOnSurface, mChipFill | 0xFF000000, target);
+        mActionInked = null;
         mGlanceIconsStale = true;
         invalidate();
     }
@@ -654,8 +697,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     }
 
     public void setRows(@NonNull List<Row> rows, int focusIndex) {
-        // New results start the row over; a focus move hands the viewport back to the focused
-        // chip from where it stands, so a chip already in view keeps the scroll.
+        // New results start on the best match; a focus move hands the viewport back to the focused
+        // tile from where it stands, so a tile already in view keeps the scroll.
         if (rows != mRows) {
             resetScroll();
         } else if (focusIndex != mFocusIndex) {
@@ -664,7 +707,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         }
         mRows = rows;
         mFocusIndex = focusIndex;
-        // Chips are laid out by the next draw; until then none is tappable.
+        // Call chips are placed by the next draw; until then none is tappable.
         mActionRects.clear();
         mAccessibility.invalidateRoot();
         invalidate();
@@ -821,11 +864,6 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         return new RectF(mFrame.left, top, mFrame.right, top + dp(FILTER_ROW_H));
     }
 
-    /** The row of chips' height, its pads included; 0 with no rows. */
-    private float rowsHeight() {
-        return dp(CommandPaletteTiles.rowHeight(mRows.size()));
-    }
-
     /**
      * Draws the content only, over a glass the host lays under the frame (the floating card's
      * under Trmx). Set by the controller on each show.
@@ -838,9 +876,17 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         invalidate();
     }
 
-    /** What the results want of the card: one row of chips, which scrolls sideways inside. */
+    /** What the results want of the card: their lines, up to the ones shown before they scroll. */
     public float wantedResultsHeight() {
-        return rowsHeight();
+        ensureTiles();
+        return dp(CommandPaletteTiles.wantedHeight(mTileUpDp, mTileHeightDp, mRows.size(),
+            mTileContentDp, mTileLineDp));
+    }
+
+    /** Where an arrow moves the selection from row {@code from} over the rows as they stand. */
+    int step(int from, @NonNull CommandPaletteTiles.Way way) {
+        ensureTiles();
+        return CommandPaletteTiles.step(from, way, mTileEntry, mTileUpDp, mTileColumn, mRows.size());
     }
 
     /** The width the rows are laid against: the settled frame's. */
@@ -849,9 +895,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     }
 
     /**
-     * Measures and places the chips when the list, the open width or the type scale changed;
-     * else a compare. A chip is as wide as the wider of its name and its chord; a category or a
-     * notice is a label as wide as its words. None is wider than the row.
+     * Measures and places the rows when the list, the open width or the type scale changed; else a
+     * compare. Every tile is one size; a name too long for its tile runs onto a second line.
      */
     private void ensureTiles() {
         float width = tileLayoutWidth();
@@ -860,41 +905,58 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         int count = mRows.size();
         if (mTileEntry.length < count) {
             mTileEntry = new boolean[count];
-            mTileLeftDp = new float[count];
-            mTileWidthDp = new float[count];
+            mTileUpDp = new float[count];
+            mTileHeightDp = new float[count];
+            mTileColumn = new int[count];
+            mTileSecond = new String[count];
         }
-        float room = width / mDensity - 2f * CommandPaletteTiles.SIDE_PAD_DP;
+        int columns = CommandPaletteTiles.columnsFor(width / mDensity, scale / mDensity);
+        mTileWidthDp = CommandPaletteTiles.tileWidth(width / mDensity, columns);
+        mSans.setTextSize(sp(SIZE_ROW));
+        mTileLineDp = CommandPaletteTiles.tileHeight(lineHeightOf(mSans) / mDensity);
         for (int i = 0; i < count; i++) {
             Row row = mRows.get(i);
             mTileEntry[i] = row.kind == KIND_ENTRY;
-            if (mTileEntry[i]) {
-                mSans.setTextSize(sp(SIZE_ROW));
-                float words = mSans.measureText(row.primary);
-                if (!row.detail.isEmpty()) {
-                    mSans.setTextSize(sp(SIZE_META));
-                    words = Math.max(words, mSans.measureText(row.detail));
-                }
-                // A pixel over: the trip through dp and back may lose the last fraction, and a
-                // chip exactly as wide as its name would then cut it.
-                words = (float) Math.ceil(words) + 1f;
-                mTileWidthDp[i] = Math.min(room, CommandPaletteTiles.chipWidth(words / mDensity, row.icon != null,
-                    row.action != null));
-            } else {
-                mTileWidthDp[i] = CommandPaletteTiles.labelWidth(labelWords(row) / mDensity, room);
-            }
+            mTileHeightDp[i] = row.kind == KIND_CATEGORY
+                ? CommandPaletteTiles.CATEGORY_H_DP * Math.max(1f, scale / mDensity) : mTileLineDp;
+            mTileSecond[i] = row.kind == KIND_CATEGORY ? null
+                : secondLine(row.primary, mTileEntry[i] ? nameRoom(row)
+                    : width - dp(2f * (CommandPaletteTiles.SIDE_PAD_DP + CommandPaletteTiles.TILE_PAD_DP)));
         }
-        mTileContentDp = CommandPaletteTiles.layout(mTileWidthDp, count, mTileLeftDp);
+        mTileContentDp = CommandPaletteTiles.layout(mTileEntry, mTileHeightDp, count, columns,
+            mTileUpDp, mTileColumn);
         mTileRows = mRows;
         mTileFitWidth = width;
         mTileFitScale = scale;
     }
 
-    /** A label's words as drawn ({@link #drawLabel}), px wide. */
-    private float labelWords(@NonNull Row row) {
-        TextPaint paint = labelPaint(row);
-        float words = paint.measureText(row.primary);
-        paint.setLetterSpacing(0f);
-        return words;
+    /** The room a tile leaves {@code row}'s name between what leads it and its call chip, px. */
+    private float nameRoom(@NonNull Row row) {
+        float room = mTileWidthDp - 2f * CommandPaletteTiles.TILE_PAD_DP;
+        if (row.isLed()) room -= CommandPaletteTiles.ICON_DP + CommandPaletteTiles.ICON_GAP_DP;
+        if (row.action != null) room -= CommandPaletteTiles.ACTION_DP + CommandPaletteTiles.ACTION_GAP_DP;
+        return Math.max(0f, dp(room));
+    }
+
+    /**
+     * What of {@code name} goes on a second line in {@code room} px, broken at a space or after a
+     * hyphen; null when it fits one line, or when its first word alone does not and is cut.
+     */
+    @Nullable
+    private String secondLine(@NonNull String name, float room) {
+        mSans.setTextSize(sp(SIZE_ROW));
+        if (mSans.measureText(name) <= room) return null;
+        int fits = mSans.breakText(name, true, room, null);
+        int end = Math.max(name.lastIndexOf(' ', fits), name.lastIndexOf('-', fits - 1));
+        return end <= 0 || end + 1 >= name.length() ? null : name.substring(end + 1);
+    }
+
+    /** Where {@code name}'s first line ends before {@code second}: a dot between two parts gives way to the break. */
+    private static int firstLineEnd(@NonNull String name, @NonNull String second) {
+        int end = name.length() - second.length();
+        if (name.charAt(end - 1) == '-') return end;
+        end--;
+        return end > 2 && name.startsWith(" ·", end - 2) ? end - 2 : end;
     }
 
     /** The paint a label is drawn in: a category in the mono face, spaced; a notice in the sans. */
@@ -910,17 +972,17 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         return mSans;
     }
 
-    /** Left of row {@code index} from the row's start, unscrolled. */
-    private float contentLeft(int index) {
+    /** Row {@code index} in view coordinates, scrolled, into {@link #mTileRect}: a tile, or a label's whole line. */
+    private RectF tileRect(int index) {
         ensureTiles();
-        return index >= mRows.size() ? dp(mTileContentDp) : dp(mTileLeftDp[index]);
-    }
-
-    /** Row {@code index} in view coordinates, its left at {@code left}, into {@link #mTileRect}. */
-    private RectF tileRect(int index, float left) {
-        float top = listTop() + dp(CommandPaletteTiles.VERTICAL_PAD_DP);
-        mTileRect.set(left, top, left + dp(mTileWidthDp[index]),
-            top + dp(CommandPaletteTiles.TILE_H_DP));
+        float left = mFrame.left + dp(CommandPaletteTiles.SIDE_PAD_DP);
+        float width = mFrame.width() - dp(2f * CommandPaletteTiles.SIDE_PAD_DP);
+        if (mTileEntry[index]) {
+            left += dp(mTileColumn[index] * (mTileWidthDp + CommandPaletteTiles.TILE_GAP_DP));
+            width = dp(mTileWidthDp);
+        }
+        float bottom = listBottom() + mScrollOffset - dp(mTileUpDp[index]);
+        mTileRect.set(left, bottom - dp(mTileHeightDp[index]), left + width, bottom);
         return mTileRect;
     }
 
@@ -1095,7 +1157,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
 
         // One surface, no title bar: the filter row is the bottom edge, beside the keyboard, with
         // the crumb and result meta right-aligned inside it instead of on a row of their own. The
-        // row of chips stands on it, the best match first.
+        // results stand on it, the best match first.
         float filterTop = filterTop();
         if (skin != null) drawDisplayLines(canvas, skin, filterTop);
         else drawHairline(canvas, filterTop, ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 26), alpha);
@@ -1284,24 +1346,15 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         return side + dp(GLANCE_ICON_GAP);
     }
 
-    /** Where the row's own start stands in view coordinates, scrolled. */
-    private float listOrigin() {
-        return mFrame.left - mScrollOffset;
-    }
-
     /** The row ends on the filter row. */
     private float listBottom() {
         return filterTop();
     }
 
+    /** How far the results scroll: what of them stands above the card's room. */
     private float maxScroll() {
-        return Math.max(0f, scrollExtent() - mFrame.width());
-    }
-
-    /** How far the row scrolls: its chips and no more. */
-    private float scrollExtent() {
         ensureTiles();
-        return dp(mTileContentDp);
+        return Math.max(0f, dp(mTileContentDp) - (listBottom() - listTop()));
     }
 
     /** The current scroll offset, for tests. */
@@ -1314,47 +1367,42 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         int save = canvas.save();
         canvas.clipRect(mFrame.left, top, mFrame.right, bottom);
         mActionRects.clear();
-        updateScrollOffset(mFrame.width());
-        ensureTiles();
-        float origin = listOrigin();
+        updateScrollOffset(bottom - top);
         for (int i = 0; i < mRows.size(); i++) {
-            float left = origin + dp(mTileLeftDp[i]);
-            float width = dp(mTileWidthDp[i]);
-            if (left + width < mFrame.left || left > mFrame.right) continue;
-            if (mTileEntry[i]) drawTile(canvas, mRows.get(i), i, left, alpha);
-            else drawLabel(canvas, mRows.get(i), i, left, alpha);
+            RectF place = tileRect(i);
+            if (place.bottom < top || place.top > bottom) continue;
+            if (mTileEntry[i]) drawTile(canvas, mRows.get(i), i, alpha);
+            else drawLabel(canvas, mRows.get(i), i, alpha);
         }
         canvas.restoreToCount(save);
     }
 
     /**
-     * Starts the row at the best match, and scrolls only as far as the selected chip needs to
-     * show whole, with the next one peeking beside it.
+     * Starts at the best match, and scrolls only as far as the selected tile needs to show whole,
+     * with the next line peeking past it.
      */
-    private void updateScrollOffset(float viewportWidth) {
-        float content = scrollExtent();
-        float max = Math.max(0f, content - viewportWidth);
+    private void updateScrollOffset(float viewportHeight) {
+        float max = maxScroll();
         if (mUserScrolled || mFocusIndex < 0 || mFocusIndex >= mRows.size()) {
             // The finger owns the viewport; only re-clamp in case the content shrank under it.
             mScrollOffset = Math.max(0f, Math.min(mScrollOffset, max));
             return;
         }
-        mScrollOffset = CommandPaletteTiles.scrollToShow(mScrollOffset, contentLeft(mFocusIndex),
-            dp(mTileWidthDp[mFocusIndex]), content, viewportWidth, dp(VIEWPORT_SLACK));
+        mScrollOffset = CommandPaletteTiles.scrollToShow(mScrollOffset, dp(mTileUpDp[mFocusIndex]),
+            dp(mTileHeightDp[mFocusIndex]), dp(mTileContentDp), viewportHeight, dp(VIEWPORT_SLACK));
     }
 
     /**
-     * One result as a chip: its icon, then its name on a single line, ellipsized, with its quiet
-     * chord under it when it has one, over a faint wash and hairline; the selected chip wears the
-     * accent's tint and outline. A contact's call glyph sits at the chip's end. The words give
-     * way before the icon and the glyph do.
+     * One result as a tile: its icon or a contact's circle, then its name with its quiet chord
+     * under it when it has one, over a faint wash and hairline; the selected tile wears the
+     * accent's tint and outline. A name on two lines takes the chord's place. A contact's call
+     * glyph sits at the tile's end. The words give way before the icon and the glyph do.
      */
-    private void drawTile(@NonNull Canvas canvas, @NonNull Row row, int index, float left,
-                          int alpha) {
-        RectF tile = tileRect(index, left);
+    private void drawTile(@NonNull Canvas canvas, @NonNull Row row, int index, int alpha) {
+        RectF tile = tileRect(index);
         boolean focused = index == mFocusIndex;
         int rowAlpha = row.enabled ? alpha : alpha / 2;
-        // Concentric with the card the chips stand in.
+        // Concentric with the card the tiles stand in.
         float radius = CommandPaletteTiles.tileRadiusPx(mRadius, 0f, tile.height(), dp(1f));
         RetroCaseSkin skin = mCase == null ? null : mCaseSkin;
         boolean lit = focused && skin != null;
@@ -1391,32 +1439,56 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             icon.draw(canvas);
             icon.setAlpha(previous);
             textLeft += size + dp(CommandPaletteTiles.ICON_GAP_DP);
+        } else if (!row.initials.isEmpty()) {
+            float size = dp(CommandPaletteTiles.ICON_DP);
+            drawInitials(canvas, row.initials, textLeft + size / 2f, (tileTop + tileBottom) / 2f,
+                size / 2f, rowAlpha);
+            textLeft += size + dp(CommandPaletteTiles.ICON_GAP_DP);
         }
-        float textRight = right - pad;
         if (row.action != null) {
             RectF chip = actionChipRect(tile);
             mActionRects.put(index, chip);
-            textRight = chip.left - dp(CommandPaletteTiles.ACTION_GAP_DP);
         }
         float height = tileBottom - tileTop;
         mSans.setTextSize(sp(SIZE_ROW));
         float nameHeight = lineHeightOf(mSans);
+        String second = mTileSecond[index];
+        boolean detail = second == null && !row.detail.isEmpty();
         mSans.setTextSize(sp(SIZE_META));
-        float detailHeight = row.detail.isEmpty() ? 0f : lineHeightOf(mSans);
-        // The name and the chord under it stand as one block in the chip's middle.
+        float detailHeight = second != null ? nameHeight : detail ? lineHeightOf(mSans) : 0f;
+        // The name and what stands under it are one block in the tile's middle.
         float blockTop = tileTop + (height - nameHeight - detailHeight) / 2f;
         mSans.setTextSize(sp(SIZE_ROW));
         mSans.setColor(withBodyAlpha(lit ? mSelectedInk : row.enabled ? mOnSurface : mMeta, rowAlpha));
-        canvas.drawText(ellipsize(mSans, row.primary, textRight - textLeft), textLeft,
-            baseline(blockTop, nameHeight, mSans), mSans);
-        if (!row.detail.isEmpty()) {
+        float room = nameRoom(row);
+        float firstBaseline = baseline(blockTop, nameHeight, mSans);
+        if (second != null) {
+            canvas.drawText(row.primary, 0, firstLineEnd(row.primary, second), textLeft,
+                firstBaseline, mSans);
+            canvas.drawText(ellipsize(mSans, second, room), textLeft, firstBaseline + nameHeight, mSans);
+        } else {
+            canvas.drawText(ellipsize(mSans, row.primary, room), textLeft, firstBaseline, mSans);
+        }
+        if (detail) {
             mSans.setTextSize(sp(SIZE_META));
             mSans.setColor(withBodyAlpha(lit ? mSelectedMeta : focused ? mOnSurfaceVariant : mMeta, rowAlpha));
-            canvas.drawText(ellipsize(mSans, row.detail, textRight - textLeft), textLeft,
+            canvas.drawText(ellipsize(mSans, row.detail, room), textLeft,
                 baseline(blockTop + nameHeight, detailHeight, mSans), mSans);
         }
         if (row.action != null)
             drawActionChip(canvas, row.action, mActionRects.get(index), alpha);
+    }
+
+    /** A contact's circle, {@code radius} about the point, with its letters. */
+    private void drawInitials(@NonNull Canvas canvas, @NonNull String initials, float x, float y,
+                              float radius, int alpha) {
+        mFill.setShader(null);
+        mFill.setColor(withBodyAlpha(mInitialsFill, alpha));
+        canvas.drawCircle(x, y, radius, mFill);
+        // Sized by the circle, not the type scale: the letters stay inside it.
+        mInitials.setTextSize(radius * INITIALS_SIZE);
+        mInitials.setColor(withBodyAlpha(mInitialsInk, alpha));
+        canvas.drawText(initials, x, baseline(y - radius, 2f * radius, mInitials), mInitials);
     }
 
     /** The call chip's round at the end of {@code tile}, centred on its height. */
@@ -1429,18 +1501,26 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     }
 
     /**
-     * A label in the row: a category's name in the primary, small and spaced, heading the chips
-     * after it; a notice in the quieter ink. No wash: it reads as words, not as a target.
+     * A label on a line of its own: a category's name in the primary, small and spaced, over the
+     * tiles it heads; a notice in the quieter ink. No wash: it reads as words, not as a target.
      */
-    private void drawLabel(@NonNull Canvas canvas, @NonNull Row row, int index, float left,
-                           int alpha) {
-        RectF band = tileRect(index, left);
+    private void drawLabel(@NonNull Canvas canvas, @NonNull Row row, int index, int alpha) {
+        RectF band = tileRect(index);
         TextPaint paint = labelPaint(row);
         paint.setColor(withBodyAlpha(row.kind == KIND_NOTICE ? mOnSurfaceVariant : mPrimary,
             alpha));
         float pad = dp(CommandPaletteTiles.TILE_PAD_DP);
-        canvas.drawText(ellipsize(paint, row.primary, band.width() - 2f * pad), band.left + pad,
-            baseline(band.top, band.height(), paint), paint);
+        float room = band.width() - 2f * pad;
+        String second = mTileSecond[index];
+        if (second != null) {
+            float line = lineHeightOf(paint);
+            float first = baseline(band.centerY() - line, line, paint);
+            canvas.drawText(row.primary, 0, firstLineEnd(row.primary, second), band.left + pad, first, paint);
+            canvas.drawText(ellipsize(paint, second, room), band.left + pad, first + line, paint);
+        } else {
+            canvas.drawText(ellipsize(paint, row.primary, room), band.left + pad,
+                baseline(band.top, band.height(), paint), paint);
+        }
         paint.setLetterSpacing(0f);
     }
 
@@ -1475,6 +1555,10 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         // and the alpha restored, like the row icons: one shared
         // instance is painted for every contact row at once.
         Drawable icon = action.icon;
+        if (mActionInked != icon) {
+            icon.setTint(mActionInk);
+            mActionInked = icon;
+        }
         float iconSize = dp(ACTION_ICON_DP);
         float iconLeft = chip.centerX() - iconSize / 2f;
         float iconTop = chip.centerY() - iconSize / 2f;
@@ -1536,10 +1620,10 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                 if (!isModalAt(event.getX(), event.getY())) return false;
                 abortFling();
                 mDragging = false;
-                mMovedOnRow = false;
+                mMovedOnCard = false;
                 mDownX = event.getX();
                 mDownY = event.getY();
-                mLastTouchX = mDownX;
+                mLastTouchY = mDownY;
                 if (mVelocity != null) mVelocity.clear();
                 else mVelocity = VelocityTracker.obtain();
                 mVelocity.addMovement(event);
@@ -1550,18 +1634,15 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                 if (mVelocity != null) mVelocity.addMovement(event);
                 float x = event.getX();
                 float y = event.getY();
-                if (Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) {
-                    cancelPendingLongPress();
-                    if (inList(mDownX, mDownY)) mMovedOnRow = true;
-                }
-                // The row runs sideways, so only a sideways drag scrolls it.
-                if (!mDragging && Math.abs(x - mDownX) > mTouchSlop
-                    && Math.abs(x - mDownX) > Math.abs(y - mDownY)
+                noteMove(x, y);
+                if (!mDragging && Math.abs(y - mDownY) > mTouchSlop
+                    && Math.abs(y - mDownY) > Math.abs(x - mDownX)
                     && maxScroll() > 0f && inList(mDownX, mDownY))
                     mDragging = true;
                 if (mDragging) {
-                    scrollByPx(mLastTouchX - x);
-                    mLastTouchX = x;
+                    // Pulled down, the lines above the best match come into view.
+                    scrollByPx(y - mLastTouchY);
+                    mLastTouchY = y;
                 }
                 return true;
             }
@@ -1572,10 +1653,12 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                     return true;
                 }
                 releaseVelocity();
+                // A quick flick can be let go far off with no move told in between.
+                noteMove(event.getX(), event.getY());
                 // The long press already acted, and a drag that did not scroll was no tap: neither
-                // release launches the chip under it.
-                if (!mLongPressFired && !mMovedOnRow) handleTap(event.getX(), event.getY());
-                mMovedOnRow = false;
+                // release launches the tile under it.
+                if (!mLongPressFired && !mMovedOnCard) handleTap(event.getX(), event.getY());
+                mMovedOnCard = false;
                 mLongPressFired = false;
                 return true;
             case MotionEvent.ACTION_CANCEL:
@@ -1587,6 +1670,13 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             default:
                 return true;
         }
+    }
+
+    /** The finger is at this point: past the slop it is no press any more. */
+    private void noteMove(float x, float y) {
+        if (Math.hypot(x - mDownX, y - mDownY) <= mTouchSlop) return;
+        cancelPendingLongPress();
+        if (isOnCard(mDownX, mDownY)) mMovedOnCard = true;
     }
 
     /**
@@ -1686,7 +1776,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             RectF chip = mActionRects.valueAt(i);
             if (x < chip.left - slop || x > chip.right + slop
                 || y < chip.top - slop || y > chip.bottom + slop) continue;
-            float distance = Math.abs(x - chip.centerX());
+            float distance = (float) Math.hypot(x - chip.centerX(), y - chip.centerY());
             if (distance < nearestDistance) {
                 nearestDistance = distance;
                 nearest = mActionRects.keyAt(i);
@@ -1695,13 +1785,11 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         return nearest;
     }
 
-    /** Row under the point in the scrolled row, or -1 when it is outside the row or between chips. */
+    /** Row under the point in the scrolled results, or -1 when it is outside them or between tiles. */
     private int rowIndexAt(float x, float y) {
         if (y < listTop() || y > listBottom() || !mFrame.contains(x, y)) return -1;
-        ensureTiles();
-        float origin = listOrigin();
         for (int i = 0; i < mRows.size(); i++) {
-            RectF tile = tileRect(i, origin + dp(mTileLeftDp[i]));
+            RectF tile = tileRect(i);
             if (x >= tile.left && x <= tile.right && y >= tile.top && y <= tile.bottom) return i;
         }
         return -1;
@@ -1720,14 +1808,14 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
 
     private void startFling() {
         mDragging = false;
-        float velocityX = 0f;
+        float velocityY = 0f;
         if (mVelocity != null) {
             mVelocity.computeCurrentVelocity(1000);
-            velocityX = mVelocity.getXVelocity();
+            velocityY = mVelocity.getYVelocity();
         }
         releaseVelocity();
-        // A flick to the left (negative x velocity) walks the row forward, so the offset grows.
-        mFlingVelocity = -velocityX;
+        // A flick down brings in the lines above, so the offset grows.
+        mFlingVelocity = velocityY;
         if (Math.abs(mFlingVelocity) < dp(FLING_MIN_START_DP)) {
             mFlingVelocity = 0f;
             return;
@@ -1872,11 +1960,6 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         return mCallbacks != null && mProgress > 0.01f && !mFrame.isEmpty();
     }
 
-    /** Left of row {@code index} in view coordinates, scrolled. */
-    private float rowLeft(int index) {
-        return listOrigin() + contentLeft(index);
-    }
-
     /** Whether row {@code index} draws a call chip. */
     private boolean hasChip(int index) {
         return mRows.get(index).action != null && true;
@@ -1885,7 +1968,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     /** Row {@code index}'s call chip as drawn, for hit-testing and the screen reader. */
     @NonNull
     private RectF a11yChipRect(int index) {
-        return actionChipRect(tileRect(index, rowLeft(index)));
+        return actionChipRect(tileRect(index));
     }
 
     private static void roundOut(@NonNull RectF in, @NonNull Rect out) {
@@ -1989,10 +2072,10 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             } else if (id >= A11Y_ROW_BASE) {
                 int index = id - A11Y_ROW_BASE;
                 Row row = mRows.get(index);
-                RectF own = new RectF(tileRect(index, rowLeft(index)));
+                RectF own = new RectF(tileRect(index));
                 mTemp.set(own);
                 RectF viewport = new RectF(mFrame.left, listTop(), mFrame.right, listBottom());
-                // A chip scrolled out of the row keeps its own bounds; the helper marks it hidden.
+                // A tile scrolled out of view keeps its own bounds; the helper marks it hidden.
                 if (!mTemp.intersect(viewport)) mTemp.set(own);
                 roundOut(mTemp, bounds);
                 node.setText(row.primary);
@@ -2075,7 +2158,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                                                   @Nullable Bundle args) {
             if (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
                 || action == AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD) {
-                float page = Math.max(dp(CommandPaletteTiles.TILE_MIN_DP), mFrame.width());
+                float page = Math.max(dp(CommandPaletteTiles.TILE_H_DP), listBottom() - listTop());
                 boolean moved = scrollByPx(
                     action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD ? page : -page);
                 if (moved) {

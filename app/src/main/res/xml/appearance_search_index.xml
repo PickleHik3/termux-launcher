@@ -174,9 +174,5 @@
         app:key="in_app_keyboard_floating_height"
         app:persistent="false"
         app:title="@string/settings_keyboard_floating_height_title" />
-    <Preference
-        app:key="in_app_keyboard_split_gap"
-        app:persistent="false"
-        app:title="@string/settings_keyboard_split_gap_title" />
 
 </PreferenceScreen>

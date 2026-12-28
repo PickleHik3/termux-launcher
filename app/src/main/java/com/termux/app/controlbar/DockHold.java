@@ -15,8 +15,10 @@ enum DockHold {
     LOCKS,
     /** The arrows, Backspace, Delete, Page Up and Page Down: held, it repeats. */
     REPEATS,
-    /** Any other key, text, action or app: a hold does nothing of its own, so it only says what the button does. */
+    /** One of the launcher's own actions: its glyph is new to people, so a hold says what it does. */
     EXPLAINS,
+    /** Any other key, text or app: it says what it is, and a hold does nothing of its own. */
+    PLAIN,
     /** The text field: it takes no hold. */
     NONE;
 
@@ -27,16 +29,18 @@ enum DockHold {
             case MODIFIER:
                 return LOCKS;
             case KEY:
-                if (DockKeys.isCombination(tap.value())) return EXPLAINS;
+                if (DockKeys.isCombination(tap.value())) return PLAIN;
                 switch (ExtraKeyPressPolicy.kindOf(DockKeys.name(tap.value()), true)) {
                     case MODIFIER: return LOCKS;
                     case REPEAT: return REPEATS;
-                    default: return EXPLAINS;
+                    default: return PLAIN;
                 }
+            case ACTION:
+                return EXPLAINS;
             case TEXT_FIELD:
                 return NONE;
             default:
-                return EXPLAINS;
+                return PLAIN;
         }
     }
 }
