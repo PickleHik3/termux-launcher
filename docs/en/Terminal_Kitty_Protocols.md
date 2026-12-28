@@ -316,7 +316,7 @@ the scrollback.
   draws no ring for the percentage.
 - **OSC 52** writes the Android clipboard, and with `?` reads it. A write from a pane needs the
   launcher on screen; a read also needs **Settings → Workspace → Clipboard & compatibility → Let programs read the
-  clipboard**.
+  clipboard**. With that on, the **Termux** core answers a read without asking you; **libghostty** asks first.
 
 Each escape shares one implementation with `launcherctl`, for a process that has no terminal to
 write an escape into, such as a coding agent's tool runner: `launcherctl notify` (and
@@ -469,6 +469,4 @@ count as a crash.
 - Drawing uses Android's canvas; there is no GPU glyph atlas or custom gamma.
 - The legacy-computing wedges, inverse shades, pattern fills and the octant block are drawn from
   the font, not as geometry (see [Terminal fonts](Terminal_Fonts.md#box-drawing-blocks-braille-and-powerline)).
-- Workspace files do not record a window's layout, so a restored window starts under manual
-  control.
 - The launcher has one terminal screen; it does not open several top-level Android windows.

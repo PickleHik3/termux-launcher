@@ -66,8 +66,8 @@ A preset moves the switches on the page and locks none of them. Change any one y
 **Effects** shows the preset that matches, or none for your own mix. Leaving **Low memory** brings
 back the look and effects it replaced, except what you changed in the meantime.
 
-A phone with 8 GB of memory or more and a strong graphics chip starts on **Full**. Any other starts
-on **Balanced**, and the last page of setup lets you pick another. An update never changes your choice.
+On a first install, a phone with 8 GB of memory or more and a strong graphics chip keeps every effect
+on. Any other starts on **Balanced**. Pick another here at any time; an update never changes your choice.
 
 ## A surface's own look
 <!-- asked: how do I give the dock its own blur | my dock keeps following the global look | set dock blur only -->
@@ -250,7 +250,11 @@ The tokens are `surface`, `surface_dim`, `surface_bright`, `surface_container_lo
 <!-- asked: how do I save battery when idle | animations keep running when i am away -->
 
 **Settings → System → Reduce idle activity** ("Lets the launcher do less in the background while
-you are not using it.") is off by default. With it on, the clock swaps its digits instead of folding
-them, a working window's rim holds lit instead of breathing, the readings sample less often, and
-the weather icon rests on its last frame. Nothing repaints until something changes, which saves
-battery.
+you are not using it.") is off by default. With it on:
+
+- **Glass refraction** and **Live blur** are off, so the glass keeps still and Video and Shader
+  wallpapers do not play;
+- clocks change their digits in place instead of turning them;
+- a long title in Now playing does not scroll, and its **Sound bars** move less often;
+- the CPU and memory readings are taken a third as often;
+- the CRT screen effect's **Idle animations** do not play.

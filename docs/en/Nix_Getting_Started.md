@@ -175,9 +175,10 @@ fails with `option 'home' does not exist`. If you see either message, you edited
 nix-on-droid rollback
 ```
 
-That returns the previous generation — the previous complete state of your environment. This is the
-safety net that makes experimenting cheap: there is no "I broke my install and have to start over"
-in this edition.
+That returns the previous generation — the previous complete state of your environment, which makes
+experimenting cheap. It does not cover your own files, and it needs a shell that still opens: a flake
+written for the original nix-on-droid breaks the app at the next session, so
+[point it at this edition's fork](Nix_Fork_Differences.md) before you switch.
 
 ## Everyday housekeeping
 <!-- asked: how do i update all my packages | my disk is full from old generations | nix profile upgrade all -->

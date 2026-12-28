@@ -103,15 +103,15 @@ starting thermal reading before it loads; --skip-wait ends that wait at once and
 next result "warm start". --native runs LiteRT-LM's own benchmark() instead (256 prefill/256
 decode tokens, 3 runs; LiteRT-LM models only), the call Google AI Edge Gallery's Benchmark
 screen uses, for comparing numbers with it.
-tai transcribe runs the speech model voice input uses (Keyboard settings > Voice input > Speech
-model) on a WAV file (16 kHz mono PCM16 preferred; other rates are resampled) or raw PCM16
-16 kHz mono, on the CPU in :tai_runtime, never queued behind a chat generation. --prompt
+tai transcribe runs the speech model Dictation uses (Settings > Keyboard & input > Dictation >
+Speech model) on a WAV file (16 kHz mono PCM16 preferred; other rates are resampled) or raw
+PCM16 16 kHz mono, in :tai_runtime, never queued behind a chat generation. --prompt
 gives Whisper a vocabulary line to bias towards (Parakeet has no prompt); --language forces
 an ISO 639-1 code on multilingual Whisper models (the -en models always decode English,
 Parakeet detects the language itself).
-tai speak reads text aloud on the phone with the voice model (Model centre > Speech > Voice
-output): the text from the command line or stdin, the voice and speed from the options or
-TAI settings. Speech starts after the first sentence; Ctrl-C or tai speak --stop stops it.
+tai speak reads text aloud on the phone with the voice model (Local model > Get models >
+Read aloud): the text from the command line or stdin, the voice and speed from the options or
+Settings > AI features. Speech starts after the first sentence; Ctrl-C or tai speak --stop stops it.
 --out file.wav saves the audio instead of playing it.
 agent | tai speak speaks piped text sentence by sentence as the lines arrive (colour codes and
 markdown marks are dropped); --whole collects everything first, --stream forces streaming.

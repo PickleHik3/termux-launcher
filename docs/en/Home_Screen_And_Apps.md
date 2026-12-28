@@ -85,9 +85,10 @@ Only Default has the Apps and Categories switch.
   **Settings → Home → Drawer → Hidden apps** lists the ones you hid; **Show** brings one back.
 
 **Settings → Home → Drawer** holds **Grid** (**Default**, **Vertical**, **Pages** or
-**Categories**), **Icon size**, **Columns**, **Rows**, **A–Z column**, **Open keyboard
-automatically**, **Use system keyboard**, **Bottom search bar**, **Sort apps into categories**,
-**Re-sort apps** and **Hidden apps**. **Settings → Home → Reset usage ranking** clears the learned
+**Categories**), **Icon size**, **Columns**, **Rows** (with **Pages** only), **A–Z column**,
+**Use system keyboard**, **Bottom search bar**, **Sort apps into categories**,
+**Re-sort apps** and **Hidden apps**. **Settings → Home → Auto-open keyboard** brings the keyboard up
+with the drawer, and **Reset usage ranking** below it clears the learned
 app order without changing your pinned apps.
 
 ### Categories
@@ -98,7 +99,8 @@ you. **Sort apps into categories** is for the rest, and offers these ways:
 
 - **On this device**: a local model sorts your apps, and nothing leaves your phone. The first time, a
   tap downloads the model. Sorting takes a few minutes; keep the phone plugged in. On phones that
-  cannot run the model it says why. See [On-device AI](On_Device_AI.md).
+  cannot run the model it says why. See [On-device AI](On_Device_AI.md). When **App categories** uses your
+  online model, this row is **Online model** instead and sends your app list to that service.
 - **Use an API key**: a free online service sorts them, with nothing to download. This sends your app
   list to that service.
 - **Copy a prompt for an AI chat**: copies a prompt with your installed-app list to paste into any

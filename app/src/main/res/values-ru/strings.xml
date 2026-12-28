@@ -2585,7 +2585,7 @@
     <string name="voice_input_mic_unavailable">Микрофон недоступен</string>
     <string name="voice_input_permission_denied">Нет доступа к микрофону</string>
     <string name="voice_input_permission_title">Микрофон для диктовки</string>
-    <string name="voice_input_permission_message">Диктовка на этом телефоне слушает микрофон только от запуска до остановки. Данные не покидают телефон.</string>
+    <string name="voice_input_permission_message">Диктовка на этом телефоне слушает микрофон только от запуска до остановки. Ваш голос не покидает телефон.</string>
     <string name="voice_input_permission_allow">Разрешить</string>
     <string name="voice_input_permission_dismiss">Не сейчас</string>
     <string name="voice_input_language_fallback">Для этой раскладки язык речи неизвестен — используется английский</string>
@@ -3174,13 +3174,13 @@
     <string name="setup_card_shizuku_description">Подключите Shizuku или root, чтобы видеть загрузку CPU в Dock и блокировать экран двойным касанием.</string>
     <string name="setup_card_shizuku_step">Установите и запустите Shizuku или дайте root</string>
     <string name="setup_card_accessibility_name">Служба специальных возможностей</string>
-    <string name="setup_card_accessibility_description">Необязательно: ещё один способ блокировать экран двойным касанием полосы A–Z.</string>
+    <string name="setup_card_accessibility_description">Необязательно: ещё один способ блокировать экран или открывать уведомления жестом на главном экране.</string>
     <string name="setup_card_accessibility_step">Включить службу блокировки экрана</string>
     <string name="setup_card_notifications_name">Разрешение на уведомления</string>
     <string name="setup_card_notifications_description">Разрешите Trmx Launcher показывать свои уведомления, в том числе управление сеансами терминала.</string>
     <string name="setup_card_notifications_step">Разрешить уведомления приложения</string>
     <string name="setup_card_access_name">Доступ к уведомлениям</string>
-    <string name="setup_card_access_description">Чтение уведомлений других приложений для закреплённых карточек и точек на значках.</string>
+    <string name="setup_card_access_description">Чтение уведомлений других приложений для точек уведомлений, Dock и виджетов уведомлений.</string>
     <string name="setup_card_access_step">Разрешить доступ к уведомлениям</string>
     <string name="setup_card_pinned_name">Закреплённые</string>
     <string name="setup_card_pinned_description">Выберите важные уведомления, которые останутся на верхней панели: по приложению, ключевым словам или обоим.</string>

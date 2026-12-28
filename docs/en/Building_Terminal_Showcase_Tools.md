@@ -6,12 +6,13 @@ images. The normal Termux `fastfetch` package can send a static Kitty image, but
 only the first frame of an animated GIF. Sigye v0.6.0 does not build from its unmodified source on
 Android because its clipboard dependency has no Android backend.
 
-This repository contains pinned, auditable recipes for both applications. They install into
-`~/.local`, leaving files owned by APT untouched.
+You do not need to build either one: `tlstore install fastfetch sigye` installs ready ones
+([Tlstore](Tlstore.md)). This page is for building them yourself.
 
-> The recipes named on this page live in the [PickleHik3/tlstore](https://github.com/PickleHik3/tlstore)
-> repository under `recipes/`, beside the binaries they produce; paths below are relative to a
-> checkout of it.
+The pinned, auditable recipes for both are in the
+[PickleHik3/tlstore](https://github.com/PickleHik3/tlstore) repository under `recipes/`; paths below are
+relative to a checkout of it. They install into `~/.local`, leaving files owned by APT untouched. The
+store's own builds can be newer than these recipes.
 
 ## Before building
 <!-- asked: how do I make my locally built program run first | the old version still opens instead of my new build | get build source code -->
@@ -24,8 +25,8 @@ Clone the recipe repository if you do not already have its source tree:
 
 ```sh
 pkg install git
-git clone --depth 1 --branch dev https://github.com/PickleHik3/termux-launcher.git
-cd termux-launcher
+git clone --depth 1 https://github.com/PickleHik3/tlstore.git
+cd tlstore
 ```
 
 The recipes use exact upstream commits. Review the scripts and adjacent patch files before running
@@ -34,7 +35,7 @@ them if you want to verify every source change.
 ## Sigye clock
 <!-- asked: how do I build the animated clock program | the build stops because the compiler is too old | install animated clock -->
 
-The latest Sigye release checked by this recipe is v0.6.0. Its `arboard` dependency deliberately
+This recipe builds Sigye v0.6.0. Its `arboard` dependency deliberately
 has no Android backend, so the unmodified release fails to compile for Termux. The included patch
 makes `arboard` a non-Android dependency and uses the Termux clipboard command on Android.
 
@@ -42,7 +43,7 @@ Install the compiler and build:
 
 ```sh
 pkg install git rust
-./recipes/termux/sigye/build.sh   # from a checkout of github.com/PickleHik3/tlstore
+./recipes/termux/sigye/build.sh
 sigye
 ```
 
@@ -76,11 +77,11 @@ The feature list must contain `imagemagick7` and `zlib`. The patch coalesces GIF
 as Kitty animation frames, preserves their delays, and asks Trmx Launcher to keep looping the
 animation after Fastfetch exits.
 
-Copy the supplied example and change the image path:
+Get the example and change the image path in it. This replaces a `config.jsonc` you already have:
 
 ```sh
 mkdir -p ~/.config/fastfetch
-cp docs/en/examples/fastfetch.jsonc ~/.config/fastfetch/config.jsonc
+curl -fL -o ~/.config/fastfetch/config.jsonc https://raw.githubusercontent.com/PickleHik3/termux-launcher/4b598870df5cb44947e9fc475d8b245a59324cf6/docs/en/examples/fastfetch.jsonc
 fastfetch
 ```
 

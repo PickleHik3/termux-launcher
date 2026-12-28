@@ -7,9 +7,9 @@ page_ref: /docs/apps/termux-launcher/index.html
 
 Trmx Launcher (called Termux Launcher before 2.0) is an Android home screen with a real Termux shell at its centre: Home pages with your apps and widgets, and below them Workspaces of terminal and Linux-app panes, with one Dock, a built-in keyboard and optional on-device AI.
 
-These pages describe the **2.0 pre-release** (the Trmx desktop). The current stable release, 1.x, is described by the same pages on the `main` branch and on the website below. The Trmx, Nix and VAJ editions use the same interface under a different package name.
+These pages describe the **2.0 pre-release** (the Trmx desktop). The current stable release, 1.x, is described by the same pages on the `main` branch and on [the website](https://picklehik3.github.io/termux-launcher-site/docs/). The Trmx, Nix and VAJ editions use the same interface under a different package name.
 
-The same guide, on one page: [picklehik3.github.io/termux-launcher-site/docs](https://picklehik3.github.io/termux-launcher-site/docs/).
+What 2.0 does, in pictures and short clips: [picklehik3.github.io/termux-launcher-site/guide](https://picklehik3.github.io/termux-launcher-site/guide/).
 
 Each page covers one job and reads in a few minutes.
 
