@@ -239,6 +239,9 @@ final class AssistantChatView extends LinearLayout {
         };
         emptyScroll.setOverScrollMode(OVER_SCROLL_NEVER);
         emptyScroll.setVerticalScrollBarEnabled(false);
+        // Cut off, it fades there as the thread does.
+        emptyScroll.setVerticalFadingEdgeEnabled(true);
+        emptyScroll.setFadingEdgeLength(AssistantUi.dp(context, 32));
         emptyScroll.addView(empty, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams ep = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
