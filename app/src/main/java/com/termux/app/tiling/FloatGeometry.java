@@ -226,17 +226,21 @@ public final class FloatGeometry {
 
     /**
      * What a Float keeps after it was dragged or sized to {@code to} from {@code shown}, where its room
-     * then had its box {@code own} stand: a side the hand did not change stays its own, so a Float a
-     * keyboard made shorter is as tall as before once the keyboard is gone.
+     * then had its box {@code own} stand: what the hand did not change stays its own, so a Float a
+     * keyboard made shorter is as tall as before once the keyboard is gone. One sized across or down
+     * stands there as the hand left it: its own place would move the edge just dragged.
      */
     @NonNull
     public static Box kept(@NonNull Box own, @NonNull Box shown, @NonNull Box to) {
-        return new Box(kept(own.left, shown.left, to.left), kept(own.top, shown.top, to.top),
-            kept(own.width, shown.width, to.width), kept(own.height, shown.height, to.height));
+        boolean across = same(shown.width, to.width);
+        boolean down = same(shown.height, to.height);
+        return new Box(across && same(shown.left, to.left) ? own.left : to.left,
+            down && same(shown.top, to.top) ? own.top : to.top,
+            across ? own.width : to.width, down ? own.height : to.height);
     }
 
-    private static float kept(float own, float shown, float to) {
-        return Math.abs(to - shown) < SAME_SPOT_DP ? own : to;
+    private static boolean same(float a, float b) {
+        return Math.abs(a - b) < SAME_SPOT_DP;
     }
 
     private static float clampSize(float size, float min, float room) {

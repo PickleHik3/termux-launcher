@@ -11272,6 +11272,31 @@ public class TilingDesktopTest {
         assertEquals(tallHeight, tallFrame.getHeight());
     }
 
+    /** Sized while a keyboard has it raised, it stands as the outline showed, not back towards its own place. */
+    @Test public void aRaisedHomeFloatSizedByItsCornerStaysWhereTheHandLeftIt() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        float density = activity.getResources().getDisplayMetrics().density;
+        desktop.onFloatBoxChanged(id, new com.termux.app.tiling.FloatGeometry.Box(0f, 9000f, 300f, 300f));
+        desktop.onRoomChanged();
+        desktop.setHomeFloor(1200f, true);
+        idle();
+        TilingDesktopView.FloatFrame frame = floatFrame(desktop, id);
+        int top = top(frame);
+        int edge = Math.round(TilingDesktopView.EDGE_DP * density);
+        float shorter = frame.getHeight() / density - 60f;
+
+        desktop.onFloatBoxChanged(id, new com.termux.app.tiling.FloatGeometry.Box(0f, (top - edge) / density,
+            300f, shorter));
+        idle();
+
+        assertEquals(top, top(frame), 2f);
+        assertEquals(shorter * density, frame.getHeight(), 2f);
+    }
+
     /** Home's room begins higher on the screen than a Workspace's, and its box was read in both. */
     @Test public void aPinnedHomeFloatStandsAtTheSamePlaceOverAWorkspace() {
         host.homeLayer = new FrameLayout(activity);

@@ -8505,8 +8505,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The top of what a keyboard brings up under the Float, px down its layer; NaN for nothing. */
         private float mFloorPx = Float.NaN;
-        /** How far it is drawn above where it is laid out, to stand over {@link #mFloorPx}. */
-        private float mLiftPx;
+        /** The furthest down from where it is laid out it may be drawn, to stand over {@link #mFloorPx}: below 0 it is raised. */
+        private float mLowestPx = Float.POSITIVE_INFINITY;
 
         void standOver(float floorPx) {
             mFloorPx = floorPx;
@@ -8516,20 +8516,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Rises as far as {@link #mFloorPx} asks, with the panes' air between them, and no higher than its room. */
         private void lift() {
             FloatGeometry.Room room = mRoom;
-            float lift = 0f;
+            float lowest = Float.POSITIVE_INFINITY;
             if (room != null && getHeight() > 0 && !Float.isNaN(mFloorPx)) {
                 float most = Math.max(0f, getTop() - Math.round(room.top * mDensity));
-                lift = Math.max(0f, Math.min(most, getBottom() + Math.round(EDGE_DP * mDensity) - mFloorPx));
+                lowest = Math.max(-most, mFloorPx - Math.round(EDGE_DP * mDensity) - getBottom());
             }
-            if (lift == mLiftPx) return;
-            mLiftPx = lift;
-            // A drag in hand, or one just let go, sets it as it ends.
-            if (!mDragging && !mSettleTranslation) offsetBy(0f, 0f);
+            if (lowest == mLowestPx) return;
+            mLowestPx = lowest;
+            // A drag just let go sets it as its box is laid out.
+            if (mSettleTranslation) return;
+            FloatGeometry.Box moved = mDrag == DRAG_MOVE ? mDragged : null;
+            if (moved == null) offsetBy(0f, 0f);
+            else offsetBy((moved.left - mBox.left) * mDensity, (moved.top - mBox.top) * mDensity);
         }
 
-        /** The drag's offset from where the Float stands, over the lift it has. */
+        /** The drag's offset from where the Float is laid out, no lower than a keyboard lets it stand: a held one is not raised twice. */
         private void offsetBy(float dx, float dy) {
-            float y = dy - mLiftPx;
+            float y = Math.min(dy, mLowestPx);
             if (getTranslationX() != dx) setTranslationX(dx);
             if (getTranslationY() != y) setTranslationY(y);
         }
