@@ -31,6 +31,7 @@ public class WidgetVariantGlassTest {
 
     private int opacity = 70;
     private int blur = 12;
+    private int tint = 20;
     private ChromeRenderer chrome;
 
     private LookGlassStyle page() {
@@ -47,7 +48,7 @@ public class WidgetVariantGlassTest {
                 @Override public GlassRefraction.Look refraction() { return null; }
                 @Override public WallpaperParallax parallax() { return null; }
                 @Override public LookGlassSpec spec() {
-                    return LookGlassSpec.of(true, blur, opacity, 0, 20, 24);
+                    return LookGlassSpec.of(true, blur, opacity, 0, tint, 24);
                 }
             });
         page.setWorn(true);
@@ -88,6 +89,17 @@ public class WidgetVariantGlassTest {
         assertEquals(Math.round(0.9f * 255f), Color.alpha(neighbour.paneGlassTintColor()));
         assertEquals(20, own.spec().opacityPercent);
         assertEquals("what the widget would follow is still readable", 90, own.followedSpec().opacityPercent);
+    }
+
+    /** A terminal's own ground takes the hue the Look's Tint gives every widget's card. */
+    @Test public void theTintReachesAGroundThatStandsInForTheCards() {
+        LookGlassStyle page = page();
+        int black = 0xFF101010;
+        tint = 0;
+        assertEquals("no Tint, no change", black, page.tinted(black));
+        tint = 60;
+        assertNotEquals(black, page.tinted(black));
+        assertEquals("its strength is not the Tint's to move", 0xFF, Color.alpha(page.tinted(black)));
     }
 
     @Test public void aVariantIsKeptWhileTheNumberStands() {
