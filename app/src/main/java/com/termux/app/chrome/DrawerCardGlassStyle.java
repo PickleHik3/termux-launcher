@@ -255,7 +255,7 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         return isPaneGlassActive();
     }
 
-    /** Solved at the sheets' opacity, Global's with its one floor ({@link SheetGlass}). */
+    /** Solved at the sheets' opacity: the Dock's own, else Global's, with its floor. */
     @Override @NonNull public OnGlass.Resolution widgetInk(@NonNull Rect rootRect, int body,
                                                            int veilColor, int textInk,
                                                            int graphicInk) {

@@ -72,7 +72,7 @@ public final class ChromeGlassHost {
     /**
      * Trmx's glass for {@code wearer} at {@code radiusPx}, cut for {@code anchor}: Global's material
      * at the Opacity and Blur it wears ({@link TrmxLookStore#wear}: the Dock's own when it holds
-     * them; the sheets, the Workspace list and Overview among them, always the Look's), over what the glass service grants
+     * them; the sheets, the Workspace list and Overview among them, wear the Dock's), over what the glass service grants
      * ({@link TrmxGlassWear}): the recorder's Live layers of what is beneath, windows included, or
      * the stored wallpaper frame. Each glass joins the service as its wearer.
      */

@@ -2206,8 +2206,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /** Raises the overlay and picks its backdrop material for this open. */
     /**
-     * The drawer's tint opacity, 0..1: the sheets' glass (Global's at the sheets' floor, ADR 0031
-     * section 2), floored with a frost as well
+     * The drawer's tint opacity, 0..1: the sheets' glass (the Dock's own Opacity, else Global's, at
+     * the sheets' floor, ADR 0031 section 2), floored with a frost as well
      * ({@link com.termux.app.chrome.SheetLook#drawer}), so a notice behind never reads through.
      * What {@link #prepareOverlay} paints the plane with.
      */
@@ -2222,7 +2222,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerPlaneView plane = mPlane;
         if (host == null || glass == null || plane == null) return;
         TermuxAppSharedPreferences preferences = mHost.preferences();
-        // Global's glass at the sheets' opacity floor (ADR 0031), Trmx's drawer too.
+        // The Dock's own values, else Global's, at the sheets' opacity floor (ADR 0031).
         com.termux.app.look.TrmxGlass.Worn sheets = com.termux.app.chrome.SheetLook.drawer(preferences);
         float opacity = overlayOpacity(preferences);
         int grain = preferences == null
