@@ -82,7 +82,7 @@ Terminal and off for one with a card, and draws a thin line round either. With a
 widget's **Screen effect**, the outline is an old television's case instead, like the one round a
 Workspace's panes. Turn **Outline** off to keep the screen alone.
 
-Widgets wear the Look's glass and corners, never the Dock's or keyboard's own values.
+Widgets wear the Look's glass and corners (a Terminal in its CRT case is squarer), never the Dock's or keyboard's own values.
 
 To make one widget more or less see-through than the rest, open Edit mode and tap it: its card
 has an **Opacity** slider. A widget follows the Look until you move it; the dot at the end of the

@@ -338,8 +338,7 @@ public class BareChoiceTest {
             boolean cased = !at[2].isEmpty();
             assertEquals(on, cased, terminal.isCased());
             assertEquals(on + ": the corner", cased ? set : card, terminal.cardRadiusPx(), 0.01f);
-            assertTrue(on + ": the terminal keeps its size",
-                clear == terminal.cornerRadiusPx() || (cased && terminal.cornerRadiusPx() > clear));
+            assertEquals(on + ": the terminal keeps its size", clear, terminal.cornerRadiusPx(), 0.01f);
         }
     }
 
