@@ -2,7 +2,6 @@ package com.termux.app.chrome;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -27,18 +26,15 @@ import android.app.Application;
 @Config(sdk = Build.VERSION_CODES.TIRAMISU, application = Application.class)
 public class LiveStoredParityTest {
 
-    /** A frame tint in a warm hue at a third of the way, as the Tint amount bakes one. */
-    private static final int TINT = GlassFrameTint.of(60, 10, 0xFF8A4B2C, 0xFFE07A3A);
     private static final int[] DIMS = {0, 0x33000000, 0x8C000000, 0x4D101820, 0xE6000000};
     private static final int[] VIBRANCY = {70, 100, 130, 150};
     private static final int[][] WALLPAPER = {
         {200, 220, 240}, {40, 90, 160}, {128, 128, 128}, {250, 180, 30}, {10, 12, 16}};
 
-    /** The stored bake as the cache made it before: setSaturation, then the tint post-concat. */
-    private static float[] storedBakeAsBuilt(int vibrancy, int tint) {
+    /** The stored bake as the cache made it before: setSaturation. */
+    private static float[] storedBakeAsBuilt(int vibrancy) {
         ColorMatrix matrix = new ColorMatrix();
         matrix.setSaturation(GlassVibrancy.saturation(vibrancy));
-        if (tint != GlassFrameTint.NONE) matrix.postConcat(new ColorMatrix(GlassFrameTint.matrix(tint)));
         return matrix.getArray();
     }
 
@@ -51,24 +47,16 @@ public class LiveStoredParityTest {
             rgb[2] * (1f - a) + (dim & 0xFF) * a};
     }
 
-    /** Saturation and the frame tint both keep it; only the dim moves it. */
+    /** Saturation keeps it; only the dim moves it. */
     private static float luma(float[] rgb) {
         return 0.213f * rgb[0] + 0.715f * rgb[1] + 0.072f * rgb[2];
     }
 
     @Test
-    public void theTintUnderTestIsReal() {
-        assertNotEquals(GlassFrameTint.NONE, TINT);
-    }
-
-    @Test
     public void theColourIsTheMatrixTheStoredFrameUsedToBeBakedThrough() {
         for (int vibrancy : VIBRANCY) {
-            for (int tint : new int[] {GlassFrameTint.NONE, TINT}) {
-                assertArrayEquals("vibrancy " + vibrancy + " tint " + Integer.toHexString(tint),
-                    storedBakeAsBuilt(vibrancy, tint), GlassVibrancy.bakeMatrix(vibrancy, tint),
-                    1e-5f);
-            }
+            assertArrayEquals("vibrancy " + vibrancy, storedBakeAsBuilt(vibrancy),
+                GlassVibrancy.bakeMatrix(vibrancy), 1e-5f);
         }
     }
 
@@ -81,13 +69,13 @@ public class LiveStoredParityTest {
     @Test
     public void theLivePixelIsTheStoredPixelForEveryDim() {
         // Both routes hand the program the raw blur; the program then colours both through one
-        // matrix, so the stored and the live glass match for every Vibrancy and tint.
+        // matrix, so the stored and the live glass match for every Vibrancy.
         float[] stored = new float[3];
         float[] live = new float[3];
         for (int dim : DIMS) {
             float[] undim = LiveStoredParity.matrix(dim);
             for (int vibrancy : VIBRANCY) {
-                float[] colour = GlassVibrancy.bakeMatrix(vibrancy, TINT);
+                float[] colour = GlassVibrancy.bakeMatrix(vibrancy);
                 for (int[] rgb : WALLPAPER) {
                     float[] seen = dimmed(rgb, dim);
                     float[] got = undim == null ? seen

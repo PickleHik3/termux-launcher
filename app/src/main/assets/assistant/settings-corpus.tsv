@@ -109,8 +109,6 @@ look.keyboard.opacity	Keyboard opacity. The keyboard's own opacity; until you se
 look.keyboard.blur	Keyboard blur. The keyboard's own blur; until you set one it follows the Look. It keeps the nearest of its eight stops: 0, 5, 7, 12, 17, 25, 31, 36.
 look.windows.opacity	Workspace opacity. The workspace's own opacity; until you set one it follows the Look.
 look.windows.blur	Workspace blur. The workspace's own blur; until you set one it follows the Look. It keeps the nearest of its eight stops: 0, 5, 7, 12, 17, 25, 31, 36.
-look.opacity	Global opacity. How solid the glass is, in percent.
-look.colour	Global tint colour. Which theme colour tints the glass.
 look.depth	Global depth. How strongly the glass bends the wallpaper at its edge, in dp.
 look.shine	Global shine. How much light catches the glass's rim and lens.
 look.vibrancy	Global vibrancy. How much the glass lifts the colours behind it.

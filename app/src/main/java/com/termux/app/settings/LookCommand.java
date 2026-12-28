@@ -14,7 +14,7 @@ import java.util.Locale;
 
 /**
  * {@code launcherctl look get|set|reset}: what still reads the look grid (ADR 0017), over the API:
- * Global's opacity, tint, colour, corners, depth, shine, vibrancy and margin, and the Terminal's
+ * Global's corners, depth, shine, vibrancy and margin, and the Terminal's
  * Background. The Look edit mode sets, and what the Dock, the keyboard and the windows wear, are
  * settings of their own ({@code launcherctl config}, {@link TrmxLookSettingsAdapter}): a request
  * that names one is refused with the id to use. Pure over a
@@ -160,9 +160,9 @@ public final class LookCommand {
             if (propertyName.equals("dim")) return error(DIM_IS_TERMINALS);
             property = LookGrid.Property.forKey(gridKey(propertyName));
             if (property == null)
-                return error("'property' must be one of opacity, tint, colour, corners, depth, shine,"
-                    + " vibrancy, margin");
-            if (element == null && retired(property) != null) return error(retired(property));
+                return error("'property' must be one of corners, depth, shine, vibrancy, margin");
+            if (retired(property) != null && (element == null || !ownable(property)))
+                return error(retired(property));
             if (element != null && !ownable(property))
                 return error(propertyName + " is Global's only: a surface owns just opacity and blur,"
                     + " so leave out --element");
@@ -194,6 +194,10 @@ public final class LookCommand {
         switch (property) {
             case FROST: return "blur is each surface's own: use launcherctl config set look.control-bar.blur,"
                 + " look.keyboard.blur or look.windows.blur";
+            case OPACITY: return "opacity is each surface's own: use launcherctl config set"
+                + " look.control-bar.opacity, look.keyboard.opacity or look.windows.opacity";
+            case TINT: return "tint is the Custom Look's: use launcherctl config set look.custom.tint";
+            case TINT_HUE: return "colour is a setting of its own: use launcherctl config set look.tint";
             case GRAIN: return "grain is a setting of its own: use launcherctl config set look.film_grain";
             case RIM:
             case EDGE: return name(property) + " is gone: use shine";
@@ -311,8 +315,7 @@ public final class LookCommand {
 
     @NonNull
     static String name(@NonNull LookGrid.Property property) {
-        return property == LookGrid.Property.TINT_HUE ? "colour"
-            : property == LookGrid.Property.FROST ? "blur" : property.key;
+        return property == LookGrid.Property.FROST ? "blur" : property.key;
     }
 
     /** A grid number in the words the CLI takes it in. */
@@ -321,12 +324,6 @@ public final class LookCommand {
         switch (property) {
             case FROST:
                 return value + " (" + FrostStops.blurDpFor(value) + "dp)";
-            case TINT_HUE:
-                return value == LookGrid.TINT_HUE_SECONDARY ? "secondary"
-                    : value == LookGrid.TINT_HUE_TERTIARY ? "tertiary" : "primary";
-            case RIM:
-                return value == LookGrid.RIM_OFF ? "off"
-                    : value == LookGrid.RIM_HAIRLINE ? "hairline" : "bright";
             default:
                 return String.valueOf(value);
         }
@@ -335,16 +332,6 @@ public final class LookCommand {
     @Nullable
     static Integer parse(@NonNull LookGrid.Property property, @NonNull String text) {
         switch (property) {
-            case TINT_HUE:
-                if (text.equals("primary")) return LookGrid.TINT_HUE_PRIMARY;
-                if (text.equals("secondary")) return LookGrid.TINT_HUE_SECONDARY;
-                if (text.equals("tertiary")) return LookGrid.TINT_HUE_TERTIARY;
-                return null;
-            case RIM:
-                if (text.equals("off")) return LookGrid.RIM_OFF;
-                if (text.equals("hairline")) return LookGrid.RIM_HAIRLINE;
-                if (text.equals("bright")) return LookGrid.RIM_GRADIENT;
-                return null;
             case FROST: {
                 if (text.endsWith("dp")) {
                     Integer dp = whole(text.substring(0, text.length() - 2));
@@ -373,8 +360,6 @@ public final class LookCommand {
     private static String hint(LookGrid.Property property) {
         switch (property) {
             case FROST: return "blur takes a stop from 0 to " + FrostStops.LAST + ", or a blur such as 12dp";
-            case TINT_HUE: return "colour takes primary, secondary or tertiary";
-            case RIM: return "rim takes off, hairline or bright";
             case CORNERS: return "corners takes a size in dp, 0 to " + LookGrid.Property.CORNERS.max;
             default: return name(property) + " takes a whole number";
         }

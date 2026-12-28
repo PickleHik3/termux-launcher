@@ -3267,14 +3267,13 @@ public final class ChromeInk {
     @NonNull private GlassColour mColour = GlassColour.NONE;
 
     /**
-     * {@code color} through the colour the glass program applies (Vibrancy, the frame tint),
-     * as the frame used to carry it baked. The matrix is rebuilt only when the colour moves.
+     * {@code color} through the colour the glass program applies (Vibrancy), as the
+     * frame used to carry it baked. The matrix is rebuilt only when the colour moves.
      */
     @ColorInt
     private int glassColour(@ColorInt int color) {
         int vibrancy = mBlurCache.glassVibrancyPercent();
-        int tint = mBlurCache.glassFrameTint();
-        if (!mColour.is(vibrancy, tint)) mColour = GlassColour.of(vibrancy, tint);
+        if (!mColour.is(vibrancy)) mColour = GlassColour.of(vibrancy);
         return GlassVibrancy.apply(mColour.matrix(), color);
     }
 

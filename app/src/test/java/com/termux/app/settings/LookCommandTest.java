@@ -41,16 +41,16 @@ public class LookCommandTest {
         JSONObject get = run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"status\"}");
         assertEquals("60", get.getString("value"));
         assertEquals("status", get.getString("from"));
-        assertEquals("shipped", run("{\"op\":\"get\",\"property\":\"opacity\"}").getString("from"));
     }
 
     @Test
     public void set_withoutAnElementWritesGlobal() throws Exception {
-        JSONObject set = run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"30\"}");
+        assertEquals("shipped", run("{\"op\":\"get\",\"property\":\"depth\"}").getString("from"));
+        JSONObject set = run("{\"op\":\"set\",\"property\":\"depth\",\"value\":\"30\"}");
         assertTrue(set.toString(), set.getBoolean("ok"));
         assertEquals("Global", set.getString("at"));
-        assertTrue(grid.has(LookGrid.Property.OPACITY, null));
-        JSONObject get = run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"status\"}");
+        assertTrue(grid.has(LookGrid.Property.DEPTH, null));
+        JSONObject get = run("{\"op\":\"get\",\"property\":\"depth\"}");
         assertEquals("30", get.getString("value"));
         assertEquals("Global", get.getString("from"));
     }
@@ -71,17 +71,14 @@ public class LookCommandTest {
 
     @Test
     public void values_takeTheirOwnWords() throws Exception {
-        run("{\"op\":\"set\",\"property\":\"colour\",\"value\":\"tertiary\"}");
-        assertEquals(LookGrid.TINT_HUE_TERTIARY,
-            grid.value(LookGrid.Property.TINT_HUE, null));
         run("{\"op\":\"set\",\"property\":\"corners\",\"value\":\"auto\"}");
         assertEquals("auto is no corner any more", LookGrid.Property.CORNERS.shipped,
             grid.value(LookGrid.Property.CORNERS, null));
         run("{\"op\":\"set\",\"property\":\"corners\",\"value\":\"40\"}");
         assertEquals("held to the one Corners' cap", LookGrid.Property.CORNERS.max,
             grid.value(LookGrid.Property.CORNERS, null));
-        run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"900\"}");
-        assertEquals(100, grid.value(LookGrid.Property.OPACITY, null));
+        run("{\"op\":\"set\",\"property\":\"shine\",\"value\":\"900\"}");
+        assertEquals(100, grid.value(LookGrid.Property.SHINE, null));
     }
 
     @Test
@@ -109,7 +106,7 @@ public class LookCommandTest {
 
     @Test
     public void badRequests_areRefusedWithoutWriting() throws Exception {
-        assertEquals(400, run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"x\"}").getInt("_statusCode"));
+        assertEquals(400, run("{\"op\":\"set\",\"property\":\"depth\",\"value\":\"x\"}").getInt("_statusCode"));
         assertEquals(400, run("{\"op\":\"set\",\"property\":\"bogus\",\"value\":\"1\"}").getInt("_statusCode"));
         assertEquals(400, run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"nope\"}").getInt("_statusCode"));
         assertEquals(400, run("{\"op\":\"set\",\"property\":\"margin\",\"value\":\"4\",\"element\":\"status\"}")
@@ -122,8 +119,7 @@ public class LookCommandTest {
     /** The status bar owns Opacity and Blur only; every other property is Global's. */
     @Test
     public void theStatusBarOwnsOnlyOpacityAndBlur() throws Exception {
-        for (String property : new String[] {"tint", "colour", "grain", "rim", "edge", "depth",
-                "corners", "vibrancy", "margin"}) {
+        for (String property : new String[] {"depth", "corners", "vibrancy", "margin"}) {
             JSONObject refused = run("{\"op\":\"set\",\"property\":\"" + property
                 + "\",\"value\":\"1\",\"element\":\"status\"}");
             assertEquals(property, 400, refused.getInt("_statusCode"));
@@ -139,6 +135,10 @@ public class LookCommandTest {
             {"\"property\":\"opacity\",\"element\":\"dock\"", "look.control-bar.opacity"},
             {"\"property\":\"blur\",\"element\":\"keyboard\"", "look.keyboard.blur"},
             {"\"property\":\"blur\"", "look.windows.blur"},
+            {"\"property\":\"opacity\"", "look.windows.opacity"},
+            {"\"property\":\"tint\"", "look.custom.tint"},
+            {"\"property\":\"tint\",\"element\":\"status\"", "look.custom.tint"},
+            {"\"property\":\"colour\"", "look.tint"},
             {"\"property\":\"grain\"", "look.film_grain"},
             {"\"property\":\"rim\"", "shine"},
             {"\"property\":\"edge\"", "shine"}};
@@ -166,7 +166,7 @@ public class LookCommandTest {
 
     @Test
     public void theTerminalsBackgroundKeepsItsOwnNumbers() throws Exception {
-        run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"70\"}");
+        grid.write(LookGrid.Property.OPACITY, null, 70);
         JSONObject own = run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"background\"}");
         assertEquals("Terminal", own.getString("from"));
         assertEquals(String.valueOf(LookCommand.Setting.OPACITY.shipped), own.getString("value"));

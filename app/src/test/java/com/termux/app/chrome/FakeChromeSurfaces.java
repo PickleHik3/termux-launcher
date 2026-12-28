@@ -288,7 +288,7 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Nullable
     @Override
     public Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
-                            int frameTint, boolean hardware) {
+                            boolean hardware) {
         // No renderer here: the cache's own frame bookkeeping is what these tests drive.
         return blurRadiusDp <= 0 ? sourceBitmap : sourceBitmap.copy(Bitmap.Config.ARGB_8888, false);
     }

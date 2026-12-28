@@ -7,6 +7,7 @@ import android.graphics.drawable.LayerDrawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.theme.SchemeTone;
 
@@ -24,6 +25,7 @@ public final class GlassSurfaceFactory {
     /** Who says how much veil a band needs; null in the tests that only drive the layer shapes. */
     @Nullable private final ChromeInk mInk;
 
+    @VisibleForTesting
     GlassSurfaceFactory(@NonNull ChromeRenderer.Surfaces surfaces) {
         this(surfaces, null);
     }

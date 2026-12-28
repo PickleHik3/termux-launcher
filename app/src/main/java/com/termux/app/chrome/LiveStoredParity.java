@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
  * there, and the launcher-drawn wallpaper ({@link WallpaperBackdropView}) draws the wall's dim
  * over itself, which the stored frame never carries. So the live picture takes the dim back out
  * ({@code in = (out - d a) / (1 - a)}, exact for a dim drawn source-over an opaque wallpaper).
- * That is all: the glass's colour (Vibrancy, the frame tint) is the program's, applied to
+ * That is all: the glass's colour (Vibrancy) is the program's, applied to
  * whichever picture it is handed ({@link GlassRefraction.Look#withColour}), and live pictures
  * exist only while the program draws (#321). Pure floats; a picture builds its filter from this
  * only when the dim moves, never per draw.</p>

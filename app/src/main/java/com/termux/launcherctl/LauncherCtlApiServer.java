@@ -3646,11 +3646,9 @@ public class LauncherCtlApiServer {
             "  launcherctl look set PROPERTY VALUE [--element E]\n" +
             "  launcherctl look reset [PROPERTY] [--element E]\n" +
             "\n" +
-            "Without --element a value is Global's: opacity tint colour corners depth shine\n" +
-            "vibrancy margin. --element background is the Terminal's Background: opacity, blur\n" +
-            "and dim.\n" +
-            "Values: a number; colour takes primary, secondary or tertiary; the Background's blur\n" +
-            "is a size in dp.\n" +
+            "Without --element a value is Global's: corners depth shine vibrancy margin.\n" +
+            "--element background is the Terminal's Background: opacity, blur and dim.\n" +
+            "Values are numbers; the Background's blur is a size in dp.\n" +
             "get prints the value and whose it is; reset puts the shipped one back.\n" +
             "\n" +
             "What edit mode sets is under config: look (the Look), look.custom.*, look.corners,\n" +

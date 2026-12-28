@@ -14,7 +14,7 @@ import com.termux.shared.view.ViewUtils;
 
 /**
  * The frame bake: turns a captured wallpaper frame into the stored frame every glass surface
- * samples, blurred and, for the plain draw, coloured with the glass's Vibrancy and frame tint, in
+ * samples, blurred and, for the plain draw, coloured with the glass's Vibrancy, in
  * the form it is handed out in (a {@code HARDWARE} frame with its {@link HardwareFrame} sample, or
  * a software bitmap).
  *
@@ -39,17 +39,17 @@ final class FrameBake {
     private FrameBake() {}
 
     /**
-     * {@code source} baked at {@code blurRadiusDp}, with {@code vibrancy} and {@code frameTint}
-     * when they bake ({@link GlassVibrancy#bakes}, {@link GlassFrameTint#bakes}), published as a
-     * {@code HARDWARE} frame when {@code hardware} and one can be made. Radius 0 is the source
-     * itself, or its twin. Never recycles {@code source}; null for a bake that failed.
+     * {@code source} baked at {@code blurRadiusDp}, with {@code vibrancy} when it bakes
+     * ({@link GlassVibrancy#bakes}), published as a {@code HARDWARE} frame when {@code hardware}
+     * and one can be made. Radius 0 is the source itself, or its twin. Never recycles
+     * {@code source}; null for a bake that failed.
      */
     @Nullable
     static Bitmap bake(@NonNull Context context, @NonNull Bitmap sourceBitmap, int blurRadiusDp,
-                       int vibrancy, int frameTint, boolean hardware) {
+                       int vibrancy, boolean hardware) {
         Trace.beginSection("Blur.bake");
         try {
-            return doBake(context, sourceBitmap, blurRadiusDp, vibrancy, frameTint, hardware);
+            return doBake(context, sourceBitmap, blurRadiusDp, vibrancy, hardware);
         } finally {
             Trace.endSection();
         }
@@ -65,7 +65,7 @@ final class FrameBake {
     @Nullable
     static Bitmap bakeDrawing(@NonNull Context context,
                               @NonNull WallpaperBlurCache.FrameDrawing drawing, int blurRadiusDp,
-                              int vibrancy, int frameTint, boolean hardware) {
+                              int vibrancy, boolean hardware) {
         Trace.beginSection("Blur.bakeDrawing");
         try {
             float blurRadiusPx = ViewUtils.dpToPx(context, Math.max(0, blurRadiusDp));
@@ -76,8 +76,8 @@ final class FrameBake {
                 int height = Math.max(1, drawing.height());
                 int scaledWidth = WallpaperBlurSizing.scaledSide(width, downsampleFactor);
                 int scaledHeight = WallpaperBlurSizing.scaledSide(height, downsampleFactor);
-                float[] colour = bakesColour(blurRadiusDp, vibrancy, frameTint)
-                    ? GlassVibrancy.bakeMatrix(vibrancy, frameTint) : null;
+                float[] colour = GlassVibrancy.bakes(blurRadiusDp, vibrancy)
+                    ? GlassVibrancy.bakeMatrix(vibrancy) : null;
                 Bitmap[] baked = {null};
                 Throwable[] failed = {null};
                 // The drawing's own failure is not the GPU's: it does not turn GPU bakes off.
@@ -116,7 +116,7 @@ final class FrameBake {
             }
             Bitmap drawn = WallpaperBlurCache.drawnInSoftware(drawing);
             if (drawn == null) return null;
-            Bitmap baked = doBake(context, drawn, blurRadiusDp, vibrancy, frameTint, hardware);
+            Bitmap baked = doBake(context, drawn, blurRadiusDp, vibrancy, hardware);
             if (baked != drawn) drawn.recycle();
             return baked;
         } finally {
@@ -138,11 +138,11 @@ final class FrameBake {
      * once something else stands for it. Null when the colour copy could not be made.
      */
     @Nullable
-    static Bitmap finish(@NonNull Bitmap blurred, int blurRadiusDp, int vibrancy, int frameTint,
+    static Bitmap finish(@NonNull Bitmap blurred, int blurRadiusDp, int vibrancy,
                          boolean hardware) {
         Bitmap frame = blurred;
-        if (bakesColour(blurRadiusDp, vibrancy, frameTint)) {
-            frame = GlassVibrancy.baked(frame, vibrancy, frameTint);
+        if (GlassVibrancy.bakes(blurRadiusDp, vibrancy)) {
+            frame = GlassVibrancy.baked(frame, vibrancy);
             if (frame == null) return null;
         }
         if (!hardware) return frame;
@@ -152,13 +152,9 @@ final class FrameBake {
         return twin;
     }
 
-    private static boolean bakesColour(int blurRadiusDp, int vibrancy, int frameTint) {
-        return GlassVibrancy.bakes(blurRadiusDp, vibrancy) || GlassFrameTint.bakes(blurRadiusDp, frameTint);
-    }
-
     @Nullable
     private static Bitmap doBake(@NonNull Context context, @NonNull Bitmap sourceBitmap,
-                                 int blurRadiusDp, int vibrancy, int frameTint, boolean hardware) {
+                                 int blurRadiusDp, int vibrancy, boolean hardware) {
         float blurRadiusPx = ViewUtils.dpToPx(context, Math.max(0, blurRadiusDp));
         if (blurRadiusPx <= 0f) {
             return sharp(sourceBitmap, hardware);
@@ -172,8 +168,8 @@ final class FrameBake {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !sGpuFailed) {
             try {
                 // Null only for an interrupted worker; RenderScript would be wasted on it too.
-                float[] colour = bakesColour(blurRadiusDp, vibrancy, frameTint)
-                    ? GlassVibrancy.bakeMatrix(vibrancy, frameTint) : null;
+                float[] colour = GlassVibrancy.bakes(blurRadiusDp, vibrancy)
+                    ? GlassVibrancy.bakeMatrix(vibrancy) : null;
                 return WallpaperGpuBlur.bake(sourceBitmap, scaledWidth, scaledHeight,
                     WallpaperBlurSizing.gpuBlurRadius(scriptRadius), colour, hardware);
             } catch (Throwable e) {
@@ -184,7 +180,7 @@ final class FrameBake {
             }
         }
         Bitmap blurred = renderScriptBlur(context, sourceBitmap, scaledWidth, scaledHeight, scriptRadius);
-        return blurred == null ? null : finish(blurred, blurRadiusDp, vibrancy, frameTint, hardware);
+        return blurred == null ? null : finish(blurred, blurRadiusDp, vibrancy, hardware);
     }
 
     /** RenderScript's intrinsic, below Android 12 and after a GPU bake failed. */

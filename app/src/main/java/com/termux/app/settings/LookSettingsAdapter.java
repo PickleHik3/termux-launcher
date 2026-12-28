@@ -13,7 +13,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -27,7 +26,7 @@ import java.util.Locale;
  * {@code onChanged} (the chrome re-dress) itself, so the applier adds nothing.
  *
  * <p>Values are text in the verb's own words, trimmed to what a setter takes back: a blur is its
- * stop ({@code 3}, not {@code 3 (8dp)}), a Background blur its dp, a colour its name.</p>
+ * stop ({@code 3}, not {@code 3 (8dp)}), a Background blur its dp.</p>
  */
 public final class LookSettingsAdapter implements SettingAdapter {
     private static final String PREFIX = "look.";
@@ -129,8 +128,6 @@ public final class LookSettingsAdapter implements SettingAdapter {
         switch (target.property) {
             case "blur": what = "blur"; how = "How frosted the glass is, from clear to heavily frosted."; break;
             case "opacity": what = "opacity"; how = "How solid the glass is, in percent."; break;
-            case "tint": what = "tint"; how = "How strongly the theme colour tints the glass, in percent."; break;
-            case "colour": what = "tint colour"; how = "Which theme colour tints the glass."; break;
             case "depth": what = "depth"; how = "How strongly the glass bends the wallpaper at its edge, in dp."; break;
             case "corners": what = "corners"; how = "How round the Dock, the top bar, the keyboard and the windows are, in dp."; break;
             case "shine": what = "shine"; how = "How much light catches the glass's rim and lens."; break;
@@ -163,12 +160,6 @@ public final class LookSettingsAdapter implements SettingAdapter {
                 SettingRefresh.LISTENER);
         }
         LookGrid.Property property = LookGrid.Property.forKey(LookCommand.gridKey(target.property));
-        if (property == LookGrid.Property.TINT_HUE) {
-            return SettingDeclaration.choice(id, SettingDeclaration.Store.APP_PREFERENCES, id,
-                Arrays.asList("primary", "secondary", "tertiary"),
-                Arrays.asList("primary", "secondary", "tertiary"),
-                LookCommand.render(property, property.shipped), true, SettingRefresh.LISTENER);
-        }
         return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
             property.min, property.max, SettingDeclaration.visibleStep(property.min, property.max),
             property.clamp(property.shipped), SettingRefresh.LISTENER);

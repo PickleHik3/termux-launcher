@@ -49,7 +49,7 @@ public class GlassProgramGoldenTest {
         looks.put("edge 40", base.withEdgeShare(40));
         looks.put("clear face", base.withFaceTerms(60, 20, 30));
         looks.put("shine 150", base.withShine(150));
-        looks.put("coloured", base.withColour(140, 0x3366AAFF));
+        looks.put("coloured", base.withColour(140));
         StringBuilder out = new StringBuilder();
         for (Map.Entry<String, GlassRefraction.Look> look : looks.entrySet()) {
             for (Way way : Way.values()) {
@@ -66,7 +66,7 @@ public class GlassProgramGoldenTest {
         // left unwritten would read 0 on the phone, whatever the surface said.
         RecordingUniforms record = new RecordingUniforms();
         GlassRefraction.Program program = GlassRefraction.Program.recording(2f, record);
-        program.setLook(GlassRefraction.Look.DEFAULT.withColour(140, 0x3366AAFF));
+        program.setLook(GlassRefraction.Look.DEFAULT.withColour(140));
         program.setRect(0f, 0f, 300f, 120f, 24f);
         android.graphics.Shader frame = new android.graphics.BitmapShader(
             android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888),
