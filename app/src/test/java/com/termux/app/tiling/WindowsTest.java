@@ -544,15 +544,20 @@ public class WindowsTest {
     }
 
     @Test
-    public void aPushAnOlderVersionLeftInsideAGridIsFittedWhateverTheSwitch() {
-        Windows.Node grid = new Windows.Split(false, 0.5f, 60f, 0f, false, new Windows.Leaf(1), new Windows.Leaf(2));
-        Windows.Node root = new Windows.Split(true, 0.5f, 0f, 0f, false, grid, new Windows.Leaf(3));
-        Windows.State saved = new Windows.State(java.util.Collections.singletonList(
-            new Windows.Window(root, new long[] {1})), 1, 0);
-        assertTrue(at(Windows.arrange(saved, PHONE), 2).right > W);
-        Windows.Arranged fit = Windows.arrange(Windows.fit(saved, PHONE), PHONE);
+    public void aPushLeftInsideAGridIsFittedWhereItsEdgeTrades() {
+        // Side by side over one long pane: fitted with Fit panes on, left pushed with it off.
+        Windows.Node across = new Windows.Split(false, 0.5f, 60f, 0f, false, new Windows.Leaf(1), new Windows.Leaf(2));
+        Windows.State saved = new Windows.State(java.util.Collections.singletonList(new Windows.Window(
+            new Windows.Split(true, 0.5f, 0f, 0f, false, across, new Windows.Leaf(3)), new long[] {1})), 1, 0);
+        assertSame(saved, Windows.fit(saved, PHONE));
+        Windows.Arranged fit = Windows.arrange(Windows.fit(saved, PHONE.withFits(true)), PHONE);
         assertRect(at(fit, 1), 0, 0, 222.02f, 396);
         assertRect(at(fit, 2), 230.02f, 0, W, 396);
+        // One over the other beside a long pane: fitted whatever the switch.
+        Windows.Node stacked = new Windows.Split(true, 0.5f, 60f, 0f, false, new Windows.Leaf(1), new Windows.Leaf(2));
+        saved = new Windows.State(java.util.Collections.singletonList(new Windows.Window(
+            new Windows.Split(false, 0.5f, 0f, 0f, false, stacked, new Windows.Leaf(3)), new long[] {1})), 1, 0);
+        assertEquals(H, at(Windows.arrange(Windows.fit(saved, PHONE), PHONE), 2).bottom, EPS);
     }
 
     @Test
@@ -567,6 +572,22 @@ public class WindowsTest {
         Windows.Arranged past = Windows.arrange(drag.to(40f), PHONE);
         assertRect(at(past, 3), 244, 0, W, H);
         assertRect(at(past, 2), 0, 0, 236, H);
+    }
+
+    @Test
+    public void withFitPanesOffTwoPanesUnderALongOnePushOffTheWindowsSideAndTheOneInFocusComesBack() {
+        // 1 over 2 beside 3.
+        Windows.State state = open(1, 2, 3);
+        float width = at(Windows.arrange(state, PHONE), 3).right - at(Windows.arrange(state, PHONE), 3).left;
+        Windows.State pushed = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 3, PHONE), 1, PHONE).to(60f);
+        Windows.Arranged a = Windows.arrange(pushed, PHONE);
+        assertEquals("3 keeps its width", width, at(a, 3).right - at(a, 3).left, EPS);
+        assertEquals("and runs past the window", W + 60f, at(a, 3).right, EPS);
+        assertEquals("cut at the window's side", W, at(a, 3).clip.right, EPS);
+        assertEquals("focus brings it whole", W, at(Windows.arrange(Windows.focus(pushed, 3), PHONE), 3).right, EPS);
+        Windows.Metrics fits = PHONE.withFits(true);
+        assertEquals("Fit panes on trades", W, at(Windows.arrange(
+            Windows.beginDrag(state, Windows.edgeBetween(state, 2, 3, fits), 1, fits).to(60f), fits), 3).right, EPS);
     }
 
     // ---- a later drag continues a push ---------------------------------------------------------
