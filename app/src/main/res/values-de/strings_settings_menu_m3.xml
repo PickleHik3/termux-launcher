@@ -99,7 +99,7 @@
     <string name="settings_diagnostics_checks_header">Tests</string>
     <string name="settings_about_app_header">App</string>
     <string name="settings_about_project_header">Projekt</string>
-    <string name="settings_accessibility_optional_summary">Wird nur zum Sperren per Doppeltippen auf die A–Z-Reihe verwendet. Shizuku kann dasselbe ohne sie.</string>
+    <string name="settings_accessibility_optional_summary">Wird nur für Gesten auf Home verwendet, die den Bildschirm sperren oder Benachrichtigungen und Schnelleinstellungen öffnen. Shizuku kann dasselbe ohne sie.</string>
     <string name="settings_voice_group_speech">Sprache</string>
     <string name="settings_voice_group_listening">Zuhören</string>
     <string name="settings_voice_details_title">Feineinstellung</string>

@@ -131,7 +131,7 @@
     <string name="settings_about_project_header">Project</string>
 
     <!-- Permissions: an optional service is not a warning -->
-    <string name="settings_accessibility_optional_summary">Used only for double-tap to lock the A–Z row. Shizuku does the same without it.</string>
+    <string name="settings_accessibility_optional_summary">Used only for Home gestures that lock the screen or open notifications and quick settings. Shizuku does the same without it.</string>
 
     <!-- Voice input page -->
     <string name="settings_voice_group_speech">Speech</string>

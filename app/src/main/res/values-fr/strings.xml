@@ -3129,13 +3129,13 @@
     <string name="setup_card_shizuku_description">Connectez Shizuku ou root pour voir l’utilisation du CPU dans le Dock et verrouiller l’écran d’un double appui.</string>
     <string name="setup_card_shizuku_step">Installez et démarrez Shizuku, ou autorisez root</string>
     <string name="setup_card_accessibility_name">Service d’accessibilité</string>
-    <string name="setup_card_accessibility_description">Facultatif : une autre façon de verrouiller l’écran par double appui sur la bande A–Z.</string>
+    <string name="setup_card_accessibility_description">Facultatif : une autre façon de verrouiller l’écran ou d’ouvrir les notifications d’un geste sur l’accueil.</string>
     <string name="setup_card_accessibility_step">Activer le service de verrouillage</string>
     <string name="setup_card_notifications_name">Autorisation de notification</string>
     <string name="setup_card_notifications_description">Autorisez Trmx Launcher à afficher ses notifications, dont les commandes des sessions de terminal.</string>
     <string name="setup_card_notifications_step">Autoriser les notifications de l’appli</string>
     <string name="setup_card_access_name">Accès aux notifications</string>
-    <string name="setup_card_access_description">Lit les notifications des autres applis pour les cartes épinglées et les points de notification.</string>
+    <string name="setup_card_access_description">Lit les notifications des autres applis pour les pastilles de notification, le Dock et les widgets de notifications.</string>
     <string name="setup_card_access_step">Autoriser l’accès aux notifications</string>
     <string name="setup_card_pinned_name">Notifs épinglées</string>
     <string name="setup_card_pinned_description">Choisissez les notifications essentielles à garder en haut. Filtrez par appli, mots-clés ou les deux.</string>

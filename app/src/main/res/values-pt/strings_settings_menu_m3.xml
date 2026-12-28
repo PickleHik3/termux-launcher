@@ -99,7 +99,7 @@
     <string name="settings_diagnostics_checks_header">Verificações</string>
     <string name="settings_about_app_header">App</string>
     <string name="settings_about_project_header">Projeto</string>
-    <string name="settings_accessibility_optional_summary">Usada só para bloquear com toque duplo na linha A–Z. O Shizuku faz o mesmo sem ela.</string>
+    <string name="settings_accessibility_optional_summary">Usado só para os gestos do Início que bloqueiam a tela ou abrem notificações e configurações rápidas. O Shizuku faz o mesmo sem ele.</string>
     <string name="settings_voice_group_speech">Fala</string>
     <string name="settings_voice_group_listening">Escuta</string>
     <string name="settings_voice_details_title">Ajuste fino</string>

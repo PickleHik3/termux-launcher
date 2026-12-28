@@ -3174,13 +3174,13 @@
     <string name="setup_card_shizuku_description">Подключите Shizuku или root, чтобы видеть загрузку CPU в Dock и блокировать экран двойным касанием.</string>
     <string name="setup_card_shizuku_step">Установите и запустите Shizuku или дайте root</string>
     <string name="setup_card_accessibility_name">Служба специальных возможностей</string>
-    <string name="setup_card_accessibility_description">Необязательно: ещё один способ блокировать экран двойным касанием полосы A–Z.</string>
+    <string name="setup_card_accessibility_description">Необязательно: ещё один способ блокировать экран или открывать уведомления жестом на главном экране.</string>
     <string name="setup_card_accessibility_step">Включить службу блокировки экрана</string>
     <string name="setup_card_notifications_name">Разрешение на уведомления</string>
     <string name="setup_card_notifications_description">Разрешите Trmx Launcher показывать свои уведомления, в том числе управление сеансами терминала.</string>
     <string name="setup_card_notifications_step">Разрешить уведомления приложения</string>
     <string name="setup_card_access_name">Доступ к уведомлениям</string>
-    <string name="setup_card_access_description">Чтение уведомлений других приложений для закреплённых карточек и точек на значках.</string>
+    <string name="setup_card_access_description">Чтение уведомлений других приложений для точек уведомлений, Dock и виджетов уведомлений.</string>
     <string name="setup_card_access_step">Разрешить доступ к уведомлениям</string>
     <string name="setup_card_pinned_name">Закреплённые</string>
     <string name="setup_card_pinned_description">Выберите важные уведомления, которые останутся на верхней панели: по приложению, ключевым словам или обоим.</string>
