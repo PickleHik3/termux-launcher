@@ -981,6 +981,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             }
             return null;
         }
+        if (welcome) com.termux.app.terminal.WelcomeLogo.rest(newTermuxSession.getTerminalSession(), mHandler);
         newTermuxSession.getTerminalSession().setBoldWithBright(mProperties.shouldDrawBoldTextWithBrightColors());
         boolean firstSession = mShellManager.mTermuxSessions.isEmpty();
         mShellManager.mTermuxSessions.add(newTermuxSession);

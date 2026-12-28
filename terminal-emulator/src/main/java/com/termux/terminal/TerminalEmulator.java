@@ -2011,6 +2011,40 @@ public final class TerminalEmulator {
     }
 
     /** Hand the bytes to Ghostty in one write. Nothing is copied until the next sync. */
+    /** When the Ghostty core was last handed output. */
+    private long mGhosttyWrittenAt;
+    /** With no output for this long, none is waiting for the rest of an escape sequence. */
+    private static final long GHOSTTY_QUIET_MILLIS = 250;
+
+    /**
+     * Let go of every frame of the animation {@code image}, of {@code frames}, but the last, which stays
+     * on show. False when there is nothing to do it to yet: the image has not come, or output is coming in.
+     */
+    public boolean keepLastFrame(int image, int frames) {
+        if (mGhostty == null) return mKittyGraphics.keepLastFrame(image);
+        if (mClock.nowMillis() - mGhosttyWrittenAt < GHOSTTY_QUIET_MILLIS) return false;
+        // Ghostty keeps images per screen and works on the one in front, so a program's full screen steps
+        // aside for it. Mode 47 only switches; the cursor it copies to the main screen is one no way back
+        // to that screen uses (1049 restores the saved one, 47 and 1047 copy again).
+        flushBatchedOutput();
+        boolean aside = isAlternateBufferActive();
+        if (aside) writeGhostty("\033[?47l");
+        boolean there = mGhostty != null && mGhostty.imageInfo(image, new long[3]);
+        if (there) {
+            StringBuilder deletes = new StringBuilder();
+            for (int i = 1; i < frames; i++) deletes.append("\033_Ga=d,d=f,q=2,r=1,i=").append(image).append("\033\\");
+            writeGhostty(deletes.toString());
+        }
+        if (aside) writeGhostty("\033[?47h");
+        flushBatchedOutput();
+        return there;
+    }
+
+    private void writeGhostty(String text) {
+        byte[] bytes = text.getBytes(StandardCharsets.US_ASCII);
+        writeGhostty(bytes, bytes.length);
+    }
+
     private void writeGhostty(byte[] buffer, int length) {
         if (length <= 0) return;
         // A hold past its deadline ends before more output is parsed, as the Java core's does on
@@ -2023,6 +2057,7 @@ public final class TerminalEmulator {
         try {
             mGhostty.write(buffer, 0, length);
             mGhosttyPending = true;
+            mGhosttyWrittenAt = mClock.nowMillis();
         } catch (RuntimeException e) {
             // The write may have been parsed in part; later output goes to the Java parser.
             ghosttyFailed(e);

@@ -566,13 +566,37 @@ public class GhosttyKittyGraphicsTest extends TerminalTestCase {
         assertNull("it rests", mRecording.pending);
         assertTrue("on the logo", java.util.Arrays.equals(still, shownPixels()));
 
-        enterString(new String(welcome("settle"), java.nio.charset.StandardCharsets.UTF_8));
+        mTerminal.setClockForTests(() -> mNow);
+        enterString("$ ");
+        assertFalse("output is coming in", mTerminal.keepLastFrame(LOGO, 31));
+        mNow += 3000;
+        assertTrue(mTerminal.keepLastFrame(LOGO, 31));
         assertTrue("still the logo", java.util.Arrays.equals(still, shownPixels()));
         assertNull(mRecording.pending);
         // 31 of the store's 32 MB: there is room for it beside the logo only once the frames are gone.
         enterString(apc("a=t,i=20,f=32,s=1024,v=7936,o=z,q=2", zeros(1024 * 7936 * 4)));
         assertEquals("the logo stays beside it", 1, collect().size());
     }
+
+    /** The engine keeps pictures per screen, and a program in full screen has the other one in front. */
+    public void testTheWelcomesFramesGoWhileAProgramIsFullScreen() throws Exception {
+        if (!ghostty(41, 10)) return;
+        enterString(new String(welcome("play-dark"), java.nio.charset.StandardCharsets.UTF_8) + "\r\n\n\n\nmain$ ");
+        mTerminal.setClockForTests(() -> mNow);
+        enterString("\033[?1049h\033[H\033[32mprogram\033[5;7Hx");
+        mNow += 3000;
+        assertTrue(mTerminal.keepLastFrame(LOGO, 31));
+        assertTrue("the program is still in front", mTerminal.isAlternateBufferActive());
+        enterString("y");
+        assertEquals("where it was", "program", mTerminal.getScreen().getSelectedText(0, 0, 6, 0));
+        assertEquals("xy", mTerminal.getScreen().getSelectedText(6, 4, 7, 4));
+        enterString("\033[?1049l!");
+        assertEquals("and so is the prompt", "main$ !", mTerminal.getScreen().getSelectedText(0, 4, 6, 4));
+        enterString(apc("a=t,i=20,f=32,s=1024,v=7936,o=z,q=2", zeros(1024 * 7936 * 4)));
+        assertEquals("room beside the logo", 1, collect().size());
+    }
+
+    private static final int LOGO = 0x74726D78;
 
     private int[] shownPixels() {
         return mBitmaps.pixels.get(collect().get(0).getBitmap()).clone();

@@ -9,6 +9,8 @@ import com.termux.terminal.TerminalContent;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
 
+import com.termux.app.terminal.WelcomeLogo;
+
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
@@ -63,16 +65,12 @@ public class MotdScriptTest {
         Assume.assumeTrue("needs sh", new File("/bin/sh").canExecute());
         script = folder.newFile("motd.sh");
         motion = folder.newFolder("motion");
-        for (String name : new String[] {"play-dark", "play-light", "settle"}) try (InputStream in = asset(name)) {
+        for (String name : new String[] {"play-dark", "play-light"}) try (InputStream in = asset(name)) {
             Files.copy(in, new File(motion, name).toPath());
         }
         install("en");
         home = folder.newFolder("home");
         bin = folder.newFolder("bin");
-        // The last frame's wait is the terminal's, not the test's.
-        File sleep = new File(bin, "sleep");
-        Files.write(sleep.toPath(), "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
-        assertTrue(sleep.setExecutable(true));
     }
 
     private void install(@NonNull String language) throws IOException {
@@ -129,16 +127,18 @@ public class MotdScriptTest {
         assertTrue(sliver.contains("Trmx Launcher"));
     }
 
-    /** Where the launcher asks for it the logo arrives moving, and only the logo is left afterwards. */
+    /** Where the launcher asks for it the logo arrives moving, with the frames it later lets go of. */
     @Test public void theLogoArrivesMovingWhereItIsAskedTo() throws Exception {
         needsATerminal();
         background("#0E1A15");
         assertFalse("elsewhere it is still", run(41, true).contains("a=f"));
         welcome = true;
         String output = run(41, true);
-        int plays = output.indexOf(text("play-dark"));
-        assertTrue(plays >= 0);
-        assertTrue("the frames go after they came", output.indexOf(text("settle")) > plays);
+        assertTrue(output.contains(text("play-dark")));
+        for (String theme : new String[] {"play-dark", "play-light"}) {
+            String frame = "a=f,i=" + WelcomeLogo.IMAGE + ",";
+            assertEquals("the launcher knows " + theme, WelcomeLogo.FRAMES, text(theme).split(frame, -1).length);
+        }
         assertTrue(new File(motion, "play-dark").delete());
         String without = run(41, true);
         assertTrue("without its files the logo is still there", without.contains("\033_G"));

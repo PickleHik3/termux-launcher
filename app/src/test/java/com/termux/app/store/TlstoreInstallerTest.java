@@ -220,7 +220,7 @@ public class TlstoreInstallerTest {
 
     @Test public void theWelcomesAnimationIsInstalledWhereTheScriptLooks() throws IOException {
         installer.install();
-        for (String name : new String[] {"play-dark", "play-light", "settle"})
+        for (String name : new String[] {"play-dark", "play-light"})
             assertEquals("motd/" + name, text(new File(libexec, TlstoreInstaller.MOTION_DIR + "/" + name)));
     }
 

@@ -87,7 +87,7 @@ public final class TlstoreInstaller {
      *  own welcome text, not part of the pinned tlstore release (see {@code app/tlstore.lock}). */
     private static final String MOTD_ASSET = "motd.sh";
     /** The welcome's logo as it arrives, made by {@code scripts/welcome-motion.py}; {@code motd.sh} prints them. */
-    private static final String[] MOTION_ASSETS = {"motd/play-dark", "motd/play-light", "motd/settle"};
+    private static final String[] MOTION_ASSETS = {"motd/play-dark", "motd/play-light"};
     /** Where they go in the store's folder. */
     @VisibleForTesting static final String MOTION_DIR = "welcome";
     /** {@code tlstore/tlstore-ui-<abi>}, e.g. {@code tlstore/tlstore-ui-arm64-v8a}. */

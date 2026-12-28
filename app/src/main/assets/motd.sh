@@ -88,10 +88,9 @@ shut() {
 printf '\n'
 if [ -n "$art" ]; then
   # The image occupies 16 columns by three rows. C=1 leaves the cursor in place.
-  if [ -n "$TERMUX_LAUNCHER_WELCOME" ] && [ -r "$motion/play-$art" ] && [ -r "$motion/settle" ]; then
-    # It plays once, then lets go of every frame but the last, the logo.
+  if [ -n "$TERMUX_LAUNCHER_WELCOME" ] && [ -r "$motion/play-$art" ]; then
+    # It plays once and stands on the last frame, the logo; the launcher then lets go of the others.
     cat "$motion/play-$art"
-    (sleep 3; cat "$motion/settle") &
   else
     case "$art" in
       dark) : # @dark@

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Draws the terminal welcome's logo as it arrives, from the logo that ships: app/src/main/assets/motd/.
 
-    scripts/welcome-motion.py            writes play-dark, play-light and settle beside the logos
+    scripts/welcome-motion.py            writes play-dark and play-light beside the logos
     scripts/welcome-motion.py --sheet F  also draws every frame into the picture F, to look at
 
 A cursor blinks after the prompt, runs on as the house's floor, wall and roof, hops off the roof's end
 and opens into the x, while the name fades in. play-* holds the frames as Kitty graphics commands,
-ready to print: the terminal plays them once and rests on the last, which is the logo itself. settle
-deletes every frame but that one, so nothing of the animation stays in memory.
+ready to print: the terminal plays them once and rests on the last, which is the logo itself. The
+launcher then lets go of the others: WelcomeLogo.java names the picture and counts its frames.
 """
 import base64, io, math, sys
 from pathlib import Path
@@ -90,7 +90,7 @@ def command(first, following, data):
 
 
 def main():
-    sheet, most = [], 0
+    sheet = []
     for theme in COLOURS:
         logo, colours = Image.open(HERE / f"{theme}.png").convert("RGBA"), gradient(theme)
         shots = []  # (picture, how long it stands)
@@ -107,9 +107,8 @@ def main():
                 out += f"\033_Ga=a,i={IMAGE},r=1,z={ms},s=2,q=2\033\\"
             else: out += command(f"a=f,i={IMAGE},f=100,z={ms},q=2", "a=f,q=2", data)
         (HERE / f"play-{theme}").write_text(out)
-        most = max(most, len(shots)); sheet.append([s for s, _ in shots])
+        sheet.append([s for s, _ in shots])
         print(theme, len(shots), "frames,", sum(ms for _, ms in shots), "ms,", round(len(out) / 1024), "KB")
-    (HERE / "settle").write_text(f"\033_Ga=d,d=f,i={IMAGE},r=1,q=2\033\\" * (most - 1))
     if "--sheet" in sys.argv:
         cols = 8; rows = [math.ceil(len(s) / cols) for s in sheet]; out = Image.new("RGB", (cols * 224, sum(rows) * 84)); y = 0
         for shots, n, bg in zip(sheet, rows, ("#0E1A15", "#FEFDF1")):
