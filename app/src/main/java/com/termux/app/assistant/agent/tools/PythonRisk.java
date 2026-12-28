@@ -158,9 +158,9 @@ final class PythonRisk {
         if (here.tooDeep() || start >= what[1]) return Risk.CHANGE;
         char first = shape.charAt(start);
         if ((first != '[' && first != '(') || fellow[start] < 0) return BashRisk.of(path(what), here.run());
-        StringBuilder words = new StringBuilder();
-        for (int[] word : split(start + 1, fellow[start])) words.append(path(word)).append(' ');
-        return BashRisk.of(words.toString(), here.run());
+        List<String> words = new ArrayList<>();
+        for (int[] word : split(start + 1, fellow[start])) words.add(path(word));
+        return BashRisk.words(words.toArray(new String[0]), null, here.run());
     }
 
     /** Whether the mode at {@code which}, or named {@code mode=}, lets it write. One not to be read may. */

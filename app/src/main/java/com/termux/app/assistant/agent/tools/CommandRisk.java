@@ -20,10 +20,11 @@ final class CommandRisk {
     private static final Set<String> DELETES = set("rm", "rmdir", "shred", "dd", "truncate", "mv", "wipefs", "unlink", "rename", "srm", "trash-put");
     private static final Set<String> READS = set("ls", "cat", "head", "tail", "grep", "egrep", "fgrep", "rg", "wc", "pwd", "echo",
         "printf", "which", "type", "file", "stat", "du", "df", "ps", "date", "uname", "cut", "tr",
-        "jq", "diff", "cmp", "id", "whoami", "test", "[", "[[", "true", "false", "cd", "less", "more", "basename", "dirname",
+        "jq", "diff", "cmp", "id", "whoami", "test", "[", "[[", "true", "false", "less", "more", "basename", "dirname",
         "realpath", "readlink", "sleep", "nproc", "free", "uptime", "hostname", "getprop", "column", "fold", "nl", "tac",
-        "md5sum", "sha1sum", "sha256sum", "xxd", "hexdump", "strings", "printenv", "locate", "man", "help",
-        "seq", "expr", "top", "htop", "pgrep", "lsof", "ip", "ifconfig", "ping", "dig", "nslookup", "export", "set", "fi", "done");
+        "md5sum", "sha1sum", "sha256sum", "hexdump", "strings", "printenv", "locate", "man", "help",
+        "seq", "expr", "top", "htop", "pgrep", "lsof", "ip", "ifconfig", "ping", "dig", "nslookup", "export", "set", "fi", "done",
+        "for", "case", "esac", "select", "read", "break", "continue", "return", "exit", "local", "declare", "shift", "unset", "wait", ":", "cd", "pushd", "popd");
     private static final Set<String> GIT_READS = set("status", "log", "diff", "show", "blame", "ls-files", "rev-parse",
         "describe", "shortlog", "grep", "ls-remote", "cat-file", "fetch", "version", "help");
     /** Send something out in the user's name. */
@@ -44,9 +45,9 @@ final class CommandRisk {
     @NonNull
     static Risk of(@NonNull String command, @NonNull String[] rest, @NonNull Ground here) {
         if (ROOT.contains(command) || PRIVATE.contains(command)) return Risk.ALWAYS;
-        if (rest.length == 1 && rest[0].equals("--help")) return Risk.READ;
+        if (rest.length == 1 && rest[0].matches("--help|--version")) return Risk.READ;
         if (SENDS.contains(command) || command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
-        if (DELETES.contains(command)) return deletes(rest, here);
+        if (DELETES.contains(command)) return command.equals("dd") ? images(rest, here) : deletes(rest, here);
         List<String> named = named(rest);
         switch (command) {
             case "launcherctl":
@@ -58,22 +59,22 @@ final class CommandRisk {
             case "fd":
             case "fdfind":
                 for (int i = 0; i < rest.length; i++) {
-                    if (rest[i].matches("-[a-zA-Z]*[xX]|--exec|--exec-batch")) return BashRisk.words(from(rest, i + 1), here.fed());
+                    if (rest[i].matches("-[a-zA-Z]*[xX]|--exec|--exec-batch")) return found(from(rest, i + 1), here.fed(false));
                 }
                 return Risk.READ;
             case "ssh":
                 for (int i = 0; i < rest.length; i++) {
                     if (rest[i].startsWith("-")) i += rest[i].matches("-[a-zA-Z]*[bcDEeFIiJLlmOopQRSWw]") ? 1 : 0;
-                    else return max(Risk.CHANGE, BashRisk.words(from(rest, i + 1), here.fed()));
+                    else return max(Risk.CHANGE, elsewhere(from(rest, i + 1), here));
                 }
                 return Risk.CHANGE;
             case "proot-distro":
                 if (first(named, "list")) return Risk.READ;
                 if (first(named, "remove", "reset", "restore")) return Risk.DESTRUCTIVE;
-                return max(Risk.CHANGE, BashRisk.words(from(rest, after(rest, "--")), here.fed()));
+                return max(Risk.CHANGE, BashRisk.words(from(rest, after(rest, "--")), null, here.away()));
             case "adb":
                 if (has(rest, "uninstall", "clear", "reboot")) return Risk.DESTRUCTIVE;
-                return max(Risk.CHANGE, BashRisk.words(from(rest, after(rest, "shell")), here.fed()));
+                return max(Risk.CHANGE, elsewhere(from(rest, after(rest, "shell")), here));
             case "sed":
                 return hasLike(rest, "--in-place.*|-[nErsuz]*i.*") ? inPlace(rest, "-[nErsuzi]*[ef]", here) : Risk.READ;
             case "perl":
@@ -81,13 +82,18 @@ final class CommandRisk {
                 return hasLike(rest, "-[pnlaw0-9]*i.*") ? inPlace(rest, "-[a-zA-Z0-9]*e", here) : Risk.CHANGE;
             case "awk":
             case "gawk":
-                return has(rest, "inplace") ? each(named, here) : Risk.READ;
+                if (has(rest, "inplace")) return each(named, here);
+                // Its program may write files and run commands of its own.
+                return String.join(" ", rest).matches("(?s).*(\\bsystem\\s*\\(|[>|]\\s*\").*") ? Risk.OVERWRITE : Risk.READ;
             case "mogrify":
                 return each(named, here);
             case "sort":
             case "tree":
                 String into = value(rest, 'o', "--output");
                 return into == null ? Risk.READ : here.writes(into);
+            case "xxd":
+                named = named(rest, "-[lscgo]|-(len|seek|cols|groupsize)");
+                return named.size() > 1 ? max(Risk.CHANGE, here.writes(named.get(1))) : Risk.READ;
             case "uniq":
                 return named.size() > 1 ? here.writes(named.get(1)) : Risk.READ;
             case "cp":
@@ -96,7 +102,7 @@ final class CommandRisk {
             case "ln":
                 return flag(rest, 'f', "--force") ? copies(rest, named, here) : Risk.CHANGE;
             case "rsync":
-                return rsync(rest, named, here);
+                return rsync(rest, here);
             case "tar":
             case "bsdtar":
                 return tar(rest, here);
@@ -138,11 +144,17 @@ final class CommandRisk {
             case "pkill":
             case "killall":
                 // Ends a program, maybe the user's own; nothing of theirs on disk is lost by it. -0 and -l only look.
-                return has(rest, "-0", "-l", "-L") ? Risk.READ : Risk.OVERWRITE;
+                if (has(rest, "-0", "-l", "-L")) return Risk.READ;
+                // The one this command has started itself.
+                for (String each : named) if (!each.equals(ShellLine.CHILD) && !each.matches("%\\d+")) return Risk.OVERWRITE;
+                return named.isEmpty() ? Risk.OVERWRITE : Risk.CHANGE;
             case "tmux":
-                return hasLike(rest, "kill-.*") ? Risk.OVERWRITE : Risk.CHANGE;
+                return max(hasLike(rest, "kill-.*") ? Risk.OVERWRITE : Risk.CHANGE, given(rest, here));
             case "gh":
-                return has(rest, "delete") ? Risk.DESTRUCTIVE : Risk.CHANGE;
+                named = named(rest, "-R|--repo|-X|--method");
+                return named.size() > 1 && named.get(1).equals("delete") || has(rest, "DELETE", "-XDELETE", "--method=DELETE") ? Risk.DESTRUCTIVE : Risk.CHANGE;
+            case "rclone":
+                return first(named, "sync", "move", "moveto", "delete", "deletefile", "purge", "rmdir", "rmdirs", "cleanup", "dedupe") ? Risk.DESTRUCTIVE : Risk.CHANGE;
             case "termux-restore":
             case "termux-reset":
                 return Risk.DESTRUCTIVE;
@@ -160,6 +172,9 @@ final class CommandRisk {
             case "pip":
             case "pip3":
             case "npm":
+            case "yarn":
+            case "pnpm":
+            case "bun":
             case "cargo":
             case "gem":
             case "tlstore":
@@ -168,17 +183,46 @@ final class CommandRisk {
                     : first(named, "list", "search", "show", "info", "list-installed", "list-all", "files", "ls", "view", "freeze", "outdated")
                     ? Risk.READ : Risk.CHANGE;
             default:
-                return READS.contains(command) ? Risk.READ : Risk.CHANGE;
+                return READS.contains(command) ? Risk.READ : max(Risk.CHANGE, given(rest, here));
         }
+    }
+
+    /** A program not known here may run what it is given: words that lose something when run count as run. */
+    private static Risk given(String[] rest, Ground here) {
+        Risk worst = Risk.READ;
+        for (String word : rest) {
+            if (word.indexOf(' ') < 0 && word.indexOf('\n') < 0) continue;
+            Risk risk = BashRisk.of(word, here.within().quiet());
+            if (risk.compareTo(Risk.DESTRUCTIVE) >= 0) worst = max(worst, risk);
+        }
+        return worst;
+    }
+
+    /** What another machine is told to run: its shell gets the words as one line. */
+    private static Risk elsewhere(String[] words, Ground here) {
+        return BashRisk.of(String.join(" ", words), here.away());
+    }
+
+    /** A command run with each thing a search finds. */
+    private static Risk found(String[] words, Ground here) {
+        boolean put = false;
+        for (int i = 0; i < words.length; i++) {
+            put |= words[i].contains("{}");
+            words[i] = words[i].replace("{}", ShellLine.FOUND);
+        }
+        return BashRisk.words(put ? words : BashRisk.with(words, ShellLine.FOUND), null, here);
+    }
+
+    /** {@code dd}, which names its file as {@code of=path}. */
+    private static Risk images(String[] rest, Ground here) {
+        for (String word : rest) if (word.startsWith("of=")) return here.loses(word.substring(3));
+        return Risk.READ;
     }
 
     private static Risk deletes(String[] rest, Ground here) {
         boolean named = false;
-        for (String word : rest) {
-            String path = bare(word);
-            // dd names its file as of=path.
-            if (path.startsWith("of=")) path = path.substring(3);
-            else if (path.isEmpty() || path.startsWith("-") || path.contains("=")) continue;
+        for (String path : rest) {
+            if (path.isEmpty() || path.startsWith("-")) continue;
             named = true;
             if (here.loses(path) == Risk.DESTRUCTIVE) return Risk.DESTRUCTIVE;
         }
@@ -212,7 +256,7 @@ final class CommandRisk {
                 if (verb.equals("write")) return Risk.ALWAYS;
                 if (verb.equals("read") || verb.equals("close")) return Risk.OVERWRITE;
                 if (!verb.equals("open")) return verb.equals("focus") || verb.equals("resize") ? Risk.CHANGE : Risk.READ;
-                return max(Risk.CHANGE, BashRisk.words(opened(rest), here.fed()));
+                return max(Risk.CHANGE, BashRisk.words(opened(rest), null, here.fed(false)));
             case "action":
                 return verb.equals("list") ? Risk.READ : Risk.CHANGE;
             case "volume":
@@ -241,13 +285,13 @@ final class CommandRisk {
         Ground here = from;
         int at = 0;
         while (at < all.length && all[at].startsWith("-")) {
-            if (all[at].equals("-C") && at + 1 < all.length) here = here.in(bare(all[at + 1]));
+            if (all[at].equals("-C") && at + 1 < all.length) here = here.in(all[at + 1]);
             at += all[at].matches("-C|-c|--git-dir|--work-tree|--namespace") ? 2 : 1;
         }
         if (at >= all.length) return Risk.READ;
         String[] rest = from(all, at + 1);
         List<String> named = named(rest);
-        switch (bare(all[at])) {
+        switch (all[at]) {
             case "reset":
                 return has(rest, "--hard", "--merge") ? Risk.DESTRUCTIVE : Risk.CHANGE;
             case "clean":
@@ -262,12 +306,14 @@ final class CommandRisk {
             case "checkout-index":
                 return Risk.DESTRUCTIVE;
             case "checkout":
-                if (has(rest, "-b", "-B", "--orphan")) return Risk.CHANGE;
+                // -B takes a branch that is there away from its own commits.
+                if (has(rest, "-B")) return Risk.DESTRUCTIVE;
+                if (has(rest, "-b", "--orphan")) return Risk.CHANGE;
                 // One word is a branch, unless a file has that name; after a commit stand files.
                 return has(rest, "--", ".") || flag(rest, 'f', "--force") || named.size() > 1 || named.size() == 1 && isFile(named.get(0), here)
                     ? Risk.DESTRUCTIVE : Risk.CHANGE;
             case "switch":
-                return flag(rest, 'f', "--force") || has(rest, "--discard-changes") ? Risk.DESTRUCTIVE : Risk.CHANGE;
+                return flag(rest, 'f', "--force") || has(rest, "--discard-changes", "-C", "--force-create") ? Risk.DESTRUCTIVE : Risk.CHANGE;
             case "push":
                 return flag(rest, 'f', "--force") || flag(rest, 'd', "--delete") || hasLike(rest, "--force-.*|--mirror|--prune|[+:].*")
                     ? Risk.DESTRUCTIVE : Risk.CHANGE;
@@ -289,7 +335,7 @@ final class CommandRisk {
                 if (named.size() < 2 && !hasLike(rest, "--unset.*|--edit|-e|--remove-section")) return Risk.READ;
                 return has(rest, "--global", "--system") ? max(Risk.CHANGE, here.writes("~/.gitconfig")) : Risk.CHANGE;
             default:
-                return GIT_READS.contains(bare(all[at])) ? Risk.READ : Risk.CHANGE;
+                return GIT_READS.contains(all[at]) ? Risk.READ : Risk.CHANGE;
         }
     }
 
@@ -298,25 +344,33 @@ final class CommandRisk {
         return word.matches(".*(\\.[A-Za-z]\\w*|/|\\*.*)") && !word.matches(VERSION) || here.look.folder(path) || here.look.text(path) != null;
     }
 
-    /**
-     * {@code find}, or what is left of it after a {@code ;} or a bracket: what the commands it runs would
-     * do with what it finds. That is not the chat's own for sure.
-     */
-    @NonNull
-    static Risk finds(@NonNull String[] words, @NonNull Ground here) {
+    /** {@code find}: what the commands it runs would do with what it finds. */
+    private static Risk finds(String[] words, Ground here) {
         Risk worst = Risk.READ;
+        boolean own = findsOwn(words, here);
         for (int i = 0; i < words.length; i++) {
-            if (words[i].equals("-delete")) return Risk.DESTRUCTIVE;
-            if (words[i].matches("-(exec|ok)(dir)?")) {
+            if (words[i].equals("-delete")) {
+                worst = max(worst, own ? Risk.CHANGE : Risk.DESTRUCTIVE);
+            } else if (words[i].matches("-(exec|ok)(dir)?")) {
                 int end = i + 1;
-                while (end < words.length && !words[end].equals("+") && !words[end].equals("\\")) end++;
-                worst = max(worst, BashRisk.words(Arrays.copyOfRange(words, i + 1, end), here.fed()));
+                while (end < words.length && !words[end].equals(";") && !(words[end].equals("+") && words[end - 1].equals("{}"))) end++;
+                worst = max(worst, found(Arrays.copyOfRange(words, i + 1, end), here.fed(own)));
                 i = end;
             } else if (words[i].matches("-fprint[0f]?|-fls") && i + 1 < words.length) {
-                worst = max(worst, here.writes(bare(words[++i])));
+                worst = max(worst, here.writes(words[++i]));
             }
         }
         return worst;
+    }
+
+    /** Whether {@code find} with these words looks nowhere but in the chat's own folder. */
+    static boolean findsOwn(@NonNull String[] words, @NonNull Ground here) {
+        for (String word : words) {
+            if (word.matches("-[HLP]")) continue;
+            if (word.startsWith("-") || word.equals("(") || word.equals("!")) break;
+            if (!here.own(Ground.inside(word))) return false;
+        }
+        return here.own("x");
     }
 
     /** In place: which files, after the word that says what to do with them. {@code tells}: an option that says it instead. */
@@ -324,7 +378,7 @@ final class CommandRisk {
         Risk worst = Risk.CHANGE;
         boolean told = false;
         for (int i = 0; i < rest.length; i++) {
-            String word = bare(rest[i]);
+            String word = rest[i];
             if (word.matches(tells) || word.equals("--expression") || word.equals("--file")) {
                 told = true;
                 i++;
@@ -347,14 +401,17 @@ final class CommandRisk {
         return worst;
     }
 
-    private static Risk rsync(String[] rest, List<String> named, Ground here) {
+    private static Risk rsync(String[] rest, Ground here) {
         if (flag(rest, 'n', "--dry-run")) return Risk.READ;
         if (has(rest, "--remove-source-files")) return deletes(rest, here);
+        List<String> named = named(rest, "-[a-zA-Z]*[efTBM]|--(exclude|include|exclude-from|include-from|files-from|filter|rsh|port|bwlimit|max-size|min-size|log-file"
+            + "|backup-dir|suffix|link-dest|compare-dest|copy-dest|partial-dir|temp-dir|chmod|chown|out-format|info|debug|timeout|contimeout|password-file|rsync-path)");
         if (named.size() < 2) return Risk.CHANGE;
         String to = named.get(named.size() - 1);
-        if (hasLike(rest, "--del(ete.*)?")) return max(Risk.CHANGE, here.loses(to));
+        boolean away = to.indexOf(':') > 0;
+        if (hasLike(rest, "--del(ete.*)?")) return away ? Risk.DESTRUCTIVE : max(Risk.CHANGE, here.loses(to));
         // To another machine, or beside what is there.
-        return to.contains(":") || has(rest, "--ignore-existing") ? Risk.CHANGE : fills(to, here);
+        return away || has(rest, "--ignore-existing") ? Risk.CHANGE : fills(to, here);
     }
 
     private static Risk tar(String[] given, Ground here) {
@@ -374,7 +431,7 @@ final class CommandRisk {
     private static Risk sevenZip(String[] rest, List<String> named, Ground here) {
         if (first(named, "l", "t")) return Risk.READ;
         if (!first(named, "x", "e")) return named.size() < 2 ? Risk.CHANGE : max(Risk.CHANGE, here.writes(named.get(1)));
-        for (String word : rest) if (word.startsWith("-o")) return fills(bare(word.substring(2)), here);
+        for (String word : rest) if (word.startsWith("-o")) return fills(word.substring(2), here);
         return fills(null, here);
     }
 
@@ -387,7 +444,7 @@ final class CommandRisk {
         Risk worst = Risk.CHANGE;
         for (int i = 0; i + 1 < rest.length; i++) {
             boolean names = rest[i].matches(command.equals("curl") ? "-[a-zA-Z#]*o|--output" : "-[a-zA-Z]*[oO]|--output-document|--output-file");
-            if (names && !rest[i + 1].equals("-")) worst = max(worst, here.writes(bare(rest[i + 1])));
+            if (names && !rest[i + 1].equals("-")) worst = max(worst, here.writes(rest[i + 1]));
         }
         return worst;
     }
@@ -408,10 +465,21 @@ final class CommandRisk {
 
     // --- Words
 
-    /** The words that are no options, without their quotes. The value of an option is among them. */
-    private static List<String> named(String[] words) {
+    /** The words that are no options. The value of an option is among them. */
+    @NonNull
+    static List<String> named(@NonNull String[] words) {
         List<String> named = new ArrayList<>();
-        for (String word : words) if (!word.startsWith("-") && !bare(word).isEmpty() && !word.equals("\\")) named.add(bare(word));
+        for (String word : words) if (!word.startsWith("-") && !word.isEmpty()) named.add(word);
+        return named;
+    }
+
+    /** The same without the words that the options {@code takes} take. */
+    private static List<String> named(String[] words, String takes) {
+        List<String> named = new ArrayList<>();
+        for (int i = 0; i < words.length; i++) {
+            if (words[i].matches(takes)) i++;
+            else if (!words[i].startsWith("-") && !words[i].isEmpty()) named.add(words[i]);
+        }
         return named;
     }
 
@@ -420,12 +488,12 @@ final class CommandRisk {
     }
 
     static boolean has(String[] words, String... any) {
-        for (String word : words) if (Arrays.asList(any).contains(bare(word))) return true;
+        for (String word : words) if (Arrays.asList(any).contains(word)) return true;
         return false;
     }
 
-    private static boolean hasLike(String[] words, String pattern) {
-        for (String word : words) if (bare(word).matches(pattern)) return true;
+    static boolean hasLike(String[] words, String pattern) {
+        for (String word : words) if (word.matches(pattern)) return true;
         return false;
     }
 
@@ -436,10 +504,10 @@ final class CommandRisk {
 
     /** The value of the option {@code letter} or {@code whole}: the word after it, or what it is joined with. */
     @Nullable
-    private static String value(String[] words, char letter, String whole) {
+    static String value(String[] words, char letter, String whole) {
         for (int i = 0; i < words.length; i++) {
-            String word = bare(words[i]);
-            if (word.equals(whole) || word.matches("-[a-zA-Z0-9]*" + letter)) return i + 1 < words.length ? bare(words[i + 1]) : null;
+            String word = words[i];
+            if (word.equals(whole) || word.matches("-[a-zA-Z0-9]*" + letter)) return i + 1 < words.length ? words[i + 1] : null;
             if (word.startsWith(whole + "=")) return word.substring(whole.length() + 1);
             if (word.length() > 2 && word.startsWith("-" + letter)) return word.substring(2);
         }
@@ -448,17 +516,12 @@ final class CommandRisk {
 
     /** Where the words after {@code mark} begin; their end when it does not stand there. */
     private static int after(String[] words, String mark) {
-        for (int i = 0; i < words.length; i++) if (bare(words[i]).equals(mark)) return i + 1;
+        for (int i = 0; i < words.length; i++) if (words[i].equals(mark)) return i + 1;
         return words.length;
     }
 
     static String[] from(String[] words, int first) {
         return Arrays.copyOfRange(words, Math.min(first, words.length), words.length);
-    }
-
-    @NonNull
-    static String bare(@NonNull String word) {
-        return word.replace("\"", "").replace("'", "");
     }
 
     @NonNull

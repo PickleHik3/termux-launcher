@@ -10,7 +10,9 @@ import com.termux.app.assistant.agent.ToolOutput;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Where a command or a script runs, and so which of the paths it names are the chat's own. */
 final class Ground {
@@ -18,6 +20,8 @@ final class Ground {
     static final String UNKNOWN = "$1";
     /** A script that runs a script that runs a script: this deep and no further. */
     private static final int SCRIPTS_DEEP = 3;
+    private static final int INNER_MOST = 40;
+    private static final int WORDS_MOST = 100_000;
     private static final int LINE_SHOWN = 120;
 
     /** What is on the phone, for the guess to look at. Paths are whole, {@code ~/…}, or start at the chat's folder. */
@@ -54,71 +58,152 @@ final class Ground {
         }
     };
 
-    @NonNull final Look look;
+    // Set while one is made, never after.
+    @NonNull Look look = BLIND;
     /** The script these words stand in, as it was named; null for what the model typed. */
-    @Nullable final String file;
+    @Nullable String file;
     /** The folder it runs in: empty is the chat's, null one that is not known. */
-    @Nullable final String at;
-    /** Whether all of it runs in {@link #at}. */
-    final boolean sure;
+    @Nullable String at;
+    /** Whether no more is to be known: {@link #at} is where it runs, or it has gone nowhere yet. */
+    boolean sure;
     /** Whether every folder it works in is the chat's own, so that a relative path is. */
-    final boolean stays;
+    boolean stays;
     /** Whether nothing in it names a place outside, so that a path held in a variable is the chat's own too. */
-    final boolean closed;
+    boolean closed;
+    /** Whether paths come to it from elsewhere, so that a variable may hold any. */
+    boolean fed;
+    /** Whether it runs on another machine, or in another system on this one: no path there is the chat's. */
+    boolean away;
     /** Takes the lines of scripts that make the command ask; null when nobody reads them. */
-    @Nullable final List<String> why;
-    private final int depth;
+    @Nullable List<String> why;
+    /** The files the command itself has written so far, with what stands in them: they are not on the phone yet. */
+    private Map<String, String> written;
+    private int scripts;
+    private int inner;
+    /** How many words may still be looked at, for all grounds of one command: the user waits for it. */
+    private int[] left;
 
-    private Ground(Look look, String file, String at, boolean sure, boolean stays, boolean closed, List<String> why, int depth) {
-        this.look = look;
-        this.file = file;
-        this.at = at;
-        this.sure = sure;
-        this.stays = stays;
-        this.closed = closed;
-        this.why = why;
-        this.depth = depth;
+    private Ground() {
+    }
+
+    private Ground copy() {
+        Ground copy = new Ground();
+        copy.look = look;
+        copy.file = file;
+        copy.at = at;
+        copy.sure = sure;
+        copy.stays = stays;
+        copy.closed = closed;
+        copy.fed = fed;
+        copy.away = away;
+        copy.why = why;
+        copy.written = written;
+        copy.scripts = scripts;
+        copy.inner = inner;
+        copy.left = left;
+        return copy;
     }
 
     /** {@code inChatFolder}: false for a command that starts somewhere nobody knows, as in a terminal. */
     @NonNull
     static Ground start(@NonNull Look look, boolean inChatFolder, @Nullable List<String> why) {
-        return new Ground(look, null, inChatFolder ? "" : null, true, inChatFolder, true, why, 0);
+        Ground start = new Ground();
+        start.look = look;
+        start.at = inChatFolder ? "" : null;
+        start.sure = start.closed = true;
+        start.stays = inChatFolder;
+        start.why = why;
+        start.written = new HashMap<>();
+        start.left = new int[]{WORDS_MOST};
+        return start;
     }
 
     @NonNull
     Ground at(@Nullable String at, boolean sure, boolean stays, boolean closed) {
-        return new Ground(look, file, at, sure, stays, closed, why, depth);
+        Ground there = copy();
+        there.at = at;
+        there.sure = sure;
+        there.stays = stays;
+        there.closed = closed;
+        return there;
     }
 
     /** The ground of the script {@code named}. One a terminal was given by a bare name was found in the chat's folder. */
     @NonNull
     Ground script(@NonNull String named) {
-        return new Ground(look, named, at == null ? "" : at, sure, at == null || stays, closed, why, depth + 1);
+        Ground there = run();
+        there.file = named;
+        there.stays |= at == null && sure && !fed && !away;
+        if (at == null) there.at = "";
+        return there;
     }
 
-    /** The ground of a command a program runs: it stands in no other file. */
+    /** The ground of a program written into this command, or run by one: it stands in no other file. */
     @NonNull
     Ground run() {
-        return new Ground(look, file, at, sure, stays, closed, why, depth + 1);
+        Ground there = copy();
+        there.scripts++;
+        there.inner++;
+        return there;
     }
 
-    /** The same for paths that come from elsewhere, as those {@code xargs} hands on. */
+    /** The ground of a command that stands in this one. Where that is a script, its own line is the one to show. */
     @NonNull
-    Ground fed() {
-        return new Ground(look, file, null, false, false, false, why, depth);
+    Ground within() {
+        Ground there = copy();
+        there.inner++;
+        if (file != null) there.why = null;
+        return there;
+    }
+
+    /** The same for paths another program hands on. {@code own}: they are the chat's, for that one looked nowhere else. */
+    @NonNull
+    Ground fed(boolean own) {
+        Ground there = within();
+        there.closed = own;
+        there.fed = !own;
+        return there;
+    }
+
+    /** The same on another machine. */
+    @NonNull
+    Ground away() {
+        Ground there = fed(false).at(null, false, false, false);
+        there.away = true;
+        return there;
     }
 
     /** The same for a program told to work in {@code folder}. */
     @NonNull
     Ground in(@NonNull String folder) {
-        return at(hole(folder) < 0 ? whole(folder) : null, sure, own(folder + "/."), closed);
+        return at(hole(folder) < 0 ? whole(folder) : null, sure, own(inside(folder)), closed);
     }
 
     /** The same with nobody reading the lines. */
     @NonNull
     Ground quiet() {
-        return new Ground(look, file, at, sure, stays, closed, null, depth);
+        Ground there = copy();
+        there.why = null;
+        return there;
+    }
+
+    /** The command writes {@code text} to {@code path}, which it may run later. */
+    void wrote(@NonNull String path, @NonNull String text) {
+        String before = written.get(whole(path));
+        written.put(whole(path), before == null ? text : before + "\n" + text);
+    }
+
+    /** What stands in the script {@code named}, or null when it cannot be read. */
+    @Nullable
+    String text(@NonNull String named) {
+        String text = written.get(whole(named));
+        if (text != null) return text;
+        text = look.text(whole(named));
+        if (text != null) return text;
+        // Written under its whole name and run by its short one.
+        String name = named.substring(named.lastIndexOf('/') + 1);
+        for (Map.Entry<String, String> each : written.entrySet()) if (each.getKey().endsWith("/" + name) || each.getKey().equals(name)) return each.getValue();
+        return null;
     }
 
     /** {@code line} of this script makes the command ask. What the model typed itself is on the card already. */
@@ -129,21 +214,30 @@ final class Ground {
     }
 
     boolean tooDeep() {
-        return depth >= SCRIPTS_DEEP;
+        return scripts >= SCRIPTS_DEEP;
+    }
+
+    /** Whether a command of {@code words} more is too much to look at: commands in commands without end. */
+    boolean lost(int words) {
+        left[0] -= words + 1;
+        return inner > INNER_MOST || left[0] < 0;
     }
 
     @NonNull
     String whole(@NonNull String path) {
-        return path.startsWith("/") || path.startsWith("~") || at == null || at.isEmpty() ? path : at + "/" + path;
+        String tidy = path.startsWith("./") && path.length() > 2 ? path.substring(2) : path;
+        return path.startsWith("/") || path.startsWith("~") || at == null || at.isEmpty() ? tidy : at + "/" + tidy;
     }
 
     boolean own(@NonNull String path) {
         if (path.isEmpty() || path.equals(".") || path.equals("..") || path.startsWith("../") || path.contains("/../")
             || path.endsWith("/..")) return false;
+        if (path.startsWith(ShellLine.TEMP)) return true;
+        if (away) return false;
         int hole = hole(path);
         int folder = hole < 0 ? -1 : path.lastIndexOf('/', hole);
         if (path.startsWith("/") || path.startsWith("~")) return look.own(hole < 0 ? path : path.substring(0, Math.max(0, folder)));
-        return hole < 0 || folder > 0 || path.charAt(hole) == '*' ? stays : closed;
+        return hole < 0 || folder > 0 || path.charAt(hole) == '*' ? stays : stays && closed;
     }
 
     /** What writing to {@code path} does, adding to it as well: a file of the user's is then not as it was. */
@@ -151,7 +245,7 @@ final class Ground {
     Risk writes(@NonNull String path) {
         if (path.equals("/dev/null") || path.equals("/dev/stderr") || path.equals("/dev/stdout")) return Risk.READ;
         if (own(path)) return Risk.CHANGE;
-        boolean known = hole(path) < 0 && (path.startsWith("/") || path.startsWith("~/") || at != null && sure);
+        boolean known = !away && hole(path) < 0 && (path.startsWith("/") || path.startsWith("~/") || at != null && sure);
         return known && !look.exists(whole(path)) ? Risk.CHANGE : Risk.OVERWRITE;
     }
 
@@ -171,10 +265,15 @@ final class Ground {
     /** What unpacking into {@code folder} does: what lies there may give way, and what that is nobody sees here. */
     @NonNull
     Risk fills(@NonNull String folder) {
-        String inside = folder.equals(".") ? "x" : folder + (folder.endsWith("/") ? "x" : "/x");
-        if (own(inside)) return Risk.CHANGE;
-        boolean known = hole(folder) < 0 && (folder.startsWith("/") || folder.startsWith("~") || at != null && sure);
+        if (own(inside(folder))) return Risk.CHANGE;
+        boolean known = !away && hole(folder) < 0 && (folder.startsWith("/") || folder.startsWith("~") || at != null && sure);
         return known && !look.exists(whole(folder)) ? Risk.CHANGE : Risk.OVERWRITE;
+    }
+
+    /** A path in {@code folder}. */
+    @NonNull
+    static String inside(@NonNull String folder) {
+        return folder.equals(".") || folder.equals("./") ? "x" : folder + (folder.endsWith("/") ? "x" : "/x");
     }
 
     /** Where in {@code path} stands what only running it would tell. */

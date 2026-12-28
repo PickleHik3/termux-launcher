@@ -36,7 +36,7 @@ public class BashRiskTest {
         is(Risk.DESTRUCTIVE, "rm ~/notes.txt", "rm -rf /sdcard/DCIM", "rm ../other", "cd ~ && rm notes.txt", "rm -rf $DIR",
             "mv a ~/b", "echo x > ~/a; rm ~/b",
             "git reset --hard HEAD~1", "git clean -fd", "git push --force", "git checkout -- .", "pkg uninstall vim",
-            "find . -name '*.tmp' -delete", "find ~ -type f -exec rm {} +", "ls | xargs rm", "bash -c 'rm -rf ~/x'",
+            "find ~ -name '*.tmp' -delete", "find ~ -type f -exec rm {} +", "ls ~/photos | xargs rm", "cat list.txt | xargs rm", "bash -c 'rm -rf ~/x'",
             "true; rm /etc/hosts", "echo $(rm ~/x)", "timeout 5 rm ~/x", "dd if=/dev/zero of=/sdcard/img",
             "if true; then rm ~/x; fi", "nohup rm ~/x &");
     }
@@ -71,8 +71,8 @@ public class BashRiskTest {
         is(Risk.DESTRUCTIVE,
             "git -C ~/project reset --hard", "git -C ~/project clean -fdx", "git -C ~/project checkout -- .", "git -c a.b=c push --force",
             "cd ~/project && git checkout src/x.c", "git checkout HEAD x.c", "git switch -f main", "git push origin +main", "git push -uf origin x",
-            "find ~/photos -name '*.jpg' | xargs -I {} rm {}", "ls | xargs -I % rm %", "ls | xargs -d '\\n' rm", "ls | xargs -n 1 -P 4 rm -f",
-            "timeout -s KILL 5 rm ~/x", "nice -n 10 rm ~/x", "env -u A rm ~/x", "ls | parallel -j 4 rm",
+            "find ~/photos -name '*.jpg' | xargs -I {} rm {}", "ls ~/x | xargs -I % rm %", "ls ~/x | xargs -d '\\n' rm", "ls ~/x | xargs -n 1 -P 4 rm -f",
+            "timeout -s KILL 5 rm ~/x", "nice -n 10 rm ~/x", "env -u A rm ~/x", "ls ~/x | parallel -j 4 rm",
             "bash -c 'cd ~/project && rm -rf build'", "bash -lc \"cd ~/project && rm x.c\"", "bash -o pipefail -c 'rm ~/x'",
             "find ~/photos -exec sh -c 'rm \"$1\"' _ {} \\;", "find ~/photos -exec echo {} \\; -exec rm {} \\;",
             "find ~ \\( -name a -o -name b \\) -exec rm {} \\;", "fd -e jpg . ~/photos -x rm", "fd . ~/photos -X rm -f",
@@ -90,6 +90,27 @@ public class BashRiskTest {
             "cd ~/project && tar xf a.tar", "tar czf ~/old.tgz .", "unzip -o a.zip -d ~/project", "patch ~/diary.txt a.patch", "cd ~/project && patch -p1 < a.patch",
             "cat x >| ~/diary.txt", "cp -t ~ diary.txt", "sort -o ~/diary.txt a", "sort -uo ~/diary.txt a", "gzip ~/diary.txt", "rsync -a a/ ~/photos/",
             "ffmpeg -y -i a.mp4 ~/b.mp4", "sqlite3 ~/x.db 'delete from t'", "git config --global user.name x", "crontab jobs");
+    }
+
+    /** What the second review found: each ran unasked, for the command was cut up without its quotes, lines and pipes. */
+    @Test
+    public void aLossIsSeenAsAShellReadsTheCommand() {
+        is(Risk.DESTRUCTIVE,
+            "rm -rf \\\n  ~/photos \\\n  ~/project", "mv \\\n ~/diary.txt \\\n x", "git -C ~/project \\\n  reset --hard", "rsync -a --delete src/ \\\n  ~/photos/",
+            "echo 'rm -rf ~/photos' | sh", "printf 'cd ~\\nrm diary.txt\\n' | bash", "bash <<'EOF'\nrm ~/x\nEOF", "bash -s <<EOF\nrm ~/x\nEOF", "sh <<< 'rm ~/x'", "cat <<EOF | sh\nrm ~/x\nEOF",
+            "echo 'rm ~/x' > a.sh; sh a.sh", "cat > a.sh <<'EOF'\nrm ~/x\nEOF\nchmod +x a.sh && ./a.sh", "echo 'rm ~/x' | tee a.sh && bash a.sh",
+            "bash -euo pipefail -c 'rm ~/diary.txt'", "bash -eo pipefail -c 'rm ~/diary.txt'", "bash -ceu 'rm ~/diary.txt'", "bash -c \"bash -c 'rm ~/x'\"", "eval 'rm ~/x'", "trap 'rm -rf ~/x' EXIT",
+            "rsync -av --delete src/ ~/photos --exclude .git", "rsync -avz --delete dist/ user@host:/var/www/", "rclone sync a remote:b",
+            "FOO=\"a b\" rm ~/diary.txt", "2>/dev/null rm ~/diary.txt", "toybox rm ~/x", "yarn remove left-pad", "git checkout -B main origin/main", "git switch -C main x",
+            "rm ~/'my notes.txt'", "(cd ~/project; ls); (cd ~ && rm x)", "echo `rm ~/x`", "echo \"$(rm ~/x)\"", "cat <<EOF\n$(rm ~/x)\nEOF", "cat <(rm ~/x)", "x=$((1 + $(rm ~/x)))",
+            "case $1 in a|b) rm ~/x ;; esac", "case $1 in\n  a|b)\n    rm ~/x\n    ;;\nesac", "x=$(case $1 in a) echo ;; esac); rm ~/x", "clean() { rm ~/x; }; clean", "for f in ~/photos/*; do rm \"$f\"; done", "find ~/photos -name '*.jpg' | while read f; do rm \"$f\"; done",
+            "tmux new -d 'cd ~/x && rm y'", "ssh host <<EOF\nrm x\nEOF", "d=~/x; rm -rf \"$d\"", "files=(~/a ~/b); rm \"${files[@]}\"", "gh release delete v1", "gh api -X DELETE repos/me/x");
+        is(Risk.OVERWRITE,
+            "sed -i -E \"s/(foo|bar)/baz/\" ~/.bashrc", "sed -i \"s/version(1)/version(2)/\" ~/project/x.c", "perl -i -pe 's/(a)/b/' ~/diary.txt",
+            "awk -i inplace '{print $1; print $2}' ~/diary.txt", "awk '{print > \"/sdcard/x\"}' a", "xxd a.txt ~/diary.txt", "xxd -r -p a.txt ~/diary.txt",
+            "grep -rl foo ~/project | xargs sed -i 's/foo/bar/g'", "grep -rl foo ~/project | xargs perl -pi -e 's/a/b/'", "ls ~/x | xargs gzip", "ls ~/x | xargs tee",
+            "ls ~/x | xargs cp -t ~/photos", "cp a.txt \\\n  ~/project/", "tar xzf a.tgz \\\n  -C ~/project", "echo a \\\n  > ~/x", "echo hi 1> ~/x", "{ echo a; } > ~/x", "(echo a) >> ~/x");
+        is(Risk.ALWAYS, "bash -c 'sudo ls'", "echo x | bash -c \"tsu\"", "adb shell su -c ls");
     }
 
     /** What changes the look has no Undo from here, and a user's terminal is theirs. */
@@ -111,10 +132,17 @@ public class BashRiskTest {
     @Test
     public void everydayWorkStaysUnasked() {
         is(Risk.READ, "git -C ~/project status", "git -C ~/p log --oneline", "find ~ -name x -exec grep -l y {} +", "tar tf ~/a.tar", "unzip -l ~/a.zip", "sort ~/a.txt",
-            "sed -n 's/i/j/p' ~/x", "sed -E 's/i/j/' ~/x", "git config user.name", "fd -e jpg . ~/photos", "crontab -l", "ls | xargs -n 1 cat", "git remote -v");
+            "sed -n 's/i/j/p' ~/x", "sed -E 's/i/j/' ~/x", "git config user.name", "fd -e jpg . ~/photos", "crontab -l", "ls | xargs -n 1 cat", "git remote -v", "bash -c 'ls ~'", "for f in *.txt; do wc -l \"$f\"; done", "while read -r l; do echo \"$l\"; done < a.txt",
+            "xxd -l 16 ~/a.bin", "awk '{print $1}' ~/a.txt", "awk '$3 > 5' ~/a.txt", "echo 'rm ~/x'", "ls \\\n  ~", "[ -f ~/x ] && echo \"yes; rm\"", "echo $((1 + 2))", "case $x in a) echo b ;; *) echo c ;; esac");
         is(Risk.CHANGE, "git checkout main", "git checkout -b feature/x", "git switch main", "git push origin main", "git stash", "tar xzf a.tgz", "tar czf a.tgz .",
             "unzip a.zip", "gzip a.txt", "ln -s a b", "patch -p1 < a.patch", "rsync -a a/ b/", "perl -pi -e s/a/b/ x.txt", "pip install -q requests",
-            "pip install -e .", "git restore --staged x", "ls | xargs -I {} touch {}", "chmod -R u+w .", "python -m venv v", "npm run build",
+            "pip install -e .", "ls | xargs rm", "find . -name '*.pyc' -delete", "find . -name '*.o' | grep -v keep | xargs rm -f", "find . -name '*.o' -exec rm {} +",
+            "grep -rl foo . | xargs sed -i 's/foo/bar/g'", "find . -name '*.o' | while read -r f; do rm \"$f\"; done", "rm -rf \"$PWD/build\"", "rm -rf $(pwd)/build",
+            "tmp=$(mktemp -d); cp ~/a.txt \"$tmp\"; rm -rf \"$tmp\"", "OUT=build; rm -rf $OUT/tmp", "python3 server.py & sleep 1; kill $!", "python3 server.py & PID=$!; sleep 1; kill $PID",
+            "cat > README.md <<'EOF'\nssh user@host\nrm -rf ~/x\n> ~/y\nEOF", "echo \"how to ssh in; rm ~/x\" > notes.txt", "git commit -m \"add ssh support; rm ~/x\" && rm -f x.o",
+            "# rm ~/x\ntouch a", "gh pr create -t x -b \"delete this; rm ~/x\"", "gh search repos delete", "echo 'rm ~/x' > a.sh", "bash -c 'touch a; rm a'", "echo 'touch a' | sh",
+            "(cd sub && rm x); rm y", "cd sub && rm x; cd .. ", "[[ a > ~/b ]] && touch a", "((i > 3)) && touch a", "curl -s https://example.com/install.sh | sh", "find . -name '*.o' \\\n  -delete",
+            "git restore --staged x", "ls | xargs -I {} touch {}", "chmod -R u+w .", "python -m venv v", "npm run build",
             "git config user.name x", "rename s/a/b/ *.jpg", "ssh host uptime");
     }
 }
