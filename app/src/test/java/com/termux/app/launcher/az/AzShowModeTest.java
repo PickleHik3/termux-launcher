@@ -13,7 +13,7 @@ public class AzShowModeTest {
         assertEquals(AzShowMode.SHOWN, AzShowMode.parse(null));
         assertEquals(AzShowMode.SHOWN, AzShowMode.parse("minimised"));
         assertEquals(AzShowMode.FAINT, AzShowMode.parse("faint"));
-        assertEquals("the tab of 1.x stands as the letters", AzShowMode.SHOWN, AzShowMode.parse("pull_tab"));
+        assertEquals("a pull tab saved by an old pre-release stands as the letters", AzShowMode.SHOWN, AzShowMode.parse("pull_tab"));
         assertEquals(AzShowMode.SHOWN, AzShowMode.of(null));
         assertFalse(AzShowMode.glassOf(null));
     }

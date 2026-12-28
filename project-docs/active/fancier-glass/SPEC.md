@@ -75,7 +75,6 @@ The look is `TermuxActivity.mFancierGlassLook` (null in the default mode). The d
 The dock's frame, tint, grain, rim and refraction, the keyboard capsule's and the under-keyboard card's are one stack, `chrome/GlassStack` (a plain `Spec` in, the layered drawable out), so a value that differs between them is a value in the spec and nowhere else. Where the program runs, the rim is the shader's; the one plain rim left is a focused pane's (`GlassRimRenderer`).
 
 Deliberately without refraction:
-- **The A–Z pull tab and the letters it slides out** (`AzPullTabLayer`): tint only. They stand over live content, not over the wallpaper.
 - **Popup menus** (`AnchoredMenu`): separate windows with no access to the shared frame.
 
 Known, left as they are: the live-blur fallbacks of the palette, the sheet, the drawer and the top bars still run a `RealtimeBlurView` (whole-window software capture) whenever they show. They never refract.
