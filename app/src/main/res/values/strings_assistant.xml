@@ -192,6 +192,27 @@
     <string name="assistant_delete_title">Delete this chat?</string>
     <string name="assistant_delete_body">\"%1$s\" is removed from this phone.</string>
     <string name="assistant_chat_deleted">Chat deleted</string>
+    <plurals name="assistant_chats_deleted">
+        <item quantity="one">%1$d chat deleted</item>
+        <item quantity="other">%1$d chats deleted</item>
+    </plurals>
+    <plurals name="assistant_delete_chats_title">
+        <item quantity="one">Delete %1$d chat?</item>
+        <item quantity="other">Delete %1$d chats?</item>
+    </plurals>
+    <string name="assistant_delete_chats_body">They are removed from this phone.</string>
+    <string name="assistant_history">History</string>
+    <plurals name="assistant_history_older">
+        <item quantity="one">%1$d older chat</item>
+        <item quantity="other">%1$d older chats</item>
+    </plurals>
+    <string name="assistant_history_clear">Delete all older chats</string>
+    <string name="assistant_select">Select</string>
+    <string name="assistant_select_stop">Stop selecting</string>
+    <plurals name="assistant_chats_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="assistant_undo">Undo</string>
     <string name="assistant_no_chats_title">No chats yet</string>
     <string name="assistant_no_chats_body">Chats stay on this phone until you delete them.</string>

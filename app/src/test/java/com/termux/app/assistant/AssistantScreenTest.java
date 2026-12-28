@@ -58,6 +58,19 @@ public class AssistantScreenTest {
         assertEquals(Screen.IDLE, s.state().screen);
     }
 
+    @Test
+    public void backLetsGoOfTheSelectedChatsThenLeavesHistoryThenTheList() {
+        AssistantScreen s = new AssistantScreen();
+        s.setChatsOpen(true);
+        s.setHistoryOpen(true);
+        s.setSelecting(true);
+        assertEquals(BackStep.STOP_SELECTING, s.nextBack());
+        s.setSelecting(false);
+        assertEquals(BackStep.CLOSE_HISTORY, s.nextBack());
+        s.setHistoryOpen(false);
+        assertEquals(BackStep.CLOSE_CHATS, s.nextBack());
+    }
+
     @Test public void backClosesChatsFirstThenLowersTheKeyboardThenGoesHome() {
         AssistantScreen s = new AssistantScreen();
         s.setChatsOpen(true);

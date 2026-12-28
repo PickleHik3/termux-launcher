@@ -21,6 +21,7 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** The conversation over the real store and engine (a scripted transport): the rules as the app meets them. */
@@ -104,7 +105,7 @@ public class ConversationEngineTest {
         c.open(a);
         c.send("question");
         assertTrue(ConversationFakes.answers(engine));
-        c.delete(a);
+        c.delete(Collections.singleton(a));
         assertFalse("the answer was stopped at once", ConversationFakes.answers(engine));
         c.commitDelete();
         stream.runAll();
