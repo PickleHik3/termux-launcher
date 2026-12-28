@@ -13,7 +13,7 @@
     <string name="setting_wallpaper_parallax_name">Parallaxe du fond d’écran</string>
     <string name="setting_wallpaper_parallax_line">Déplace un peu le fond d’écran quand les pages et fenêtres glissent.</string>
     <string name="setting_dock_hints_name">Infobulles des boutons</string>
-    <string name="setting_dock_hints_line">Maintenez un bouton du Dock pour voir ce qu’il fait. Désactivez pour maintenir la touche elle-même, comme dans Termux.</string>
+    <string name="setting_dock_hints_line">Maintenez un bouton du Dock comme « Ajuster les panneaux » pour voir ce qu’il fait. Les touches et les applis n’ont pas d’infobulle.</string>
     <string name="setting_dock_swipe_name">Balayer le Dock pour naviguer</string>
     <string name="setting_dock_swipe_line">Balayez le Dock ou la barre de titre d’une fenêtre pour passer à la fenêtre ou au Workspace suivant.</string>
     <string name="setting_dock_swipe_direction_name">Sens du balayage</string>

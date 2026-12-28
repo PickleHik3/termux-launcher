@@ -75,8 +75,6 @@ public class ControlBarButtonTouchTest {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         view = (ControlBarView) bar.view();
-        // Every hold here is the key's own; the hints' are DockHintTouchTest's.
-        bar.setHints(false);
         bar.setModifiers(modifiers);
         bar.setHomeKeyTarget(() -> target);
         bar.setDockSender(new ControlBar.DockSender() {
@@ -121,27 +119,6 @@ public class ControlBarButtonTouchTest {
         MotionEvent event = MotionEvent.obtain(downTime, now, action, x, y + view.contentTopPx(), 0);
         view.dispatchTouchEvent(event);
         event.recycle();
-    }
-
-    /** Sliding onto the hint promises the modifier stays on: one already armed is locked, not let go. */
-    @Test public void slidingOntoTheHintKeepsAnArmedModifierOn() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
-        bar.setHints(true);
-        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.modifier("ctrl")), 0));
-        tap(0);
-        assertEquals(ExtraKeyModifiers.State.ARMED, modifiers.state(SpecialButton.CTRL));
-
-        RectF c = cell(0);
-        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
-        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout() + 50, TimeUnit.MILLISECONDS);
-        assertEquals("the hint alone changes nothing", ExtraKeyModifiers.State.ARMED, modifiers.state(SpecialButton.CTRL));
-        // The card stands over the button or, with no room there, under it.
-        for (int away = 20; away <= 80 && modifiers.state(SpecialButton.CTRL) != ExtraKeyModifiers.State.LOCKED; away += 20) {
-            touch(MotionEvent.ACTION_MOVE, c.centerX(), c.top - away);
-        }
-        assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
-        touch(MotionEvent.ACTION_UP, c.centerX(), c.top - 80);
-        assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
     }
 
     /** What {@link ControlBar.ItemMoves} was handed: Home's last row after each move. */
@@ -452,47 +429,33 @@ public class ControlBarButtonTouchTest {
         return null;
     }
 
-    /** What a screen reader's hold is goes by the kind of button: a modifier's keeps it on, any other says what it does. */
+    /** What a screen reader's hold is goes by the kind of button: a modifier's keeps it on, the launcher's own say what they do. */
     @Test public void aScreenReadersHoldGoesByTheKindOfButton() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
         bar.setHints(true);
-        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
-            button(DockButton.of(DockAct.modifier("ctrl")), 1), button(DockButton.of(DockAct.key("left")), 2));
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("left")), 0),
+            button(DockButton.of(DockAct.modifier("ctrl")), 1), button(DockButton.of(DockAct.action("pane.fit")), 2));
         AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
-        int esc = ControlBarView.BUTTON_BASE;
-        int ctrl = esc + 1;
-        int left = esc + 2;
+        int left = ControlBarView.BUTTON_BASE;
+        int ctrl = left + 1;
+        int fit = left + 2;
         int hold = AccessibilityNodeInfo.ACTION_LONG_CLICK;
         String see = activity.getString(R.string.dock_hint_see);
-        assertEquals(see, offered(esc, hold));
-        assertEquals(see, offered(left, hold));
+        assertEquals(see, offered(fit, hold));
+        assertNull("a key says what it is", offered(left, hold));
+        assertFalse(provider.performAction(left, hold, null));
         assertEquals(activity.getString(R.string.dock_button_lock), offered(ctrl, hold));
-        assertEquals("a modifier says it beside its hold", see, offered(ctrl, ControlBarView.HINT_ACTION));
 
-        // Asked for, the card stays until it is closed, and offers nothing that needs a finger.
-        assertTrue(provider.performAction(left, hold, null));
+        // Asked for, the card stays until it is closed.
+        assertTrue(provider.performAction(fit, hold, null));
         ShadowLooper.idleMainLooper(2 * DockHintCard.STAY_MS, TimeUnit.MILLISECONDS);
         assertEquals(activity.getString(R.string.dock_hint_edit), String.valueOf(bar.hintForTest().row));
-        assertFalse(bar.hintForTest().holds);
-
-        assertTrue(provider.performAction(ctrl, ControlBarView.HINT_ACTION, null));
-        assertEquals(activity.getString(R.string.dock_hint_keep_on), String.valueOf(bar.hintForTest().row));
-        assertEquals("asking changes nothing", ExtraKeyModifiers.State.OFF, modifiers.state(SpecialButton.CTRL));
         // The keyboard comes, and the Dock goes up on it: the card would be left by no button.
         bar.setTyping(true);
         assertNull(bar.hintForTest());
         assertTrue(provider.performAction(ctrl, hold, null));
         assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
         assertTrue("nothing was sent", sent.isEmpty());
-
-        // With nothing to act on, a modifier's hold can only say when it works.
-        target = false;
-        bar.onFrontChanged();
-        lay();
-        assertEquals(see, offered(ctrl, hold));
-        assertTrue(provider.performAction(ctrl, hold, null));
-        assertEquals(activity.getString(R.string.dock_hint_no_target), String.valueOf(bar.hintForTest().line));
-        assertFalse("its row is Edit Dock, not Keep it on", bar.hintForTest().locks);
     }
 
     /** An asked card stays until it is closed, but never over a Dock that has moved on. */
@@ -500,7 +463,7 @@ public class ControlBarButtonTouchTest {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
         bar.setHints(true);
         showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
-            button(DockButton.of(DockAct.key("left")), 1));
+            button(DockButton.of(DockAct.action("pane.fit")), 1));
         AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
         int esc = ControlBarView.BUTTON_BASE;
         int hold = AccessibilityNodeInfo.ACTION_LONG_CLICK;

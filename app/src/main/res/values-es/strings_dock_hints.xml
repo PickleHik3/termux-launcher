@@ -1,16 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dock_hint_modifier">Se aplica a la siguiente tecla que toques.</string>
-    <string name="dock_hint_key">Envía esta tecla a la ventana de delante.</string>
-    <string name="dock_hint_keys">Envía estas teclas a la ventana de delante, una tras otra.</string>
-    <string name="dock_hint_text">Escribe este texto.</string>
-    <string name="dock_hint_app">Abre esta app.</string>
     <string name="dock_hint_no_target">Funciona con una terminal o una app de Linux delante.</string>
     <string name="dock_hint_up">Desliza hacia arriba para %1$s.</string>
-    <string name="dock_hint_lock">Desliza hasta aquí para dejarlo activado</string>
-    <string name="dock_hint_keep_on">Dejar activado</string>
     <string name="dock_hint_see">Ver qué hace</string>
-    <string name="dock_hint_repeat">Desliza hasta aquí para repetir</string>
     <string name="dock_hint_edit">Editar Dock</string>
     <string name="dock_hint_locked">%1$s queda activado</string>
     <string name="dock_hint_tool_keyboard">Muestra u oculta el teclado.</string>

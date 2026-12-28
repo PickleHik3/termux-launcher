@@ -13,7 +13,7 @@
     <string name="setting_wallpaper_parallax_name">Параллакс обоев</string>
     <string name="setting_wallpaper_parallax_line">Обои немного сдвигаются, когда листаются страницы и окна.</string>
     <string name="setting_dock_hints_name">Подсказки кнопок</string>
-    <string name="setting_dock_hints_line">Удерживайте кнопку Dock, чтобы увидеть, что она делает. Выключите, чтобы удерживать саму клавишу, как в Termux.</string>
+    <string name="setting_dock_hints_line">Удерживайте кнопку Dock, например «Подогнать панели», чтобы увидеть, что она делает. У клавиш и приложений подсказок нет.</string>
     <string name="setting_dock_swipe_name">Свайп по Dock для перехода</string>
     <string name="setting_dock_swipe_line">Проведите по Dock или по заголовку окна, чтобы перейти к следующему окну или Workspace.</string>
     <string name="setting_dock_swipe_direction_name">Направление свайпа</string>

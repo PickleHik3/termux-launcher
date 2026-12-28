@@ -42,17 +42,16 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** Holding a Dock button: its hint, the slide onto the hint that holds it, and both without hints. */
+/** Holding a Dock button: the hint of the launcher's own, a key held as itself, and both without hints. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
 public class DockHintTouchTest {
 
     private static final int CTRL = 0;
     private static final int LEFT = 1;
+    private static final int FIT = 2;
 
     private final List<String> heard = new ArrayList<>();
-    /** The finger is on the hint's row. */
-    private boolean onRow;
     private ControlBarView view;
     private long downTime;
 
@@ -67,11 +66,10 @@ public class DockHintTouchTest {
                 heard.add(act.value() + (hold ? " held" : ""));
             }
             @Override public boolean onHint(@NonNull ControlBarView from, @NonNull DockButton button,
-                                            @NonNull Rect cell, boolean usable) {
-                heard.add("hint " + button.tap().value() + (usable ? "" : " dimmed"));
+                                            @NonNull Rect cell) {
+                heard.add("hint " + button.tap().value());
                 return true;
             }
-            @Override public boolean onHintMove(float rawX, float rawY) { return onRow; }
             @Override public void onHintLift() { heard.add("lift"); }
             @Override public void onHintGone() { heard.add("gone"); }
         });
@@ -82,7 +80,8 @@ public class DockHintTouchTest {
             DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
                 DockItem.button(DockButton.of(DockAct.modifier("ctrl")), 0, cells),
                 DockItem.button(DockButton.of(DockAct.key("left")), cells, cells),
-                DockItem.button(DockButton.of(DockAct.action("keyboard")), 2 * cells, cells))))),
+                DockItem.button(DockButton.of(DockAct.action("keyboard")), 2 * cells, cells),
+                DockItem.button(DockButton.of(DockAct.action("pane.fit")), 3 * cells, cells))))),
             ControlBarPlacement.Place.WORKSPACE));
         view.setKeyTarget(true);
         activity.setContentView(view);
@@ -112,39 +111,20 @@ public class DockHintTouchTest {
         ShadowLooper.idleMainLooper(1000L, TimeUnit.MILLISECONDS);
     }
 
-    @Test public void aHeldKeyShowsItsHintAndSendsNothing() {
+    @Test public void aHeldKeyIsHeldAndShowsNoHint() {
         lift(hold(view.mButtonCells.get(CTRL)));
-        lift(hold(view.mButtonCells.get(LEFT)));
-        assertEquals(Arrays.asList("hint ctrl", "lift", "hint left", "lift"), heard);
-    }
-
-    @Test public void slidingOntoTheHintKeepsAModifierOn() {
-        RectF ctrl = hold(view.mButtonCells.get(CTRL));
-        onRow = true;
-        touch(MotionEvent.ACTION_MOVE, ctrl.centerX(), ctrl.top - 40f);
-        touch(MotionEvent.ACTION_MOVE, ctrl.centerX(), ctrl.top - 50f);
-        lift(ctrl);
-        assertEquals("held once, however long the finger stays", Arrays.asList("hint ctrl", "ctrl held", "lift"), heard);
-    }
-
-    @Test public void slidingOntoTheHintRepeatsAnArrowUntilTheLift() {
         RectF left = hold(view.mButtonCells.get(LEFT));
-        onRow = true;
-        touch(MotionEvent.ACTION_MOVE, left.centerX(), left.top - 40f);
+        touch(MotionEvent.ACTION_MOVE, left.centerX() + 60f, left.centerY());
         ShadowLooper.idleMainLooper(80L * 2, TimeUnit.MILLISECONDS);
         lift(left);
-        assertEquals(Arrays.asList("hint left", "left", "left", "left", "lift"), heard);
+        assertEquals("the arrow repeats until the lift, wherever the finger drifts",
+            Arrays.asList("ctrl held", "left", "left", "left"), heard);
     }
 
-    @Test public void aHeldToolShowsItsHintAndIsNotTapped() {
+    @Test public void aHeldButtonOfTheLaunchersOwnShowsItsHintAndIsNotTapped() {
         lift(hold(view.mToolCells.get(0)));
-        assertEquals(Arrays.asList("hint keyboard", "lift"), heard);
-    }
-
-    @Test public void aDimmedKeyStillSaysWhatItIs() {
-        view.setKeyTarget(false);
-        lift(hold(view.mButtonCells.get(LEFT)));
-        assertEquals(Arrays.asList("hint left dimmed", "lift"), heard);
+        lift(hold(view.mButtonCells.get(FIT)));
+        assertEquals(Arrays.asList("hint keyboard", "lift", "hint pane.fit", "lift"), heard);
     }
 
     @Test public void withoutHintsAHoldHoldsTheKeyAndALateLiftTapsATool() {
@@ -196,7 +176,7 @@ public class DockHintTouchTest {
 
     private DockHintText fitHint() {
         DockAct fit = DockAct.action("pane.fit");
-        return DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true, false,
+        return DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null,
             DockPreview.of(fit, DockModes.NONE, way -> SplitOutcome.BESIDE, command -> PaneOutcome.DOES, true));
     }
 

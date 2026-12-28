@@ -26,22 +26,28 @@ final class DockButtonPress {
         /** A modifier held: locked. */
         LOCK,
         /** Held with the hints on: the button says what it does, and the lift sends nothing. */
-        HINT
+        HINT,
+        /** Held with the hints on, and nothing comes of it: slid along the Dock the button moves, and the lift is its tap. */
+        GRAB
     }
 
     @NonNull private final DockButton mButton;
     @NonNull private final ExtraKeyPressPolicy mPolicy;
     private final boolean mUsable;
+    private final boolean mGrabs;
 
     /**
      * A press going down on {@code button}; {@code usable} false for a button that has nothing to
-     * act on (dimmed): the press sends nothing. {@code hints}: a hold shows the button's hint, and
-     * {@link #holdNow} holds it for real; else the hold itself does.
+     * act on (dimmed): the press sends nothing. {@code hints}: a hold on a button that
+     * {@link DockHold#EXPLAINS} shows its hint. A key's hold is always its own.
      */
     DockButtonPress(@NonNull DockButton button, boolean usable, boolean hints) {
         mButton = button;
-        mUsable = usable && DockHold.of(button) != DockHold.NONE;
-        mPolicy = new ExtraKeyPressPolicy(kindOf(button, mUsable), mUsable && button.up() != null, !hints);
+        DockHold hold = DockHold.of(button);
+        mUsable = usable && hold != DockHold.NONE;
+        mGrabs = mUsable && hints && hold == DockHold.PLAIN;
+        mPolicy = new ExtraKeyPressPolicy(kindOf(button, mUsable), mUsable && button.up() != null,
+            !hints || hold != DockHold.EXPLAINS);
         mPolicy.down();
     }
 
@@ -52,7 +58,8 @@ final class DockButtonPress {
         switch (DockHold.of(button)) {
             case LOCKS: return ExtraKeyPressPolicy.Kind.MODIFIER;
             case REPEATS: return ExtraKeyPressPolicy.Kind.REPEAT;
-            case EXPLAINS: return ExtraKeyPressPolicy.Kind.PLAIN;
+            case EXPLAINS:
+            case PLAIN: return ExtraKeyPressPolicy.Kind.PLAIN;
             default: return ExtraKeyPressPolicy.Kind.DEAD;
         }
     }
@@ -69,17 +76,7 @@ final class DockButtonPress {
             case REPEAT_FIRE: return Fire.TAP;
             case MODIFIER_HOLD: return Fire.LOCK;
             case HOLD_TO_HOST: return Fire.HINT;
-            default: return Fire.NONE;
-        }
-    }
-
-    /** The finger reached the hint: the button is held now, until the lift. */
-    @NonNull
-    Fire holdNow() {
-        switch (mPolicy.holdForHost()) {
-            case REPEAT_FIRE: return Fire.TAP;
-            case MODIFIER_HOLD: return Fire.LOCK;
-            default: return Fire.NONE;
+            default: return mGrabs ? Fire.GRAB : Fire.NONE;
         }
     }
 

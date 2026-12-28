@@ -114,14 +114,15 @@ public class ExtraKeyPressPolicyTest {
     }
 
     @Test
-    public void pagingStopsRepeating() {
-        ExtraKeyPressPolicy p = policy(Kind.REPEAT, false);
+    public void aHeldKeyRepeatsWhereverTheFingerDriftsUntilItLifts() {
+        ExtraKeyPressPolicy p = policy(Kind.REPEAT, true);
         p.down();
         p.holdElapsed();
-        p.move(40, 0, SLOP, FIRE);
-        assertFalse(p.isRepeating());
+        assertEquals(Move.NONE, p.move(40, 0, SLOP, FIRE));
+        assertEquals(Move.NONE, p.move(0, -FIRE, SLOP, FIRE));
+        assertEquals(REPEAT_FIRE, p.repeatTick());
+        assertEquals("nor does the lift send its second key", NONE, p.up());
         assertEquals(NONE, p.repeatTick());
-        assertEquals(NONE, p.up());
     }
 
     @Test
