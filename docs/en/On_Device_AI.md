@@ -24,7 +24,7 @@ Open **Settings → AI features**. The page asks two questions, and keeps the re
   [**Local model**](#local-model), and, once an online model is set up, **Use first**: which of the two
   answers when both can.
 - **What uses it**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
-  and search by meaning, each with where it runs now. See [What uses it](#what-uses-it).
+  and **Search by meaning**, each with where it runs now. See [What uses it](#what-uses-it).
 - **More**: **Benchmark**, **Local API** (**API base URL**, **Load models automatically**, **Require API
   token**, **LAN access**), **Advanced** (**Parameters**, the global overrides such as **Idle unload**,
   10 minutes by default, **Memory limits**, **Runtime logs** and **Share diagnostics log**; see
@@ -129,9 +129,7 @@ feature runs now: **Local**, **Online**, **Off** or **Not set**.
 | **Tidy dictation** | Cleans up a dictation once you stop |
 | **Read aloud** | Speaks text for [text to speech](Text_To_Speech.md) |
 | **App categories** | Sorts the app drawer into categories |
-
-The last row picks the model for search by meaning: the Assistant finds settings with it, and programs use
-it through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings).
+| **Search by meaning** | Lets the Assistant find settings by meaning, and programs search through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings) |
 
 **Dictation**, **Tidy dictation** and **Read aloud** open their own page, with the model and the
 settings together. The others open a picker with up to five sections:
