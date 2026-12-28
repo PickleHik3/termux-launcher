@@ -13,8 +13,8 @@
     <string name="tai_welcome_row_tidy_line">Korrigiert die Zeichensetzung, nachdem du gesprochen hast.</string>
     <string name="tai_welcome_row_e4b_assistant_title">Assistent</string>
     <string name="tai_welcome_row_e4b_assistant_line">Beantwortet Fragen und sortiert Apps besser.</string>
-    <string name="tai_welcome_row_dawn_title">Dawn-notes-Integration</string>
-    <string name="tai_welcome_row_dawn_line">Damit findet Dawn notes Notizen nach Bedeutung, nicht nur nach den getippten Wörtern.</string>
+    <string name="tai_welcome_row_search_title">Suche nach Bedeutung</string>
+    <string name="tai_welcome_row_search_line">Hilft dem Assistenten, Einstellungen nach Bedeutung zu finden.</string>
     <string name="tai_welcome_installed">Installiert</string>
     <string name="tai_welcome_footer">Ausgewählt: %1$s · %2$s frei</string>
     <string name="tai_welcome_wifi_only">Nur WLAN</string>

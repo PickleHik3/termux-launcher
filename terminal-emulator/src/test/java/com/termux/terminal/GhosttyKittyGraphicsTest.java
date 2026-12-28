@@ -544,6 +544,83 @@ public class GhosttyKittyGraphicsTest extends TerminalTestCase {
         assertEquals(2, mRecording.delays.size());
     }
 
+    /** The launcher's welcome: its logo arrives, rests, and then holds no more than a still one would. */
+    public void testTheWelcomesLogoPlaysOnceAndLeavesOnlyItself() throws Exception {
+        String logo = Base64.getEncoder().encodeToString(welcome("dark.png"));
+        if (!ghostty(41, 10)) return;
+        enterString(apc("a=T,i=1,f=100,c=16,r=3,C=1,q=2", logo));
+        int[] still = mBitmaps.pixels.get(collect().get(0).getBitmap()).clone();
+
+        if (!ghostty(41, 10)) return;
+        enterString(new String(welcome("play-dark"), java.nio.charset.StandardCharsets.UTF_8));
+        assertFalse("it opens on the prompt", java.util.Arrays.equals(still, shownPixels()));
+        int ticks = 0;
+        for (; mRecording.pending != null && ticks < 200; ticks++) {
+            mNow += 33;
+            Runnable tick = mRecording.pending;
+            mRecording.pending = null;
+            tick.run();
+            collect();
+        }
+        assertTrue("it moved: " + ticks, ticks > 20);
+        assertNull("it rests", mRecording.pending);
+        assertTrue("on the logo", java.util.Arrays.equals(still, shownPixels()));
+
+        mTerminal.setClockForTests(() -> mNow);
+        enterString("$ ");
+        assertFalse("output is coming in", mTerminal.keepLastFrame(LOGO, 31));
+        mNow += 3000;
+        assertTrue(mTerminal.keepLastFrame(LOGO, 31));
+        assertTrue("still the logo", java.util.Arrays.equals(still, shownPixels()));
+        assertNull(mRecording.pending);
+        // 31 of the store's 32 MB: there is room for it beside the logo only once the frames are gone.
+        enterString(apc("a=t,i=20,f=32,s=1024,v=7936,o=z,q=2", zeros(1024 * 7936 * 4)));
+        assertEquals("the logo stays beside it", 1, collect().size());
+    }
+
+    /** The engine keeps pictures per screen, and a program in full screen has the other one in front. */
+    public void testTheWelcomesFramesGoWhileAProgramIsFullScreen() throws Exception {
+        if (!ghostty(41, 10)) return;
+        enterString(new String(welcome("play-dark"), java.nio.charset.StandardCharsets.UTF_8) + "\r\n\n\n\nmain$ ");
+        mTerminal.setClockForTests(() -> mNow);
+        enterString("\033[?1049h\033[H\033[32mprogram\033[5;7Hx");
+        mNow += 3000;
+        assertTrue(mTerminal.keepLastFrame(LOGO, 31));
+        assertTrue("the program is still in front", mTerminal.isAlternateBufferActive());
+        enterString("y");
+        assertEquals("where it was", "program", mTerminal.getScreen().getSelectedText(0, 0, 6, 0));
+        assertEquals("xy", mTerminal.getScreen().getSelectedText(6, 4, 7, 4));
+        enterString("\033[?1049l!");
+        assertEquals("and so is the prompt", "main$ !", mTerminal.getScreen().getSelectedText(0, 4, 6, 4));
+        enterString(apc("a=t,i=20,f=32,s=1024,v=7936,o=z,q=2", zeros(1024 * 7936 * 4)));
+        assertEquals("room beside the logo", 1, collect().size());
+    }
+
+    /** The keyboard comes up over the program: the pane is shorter by the time the main screen is back. */
+    public void testTheWelcomeStaysPutWhenThePaneGetsShorterUnderAProgram() throws Exception {
+        if (!ghostty(41, 12)) return;
+        mTerminal.setClockForTests(() -> mNow);
+        enterString(new String(welcome("play-dark"), java.nio.charset.StandardCharsets.UTF_8) + "\r\n\n\n\nmain$ ");
+        enterString("\033[?1049h\033[H\033[32mprogram\033[12;3H");
+        mNow += 3000;
+        assertTrue(mTerminal.keepLastFrame(LOGO, 31));
+        enterString("x");
+        assertEquals("the program's cursor is where it was", "x", mTerminal.getScreen().getSelectedText(2, 11, 2, 11));
+        mTerminal.resize(41, 7, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS);
+        enterString("\033[?1049l!");
+        assertEquals("main$ !", mTerminal.getScreen().getSelectedText(0, 4, 6, 4));
+    }
+
+    private static final int LOGO = 0x74726D78;
+
+    private int[] shownPixels() {
+        return mBitmaps.pixels.get(collect().get(0).getBitmap()).clone();
+    }
+
+    private static byte[] welcome(String name) throws Exception {
+        return java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../app/src/main/assets/motd/" + name));
+    }
+
     // ---- memory ----
 
     public void testBitmapsAreFreedOnTrimAndClose() {

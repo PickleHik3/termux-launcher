@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="first_use_dictation_title">Диктовать на этом телефоне?</string>
-    <string name="first_use_dictation_body">Загрузка %1$s, один раз. После этого сказанное остаётся на телефоне.</string>
+    <string name="first_use_dictation_body">Загрузка %1$s, один раз. После этого ваш голос остаётся на телефоне.</string>
     <string name="first_use_dictation_google">От Google</string>
     <string name="first_use_dictation_other">Системная</string>
     <string name="first_use_dictation_never">Диктовка не работает на этом телефоне.</string>

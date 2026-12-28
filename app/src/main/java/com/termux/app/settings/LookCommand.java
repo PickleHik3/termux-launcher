@@ -13,17 +13,20 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /**
- * {@code launcherctl look get|set|reset}: the look grid (ADR 0017) over the API. Pure over a
+ * {@code launcherctl look get|set|reset}: what still reads the look grid (ADR 0017), over the API:
+ * Global's corners, depth, shine, vibrancy and margin, and the Terminal's
+ * Background. The Look edit mode sets, and what the Dock, the keyboard and the windows wear, are
+ * settings of their own ({@code launcherctl config}, {@link TrmxLookSettingsAdapter}): a request
+ * that names one is refused with the id to use. Pure over a
  * {@link LookGrid}, so the grammar is tested without a device. A write goes through the grid's
  * store, which is a plain preference write and redresses nothing by itself: a {@code set}, or a
  * {@code reset} that cleared something, runs the caller's {@code onChanged} once, and the route
  * re-dresses the live chrome from there.
  *
- * <p>It sets what the Appearance cards can (ADR 0031): Global's values; the own Opacity and Blur
- * of the status bar, the dock and the keyboard; and the Terminal's Background (opacity, blur and
- * wallpaper dim, kept in their own preferences, never following Global).</p>
+ * <p>The Terminal's Background (opacity, blur and wallpaper dim) keeps its own preferences and
+ * never follows Global.</p>
  *
- * <p>Request: {@code {"op":"get|set|reset","property":"opacity","value":"60","element":"dock"}};
+ * <p>Request: {@code {"op":"get|set|reset","property":"dim","value":"30","element":"background"}};
  * property and element are optional where the CLI makes them so. The chrome wears one look on
  * every page: a {@code page} or {@code kind} is refused.</p>
  */
@@ -35,10 +38,10 @@ public final class LookCommand {
     static final String NO_TERMINAL_ELEMENT =
         "the Terminal's look is its Background: use --element background";
     static final String NO_OWN_LOOK =
-        "widgets and menus wear Global's look and hold none of their own: leave out --element";
+        "widgets and menus have no look of their own: leave out --element";
     static final String DIM_IS_TERMINALS =
         "dim belongs to the Terminal's Background: use --element background";
-    static final String ELEMENTS = "'element' must be one of status, dock, keyboard, background";
+    static final String ELEMENTS = "'element' must be background or status";
     private static final String TERMINAL = "Terminal";
 
     private LookCommand() {
@@ -141,9 +144,15 @@ public final class LookCommand {
             case "widgets":
             case "sheets":
                 return error(NO_OWN_LOOK);
+            case "dock":
+                return error(ownLook("The Dock's", "look.control-bar"));
+            case "keyboard":
+                return error(ownLook("The keyboard's", "look.keyboard"));
+            case "status":
+                element = LookGrid.Element.STATUS;
+                break;
             default:
-                element = LookGrid.Element.forKey(elementName);
-                if (element == null) return error(ELEMENTS);
+                return error(ELEMENTS);
         }
         if (terminal) return background(background, op, propertyName, request, onChanged);
         LookGrid.Property property = null;
@@ -151,8 +160,9 @@ public final class LookCommand {
             if (propertyName.equals("dim")) return error(DIM_IS_TERMINALS);
             property = LookGrid.Property.forKey(gridKey(propertyName));
             if (property == null)
-                return error("'property' must be one of blur, opacity, tint, colour, corners, depth,"
-                    + " edge, grain, rim, vibrancy, margin");
+                return error("'property' must be one of corners, depth, shine, vibrancy, margin");
+            if (retired(property) != null && (element == null || !ownable(property)))
+                return error(retired(property));
             if (element != null && !ownable(property))
                 return error(propertyName + " is Global's only: a surface owns just opacity and blur,"
                     + " so leave out --element");
@@ -172,7 +182,30 @@ public final class LookCommand {
         }
     }
 
-    /** What the status bar, the dock and the keyboard may own. */
+    @NonNull
+    private static String ownLook(@NonNull String whose, @NonNull String id) {
+        return whose + " look is a setting of its own: use launcherctl config set " + id
+            + ".opacity (or " + id + ".blur)";
+    }
+
+    /** Why a Global value nothing draws any more is refused, with what to set instead; null for one that is drawn. */
+    @Nullable
+    static String retired(@NonNull LookGrid.Property property) {
+        switch (property) {
+            case FROST: return "blur is each surface's own: use launcherctl config set look.control-bar.blur,"
+                + " look.keyboard.blur or look.windows.blur";
+            case OPACITY: return "opacity is each surface's own: use launcherctl config set"
+                + " look.control-bar.opacity, look.keyboard.opacity or look.windows.opacity";
+            case TINT: return "tint is the Custom Look's: use launcherctl config set look.custom.tint";
+            case TINT_HUE: return "colour is a setting of its own: use launcherctl config set look.tint";
+            case GRAIN: return "grain is a setting of its own: use launcherctl config set look.film_grain";
+            case RIM:
+            case EDGE: return name(property) + " is gone: use shine";
+            default: return null;
+        }
+    }
+
+    /** What the status bar may own. */
     static boolean ownable(@NonNull LookGrid.Property property) {
         return property == LookGrid.Property.OPACITY || property == LookGrid.Property.FROST;
     }
@@ -282,8 +315,7 @@ public final class LookCommand {
 
     @NonNull
     static String name(@NonNull LookGrid.Property property) {
-        return property == LookGrid.Property.TINT_HUE ? "colour"
-            : property == LookGrid.Property.FROST ? "blur" : property.key;
+        return property == LookGrid.Property.FROST ? "blur" : property.key;
     }
 
     /** A grid number in the words the CLI takes it in. */
@@ -292,12 +324,6 @@ public final class LookCommand {
         switch (property) {
             case FROST:
                 return value + " (" + FrostStops.blurDpFor(value) + "dp)";
-            case TINT_HUE:
-                return value == LookGrid.TINT_HUE_SECONDARY ? "secondary"
-                    : value == LookGrid.TINT_HUE_TERTIARY ? "tertiary" : "primary";
-            case RIM:
-                return value == LookGrid.RIM_OFF ? "off"
-                    : value == LookGrid.RIM_HAIRLINE ? "hairline" : "bright";
             default:
                 return String.valueOf(value);
         }
@@ -306,16 +332,6 @@ public final class LookCommand {
     @Nullable
     static Integer parse(@NonNull LookGrid.Property property, @NonNull String text) {
         switch (property) {
-            case TINT_HUE:
-                if (text.equals("primary")) return LookGrid.TINT_HUE_PRIMARY;
-                if (text.equals("secondary")) return LookGrid.TINT_HUE_SECONDARY;
-                if (text.equals("tertiary")) return LookGrid.TINT_HUE_TERTIARY;
-                return null;
-            case RIM:
-                if (text.equals("off")) return LookGrid.RIM_OFF;
-                if (text.equals("hairline")) return LookGrid.RIM_HAIRLINE;
-                if (text.equals("bright")) return LookGrid.RIM_GRADIENT;
-                return null;
             case FROST: {
                 if (text.endsWith("dp")) {
                     Integer dp = whole(text.substring(0, text.length() - 2));
@@ -344,8 +360,6 @@ public final class LookCommand {
     private static String hint(LookGrid.Property property) {
         switch (property) {
             case FROST: return "blur takes a stop from 0 to " + FrostStops.LAST + ", or a blur such as 12dp";
-            case TINT_HUE: return "colour takes primary, secondary or tertiary";
-            case RIM: return "rim takes off, hairline or bright";
             case CORNERS: return "corners takes a size in dp, 0 to " + LookGrid.Property.CORNERS.max;
             default: return name(property) + " takes a whole number";
         }

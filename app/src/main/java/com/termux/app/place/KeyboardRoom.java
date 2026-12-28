@@ -40,8 +40,6 @@ public final class KeyboardRoom {
         public boolean keyboardOverlays;
         /** The committed page is Home: everything at the bottom floats over its grid. */
         public boolean overHome;
-        /** Home's keyboard is always on ({@link HomeKeyboardCover#liftsRows(PageKind, boolean)}). */
-        public boolean homeKeyboardAlwaysOn;
         public int systemImeTakePx;
         /** A slide holds the content, and the reservation it was committed with. */
         public boolean travelHoldsContent;
@@ -72,8 +70,7 @@ public final class KeyboardRoom {
         public final int homeFloatImePushPx;
 
         private Result(@NonNull Input in) {
-            bottomMarginPx = marginPx(in.edgeGapPx, in.page, in.keyboardShown, in.imeLiftPx,
-                in.homeKeyboardAlwaysOn);
+            bottomMarginPx = marginPx(in.edgeGapPx, in.page, in.keyboardShown, in.imeLiftPx);
             heightPx = Math.max(0, in.keyboardHeightPx);
             shown = in.keyboardShown;
             homeFloatImePushPx = in.systemImeTakePx
@@ -86,7 +83,7 @@ public final class KeyboardRoom {
             // A side rail on Home keeps its length under a keyboard that covers it.
             sideOverlapPx = KeyboardOverlayPolicy.overlapPx(true,
                 HomeKeyboardCover.sideRailKeyboardPx(
-                    HomeKeyboardCover.liftsRows(in.page, in.homeKeyboardAlwaysOn), heightPx),
+                    HomeKeyboardCover.liftsRows(in.page), heightPx),
                 bottomMarginPx, 0, imeReachPx);
             // While the wall travels, the content keeps exactly the room it was committed with:
             // whatever the container grew by for the slide, the content reaches under it.
@@ -107,8 +104,8 @@ public final class KeyboardRoom {
      * page whose bottom a keyboard lifts ({@link HomeKeyboardCover}).
      */
     private static int marginPx(int edgeGapPx, @NonNull PageKind page, boolean keyboardShown,
-                                int imeLiftPx, boolean homeKeyboardAlwaysOn) {
-        return (keyboardShown && HomeKeyboardCover.liftsRows(page, homeKeyboardAlwaysOn)
+                                int imeLiftPx) {
+        return (keyboardShown && HomeKeyboardCover.liftsRows(page)
             ? imeLiftPx : 0) + edgeGapPx;
     }
 
@@ -129,8 +126,6 @@ public final class KeyboardRoom {
         public boolean keyboardShown;
         public int keyboardHeightPx;
         public boolean keyboardOverlays;
-        /** Home's keyboard is always on ({@link HomeKeyboardCover#liftsRows(PageKind, boolean)}). */
-        public boolean homeKeyboardAlwaysOn;
 
         public RestInput(int edgeGapPx, @NonNull PageKind page) {
             this.edgeGapPx = edgeGapPx;
@@ -145,7 +140,6 @@ public final class KeyboardRoom {
     public static int restReservationPx(@NonNull RestInput in) {
         return KeyboardOverlayPolicy.restReservationPx(in.page == PageKind.HOME, 0, 0,
             in.keyboardShown, in.keyboardOverlays, Math.max(0, in.keyboardHeightPx),
-            marginPx(in.edgeGapPx, in.page, in.keyboardShown, in.imeLiftPx,
-                in.homeKeyboardAlwaysOn));
+            marginPx(in.edgeGapPx, in.page, in.keyboardShown, in.imeLiftPx));
     }
 }

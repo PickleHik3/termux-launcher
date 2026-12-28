@@ -11,9 +11,10 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 /**
  * The glass the sheets wear (ADR 0031): the app drawer, folders, anchored and long-press menus,
- * the command palette and notices. They hold no look of their own. They wear Global's glass, the
- * look grid's Global cell, with one floor on Opacity so text over a busy page stays readable when
- * Global is very clear. Blur, Tint, Grain, Corners and the rest follow Global as they are.
+ * the command palette and notices. They hold no look of their own: they wear the Dock's own Opacity
+ * and Blur where it holds them, else Global's ({@link com.termux.app.look.TrmxSurface#valuesFrom}),
+ * with one floor on Opacity so text over a busy page stays readable when that is very clear. Tint,
+ * Corners and the rest are Global's.
  *
  * <p>The Home float (the floating terminal window) is not a sheet: it wears {@link #global} with
  * no floor.</p>

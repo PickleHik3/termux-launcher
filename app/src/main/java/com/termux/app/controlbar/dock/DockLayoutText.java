@@ -155,6 +155,8 @@ public final class DockLayoutText {
     private static final char PILL_CLOSE = ')';
     private static final String APP_PREFIX = "app:";
     private static final String ACTION_PREFIX = "action:";
+    /** The Apps item whose pages end with the frequent apps ({@link DockItem#frequentPage}). */
+    private static final String APPS_WITH_FREQUENT = DockBlock.PINNED_APPS.id() + ":" + DockBlock.FREQUENT_APPS.id();
     /** What stands before the words of a Now playing item's look ({@link MediaLook}). */
     private static final String MEDIA_PREFIX = DockBlock.MEDIA.id() + ":";
     private static final String FIELD = "field";
@@ -405,6 +407,7 @@ public final class DockLayoutText {
     @NonNull
     private static String tokenOf(@NonNull DockItem item, @NonNull Set<String> defined, @Nullable Names names) {
         DockBlock block = item.block();
+        if (item.frequentPage()) return APPS_WITH_FREQUENT;
         if (block != null) return item.media().equals(MediaLook.BUTTONS) ? block.id() : MEDIA_PREFIX + item.media().words();
         DockButton button = item.button();
         if (button.name() != null) return button.name();
@@ -1047,6 +1050,9 @@ public final class DockLayoutText {
                 return DockItem.button(DockButton.of(DockAct.action(TEXT_SIZE_ACTION)), at, width).withHeight(height);
             }
             if (block != null) return DockItem.block(block, at, width).withHeight(height);
+            if (lower.equals(APPS_WITH_FREQUENT)) {
+                return DockItem.block(DockBlock.PINNED_APPS, at, width).withHeight(height).withFrequentPage(true);
+            }
             if (lower.startsWith(MEDIA_PREFIX)) {
                 MediaLook look = MediaLook.ofWords(lower.substring(MEDIA_PREFIX.length()));
                 if (look == null) {

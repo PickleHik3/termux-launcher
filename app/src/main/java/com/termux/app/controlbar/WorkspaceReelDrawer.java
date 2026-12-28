@@ -269,12 +269,13 @@ final class WorkspaceReelDrawer {
         // The reel wears the bar's piece corner on all four corners, wherever it stands.
         com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
         if (plastic == null || !plastic.hides()) {
-            mKit.fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
+            mKit.fill.setColor(mKit.onGlass(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA)));
             mKit.capsule.drawFill(canvas, mReel, corner, backing);
             canvas.drawRoundRect(mReel, corner, corner, mKit.fill);
             mKit.capsule.drawFinish(canvas, mReel, corner, mKit.ink, CapsuleLook.Role.PLACE);
         }
-        if (plastic != null) plastic.drawKey(canvas, mReel, false, false, mKeyShape);
+        if (plastic != null) plastic.drawPiece(canvas, mReel, com.termux.app.chrome.RetroCaseSkin.Piece.BADGE, false, false,
+            mKeyShape);
         if (mShape.flat()) {
             drawFlat(canvas, motion);
             return;

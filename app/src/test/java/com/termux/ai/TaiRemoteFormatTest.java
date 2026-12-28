@@ -90,9 +90,123 @@ public class TaiRemoteFormatTest {
             .put(new JSONObject().put("role", "user").put("content", "Hi"))).toString();
     }
 
+    /** An agent asks once a step: a service that takes no temperature while it thinks is not made to refuse it at each. */
+    @Test
+    public void whatAServiceRefusedIsNotSentToItAgain() throws Exception {
+        List<String> temperatures = Collections.synchronizedList(new ArrayList<>());
+        try (MessagesServer server = new MessagesServer() {
+            @Override void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+                                  @NonNull String body) throws Exception {
+                JSONObject asked = new JSONObject(body);
+                String warm = asked.optString("temperature");
+                temperatures.add(warm);
+                if (warm.equals("0.2") && asked.has("reasoning_effort")) reply(client, "400 Bad Request", "application/json",
+                    "{\"error\":{\"message\":\"'temperature' does not support 0.2 with this model.\"}}");
+                else reply(client, "200 OK", "text/event-stream", "data: [DONE]\n\n");
+            }
+        }) {
+            for (String effort : new String[] {"high", "high", null}) {
+                new TaiRemoteClient(null, server.address() + "/v1", "key-1", TaiRemoteFormat.OPENAI).chatCompletionsStream(
+                    new JSONObject(chat()).put("temperature", 0.2).putOpt("reasoning_effort", effort).toString(), 5_000L, new TaiManager.OpenAiStreamSink() {
+                        @Override public void onEvent(@NonNull JSONObject event) { }
+
+                        @Override public void onDone() { }
+                    }, new TaiRemoteClient.Cancel());
+            }
+        }
+        assertEquals(java.util.Arrays.asList("0.2", "", "", "0.2"), temperatures);
+    }
+
+    /** One chat's thought that a service refuses says nothing of the model: the other chats go on asking it to think. */
+    @Test
+    public void aRefusedThoughtTurnsThinkingOffForNoOtherChat() throws Exception {
+        List<Boolean> thinks = Collections.synchronizedList(new ArrayList<>());
+        try (MessagesServer server = new MessagesServer() {
+            @Override void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+                                  @NonNull String body) throws Exception {
+                thinks.add(new JSONObject(body).has("thinking"));
+                if (body.contains("signature")) reply(client, "400 Bad Request", "application/json",
+                    "{\"error\":{\"message\":\"messages.1.content.0: Invalid `signature` in `thinking` block\"}}");
+                else super.answer(client, request, key, version, body);
+            }
+        }) {
+            JSONObject tool = new JSONObject().put("type", "function").put("function", new JSONObject().put("name", "ls"));
+            String fresh = new JSONObject(chat()).put("tools", new JSONArray().put(tool)).toString();
+            JSONObject thought = new JSONObject().put("type", "reasoning.text").put("text", "Hm.").put("signature", "x");
+            JSONObject spoilt = new JSONObject(fresh);
+            spoilt.getJSONArray("messages").put(new JSONObject().put("role", "assistant").put("content", "Done.")
+                .put("reasoning_details", new JSONArray().put(thought))).put(new JSONObject().put("role", "user").put("content", "Again"));
+            for (String chat : new String[] {spoilt.toString(), fresh}) {
+                new TaiRemoteClient(null, server.address(), "key-1", TaiRemoteFormat.MESSAGES).chatCompletionsStream(chat, 5_000L,
+                    new TaiManager.OpenAiStreamSink() {
+                        @Override public void onEvent(@NonNull JSONObject event) { }
+
+                        @Override public void onDone() { }
+                    }, new TaiRemoteClient.Cancel());
+            }
+        }
+        assertEquals(java.util.Arrays.asList(true, false, true), thinks);
+    }
+
+    /** The server takes the word on what to do with a thought that no longer fits only beside this header. */
+    @Test
+    public void aRequestWithToolsToAMessagesServerNamesTheBetaItNeeds() throws Exception {
+        try (MessagesServer server = new MessagesServer()) {
+            TaiRemoteClient client = new TaiRemoteClient(null, server.address(), "key-1", TaiRemoteFormat.MESSAGES);
+            client.chatCompletions(chat(), 5_000L, new TaiRemoteClient.Cancel());
+            JSONObject tool = new JSONObject().put("type", "function").put("function", new JSONObject().put("name", "ls"));
+            client.chatCompletions(new JSONObject(chat()).put("tools", new JSONArray().put(tool)).toString(), 5_000L,
+                new TaiRemoteClient.Cancel());
+            assertEquals(java.util.Arrays.asList("", TaiMessagesFormat.BETA), server.betas);
+        }
+    }
+
+    /** What a new try may cure is marked, and an answer that broke off is no whole answer. */
+    @Test
+    public void aFailureOfTheMomentIsToldFromOneThatStays() throws Exception {
+        String words = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"}}]}\n\n";
+        String ended = "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n";
+        assertEquals("Hi, passing", streamed("200 OK", words));
+        assertEquals("Hi, done", streamed("200 OK", words + ended));
+        assertEquals("Hi, done", streamed("200 OK", words + "data: [DONE]\n\n"));
+        assertEquals("Hi, passing", streamed("200 OK", words + "data: {\"error\":{\"message\":\"Upstream failed\"}}\n\n"));
+        assertEquals("stays", streamed("200 OK", "data: {\"error\":{\"status_code\":429,\"message\":\"You exceeded your current quota\"}}\n\n"));
+        assertEquals("passing", streamed("502 Bad Gateway", "{}"));
+        assertEquals("stays", streamed("401 Unauthorized", "{}"));
+    }
+
+    /** What the reader of a stream hears when the server answers so. */
+    @NonNull
+    private static String streamed(@NonNull String status, @NonNull String body) throws Exception {
+        List<String> heard = new ArrayList<>();
+        try (MessagesServer server = new MessagesServer() {
+            @Override void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+                                  @NonNull String asked) throws Exception {
+                reply(client, status, "text/event-stream", body);
+            }
+        }) {
+            new TaiRemoteClient(null, server.address() + "/v1", "key-1", TaiRemoteFormat.OPENAI).chatCompletionsStream(chat(), 5_000L,
+                new TaiManager.OpenAiStreamSink() {
+                    private boolean failed;
+
+                    @Override public void onEvent(@NonNull JSONObject event) {
+                        failed = event.has("error");
+                        JSONObject tai = event.optJSONObject("tai");
+                        if (failed) heard.add(tai != null && tai.optBoolean(TaiRemoteClient.PASSING) ? "passing" : "stays");
+                        else if (body.contains("Hi") && heard.isEmpty()) heard.add("Hi");
+                    }
+
+                    @Override public void onDone() { if (!failed) heard.add("done"); }
+                }, new TaiRemoteClient.Cancel());
+        }
+        return String.join(", ", heard);
+    }
+
     /** One request a connection; what a real server would refuse lands in {@link #refused}. */
-    private static final class MessagesServer implements AutoCloseable {
+    private static class MessagesServer implements AutoCloseable {
         final List<String> refused = Collections.synchronizedList(new ArrayList<>());
+        /** The {@code anthropic-beta} of each request, empty for none. */
+        final List<String> betas = Collections.synchronizedList(new ArrayList<>());
         private final ServerSocket socket = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
 
         MessagesServer() throws IOException {
@@ -121,20 +235,23 @@ public class TaiRemoteFormatTest {
             String[] request = line.split(" ");
             String key = "";
             String version = "";
+            String beta = "";
             int length = 0;
             while (!(line = in.readLine()).isEmpty()) {
                 String lower = line.toLowerCase(Locale.ROOT);
                 String value = line.substring(line.indexOf(':') + 1).trim();
                 if (lower.startsWith("x-api-key:")) key = value;
                 if (lower.startsWith("anthropic-version:")) version = value;
+                if (lower.startsWith("anthropic-beta:")) beta = value;
                 if (lower.startsWith("content-length:")) length = Integer.parseInt(value);
             }
+            betas.add(beta);
             char[] body = new char[length];
             for (int read = 0; read < length; ) read += in.read(body, read, length - read);
             answer(client, request[0] + " " + request[1], key, version, new String(body));
         }
 
-        private void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+        void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
                             @NonNull String body) throws Exception {
             boolean known = request.equals("POST /v1/messages") || request.startsWith("GET /v1/models");
             if (!known) {
@@ -162,7 +279,7 @@ public class TaiRemoteFormatTest {
             }
         }
 
-        private static void reply(@NonNull Socket client, @NonNull String status, @NonNull String type, @NonNull String body)
+        static void reply(@NonNull Socket client, @NonNull String status, @NonNull String type, @NonNull String body)
             throws IOException {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             client.getOutputStream().write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: "

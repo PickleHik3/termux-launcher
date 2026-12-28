@@ -67,30 +67,6 @@ public final class SettingDeclarations {
         .saidAs("animations are too slow", "animations are too fast", "my phone feels slow",
             "turn the animations off", "the motion makes me dizzy");
 
-    /** How a page turns on Home: Slide is the one way left (#513). */
-    @NonNull
-    public static final SettingDeclaration PAGE_TRANSITION = SettingDeclaration.choice(
-        "motion.page_transition", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_home_page_transition",
-        Arrays.asList("slide"),
-        Arrays.asList("slide"), "slide", false,
-        SettingRefresh.LISTENER).described("Page transition",
-        "How Home's pages turn. Slide is the only way left; an older choice is read as Slide.")
-        .saidAs("swiping between pages looks odd", "change the page animation",
-            "pages slide too much", "swiping between pages is laggy");
-
-    /**
-     * Choice names that were retired and still apply, as the choice they now mean: an old terl.conf
-     * naming the Carousel page effect gets Slide instead of being refused. Not listed, not exported.
-     */
-    @Nullable
-    static String retiredChoice(@NonNull String id, @NonNull String name) {
-        // Slide only since #513: every retired page effect reads as Slide.
-        if (PAGE_TRANSITION.id.equals(id) && java.util.Arrays.asList("carousel", "depth", "fade",
-            "stack").contains(name)) return "slide";
-        return null;
-    }
-
     /** Little glitches that play on an idle terminal. */
     @NonNull
     public static final SettingDeclaration IDLE_ANIMATIONS = SettingDeclaration.bool(
@@ -204,6 +180,17 @@ public final class SettingDeclarations {
         "Gives the terminal an old monitor look, stars in its glass, or none.")
         .saidAs("I don't like the retro screen effect", "the screen looks like an old TV",
             "remove the scanlines", "I want a retro look")
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
+    /** What a CRT effect makes the launcher's controls of. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_CONTROL_STYLE = SettingDeclaration.choice(
+        "terminal.control_style", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS,
+        Arrays.asList("graphite", "ink", "stone"), Arrays.asList("graphite", "ink", "stone"),
+        TERMUX_APP.DEFAULT_TERMINAL_RETRO_CONTROLS, false, SettingRefresh.RESTYLE)
+        .described("Control style", "How the Dock, keyboard and search look with a CRT effect.")
+        .saidAs("make the keyboard pale with the CRT effect", "I want the CRT controls all black")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     /** How much of the terminal effect is drawn. */
@@ -536,17 +523,6 @@ public final class SettingDeclarations {
             "I want to feel the keys");
 
     /**
-     * Under the Trmx desktop, the extra-keys row above the keyboard; off by default (#424). Not
-     * offered by the Assistant.
-     */
-    @NonNull
-    public static final SettingDeclaration TRMX_EXTRA_KEYS = SettingDeclaration.bool(
-        "terl.extra_keys", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_EXTRA_KEYS,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_EXTRA_KEYS, SettingRefresh.RESTYLE).described("Extra keys row",
-        "The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor.")
-        .saidAs("show the extra keys", "bring back the key row above the keyboard").notOffered();
-
-    /**
      * Under the Trmx desktop, the control bar's Drawer item in Home's row; on by default (#436).
      * Not offered by the Assistant.
      */
@@ -712,50 +688,35 @@ public final class SettingDeclarations {
         "Shows status where it last stood, or hides it. Status says where.")
         .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
 
-    /**
-     * How the dock's indicators read (#493): the glyphs alone, or each with its percentage where
-     * the dock has the room. The Dock card's Indicators row writes it.
-     */
-    @NonNull
-    public static final SettingDeclaration BAR_READING_DETAIL = SettingDeclaration.choice(
-        "bar.reading_detail", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL,
-        Arrays.asList(TERMUX_APP.TRMX_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TRMX_BAR_READING_DETAIL_VALUES),
-        Arrays.asList(TERMUX_APP.TRMX_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TRMX_BAR_READING_DETAIL_VALUES),
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_DETAIL, false, SettingRefresh.RESTYLE).described("Indicators",
-        "Shows the processor, memory and battery as glyphs, or with their percentage beside them.")
-        .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs")
-        .notOffered();
-
-    /** The processor reading in the dock's status, on by default. The Dock card's Readings row writes it. */
+    /** The processor reading, on by default. A Dock the user arranged holds its own items instead. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_CPU = barReading("bar.show_processor",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_CPU, "Processor", "Shows how busy the processor is in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_CPU, "Processor", "Shows how busy the processor is, where Status stands. A Dock you arranged keeps its own items.",
         "hide the processor in the dock");
 
-    /** The memory reading in the dock's status, on by default. */
+    /** The memory reading, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_RAM = barReading("bar.show_memory",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_RAM, "Memory", "Shows how much memory is in use in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_RAM, "Memory", "Shows how much memory is in use, where Status stands. A Dock you arranged keeps its own items.",
         "hide the memory in the dock");
 
-    /** The battery reading in the dock's status, on by default. */
+    /** The battery reading, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_BATTERY = barReading("bar.show_battery",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_BATTERY, "Battery", "Shows the battery's charge in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_BATTERY, "Battery", "Shows the battery's charge, where Status stands. A Dock you arranged keeps its own items.",
         "hide the battery in the dock");
 
-    /** The weather reading in the dock's status, on by default. */
+    /** The weather reading, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_WEATHER = barReading("bar.show_weather",
-        TERMUX_APP.KEY_TRMX_BAR_SHOW_WEATHER, "Weather", "Shows the weather and temperature in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_WEATHER, "Weather", "Shows the weather and temperature, where Status stands. A Dock you arranged keeps its own items.",
         "hide the weather in the dock");
 
     /** What is playing, in the weather's place while something plays; on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_MEDIA = barReading("bar.show_media",
         TERMUX_APP.KEY_TRMX_BAR_SHOW_MEDIA, "Now playing",
-        "Shows what is playing in the dock's status, in the weather's place.",
+        "Shows what is playing in the weather's place. A Dock you arranged keeps its own items.",
         "hide the music in the dock");
 
     /** Swiping on the Dock moves between places, as a flick on the four-arrow button does; on by default. */
@@ -767,15 +728,15 @@ public final class SettingDeclarations {
             "Swipe the Dock or a window's title bar to move to the next window or Workspace.")
         .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
 
-    /** Holding a Dock button shows what it does; on by default. */
+    /** Holding one of the launcher's own Dock buttons shows what it does; on by default. */
     @NonNull
     public static final SettingDeclaration DOCK_HINTS = SettingDeclaration.bool(
         "gestures.dock_hints", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_DOCK_HINTS, TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_HINTS,
         SettingRefresh.LISTENER).described("Button hints",
-            "Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux.")
-        .saidAs("what does this dock button do", "stop showing hints when I hold a dock key",
-            "hold ctrl on the dock");
+            "Hold a Dock button such as Fit panes to see what it does. Keys and apps have no hint.")
+        .saidAs("what does this dock button do", "what do the dock icons mean",
+            "stop showing hints when I hold a dock button");
 
     /** A small name under each of the Dock's icon buttons; on for a new install. */
     @NonNull
@@ -1056,26 +1017,122 @@ public final class SettingDeclarations {
             "Whether the navigation button in the dock is four arrows or a line; both point the way you are heading as you swipe.")
         .saidAs("make the dock arrows a line", "change the four arrows in the dock");
 
+    // ---- The Assistant's agent: what an online model's answers are made with. None is offered by the
+    // Assistant: it does not set its own terms. ----
+
+    /**
+     * When the agent asks before it does something. Not exported either: a settings file it could
+     * apply would loosen it unseen.
+     */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_ASK_BEFORE = SettingDeclaration.choice(
+        "assistant.ask_before", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_ASK_BEFORE,
+        Arrays.asList(TERMUX_APP.ASSISTANT_ASK_EVERY_CHANGE, TERMUX_APP.ASSISTANT_ASK_FILES_AND_SETTINGS,
+            TERMUX_APP.ASSISTANT_ASK_DELETING_ONLY),
+        Arrays.asList(TERMUX_APP.ASSISTANT_ASK_EVERY_CHANGE, TERMUX_APP.ASSISTANT_ASK_FILES_AND_SETTINGS,
+            TERMUX_APP.ASSISTANT_ASK_DELETING_ONLY),
+        TERMUX_APP.ASSISTANT_ASK_FILES_AND_SETTINGS, false, SettingRefresh.LISTENER).described("Ask before",
+        "What the Assistant asks you about before it does it, with an online model.")
+        .saidAs("stop the assistant asking before every command", "the assistant asks too often",
+            "ask me before the assistant changes anything").notOffered().notExported();
+
+    /** Whether an online model is asked for its mood. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_MOODS = SettingDeclaration.bool(
+        "assistant.moods", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_MOODS,
+        true, SettingRefresh.LISTENER).described("Moods on the face",
+        "The Assistant's face shows how the chat feels to an online model. Adds a few lines to its instructions.")
+        .saidAs("the assistant's face shows no emotions", "stop the face from changing its mood").notOffered();
+
+    /** How freely the agent's model picks its words. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_TEMPERATURE = SettingDeclaration.choice(
+        "assistant.temperature", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_TEMPERATURE,
+        temperatures(), temperatures(), TERMUX_APP.ASSISTANT_DEFAULT, false, SettingRefresh.LISTENER)
+        .described("Temperature", "How varied an online model's answers are: low is steady, high is surprising.")
+        .shownAs("default, 0–2", "default")
+        .saidAs("make the assistant more creative", "make the assistant more predictable").notOffered();
+
+    /** How long the agent's model thinks before it answers. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_THINKING = SettingDeclaration.choice(
+        "assistant.thinking", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_THINKING,
+        Arrays.asList(TERMUX_APP.ASSISTANT_DEFAULT, "low", "medium", "high"),
+        Arrays.asList(TERMUX_APP.ASSISTANT_DEFAULT, "low", "medium", "high"),
+        TERMUX_APP.ASSISTANT_DEFAULT, false, SettingRefresh.LISTENER)
+        .described("Thinking", "How long an online model thinks before it answers.")
+        .saidAs("the assistant thinks too long", "make the assistant think harder").notOffered();
+
+    /** How much of a chat the agent's model takes. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_CONTEXT_WINDOW = SettingDeclaration.choice(
+        "assistant.context_window", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_CONTEXT_WINDOW,
+        Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "8k", "16k", "32k", "64k", "128k", "200k", "400k", "1m"),
+        Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "8k", "16k", "32k", "64k", "128k", "200k", "400k", "1m"),
+        TERMUX_APP.ASSISTANT_AUTO, false, SettingRefresh.LISTENER)
+        .described("Context window", "How much of a chat your online model can take at once, in tokens.")
+        .saidAs("the chat is too long for the model", "my model has a larger context window").notOffered();
+
+    /** Whether the agent sums up the older part of a chat that has grown long. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_SUMMARISE = SettingDeclaration.bool(
+        "assistant.summarise_long_chats", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_SUMMARISE,
+        true, SettingRefresh.LISTENER).described("Summarise long chats",
+        "Sums up the older part of a long chat, so the Assistant can go on with it.")
+        .saidAs("the assistant forgets the start of the chat", "stop summarising my chats").notOffered();
+
+    /** The length, in tokens, at which it does. */
+    @NonNull
+    public static final SettingDeclaration ASSISTANT_SUMMARISE_AT = SettingDeclaration.choice(
+        "assistant.summarise_at", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_SUMMARISE_AT,
+        Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "50k", "100k", "200k", "500k"),
+        Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "50k", "100k", "200k", "500k"),
+        TERMUX_APP.ASSISTANT_AUTO, false, SettingRefresh.LISTENER)
+        .described("Summarise at", "How long a chat gets before its older part is summed up, in tokens.")
+        .saidAs("long chats cost too much", "summarise my chats sooner").notOffered();
+
+    /** The default, then 0 to 2 in tenths. */
+    @NonNull
+    private static List<String> temperatures() {
+        List<String> values = new ArrayList<>();
+        values.add(TERMUX_APP.ASSISTANT_DEFAULT);
+        for (int tenths = 0; tenths <= 20; tenths++)
+            values.add(tenths % 10 == 0 ? String.valueOf(tenths / 10) : tenths / 10 + "." + tenths % 10);
+        return values;
+    }
+
+    /** A token count as the choices above name it: {@code 200k}, {@code 1m}; 0 for {@code auto} and anything else. */
+    public static int tokens(@NonNull String choice) {
+        int unit = choice.endsWith("m") ? 1_000_000 : choice.endsWith("k") ? 1_000 : 0;
+        try {
+            return unit == 0 ? 0 : unit * Integer.parseInt(choice.substring(0, choice.length() - 1));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
         Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST,
-            ANIMATION_SPEED, PAGE_TRANSITION, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
+            ANIMATION_SPEED, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
             WALLPAPER_PARALLAX, REDUCE_IDLE, GLASS_REFRACTION,
-            TERMINAL_EFFECT, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
+            TERMINAL_EFFECT, TERMINAL_CONTROL_STYLE, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, OPEN_ONLY_MATCH,
             PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_CURSOR_ANIMATION, TERMINAL_CURSOR_COMMANDS, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, LINUX_APPS_ALONE, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
-            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_RAIL_SIZE, BAR_READING, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
+            TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_RAIL_SIZE, BAR_READING, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_LOCK_LAYOUT, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_FRAME_SINGLE_DISPLAY, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,
             DOCK_NAVIGATION_LOOK,
+            ASSISTANT_ASK_BEFORE, ASSISTANT_MOODS, ASSISTANT_TEMPERATURE, ASSISTANT_THINKING, ASSISTANT_CONTEXT_WINDOW,
+            ASSISTANT_SUMMARISE, ASSISTANT_SUMMARISE_AT,
             LINUX_OPACITY,
             KEYS_LEADER,
             KEYBOARD_LAYOUT,

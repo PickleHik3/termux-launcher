@@ -55,6 +55,7 @@ import java.io.BufferedReader;
 import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -919,7 +920,17 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * Create a {@link TermuxSession}.
      */
     @Nullable
-    public synchronized TermuxSession createTermuxSession(ExecutionCommand executionCommand) {
+    public TermuxSession createTermuxSession(ExecutionCommand executionCommand) {
+        return createTermuxSession(executionCommand, false);
+    }
+
+    /**
+     * Create a {@link TermuxSession}.
+     *
+     * @param welcome its welcome's logo arrives moving
+     */
+    @Nullable
+    public synchronized TermuxSession createTermuxSession(ExecutionCommand executionCommand, boolean welcome) {
         if (executionCommand == null)
             return null;
         Logger.logDebug(LOG_TAG, "Creating \"" + executionCommand.getCommandIdAndLabelLogString() + "\" TermuxSession");
@@ -952,7 +963,12 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // A session is a first need for sound: the launcher's server starts on its own worker,
         // and the shell gets the server's address now, which never changes.
         com.termux.app.sound.LauncherSound sound = com.termux.app.sound.LauncherSound.get(this);
-        TermuxSession newTermuxSession = TermuxSession.execute(this, executionCommand, getTermuxTerminalSessionClient(), this, new TermuxShellEnvironment(), sound.environmentForNewShell(), executionCommand.isPluginExecutionCommand);
+        HashMap<String, String> environment = sound.environmentForNewShell();
+        if (welcome) {
+            if (environment == null) environment = new HashMap<>();
+            environment.put(TermuxShellEnvironment.ENV_LAUNCHER_WELCOME, "1");
+        }
+        TermuxSession newTermuxSession = TermuxSession.execute(this, executionCommand, getTermuxTerminalSessionClient(), this, new TermuxShellEnvironment(), environment, executionCommand.isPluginExecutionCommand);
         sound.onNeed();
         if (newTermuxSession == null) {
             Logger.logError(LOG_TAG, "Failed to execute new TermuxSession command for:\n" + executionCommand.getCommandIdAndLabelLogString());
@@ -965,6 +981,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             }
             return null;
         }
+        if (welcome) com.termux.app.terminal.WelcomeLogo.rest(newTermuxSession.getTerminalSession(), mHandler);
         newTermuxSession.getTerminalSession().setBoldWithBright(mProperties.shouldDrawBoldTextWithBrightColors());
         boolean firstSession = mShellManager.mTermuxSessions.isEmpty();
         mShellManager.mTermuxSessions.add(newTermuxSession);

@@ -91,7 +91,7 @@ public final class TerminalSampleTile extends FrameLayout {
     private long mPlayedMs;
     private final Runnable mNextPicture = this::nextPicture;
 
-    /** The two programs every tile of a strip draws with, compiled once. */
+    /** The effects every tile of a strip draws with, each program compiled once. */
     public static final class Painter {
         private final PaneRetroEffect mRetro = new PaneRetroEffect();
         private final StarfieldEffect mStars = new StarfieldEffect();

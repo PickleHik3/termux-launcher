@@ -66,7 +66,7 @@ public class HoldTest {
     @Test
     public void theFirstReleaseWinsAndLaterOnesDoNothing() {
         Hold hold = take("x", 100L, 0);
-        assertTrue(hold.landing());
+        assertTrue(hold.release(Hold.LANDING, null));
         assertFalse(hold.signal());
         assertFalse(hold.release(Hold.BACKSTOP, null));
 

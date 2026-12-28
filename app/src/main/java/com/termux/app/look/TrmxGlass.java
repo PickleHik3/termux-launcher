@@ -7,8 +7,9 @@ import androidx.annotation.Nullable;
 /**
  * The one resolver every Trmx glass takes its numbers from: a {@link Wearer} and the Trmx look in,
  * what it wears out ({@link TrmxLookStore#wear}, ADR 0063). Nothing here reads v1's look grid. A
- * wearer wears its surface's own Opacity and Blur only where {@link TrmxSurface#acceptsOwn} allows
- * it, else the Look's. Grain is the worn Blur's stop's (a raised glass grains at its raised Blur), and
+ * wearer wears its surface's own Opacity and Blur where {@link TrmxSurface#valuesFrom} names a
+ * holder (the sheets wear the Dock's, so a solid Dock never opens a blurred drawer), else the
+ * Look's. Grain is the worn Blur's stop's (a raised glass grains at its raised Blur), and
  * the Tint colour and amount (Custom's while Custom is worn) are Global's, one for every surface.
  *
  * <p>Every glass stands in one of four tiers (ADR 0031, the developer, 2026-12-17):
@@ -23,7 +24,7 @@ import androidx.annotation.Nullable;
  * wears at least {@link #RAISED_BLUR_DP} in every Look ({@link Stand#OVER},
  * {@link #raisedBlurDp}), so what is beneath reads as colour, never as text under its own.</li>
  * <li><b>Element on glass</b>: a flat element over text on a glass (the rename chip, the find
- * strip, the A-Z tab) is a fill, not more glass ({@link Worn#elementFillPercent}).</li>
+ * strip) is a fill, not more glass ({@link Worn#elementFillPercent}).</li>
  * </ul>
  *
  * <p>Thicker glass behind text ({@link TrmxLookStore#readableGlass}) moves only Opacity: it lifts
@@ -78,8 +79,7 @@ public final class TrmxGlass {
     /**
      * The least fill a flat element wears, percent: one with no picture of its own that stands over
      * text (the rename chip over a pane, the scrollback find strip over the transcript). Elements
-     * on glass are fills, not more glass, so what is beneath never reads into their text; this is
-     * the A-Z tab's floor.
+     * on glass are fills, not more glass, so what is beneath never reads into their text.
      */
     public static final int ELEMENT_FILL_PERCENT = 85;
 
@@ -123,18 +123,26 @@ public final class TrmxGlass {
 
     /**
      * The Blur {@code wearer} wears under {@code look} at {@code opacityPercent}: its surface's own
-     * where it holds one, as set; else the Look's, raised over the content ({@link #raisedBlurDp})
-     * where the wearer stands over it.
+     * where it holds one, as set; else the Look's, or the Dock's for a sheet, raised over the content
+     * ({@link #raisedBlurDp}) where the wearer stands over it. A Dock's Blur is set for glass beside
+     * the content, so a sheet wearing it is still raised.
      */
     private static int blurDp(@NonNull Wearer wearer, @NonNull TrmxLookStore look, int opacityPercent) {
         TrmxSurface surface = wearer.surface;
         boolean own = surface.acceptsOwn && look.holdsOwn(surface, TrmxProperty.BLUR);
-        int blur = surface.acceptsOwn ? look.value(surface, TrmxProperty.BLUR) : look.global(TrmxProperty.BLUR);
+        int blur = worn(surface, TrmxProperty.BLUR, look);
         return own || wearer.stand == Stand.BESIDE ? blur : raisedBlurDp(blur, opacityPercent);
     }
 
 
 
+
+    /** The number {@code surface} wears: its holder's ({@link TrmxSurface#valuesFrom}), else the Look's. */
+    private static int worn(@NonNull TrmxSurface surface, @NonNull TrmxProperty property,
+                            @NonNull TrmxLookStore look) {
+        TrmxSurface from = surface.valuesFrom();
+        return from == null ? look.global(property) : look.value(from, property);
+    }
 
     /** Whether {@code surface} is held to {@link #READABLE_OPACITY_FLOOR_PERCENT}. */
     private static boolean isReadableFirst(@NonNull TrmxSurface surface) {
@@ -197,7 +205,7 @@ public final class TrmxGlass {
 
         /**
          * The fill of a flat element standing on this glass over text (the rename chip, the find
-         * strip, the A-Z tab), percent: at least {@link #ELEMENT_FILL_PERCENT}.
+         * strip), percent: at least {@link #ELEMENT_FILL_PERCENT}.
          */
         public float elementFillPercent() {
             return TrmxGlass.elementFillPercent(opacityPercent);
@@ -284,10 +292,7 @@ public final class TrmxGlass {
     @NonNull
     private static Worn resolve(@NonNull Wearer wearer, @NonNull TrmxLookStore look, int floorShare) {
         TrmxSurface surface = wearer.surface;
-        // Own values only where the surface may hold one; the Look's number otherwise.
-        int opacity = surface.acceptsOwn ? look.value(surface, TrmxProperty.OPACITY)
-            : look.global(TrmxProperty.OPACITY);
-        opacity = lift(opacity, opacityFloorPercent(surface), floorShare);
+        int opacity = lift(worn(surface, TrmxProperty.OPACITY, look), opacityFloorPercent(surface), floorShare);
         // Grain is the worn Blur's stop's, as the glass paints it: a raised glass carries the
         // raised Blur's grain even under a Look that wears none, so Prism's sheets, popups and
         // Floats have a little texture (the developer, 2026-12-18).

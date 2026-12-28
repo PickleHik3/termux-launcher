@@ -266,10 +266,10 @@ final class CategorySortDialogs {
         boolean advises = preview.advisesAgainstOnDevice;
         // What the sort will really load with: the plan's accelerator, the one the load is told; and
         // only the apps it will really ask about.
-        String onDeviceNote = onDeviceEnabled
-            ? context.getResources().getQuantityString(R.plurals.settings_app_drawer_category_sort_on_device_warning,
-                plan.estimatedMinutes(preview.pending), plan.estimatedMinutes(preview.pending))
-            : null;
+        String onDeviceNote = !onDeviceEnabled ? null
+            : plan.remote ? context.getString(R.string.settings_app_drawer_category_sort_paste_warning)
+            : context.getResources().getQuantityString(R.plurals.settings_app_drawer_category_sort_on_device_warning,
+                plan.estimatedMinutes(preview.pending), plan.estimatedMinutes(preview.pending));
         // A large model may make Android close cached background apps (tai-device-tiers spec section 4.4).
         if (onDeviceNote != null && plan.warnBackground) {
             onDeviceNote += "\n" + context.getString(R.string.tai_warn_background_apps);
@@ -300,7 +300,9 @@ final class CategorySortDialogs {
         }
         View onDeviceRow = buildRow(context,
             R.drawable.ic_symbol_smart_toy,
-            context.getString(R.string.settings_app_drawer_category_sort_on_device),
+            // The plan may run online, and then the app list leaves the phone.
+            context.getString(plan.remote ? R.string.tai_remote_screen_title
+                : R.string.settings_app_drawer_category_sort_on_device),
             onDeviceSummary,
             onDeviceNote,
             onDeviceEnabled || downloads,

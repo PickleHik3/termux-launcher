@@ -221,11 +221,12 @@ final class WorkspaceCapsuleDrawer {
             com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
             if (plastic == null || !plastic.hides()) {
                 mKit.capsule.drawFill(canvas, plate, corner, placeBacking);
-                fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
+                fill.setColor(mKit.onGlass(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA)));
                 canvas.drawRoundRect(plate, corner, corner, fill);
                 mKit.capsule.drawFinish(canvas, plate, corner, mKit.ink, CapsuleLook.Role.PLACE);
             }
-            if (plastic != null) plastic.drawKey(canvas, plate, false, false, mKeyShape);
+            if (plastic != null) plastic.drawPiece(canvas, plate, com.termux.app.chrome.RetroCaseSkin.Piece.BADGE, false, false,
+            mKeyShape);
         }
         Paint text = mKit.text;
         if (mFrontLabel != null) drawLabel(canvas, text, mFrontLabel, mNumber, mKit.ink);

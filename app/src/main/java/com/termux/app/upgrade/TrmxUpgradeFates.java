@@ -100,6 +100,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.TERMINAL_CONTRAST.id, Fate.FRESH);
         m.put(SettingDeclarations.CURSOR_TRAIL.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT.id, Fate.FRESH);
+        m.put(SettingDeclarations.TERMINAL_CONTROL_STYLE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT_STRENGTH.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT_CURVE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_SCREEN_EVENTS.id, Fate.FRESH);
@@ -142,13 +143,11 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.KEYBOARD_KEY_SOUND.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYBOARD_KEY_POPUP.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYBOARD_HAPTICS.id, Fate.CARRY);
-        m.put(SettingDeclarations.TRMX_EXTRA_KEYS.id, Fate.CARRY);
         m.put(SettingDeclarations.TRMX_DRAWER_TOOL.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_RAIL_SIDE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_RAIL_SIZE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING.id, Fate.CARRY);
         // The Dock card's own behaviour (#492, #493, #501) is Trmx's, kept as bar.* always is.
-        m.put(SettingDeclarations.BAR_READING_DETAIL.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_CPU.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_RAM.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_BATTERY.id, Fate.CARRY);
@@ -197,10 +196,17 @@ public final class TrmxUpgradeFates {
         // keyboard choice carry, as their keys always did.
         m.put(SettingDeclarations.HOME_AI_PAGE.id, Fate.CARRY);
         m.put(SettingDeclarations.HOME_LOCK_LAYOUT.id, Fate.CARRY);
+        // The Assistant's agent is new with Trmx: v1 holds none of these.
+        m.put(SettingDeclarations.ASSISTANT_ASK_BEFORE.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_MOODS.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_TEMPERATURE.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_THINKING.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_CONTEXT_WINDOW.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_SUMMARISE.id, Fate.CARRY);
+        m.put(SettingDeclarations.ASSISTANT_SUMMARISE_AT.id, Fate.CARRY);
         m.put(SettingDeclarations.HOME_MONOCHROME_ICONS.id, Fate.CARRY);
         m.put(com.termux.app.settings.InputMethodAdapter.ID, Fate.CARRY);
         // Rows that retire in Trmx (#453's list).
-        m.put(SettingDeclarations.PAGE_TRANSITION.id, Fate.DROP);
         m.put(SettingDeclarations.DOCK_STYLE.id, Fate.DROP);
         m.put(SettingDeclarations.STATUS_BATTERY.id, Fate.DROP);
         m.put(SettingDeclarations.STATUS_MEDIA.id, Fate.DROP);
@@ -239,6 +245,11 @@ public final class TrmxUpgradeFates {
         m.put("dock_peek_reflection", Fate.DROP);
         // The status items' Minimal look retired: they draw Classic only (2026-12-12).
         m.put("terl_bar_status_style", Fate.DROP);
+        // Home's page transition and the indicators' percentages went with their ids (2026-12-28).
+        m.put("app_launcher_home_page_transition", Fate.DROP);
+        m.put("terl_bar_reading_detail", Fate.DROP);
+        // The old extra keys row: still read to tell an upgraded user where the keys went.
+        carry(m, TERMUX_APP.KEY_TRMX_EXTRA_KEYS);
         // Live blur answers through its adapter now (its default follows the phone); a choice the
         // user made in v1 is carried, as its registry id is.
         carry(m, TERMUX_APP.KEY_LIVE_BLUR);
@@ -251,6 +262,7 @@ public final class TrmxUpgradeFates {
         carry(m, TERMUX_APP.KEY_TRMX_BAR_STATUS_LAST);
         // The AI page's one-time tip, once shown, stays shown.
         carry(m, TERMUX_APP.KEY_TRMX_AI_PAGE_NUDGED);
+        carry(m, TERMUX_APP.KEY_ASSISTANT_INSTRUCTIONS);
         // The new default Docks, once adopted, are not adopted again.
         carry(m, TERMUX_APP.KEY_TRMX_DOCK_SETS, TERMUX_APP.KEY_TRMX_DOCK_AZ_MIGRATED);
         // Wallpaper colours, the keyboard's theme and its per-key colours (its typeface, the
@@ -296,7 +308,7 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_APP_NOTIFICATION_HISTORY_MASK_CODES,
             TERMUX_APP.KEY_APP_NOTIFICATION_HISTORY_PACKAGES,
             TERMUX_APP.KEY_APP_NOTIFICATION_HISTORY_RETENTION_DAYS,
-            TERMUX_APP.KEY_ESSENTIAL_NOTIFICATION_RULES, TERMUX_APP.KEY_LAST_NOTIFICATION_ID,
+            TERMUX_APP.KEY_LAST_NOTIFICATION_ID,
             TERMUX_APP.KEY_CRASH_REPORT_NOTIFICATIONS_ENABLED,
             TERMUX_APP.KEY_PLUGIN_ERROR_NOTIFICATIONS_ENABLED,
             // Permissions and the system.

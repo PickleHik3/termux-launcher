@@ -37,4 +37,15 @@ public class RunPagesTest {
         assertEquals(0, RunPages.next(2, 3));
         assertEquals(0, RunPages.next(0, 1));
     }
+
+    /** The frequent apps' page is the last, reached by the same cell, which stands however few the pins. */
+    @Test
+    public void theFrequentAppsPageComesAfterThePins() {
+        assertEquals(4, RunPages.perPageBeforeFrequent(5, 2));
+        assertEquals(2, RunPages.pageCountWithFrequent(5, 2));
+        assertEquals(4, RunPages.pageCountWithFrequent(5, 9));
+        assertEquals("with no pins it is all there is", 1, RunPages.pageCountWithFrequent(5, 0));
+        assertEquals(5, RunPages.perPageBeforeFrequent(5, 0));
+        assertEquals("no room for a pin and the cell", 1, RunPages.pageCountWithFrequent(1, 3));
+    }
 }

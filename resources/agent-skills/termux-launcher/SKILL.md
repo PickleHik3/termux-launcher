@@ -16,8 +16,8 @@ panes like a tiling window manager. Everything you know about stock Termux still
 ```
 
 `TERMUX_LAUNCHER_PANE` (this pane's id), `TERM_PROGRAM_VERSION`, `COLORTERM=truecolor` are also
-set. `$TERMUX_APP__PACKAGE_NAME` names the edition (`com.termux`, `com.termux.launcher.nix`,
-`io.vaj.tl`) if you need to branch on that. Without `TERMUX_LAUNCHER_PANE` (opencode's tool
+set. `$TERMUX_APP__PACKAGE_NAME` names the edition (`com.termux`, `io.trmx.tl`,
+`com.termux.launcher.nix`, `io.vaj.tl`) if you need to branch on that. Without `TERMUX_LAUNCHER_PANE` (opencode's tool
 service, a cron job) you are not in a pane: commands about "this pane" need an explicit id.
 
 ## Learn the installed CLI

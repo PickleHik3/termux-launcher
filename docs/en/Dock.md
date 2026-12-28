@@ -40,7 +40,7 @@ removed, the whole Dock included.
 - **Apps.** Your pinned apps on a glass deck. Swipe sideways to turn its pages; the line on its bottom edge lights up for the page you are on. In edit mode the item's card sets how it looks:
   - **Icon size** goes up to the biggest icons your screen has room for. All the way up, the icons go on filling the Dock as you pin and unpin apps. In a taller Apps item, smaller icons stand in rows and bigger ones in one row.
   - **Reflection** mirrors each icon under it, and **Background** draws the glass plate behind them. Turn either off to leave more room for bigger icons. Both are on by default and kept for each Dock layout.
-- **Frequent apps.** The apps you open most, as many as fit. Terminal is never one of them. Hold an icon and drag it onto your pinned apps to pin it, or hold it and tap **Hide from here** to leave it out. In edit mode, **Show** in the item's card picks all apps or only Linux apps, and hidden apps are listed there to bring back.
+- **Frequent apps.** The apps you open most, as many as fit. Terminal is never one of them. Hold an icon and drag it onto your pinned apps to pin it, or hold it and tap **Hide from here** to leave it out. In edit mode, **Show** in the item's card picks all apps or only Linux apps, and hidden apps are listed there to bring back. Drop it onto your pinned apps in Edit Dock and it becomes their last page, a swipe away; **Frequent apps page** in their card turns that page on or off.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.
 - **Status items.** CPU, Memory, GPU, Battery, Weather, Notifications, Clock and Now playing.
@@ -77,15 +77,15 @@ instead, and a tap opens one.
 ## What a button does
 <!-- asked: what do the dock buttons do | how do I lock ctrl on the dock | turn off the dock hints | names under the dock icons -->
 
-- **Hold a button** to see what it does. On most buttons the card also opens **Edit Dock**.
+- **Hold one of the launcher's own buttons**, such as **Fit panes** or **Split pane**, to see what it
+  does. The card also opens **Edit Dock**.
 - The card for **Fit panes**, **Auto tile**, **Split pane** and buttons like them has small pictures of
   what the button does. Tap them, or **Play again**, to watch once more.
-- **Hold Ctrl, Alt, an arrow or another key that can be held**, then slide up onto the card: Ctrl and
-  its like stay on until you tap them again, and an arrow repeats until you lift.
-- **With a screen reader**, a button's long press reads out what it does and keeps the card open until you
-  close it. On Ctrl and its like the long press is **Lock**, and **See what it does** is among the actions.
-- **Settings → Gestures → Button hints** turns the cards off. Holding a key then holds the key itself,
-  as in Termux.
+- **Hold a key** to hold the key itself: an arrow, Backspace, Delete, Page up or Page down repeats until
+  you lift, and Ctrl, Alt, Shift and Fn stay on until you tap them again.
+- **With a screen reader**, a long press on one of the launcher's own buttons reads out what it does and
+  keeps the card open until you close it. On Ctrl and its like the long press is **Lock**.
+- **Settings → Gestures → Button hints** turns the cards off.
 - A button that switches something is lit while it is on, and says what it did at the top of the screen.
   The first time you turn on **Fit panes**, **Auto tile**, **Navigation** or **Trackpad**, the button also
   plays a short picture of what changed. **Settings → System → Tips** brings these back.

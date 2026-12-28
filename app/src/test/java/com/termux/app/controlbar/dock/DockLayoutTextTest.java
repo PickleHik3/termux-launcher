@@ -923,4 +923,17 @@ public class DockLayoutTextTest {
         }
         assertFalse(parse(lines("bar.terminal.row.1", "media:titel*4")).ok());
     }
+
+    /** The Apps item's last page is part of its name, so it goes where the item goes; a plain one has none. */
+    @Test
+    public void theAppsWithTheirFrequentPageReadBackAsWritten() {
+        assertFalse(parsed(lines("bar.terminal.row.1", "apps*4")).of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0)
+            .get(0).frequentPage());
+        DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 0, 4 * DockTestKit.C).withFrequentPage(true);
+        DockLayouts layouts = DockTestKit.linked(DockTestKit.layout(DockTestKit.always(apps)),
+            DockTestKit.layout(DockTestKit.always(apps.withFirst(2 * DockTestKit.C))));
+        String text = DockLayoutText.format(layouts).toString();
+        assertTrue(text, text.contains("apps:frequent"));
+        assertEquals(layouts, parsed(DockLayoutText.format(layouts)));
+    }
 }

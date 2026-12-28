@@ -33,13 +33,17 @@ final class AssistantScreen {
     private static final State COMPOSING = new State(Screen.COMPOSING);
     private static final State CONVERSATION = new State(Screen.CONVERSATION);
 
-    /** One press of Back: close the Chats list, lower the keyboard (dropping the field's focus), or let the chain go Home. */
-    enum BackStep { CLOSE_CHATS, LOWER_KEYBOARD, GO_HOME }
+    /** One press of Back: let go of the selected chats, leave the History page, close the Chats list, lower the keyboard (dropping the field's focus), or let the chain go Home. */
+    enum BackStep { STOP_SELECTING, CLOSE_HISTORY, CLOSE_CHATS, LOWER_KEYBOARD, GO_HOME }
 
     private boolean threadEmpty = true;
     private boolean fieldFocused;
     private boolean dictating;
     private boolean chatsOpen;
+    /** The Chats list shows its History page. */
+    private boolean historyOpen;
+    /** Chats are selected in the list, as last read, for Back. */
+    private boolean selecting;
     /** The keyboard as last read, for Back. */
     private boolean keyboardUp;
     /** The keyboard was seen up while the field held focus: its going down then ends the typing. */
@@ -55,7 +59,17 @@ final class AssistantScreen {
 
     void setDictating(boolean dictating) { this.dictating = dictating; }
 
-    void setChatsOpen(boolean open) { chatsOpen = open; }
+    /** The list opens on its newest chats, whatever it showed last. */
+    void setChatsOpen(boolean open) {
+        chatsOpen = open;
+        historyOpen = false;
+        selecting = false;
+    }
+
+    void setHistoryOpen(boolean open) { historyOpen = open; }
+
+    /** Whether chats are selected now, read just before Back asks {@link #nextBack()}. */
+    void setSelecting(boolean selecting) { this.selecting = selecting; }
 
     /** The keyboard as it is now, read just before Back asks {@link #nextBack()}. */
     void setKeyboardUp(boolean up) { keyboardUp = up; }
@@ -63,6 +77,8 @@ final class AssistantScreen {
     boolean fieldFocused() { return fieldFocused; }
 
     boolean chatsOpen() { return chatsOpen; }
+
+    boolean historyOpen() { return historyOpen; }
 
     /** The screen's answer for the facts held. */
     @NonNull
@@ -94,13 +110,15 @@ final class AssistantScreen {
     }
 
     /**
-     * Back's next step: the Chats list closes first; then a focused field lowers the keyboard,
+     * Back's next step: the Chats list closes first, a step for what is open in it; then a focused field lowers the keyboard,
      * except in a conversation whose keyboard is already down, where Back has nothing left to
      * lower and goes Home at once.
      */
     @NonNull
     BackStep nextBack() {
-        if (chatsOpen) return BackStep.CLOSE_CHATS;
+        if (chatsOpen) {
+            return selecting ? BackStep.STOP_SELECTING : historyOpen ? BackStep.CLOSE_HISTORY : BackStep.CLOSE_CHATS;
+        }
         if (!fieldFocused) return BackStep.GO_HOME;
         if (state().screen == Screen.CONVERSATION && !keyboardUp) return BackStep.GO_HOME;
         return BackStep.LOWER_KEYBOARD;

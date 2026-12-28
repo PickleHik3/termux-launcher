@@ -91,7 +91,6 @@ import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.SettingsRefreshScreen;
 import com.termux.app.launcher.animation.LauncherTransitionController;
 import com.termux.app.launcher.az.AzBarHostGeometry;
-import com.termux.app.launcher.az.AzTabPolicy;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.folder.FolderRenameTitleView;
@@ -625,8 +624,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private Boolean mAppliedChromeHome;
     /** Swipe down on Home pulling the system shade live; made on the first such swipe. */
     @Nullable private com.termux.app.launcher.home.ShadePullInjector mShadePull;
-    /** Always on as last applied to the widget grid; null until the first pass reads it. */
-    @Nullable private Boolean mAppliedHomeAlwaysOn;
     /** What the launcher keeps about its layout; built on the preferences when first asked. */
     @Nullable private PlaceLayoutStore mPlaceLayoutStore;
     /** Edit mode's Display tab over the Display's input settings; made on first use. */
@@ -635,7 +632,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.x11.DisplayInputSettings displayInput() {
         if (mDisplayInput == null) {
-            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this, this::placeLayoutStore);
+            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this);
         }
         return mDisplayInput;
     }
@@ -832,7 +829,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return new com.termux.app.page.Rest.Inputs.Builder()
             .keyboardRemembered(store != null && place != null && (home
                 ? homePageKeyboardRemembered(store) : store.wasKeyboardOpen(place)))
-            .homeAlwaysOn(store != null && store.isHomeKeyboardAlwaysOn())
             .inAppKeyboard(isInAppKeyboardEnabled())
             .floatFocused(mPaneController != null && mPaneController.focusedHomeFloat() != null)
             .androidKeyboard(mPreferences != null && mPreferences.isX11AndroidKeyboardEnabled())
@@ -1032,13 +1028,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the bar.
      */
     @Nullable private AzScrubRowView mAzJoinedRowView;
-    /** The minimised index's pull tab over the canvas, and the letters it slides out. */
-    @Nullable private AzPullTabLayer mAzTabLayer;
-    @Nullable private AzScrubRowView mAzTabRowView;
-    /** Whether the index stood minimised on the last host pass. */
-    private boolean mAzTabShown;
-    /** Whether the touch stream in progress began on the pull tab, which is the letters' alone. */
-    private boolean mAzTabTouch;
     LauncherAzGestureFxView mLauncherAzGestureFxUnderlayView;
     LauncherAzGestureFxView mLauncherAzGestureFxOverlayView;
     LauncherAzGestureFxView mLauncherAzGestureFxLabelOverlayView;
@@ -1573,9 +1562,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public boolean homeFloatFocused() {
                 return mPaneController != null && mPaneController.focusedHomeFloat() != null;
             }
-            @Override public boolean homeHoldsKeyboardUp() {
-                return TermuxActivity.this.homeHoldsKeyboardUp();
-            }
             @Override public boolean lowerKeyboard() {
                 if (mInAppKeyboard == null || !mInAppKeyboard.isVisible()) return false;
                 mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
@@ -1616,36 +1602,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, mDisplayServer);
     /** Where mouse mode's touchpad stands in the keyboard's frame. */
     private final com.termux.app.x11.DisplayTouchpadSeat mTouchpadSeat =
-        new com.termux.app.x11.DisplayTouchpadSeat(this,
-            new com.termux.app.x11.DisplayTouchpadSeat.Host() {
-                @Nullable @Override public com.termux.app.x11.X11PaneFrame displayFrame() {
-                    return mPaneWallController == null ? null : mPaneWallController.displayWindow();
-                }
-                @Nullable @Override public com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard inAppKeyboard() {
-                    return mInAppKeyboard;
-                }
-                @Override public boolean isInAppKeyboardShown() {
-                    return TermuxActivity.this.isInAppKeyboardShown();
-                }
-                @NonNull @Override public PlaceLayout.KeyboardForm inAppKeyboardForm() {
-                    return TermuxActivity.this.inAppKeyboardForm();
-                }
-                @Nullable @Override public PlaceLayoutStore placeLayoutStore() {
-                    return TermuxActivity.this.placeLayoutStore();
-                }
-                @NonNull @Override public PlaceOrientation currentPlaceOrientation() {
-                    return TermuxActivity.this.currentPlaceOrientation();
-                }
-                @Override public void keyboardModeChanged() {
-                    mGeometry.requestNow(GeometryScheduler.Reason.KEYBOARD,
-                        GeometryScheduler.ResizePolicy.NOW);
-                    mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
-                        | ChromeRenderer.SCOPE_ACCESSORY_RENDER | ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
-                }
-            });
+        new com.termux.app.x11.DisplayTouchpadSeat();
     /** The Display place's mouse-mode frame: the touchpad, and the keyboard parked behind it. */
     private final com.termux.app.x11.DisplayTouchpad mTouchpad =
-        new com.termux.app.x11.DisplayTouchpad(this, new com.termux.app.x11.DisplayTouchpad.Host() {
+        new com.termux.app.x11.DisplayTouchpad(new com.termux.app.x11.DisplayTouchpad.Host() {
             @Nullable @Override public com.termux.app.x11.X11PaneFrame displayFrame() {
                 return mPaneWallController == null ? null : mPaneWallController.displayWindow();
             }
@@ -2843,11 +2803,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Every touch nothing above took, to the window's views and the feeds beside them. */
     private boolean dispatchTouchToViews(@NonNull MotionEvent ev) {
-        // A finger on the A-Z pull tab is the letters' and nothing else's: the pane under the
-        // tab neither tilts for it nor reads it as a tap on the terminal.
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            mAzTabTouch = mAzTabLayer != null
-                && mAzTabLayer.isOnTab(ev.getRawX(), ev.getRawY());
             // The Home folder popup lives in the Home pane: a press outside the pane closes it.
             if (mWidgetPaneController != null)
                 mWidgetPaneController.onWindowTouchDown(ev.getRawX(), ev.getRawY());
@@ -2856,7 +2812,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mVoiceCardEdit != null)
             mVoiceCardEdit.onWindowTouch(ev.getActionMasked(), ev.getRawX(), ev.getRawY());
         if (mScene != null) mScene.onWindowTouch(ev);
-        if (!mAzTabTouch) feedTerminalPlank(ev);
+        feedTerminalPlank(ev);
         return super.dispatchTouchEvent(ev);
     }
 
@@ -3879,9 +3835,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 paneHost.setLayoutParams(params);
             }
         }
-        Trace.beginSection("Border.azInsets");
-        refreshAzTabTextInsets();
-        Trace.endSection();
         Trace.beginSection("Border.frost");
         updateTerminalGlassFrost();
         Trace.endSection();
@@ -4103,10 +4056,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public int paneGlassTintColor() {
                 // Under both Styles the pane is bare glass until Darkness is raised.
                 if (!shouldShowTerminalOverlaySurface()) return Color.TRANSPARENT;
-                return mChrome.glass().look(mPreferences != null
-                        ? mPreferences.getTerminalTintStrength()
-                        : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT)
-                    .flatTint(resolveTerminalSurfaceColor());
+                return mChrome.glass().look().flatTint(resolveTerminalSurfaceColor());
             }
 
             @Override public int paneGlassVeil(@NonNull Rect rootRect) {
@@ -4440,7 +4390,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // stored frames and the live pictures carry none (#321).
         com.termux.app.chrome.WallpaperBlurCache cache = mChrome.blurCache();
         return com.termux.app.chrome.GlassRefraction.Look.of(mPreferences)
-            .withColour(cache.glassVibrancyPercent(), cache.glassFrameTint());
+            .withColour(cache.glassVibrancyPercent());
     }
 
     /**
@@ -5250,20 +5200,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
         strip.setStack(desktop == null ? null : desktop.view());
         strip.setDockCover(desktop == null ? Float.NaN : desktop.dockCoverPx());
-        if (desktop == null) {
-            strip.setStackHoles(null);
-        } else if (mWorkspaceHoles == null || mWorkspaceHolesOf != desktop) {
-            mWorkspaceHolesOf = desktop;
-            mWorkspaceHoles = new com.termux.app.chrome.GroundStripView.Holes() {
-                @Override public int outlines(@NonNull float[] into) { return desktop.windowOutlinesOnScreen(into); }
-                @Override public float loneBottom() { return desktop.loneBottomOnScreen(); }
-            };
-            strip.setStackHoles(mWorkspaceHoles);
-        }
+        strip.setStackHoles(desktop == null ? null : desktop.windowHoles());
     }
-
-    @Nullable private com.termux.app.chrome.GroundStripView.Holes mWorkspaceHoles;
-    @Nullable private com.termux.app.tiling.desktop.TilingDesktop mWorkspaceHolesOf;
 
     /**
      * Drops the ink's memoised answers when what it stands on at rest changed: the page in front's
@@ -6500,8 +6438,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The Workspaces' own view ends where their windows do: on the Dock, or beside it.
             View workspaces = mTilingDesktop.view();
             workspaces.getLocationOnScreen(location);
-            left = location[0];
-            right = left + workspaces.getWidth();
+            // Clear of a camera at its side, which the view goes on under.
+            left = location[0] + mTilingDesktop.clearLeftPx();
+            right = location[0] + mTilingDesktop.clearRightPx();
             bottom = location[1] + workspaces.getHeight();
         }
         out.set(left + sideInset, top + verticalInset, right - sideInset, bottom - verticalInset);
@@ -6536,7 +6475,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private PlaceLayout.KeyboardForm inAppKeyboardForm() {
         if (isKeyboardFloating()) return PlaceLayout.KeyboardForm.FLOATING;
-        if (isInAppKeyboardSplit()) return PlaceLayout.KeyboardForm.SPLIT;
         return PlaceLayout.KeyboardForm.DOCKED;
     }
 
@@ -6666,12 +6604,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_BACKDROP_OPACITY;
     }
 
-    /** Whether the keyboard on screen is the split one: the docked keyboard with its keys parted. */
-    private boolean isInAppKeyboardSplit() {
-        return mInAppKeyboard != null
-            && mInAppKeyboard.getForm() == PlaceLayout.KeyboardForm.SPLIT;
-    }
-
     /** True when the keyboard renders as the floating Rounded surface. */
     private boolean isInAppKeyboardCapsule() {
         // A floating keyboard is a card wherever it is parked: a square slab in the middle of the
@@ -6758,6 +6690,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A floating card keeps a thin 3dp rim at the sides and none above and below: the card's
         // own 3dp top rim, which its handle is drawn in, and the keyboard's margins are rim enough.
         int innerPadding = floating ? Math.round(dpToPx(3)) : capsule ? Math.round(dpToPx(6)) : 0;
+        // Docked, the glass goes on under a camera at the screen's side, to the edge; its keys stand
+        // where they did.
+        int reachLeft = ChromePolicy.keyboardCameraReachPx(floating || capsule,
+            mLastDisplayCutoutInsetLeft, mLastNavigationInsetLeft);
+        int reachRight = ChromePolicy.keyboardCameraReachPx(floating || capsule,
+            mLastDisplayCutoutInsetRight, mLastNavigationInsetRight);
+        int leftMargin = horizontalMargin - reachLeft;
+        int rightMargin = horizontalMargin - reachRight;
         // Under Trmx's bar a docked keyboard keeps a band above its keys for its grab handle,
         // inside its glass (KeyboardGrip): the same room on Home and on a Workspace, so the
         // keyboard's height never changes with the place in front, nor with whether it is drawn.
@@ -6784,21 +6724,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ViewGroup.LayoutParams layoutParams = surfaceHost.getLayoutParams();
         if (layoutParams instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) layoutParams;
-            if (params.leftMargin != horizontalMargin || params.rightMargin != horizontalMargin
+            if (params.leftMargin != leftMargin || params.rightMargin != rightMargin
                 || params.topMargin != topMargin || params.bottomMargin != bottomMargin) {
-                params.leftMargin = horizontalMargin;
-                params.rightMargin = horizontalMargin;
+                params.leftMargin = leftMargin;
+                params.rightMargin = rightMargin;
                 params.topMargin = topMargin;
                 params.bottomMargin = bottomMargin;
                 surfaceHost.setLayoutParams(params);
                 changed = true;
             }
         }
-        if (surfaceHost.getPaddingLeft() != innerPadding
+        if (surfaceHost.getPaddingLeft() != innerPadding + reachLeft
             || surfaceHost.getPaddingTop() != innerTopPadding
-            || surfaceHost.getPaddingRight() != innerPadding
+            || surfaceHost.getPaddingRight() != innerPadding + reachRight
             || surfaceHost.getPaddingBottom() != innerBottomPadding) {
-            surfaceHost.setPadding(innerPadding, innerTopPadding, innerPadding, innerBottomPadding);
+            surfaceHost.setPadding(innerPadding + reachLeft, innerTopPadding, innerPadding + reachRight,
+                innerBottomPadding);
             changed = true;
         }
         if (changed) {
@@ -7095,10 +7036,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardSurfaceDressedAsCard = capsule;
         float cornerRadiusPx = capsule ? keyboardCardCornersPx() : 0f;
         applyInAppKeyboardSurfaceClip(surfaceHost, capsule, cornerRadiusPx);
-        keyboardBed().setCard(capsule ? cornerRadiusPx : -1f);
+        setKeyboardCard(capsule ? cornerRadiusPx : -1f);
         // A floating keyboard wears its glass on its card's frame, handle row and keys in one
-        // material, and paints nothing inside the card. A split keyboard is painted as the docked
-        // one is; only its keys part.
+        // material, and paints nothing inside the card.
         if (inAppKeyboardForm() == PlaceLayout.KeyboardForm.FLOATING) {
             dressFloatingKeyboardGlass(state, surfaceHost);
             return;
@@ -7135,7 +7075,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (frame == null) return;
         if (keysHost.getBackground() != null) keysHost.setBackground(null);
         float radiusPx = frame.getResources().getDimension(R.dimen.floating_keyboard_card_radius);
-        keyboardBed().setCard(radiusPx);
+        setKeyboardCard(radiusPx);
         setKeyboardHostBackground(frame,
             buildInAppKeyboardSurfaceBackground(state, frame, true, radiusPx, true));
         mFloatingGlassDressed = true;
@@ -7189,6 +7129,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public void wear(
                         @Nullable com.termux.app.terminal.inappkeyboard.ScreenColours colours, boolean fades) {
+                    mRetro.dress(keyboardBed(), colours);
                     if (mInAppKeyboard != null) mInAppKeyboard.setScreenColours(colours, fades);
                 }
                 @Override public void show(int bed, int edge, float share, float t) {
@@ -7206,6 +7147,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.KeyboardBed keyboardBed() {
         if (mKeyboardBed == null) mKeyboardBed = new com.termux.app.chrome.KeyboardBed(dpToPx(1));
         return mKeyboardBed;
+    }
+
+    /** The corner of the card the keyboard is, px; negative where it is none. */
+    private void setKeyboardCard(float radiusPx) {
+        keyboardBed().setCard(radiusPx);
+        if (mInAppKeyboard != null) mInAppKeyboard.setCardCorner(radiusPx);
     }
 
     /** What the keyboard types into, or whether it is up, may have changed. */
@@ -7331,11 +7278,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean meets = false;
         if (rail && bar != null && keys.getWidth() > 0 && bar.getWidth() > 0) {
             bar.getLocationInWindow(mRailEndProbe);
-            int barLeft = mRailEndProbe[0];
+            // The rail's glass runs on under a camera at its side, as the keyboard's does.
+            int foot = mControlBar.sideFootPx();
+            int barLeft = mRailEndProbe[0] - (left ? foot : 0);
             keys.getLocationInWindow(mRailEndProbe);
             com.termux.app.chrome.KeyboardShape.Clip base = mKeyboardBaseClip;
             meets = com.termux.app.controlbar.DockedSheet.railMeetsKeyboardEnd(left, barLeft,
-                bar.getWidth(), mRailEndProbe[0], keys.getWidth(),
+                bar.getWidth() + foot, mRailEndProbe[0], keys.getWidth(),
                 base == null ? 0f : left ? base.topLeft : base.topRight);
         }
         return com.termux.app.controlbar.DockedSheet.barSquaresKeyboardTop(isDockedForm(), rail,
@@ -7504,8 +7453,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The sheet's glass at the keyboard's place: Global's, at the sheets' opacity floor; under Trmx
-     * the drawer's own glass ({@link com.termux.app.chrome.SheetLook#drawer}), so the keyboard's
-     * card and the drawer opening over it are one material.
+     * the drawer's glass ({@link com.termux.app.chrome.SheetLook#drawer}: the Dock's values, else
+     * Global's), so the keyboard's card and the drawer opening over it are one material.
      */
     @Nullable
     private Drawable buildKeyboardSheetGlass(@Nullable View host, float radiusPx) {
@@ -7674,7 +7623,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPreferences == null) return glass;
         return glass.withLook(com.termux.app.chrome.GlassLook.of(mPreferences.getSurfaceGlassTint(),
             mPreferences.getSurfaceGlassRim(),
-            trmxKeyboardLook().tintHue(mPreferences.getSurfaceGlassTintHue())));
+            trmxKeyboardLook().tintHue()));
     }
 
     /** The glass {@code spec} says, over the keyboard's backdrop frame; {@code keep} as above. */
@@ -8593,7 +8542,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // its ink from the face under it, not from the theme it was built in.
         Trace.beginSection("Chrome.offDock");
         syncAzBarHosts();
-        refreshAzTabGlass();
         Trace.endSection();
         Trace.beginSection("Chrome.dockInks");
         syncDockGlassInks(state.barAlpha);
@@ -8831,6 +8779,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         androidx.core.graphics.Insets cutoutInsets = insetsCompat.getInsets(Type.displayCutout());
         mLastDisplayCutoutInsetLeft = cutoutInsets.left;
         mLastDisplayCutoutInsetRight = cutoutInsets.right;
+        androidx.core.graphics.Insets navigationInsets = insetsCompat.getInsets(Type.navigationBars());
+        mLastNavigationInsetLeft = navigationInsets.left;
+        mLastNavigationInsetRight = navigationInsets.right;
         syncCameraKeepOut(insetsCompat);
         syncAzBarHosts();
         applyEdgeStacksAndInvalidate(pageLayout());
@@ -8844,6 +8795,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || rootRelativeLayout.getPaddingRight() != cutoutRight)) {
             rootRelativeLayout.setPadding(cutoutLeft, rootRelativeLayout.getPaddingTop(),
                 cutoutRight, rootRelativeLayout.getPaddingBottom());
+            // The Workspaces go on under the camera, and a Docked keyboard's glass: laid out for the
+            // new padding in the same pass.
+            syncControlBarPlacement();
+            dressInAppKeyboardHost();
         }
 
         applyTerminalSurfaceAppearance();
@@ -9080,14 +9035,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 container.setPadding(container.getPaddingLeft(), container.getPaddingTop(),
                     container.getPaddingRight(), kept);
         }
-        for (int id : new int[] {R.id.place_az_tab_layer, R.id.floating_keyboard_host}) {
-            View layer = findViewById(id);
-            if (layer == null || !(layer.getLayoutParams() instanceof ViewGroup.MarginLayoutParams))
-                continue;
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) layer.getLayoutParams();
-            if (params.bottomMargin == kept) continue;
-            params.bottomMargin = kept;
-            layer.setLayoutParams(params);
+        View floatingKeyboard = findViewById(R.id.floating_keyboard_host);
+        if (floatingKeyboard != null
+            && floatingKeyboard.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams params =
+                (ViewGroup.MarginLayoutParams) floatingKeyboard.getLayoutParams();
+            if (params.bottomMargin != kept) {
+                params.bottomMargin = kept;
+                floatingKeyboard.setLayoutParams(params);
+            }
         }
         // The stack's margin and the dock's foot are written from this number by the stack pass.
         if (changed && mTermuxActivityRootView != null) mTermuxActivityRootView.requestLayout();
@@ -10505,17 +10461,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mAzEngine;
     }
 
-    /** How far the pull tab's slide has carried the letters' row from where it rests, px. */
-    private float azEngineHostRowSlideX() {
-        return mAzTabLayer != null && mAzScrubRowView != null
-            && mAzScrubRowView == mAzTabRowView ? mAzTabLayer.slideOffsetX() : 0f;
-    }
-
-    private float azEngineHostRowSlideY() {
-        return mAzTabLayer != null && mAzScrubRowView != null
-            && mAzScrubRowView == mAzTabRowView ? mAzTabLayer.slideOffsetY() : 0f;
-    }
-
     /** What the A-Z engine borrows from the window: the views in use and the place they stand in. */
     private final class AzEngineHost implements AzEngine.Host {
         @Override public boolean indexEnabled() {
@@ -10528,14 +10473,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public AzScrubRowView row() {
             return mAzScrubRowView;
-        }
-
-        @Override public float rowSlideX() {
-            return azEngineHostRowSlideX();
-        }
-
-        @Override public float rowSlideY() {
-            return azEngineHostRowSlideY();
         }
 
         @NonNull @Override public PlaceLayout.Edge barEdge() {
@@ -10571,8 +10508,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Nullable @Override public com.termux.app.launcher.az.AzPinnedRow pinnedRow() {
-            // The letters ride the Pinned apps row only as the Dock's own row; a side column or the
-            // pull tab stands alone.
+            // The letters ride the Pinned apps row only as the Dock's own row; a side column
+            // stands alone.
             if (mControlBar == null || !azJoinedRowServes()) return null;
             return mControlBar.azPinnedRow(TermuxActivity.this::azDeckTile, entry -> {
                 if (mAppShelf != null && !mEditMode.isOpen()) mAppShelf.launchAzStripEntry(entry);
@@ -10727,8 +10664,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether the A–Z letters are on screen for the page in front: on a side of Home, as a column
-     * or its pull tab, or as a row of the bar's card. All of them scrub the same way.
+     * Whether the A–Z letters are on screen for the page in front: on a side of Home, as a column,
+     * or as a row of the bar's card. Both scrub the same way.
      */
     private boolean isAzIndexEnabled() {
         return mPreferences != null && (pageLayout().azEdge != null || azJoinedRowServes());
@@ -10757,9 +10694,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Stands Home's letters on the side they are set to, or hands them to the bar's card.
      *
      * <p>On a side they get a host of their own, the innermost column there, on glass of its own
-     * and with its own air. As their pull tab they take no room: the host goes, and the letters
-     * live in the pull tab's layer over the canvas ({@link AzPullTabLayer}), which is where the one
-     * scrub callback moves to. Faint keeps the column at a third of its opacity, and the glass
+     * and with its own air. Faint keeps the column at a third of its opacity, and the glass
      * switch takes its capsule away, leaving the letters on the wallpaper.
      *
      * @return whether a host appeared or went, which the content's edge padding is derived from
@@ -10768,7 +10703,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         FrameLayout host = findViewById(R.id.place_az_bar_host);
         if (host == null) return false;
         PlaceLayout layout = pageLayout();
-        boolean tabShown = layout.azTab;
         boolean wantHost = layout.azColumnShown();
         PlaceLayout.Edge edge = layout.azEdge == null ? PlaceLayout.Edge.BOTTOM : layout.azEdge;
         // At the bottom the letters are a row of the bar's card (its own view).
@@ -10783,24 +10717,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT
                 ? PlaceLayout.Edge.LEFT : PlaceLayout.Edge.RIGHT;
         // The edge counts while something stands on it: letters joined to a rail take no room there.
-        boolean stands = wantHost || tabShown;
-        boolean changed = stands && mAzBarEdge != edge
-            || (host.getVisibility() == View.VISIBLE) != wantHost
-            || mAzTabShown != tabShown;
+        boolean changed = wantHost && mAzBarEdge != edge
+            || (host.getVisibility() == View.VISIBLE) != wantHost;
         mAzBarEdge = edge;
-        mAzTabShown = tabShown;
 
         if (wantHost) {
             mAzBarHostRowView = installAzBarRow(host, mAzBarHostRowView);
             layoutAzBarHost(host, edge);
         }
         host.setVisibility(wantHost ? View.VISIBLE : View.GONE);
-        syncAzTabLayer(tabShown, edge);
 
         com.termux.app.launcher.az.AzRowInUse row =
-            com.termux.app.launcher.az.AzRowInUse.of(joined, tabShown, wantHost);
+            com.termux.app.launcher.az.AzRowInUse.of(joined, wantHost);
         AzScrubRowView next = row == com.termux.app.launcher.az.AzRowInUse.DOCK ? mAzJoinedRowView
-            : row == com.termux.app.launcher.az.AzRowInUse.PULL_TAB ? mAzTabRowView
             : row == com.termux.app.launcher.az.AzRowInUse.SIDE_COLUMN ? mAzBarHostRowView : null;
         mAzScrubEdge = row == com.termux.app.launcher.az.AzRowInUse.DOCK ? joinedEdge : edge;
         if (next != null) {
@@ -10824,11 +10753,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Which face of the bar the matches are on, so the drag that picks one of them is
             // measured towards the band it is picking from.
             next.setPreviewTrackOutward(false);
-            next.setRestingAlpha(next == mAzTabRowView ? 1f : azShowMode().restingAlpha());
+            next.setRestingAlpha(azShowMode().restingAlpha());
         }
-        // A host that has just appeared needs its material now; one that was already up gets it
-        // on the render pass, so an insets dispatch does not build a fresh drawable for nothing.
-        if (changed) refreshAzTabGlass();
         // The content's edge padding is decided from the column, so the insets pass reruns.
         if (changed && mTermuxActivityRootView != null)
             ViewCompat.requestApplyInsets(mTermuxActivityRootView);
@@ -10848,74 +10774,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean azLettersOnWallpaper() {
         return mAzScrubRowView != null && mAzScrubRowView == mAzBarHostRowView;
-    }
-
-    /**
-     * The minimised index's pull tab: shown flush against the screen's side, with the letters'
-     * own view installed in the frame they slide out of over the canvas, or taken away with the
-     * letters tucked. The letters are sized like a bar off the dock — the same thickness, the
-     * same air, a row inset like the dock — so what comes out is the bar every other edge has.
-     */
-    private void syncAzTabLayer(boolean shown, @NonNull PlaceLayout.Edge edge) {
-        if (mAzTabLayer == null) mAzTabLayer = findViewById(R.id.place_az_tab_layer);
-        AzPullTabLayer layer = mAzTabLayer;
-        if (layer == null) return;
-        if (shown) {
-            int thicknessPx = azBarThicknessPx();
-            layer.setCanvas(findViewById(R.id.terminal_surface_host));
-            mAzTabRowView = installAzBarRow(layer.revealHost(), mAzTabRowView);
-            layer.setRow(mAzTabRowView);
-            layer.configure(edge, thicknessPx, azBarHostMarginPx(),
-                edge.isOnSide() ? 0 : cardSideInsetPx(),
-                resolveDockCapsuleCornerRadiusPx(thicknessPx));
-            layer.setReducedMotion(isReducedMotionEnabled());
-            refreshAzTabTextInsets();
-        }
-        layer.setTabShown(shown);
-    }
-
-    /**
-     * Tells the pull tab where the terminal's text begins inside the canvas, so it rests beside
-     * the text rather than over it, and at the same height whichever way the canvas reaches
-     * (AzTabPolicy#placeOnScreen): the wall's Terminal top inset (which grows with the canvas's
-     * reach under the bar, so the pane stays put), the pane host's frame margins, and its corners'
-     * padding. Off a Terminal page there is no pane of text and the tab keeps the
-     * canvas's placement.
-     */
-    private void refreshAzTabTextInsets() {
-        AzPullTabLayer layer = mAzTabLayer;
-        if (layer == null) return;
-        View paneHost = findViewById(R.id.terminal_pane_host);
-        if (mLastWallPage != com.termux.app.page.PageKind.TERMINAL || paneHost == null
-            || !(paneHost.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) {
-            layer.setTextInsets(null);
-            return;
-        }
-        ViewGroup.MarginLayoutParams margins =
-            (ViewGroup.MarginLayoutParams) paneHost.getLayoutParams();
-        layer.setTextInsets(new int[] {
-            margins.leftMargin + paneHost.getPaddingLeft(),
-            margins.topMargin + paneHost.getPaddingTop(),
-            margins.rightMargin + paneHost.getPaddingRight(),
-            margins.bottomMargin + paneHost.getPaddingBottom()});
-    }
-
-    /**
-     * The tab and the letters' sheet wear the dock's glass as a flat tint: they stand over live
-     * content rather than over the wallpaper the dock's opacity is tuned against.
-     */
-    private void refreshAzTabGlass() {
-        AzPullTabLayer layer = mAzTabLayer;
-        if (layer == null || layer.getVisibility() != View.VISIBLE) return;
-        int base = resolveAccessoryGlassBaseColor();
-        if (mPreferences == null) return;
-        // The tab and its letters' sheet are the Dock's glass as the worn Look dresses
-        // the control bar, a tint with no backdrop: flat elements over terminal and widget
-        // text, so fills in every Look (TrmxGlass.Worn#elementFillPercent, the tab's own floor).
-        com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.DOCK);
-        int percent = Math.round(worn.elementFillPercent());
-        layer.setGlass(trmxTintSurface(worn, percent, 0f), trmxTintSurface(worn, percent, 0f),
-            AzTabPolicy.tabFill(true, base), base);
     }
 
     /** The bar's own view inside a host, filling whatever box the host's padding leaves it. */
@@ -11374,8 +11232,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mAzScrubRowView.getCurrentTextColor() != letterInk) {
             mAzScrubRowView.setTextColor(letterInk);
         }
-        // The pull tab's A and grip are the same letters' ink.
-        if (mAzTabLayer != null && mAzScrubRowView == mAzTabRowView) mAzTabLayer.setInk(letterInk);
         mAzScrubRowView.setGlassBackdrop(glass == null ? Color.TRANSPARENT : glass.surface);
         mAzScrubRowView.setInteractionAccentColor(base);
         mAzScrubRowView.setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
@@ -11455,8 +11311,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean azStripRect(@NonNull Rect out) {
         View row = mAzScrubRowView;
         if (row == null || row.getWidth() <= 0 || row.getHeight() <= 0) return false;
-        // Where they stand laid out: the pull tab's when out, not tucked past the edge, and a side
-        // column's at rest, not where a swipe has carried it.
+        // Where they stand laid out: a side column's at rest, not where a swipe has carried it.
         com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(row, out, mAzGlassLocation,
             mAzGlassRootLocation);
         return true;
@@ -11479,12 +11334,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Notes the glass the letters in use stand on; whether it moved, so their ink is to be read again. */
     private boolean noteAzGlassUnder() {
         if (mChrome == null) return false;
-        // The pull tab keeps a floor under the dock's opacity (refreshAzTabGlass); letters in the
-        // Dock wear the Dock's own. Beside Home there is no glass under the letters: the wallpaper
-        // is the face.
-        float opacity = azLettersOnWallpaper() ? 0f
-            : mAzScrubRowView != null && mAzScrubRowView == mAzTabRowView
-            ? Math.max(mAzDockOpacity, AzTabPolicy.MIN_GLASS_OPACITY) : mAzDockOpacity;
+        // Letters in the Dock wear the Dock's own. Beside Home there is no glass under the letters:
+        // the wallpaper is the face.
+        float opacity = azLettersOnWallpaper() ? 0f : mAzDockOpacity;
         return mChrome.glass().noteDockGlassUnder(GlassBackdropCache.Band.AZ_STRIP, opacity);
     }
 
@@ -11997,7 +11849,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         // The keyboard's glass tint is Trmx's Tint colour.
-        mInAppKeyboard.setTintHue(stored -> trmxKeyboardLook().tintHue(stored));
+        mInAppKeyboard.setTintHue(() -> trmxKeyboardLook().tintHue());
         // And its keys' corners follow Global's Corners until the Keyboard card gives them their own.
         mInAppKeyboard.setKeyCorners(
             new com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.KeyCorners() {
@@ -12034,8 +11886,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mInAppKeyboard.onCreate(savedInstanceState);
         // A cold start on a place whose type is Floating has to be hosted before the first
         // geometry pass, or the stack reserves a keyboard that is not in it. The keyboard hears
-        // the type here too: the place pass that normally tells it ran before it existed, so a
-        // stored split came up docked until the next arrangement change.
+        // the type here too: the place pass that normally tells it ran before it existed.
         PlaceLayout.KeyboardForm form = pageLayout().keyboardForm;
         mFloatingKeyboard.onKeyboardFormResolved(form);
         mInAppKeyboard.onKeyboardFormChanged(form);
@@ -12970,30 +12821,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyBarDeck();
             }
 
-            @NonNull @Override public String readingDetail() {
-                return mPreferences == null ? DETAIL_GLYPHS : mPreferences.getTrmxBarReadingDetail();
-            }
-
-            @Override public void setReadingDetail(@NonNull String detail) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarReadingDetail(detail);
-                applyBarReadingDetail();
-            }
-
-            @NonNull @Override public String readings() {
-                return mPreferences == null ? "-" : com.termux.app.controlbar.BarReadingSwitches.shownList(
-                    mPreferences::isTrmxBarReadingOn);
-            }
-
-            @Override public void setReadings(@NonNull String shown) {
-                if (mPreferences == null) return;
-                for (com.termux.app.controlbar.ReadingKind kind : com.termux.app.controlbar.BarReadingSwitches.SWITCHED) {
-                    mPreferences.setTrmxBarReadingOn(com.termux.app.controlbar.BarReadingSwitches.keyOf(kind),
-                        com.termux.app.controlbar.BarReadingSwitches.listed(shown, kind));
-                }
-                applyBarReadingDetail();
-            }
-
             @Override public boolean reading() {
                 return mPreferences == null || mPreferences.isTrmxBarReadingShown();
             }
@@ -13116,9 +12943,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return mPreferences.isTerminalCursorTrailEnabled()
                             ? mPreferences.getTerminalCursorTrailStyle()
                             : "off:" + mPreferences.getTerminalCursorTrailStyle();
-                    case EFFECT: return mPreferences.getTerminalRetroEffect();
-                    case EFFECT_STRENGTH: return mPreferences.getTerminalRetroStrength();
-                    case EFFECT_CURVE: return mPreferences.getTerminalRetroCurve();
+                    case EFFECT:
+                    case CONTROL_STYLE:
+                    case EFFECT_STRENGTH:
+                    case EFFECT_CURVE: return com.termux.app.editmode.EffectSettings.read(mPreferences, key);
                     // The Home card's Icon size, Monochrome icons and Labels, v2's settings.
                     case ICON_SIZE: return com.termux.app.place.layout.IconSize.of(
                         com.termux.app.place.layout.LayoutStore.shared(TermuxActivity.this)
@@ -13163,8 +12991,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return Math.round(mPreferences.getInAppKeyboardFloatingWidthScale() * 100f);
                     case KEYBOARD_FLOAT_HEIGHT:
                         return Math.round(mPreferences.getInAppKeyboardFloatingHeightScale() * 100f);
-                    case KEYBOARD_SPLIT_GAP:
-                        return Math.round(mPreferences.getInAppKeyboardSplitGapFraction() * 100f);
                     default: return null;
                 }
             }
@@ -13187,11 +13013,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case FOLD_TABS: mPreferences.setTrmxWindowsFoldTabs((Integer) value != 0); break;
                     case DOCK_CLOCK_FACE:
                         mPreferences.setTrmxDockClockFace((String) value);
-                        applyBarReadingDetail();
+                        applyBarFaces();
                         break;
                     case DOCK_NAVIGATION_LOOK:
                         mPreferences.setTrmxDockNavigationLook((String) value);
-                        applyBarReadingDetail();
+                        applyBarFaces();
                         break;
                     case UNFOCUSED_DIM: mPreferences.setTrmxWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTrmxWindowsRimColour((String) value); break;
@@ -13230,11 +13056,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         break;
                     }
                     case EFFECT:
+                    case CONTROL_STYLE:
                     case EFFECT_STRENGTH:
                     case EFFECT_CURVE:
-                        if (EFFECT.equals(key)) mPreferences.setTerminalRetroEffect((String) value);
-                        else if (EFFECT_STRENGTH.equals(key)) mPreferences.setTerminalRetroStrength((Integer) value);
-                        else mPreferences.setTerminalRetroCurve((Integer) value);
+                        com.termux.app.editmode.EffectSettings.write(mPreferences, key, value);
                         applyTrailStyleAndRetroEffect();
                         applyCursorTrailEnabledToPanes();
                         break;
@@ -13311,12 +13136,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mKeyboardGeometry.invalidateMeasurementAndForceLayout();
                         break;
                     }
-                    case KEYBOARD_SPLIT_GAP:
-                        mPreferences.setInAppKeyboardSplitGapFraction(
-                            com.termux.app.editmode.KeyboardCardRules.splitGapPercent((Integer) value) / 100f);
-                        // The keyboard reads its shapes again, as the earlier editor had it.
-                        if (mInAppKeyboard != null) { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
-                        break;
                     case ICON_SIZE: {
                         com.termux.app.place.layout.IconSize size =
                             com.termux.app.place.layout.IconSize.forKey((String) value);
@@ -13370,9 +13189,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_SCREEN_EVENTS.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_STRENGTH.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_CURVE.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.key)
+            || com.termux.app.editmode.EffectSettings.shows(key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_ANIMATIONS.key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_TEAR_RATE.key);
     }
@@ -13599,7 +13416,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean pressBlocked(float rawX, float rawY) {
             com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
             return mPicker.isOpen() || isAppDrawerOpen()
-                || (mAzTabLayer != null && mAzTabLayer.isOnTab(rawX, rawY))
                 || (popups != null && popups.blocksPress(rawX, rawY));
         }
 
@@ -13621,9 +13437,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull java.util.List<com.termux.app.surfaces.SurfaceLongPressRoute.Box> out) {
                 com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
                 if (grip != null && grip.shown()) {
-                    com.termux.app.surfaces.SurfaceLongPressRoute.Box host =
-                        screenBoxOf(findViewById(R.id.inapp_keyboard_view_host));
-                    if (host != null) out.add(com.termux.app.surfaces.SurfaceLongPressRoute.gripBox(host,
+                    // The handle stands over the keys, which a camera at one side has the glass run on past.
+                    View glass = findViewById(R.id.inapp_keyboard_view_host);
+                    com.termux.app.surfaces.SurfaceLongPressRoute.Box host = screenBoxOf(glass);
+                    if (host != null) out.add(com.termux.app.surfaces.SurfaceLongPressRoute.gripBox(
+                        new com.termux.app.surfaces.SurfaceLongPressRoute.Box(host.left + glass.getPaddingLeft(),
+                            host.top, host.right - glass.getPaddingRight(), host.bottom),
                         grip.bandPx(), dpToPx(com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP)));
                 }
                 // The Floating card's handle band, over its top rim; the keyboard's container stands
@@ -14441,8 +14260,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyWidgetGridPreference() {
         PlaceLayoutStore store = placeLayoutStore();
         if (mWidgetHostController == null || store == null) return;
-        // The rows always on gave the keyboard stay given on every pass (PlaceKeyboard).
-        int keyboardRows = store.isHomeKeyboardAlwaysOn() ? store.homeKeyboardRows() : 0;
+        // A Home whose keyboard was always on (1.x) gets back the rows that keyboard took.
+        boolean rowsReturned = mWidgetHostController.repository().hasGridRowSnapshot();
+        if (rowsReturned) mWidgetHostController.repository().restoreGridRows();
         // Each orientation its own grid, one widget layout (ADR 0020 §13): landscape's count
         // where it holds one, portrait's where it follows. While both draw the same grid,
         // landscape wears portrait's layout as it is, under portrait's name, so a turn moves no
@@ -14465,19 +14285,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceOrientation worn = ownLandscapeLayout
             ? PlaceOrientation.LANDSCAPE : PlaceOrientation.PORTRAIT;
         boolean moved = mWidgetHostController.repository().applyOrientation(
-            worn.storageValue(), wantedRows - keyboardRows, wantedColumns);
+            worn.storageValue(), wantedRows, wantedColumns);
         // The stored count is the user's; the wall holds what fits of it, and the pane works that
         // out again whenever the wall changes size. Home's Margin is the grid's rim, so it is
         // part of what fits.
         if (mWidgetPaneController != null) {
-            mWidgetPaneController.applyWantedGrid(wantedRows, wantedColumns,
-                keyboardRows, chromeMarginDp());
+            mWidgetPaneController.applyWantedGrid(wantedRows, wantedColumns, chromeMarginDp());
         } else {
-            mWidgetHostController.applyGrid(wantedRows - keyboardRows, wantedColumns);
+            mWidgetHostController.applyGrid(wantedRows, wantedColumns);
         }
         // The grid is unchanged on a turn of the screen that only swapped the layouts, so the
         // host's own redraw does not fire; the pane is asked to draw itself again here instead.
-        if (moved && mWidgetPaneController != null) mWidgetPaneController.redraw();
+        if ((moved || rowsReturned) && mWidgetPaneController != null) mWidgetPaneController.redraw();
     }
 
     /**
@@ -14496,7 +14315,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** How a page is laid out before there are preferences to say: Docked, with nothing on. */
     private static final PlaceLayout NO_PREFERENCES_PLACE_LAYOUT = new PlaceLayout(
-        PlaceOrientation.PORTRAIT, false, false, null, false,
+        PlaceOrientation.PORTRAIT, false, false, null,
         PlaceLayout.KeyboardForm.DOCKED, true);
 
     @Nullable
@@ -14602,7 +14421,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPageLayoutsRevision = revision;
         // The letters in the bar's card are the bar's; only those on a side are the page's.
         PlaceLayout read = store.layout(orientation, home,
-            home && !homeAzJoinsBar() ? azSideEdge(azPlace()) : null, !azShowMode().claimsBand());
+            home && !homeAzJoinsBar() ? azSideEdge(azPlace()) : null);
         if (home) mHomePageLayout = read;
         else mOtherPageLayout = read;
         return read;
@@ -14710,6 +14529,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Horizontal display-cutout insets from the last insets pass; the rail never draws narrower. */
     private int mLastDisplayCutoutInsetLeft;
     private int mLastDisplayCutoutInsetRight;
+    /** Android's navigation at the screen's sides (three buttons with the phone turned), px. */
+    private int mLastNavigationInsetLeft;
+    private int mLastNavigationInsetRight;
 
     /**
      * Re-lays every piece of chrome the arrangement decides, after the wall changes place or the
@@ -14789,8 +14611,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Folds every number the layout pass reads besides the layout itself into one key. */
     private long placeLayoutPassSizes() {
-        long key = Float.floatToIntBits(mAppliedDockHeightScale);
-        key = key * 31 + Float.floatToIntBits(mAppliedKeyboardHeightScale);
+        long key = Float.floatToIntBits(mAppliedKeyboardHeightScale);
         key = key * 31 + mAppliedKeyboardChinDp;
         key = key * 31 + mLastDisplayCutoutInsetLeft;
         key = key * 31 + mLastDisplayCutoutInsetRight;
@@ -14802,8 +14623,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void doSyncPlaceLayout() {
-        // The dock's height, the keyboard's height and its chin are the orientation's, so a turn
-        // of the screen, or a grip dragged, has to re-read them. The look
+        // The keyboard's height and its chin are the orientation's, so a turn of the screen, or a
+        // grip dragged, has to re-read them. The look
         // itself is every place's, so nothing else here depends on where the wall stands.
         Trace.beginSection("Place.sizes");
         boolean sizesMoved = applyPlaceSizes();
@@ -14814,8 +14635,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAppliedPlaceLayout = layout;
         // A keyboard switched off goes down here, on the same pass everything else follows the
         // layout on. Switched on again it waits for the next tap; the palette's own Keyboard on/off
-        // raises it itself, before this pass ever sees the change. Compared within Home or within
-        // the other pages: Home's is always on, not the switch.
+        // raises it itself, before this pass ever sees the change. The switch is not Home's.
         if (previous != null && previous.home == layout.home
             && previous.keyboardShown && !layout.keyboardShown
             && mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
@@ -14847,7 +14667,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.endSection();
         Trace.beginSection("Place.hosts");
         Trace.beginSection("Place.hosts.widgetGrid");
-        boolean alwaysOnChanged = syncHomeKeyboardAlwaysOn();
         applyWidgetGridPreference();
         Trace.endSection();
         Trace.beginSection("Place.hosts.azBar");
@@ -14865,62 +14684,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Place.dockDress");
         if (sizesMoved) applySizedSurfaces();
         Trace.endSection();
-        // Always on brings the keyboard up on Home, or takes it down, once the grid has its rows.
-        if (alwaysOnChanged && mLastWallPage == com.termux.app.page.PageKind.HOME)
-            applyPlaceKeyboard(mLastWallPage);
         mPlacePassGate.ran(layout, pageLayoutsRevision(), placeLayoutPassSizes());
     }
 
-    /**
-     * Always on (the Home layout's keyboard element shown): turned on, the widget grid gives the
-     * keyboard the rows it covers, through the repository's shrink that keeps the wall as it stood,
-     * and a one-line notice says what moved; put away again, that wall is put back if nothing was
-     * edited meanwhile. Only a change is acted on, so the first pass after a start reads the state
-     * the grid was saved in and moves nothing.
-     *
-     * @return whether always on changed on this pass
-     */
-    private boolean syncHomeKeyboardAlwaysOn() {
-        PlaceLayoutStore store = placeLayoutStore();
-        if (store == null || mWidgetHostController == null) return false;
-        boolean on = store.isHomeKeyboardAlwaysOn();
-        Boolean applied = mAppliedHomeAlwaysOn;
-        mAppliedHomeAlwaysOn = on;
-        if (applied == null || applied == on) return false;
-        com.termux.app.launcher.widget.LauncherWidgetRepository widgets =
-            mWidgetHostController.repository();
-        if (on) {
-            int rows = com.termux.app.place.PlaceKeyboard.keyboardRows(
-                inAppKeyboardKeysPx(Math.max(0, mKeyboardGeometry.desiredHeightPx())),
-                mWidgetPaneController == null ? 0 : mWidgetPaneController.gridHeightPx(),
-                widgets.gridDefinition().rows);
-            com.termux.app.launcher.widget.WidgetReflowReport report =
-                rows > 0 ? widgets.shrinkGridRows(rows) : null;
-            store.setHomeKeyboardRows(report == null ? 0 : rows);
-            mSheets.showAlwaysOnNotice(report);
-        } else {
-            widgets.restoreGridRows();
-            store.setHomeKeyboardRows(0);
-        }
-        if (mWidgetPaneController != null) mWidgetPaneController.redraw();
-        return true;
-    }
-
-    /** The three sizes as last applied, so a place or a turn that moves one is noticed. */
-    private float mAppliedDockHeightScale = Float.NaN;
+    /** The keyboard's sizes as last applied, so a place or a turn that moves one is noticed. */
     private float mAppliedKeyboardHeightScale = Float.NaN;
     private int mAppliedKeyboardChinDp = -1;
 
     /** Whether the sizes the orientation on screen asks for have moved since. */
     private boolean applyPlaceSizes() {
         if (mPreferences == null) return false;
-        float dock = mPreferences.getAppLauncherBarHeightScale();
         float keyboard = mPreferences.getInAppKeyboardHeightScale();
         int chin = mPreferences.getInAppKeyboardBottomPadding();
-        boolean moved = Float.compare(dock, mAppliedDockHeightScale) != 0
-            || Float.compare(keyboard, mAppliedKeyboardHeightScale) != 0
+        boolean moved = Float.compare(keyboard, mAppliedKeyboardHeightScale) != 0
             || chin != mAppliedKeyboardChinDp;
-        mAppliedDockHeightScale = dock;
         mAppliedKeyboardHeightScale = keyboard;
         mAppliedKeyboardChinDp = chin;
         return moved;
@@ -15011,7 +14788,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         roomIn.imeLiftPx = mImeLiftPx;
         roomIn.keyboardOverlays = keyboardOverlays;
         roomIn.overHome = mLastWallPage == com.termux.app.page.PageKind.HOME;
-        roomIn.homeKeyboardAlwaysOn = isHomeKeyboardAlwaysOn();
         roomIn.systemImeTakePx = systemImeTakePx();
         roomIn.travelHoldsContent = mKeyboardTravel.holds();
         roomIn.heldReservationPx = mKeyboardTravel.reservationPx();
@@ -15050,7 +14826,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home floats are laid out between the status bar and the dock, and lifted over the
         // keyboard: they hear the stack's rows from this pass.
         Trace.beginSection("KeyboardGeometry.homeFloats");
-        mHomeFloatKeyboardPx = room.heightPx;
         mHomeFloatKeyboardShown = state.keyboardShown;
         mHomeFloatImePushPx = room.homeFloatImePushPx;
         // Which side's rest has its keyboard up, for a crossing's two ends. In front of the AI page
@@ -15063,7 +14838,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             terminalInFront ? state.keyboardShown
                 : homeInFront && sideRestKeyboardUp(com.termux.app.page.PageKind.TERMINAL));
         // Home stays where it is under a keyboard raised on demand; it writes only on a change.
-        mKeyboardRenderer.setHomeCover(homeRowsCovered(), systemImeTakePx());
+        mKeyboardRenderer.setHomeCover(systemImeTakePx());
         syncHomeFloatObstructions();
         mKeyboardTravel.setOverlapPx(room.contentOverlapPx);
         Trace.endSection();
@@ -16193,6 +15968,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             dropDrawerSearchGlass(slab);
         }
 
+        @Override public boolean solveCardInk(@NonNull Rect cardOnScreen) {
+            return mAppShelf != null && drawerCardGlassStyle().solveInk(mAppShelf, cardOnScreen);
+        }
+
         @Override public int drawerSearchGlassBlurDp() {
             return drawerBlurDp();
         }
@@ -17063,7 +16842,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME) mPicker.closeNow();
             }
         });
-        // Last, so every surface above has had the stroke: on Home with always on, a typed
+        // Last, so every surface above has had the stroke: on Home with the keyboard up, a typed
         // character no binding took opens the palette with it (spec §5.2). Code points only — a
         // key event reaches here as one after the bindings have passed it by.
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
@@ -17107,7 +16886,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
                 if (!com.termux.app.place.PlaceKeyboard.backClosesKeyboard(
-                        mLastWallPage, committedKeyboardVisible(), isHomeKeyboardAlwaysOn())
+                        mLastWallPage, committedKeyboardVisible())
                     || !mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return false;
                 applyBorderKeyboardSwipe(false, true);
                 rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
@@ -19452,8 +19231,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyTrailStyleAndRetroEffect() {
         if (mPreferences == null)
             return;
-        mRetro.wear(mPreferences, getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
-            R.color.termux_surface_panel_high), resolveAzGestureAccentColor());
+        mRetro.wear(mPreferences);
         if (mPaneController == null)
             return;
         mPaneController.setCursorTrailStylePreference(mPreferences.getTerminalCursorTrailStyle());
@@ -19833,7 +19611,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // -------------------------------------------------------------- notices
         @Override public @NonNull TerminalDress.Source terminalDressSource() { return TermuxActivity.this.terminalDressSource(); }
         @Override public boolean isWallpaperPickerOpen() { return mPicker.isOpen(); }
-        @Override public void showToast(String text, boolean longDuration) { TermuxActivity.this.showToast(text, longDuration); }
         // -------------------------------------------------------------- folder rename
         @Override public @Nullable LauncherConfigRepository launcherConfigRepository() { return mLauncherConfigRepository; }
         @Override public void restoreInAppKeyboardTypingClaim() { TermuxActivity.this.restoreInAppKeyboardTypingClaim(); }
@@ -19975,7 +19752,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : mKeyboardGeometry.desiredHeightPx());
         }
         @Override public int imeLiftPx() { return mImeLiftPx; }
-        @Override public boolean homeKeyboardAlwaysOn() { return isHomeKeyboardAlwaysOn(); }
     }
 
     /**
@@ -20201,14 +19977,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether the Home page in front was left with its keyboard up and keeps it. */
     private boolean homePageKeyboardRemembered(@NonNull PlaceLayoutStore store) {
         int front = mHomeSeam.pageInFront();
-        return front >= 0 && com.termux.app.place.PlaceKeyboard.homePageKeyboardUp(false,
+        return front >= 0 && com.termux.app.place.PlaceKeyboard.homePageKeyboardUp(
             store.wasHomePageKeyboardOpen(front), homePageHoldsTerminal(front));
     }
 
     /**
      * Home page {@code pageId}'s keyboard as a crossing end carries it: the keyboard on screen for
-     * the page that owns it, every other page's memory, up only where it holds a terminal (or
-     * always on).
+     * the page that owns it, every other page's memory, up only where it holds a terminal.
      */
     private int homePageKeyboard(int pageId) {
         PlaceLayoutStore store = placeLayoutStore();
@@ -20221,7 +19996,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (pageId == homeKeyboardPageId())
             return com.termux.app.place.PlaceKeyboard.pageKeyboard(committedKeyboardVisible());
         return com.termux.app.place.PlaceKeyboard.pageKeyboard(
-            com.termux.app.place.PlaceKeyboard.homePageKeyboardUp(store.isHomeKeyboardAlwaysOn(),
+            com.termux.app.place.PlaceKeyboard.homePageKeyboardUp(
                 store.wasHomePageKeyboardOpen(pageId), homePageHoldsTerminal(pageId)));
     }
 
@@ -20275,15 +20050,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether Home keeps its keyboard up whatever a float does with it: always on. Home's memory
-     * of a visit is not this: a float's keyboard still goes with the float.
-     */
-    private boolean homeHoldsKeyboardUp() {
-        PlaceLayoutStore store = placeLayoutStore();
-        return store != null && store.isHomeKeyboardAlwaysOn();
-    }
-
-    /**
      * A Home terminal's focus ended or was lost: the keyboard's owner decides what that means for
      * the keyboard (the in-app keyboard only; the system IME is not its to lower).
      */
@@ -20332,7 +20098,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The keyboard swipe on a Home page (spec §5.1). Up is the palette gesture: the palette opens
      * with its keyboard, and its close takes the keyboard it raised down again
      * ({@code TerminalCommandPaletteController.open}). Down closes an open palette, and with it its
-     * keyboard; always on keeps the keyboard up.
+     * keyboard.
      *
      * @return whether the swipe was spent here; false leaves it to the plain keyboard swipe
      */
@@ -20344,7 +20110,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 palette.collapse();
                 return true;
             }
-            if (isHomeKeyboardAlwaysOn()) return true;
             onHomeKeyboardPutAway();
             return false;
         }
@@ -20379,7 +20144,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || action == com.termux.app.launcher.home.HomeGestures.Action.NONE
             : action == com.termux.app.launcher.home.HomeGestures.Action.NONE
                 || mSheets.isCommandPaletteOpen()
-                || (committedKeyboardVisible() && !isHomeKeyboardAlwaysOn());
+                || committedKeyboardVisible();
     }
 
     /**
@@ -20473,12 +20238,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         showEnableAccessibilityLockDialog();
     }
 
-    /** Whether the Home layout keeps the keyboard up on Home (always on). */
-    private boolean isHomeKeyboardAlwaysOn() {
-        PlaceLayoutStore store = placeLayoutStore();
-        return store != null && store.isHomeKeyboardAlwaysOn();
-    }
-
     // ---- The keyboard swipe under the finger (wall/KeyboardReveal) --------------------------
     // The same reveal the wall's slide draws the keyboard through between two places
     // (PageSlide): the keyboard pre-rolled below the screen, the content held at its room,
@@ -20504,7 +20263,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * it back on), one already where the swipe points, the editors and the drawer owning the
      * stack, and reduced motion ({@link com.termux.app.terminal.inappkeyboard.KeyboardTravelGate}).
      * {@code forMove}: the keyboard's one move asks, whose show or hide is already decided, so a
-     * Home page's swipe rules (the palette gesture, always on) do not apply to it.
+     * Home page's swipe rules (the palette gesture) do not apply to it.
      */
     private int beginKeyboardSwipeTravel(boolean opening, boolean forMove) {
         com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why why = keyboardTravelRefusal(opening, forMove);
@@ -20572,7 +20331,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Read only where they decide: a Home swipe's release (applyHomeKeyboardSwipe).
         ask.homePaletteGesture = ask.home && !forMove && mSheets.isHomePaletteGestureEnabled();
         ask.paletteOpen = ask.home && !forMove && mSheets.isCommandPaletteOpen();
-        ask.homeAlwaysOn = ask.home && !forMove && isHomeKeyboardAlwaysOn();
         return com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.why(ask);
     }
 
@@ -20819,6 +20577,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setKeyboardSwipeTravel(reveal);
         if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.keyboardMoveFrame(
             com.termux.app.controlbar.KeyboardMove.keyboardOffsetPx(reveal, mKeyboardMoveTravelPx));
+        syncHomeFloor();
     }
 
     /** Runs the move from where it stands to up ({@code open}) or down, then lands it. */
@@ -20904,6 +20663,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.endKeyboardMove(open);
         mKeyboardMoveWindows = false;
+        syncHomeFloor();
     }
 
     /**
@@ -21730,7 +21490,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Back's first step under Trmx: the launcher's keyboard goes down, alone, as its hide key puts
      * it down; whatever it was typing into stays for the next press ({@link
-     * com.termux.app.chrome.TrmxBackPolicy#keyboardTakesBack}).
+     * com.termux.app.chrome.TrmxBackPolicy.Surface#KEYBOARD}).
      */
     private boolean closeKeyboardForBack() {
         // The wallpaper picker covers the keyboard: a press spent on it would seem to do nothing.
@@ -21747,8 +21507,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mInAppKeyboard.cancelHeightAdjustment();
             return true;
         }
-        if (!com.termux.app.chrome.TrmxBackPolicy.keyboardTakesBack(
-                keyboardUp, onHome, isHomeKeyboardAlwaysOn())) return false;
+        if (!keyboardUp) return false;
         hideKeyboardByHand();
         mSurfaceLongPress.onKeyboardPutDown();
         if (onHome) rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
@@ -22129,7 +21888,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override @Nullable public TerminalSession create(@Nullable String cwd) {
-            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true);
+            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true, false);
         }
     };
 
@@ -22490,35 +22249,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         input.requestFocus();
     }
 
-    /** The keyboard's room as the last geometry pass laid it. */
-    private int mHomeFloatKeyboardPx;
+    /** Whether the keyboard is up, as the last geometry pass laid it. */
     private boolean mHomeFloatKeyboardShown;
     /** How far the system keyboard pushes the stack up, as the last geometry pass laid it. */
     private int mHomeFloatImePushPx;
 
     /**
-     * Whether Home's rows stand at their keyboard-down rect under a raised keyboard: a Home whose
-     * keyboard is raised on demand (#309). A property of Home's rest, whatever page is in front.
-     */
-    private boolean homeRowsCovered() {
-        return !com.termux.app.place.HomeKeyboardCover.liftsRows(
-            com.termux.app.page.PageKind.HOME, isHomeKeyboardAlwaysOn());
-    }
-
-    /**
      * The top of what covers Home from below, on screen, or -1 with no keyboard up; floats and the
-     * pill both meet it. While covered ({@link #homeRowsCovered}) it is the keyboard's true top: for
+     * pill both meet it. It is the keyboard's true top: for
      * the in-app keyboard the container's bottom less the keyboard's laid-out height and its
      * bottom margin (0 while it is not laid out); for the system
-     * keyboard {@link #systemImeTopOnScreenPx}. Always-on Home keeps the dock riding the keyboard,
-     * so it is the stack's top, as before.
+     * keyboard {@link #systemImeTopOnScreenPx}.
      */
     private int homeKeyboardTopOnScreenPx(int stackBottomPx) {
-        if (!homeRowsCovered()) {
-            return KeyboardOverlayPolicy.homeKeyboardTopPx(mHomeFloatKeyboardShown,
-                mHomeFloatImePushPx, stackBottomPx, mHomeFloatKeyboardPx,
-                Math.max(0, stackBottomPx - mHomeFloatKeyboardPx));
-        }
         int columnPx = 0;
         View column = findViewById(R.id.inapp_keyboard_container);
         if (column != null) {
@@ -22613,9 +22356,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             roomTop = Math.max(roomTop, Math.round(at[1] - column.getTranslationY()));
         }
         // The floats breathe the Margin inside all that, the same air as the widget grid's rim.
-        mPaneController.setHomeFloatObstructions(roomTop, roomBottom, keyboardTop,
+        mPaneController.setHomeFloatObstructions(roomTop, roomBottom,
+            mHomeFloor.place(keyboardTop, mControlBarLayout, root),
             Math.round(dpToPx(chromeMarginDp())));
+        syncHomeFloor();
     }
+
+    /** What stands under Home's Floats with a keyboard over Home, on each frame it moves; from elsewhere, once it is gone there. */
+    private void syncHomeFloor() {
+        if (mTilingDesktop == null || mPageSlide.running()) return;
+        boolean home = mLastWallPage == com.termux.app.page.PageKind.HOME;
+        if (!home && sideRestKeyboardUp(com.termux.app.page.PageKind.HOME)) return;
+        mHomeFloor.tell(mTilingDesktop, mControlBarLayout, home, mKeyboardMoving ? findViewById(R.id.inapp_keyboard_container) : null);
+    }
+
+    private final com.termux.app.controlbar.HomeFloor mHomeFloor = new com.termux.app.controlbar.HomeFloor();
 
     /** Linux apps tapped in the drawer run on the display; this is what runs them. */
     private void installLinuxAppRunner() {
@@ -23087,14 +22842,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mFrameContent.isMouseMode();
     }
 
-    /** The parting of a split keyboard in the keyboard view's pixels; null when it has none. */
-    @Nullable
-    /**
-     * Dresses the touchpad for where it stands and answers its layout: in a split keyboard's
-     * parting it takes the seat a key would take there, with the caps' radius and fill, so it
-     * reads as one more key on the keyboard's background; anywhere else it is the panel over the
-     * whole frame.
-     */
     /** Whether the pane's own widget picker follows the Look (registered once, below). */
     private boolean mPanePickerFollowsLook;
 
@@ -23405,6 +23152,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void goToWindow(long id) {
                     if (mTilingDesktop != null) mTilingDesktop.showLinuxWindow(id);
                 }
+                @Override public com.termux.app.tiling.desktop.LinuxFullScreen fullScreen() { return mTilingDesktop; }
                 @Override public void notice(@NonNull String text) { showToast(text, true); }
                 @Override public void windowsChanged() {
                     if (mTilingDesktop != null && mLinuxWindows != null) {
@@ -23920,7 +23668,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mOverview;
     }
 
-    /** What Overview wears: a sheet, Global's glass at the sheets' opacity floor (ADR 0031). */
+    /** What Overview wears: a sheet's glass, at the sheets' opacity floor ({@code Wearer.SHEET}). */
     @NonNull
     private com.termux.app.overview.OverviewLook overviewLook() {
         // The ground until the sheet's glass is cut is the Look's own sheet fill, so its first
@@ -23938,7 +23686,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurfaceVariant,
                 R.color.termux_on_surface_variant),
             getTermuxThemeColor(com.termux.shared.R.attr.termuxColorPrimary, R.color.termux_primary),
-            // Under Trmx the sheet wears the sheets' glass (the Look's), as the Workspace list does.
+            // Under Trmx the sheet wears the sheets' glass (the Dock's values, else the Look's), as
+            // the Workspace list does.
             mControlBar == null ? null
                 : (radiusPx, anchor) -> trmxGlass(com.termux.app.look.Wearer.SHEET, radiusPx, anchor),
             // Under Trmx the sheet is cut at the Look's Corners, as the Switcher and quick reply are.
@@ -24421,8 +24170,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return com.termux.app.controlbar.ControlBar.toolGlyph(TermuxActivity.this, button.tap());
             }
             if (!(item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry)) return null;
-            return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this)
-                .icons().artwork((com.termux.app.launcher.model.LauncherAppEntry) item.payload);
+            return com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(TermuxActivity.this,
+                (com.termux.app.launcher.model.LauncherAppEntry) item.payload,
+                com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this));
         }
 
         @NonNull @Override public java.util.List<com.termux.app.things.ThingProvider> providers() {
@@ -24615,11 +24365,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPaneController != null && mPaneController.setActivePaneFontSize(size);
     }
 
-    /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
-    @Nullable TerminalSession createShellForCwd(@Nullable String cwd) {
-        return createShellForCwd(cwd, null);
-    }
-
     /**
      * A shell that first runs {@code command} (argv; empty for a plain shell) in {@code cwd}. With
      * {@code stayBehind} it then stays behind as the user's login shell; without, the session ends
@@ -24779,12 +24524,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
+    /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
     @Nullable TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName) {
-        return createShellForCwd(cwd, sessionName, false);
+        return createShellForCwd(cwd, sessionName, false, false);
     }
 
     @Nullable private TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName,
-                                                        boolean failsafe) {
+                                                        boolean failsafe, boolean welcome) {
         if (mTermuxService == null) return null;
         if (mTermuxService.getTermuxSessionsSize()
                 >= com.termux.app.terminal.TermuxTerminalSessionActivityClient.MAX_SESSIONS) {
@@ -24793,8 +24539,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return null;
         }
         if (cwd == null) cwd = getProperties().getDefaultWorkingDirectory();
+        com.termux.shared.shell.command.ExecutionCommand shell = new com.termux.shared.shell.command.ExecutionCommand(
+            com.termux.shared.termux.shell.TermuxShellManager.getNextShellId(), null, null, null, cwd,
+            com.termux.shared.shell.command.ExecutionCommand.Runner.TERMINAL_SESSION.getName(), failsafe);
+        shell.shellName = sessionName;
         com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
-            mTermuxService.createTermuxSession(null, null, null, cwd, failsafe, sessionName);
+            mTermuxService.createTermuxSession(shell, welcome);
         return created == null ? null : created.getTerminalSession();
     }
 
@@ -25410,6 +25160,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             @Override public boolean showScale(long linuxId) {
                                 return mLinuxWindows != null && mLinuxWindows.showScaleRail(linuxId);
                             }
+                            @Override public void panesLaidOut() {
+                                if (mLinuxWindows != null) mLinuxWindows.onTilesLaidOut();
+                            }
                             // The pill's Settings: the per-app list, going on to this window's app's page.
                             @Override public void openSettings(long linuxId) {
                                 com.termux.app.wayland.LinuxWindowsController.App shown =
@@ -25731,7 +25484,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setTopBarCameraBox(mCameraBox, screenTopCornerPx());
         syncPanesFullScreenTop();
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
-        applyBarReadingDetail();
+        applyBarFaces();
         applyBarStatusPlace();
         // The stored Apps per page and Reflection (#501), from the first frame after each start.
         applyBarDeck();
@@ -25836,8 +25589,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
-                || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
@@ -25857,11 +25608,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
             }
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK.equals(key)
-                || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)) {
-                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK.equals(key)) {
+                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarFaces);
             }
             // A write to the Reading row's settings turns the slot on or off.
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
@@ -26199,7 +25948,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean keyboardGoingDown() {
-            return mInAppKeyboard != null && mInAppKeyboard.isGoingDown();
+            // The handle's drag too once it is let go to fall: no finger turns it from there.
+            return mKeyboardMoving && !mKeyboardMoveDragging && !mKeyboardMove.opening()
+                || mInAppKeyboard != null && mInAppKeyboard.isGoingDown();
         }
 
         @Override public boolean held() {
@@ -26262,7 +26013,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void barRode() {
-            // The Assistant's foot stands on the bar's drawn top on the same frame.
+            // Home's Floats and the Assistant's foot stand on the bar's drawn top on the same frame.
+            syncHomeFloor();
             mAssistantRide.apply();
             // The palette from the bar stands above it wherever it went (round 6).
             com.termux.app.terminal.TerminalCommandPaletteController palette =
@@ -26299,7 +26051,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Hands the bar the face its clock item wears and the look of its navigation item. */
-    private void applyBarReadingDetail() {
+    private void applyBarFaces() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setClockFace(mPreferences.getTrmxDockClockFace());
         mControlBar.setNavigationLook(mPreferences.getTrmxDockNavigationLook());
@@ -26553,7 +26305,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mSheets.isCommandPaletteOpen() ? mSheets.commandPaletteIfBuilt() : null;
     }
 
-    /** The apps the desktop opens: the drawer's catalogue, Linux apps and the launcher's entries included. */
+    /** The apps the desktop opens: Android apps, Linux apps and the launcher's own entries. */
     @NonNull
     private List<com.termux.app.launcher.model.LauncherAppEntry> desktopCatalogue() {
         return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this).getAllApps();
@@ -26671,6 +26423,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void open(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
             openOnDesktop(entry);
+        }
+
+        @NonNull @Override public java.util.Set<String> appsInReach() {
+            java.util.Set<String> ids = mControlBar == null ? new java.util.HashSet<>() : mControlBar.appsInFront();
+            if (homeInFront() && mWidgetHostController != null)
+                mWidgetHostController.repository().addAppsOnHome(ids);
+            return ids;
         }
 
         @Override public void openEditMode() {
@@ -27256,10 +27015,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return keyboardHandleAppliesNow();
         }
 
-        @Override public boolean homeKeepsKeyboardUp() {
-            return isHomeKeyboardAlwaysOn();
-        }
-
         @Override public void shownChanged() {
             syncKeyboardGrip();
         }
@@ -27529,19 +27284,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Compares before setting: nothing redraws when nothing changed.
      */
     private void syncKeyboardGrip() {
-        // The floating card's handle follows the same inks, so a theme, scheme or accent change
-        // reaches it where it reaches the docked grip.
-        com.termux.app.controlbar.KeyboardHandleDrawable floatingArt = mFloatingHandleArt;
-        // On a Linux window's colours it is drawn in theirs, as the keys are.
+        // The floating card's handle follows with the docked one. Both are drawn in the keys' colours.
         com.termux.app.terminal.inappkeyboard.ScreenColours screen = mKeyboardColours.worn();
-        int handleInk = screen != null ? screen.ink : controlBarInk();
-        int handleAccent = screen != null ? screen.accent : resolveAzGestureAccentColor();
-        if (floatingArt != null) floatingArt.setInks(handleInk, handleAccent);
+        int ink = controlBarInk(), accent = resolveAzGestureAccentColor();
+        if (mFloatingHandleArt != null) mFloatingHandleArt.wear(screen, ink, accent);
+        if (mFloatingKeyboardFrame instanceof FloatingKeyboardFrame)
+            ((FloatingKeyboardFrame) mFloatingKeyboardFrame).setScreenColours(screen);
         com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
         if (grip == null) return;
         // A floating keyboard wears its own handle in its card; the peek card still stands for it away.
         boolean shown = mControlBar != null && mControlBar.keyboardGripShown() && !isKeyboardFloating();
-        if (shown) grip.setInks(handleInk, handleAccent);
+        if (shown) grip.wear(screen, ink, accent);
         grip.setShown(shown);
     }
 
@@ -27576,7 +27329,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The tiling desktop committed {@code front} in front ({@link com.termux.app.tiling.desktop.TilingDesktop.CommitListener}). */
     private void onFrontCommitted(@NonNull com.termux.app.tiling.Place front) {
-        // Home arrives without the keyboard unless Home asks for it (always on, or the page in
+        // Home arrives without the keyboard unless Home asks for it (the page in
         // front left with it up: v1's Home keyboard memory), put down once Home is committed,
         // so a drag toward Home that is let go back leaves the Workspace's keyboard (pong, 11-28).
         // It slides down as the one move and is only away for Home: the Workspace coming back
@@ -27659,8 +27412,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mTermuxService == null ? null : mTermuxService.getTerminalSessionForHandle(handle);
         }
 
-        @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
-            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null);
+        @Override @Nullable public TerminalSession createShell(@Nullable String cwd, boolean welcome) {
+            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null,
+                false, welcome && !isReducedMotionEnabled());
         }
 
         @Override @Nullable public TerminalSession createCommandShell(@NonNull java.util.List<String> command,
@@ -27894,8 +27648,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
             // Home's rule only: with a Workspace in front Home is not there (mLastWallPage is
-            // HOME for every Workspace), and Home may keep a keyboard always on.
-            if (homeInFrontNow() && !homeHoldsKeyboardUp()) feedHomeTerminalKeyboard(event);
+            // HOME for every Workspace).
+            if (homeInFrontNow()) feedHomeTerminalKeyboard(event);
         }
 
         @Override public void onTapBesideHomeFloats() {
@@ -27903,7 +27657,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop != null) mTilingDesktop.onTapBesideHomeFloats();
             // Only Back or a tap outside the terminal puts Home's keyboard away (the crossing
             // rule's Q1): the page in front is left with it down.
-            if (!homeInFrontNow() || homeHoldsKeyboardUp()) return;
+            if (!homeInFrontNow()) return;
             feedHomeTerminalKeyboard(KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY);
             rememberHomePageKeyboard(homeKeyboardPageId(), false);
         }

@@ -175,9 +175,10 @@ fails with `option 'home' does not exist`. If you see either message, you edited
 nix-on-droid rollback
 ```
 
-That returns the previous generation — the previous complete state of your environment. This is the
-safety net that makes experimenting cheap: there is no "I broke my install and have to start over"
-in this edition.
+That returns the previous generation — the previous complete state of your environment, which makes
+experimenting cheap. It does not cover your own files, and it needs a shell that still opens: a flake
+written for the original nix-on-droid breaks the app at the next session, so
+[point it at this edition's fork](Nix_Fork_Differences.md) before you switch.
 
 ## Everyday housekeeping
 <!-- asked: how do i update all my packages | my disk is full from old generations | nix profile upgrade all -->
@@ -235,10 +236,6 @@ of minutes. Let it run foregrounded, or drop the override.
 **A switch failed with an option error.** You almost certainly edited the wrong file — see the
 table above.
 
-**`nvim` complains in `:checkhealth`.** If your config was created before the template shipped the
-full neovim toolchain, a few packages are missing — see
-[Neovim / LazyVim](Nix_Package_Management.md#neovim--lazyvim) for the exact lines to add.
-
 **The glass bars are not blurred.** Unrelated to Nix: the launcher needs permission to read your
 wallpaper. **Settings → System → Permissions & services → Wallpaper access**, or set a wallpaper from inside
 the launcher, which needs no permission at all.
@@ -257,7 +254,7 @@ the launcher, which needs no permission at all.
 <!-- asked: where can i find the nix reference | i need help beyond this getting started page | nix package management reference -->
 
 - [Nix package management](Nix_Package_Management.md) — the reference for this edition, including
-  the animated fastfetch overlay and the full sshd details.
+  the full sshd details.
 - [Nix fork differences](Nix_Fork_Differences.md) — what this fork changes versus upstream nix-on-droid.
 - [Using the launcher](Launcher_Usage.md) — the launcher itself is identical across editions.
 - [Nix manual](https://nix.dev) and the

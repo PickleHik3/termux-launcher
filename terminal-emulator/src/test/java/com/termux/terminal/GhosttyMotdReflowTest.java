@@ -3,7 +3,6 @@ package com.termux.terminal;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,20 +24,6 @@ public class GhosttyMotdReflowTest extends TerminalTestCase {
     protected void runTest() throws Throwable {
         if (System.getProperty(GhosttyNative.TEST_LIBRARY_DIR_PROPERTY) == null) return;
         super.runTest();
-    }
-
-    public void testTheFrameStaysAtTheLeftWhenTheFastPaneNarrows() throws Exception {
-        for (int printedAt : new int[] {40, 53, 80}) {
-            String output = run(printedAt);
-            for (int columns = printedAt - 1; columns >= 20; columns--) {
-                List<String> rows = reflowed(output, printedAt, columns);
-                for (String row : rows) {
-                    for (int i = 3; i < row.length(); i++)
-                        assertFalse("printed at " + printedAt + ", shown at " + columns + ": " + rows,
-                            isFrame(row.charAt(i)));
-                }
-            }
-        }
     }
 
     public void testWideningTheFastPaneAgainReadsAsPrinted() throws Exception {
@@ -69,20 +54,11 @@ public class GhosttyMotdReflowTest extends TerminalTestCase {
         return rows;
     }
 
-    private static boolean isFrame(char c) {
-        return c >= '─' && c <= '╿';
-    }
-
     /** What motd.sh writes at {@code columns}, with the colours off. */
     private static String run(int columns) throws Exception {
         File script = new File("../app/src/main/assets/motd.sh");
         File home = Files.createTempDirectory("motd-home").toFile();
         File bin = Files.createTempDirectory("motd-bin").toFile();
-        for (String tool : new String[] {"pkg", "termux-setup-storage", "termux-change-repo"}) {
-            File stub = new File(bin, tool);
-            Files.write(stub.toPath(), "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
-            stub.setExecutable(true);
-        }
         ProcessBuilder builder = new ProcessBuilder("sh", script.getAbsolutePath()).directory(home);
         Map<String, String> env = builder.environment();
         env.clear();

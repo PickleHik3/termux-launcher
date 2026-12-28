@@ -8,7 +8,7 @@ so everything you know from Termux:X11 (its flags, its preferences, `pkill termu
 same way. This page is the short route from installing the pieces to running a desktop in a proot.
 
 There is nothing to switch on. The display starts when something asks for it: a Linux app tapped in
-the app drawer, the **Display** entry under **Linux apps**, or `termux-x11` run from a shell. Its
+the app drawer, **Display** in the command palette, or `termux-x11` run from a shell. Its
 window joins the Workspace you are in, like a new window, and leaves when the display stops. There
 is one display window at most.
 
@@ -40,8 +40,7 @@ display can be started from any shell.
    the package directly. Until the layouts are installed the display window says so, and its
    **Install what's missing** button installs them, with anything else Linux apps still lack, on
    the Installing screen.
-2. Open the bare display with **Display** under **Linux apps** in the app drawer, or start one from
-   any shell:
+2. Open the bare display with **Display** in the command palette, or start one from any shell:
 
    ```sh
    termux-x11 :0 &
@@ -90,8 +89,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 - **Room for the keyboard.** A docked keyboard stands under your windows, so the display gets
   shorter while it is up and its full height back when it goes. A floating keyboard lies over the
   display: the picture keeps its size and nothing on it moves as you type. **Form**, on the
-  keyboard card's Layout tab, picks between them; see [Keyboard](Keyboard.md). **Keyboard behaviour**
-  (Overlay or Resize display) and the touchpad's keyboard mode button change nothing in 2.0.
+  keyboard card's Layout tab, picks between them; see [Keyboard](Keyboard.md).
 - **The controls.** Hold a corner of the display and a small tab of buttons drops out of it: power
   starts or stops the display, the cog opens its settings, and the others open edit mode and
   Help. A tap in the corner goes to the display, so a maximised window keeps its own controls
@@ -385,9 +383,8 @@ slowdown.
 The Linux apps installed in your prefix appear in the app drawer under **Linux apps**, beside your
 Android apps, with their own icons. Tapping one on **Wayland Display** opens it in a window of its own.
 On **X11 Display** it starts the display if it is not running, opens the app on it full size, and opens
-or brings up the display window. Nothing to type. **Display**, in
-the same list, opens the bare display. They can be pinned and searched like any other app. `pkg install firefox`, and Firefox is in the
-drawer the next time you return to the launcher.
+or brings up the display window. Nothing to type. They can be pinned and searched like any other app.
+`pkg install firefox`, and Firefox is in the drawer the next time you return to the launcher.
 
 Apps installed inside a distro are listed the same way, under **Linux apps** in the drawer, and
 the launcher can set a distro up for you; see [Linux apps from a distro](Linux_Apps_From_A_Distro.md).
@@ -405,9 +402,8 @@ Two things make this work:
   kitty, `window.padding` in alacritty).
 
 When an app is started from the drawer, the launcher exports the GPU settings from the table
-above for the profile you picked, or on **Automatic** for the best profile whose packages are
-installed (other than `software`, except on a chip known to freeze), so a GPU app is accelerated
-without any setup. A profile that needs a helper (virgl's `virgl_test_server_android`) gets it
+above for the profile you picked, or on **Automatic** for the best one that passed the graphics
+benchmark on this phone. Until the benchmark has run, that is `software`. A profile that needs a helper (virgl's `virgl_test_server_android`) gets it
 started before the app, once, unless one is already running. A picked profile that is not
 installed draws in software, and you are told. After `termux-x11-gpu-setup`, only the winner's packages remain. The first time the display is used, the text size and touch mode are set to values
 that suit a phone; both can be changed afterwards.
@@ -442,28 +438,6 @@ logging in as above.
 GPU profiles work inside the proot too: install the *distro's* Mesa, export the same
 variables in the proot shell, and, for the `virgl` profiles, keep `virgl_test_server_android`
 running in Termux and export `VTEST_SOCKET_NAME=/tmp/.virgl_test` inside the proot.
-
-### Phosh
-<!-- asked: how do I run Phosh on the X11 display | Phosh gives a no DRM FD available error on my phone | phoc compositor -->
-
-Phosh's compositor, `phoc`, can run on the display as an X11 client:
-
-```sh
-export WLR_BACKEND=x11 WLR_X11_OUTPUTS=1 WLR_NO_HARDWARE_CURSORS=1
-WLR_RENDERER=pixman phoc          # works everywhere, software rendering
-```
-
-The GPU path (`WLR_RENDERER=vulkan` on an Adreno phone) needs a Mesa built for the Android
-kernel driver (`-Dfreedreno-kmds=kgsl`) and the wlroots patches from
-[phosh-termux-gpu](https://github.com/Azkali/phosh-termux-gpu), which copies each frame out of
-Vulkan into the display over shared memory. Stock distro packages fail with "no DRM FD
-available" (the display has no DRI3 to offer) and their Turnip sees only llvmpipe. Keep apps on
-`GSK_RENDERER=cairo`.
-
-Checked on a Nothing Phone 2: `phoc` from a Debian trixie proot (`proot-distro install
-debian:trixie`, then `apt install phoc`) comes up on the display with the pixman renderer,
-unpatched. Newer `proot-distro` builds name images Docker-style (`debian:trixie`, `ubuntu:24.04`);
-the container is then just `debian`.
 
 ## When something is off
 <!-- asked: how do I fix a display that will not start | my Linux apps show a black screen instead of opening | display troubleshooting -->

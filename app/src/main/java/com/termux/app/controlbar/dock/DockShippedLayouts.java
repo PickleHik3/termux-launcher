@@ -215,7 +215,8 @@ public final class DockShippedLayouts {
         public synchronized void watch(@NonNull Runnable changed) {
             if (mListener != null) return;
             mListener = (preferences, key) -> {
-                if (key == null || INPUTS.contains(key)) changed.run();
+                if (key == null || INPUTS.contains(key)
+                    || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)) changed.run();
             };
             mApp.getSharedPreferences(TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
                 Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(mListener);

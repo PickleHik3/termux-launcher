@@ -83,6 +83,11 @@ final class RailScroll {
         return mMost > 0f;
     }
 
+    /** How much longer the content is than its room, px. */
+    float pastPx() {
+        return mMost;
+    }
+
     /** How far the content is moved up, whole px, so its glyphs stay sharp. */
     int at() {
         return Math.round(mAt);

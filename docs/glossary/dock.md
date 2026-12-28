@@ -30,19 +30,18 @@ _Dock layouts (ADR 0051): the bar shows one of three **Dock layouts** the user a
 _App icons carry a notification dot (no count) here, on Home and in the drawer; holding a pinned icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
 
 **Button hint** (decided 2026-12-22, setting `gestures.dock_hints`, on by default):
-The card a held **Dock button** raises over itself: its name, what it does, and one row. For a key that
-can be held the row, reached by sliding onto the card, holds it (a modifier stays on, an arrow repeats);
-for any other it is Edit Dock. Slid along the Dock instead, the held button lifts and the others part
-for it (ADR 0051, 2026-12-22). With the setting off a hold is the key's own, as in Termux. A hold
+The card a held **Dock button** raises over itself: its name, what it does, and Edit Dock. It is there to
+explain the launcher's own buttons, whose glyphs are new to people; a key, typed text or an app says what
+it is and has none (developer, 2026-12-28). A held key acts at once, as in Termux: a modifier stays on, an
+arrow repeats until the lift. Slid along the Dock, a held button lifts and the others part for it (ADR 0051,
+2026-12-22), except a key whose hold is its own. With the setting off nothing has a card and nothing lifts. A hold
 where nothing has one of its own (the Dock's and the top row's empty room, another Workspace's number,
 Home's badge) opens **Overview**; gone on 2026-12-22, back on 2026-12-26 (developer).
-Which of these a button gets goes by its kind, `DockHold`: `LOCKS` (Ctrl, Alt, Shift, Fn), `REPEATS` (arrows, Backspace, Delete, Page Up, Page Down), `EXPLAINS` (every other)
-and `NONE` (the text field).
-A screen reader's long press goes by the same kinds: Lock on a modifier, with "See what it does" as an
-action beside it, and "See what it does" on every other button and tool, dimmed ones too. The card then
-takes the reader, stays until it is closed, or the Dock moves or something else on it is used, and hands
-the reader back to the button; its row is Keep it on for a modifier and Edit Dock for the rest, since
-there is no finger to slide.
+Which of these a button gets goes by its kind, `DockHold`: `LOCKS` (Ctrl, Alt, Shift, Fn), `REPEATS` (arrows, Backspace, Delete, Page Up, Page Down), `EXPLAINS` (the launcher's own actions),
+`PLAIN` (every other key, text and apps) and `NONE` (the text field).
+A screen reader's long press goes by the same kinds: Lock on a modifier, "See what it does" on the
+launcher's own buttons and tools. The card then takes the reader, stays until it is closed, or the Dock
+moves or something else on it is used, and hands the reader back to the button.
 Code: `DockHold`, `DockHintCard`, `DockHintText`, `DockItemMove`.
 A button whose effect shows only later, or that is easily taken for another, has pictures under the words
 (#551): On | Off, Split | New window, Float | Pop out, Maximise | Full screen, with its own one outlined,
@@ -144,14 +143,17 @@ Background off it stands on a thin line where that border would be. Nothing is d
 _Avoid_: page dots, rail, page indicator
 
 **Frequent apps** (decided 2026-12-22):
-A **Dock layout** item of its own that shows the apps opened most, as many as fit, with no pages. Its
-card's Show is All apps but Terminal (the usual on Home) or Linux apps (the usual on Terminal and Display: the
+The apps opened most, as many as fit on one page: a **Dock layout** item of its own, or, dropped into the
+**Apps** item on Edit Dock (or with its card's Frequent apps page on), that item's last page (2026-12-28).
+A Dock shows them once: turned into the page, the item goes. The top row's Apps, one line on one page, take
+none. Its card's Show is All apps but Terminal (the usual on Home) or Linux apps (the usual on Terminal and Display: the
 Linux apps and desktops of the drawer, never Terminal, Display or Assistant). A launch counts one and
 fades by half in two weeks; going back to an open Linux window is a launch too. The icons keep their
 places: a newcomer takes the place of the app that dropped out. Beside the **Apps** item it leaves out
 the pinned apps. An icon dragged onto the pins is pinned; "Hide from here" in its menu leaves it out
-until its card shows it again. Size, spacing and look follow the **Apps** item. It replaced the
-frequent apps page of the Apps item. Stored as the block `frequent` and
+until its card shows it again. Size, spacing and look follow the **Apps** item. An app
+carried over their page brings the pins in front, to be dropped among them. Stored as the block `frequent`,
+or as the page in the Apps item's name, `apps:frequent`, and
 `bar.<home|terminal|linux_apps>.frequent = all|linux`, written only when it is not the usual. Code:
 `FrequentApps`, `FrequentDeck`, `FrequentAppsSource`.
 _Avoid_: recent apps, most used row, suggestions

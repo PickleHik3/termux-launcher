@@ -74,7 +74,6 @@ final class CardExpectations {
         keyboard.put("Bottom padding", keyed("keyboard_bottom_padding"));
         keyboard.put("Width", keyed("keyboard_width"));
         keyboard.put("Floating height", keyed("keyboard_float_height"));
-        keyboard.put("Split gap", keyed("keyboard_split_gap"));
         keyboard.put("Keyboard style", NONE);
         keyboard.put("Extra keys", NONE);
 
@@ -129,6 +128,8 @@ final class CardExpectations {
         ws.put("Cursor animation", new String[] {"keyedView.cursor_blink"});
         ws.put("Cursor trail", keyed("cursor_trail"));
         ws.put("Screen effect", keyed("effect"));
+        ws.put("CRT colour", keyed("effect"));
+        ws.put("Control style", keyed("control_style"));
         ws.put("Effect strength", keyed("effect_strength"));
         ws.put("Screen curve", keyed("effect_curve"));
         ws.put("Screen events", keyed("screen_events"));
@@ -149,12 +150,12 @@ final class CardExpectations {
         return name.startsWith("Dock") ? "Dock card" : name;
     }
 
-    private static final String[] DOCK_ITEMS = {"dock.layout.", "bar.readings"};
+    private static final String[] DOCK_ITEMS = {"dock.layout."};
 
     @Nullable
     static String[] of(@NonNull String card, @NonNull String kind, @NonNull String ctx, @NonNull String label) {
         String name = card.startsWith("WS: ") ? card.substring(4) : card;
-        // The Dock's item, row and block cards edit layouts (and the Readings block's own readings).
+        // The Dock's item, row and block cards edit layouts.
         if (name.startsWith("Dock button card") || name.startsWith("Dock row card")
                 || name.startsWith("Dock block card")) {
             return kind.equals("ACTION") && label.equals("Replace") ? NONE : DOCK_ITEMS;

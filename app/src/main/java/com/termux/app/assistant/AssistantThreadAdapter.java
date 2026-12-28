@@ -1,11 +1,14 @@
 package com.termux.app.assistant;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -59,16 +62,32 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
         }
 
-        /** Goes to the chat whose answer waits for the user's word. */
-        default void openAskingChat() {
+        /** Goes to the chat a waiting question waits for. */
+        default void openChat(long chatId) {
+        }
+
+        /** Stops the answer a waiting question waits for. */
+        default void stopChat(long chatId) {
+        }
+
+        /** Shows the list of chats. */
+        default void openChats() {
         }
 
         /** Goes to pane {@code pane} the chat worked in, 0 for the newest it set up. */
         default void goToWorkspace(int pane) {
         }
 
+        /** All that {@code row}'s answer did before its last words is shown under it, or folds again. */
+        default void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
+        }
+
         /** The chat's terminal opens in a Workspace. */
         default void openTerminal() {
+        }
+
+        /** The page's terminal goes, or comes back, and stays so. */
+        default void hideTerminal(boolean hide) {
         }
 
         /** A row of the summary: what {@code app} posted last opens, as from the shade. */
@@ -92,23 +111,32 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
+    /** Keeps the row with {@code key} where it is while what a line of it opens comes or goes. */
+    interface InPlace {
+        void keep(@NonNull String key, @NonNull Runnable change);
+    }
+
     private static final float USER_MAX_FRACTION = 0.84f;
     /** An answer's text stands this far in from the thread's edge, dp. */
-    private static final int ANSWER_INSET_DP = 8;
+    private static final int ANSWER_INSET_DP = AssistantRail.TEXT_INSET_DP;
+    /** Where a {@link FoldLine}'s words begin, and a step's beside its icon, dp. */
+    private static final int BESIDE_ICON_DP = AssistantRail.WORDS_DP;
     /** An app's icon on a summary's card, dp. */
     static final int APP_ICON_DP = 28;
 
     private final Actions actions;
+    private final InPlace inPlace;
     private final Asked asked = new Asked();
     private AssistantUi.Palette palette;
     private List<AssistantRows.Row> rows = new ArrayList<>();
     /** Answers whose thinking is open; not saved, so a chat opens with every one closed. */
     private final Set<Long> expandedThinking = new HashSet<>();
     /** The same for what they ran in the terminal. */
-    private final Set<Long> expandedJobs = new HashSet<>();
+    private final Set<String> expandedJobs = new HashSet<>();
 
-    AssistantThreadAdapter(@NonNull Actions actions, @NonNull AssistantUi.Palette palette) {
+    AssistantThreadAdapter(@NonNull Actions actions, @NonNull AssistantUi.Palette palette, @NonNull InPlace inPlace) {
         this.actions = actions;
+        this.inPlace = inPlace;
         this.palette = palette;
         setHasStableIds(true);
     }
@@ -118,21 +146,33 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         notifyDataSetChanged();
     }
 
-    /** Shows {@code next}; only the rows that differ are told. */
+    /**
+     * Shows {@code next}; only the rows that differ are told. What came or went between rows that stay is
+     * told as that, so the list keeps the ones on screen where they are.
+     */
     void submit(@NonNull List<AssistantRows.Row> next) {
         List<AssistantRows.Row> old = rows;
         rows = next;
-        boolean sameShape = old.size() == next.size();
-        for (int i = 0; sameShape && i < next.size(); i++) {
-            if (!old.get(i).key.equals(next.get(i).key)) sameShape = false;
-        }
-        if (!sameShape) {
+        int shorter = Math.min(old.size(), next.size()), before = 0, after = 0;
+        while (before < shorter && old.get(before).key.equals(next.get(before).key)) before++;
+        while (after < shorter - before && old.get(old.size() - 1 - after).key.equals(next.get(next.size() - 1 - after).key)) after++;
+        if (before == 0 && after == 0) {
             notifyDataSetChanged();
             return;
         }
-        for (int i = 0; i < next.size(); i++) {
-            if (!old.get(i).equals(next.get(i))) notifyItemChanged(i);
+        int gone = old.size() - before - after, come = next.size() - before - after;
+        if (gone > 0) notifyItemRangeRemoved(before, gone);
+        if (come > 0) notifyItemRangeInserted(before, come);
+        for (int i = 0; i < before; i++) if (!old.get(i).equals(next.get(i))) notifyItemChanged(i);
+        for (int i = next.size() - after; i < next.size(); i++) {
+            if (!old.get(i - next.size() + old.size()).equals(next.get(i))) notifyItemChanged(i);
         }
+    }
+
+    /** Where the row with {@code key} is, or -1. */
+    int positionOf(@NonNull String key) {
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).key.equals(key)) return i;
+        return -1;
     }
 
     /**
@@ -144,9 +184,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         AssistantRows.Row last = rows.isEmpty() ? null : rows.get(rows.size() - 1);
         if (last == null) return null;
         if (isSummary(last)) return "summary " + last.messageId;
-        if (last.job == null || !last.jobLive || last.job.last() == null
-            || last.job.last().state != AssistantJob.State.ASKING) return null;
-        return last.messageId + " " + last.job.steps.size();
+        if (!last.asks()) return null;
+        return last.messageId + " " + last.jobStep;
     }
 
     /** The row {@link #readAtEnd()} starts with: the last, or the sentence over a summary's card. */
@@ -182,12 +221,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         AssistantRows.Type type = AssistantRows.Type.values()[viewType];
         switch (type) {
             case USER: return new UserHolder(context);
-            case ANSWER: return new AnswerHolder(context, actions, expandedThinking);
+            case ANSWER: return new AnswerHolder(context, actions, inPlace, expandedThinking);
             case WAITING: return new StatusHolder(context, actions);
             case UNSURE: return StatusHolder.unsure(context);
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
-            case JOB: return new JobHolder(context, actions, expandedJobs, asked);
+            case JOB: return new JobHolder(context, actions, inPlace, expandedJobs, asked);
             case MISSED: return new MissedHolder(context, actions);
             default: return new CutoffHolder(context);
         }
@@ -220,32 +259,114 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         abstract void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p);
     }
 
-    /** Whether the row is the card of the sentence right above it. */
+    /** Whether the row is the card of the sentence right above it, or the same answer going on. */
     private static boolean belongsToAbove(@NonNull List<AssistantRows.Row> list, int position) {
-        return position > 0 && position < list.size() && list.get(position).type == AssistantRows.Type.MISSED
-            && list.get(position - 1).messageId == list.get(position).messageId;
+        if (position <= 0 || position >= list.size()) return false;
+        AssistantRows.Row row = list.get(position);
+        return row.goesOn || row.type == AssistantRows.Type.MISSED && list.get(position - 1).messageId == row.messageId;
     }
 
-    /** Spacing: 24 between messages, half of it between a sentence and its card. */
-    static final class Gap extends RecyclerView.ItemDecoration {
-        private final int gapPx;
-        private final int groupedPx;
+    /** Whether the row is steps with no card: only a step the user is asked about has one. */
+    private static boolean isPlainSteps(@NonNull AssistantRows.Row row) {
+        return row.job != null && !row.asks();
+    }
 
-        Gap(int gapPx) {
-            this.gapPx = gapPx;
-            this.groupedPx = Math.max(1, Math.round(2f * (float) gapPx / 24f));
-        }
+    /** The room over a row, dp: 24 between messages, less within one. */
+    static int roomAbove(@NonNull List<AssistantRows.Row> list, int position) {
+        if (position == 0) return 0;
+        if (isLaterInUserGroup(list, position)) return 2;
+        if (!belongsToAbove(list, position)) return 24;
+        AssistantRows.Row row = list.get(position), above = list.get(position - 1);
+        // What a line opens, or folds away, comes right under it: the line has room of its own.
+        if (above.folds) return 0;
+        // Steps stand with the words that led to them, apart from the next ones; opened from a line they are one close list.
+        if (isPlainSteps(row)) return row.inFold ? 0 : 2;
+        return !isPlainSteps(above) || row.inFold != above.inFold ? 12 : row.inFold ? 4 : 8;
+    }
+
+    /** The room between rows, and the thin line beside the ones a folded answer opened. */
+    static final class Gap extends RecyclerView.ItemDecoration {
+        private final Paint rule = new Paint();
 
         @Override
         public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent,
                                    @NonNull RecyclerView.State state) {
             int position = parent.getChildAdapterPosition(view);
-            boolean grouped = position > 0 && parent.getAdapter() instanceof AssistantThreadAdapter
-                && isLaterInUserGroup(((AssistantThreadAdapter) parent.getAdapter()).rows, position);
-            boolean card = parent.getAdapter() instanceof AssistantThreadAdapter
-                && belongsToAbove(((AssistantThreadAdapter) parent.getAdapter()).rows, position);
-            outRect.top = position == 0 ? 0 : grouped ? groupedPx : card ? gapPx / 2 : gapPx;
+            if (position < 0 || !(parent.getAdapter() instanceof AssistantThreadAdapter)) return;
+            List<AssistantRows.Row> rows = ((AssistantThreadAdapter) parent.getAdapter()).rows;
+            if (position >= rows.size()) return;
+            Context context = parent.getContext();
+            outRect.top = AssistantUi.dp(context, roomAbove(rows, position));
+            // Steps keep to the whole width: their marks stand on the thin line.
+            if (!rows.get(position).inFold || rows.get(position).job != null) return;
+            if (AssistantRail.isRtl(parent)) outRect.right = AssistantUi.dp(context, AssistantRail.ROW_INSET_DP);
+            else outRect.left = AssistantUi.dp(context, AssistantRail.ROW_INSET_DP);
         }
+
+        @Override
+        public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+            if (!(parent.getAdapter() instanceof AssistantThreadAdapter) || parent.getLayoutManager() == null) return;
+            AssistantThreadAdapter adapter = (AssistantThreadAdapter) parent.getAdapter();
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                View child = parent.getChildAt(i);
+                int position = parent.getChildAdapterPosition(child);
+                if (position < 0 || position >= adapter.rows.size() || !adapter.rows.get(position).inFold) continue;
+                rule.setColor(AssistantRail.ruleColor(adapter.palette));
+                AssistantRail.drawRule(canvas, rule, parent, parent.getPaddingLeft(), parent.getWidth() - parent.getPaddingRight(),
+                    parent.getLayoutManager().getDecoratedTop(child), child.getBottom());
+            }
+        }
+    }
+
+    /**
+     * The line that folds a part of an answer: an arrow and a few quiet words, with no box. What it opens
+     * stands under it.
+     */
+    private static final class FoldLine extends LinearLayout {
+        private final ImageView chevron;
+        private final TextView label;
+        private boolean open;
+
+        FoldLine(@NonNull Context context) {
+            super(context);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setMinimumHeight(AssistantUi.dp(context, 40));
+            setPaddingRelative(AssistantUi.dp(context, ANSWER_INSET_DP - 3), 0, AssistantUi.dp(context, 12), 0);
+            setBackground(AssistantUi.lineRipple(context));
+            chevron = new ImageView(context);
+            chevron.setImageResource(R.drawable.ic_assistant_chevron);
+            chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LayoutParams cp = new LayoutParams(AssistantUi.dp(context, 18), AssistantUi.dp(context, 18));
+            cp.setMarginEnd(AssistantUi.dp(context, BESIDE_ICON_DP - (ANSWER_INSET_DP - 3) - 18));
+            addView(chevron, cp);
+            label = AssistantUi.text(context);
+            addView(label, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        void show(@NonNull String words, @NonNull AssistantUi.Palette p) {
+            AssistantUi.meta(label, p.onSurfaceVariant);
+            chevron.setColorFilter(p.onSurfaceVariant);
+            label.setText(words);
+        }
+
+        void setOpen(boolean open) {
+            chevron.setRotation(open ? 0f : -90f);
+            this.open = open;
+        }
+
+        @Override
+        public void onInitializeAccessibilityNodeInfo(@NonNull AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            sayTap(this, info, open);
+        }
+    }
+
+    /** What a tap on {@code view} does, for who hears the page; nothing where a tap does nothing. */
+    private static void sayTap(@NonNull View view, @NonNull AccessibilityNodeInfo info, boolean open) {
+        if (!view.isClickable()) return;
+        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK,
+            view.getContext().getString(open ? R.string.assistant_job_hide : R.string.assistant_job_show)));
     }
 
     // ------------------------------------------------------------------------------- you
@@ -326,57 +447,40 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final TextView speed;
         private final Actions actions;
         private final Set<Long> expanded;
-        private final LinearLayout thinkingHeader;
-        private final ImageView thinkingChevron;
-        private final TextView thinkingLabel;
+        private final FoldLine thinkingHeader;
         private final LinearLayout thinkingBody;
         private final View thinkingRule;
         private final TextView thinkingText;
         private String boundThinking = "";
         private AssistantRows.Row row;
 
-        AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded) {
+        AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<Long> expanded) {
             super(new LinearLayout(context));
             this.actions = actions;
             this.expanded = expanded;
             LinearLayout root = (LinearLayout) itemView;
             root.setOrientation(LinearLayout.VERTICAL);
-            thinkingHeader = new LinearLayout(context);
-            thinkingHeader.setOrientation(LinearLayout.HORIZONTAL);
-            thinkingHeader.setGravity(Gravity.CENTER_VERTICAL);
-            thinkingHeader.setMinimumHeight(AssistantUi.dp(context, 40));
-            thinkingHeader.setPaddingRelative(AssistantUi.dp(context, ANSWER_INSET_DP - 3), 0, AssistantUi.dp(context, 12), 0);
-            thinkingHeader.setBackground(AssistantUi.rippleBackground(context));
-            thinkingChevron = new ImageView(context);
-            thinkingChevron.setImageResource(R.drawable.ic_assistant_chevron);
-            thinkingChevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(AssistantUi.dp(context, 18),
-                AssistantUi.dp(context, 18));
-            cp.setMarginEnd(AssistantUi.dp(context, 4));
-            thinkingHeader.addView(thinkingChevron, cp);
-            thinkingLabel = AssistantUi.text(context);
-            thinkingHeader.addView(thinkingLabel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+            thinkingHeader = new FoldLine(context);
             root.addView(thinkingHeader, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             thinkingBody = new LinearLayout(context);
             thinkingBody.setOrientation(LinearLayout.HORIZONTAL);
             thinkingRule = new View(context);
-            thinkingBody.addView(thinkingRule, new LinearLayout.LayoutParams(AssistantUi.dp(context, 2),
+            thinkingBody.addView(thinkingRule, new LinearLayout.LayoutParams(AssistantUi.dp(context, AssistantRail.RULE_DP),
                 ViewGroup.LayoutParams.MATCH_PARENT));
             thinkingText = AssistantUi.text(context);
-            thinkingText.setPaddingRelative(AssistantUi.dp(context, 10), 0, 0, 0);
+            thinkingText.setPaddingRelative(AssistantUi.dp(context, AssistantRail.AFTER_RULE_DP), 0, 0, 0);
             thinkingBody.addView(thinkingText, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-            bp.setMarginStart(AssistantUi.dp(context, ANSWER_INSET_DP + 5));
+            bp.setMarginStart(AssistantUi.dp(context, AssistantRail.RULE_START_DP));
             bp.bottomMargin = AssistantUi.dp(context, 8);
             root.addView(thinkingBody, bp);
             thinkingHeader.setOnClickListener(v -> {
                 if (row == null) return;
                 if (!expanded.remove(row.messageId)) expanded.add(row.messageId);
-                applyThinkingOpen(row);
+                inPlace.keep(row.key, () -> applyThinkingOpen(row));
             });
             column = new LinearLayout(context);
             column.setOrientation(LinearLayout.VERTICAL);
@@ -420,10 +524,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             ap.setMarginStart(-AssistantUi.dp(context, 2));
             root.addView(actionsRow, ap);
             copy.setOnClickListener(v -> {
-                if (row != null) actions.copy(row.text);
+                if (row != null) actions.copy(row.copies);
             });
             share.setOnClickListener(v -> {
-                if (row != null) actions.share(row.text);
+                if (row != null) actions.share(row.copies);
             });
             retry.setOnClickListener(v -> {
                 if (row != null) actions.retry(row.messageId);
@@ -431,26 +535,23 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
 
         private void bindThinking(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
-            Context c = thinkingLabel.getContext();
             AssistantUi.setVisible(thinkingHeader, r.hasThinking());
             if (!r.hasThinking()) {
                 AssistantUi.setVisible(thinkingBody, false);
                 boundThinking = "";
                 return;
             }
-            AssistantUi.meta(thinkingLabel, p.onSurfaceVariant);
-            thinkingChevron.setColorFilter(p.onSurfaceVariant);
-            thinkingLabel.setText(thinkingLabel(c, r));
+            thinkingHeader.show(thinkingLabel(thinkingHeader.getContext(), r), p);
             AssistantUi.bodySmall(thinkingText, p.onSurfaceVariant);
-            thinkingRule.setBackgroundColor(p.outlineVariant);
+            thinkingRule.setBackgroundColor(AssistantRail.ruleColor(p));
             applyThinkingOpen(r);
         }
 
         /** Shows or hides the thinking text as the adapter's set says; the text is set only while open. */
         private void applyThinkingOpen(@NonNull AssistantRows.Row r) {
-            Context c = thinkingLabel.getContext();
+            Context c = thinkingHeader.getContext();
             boolean open = expanded.contains(r.messageId);
-            thinkingChevron.setRotation(open ? 0f : -90f);
+            thinkingHeader.setOpen(open);
             thinkingHeader.setContentDescription(c.getString(open ? R.string.assistant_thinking_hide
                 : R.string.assistant_thinking_show));
             AssistantUi.setVisible(thinkingBody, open);
@@ -493,7 +594,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             bindThinking(r, p);
             AssistantUi.setVisible(column, !r.text.isEmpty());
             if (!r.text.isEmpty()) {
-                AssistantMarkdownViews.bind(column, AssistantMarkdown.parse(r.text), p,
+                AssistantMarkdownViews.bind(column, AssistantMarkdown.parse(r.text), p, r.inFold,
                     code -> actions.copy(code));
             }
             boolean hasSpeed = !r.streaming && r.durationMs > 0L;
@@ -517,9 +618,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------ status
 
-    /** The status line: a request queued behind another says so at the end, and leads to one that waits for the user. */
+    /** A question that is not answered yet says at the end what it waits for, and under it what can be done about that. */
     private static final class StatusHolder extends Holder {
         private final TextView text;
+        private final TextView action;
+        @Nullable private Conversation.Waits waits;
 
         /** The error's status row: the unsure mini alone; the error card under it says what went wrong. */
         static StatusHolder unsure(@NonNull Context context) {
@@ -532,21 +635,57 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         StatusHolder(@NonNull Context context, @Nullable Actions actions) {
             super(new LinearLayout(context));
             LinearLayout row = (LinearLayout) itemView;
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setGravity(Gravity.END);
             text = AssistantUi.text(context);
-            row.addView(text);
+            row.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             text.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-            if (actions != null) text.setOnClickListener(v -> actions.openAskingChat());
+            text.setMinHeight(AssistantUi.dp(context, 27));
+            action = AssistantUi.text(context);
+            row.addView(action, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            action.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            action.setMinHeight(AssistantUi.dp(context, 48));
+            AssistantUi.setVisible(action, false);
+            action.setOnClickListener(v -> {
+                Conversation.Waits now = waits;
+                if (actions == null || now == null) return;
+                switch (now.what) {
+                    case ANSWER:
+                        actions.stopChat(now.chatId);
+                        break;
+                    case USER:
+                        actions.openChat(now.chatId);
+                        break;
+                    default:
+                        actions.openChats();
+                }
+            });
         }
 
         @Override
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
-            boolean leads = AssistantRows.ASKS_ELSEWHERE.equals(row.text);
-            AssistantUi.bodySmall(text, leads ? p.primary : p.onSurfaceVariant);
-            text.setText(leads ? R.string.assistant_waiting_elsewhere : R.string.assistant_waiting);
-            text.setMinHeight(AssistantUi.dp(text.getContext(), leads ? 48 : 27));
-            text.setClickable(leads);
+            waits = row.waits;
+            Conversation.Waits.What what = waits == null ? Conversation.Waits.What.MODEL : waits.what;
+            AssistantUi.bodySmall(text, p.onSurfaceVariant);
+            AssistantUi.bodySmall(action, p.primary);
+            AssistantUi.setVisible(action, what != Conversation.Waits.What.MODEL);
+            switch (what) {
+                case ANSWER:
+                    text.setText(row.text.isEmpty() ? text.getContext().getString(R.string.assistant_waiting_chat)
+                        : text.getContext().getString(R.string.assistant_waiting_answer, row.text));
+                    action.setText(R.string.assistant_waiting_stop);
+                    break;
+                case USER:
+                    text.setText(R.string.assistant_waiting_elsewhere);
+                    action.setText(R.string.assistant_waiting_open);
+                    break;
+                case PLACE:
+                    text.setText(R.string.assistant_waiting_chat);
+                    action.setText(R.string.assistant_waiting_chats);
+                    break;
+                default:
+                    text.setText(R.string.assistant_waiting);
+            }
         }
     }
 
@@ -621,7 +760,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantUi.bodySmall(body, p.onErrorContainer);
             title.setText(AssistantRows.errorTitle(kind));
             int bodyRes = AssistantRows.errorBody(kind, r.offerE2b);
-            AssistantUi.setVisible(body, bodyRes != 0);
+            String said = kind == AssistantRows.ErrorKind.SAID ? AssistantMessage.serverWords(r.text) : "";
+            AssistantUi.setVisible(body, bodyRes != 0 || !said.isEmpty());
             long liftsAt = AssistantRows.freeLimitLiftsAt(r);
             long now = System.currentTimeMillis();
             if (liftsAt > now) {
@@ -631,6 +771,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                         java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)));
             } else if (bodyRes != 0) {
                 body.setText(bodyRes);
+            } else {
+                body.setText(said);
             }
             icon.setColorFilter(p.onErrorContainer);
             AssistantRows.ErrorAction action = AssistantRows.errorAction(kind);
@@ -1021,54 +1163,72 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     }
 
     /**
-     * What an answer does in the terminal: the command it asks about with the user's three answers,
-     * then Stop and Open in Workspace while it works, and afterwards how many commands ran, with
-     * each one and its output on Show.
+     * What an answer does: the step it asks about on a card with the user's three answers, the one at
+     * work with Open in Workspace, and afterwards a quiet line for each, which opens to all of it and
+     * what it printed. {@link AssistantRows#FOLDS_FROM} of them or more, in a row, are one line that opens to those.
      */
     private static final class JobHolder extends Holder {
-        private static final int OUTPUT_LINES = 12;
-
         private final LinearLayout card;
         private final TextView heading;
-        private final LinearLayout steps;
+        /** What the user is asked about, whole however long: they must see all of it. */
+        private final TextView command;
+        private final AssistantAskFrame.Command block;
+        private final StepColumn steps;
         private final TextView note;
+        /** The note beside the heading, on a phone turned on its side: there is no line to spare for it. */
+        private final TextView noteBeside;
         private final AssistantAnswerRow answers;
         private final MaterialButton run;
         private final MaterialButton refuse;
         private final MaterialButton allow;
-        private final LinearLayout summary;
-        private final TextView ran;
-        private final MaterialButton show;
-        private final LinearLayout working;
+        private final FoldLine fold;
+        /** Beside each other, or under each other where they do not fit. */
+        private final com.google.android.material.chip.ChipGroup working;
         private final MaterialButton open;
-        private final Set<Long> expanded;
+        private final MaterialButton hide;
+        private final InPlace inPlace;
+        private final Set<String> expanded;
         private final Asked asked;
         private AssistantRows.Row row;
         private AssistantUi.Palette palette;
+        /** The question the command block shows, which is read from its top. */
+        private String asksAt = "";
 
-        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded, @NonNull Asked asked) {
-            super(new FrameLayout(context));
+        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<String> expanded,
+                  @NonNull Asked asked) {
+            super(new AssistantAskFrame(context));
+            this.inPlace = inPlace;
             this.expanded = expanded;
             this.asked = asked;
             card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout title = new LinearLayout(context);
+            title.setGravity(Gravity.CENTER_VERTICAL);
             heading = AssistantUi.text(context);
-            card.addView(heading, wide());
-            summary = new LinearLayout(context);
-            summary.setOrientation(LinearLayout.HORIZONTAL);
-            summary.setGravity(Gravity.CENTER_VERTICAL);
-            ran = AssistantUi.text(context);
-            summary.addView(ran, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            show = plain(context);
-            show.setOnClickListener(v -> {
+            title.addView(heading, own());
+            noteBeside = AssistantUi.text(context);
+            noteBeside.setSingleLine();
+            noteBeside.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            noteBeside.setGravity(Gravity.END);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            bp.setMarginStart(AssistantUi.dp(context, 16));
+            title.addView(noteBeside, bp);
+            card.addView(title, wide());
+            fold = new FoldLine(context);
+            fold.setOnClickListener(v -> {
                 if (row == null) return;
-                if (!expanded.remove(row.messageId)) expanded.add(row.messageId);
-                bind(row, palette);
+                if (row.folds) actions.unfold(row, !row.unfolded);
+                else toggle(row.key);
             });
-            summary.addView(show, own());
-            card.addView(summary, wide());
-            steps = new LinearLayout(context);
-            steps.setOrientation(LinearLayout.VERTICAL);
+            card.addView(fold, own());
+            command = mono(context, 14f);
+            int side = AssistantUi.dp(context, 12), over = AssistantUi.dp(context, 10);
+            command.setPadding(side, over, side, over);
+            LinearLayout.LayoutParams cp = wide();
+            cp.topMargin = AssistantUi.dp(context, 10);
+            block = new AssistantAskFrame.Command(context, command);
+            card.addView(block, cp);
+            steps = new StepColumn(context);
             card.addView(steps, wide());
             note = AssistantUi.text(context);
             LinearLayout.LayoutParams np = wide();
@@ -1088,23 +1248,36 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             allow.setText(R.string.assistant_job_allow_chat);
             allow.setOnClickListener(v -> answer(actions, AssistantApprovals.Answer.ALLOW_CHAT));
             answers.addView(allow);
-            working = new LinearLayout(context);
-            working.setOrientation(LinearLayout.HORIZONTAL);
+            working = new com.google.android.material.chip.ChipGroup(context);
+            working.setChipSpacing(0);
             open = plain(context);
             open.setOnClickListener(v -> {
                 if (row != null && row.jobGoesTo != null) actions.goToWorkspace(row.jobGoesToPane);
                 else actions.openTerminal();
             });
             working.addView(open, own());
+            hide = plain(context);
+            hide.setOnClickListener(v -> {
+                if (row != null) actions.hideTerminal(row.jobHides);
+            });
+            working.addView(hide, own());
             card.addView(working, wide());
             ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         }
 
+        /** Puts the note where the screen has room for it. */
+        private void placeNote(boolean shown) {
+            android.content.res.Configuration screen = itemView.getResources().getConfiguration();
+            boolean beside = screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
+            AssistantUi.setVisible(note, shown && !beside);
+            AssistantUi.setVisible(noteBeside, shown && beside);
+        }
+
         private void answer(@NonNull Actions actions, @NonNull AssistantApprovals.Answer answer) {
             if (row == null || row.job == null || android.os.SystemClock.uptimeMillis() - asked.since < Asked.READ_MS) return;
-            actions.answerCommand(row.messageId, row.job.steps.size(), answer);
+            actions.answerCommand(row.messageId, row.jobStep, answer);
         }
 
         private static LinearLayout.LayoutParams wide() {
@@ -1139,64 +1312,103 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantJob job = r.job;
             AssistantJob.Step last = job == null ? null : job.last();
             if (last == null) return;
-            boolean asking = r.jobLive && last.state == AssistantJob.State.ASKING;
-            if (asking) asked.on(r, job.steps.size());
-            boolean whole = !r.jobLive && expanded.contains(r.messageId);
-            boolean plainRow = r.jobLive && !asking;
-            int side = plainRow ? 0 : AssistantUi.dp(context, 14);
-            if (plainRow) {
-                card.setBackground(null);
-            } else {
+            boolean asking = r.asks();
+            if (asking) asked.on(r, r.jobStep);
+            String key = r.key + "#" + r.jobStep;
+            int side = asking ? AssistantUi.dp(context, 14) : 0;
+            if (asking) {
                 GradientDrawable bg = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, 24));
                 bg.setStroke(AssistantUi.dp(context, 1), p.outlineVariant);
                 card.setBackground(bg);
+            } else {
+                card.setBackground(null);
             }
-            card.setPadding(side, asking ? side : plainRow ? 0 : AssistantUi.dp(context, 4), side,
-                plainRow ? 0 : AssistantUi.dp(context, asking || whole ? 12 : 4));
+            card.setPadding(side, side, side, asking ? AssistantUi.dp(context, 12) : 0);
 
             AssistantUi.setVisible(heading, asking);
-            AssistantUi.setVisible(note, asking && !r.text.isEmpty());
+            boolean changes = asking && (last.kind == AssistantJob.Kind.FILE || last.kind == AssistantJob.Kind.SETTING);
+            // A change sends nothing new: the model wrote it.
+            boolean noted = asking && !changes && !r.text.isEmpty();
+            placeNote(noted);
+            ((AssistantAskFrame) itemView).onTurned = () -> placeNote(noted);
             AssistantUi.setVisible(answers, asking);
+            AssistantUi.setVisible(block, asking);
+            ((AssistantAskFrame) itemView).asksAbout(asking ? block : null);
             if (asking) {
+                // A setting is named as Settings names it, not as something typed.
+                command.setTypeface(last.kind == AssistantJob.Kind.SETTING ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
+                command.setTextColor(p.onSurface);
+                block.setBackground(AssistantUi.fill(p.surfaceHighest, AssistantUi.dp(context, 12)));
+                if (!key.equals(asksAt)) block.scrollTo(0, 0);
+                asksAt = key;
+                show(last, command);
                 AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
-                heading.setText(last.workspace == null ? context.getString(R.string.assistant_job_ask)
+                run.setText(changes ? R.string.assistant_job_change : R.string.assistant_job_run);
+                refuse.setText(changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
+                heading.setText(last.kind == AssistantJob.Kind.SETTING ? context.getString(R.string.assistant_job_ask_setting)
+                    : last.kind == AssistantJob.Kind.FILE ? context.getString(R.string.assistant_job_ask_file)
+                    : last.kind == AssistantJob.Kind.PROGRAM ? context.getString(R.string.assistant_job_ask_command)
+                    : last.workspace == null ? context.getString(R.string.assistant_job_ask)
                     : context.getString(last.builds() ? R.string.assistant_job_ask_build
                         : last.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, last.workspace));
                 AssistantUi.bodySmall(note, p.onSurfaceVariant);
                 note.setText(context.getString(R.string.assistant_job_sent, r.text));
+                AssistantUi.bodySmall(noteBeside, p.onSurfaceVariant);
+                noteBeside.setText(note.getText());
                 run.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.primary));
                 run.setTextColor(p.onPrimary);
                 run.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
                 run.setTextSize(15f);
                 CardHolder.outline(refuse, p);
                 CardHolder.outline(allow, p);
+                AssistantUi.setVisible(allow, !last.once);
             }
 
-            AssistantUi.setVisible(summary, !r.jobLive);
-            if (!r.jobLive) {
-                int count = job.ran();
-                AssistantUi.type(ran, 15f, 20f, false, p.onSurface);
-                ran.setText(count == 0 ? context.getString(R.string.assistant_job_refused)
-                    : context.getResources().getQuantityString(R.plurals.assistant_job_ran, count, count));
-                show.setText(whole ? R.string.assistant_job_hide : R.string.assistant_job_show);
-                show.setTextColor(p.primary);
+            // Under a folded answer's line the steps are not folded once more.
+            boolean folds = r.folds || !r.jobLive && !r.inFold && job.steps.size() >= AssistantRows.FOLDS_FROM;
+            boolean unfolded = r.folds ? r.unfolded : folds && expanded.contains(r.key);
+            AssistantUi.setVisible(fold, folds);
+            if (folds) {
+                int count = job.steps.size();
+                fold.show(job.ran() == 0 ? context.getString(R.string.assistant_job_refused)
+                    : context.getResources().getQuantityString(R.plurals.assistant_job_steps, count, count), p);
+                fold.setOpen(unfolded);
             }
 
-            steps.removeAllViews();
-            if (asking) {
-                addCommand(context, p, last, false);
-            } else if (plainRow && !r.jobInView) {
-                addCommand(context, p, last, true);
-            } else if (whole) {
-                for (AssistantJob.Step step : job.steps) addStep(context, p, step);
+            boolean works = r.jobLive && !asking && !r.jobInView;
+            boolean lines = !r.jobLive && (!folds || unfolded && !r.folds);
+            boolean looksIn = unfolded || r.inFold;
+            boolean marks = folds || r.inFold;
+            // The way to the terminal stands under the newest step: where it is not seen yet, that one opens to it, whatever it was.
+            boolean leads = r.jobOpens && r.jobGoesTo == null && !looksIn;
+            // Under a folded answer's line the thin one goes on from row to row: the thread draws it.
+            steps.show(works ? 1 : lines ? job.steps.size() : 0, marks, folds, p);
+            working.setPaddingRelative(r.inFold ? AssistantUi.dp(context, AssistantRail.ROW_INSET_DP) : 0, 0, 0, 0);
+            if (works) steps.at(0).show(last, p, false, true, false, false, null);
+            for (int i = 0; lines && i < job.steps.size(); i++) {
+                String step = r.key + "#" + i;
+                boolean open = expanded.contains(step);
+                steps.at(i).show(job.steps.get(i), p, marks, false, open, leads && i == job.steps.size() - 1, () -> toggle(step));
+                looksIn |= open;
             }
             AssistantUi.setVisible(steps, steps.getChildCount() > 0);
 
-            AssistantUi.setVisible(working, r.jobGoesTo != null ? !asking : r.jobOpens && (plainRow || whole));
+            boolean opens = r.jobGoesTo != null ? !asking : r.jobOpens && !asking && (r.jobLive || looksIn);
+            boolean hides = r.jobLive && !asking && (r.jobHides || r.jobShows);
+            AssistantUi.setVisible(working, opens || hides);
+            AssistantUi.setVisible(open, opens);
+            AssistantUi.setVisible(hide, hides);
+            hide.setText(r.jobShows ? R.string.assistant_job_show_terminal : R.string.assistant_job_hide_terminal);
+            hide.setTextColor(p.primary);
             open.setText(r.jobGoesTo != null ? context.getString(R.string.assistant_job_go, r.jobGoesTo) : context.getString(R.string.assistant_job_open));
             open.setTextColor(p.primary);
-            // The words stand on the text's edge, not their buttons'.
-            working.setTranslationX(plainRow ? 0f : -AssistantUi.dp(context, ANSWER_INSET_DP));
+        }
+
+        /** Opens or closes what has {@code key} in this row. */
+        private void toggle(@NonNull String key) {
+            if (row == null) return;
+            if (!expanded.remove(key)) expanded.add(key);
+            inPlace.keep(row.key, () -> bind(row, palette));
         }
 
         /** The step's command, or its panes' under each other with their numbers, each line's rest under its command. */
@@ -1217,73 +1429,189 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             in.setText(out);
         }
 
-        /** The command as it is typed. Asked about, it is whole however long: the user must see all of it. */
-        private void addCommand(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull AssistantJob.Step step,
-                                boolean brief) {
-            if (brief && step.builds()) {
-                String[] panes = step.command.split("\n");
-                for (int i = 0; i < panes.length; i++) addLine(context, p, (i + 1) + "  " + panes[i]);
-                return;
+        /** The steps under each other, each with a mark on the thin line where a {@link FoldLine} opened them. */
+        private static final class StepColumn extends AssistantRail {
+            StepColumn(@NonNull Context context) {
+                super(context);
             }
-            TextView line = mono(context, 14f, p.onSurface);
-            show(step, line);
-            if (brief) {
-                line.setMaxLines(2);
-                line.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                line.setPadding(AssistantUi.dp(context, ANSWER_INSET_DP), 0, 0, 0);
-            } else {
-                int h = AssistantUi.dp(context, 12), v = AssistantUi.dp(context, 10);
-                line.setPadding(h, v, h, v);
-                line.setBackground(AssistantUi.fill(p.surfaceHighest, AssistantUi.dp(context, 12)));
+
+            /** Has {@code count} steps, with their marks and the thin line itself or without. */
+            void show(int count, boolean marks, boolean ruled, @NonNull AssistantUi.Palette p) {
+                if (getChildCount() > count) removeViews(count, getChildCount() - count);
+                while (getChildCount() < count) addView(new StepView(getContext()), wide());
+                dress(marks, ruled, p);
             }
-            LinearLayout.LayoutParams lp = wide();
-            lp.topMargin = brief ? 0 : AssistantUi.dp(context, 10);
-            steps.addView(line, lp);
+
+            @NonNull
+            StepView at(int step) {
+                return (StepView) getChildAt(step);
+            }
+
+            @Override
+            float markIn(@NonNull View row) {
+                return ((StepView) row).firstLine();
+            }
         }
 
-        /** One pane's command while its Workspace is set up. */
-        private void addLine(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull String text) {
-            TextView line = mono(context, 14f, p.onSurface);
-            line.setText(text);
-            line.setSingleLine(true);
-            line.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            line.setPadding(AssistantUi.dp(context, ANSWER_INSET_DP), 0, 0, 0);
-            steps.addView(line, wide());
-        }
+        /**
+         * One step: its line, and under it what it printed and how it ended. Shown again it keeps its views, so
+         * a finger or the focus on the line stays there.
+         */
+        private static final class StepView extends LinearLayout {
+            private static final int OUTPUT_LINES = 12;
+            /** Of a program that still runs. */
+            private static final int LIVE_LINES = 4;
+            private final StepLine line;
+            private final TextView printed;
+            private final TextView state;
 
-        private void addStep(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull AssistantJob.Step step) {
-            TextView command = mono(context, 13f, p.onSurface);
-            show(step, command);
-            LinearLayout.LayoutParams cp = wide();
-            cp.topMargin = AssistantUi.dp(context, steps.getChildCount() == 0 ? 4 : 14);
-            steps.addView(command, cp);
-            String output = step.output.trim();
-            if (!output.isEmpty() && step.state != AssistantJob.State.REFUSED) {
-                TextView printed = mono(context, 12f, p.onSurfaceVariant);
-                String[] lines = output.split("\n");
-                int from = Math.max(0, lines.length - OUTPUT_LINES);
-                printed.setText(String.join("\n", java.util.Arrays.asList(lines).subList(from, lines.length)));
-                LinearLayout.LayoutParams op = wide();
-                op.topMargin = AssistantUi.dp(context, 4);
-                steps.addView(printed, op);
+            StepView(@NonNull Context context) {
+                super(context);
+                setOrientation(VERTICAL);
+                line = new StepLine(context);
+                addView(line, own());
+                printed = mono(context, 12f);
+                state = AssistantUi.text(context);
+                addView(printed, wide());
+                addView(state, wide());
             }
-            String said = step.state == AssistantJob.State.REFUSED ? context.getString(R.string.assistant_job_refused)
-                : step.state == AssistantJob.State.STOPPED ? context.getString(R.string.assistant_stopped)
-                : step.failed() ? context.getString(R.string.assistant_job_failed, step.exitCode) : null;
-            if (said == null) return;
-            TextView state = AssistantUi.text(context);
-            AssistantUi.type(state, 13f, 18f, false, step.failed() ? p.error : p.onSurfaceVariant);
-            state.setText(said);
-            LinearLayout.LayoutParams sp = wide();
-            sp.topMargin = AssistantUi.dp(context, 4);
-            steps.addView(state, sp);
+
+            /** Where the middle of its first line is. */
+            float firstLine() {
+                return line.firstLine;
+            }
+
+            /**
+             * @param marked it has a mark on a thin line, and so no icon
+             * @param leads something else opens with it
+             * @param toggle what a tap does, null while it works
+             */
+            void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean marked, boolean live, boolean open,
+                      boolean leads, @Nullable Runnable toggle) {
+                int in = AssistantUi.dp(getContext(), marked ? ANSWER_INSET_DP : BESIDE_ICON_DP), under = AssistantUi.dp(getContext(), 6);
+                printed.setPaddingRelative(in, 0, 0, under);
+                state.setPaddingRelative(in, 0, 0, under);
+                boolean refused = step.state == AssistantJob.State.REFUSED;
+                String output = refused ? "" : step.output.trim();
+                boolean longer = !step.builds() && step.command.trim().indexOf('\n') >= 0;
+                line.show(step, p, marked, live, open, leads || longer || !output.isEmpty() || step.failed()
+                    || step.state == AssistantJob.State.STOPPED, toggle);
+                // A program has no terminal to be watched in: the end of what it prints stands under it.
+                boolean prints = !output.isEmpty() && (open || live && step.kind == AssistantJob.Kind.PROGRAM);
+                AssistantUi.setVisible(printed, prints);
+                if (prints) {
+                    String[] lines = output.split("\n");
+                    int from = Math.max(0, lines.length - (live ? LIVE_LINES : OUTPUT_LINES));
+                    printed.setTextColor(p.onSurfaceVariant);
+                    printed.setMaxLines(live ? LIVE_LINES : Integer.MAX_VALUE);
+                    printed.setEllipsize(live ? android.text.TextUtils.TruncateAt.END : null);
+                    printed.setText(String.join("\n", java.util.Arrays.asList(lines).subList(from, lines.length)));
+                }
+                // That one never ran is seen without opening it.
+                String said = refused ? getContext().getString(R.string.assistant_job_refused)
+                    : !open ? null : step.state == AssistantJob.State.STOPPED ? getContext().getString(R.string.assistant_stopped)
+                    : step.failed() ? getContext().getString(R.string.assistant_job_failed, step.exitCode) : null;
+                AssistantUi.setVisible(state, said != null);
+                if (said == null) return;
+                AssistantUi.meta(state, step.failed() ? p.error : p.onSurfaceVariant);
+                state.setText(said);
+            }
         }
 
-        private static TextView mono(@NonNull Context context, float sp, int color) {
+        /** What kind a step is as an icon, and its first line, two while it runs, or all of it once open. */
+        private static final class StepLine extends LinearLayout {
+            private static final int HEIGHT_DP = 36, MARKED_HEIGHT_DP = 30, ICON_DP = AssistantRail.ICON_DP;
+            private final ImageView icon;
+            private final LinearLayout words;
+            private float firstLine;
+            private boolean opens;
+            private boolean open;
+
+            StepLine(@NonNull Context context) {
+                super(context);
+                icon = new ImageView(context);
+                icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                int size = AssistantUi.dp(context, ICON_DP);
+                LayoutParams ip = new LayoutParams(size, size);
+                ip.setMarginEnd(AssistantUi.dp(context, BESIDE_ICON_DP - AssistantRail.ICON_START_DP - ICON_DP));
+                addView(icon, ip);
+                words = new LinearLayout(context);
+                words.setOrientation(VERTICAL);
+                addView(words, own());
+                setBackground(AssistantUi.lineRipple(context));
+            }
+
+            /** @param more there is more than its line shows, besides what may not fit */
+            void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean marked, boolean live, boolean open,
+                      boolean more, @Nullable Runnable toggle) {
+                Context context = getContext();
+                AssistantUi.setVisible(icon, !marked);
+                icon.setImageResource(icon(step.kind));
+                icon.setColorFilter(p.onSurfaceVariant);
+                String command = step.command.trim();
+                // Each pane it sets up has its line; of anything else the first one names it.
+                boolean panes = step.builds() && !open;
+                String[] lines = command.split("\n", panes ? -1 : 2);
+                int count = panes ? lines.length : 1;
+                if (words.getChildCount() > count) words.removeViews(count, words.getChildCount() - count);
+                while (words.getChildCount() < count) words.addView(mono(context, 13f), wide());
+                for (int i = 0; i < count; i++) {
+                    TextView line = (TextView) words.getChildAt(i);
+                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
+                    line.setTextColor(live || open ? p.onSurface : p.onSurfaceVariant);
+                    line.setMaxLines(open ? Integer.MAX_VALUE : live && !panes ? 2 : 1);
+                    line.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);
+                    if (panes) line.setText((i + 1) + "  " + lines[i]);
+                    else if (open || live) JobHolder.show(step, line);
+                    else line.setText(lines[0]);
+                }
+                // The icon stands beside the first line, however large the words are.
+                int high = ((TextView) words.getChildAt(0)).getLineHeight();
+                int over = Math.max(AssistantUi.dp(context, 4), (AssistantUi.dp(context, marked ? MARKED_HEIGHT_DP : HEIGHT_DP) - high) / 2);
+                firstLine = over + high / 2f;
+                setPaddingRelative(AssistantUi.dp(context, marked ? ANSWER_INSET_DP : AssistantRail.ICON_START_DP), over, AssistantUi.dp(context, 8), over);
+                icon.setTranslationY((high - AssistantUi.dp(context, ICON_DP)) / 2f);
+                this.open = open;
+                opens = toggle != null && (more || open);
+                setOnClickListener(toggle == null ? null : v -> toggle.run());
+                setClickable(opens);
+            }
+
+            private static int icon(@NonNull AssistantJob.Kind kind) {
+                switch (kind) {
+                    case FILE: return R.drawable.ic_ms_description;
+                    case SETTING: return R.drawable.ic_ms_tune;
+                    case LOOK: return R.drawable.ic_ms_search;
+                    default: return R.drawable.ic_ms_terminal;
+                }
+            }
+
+            @Override
+            public void onInitializeAccessibilityNodeInfo(@NonNull AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(info);
+                sayTap(this, info, open);
+            }
+
+            @Override
+            protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                super.onLayout(changed, l, t, r, b);
+                // A tap on a line that did not fit opens the rest of it.
+                if (hasOnClickListeners()) setClickable(opens || isCut());
+            }
+
+            private boolean isCut() {
+                for (int i = 0; i < words.getChildCount(); i++) {
+                    android.text.Layout text = ((TextView) words.getChildAt(i)).getLayout();
+                    if (text != null && text.getLineCount() > 0 && text.getEllipsisCount(text.getLineCount() - 1) > 0) return true;
+                }
+                return false;
+            }
+        }
+
+        private static TextView mono(@NonNull Context context, float sp) {
             TextView v = AssistantUi.text(context);
             v.setTypeface(android.graphics.Typeface.MONOSPACE);
             v.setTextSize(sp);
-            v.setTextColor(color);
             v.setTextDirection(View.TEXT_DIRECTION_LTR);
             return v;
         }

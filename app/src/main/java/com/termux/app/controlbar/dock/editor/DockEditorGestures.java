@@ -156,35 +156,66 @@ public final class DockEditorGestures {
         public final int page;
         public final int first;
         public final int line;
+        /** Into the Apps item that stands there, as its last page, not beside it. */
+        public final boolean into;
 
         Drop(int row, int page, int first) {
             this(row, page, first, DockEdit.KEEP_LINE);
         }
 
         Drop(int row, int page, int first, int line) {
+            this(row, page, first, line, false);
+        }
+
+        private Drop(int row, int page, int first, int line, boolean into) {
             this.row = row;
             this.page = page;
             this.first = first;
             this.line = line;
+            this.into = into;
+        }
+
+        /** Into the item at {@code spot}. */
+        @NonNull
+        static Drop into(@NonNull DockEdit.Spot spot) {
+            return new Drop(spot.row, spot.page, spot.first, spot.line, true);
+        }
+
+        /** The item let go into, for a drop {@link #into} one. */
+        @NonNull
+        public DockEdit.Spot spot() {
+            return DockEdit.Spot.of(row, page, first, line);
         }
 
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Drop)) return false;
             Drop o = (Drop) other;
-            return row == o.row && page == o.page && first == o.first && line == o.line;
+            return row == o.row && page == o.page && first == o.first && line == o.line && into == o.into;
         }
 
         @Override
         public int hashCode() {
-            return ((row * 31 + page) * 31 + first) * 31 + line;
+            return (((row * 31 + page) * 31 + first) * 31 + line) * 31 + (into ? 1 : 0);
         }
 
         @NonNull
         @Override
         public String toString() {
-            return "Drop{" + row + "/" + page + "/" + first + (line > 0 ? " line " + line : "") + "}";
+            return "Drop{" + (into ? "into " : "") + row + "/" + page + "/" + first + (line > 0 ? " line " + line : "") + "}";
         }
+    }
+
+    /**
+     * The share of an Apps item's width, at each end, that lets a carried item go beside it: between them
+     * the Frequent apps go into it.
+     */
+    static final float BESIDE_SHARE = 0.25f;
+
+    /** Whether ({@code x}, {@code y}) is over the middle of {@code item}, where the Frequent apps go into it. */
+    static boolean overMiddle(@NonNull Item item, float x, float y) {
+        float edge = item.bounds.width() * BESIDE_SHARE;
+        return x >= item.bounds.left + edge && x < item.bounds.right - edge && y >= item.bounds.top && y < item.bounds.bottom;
     }
 
     /** A bar handle's answer: the item's cells after the drag. */

@@ -3,13 +3,11 @@ package com.termux.app.x11;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 import com.termux.app.chrome.CornerHold;
@@ -162,15 +160,7 @@ public final class X11PaneFrame extends PaneContentFrame
     private boolean mPageOnScreen = true;
     /** The Linux display setting. Off, the page is still a place — it just says so. */
     private boolean mEnabled = true;
-    /** The display's size while the frame around it animates; unset when it follows the frame. */
-    private int mFrozenWidth = -1, mFrozenHeight = -1;
-    /** Lets go of a {@link #holdHostSizeOverNextLayout} hold; null while there is none. */
-    @Nullable private Runnable mNextLayoutRelease;
-    /** Watches for the frame's new height under that hold; null along with it. */
-    @Nullable private View.OnLayoutChangeListener mNextLayoutFollower;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
-    /** The wait on the frame's size, a named Hold (ADR 0028 s8). */
-    @Nullable private com.termux.app.window.Hold mNextLayoutHold;
     public X11PaneFrame(Context context) {
         super(context);
     }
@@ -818,148 +808,6 @@ public final class X11PaneFrame extends PaneContentFrame
         applyDisplaySurfaceVisibility();
     }
 
-    /** The display keeps the size it has, until {@link #finishHostResize}. */
-    private void beginHostResize(int width, int height) {
-        if (width <= 0 || height <= 0) return;
-        dropNextLayoutHold();
-        if (mFrozenWidth < 0) {
-            mFrozenWidth = width;
-            mFrozenHeight = height;
-        }
-    }
-
-    /** The frame has its final height: the display takes it, in one resize. */
-    private void finishHostResize() {
-        dropNextLayoutHold();
-        if (mFrozenWidth < 0) return;
-        mFrozenWidth = -1;
-        mFrozenHeight = -1;
-        requestLayout();
-    }
-
-    /** True while the display keeps a size of its own rather than following the frame. */
-    @VisibleForTesting
-    boolean isHostSizeHeld() {
-        return mFrozenWidth >= 0;
-    }
-
-    /**
-     * Holds the display's size over a change of the frame's height that lands in a pass or two
-     * rather than over many frames — the keyboard mode switched under the touchpad. Taken now,
-     * and let go once the frame's height has held still for {@link #NEXT_LAYOUT_SETTLE_MS} after
-     * its last move, so whatever the passes after the first still move lands before the X screen
-     * is resized, once. A frame whose height
-     * never moves lets go after {@link #NEXT_LAYOUT_BACKSTOP_MS}; the caller leaves the hold out
-     * altogether when it knows the height cannot move.
-     */
-    public void holdHostSizeOverNextLayout() {
-        if (mDisplay == null) return;
-        holdHostSizeOverNextLayout(mDisplay.getWidth(), mDisplay.getHeight());
-    }
-
-    /** {@link #holdHostSizeOverNextLayout()} for a display of this size; the tests' seam. */
-    @VisibleForTesting
-    void holdHostSizeOverNextLayout(int width, int height) {
-        if (mFrozenWidth >= 0) return;
-        beginHostResize(width, height);
-        if (mFrozenWidth < 0) return;
-        final int heldHeight = getHeight();
-        final boolean[] moved = new boolean[1];
-        final Runnable release = new Runnable() {
-            @Override
-            public void run() {
-                // Only its own hold: one that was taken over or finished meanwhile is not this.
-                if (mNextLayoutRelease != this) return;
-                // The height settled after a move, or the backstop ran out with none.
-                if (mNextLayoutHold != null) {
-                    mNextLayoutHold.release(moved[0] ? com.termux.app.window.Hold.SIGNAL : com.termux.app.window.Hold.BACKSTOP, null);
-                }
-                finishHostResize();
-            }
-        };
-        final long backstopAt = SystemClock.uptimeMillis() + NEXT_LAYOUT_BACKSTOP_MS;
-        final int[] last = {heldHeight};
-        View.OnLayoutChangeListener follower = (v, l, t, r, b, ol, ot, or, ob) -> {
-            int now = b - t;
-            if (now == last[0]) return;
-            last[0] = now;
-            moved[0] = true;
-            // A docked keyboard moves the height once; the wait is for a height that takes more
-            // than one pass to land (the pad's host, the keyboard's container, the overlay decision),
-            // each its own layout. Every one that moves it starts the wait again, so the release
-            // falls after the last, never between two.
-            removeCallbacks(release);
-            postDelayed(release, Math.max(0L,
-                Math.min(NEXT_LAYOUT_SETTLE_MS, backstopAt - SystemClock.uptimeMillis())));
-        };
-        mNextLayoutRelease = release;
-        mNextLayoutFollower = follower;
-        mNextLayoutHold = com.termux.app.window.Hold.take("x11-next-layout", NEXT_LAYOUT_BACKSTOP_MS);
-        addOnLayoutChangeListener(follower);
-        postDelayed(release, NEXT_LAYOUT_BACKSTOP_MS);
-    }
-
-    /**
-     * How long a {@link #holdHostSizeOverNextLayout} hold waits for a height that never comes: a
-     * layout that never comes must not keep the display frozen.
-     */
-    private static final long NEXT_LAYOUT_BACKSTOP_MS = 160L;
-
-    /** How long the frame's height must hold still, after its last move, before the hold lets go. */
-    private static final long NEXT_LAYOUT_SETTLE_MS = 48L;
-
-    private void dropNextLayoutHold() {
-        // A hold its owner ends landed; one the settle or the backstop ended already says so.
-        if (mNextLayoutHold != null) mNextLayoutHold.landing();
-        mNextLayoutHold = null;
-        if (mNextLayoutRelease != null) removeCallbacks(mNextLayoutRelease);
-        if (mNextLayoutFollower != null) removeOnLayoutChangeListener(mNextLayoutFollower);
-        mNextLayoutRelease = null;
-        mNextLayoutFollower = null;
-    }
-
-    /**
-     * A held display is measured at its held size and never at the frame's. The display sends the
-     * X server every size it is measured at, so measuring it at the frame's new height first and
-     * putting the held one back after resized the X screen there and back on every held pass.
-     */
-    @Override
-    protected void measureChildWithMargins(View child, int parentWidthMeasureSpec, int widthUsed,
-                                           int parentHeightMeasureSpec, int heightUsed) {
-        if (mFrozenWidth > 0 && child.getId() == R.id.x11_display_view) {
-            child.measure(MeasureSpec.makeMeasureSpec(mFrozenWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(mFrozenHeight, MeasureSpec.EXACTLY));
-            return;
-        }
-        super.measureChildWithMargins(child, parentWidthMeasureSpec, widthUsed,
-            parentHeightMeasureSpec, heightUsed);
-    }
-
-    @Override
-    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-        // A frame measured other than exactly re-measures its match-parent children directly,
-        // past measureChildWithMargins; the wall measures its pages exactly, so this is a guard.
-        if (mFrozenWidth > 0 && mDisplay != null
-            && (mDisplay.getMeasuredWidth() != mFrozenWidth
-                || mDisplay.getMeasuredHeight() != mFrozenHeight)) {
-            mDisplay.measure(MeasureSpec.makeMeasureSpec(mFrozenWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(mFrozenHeight, MeasureSpec.EXACTLY));
-        }
-    }
-
-    @Override
-    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        super.onLayout(changed, left, top, right, bottom);
-        if (mFrozenWidth > 0 && mDisplay != null) {
-            // Where the frame put it, but at its frozen size and hanging from the bottom edge:
-            // the picture stays exactly where it was on screen while the bar moves over it.
-            int l = mDisplay.getLeft();
-            int b = mDisplay.getBottom();
-            mDisplay.layout(l, b - mFrozenHeight, l + mFrozenWidth, b);
-        }
-    }
-
     /** How much of the page's rim the wall's slide leaves showing; see PaneWallPolicy#outlineAlpha. */
     @Override
     public void setOutlineTravelAlpha(float alpha) {
@@ -1143,10 +991,5 @@ public final class X11PaneFrame extends PaneContentFrame
         com.termux.app.install.InstallRun.get(getContext()).removeListener(mInstallListener);
         cancelHold();
         if (mMaskedFrame != null) mHandler.post(mSyncWindowCorners);
-        // A frame taken off the window lets go of the display rather than leave it frozen.
-        if (mNextLayoutRelease != null) {
-            dropNextLayoutHold();
-            finishHostResize();
-        }
     }
 }

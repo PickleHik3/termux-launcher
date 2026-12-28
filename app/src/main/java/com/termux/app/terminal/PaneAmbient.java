@@ -90,8 +90,8 @@ public final class PaneAmbient {
     }
 
     /**
-     * The flicker's dimming at {@code t} seconds and depth {@code flicker}, as the shader works it
-     * out: a share of brightness in [0, flicker].
+     * The flicker's dimming at {@code t} seconds and depth {@code flicker}: a share of brightness
+     * in [0, flicker].
      */
     public static float flickerShade(float flicker, float t) {
         double n = Math.sin(t * 2.0 * Math.PI * 1.3) * 0.6

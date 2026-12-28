@@ -20,7 +20,9 @@ import java.util.function.Predicate;
 /**
  * Which rows the empty query's tiles offer: the rows used most, by decayed usage, whatever they
  * are (an action or contact run from the palette, an app opened anywhere: {@link #tileUsage}), then
- * the default actions for any slot usage leaves empty, with All apps among them.
+ * the default actions for any slot usage leaves empty, with All apps among them and
+ * {@link #people two people} last, on the line furthest from the keys. An app in reach where the
+ * palette opened, in the Dock in front or on Home, steps behind every other row used.
  *
  * <p>Pure, like {@link CommandPaletteRanking}: the controller supplies the usage snapshot taken
  * when the palette opened and says which keys it can still turn into a row (an installed app, a
@@ -47,29 +49,84 @@ final class CommandPaletteStrip {
     private CommandPaletteStrip() {
     }
 
+    /** The people the tiles end on: one line of them on an upright phone. */
+    static final int PEOPLE = 2;
+    /** The use a person keeps to stand before a starred one: one opening fades to it in four weeks. */
+    static final double PERSON_IN_USE = 0.25;
+
     /**
-     * The most-used row keys, best first: keys with usage by decayed score (the key itself breaking
-     * a tie, so the order is stable), then {@code fallbacks} in their order, each identity at most
-     * once, excluded tools and keys {@code resolvable} rejects skipped, at most {@code limit}.
+     * The people the tiles offer, at most {@link #PEOPLE}: those opened from the palette lately,
+     * most first, then the starred ones in the contacts' order, then those opened longer ago.
+     * Calls and chats made elsewhere are not the launcher's to see.
      *
+     * @param starred contact row keys ({@link #contactKey}) of the starred contacts
+     */
+    @NonNull
+    static List<String> people(@NonNull Map<String, Double> usage, @NonNull List<String> starred,
+                               @NonNull Predicate<String> resolvable) {
+        List<String> now = new ArrayList<>();
+        List<String> before = new ArrayList<>();
+        for (Map.Entry<String, Double> entry : byUse(usage)) {
+            if (!LauncherToolRegistry.TOOL_CONTACT_OPEN.equals(toolOf(entry.getKey()))) continue;
+            (entry.getValue() >= PERSON_IN_USE ? now : before).add(entry.getKey());
+        }
+        now.addAll(starred);
+        now.addAll(before);
+        List<String> keys = new ArrayList<>(PEOPLE);
+        Set<String> identities = new HashSet<>();
+        for (String key : now) {
+            if (keys.size() >= PEOPLE) break;
+            offer(key, resolvable, keys, identities);
+        }
+        return keys;
+    }
+
+    /** The row key of a contact, as the palette writes it. */
+    @NonNull
+    static String contactKey(long contactId, @NonNull String lookupKey, @NonNull String number) {
+        JSONObject arguments = new JSONObject();
+        try {
+            arguments.put("contact_id", contactId);
+            arguments.put("lookup_key", lookupKey);
+            arguments.put("number", number);
+        } catch (JSONException ignored) {
+        }
+        return LauncherToolRegistry.TOOL_CONTACT_OPEN + " " + arguments;
+    }
+
+    /** The rows with any use, most first, the key breaking a tie so the order is stable. */
+    @NonNull
+    private static List<Map.Entry<String, Double>> byUse(@NonNull Map<String, Double> usage) {
+        List<Map.Entry<String, Double>> used = new ArrayList<>(usage.entrySet());
+        used.removeIf(entry -> entry.getValue() == null || entry.getValue() <= 0.0);
+        used.sort((a, b) -> {
+            int byScore = Double.compare(b.getValue(), a.getValue());
+            return byScore != 0 ? byScore : a.getKey().compareTo(b.getKey());
+        });
+        return used;
+    }
+
+    /**
+     * The most-used row keys, best first: keys with usage by decayed score, those of
+     * {@code inReach} after all the others, then {@code fallbacks} in their order, each identity at
+     * most once, excluded tools and keys {@code resolvable} rejects skipped, at most {@code limit}.
+     *
+     * @param inReach    app row keys ({@link #appKey}) one tap away already
      * @param usage      decayed palette runs by {@link CommandPaletteActionStats#keyFor row key}
      * @param resolvable whether a key still names a row that can be shown and run
      * @param fallbacks  default row keys for slots usage leaves empty
      */
     @NonNull
-    static List<String> pickKeys(@NonNull Map<String, Double> usage,
+    static List<String> pickKeys(@NonNull Map<String, Double> usage, @NonNull Set<String> inReach,
                                  @NonNull Predicate<String> resolvable,
                                  @NonNull List<String> fallbacks, int limit) {
-        List<Map.Entry<String, Double>> used = new ArrayList<>(usage.entrySet());
-        used.sort((a, b) -> {
-            int byScore = Double.compare(b.getValue(), a.getValue());
-            return byScore != 0 ? byScore : a.getKey().compareTo(b.getKey());
-        });
+        List<Map.Entry<String, Double>> used = byUse(usage);
+        // Stable, so each part keeps its order by use.
+        used.sort(java.util.Comparator.comparing(entry -> inReach.contains(entry.getKey())));
         List<String> keys = new ArrayList<>(limit);
         Set<String> identities = new HashSet<>();
         for (Map.Entry<String, Double> entry : used) {
             if (keys.size() >= limit) return keys;
-            if (entry.getValue() == null || entry.getValue() <= 0.0) continue;
             offer(entry.getKey(), resolvable, keys, identities);
         }
         for (String fallback : fallbacks) {
@@ -113,18 +170,26 @@ final class CommandPaletteStrip {
     /**
      * The tile grid's rows for an empty query: {@link #pickKeys the most-used
      * rows} (actions, apps, contacts, by decayed use), and {@code required} (All apps) as one tile
-     * among them. Used, it stands where its use ranks it; unused, it leads (a new install's grid
-     * opens on it), so the grid never loses it and never grows past {@code limit}.
+     * among them, then {@code people}. Used, All apps stands where its use ranks it; unused, it
+     * leads (a new install's grid opens on it), so the grid never loses it and never grows past
+     * {@code limit}.
      */
     @NonNull
-    static List<String> pickTileKeys(@NonNull Map<String, Double> usage,
+    static List<String> pickTileKeys(@NonNull Map<String, Double> usage, @NonNull Set<String> inReach,
+                                     @NonNull List<String> people,
                                      @NonNull Predicate<String> resolvable,
                                      @NonNull List<String> fallbacks, int limit,
                                      @NonNull String required) {
-        List<String> keys = pickKeys(usage, resolvable, fallbacks, limit);
-        if (keys.contains(required) || !resolvable.test(required) || limit <= 0) return keys;
-        if (keys.size() >= limit) keys.remove(keys.size() - 1);
-        keys.add(0, required);
+        Set<String> asPeople = new HashSet<>();
+        for (String person : people) asPeople.add(identityOf(person));
+        int room = limit - people.size();
+        List<String> keys = pickKeys(usage, inReach,
+            key -> !asPeople.contains(identityOf(key)) && resolvable.test(key), fallbacks, room);
+        if (!keys.contains(required) && resolvable.test(required) && room > 0) {
+            if (keys.size() >= room) keys.remove(keys.size() - 1);
+            keys.add(0, required);
+        }
+        keys.addAll(people);
         return keys;
     }
 

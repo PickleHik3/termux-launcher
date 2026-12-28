@@ -339,7 +339,7 @@ public final class PinnedAppsEditor {
             chip.setCheckable(true);
             chip.setChecked(pinned);
             chip.setCheckedIconVisible(false);
-            Drawable chipArtwork = LauncherAppDataProvider.artworkFor(context, entry);
+            Drawable chipArtwork = LauncherAppDataProvider.artworkFor(context, entry, colorText);
             if (chipArtwork != null) {
                 chip.setChipIcon(chipArtwork);
                 chip.setChipIconVisible(true);
@@ -462,7 +462,7 @@ public final class PinnedAppsEditor {
             ImageView icon = (ImageView) row.getChildAt(0);
             TextView label = (TextView) row.getChildAt(1);
             MaterialCheckBox check = (MaterialCheckBox) row.getChildAt(2);
-            icon.setImageDrawable(LauncherAppDataProvider.artworkFor(context, entry));
+            icon.setImageDrawable(LauncherAppDataProvider.artworkFor(context, entry, colorText));
             label.setText(entry.label);
             check.setChecked(isPinned(entry));
             row.setBackground(check.isChecked() ? M3.surface(context,
@@ -583,7 +583,7 @@ public final class PinnedAppsEditor {
     private Drawable iconForPinned(@NonNull PinnedItem item) {
         if (item instanceof PinnedAppItem) {
             LauncherAppEntry entry = appByStableId.get(((PinnedAppItem) item).appRef.stableId());
-            return LauncherAppDataProvider.artworkFor(context, entry);
+            return LauncherAppDataProvider.artworkFor(context, entry, colorText);
         }
         Drawable folder = ContextCompat.getDrawable(context, R.drawable.ic_folder_24);
         if (folder != null) folder.setTint(colorAccent);

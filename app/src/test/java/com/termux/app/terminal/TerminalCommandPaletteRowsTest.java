@@ -121,10 +121,10 @@ public class TerminalCommandPaletteRowsTest {
 
         List<CommandPaletteContacts.Match> matches = Arrays.asList(
             new CommandPaletteContacts.Match(
-                new CommandPaletteContacts.Contact("Ana", 42, "0r12-ANA"), "555 0100"),
+                new CommandPaletteContacts.Contact("Ana", 42, "0r12-ANA", false), "555 0100"),
             // A namesake is another contact: the chord stays with the key it was bound to.
             new CommandPaletteContacts.Match(
-                new CommandPaletteContacts.Contact("Ana", 77, "0r12-OTHER"), "555 0199"));
+                new CommandPaletteContacts.Contact("Ana", 77, "0r12-OTHER", false), "555 0199"));
         List<CommandPaletteFilter.Entry> rows = TerminalCommandPalette.buildContactEntries(
             RuntimeEnvironment.getApplication(), matches,
             TerminalCommandPalette.buildContactShortcuts());

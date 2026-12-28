@@ -51,7 +51,7 @@ public final class FeatureRequest {
         @NonNull public final Type type;
         /** The content delta; empty when none. A completion's {@code choices[0].text}. */
         @NonNull public final String text;
-        /** The {@code reasoning_content} delta; empty when none. */
+        /** What the model thinks, a piece of it; empty when none. */
         @NonNull public final String reasoning;
         /** TEXT: the chunk's {@code finish_reason}; DONE: the last one seen. */
         @Nullable public final String finishReason;
@@ -134,6 +134,8 @@ public final class FeatureRequest {
                 if (part != null) {
                     text = string(part, "content");
                     reasoning = string(part, "reasoning_content");
+                    // OpenRouter's name for it, which others took over.
+                    if (reasoning.isEmpty()) reasoning = string(part, "reasoning");
                 }
                 if (text.isEmpty()) text = string(choice, "text");
                 if (!choice.isNull("finish_reason") && choice.has("finish_reason")) {

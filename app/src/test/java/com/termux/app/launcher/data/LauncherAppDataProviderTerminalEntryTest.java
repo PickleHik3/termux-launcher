@@ -84,6 +84,30 @@ public class LauncherAppDataProviderTerminalEntryTest {
         assertTrue(listed);
     }
 
+    /** White on the Dock's light picker (the hub, 2026-12-28): a list's glyph wears the list's ink. */
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void anEntrysGlyphWearsTheInkOfTheListItStandsIn() {
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        LauncherAppEntry entry = provider.findByRef(LauncherEntries.assistant());
+        int before = strongestColour(LauncherAppDataProvider.artworkFor(context, entry));
+
+        assertEquals(0xFF202124, strongestColour(LauncherAppDataProvider.artworkFor(context, entry, 0xFF202124)));
+
+        assertEquals("the shared icon is left alone", before,
+            strongestColour(LauncherAppDataProvider.artworkFor(context, entry)));
+    }
+
+    /** The colour of {@code icon}'s first fully opaque pixel; 0 when it has none. */
+    private static int strongestColour(android.graphics.drawable.Drawable icon) {
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(48, 48,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        icon.setBounds(0, 0, 48, 48);
+        icon.draw(new android.graphics.Canvas(drawn));
+        for (int y = 0; y < 48; y++) for (int x = 0; x < 48; x++)
+            if (drawn.getPixel(x, y) >>> 24 == 0xFF) return drawn.getPixel(x, y);
+        return 0;
+    }
+
     @Test public void onlyTerminalAndAssistantAreAlwaysListed() {
         assertTrue(LauncherEntries.isAlwaysListed(LauncherEntries.assistant()));
         assertTrue(LauncherEntries.isAlwaysListed(LauncherEntries.terminal()));

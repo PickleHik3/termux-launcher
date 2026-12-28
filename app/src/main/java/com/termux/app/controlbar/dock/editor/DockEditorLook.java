@@ -73,6 +73,9 @@ final class DockEditorLook {
         scroll.setClipToOutline(true);
         scroll.setClickable(true);
         scroll.setVerticalScrollBarEnabled(false);
+        // A list in the card scrolls before the sheet round the card does: without this the sheet,
+        // which scrolls whenever the card is the taller one, takes every drag on the list.
+        scroll.setNestedScrollingEnabled(true);
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(context, 16);

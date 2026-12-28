@@ -64,6 +64,25 @@ public class ControlBarFullScreenTest {
         });
     }
 
+    /** The activity built again (a switch to dark): the pane was full screen before the bar's layout listened. */
+    @Test public void aBarBuiltOverAFullScreenPaneTellsItsLayoutSo() {
+        fullScreen = true;
+        ControlBar again = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        DockTestRows.installShipped(again);
+        frameByFrame();
+        again.onFrontChanged();
+        assertEquals("nothing goes down over a pane that was full screen all along",
+            View.GONE, again.view().getVisibility());
+        List<Boolean> told = new java.util.ArrayList<>();
+        again.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { told.add(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return false; }
+        });
+        again.onFrontChanged();
+        assertEquals(Collections.singletonList(true), told);
+    }
+
     /** A move takes its time: without this the clock runs a whole one in its first frame. */
     private static void frameByFrame() {
         org.robolectric.shadows.ShadowChoreographer.setPaused(true);
@@ -1456,7 +1475,9 @@ public class ControlBarFullScreenTest {
 
     /** The panes start on their way with the keyboard's first frame: they are told the room before it is laid out. */
     @Test public void theRoomTheKeyboardTakesAndGivesIsToldAheadAsItIsLaidOut() {
-        for (boolean full : new boolean[] {false, true}) {
+        for (int turn = 0; turn < 4; turn++) {
+            boolean full = turn % 2 == 1;
+            boolean search = turn > 1;
             RelativeLayout host = new RelativeLayout(activity);
             View stack = new View(activity);
             View workspaces = new View(activity);
@@ -1472,6 +1493,11 @@ public class ControlBarFullScreenTest {
             ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
             host.addView(bar.view(), layout.firstParams());
             layout.setFullScreen(full);
+            if (search) {
+                View strip = new View(activity);
+                host.addView(strip, new RelativeLayout.LayoutParams(-1, 40));
+                layout.setSearch(strip, 40, 10);
+            }
             lay(host);
             layout.sync();
             lay(host);
@@ -1481,15 +1507,15 @@ public class ControlBarFullScreenTest {
             int told = layout.keyboardRoomChangePx(true);
             layout.sync();
             lay(host);
-            assertTrue("full screen " + full, workspaces.getHeight() < down - 400);
+            assertTrue("full screen " + full + " search " + search, workspaces.getHeight() < down - 400);
             int up = workspaces.getHeight();
-            assertEquals("up, full screen " + full, up - down, told);
+            assertEquals("up, full screen " + full + " search " + search, up - down, told);
 
             keyboard.headingUp = false;
             told = layout.keyboardRoomChangePx(false);
             layout.sync();
             lay(host);
-            assertEquals("down, full screen " + full, workspaces.getHeight() - up, told);
+            assertEquals("down, full screen " + full + " search " + search, workspaces.getHeight() - up, told);
         }
     }
 
@@ -1546,6 +1572,97 @@ public class ControlBarFullScreenTest {
         layout.sync();
         lay(host);
         assertEquals("the landing resizes nothing", keyboardUp + 600, workspaces.getHeight());
+    }
+
+    /**
+     * A row that shows with the keyboard down only came once the keyboard had landed: the panes gave
+     * its room up at once and bare wallpaper stood above the Dock while it grew.
+     */
+    @Test public void aRowOfTheKeyboardDownOpensInTheRoomTheKeyboardLeaves() {
+        assertRowsRide(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN);
+    }
+
+    @Test public void aTypingRowClosesAsTheKeyboardGoes() {
+        assertRowsRide(com.termux.app.controlbar.dock.DockRow.Show.TYPING);
+    }
+
+    /** The Dock's top is where the panes end on every frame of a keyboard going down, turned round and gone. */
+    private void assertRowsRide(com.termux.app.controlbar.dock.DockRow.Show show) {
+        boolean downOnly = show == com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN;
+        List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>();
+        rows.add(DockButtonRowsTest.keyRow(show));
+        rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS));
+        com.termux.app.controlbar.dock.DockLayout dock = com.termux.app.controlbar.dock.DockLayout.of(rows);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayouts.linked(dock, dock));
+        bar.onFrontChanged();
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        keyboard.shown = true;
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        View tabs = bar.foldRowView();
+        host.addView(tabs, layout.foldRowParams());
+        lay(host);
+        layout.sync();
+        lay(host);
+        layout.ride(0f);
+        float tabsOff = tabsBottomAbovePx(host, tabs) - layout.drawnOutlineTopAbovePx();
+        int up = workspaces.getHeight();
+        float upTop = layout.drawnOutlineTopAbovePx();
+        int told = layout.keyboardRoomChangePx(false);
+
+        keyboard.headingUp = false;
+        frame(host, layout, keyboard, 1f);
+        int down = workspaces.getHeight();
+        assertEquals("the panes were told their room as it began", down - up, told);
+        assertTrue("the row counts in it", downOnly ? told < 600 : told > 600);
+        boolean opened = false;
+        for (float offset : new float[] {1f, 100f, 300f, 480f, 560f, 590f, 560f, 300f, 20f, 300f, 580f, 600f}) {
+            frame(host, layout, keyboard, offset);
+            assertEquals("the Dock's top at " + offset,
+                upTop - KeyboardMove.roomLeftPx(offset, told, 600f), layout.drawnOutlineTopAbovePx(), 1.01f);
+            assertEquals("no other layout on the way", down, workspaces.getHeight());
+            assertEquals("the folded tabs over it at " + offset, tabsOff,
+                tabsBottomAbovePx(host, tabs) - layout.drawnOutlineTopAbovePx(), 1.01f);
+            opened |= bar.typing() != downOnly;
+        }
+        assertTrue(opened);
+
+        float landing = layout.drawnOutlineTopAbovePx();
+        keyboard.shown = false;
+        keyboard.downLaidOutPx = 600;
+        layout.sync();
+        lay(host);
+        layout.ride(600f);
+        assertFalse(bar.typing());
+        assertEquals("the landing moves nothing", landing, layout.drawnOutlineTopAbovePx(), 1.01f);
+        assertEquals("and resizes nothing", down, workspaces.getHeight());
+        assertEquals("nor the folded tabs", tabsOff,
+            tabsBottomAbovePx(host, tabs) - layout.drawnOutlineTopAbovePx(), 1.01f);
+
+        told = layout.keyboardRoomChangePx(true);
+        assertEquals("coming back up", up - down, told);
+    }
+
+    private static float tabsBottomAbovePx(View host, View tabs) {
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) tabs.getLayoutParams();
+        return params.bottomMargin - tabs.getTranslationY();
+    }
+
+    /** One frame of the keyboard's way, {@code offsetPx} below its up rest, and the pass it asks for. */
+    private void frame(RelativeLayout host, ControlBarLayout layout, KeyboardHost keyboard, float offsetPx) {
+        layout.ride(offsetPx);
+        keyboard.runPosted();
+        lay(host);
+        layout.ride(offsetPx);
     }
 
     /**
@@ -1703,6 +1820,81 @@ public class ControlBarFullScreenTest {
         assertEquals("the top bar, as wide as the window, ends beside it",
             host.getWidth() - bar.view().getLeft(),
             ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
+    }
+
+    /**
+     * The Workspaces go on under a camera at the screen's side, where the panes' frames run to its edge; not on the
+     * Dock's side, but there too once a pane is full screen, which is told ahead ({@link ControlBarLayout#fullScreenGrowth}).
+     */
+    @Config(qualifiers = "land")
+    @Test public void theWorkspacesGoOnUnderTheCameraButNotUnderTheDock() {
+        for (ControlBarPlacement.RailSide side : ControlBarPlacement.RailSide.values()) {
+            setUp();
+            fullScreen = false;
+            RelativeLayout host = new RelativeLayout(activity);
+            host.setPadding(30, 0, 50, 0);
+            View stack = new View(activity);
+            View workspaces = new View(activity);
+            host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+            host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+            ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost() {
+                @NonNull @Override public ControlBarPlacement.RailSide railSide() { return side; }
+            });
+            host.addView(bar.view(), layout.firstParams());
+            bar.onFrontChanged();
+            for (int i = 0; i < 2; i++) { layout.sync(); lay(host, 800, 360); }
+            assertTrue("a rail in landscape", bar.form().isRail());
+            boolean left = side == ControlBarPlacement.RailSide.LEFT;
+            int start = workspaces.getLeft();
+            int end = workspaces.getRight();
+            if (left) assertEquals("to the screen's edge", 800, end);
+            else assertEquals("to the screen's edge", 0, start);
+            assertTrue("clear of the Dock", left ? start >= bar.view().getRight() : end <= bar.view().getLeft());
+
+            android.graphics.Rect given = new android.graphics.Rect();
+            layout.fullScreenGrowth(given);
+            fullScreen = true;
+            bar.onFrontChanged();
+            layout.setFullScreen(true);
+            lay(host, 800, 360);
+            assertEquals(0, workspaces.getLeft());
+            assertEquals(800, workspaces.getRight());
+            assertEquals("told ahead", new android.graphics.Rect(start, 0, 800 - end, 0), given);
+
+            // Turned right over, the camera has changed sides.
+            fullScreen = false;
+            bar.onFrontChanged();
+            layout.setFullScreen(false);
+            host.setPadding(50, 0, 30, 0);
+            layout.sync();
+            lay(host, 800, 360);
+            assertEquals(left ? 800 : 0, left ? workspaces.getRight() : workspaces.getLeft());
+        }
+    }
+
+    /** Beside the camera a strip of bare wallpaper stood between the Docked Dock and the screen's edge. */
+    @Config(qualifiers = "land")
+    @Test public void aDockedRailsGlassRunsOnUnderTheCamera() {
+        for (boolean docked : new boolean[] {true, false}) {
+            setUp();
+            RelativeLayout host = new RelativeLayout(activity);
+            host.setPadding(0, 0, 136, 0);
+            View stack = new View(activity);
+            host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+            ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+                @Override public int marginDp() { return 0; }
+                @NonNull @Override public ControlBarLayout.Stack stack() {
+                    return new ControlBarLayout.Stack() {
+                        @Override public boolean docked() { return docked; }
+                    };
+                }
+            });
+            host.addView(bar.view(), layout.firstParams());
+            for (int i = 0; i < 2; i++) { layout.sync(); lay(host, 800, 360); }
+            assertTrue("a rail in landscape", bar.form().isRail());
+            assertEquals("its buttons stay clear", 800 - 136, bar.view().getRight());
+            assertEquals(docked ? 136 : 0, ((ControlBarView) bar.view()).footPx());
+        }
     }
 
     /** Three buttons down the Dock's side: the host and the top bar's layer both stand clear of them already. */

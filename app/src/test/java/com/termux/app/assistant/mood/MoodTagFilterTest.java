@@ -43,12 +43,26 @@ public class MoodTagFilterTest {
         assertSameWhateverTheSplit("", TAG);
     }
 
+    /** Seen from Qwen: it copied the backticks of the instruction, and "``" stood under the answer. */
+    @Test
+    public void backticksAroundTheTagGoWithIt() {
+        assertSameWhateverTheSplit("Hello there.", "Hello there.\n\n`" + TAG + "`");
+        assertSameWhateverTheSplit("Run `ls`", "Run `ls`\n`" + TAG + "`\n");
+        assertSameWhateverTheSplit("```\nhi\n```", "```\nhi\n```\n" + TAG);
+        assertSameWhateverTheSplit("Hello there.", "Hello there.\n**" + TAG + "**");
+        assertSameWhateverTheSplit("Hello there.", "Hello there.\n" + TAG + ".");
+        assertSameWhateverTheSplit("**Hello** there, **you**", "**Hello** there, **you**");
+        assertSameWhateverTheSplit("Run `ls` or `a[0]`", "Run `ls` or `a[0]`");
+        MoodTagFilter filter = new MoodTagFilter();
+        run(filter, "Hi\n`" + TAG + "`");
+        assertEquals("and it is read all the same", 2, filter.tag().count);
+    }
+
     @Test
     public void theTagIsParsedAtTheFlush() {
         MoodTagFilter filter = new MoodTagFilter();
         run(filter, "Hi\n", TAG, "\n");
         assertEquals(2, filter.tag().count);
-        assertEquals("\n" + TAG + "\n", filter.rawTag());
     }
 
     @Test
@@ -77,7 +91,6 @@ public class MoodTagFilterTest {
         MoodTagFilter empty = new MoodTagFilter();
         assertEquals("A", run(empty, "A\n[[mood: ]]"));
         assertTrue(empty.tag().isEmpty());
-        assertEquals("[[mood: ]]", empty.rawTag().trim());
 
         // No colon: not a candidate, shown as written.
         assertSameWhateverTheSplit("A\n[[mood happiness]]", "A\n[[mood happiness]]");
@@ -135,6 +148,5 @@ public class MoodTagFilterTest {
         MoodTagFilter filter = new MoodTagFilter();
         run(filter, "x " + TAG + " y");
         assertTrue(filter.tag().isEmpty());
-        assertEquals("", filter.rawTag());
     }
 }

@@ -49,9 +49,6 @@ public final class KeyboardHandle {
          */
         default boolean applies() { return true; }
 
-        /** Whether Home keeps the keyboard up (always on): its keyboard then has no handle to put it away with. */
-        default boolean homeKeepsKeyboardUp() { return false; }
-
         /**
          * A long press on the handle in the keyboard ({@code owner}, the view it stands on): the
          * popup of {@link KeyboardHandle#popupActions}. Not sent from the peek card.

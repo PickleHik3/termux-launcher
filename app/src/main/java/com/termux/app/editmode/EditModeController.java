@@ -468,13 +468,24 @@ public final class EditModeController {
         final String value;
         final View cell;
         final TerminalSampleTile tile;
-        final TextView label;
 
-        SampleChoice(String value, View cell, TerminalSampleTile tile, TextView label) {
+        SampleChoice(String value, View cell, TerminalSampleTile tile) {
             this.value = value;
             this.cell = cell;
             this.tile = tile;
-            this.label = label;
+        }
+    }
+
+    /** One of a CRT's control styles on the Workspace card. */
+    private static final class StyleChoice {
+        final com.termux.app.chrome.RetroCase.Finish finish;
+        final View cell;
+        final ControlStyleTile tile;
+
+        StyleChoice(com.termux.app.chrome.RetroCase.Finish finish, View cell, ControlStyleTile tile) {
+            this.finish = finish;
+            this.cell = cell;
+            this.tile = tile;
         }
     }
 
@@ -513,9 +524,15 @@ public final class EditModeController {
     @Nullable private EditGlyphButton mShowKeyboard;
     @Nullable private EditGlyphButton mShowPalette;
     @Nullable private View mHandle;
-    /** The sheet stands raised (the miniature smaller); carried over a rebuild. */
-    private boolean mSheetRaised;
-    /** The next placement glides the miniature (the sheet's height changed). */
+    /** How far the sheet stands raised (the miniature smaller); its height is carried over a rebuild. */
+    @NonNull private final SheetRise mRise;
+    /** The way between the sheet's two heights as last placed, px; 0 where it has one. */
+    private int mSheetTravel;
+    /** The card's part of it: less, or none, for a card held up over the system keyboard. */
+    private int mCardTravel;
+    /** The low pose while the sheet is between its heights, {@link #mPose} being the raised one; else null. */
+    @Nullable private MiniatureGeometry.Pose mLowPose;
+    /** The next placement glides the miniature (Edit Dock's board came or went). */
     private boolean mGlideNext;
     /** The screen as last placed; null before the first layout. */
     @Nullable private MiniatureGeometry.Pose mPose;
@@ -549,7 +566,6 @@ public final class EditModeController {
     /** The Keyboard card's Opacity and Blur: its own, or the Control bar's while Docked. */
     @Nullable private LinearLayout mKeyboardOwnLookRows;
     @Nullable private LinearLayout mKeyboardBarLookRows;
-    @Nullable private LinearLayout mKeyboardSplitRows;
     @NonNull private final List<Chip> mContrastChips = new ArrayList<>();
     /** Global's Form chips: Docked or Floating, both bars' shape (spec one-bar-geometry-2026-12-13). */
     @NonNull private final List<Chip> mFormChips = new ArrayList<>();
@@ -557,6 +573,17 @@ public final class EditModeController {
     @NonNull private final List<SampleChoice> mTrailTiles = new ArrayList<>();
     @NonNull private final List<SampleChoice> mAnimationTiles = new ArrayList<>();
     @NonNull private final List<SampleChoice> mEffectTiles = new ArrayList<>();
+    /** The CRT's own rows, there while the effect is one: its colour and what the controls are made of. */
+    @NonNull private final List<Chip> mCrtColourChips = new ArrayList<>();
+    @NonNull private final List<StyleChoice> mControlTiles = new ArrayList<>();
+    @Nullable private View mCrtColourRow;
+    @Nullable private View mControlStyleRow;
+    /** The CRT last worn, which its tile puts on again after another effect was tried. */
+    @NonNull private String mLastCrt = FIRST_CRT;
+    /** The CRT its tile puts on when none was worn before: amber. */
+    private static final String FIRST_CRT = "crt_amber";
+    /** The tile that stands for every CRT. */
+    private static final String ANY_CRT = "crt";
     /** The effect tiles' programs, while the card stands. */
     @Nullable private TerminalSampleTile.Painter mSamplePainter;
     /** The effect's sliders: Strength while there is an effect, Curve while it is a CRT. */
@@ -573,9 +600,6 @@ public final class EditModeController {
     private boolean mEffectsShown;
     /** The Dock card's Status choices (#492). */
     @NonNull private final List<Chip> mRailChips = new ArrayList<>();
-    /** The Dock card's Indicators choices (#493). */
-    /** The Readings row's switches, one per reading, each holding its reading's stored word. */
-    /** The Dock card's tool rows, by place. */
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
     private boolean mHomeCardOn;
     @NonNull private final List<Chip> mAzChips = new ArrayList<>();
@@ -673,6 +697,7 @@ public final class EditModeController {
 
     public EditModeController(@NonNull Host host) {
         mHost = host;
+        mRise = new SheetRise(host.context(), mRiseListener);
         mThings.register(mBuiltIn);
     }
 
@@ -713,7 +738,7 @@ public final class EditModeController {
             selected == null ? EditModeDoor.AT_REST : selected,
             // The board's sheet is no card of its own: the Dock card's Layout tab is what stands.
             mArranging ? DOCK_LAYOUT_TAB : mOpenCard == null ? 0 : mCardTab[mOpenCard.ordinal()],
-            mStartPlace, mMovedTo, mSheetRaised,
+            mStartPlace, mMovedTo, mRise.raised(),
             mArranging))
             + "\n" + saved;
     }
@@ -733,7 +758,7 @@ public final class EditModeController {
         mStartPlace = header.startPlace;
         mMovedTo = header.movedTo;
         // The sheet's height as it stood: the rebuilt screen opens at it, without a glide.
-        mSheetRaised = header.raised;
+        mRise.set(header.raised);
         // The tab first, so a card built at selection (the Dock's section) stands on it; then the
         // cards already built switch to it.
         Card tabCard = EditModeDoor.cardOfThing(thing);
@@ -1258,8 +1283,11 @@ public final class EditModeController {
         mShowPalette = null;
         mHandle = null;
         mPose = null;
+        mLowPose = null;
+        mSheetTravel = 0;
+        mCardTravel = 0;
         mGlideNext = false;
-        mSheetRaised = false;
+        mRise.set(false);
         mOutlines = null;
         mOutlineLabels = null;
         mOutlinePanes.clear();
@@ -1278,7 +1306,6 @@ public final class EditModeController {
         java.util.Arrays.fill(mTabs, null);
         mKeyboardFormChips.clear();
         mKeyboardFloatingRows = null;
-        mKeyboardSplitRows = null;
         mKeyboardOwnLookRows = null;
         mKeyboardBarLookRows = null;
         mFramedOnlyGroups.clear();
@@ -1300,6 +1327,10 @@ public final class EditModeController {
         for (SampleChoice choice : mAnimationTiles) choice.tile.stop();
         mAnimationTiles.clear();
         mEffectTiles.clear();
+        mCrtColourChips.clear();
+        mControlTiles.clear();
+        mCrtColourRow = null;
+        mControlStyleRow = null;
         mSamplePainter = null;
         mStrengthRow = null;
         mCurveRow = null;
@@ -1386,6 +1417,8 @@ public final class EditModeController {
 
     /** The shell back at full size, read by accessibility and free to promote its panes again; safe from any state. */
     private void restoreMiniature() {
+        // Nothing may shrink the shell again: a sheet still on its way is at its height.
+        mRise.set(mRise.raised());
         Miniature miniature = mMiniature;
         if (miniature != null) miniature.restore();
         holdDesktop(false);
@@ -1479,7 +1512,7 @@ public final class EditModeController {
         SheetTouchFrame overlay = new SheetTouchFrame(context);
         // Takes no touch of its own: the touch owner inside it claims presses on things, and the
         // miniature under it hears a tap as its surface picked. A drag up or down that starts on the
-        // sheet's card raises or lowers the sheet, as a bottom sheet does (SheetDrag).
+        // sheet's card or its handle carries the sheet with it, as a bottom sheet does (SheetDrag).
         overlay.setSheet(mSheetDrags);
         overlay.setClickable(false);
         overlay.setFocusable(false);
@@ -1715,16 +1748,6 @@ public final class EditModeController {
         layout.addView(floating);
         mKeyboardFloatingRows = floating;
         setVisible(floating, false);
-        LinearLayout split = new LinearLayout(context);
-        split.setOrientation(LinearLayout.VERTICAL);
-        mRows.add(addSliderRow(context, split,
-            EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), null, null,
-            KeyboardCardRules.SPLIT_GAP_MIN_PERCENT, KeyboardCardRules.SPLIT_GAP_MAX_PERCENT, 1,
-            R.string.edit_mode_percent, R.string.appearance_row_keyboard_split_gap,
-            () -> keyedNumber(keyed, EditSession.Keyed.KEYBOARD_SPLIT_GAP)));
-        layout.addView(split);
-        mKeyboardSplitRows = split;
-        setVisible(split, false);
         addTabs(context, card, Card.KEYBOARD, new int[] {R.string.edit_mode_tab_layout,
             R.string.edit_mode_tab_appearance}, layout, appearance);
         return scroll;
@@ -1732,8 +1755,7 @@ public final class EditModeController {
 
     /**
      * The Keyboard card's Form row: the forms {@link KeyboardCardRules#forms()} offers (Docked and
-     * Floating). The form worn is the one lit, and a tap on another writes it; a stored Split,
-     * which is not offered, is left as it is.
+     * Floating). The form worn is the one lit, and a tap on another writes it.
      */
     @NonNull
     private LinearLayout keyboardFormRow(@NonNull Context context, @NonNull EditSession.Keyed keyed) {
@@ -1753,19 +1775,17 @@ public final class EditModeController {
     private static int formName(@NonNull PlaceLayout.KeyboardForm form) {
         switch (form) {
             case FLOATING: return R.string.appearance_form_floating;
-            case SPLIT: return R.string.appearance_form_split;
             case DOCKED:
             default: return R.string.appearance_form_docked;
         }
     }
 
-    /** The form the keyboard wears now ({@link PlaceLayout.KeyboardForm#worn}); null while none is stored. */
+    /** The form the keyboard wears now; null while none is stored. */
     @Nullable
     private static PlaceLayout.KeyboardForm wornKeyboardForm(@NonNull EditSession.Keyed keyed) {
         Object form = keyed.get(EditSession.Keyed.KEYBOARD_FORM);
         if (!(form instanceof String)) return null;
-        return PlaceLayout.KeyboardForm.worn(PlaceLayout.KeyboardForm.parse((String) form,
-            PlaceLayout.KeyboardForm.DOCKED));
+        return PlaceLayout.KeyboardForm.parse((String) form, PlaceLayout.KeyboardForm.DOCKED);
     }
 
     /** The end column every row's control stands in, so switches and glyphs line up down a card. */
@@ -1836,11 +1856,6 @@ public final class EditModeController {
             boolean shown = KeyboardCardRules.showsFloatingRows(worn);
             moved |= (mKeyboardFloatingRows.getVisibility() == View.VISIBLE) != shown;
             setVisible(mKeyboardFloatingRows, shown);
-        }
-        if (mKeyboardSplitRows != null) {
-            boolean shown = KeyboardCardRules.showsSplitGap(worn);
-            moved |= (mKeyboardSplitRows.getVisibility() == View.VISIBLE) != shown;
-            setVisible(mKeyboardSplitRows, shown);
         }
         // The card is taller or shorter: it stands above the keyboard again once laid out.
         if (moved && mCard != null) mCard.post(this::place);
@@ -2177,6 +2192,15 @@ public final class EditModeController {
         return new android.graphics.drawable.InsetDrawable(face, dp(TOUCH_DP) - dp(sizeDp) - end, above, end, above);
     }
 
+    /** A round of {@code colour}: what a swatch shows is its colour. */
+    @NonNull
+    private static GradientDrawable dotOf(int colour) {
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(colour);
+        return dot;
+    }
+
     /** A dot's face: its colour, ringed in the accent while it is the one in force. */
     private void showDot(@NonNull TextView dot, int colour, boolean chosen, int accent) {
         Object shown = dot.getTag();
@@ -2184,9 +2208,7 @@ public final class EditModeController {
         if (shown instanceof Integer && (Integer) shown == key && dot.getBackground() != null) return;
         dot.setTag(key);
         dot.setSelected(chosen);
-        GradientDrawable face = new GradientDrawable();
-        face.setShape(GradientDrawable.OVAL);
-        face.setColor(colour);
+        GradientDrawable face = dotOf(colour);
         if (chosen) face.setStroke(dp(2), accent);
         else face.setStroke(dp(1), withAlpha(MaterialColors.getColor(dot.getContext(),
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF), 0x40));
@@ -3320,6 +3342,8 @@ public final class EditModeController {
         DockBoard board = board();
         if (mArranging || board == null || !isOpen()) return;
         mArranging = true;
+        // The board takes the miniature's place: a sheet still on its way is at its height.
+        mRise.set(mRise.raised());
         mGlideNext = true;
         mShelfFor = Integer.MIN_VALUE;
         if (mListShown) hideList();
@@ -4859,7 +4883,8 @@ public final class EditModeController {
      * Stands the screen as {@link MiniatureGeometry} says: the bar at the top, the miniature and its
      * column, the strip, the handle and the open card in the sheet (above the system keyboard).
      * Moves a view only when its place changed; the miniature's transform is the only thing that
-     * animates.
+     * animates. While the sheet is between its heights every view is laid out for the raised one and
+     * stands by translation, so a drag asks for one layout as it begins and one as it lands.
      */
     private void place() {
         FrameLayout overlay = mOverlay;
@@ -4868,11 +4893,6 @@ public final class EditModeController {
         followBars(overlay);
         MiniatureGeometry.Room room = room(overlay);
         MiniatureGeometry.Pose pose = mArranging ? boardPose(room) : null;
-        if (pose == null) pose = MiniatureGeometry.pose(room, mSheetRaised);
-        mPose = pose;
-        mRoom = room;
-        boolean glide = mGlideNext;
-        mGlideNext = false;
         int ime = 0;
         if (mImeBottomPx > 0) {
             overlay.getLocationInWindow(mAtWindow);
@@ -4881,6 +4901,23 @@ public final class EditModeController {
         }
         mIme = ime;
         mCardWholePx = ime > 0 ? focusedCardWholePx(overlay) : 0;
+        MiniatureGeometry.Pose low = null;
+        mSheetTravel = 0;
+        mCardTravel = 0;
+        if (pose == null) {
+            low = MiniatureGeometry.pose(room, false);
+            MiniatureGeometry.Pose raised = MiniatureGeometry.pose(room, true);
+            mSheetTravel = low.sheetTop - raised.sheetTop;
+            mCardTravel = low.cardTop(room, ime, mCardWholePx) - raised.cardTop(room, ime, mCardWholePx);
+            boolean between = mRise.moving() && mSheetTravel > 0;
+            pose = between || mRise.raised() ? raised : low;
+            if (!between) low = null;
+        }
+        mLowPose = low;
+        mPose = pose;
+        mRoom = room;
+        boolean glide = mGlideNext;
+        mGlideNext = false;
         // Every view stands where the pose comes to rest; a glide carries them there by translation
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
@@ -4919,6 +4956,12 @@ public final class EditModeController {
         View keyboard = mHost.isKeyboardShown() ? mHost.keyboardView() : null;
         mOutlineKeyboard = keyboard != null && keyboard.isShown() && keyboard.getWidth() > 0 ? keyboard : null;
         Miniature miniature = mMiniature;
+        if (low != null) {
+            if (miniature != null) miniature.hold(low, pose, mRise.at(), mShellAt[0], mShellAt[1]);
+            stand(low, pose, mRise.at());
+            refreshPreview();
+            return;
+        }
         if (miniature != null) miniature.show(pose, mShellAt[0], mShellAt[1], glide);
         // The pose the screen stands at now (mid-glide, where the glide has come): the shell's
         // show() above already stood it on a change; this covers the card's room and the keyboard.
@@ -5133,7 +5176,7 @@ public final class EditModeController {
         return mTabs[card.ordinal()];
     }
 
-    /** The sheet as {@link SheetTouchFrame} moves it: a drag on the card raises or lowers it. */
+    /** The sheet as {@link SheetTouchFrame} moves it: a drag on the card or the handle carries it along. */
     @NonNull private final SheetTouchFrame.Sheet mSheetDrags = new SheetTouchFrame.Sheet() {
         @Override public boolean isSheetCard(@NonNull View child) {
             for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mPanesCard,
@@ -5143,33 +5186,53 @@ public final class EditModeController {
             return mThingCardViews.containsValue(child);
         }
 
-        @Override public boolean twoHeights() {
-            MiniatureGeometry.Pose pose = mPose;
-            return !mArranging && pose != null && pose.handleHeight > 0;
+        @Override public boolean isHandle(@NonNull View child) {
+            return child == mHandle;
         }
 
-        @Override public boolean raised() {
-            return mSheetRaised;
+        @Override public float travel() {
+            return mArranging ? 0f : mCardTravel;
         }
 
-        @Override public void setRaised(boolean raised) {
-            setSheetRaised(raised);
+        @Override @NonNull public SheetRise rise() {
+            return mRise;
         }
     };
 
-    /** The sheet stands raised or at rest; the miniature glides to its size for it. */
+    /** The screen as the sheet's height moves it: laid out as it leaves a height and as it lands, drawn between. */
+    @NonNull private final SheetRise.Listener mRiseListener = new SheetRise.Listener() {
+        @Override public void lifted() {
+            place();
+        }
+
+        @Override public void moved() {
+            MiniatureGeometry.Pose low = mLowPose;
+            MiniatureGeometry.Pose raised = mPose;
+            Miniature miniature = mMiniature;
+            if (low == null || raised == null) return;
+            // The shell's transform stands the views too (stand()); without a shell they stand alone.
+            if (miniature == null || !miniature.hold(low, raised, mRise.at(), mShellAt[0], mShellAt[1])) {
+                stand(low, raised, mRise.at());
+            }
+        }
+
+        @Override public void landed() {
+            place();
+            if (mCrtRowsDue) revealCrtRows();
+        }
+    };
+
+    /** The sheet goes to its raised or its low height; the miniature shrinks and grows with it. */
     @androidx.annotation.VisibleForTesting
     void setSheetRaised(boolean raised) {
-        if (mSheetRaised == raised) return;
-        mSheetRaised = raised;
-        mGlideNext = true;
-        place();
+        if (mRise.raised() == raised && !mRise.moving()) return;
+        mRise.settle(raised, 0f, mArranging ? 0f : mSheetTravel);
     }
 
     /** Whether the sheet stands raised, for a test. */
     @androidx.annotation.VisibleForTesting
     boolean sheetRaised() {
-        return mSheetRaised;
+        return mRise.raised();
     }
 
     /** The screen as last placed, for a test; null before the first layout. */
@@ -5247,26 +5310,11 @@ public final class EditModeController {
         FrameLayout handle = new FrameLayout(context);
         handle.setContentDescription(context.getString(R.string.edit_mode_sheet_handle));
         handle.setClickable(true);
-        handle.setOnClickListener(view -> setSheetRaised(!mSheetRaised));
+        handle.setOnClickListener(view -> setSheetRaised(!mRise.raised()));
         View pill = new View(context);
         pill.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(2)));
         pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         handle.addView(pill, new FrameLayout.LayoutParams(dp(36), dp(4), Gravity.CENTER));
-        float slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
-        handle.setOnTouchListener(new View.OnTouchListener() {
-            private float mDownY;
-            @Override public boolean onTouch(View view, android.view.MotionEvent event) {
-                int action = event.getActionMasked();
-                if (action == android.view.MotionEvent.ACTION_DOWN) mDownY = event.getRawY();
-                if (action != android.view.MotionEvent.ACTION_UP) return false;
-                float moved = event.getRawY() - mDownY;
-                if (Math.abs(moved) <= slop) return false;
-                // A drag: its direction sets the height, and it is no tap.
-                view.setPressed(false);
-                setSheetRaised(moved < 0);
-                return true;
-            }
-        });
         return handle;
     }
 
@@ -5734,9 +5782,9 @@ public final class EditModeController {
 
     /**
      * The Workspace card (#451, the Windows card until #482), one card for every pane kind, its tabs
-     * named as the Global card's are. Look: Opacity and Blur (the panes' own, with Follow Global),
-     * Rim colour, Wallpaper tint, Unfocused dim, and the Screen effect, which lies over every pane
-     * and the bars. Shape: Corner radius (the panes' own, with Follow Global), Padding between panes
+     * named as the Global card's are. Look: the Screen effect, which lies over every pane and dresses
+     * the bars, then Opacity and Blur (the panes' own, with Follow Global), Rim colour, Wallpaper tint
+     * and Unfocused dim. Shape: Corner radius (the panes' own, with Follow Global), Padding between panes
      * (Global's Margin is the air at the screen's edges), the Title bar's side, whether a terminal or a
      * Display alone in its window keeps its frame, and where the Workspaces stand. Terminal: the terminals' text size, font and cursor, written where Settings
      * writes them, so every terminal wears them as the card changes. Display: the Display's scale,
@@ -5756,6 +5804,7 @@ public final class EditModeController {
 
         // Look and Shape, as the Global card has them: the panes' glass first, their geometry beside it.
         LinearLayout look = tabGroup(context);
+        if (com.termux.app.terminal.PaneRetroEffect.available()) addEffectRows(context, look, keyed);
         mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.OPACITY,
             R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
@@ -5769,7 +5818,6 @@ public final class EditModeController {
             R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
             () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
         framedOnlyNote(context, look);
-        if (com.termux.app.terminal.PaneRetroEffect.available()) addEffectRows(context, look, keyed);
 
         // A terminal alone in its window goes bare unless its switch is on (2026-12-16), a Linux app
         // or the Display likewise: both stand over the rows only a framed window wears.
@@ -5958,14 +6006,6 @@ public final class EditModeController {
         if (keyed.get(EditSession.Keyed.DISPLAY_AUTO_KEYBOARD) != null) {
             keyedSwitch(context, tab, R.string.settings_x11_keyboard_follows_text_title,
                 EditSession.Keyed.DISPLAY_AUTO_KEYBOARD, false);
-        }
-        if (keyed.get(EditSession.Keyed.DISPLAY_KEYBOARD_MODE) != null) {
-            labelled(context, tab, R.string.settings_x11_keyboard_over_display_title,
-                choiceRow(context, mDisplayChips, EditSession.Keyed.DISPLAY_KEYBOARD_MODE,
-                    new String[] {com.termux.app.x11.DisplayInputSettings.MODE_OVERLAY,
-                        com.termux.app.x11.DisplayInputSettings.MODE_RESIZE}, new String[] {
-                        context.getString(R.string.settings_x11_keyboard_over_display_overlay),
-                        context.getString(R.string.settings_x11_keyboard_over_display_resize)}));
         }
         return tab;
     }
@@ -6279,6 +6319,9 @@ public final class EditModeController {
     static final int SAMPLE_WIDTH_DP = 96;
     static final int SAMPLE_HEIGHT_DP = 68;
     static final int SAMPLE_GAP_DP = 8;
+    /** An effect's tile and a control style's: all of them stand in the row, so they are less tall. */
+    static final int EFFECT_HEIGHT_DP = 42;
+    static final int CONTROL_STYLE_HEIGHT_DP = 50;
 
     /**
      * One of the Workspace card's two strips: its label, and under it one tile per choice, each drawn as the
@@ -6298,39 +6341,18 @@ public final class EditModeController {
         for (int i = 0; i < values.length; i++) {
             String value = values[i];
             String name = i < names.length ? names[i] : value;
-            LinearLayout cell = new LinearLayout(context);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setContentDescription(name);
             TerminalSampleTile tile = new TerminalSampleTile(context);
-            cell.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(SAMPLE_HEIGHT_DP)));
-            TextView label = new TextView(context);
-            label.setText(name);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            label.setTextColor(MaterialColors.getColor(context,
-                com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
-            label.setGravity(Gravity.CENTER);
-            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            // A long name takes more lines (three in large text), so every name keeps one size, and a
-            // word wider than the tile is parted at a syllable.
-            label.setMaxLines(3);
-            label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
-            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            labelParams.topMargin = dp(4);
-            cell.addView(label, labelParams);
-            cell.setOnClickListener(view -> {
+            View cell = pictureCell(context, tile, SAMPLE_HEIGHT_DP, name, view -> {
                 if (mSession == null) return;
                 mSession.setKeyedChoice(key, value);
                 refresh();
-                if (choices != mEffectTiles) playTiles(choices, value);
+                playTiles(choices, value);
             });
             LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(dp(SAMPLE_WIDTH_DP),
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) cellParams.setMarginStart(dp(SAMPLE_GAP_DP));
             row.addView(cell, cellParams);
-            choices.add(new SampleChoice(value, cell, tile, label));
+            choices.add(new SampleChoice(value, cell, tile));
         }
         HorizontalScrollView scroll = scrolling(context, row);
         scroll.setHorizontalFadingEdgeEnabled(true);
@@ -6343,13 +6365,75 @@ public final class EditModeController {
         return box;
     }
 
+    /** A choice shown as it looks: its picture, {@code heightDp} tall, with its name below. */
+    @NonNull
+    private View pictureCell(@NonNull Context context, @NonNull View picture, int heightDp,
+                             @NonNull String name, @NonNull View.OnClickListener click) {
+        LinearLayout cell = new LinearLayout(context);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setContentDescription(name);
+        cell.addView(picture, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(heightDp)));
+        TextView label = new TextView(context);
+        label.setText(name);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        label.setTextColor(MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
+        label.setGravity(Gravity.CENTER);
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // A long name takes more lines (three in large text), so every name keeps one size, and a
+        // word wider than the tile is parted at a syllable.
+        label.setMaxLines(3);
+        label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        labelParams.topMargin = dp(4);
+        cell.addView(label, labelParams);
+        cell.setOnClickListener(click);
+        return cell;
+    }
+
+    /** A label over a row of choices that share its width equally, as one capsule. */
+    @NonNull
+    private LinearLayout pictureRow(@NonNull Context context, @NonNull LinearLayout tab, int labelRes) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        RowCapsules.single(box);
+        box.addView(pictureLabel(context, labelRes));
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBaselineAligned(false);
+        box.addView(row);
+        tab.addView(box);
+        return row;
+    }
+
+    /** The label over such a row, as far from its capsule's top as the names are from its foot: three stand in one sheet. */
+    @NonNull
+    private TextView pictureLabel(@NonNull Context context, int labelRes) {
+        TextView label = rowLabel(context, labelRes);
+        label.setPadding(0, dp(2), 0, dp(4));
+        return label;
+    }
+
+    private void addPicture(@NonNull LinearLayout row, @NonNull View cell) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (row.getChildCount() > 0) params.setMarginStart(dp(SAMPLE_GAP_DP));
+        row.addView(cell, params);
+    }
+
     private static void revealWorn(@NonNull HorizontalScrollView scroll,
                                    @NonNull List<SampleChoice> choices) {
         for (SampleChoice choice : choices) {
             if (!choice.cell.isSelected()) continue;
-            scroll.scrollTo(choice.cell.getLeft() - (scroll.getWidth() - choice.cell.getWidth()) / 2, 0);
+            revealIn(scroll, choice.cell);
             return;
         }
+    }
+
+    private static void revealIn(@NonNull HorizontalScrollView scroll, @NonNull View choice) {
+        scroll.scrollTo(choice.getLeft() - (scroll.getWidth() - choice.getWidth()) / 2, 0);
     }
 
     /** Plays the cursor's tile named {@code value} of one strip, or every one for null. */
@@ -6373,16 +6457,25 @@ public final class EditModeController {
     }
 
     /**
-     * The screen effects: their strip, their sliders and what moves in them. Only a phone that can
-     * draw them has them.
+     * The screen effects: a tile for each, a CRT's colour and control style, their sliders and what
+     * moves in them. Only a phone that can draw them has them.
      */
     private void addEffectRows(@NonNull Context context, @NonNull LinearLayout look,
                                @NonNull EditSession.Keyed keyed) {
         mSamplePainter = new TerminalSampleTile.Painter();
-        look.addView(sampleStrip(context, R.string.edit_mode_effect, mEffectTiles,
-            EditSession.Keyed.EFFECT,
-            context.getResources().getStringArray(R.array.settings_terminal_retro_effect_values),
-            context.getResources().getStringArray(R.array.settings_terminal_retro_effect_entries)));
+        LinearLayout effectTiles = pictureRow(context, look, R.string.edit_mode_effect);
+        String[] effectIds = {"none", ANY_CRT, "tft", "starfield"};
+        int[] effectNames = {R.string.edit_mode_effect_none, R.string.edit_mode_effect_crt,
+            R.string.edit_mode_effect_tft, R.string.edit_mode_effect_starfield};
+        for (int i = 0; i < effectIds.length; i++) {
+            String id = effectIds[i];
+            TerminalSampleTile tile = new TerminalSampleTile(context);
+            View cell = pictureCell(context, tile, EFFECT_HEIGHT_DP, context.getString(effectNames[i]),
+                view -> pickEffect(id));
+            addPicture(effectTiles, cell);
+            mEffectTiles.add(new SampleChoice(id, cell, tile));
+        }
+        addCrtRows(context, look);
         mStrengthRow = effectSlider(context, look, keyed, EditSession.Keyed.EFFECT_STRENGTH,
             R.string.edit_mode_effect_strength);
         mCurveRow = effectSlider(context, look, keyed, EditSession.Keyed.EFFECT_CURVE,
@@ -6405,6 +6498,147 @@ public final class EditModeController {
         setVisible(effects, false);
     }
 
+    /** What only a CRT has: the colour of its phosphor, and what the Dock, the keyboard and the search are made of. */
+    private void addCrtRows(@NonNull Context context, @NonNull LinearLayout look) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        RowCapsules.single(box);
+        box.addView(pictureLabel(context, R.string.edit_mode_crt_colour));
+        LinearLayout chips = new LinearLayout(context);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        String[] ids = {"crt", "crt_material", "crt_green", "crt_amber"};
+        int[] names = {R.string.edit_mode_crt_colour_none, R.string.edit_mode_crt_colour_material,
+            R.string.edit_mode_crt_colour_green, R.string.edit_mode_crt_colour_amber};
+        for (int i = 0; i < ids.length; i++) {
+            String id = ids[i];
+            TextView chip = addChip(context, chips, context.getString(names[i]), view -> {
+                if (mSession == null) return;
+                mSession.setKeyedChoice(EditSession.Keyed.EFFECT, id);
+                refresh();
+            });
+            chip.setPadding(dp(8), 0, dp(10), 0);
+            chip.setCompoundDrawablePadding(dp(6));
+            // As wide as its words, and the four fill the row; wider than it they scroll at their size.
+            LinearLayout.LayoutParams share = (LinearLayout.LayoutParams) chip.getLayoutParams();
+            share.weight = 1f;
+            if (i > 0) share.setMarginStart(dp(6));
+            mCrtColourChips.add(new Chip(id, chip));
+        }
+        HorizontalScrollView scroll = scrolling(context, chips);
+        scroll.setFillViewport(true);
+        scroll.setHorizontalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(24));
+        // Opened on the colour worn, which may stand past the row's edge.
+        scroll.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l > 0 && or - ol == 0) view.post(() -> {
+                for (Chip chip : mCrtColourChips) if (chip.view.isSelected()) revealIn(scroll, chip.view);
+            });
+        });
+        box.addView(scroll);
+        look.addView(box);
+        mCrtColourRow = box;
+        setVisible(box, false);
+
+        LinearLayout styles = pictureRow(context, look, R.string.edit_mode_control_style);
+        com.termux.app.chrome.RetroCase.Finish[] finishes = {com.termux.app.chrome.RetroCase.Finish.GRAPHITE,
+            com.termux.app.chrome.RetroCase.Finish.INK, com.termux.app.chrome.RetroCase.Finish.STONE};
+        int[] finishNames = {R.string.edit_mode_control_style_graphite, R.string.edit_mode_control_style_ink,
+            R.string.edit_mode_control_style_stone};
+        for (int i = 0; i < finishes.length; i++) {
+            com.termux.app.chrome.RetroCase.Finish finish = finishes[i];
+            ControlStyleTile tile = new ControlStyleTile(context);
+            View cell = pictureCell(context, tile, CONTROL_STYLE_HEIGHT_DP, context.getString(finishNames[i]),
+                view -> {
+                    if (mSession == null) return;
+                    mSession.setKeyedChoice(EditSession.Keyed.CONTROL_STYLE, finish.id);
+                    refresh();
+                });
+            addPicture(styles, cell);
+            mControlTiles.add(new StyleChoice(finish, cell, tile));
+        }
+        mControlStyleRow = (View) styles.getParent();
+        mCrtRowsDue = false;
+        setVisible(mControlStyleRow, false);
+    }
+
+    /** An effect's tile was tapped. The CRT comes back in the colour it last had, with the sheet up for its rows. */
+    private void pickEffect(@NonNull String id) {
+        EditSession.Keyed keyed = paneSettings();
+        if (mSession == null || keyed == null) return;
+        boolean crt = ANY_CRT.equals(id);
+        boolean was = com.termux.app.terminal.PaneRetroStyle.fromId(
+            String.valueOf(keyed.get(EditSession.Keyed.EFFECT))).usesCrt();
+        if (crt && was) return;
+        mSession.setKeyedChoice(EditSession.Keyed.EFFECT, crt ? mLastCrt : id);
+        refresh();
+        if (!crt) return;
+        mCrtRowsDue = true;
+        if (mSheetTravel > 0) setSheetRaised(true);
+        if (mCrtRowsDue && !mRise.moving()) revealCrtRows();
+    }
+
+    /** The CRT's rows came in and are to be scrolled into view once the sheet stands. */
+    private boolean mCrtRowsDue;
+
+    /** The CRT's rows come in below the effects: where the sheet is too low for all of them, up to the last. */
+    private void revealCrtRows() {
+        mCrtRowsDue = false;
+        View last = mControlStyleRow;
+        if (last == null) return;
+        // Laid out first: they may have come in on this very frame.
+        androidx.core.view.OneShotPreDrawListener.add(last, () -> {
+            if (last != mControlStyleRow || !last.isShown()) return;
+            // Clear of the system's bar, which the sheet runs on under.
+            androidx.core.view.WindowInsetsCompat insets = androidx.core.view.ViewCompat.getRootWindowInsets(last);
+            int bar = insets == null ? 0
+                : insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom;
+            last.requestRectangleOnScreen(new android.graphics.Rect(0, 0, last.getWidth(), last.getHeight() + bar));
+        });
+        last.invalidate();
+    }
+
+    /** The CRT's rows as the settings are, gone while the effect is none of them. */
+    private void refreshCrt(@NonNull EditSession.Keyed keyed,
+                            @NonNull com.termux.app.terminal.PaneRetroStyle effect, int accent, int hairline) {
+        if (mCrtColourRow == null || mControlStyleRow == null) return;
+        setVisible(mCrtColourRow, effect.usesCrt());
+        setVisible(mControlStyleRow, effect.usesCrt());
+        if (!effect.usesCrt()) return;
+        int primary = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary, accent);
+        for (Chip chip : mCrtColourChips) {
+            com.termux.app.terminal.PaneRetroStyle style = com.termux.app.terminal.PaneRetroStyle.fromId(chip.value);
+            showSwatch(chip.view, style == com.termux.app.terminal.PaneRetroStyle.CRT ? 0
+                : com.termux.app.chrome.RetroCase.lightOf(style, primary));
+            showChip(chip.view, style == effect, accent);
+        }
+        com.termux.app.chrome.RetroCase.Finish controls = com.termux.app.chrome.RetroCase.Finish.ofControls(
+            String.valueOf(keyed.get(EditSession.Keyed.CONTROL_STYLE)));
+        for (StyleChoice choice : mControlTiles) {
+            choice.cell.setSelected(choice.finish == controls);
+            choice.tile.show(java.util.Objects.requireNonNull(
+                com.termux.app.chrome.RetroCase.of(effect, choice.finish, primary)),
+                choice.finish == controls, accent, hairline);
+        }
+    }
+
+    /** A dot of {@code colour} before the chip's name, or the sign for none at 0. */
+    private void showSwatch(@NonNull TextView chip, int colour) {
+        Object shown = chip.getTag();
+        if (shown instanceof Integer && (Integer) shown == colour) return;
+        chip.setTag(colour);
+        android.graphics.drawable.Drawable swatch;
+        if (colour == 0) {
+            swatch = androidx.appcompat.content.res.AppCompatResources.getDrawable(chip.getContext(),
+                R.drawable.ic_ms_block);
+            if (swatch != null) swatch = swatch.mutate();
+        } else {
+            swatch = dotOf(colour);
+        }
+        int size = dp(colour == 0 ? 16 : 12);
+        if (swatch != null) swatch.setBounds(0, 0, size, size);
+        chip.setCompoundDrawablesRelative(swatch, null, null, null);
+    }
+
     /** The two strips as the settings are: the choice in force ringed, the effects at their sliders. */
     private void refreshSamples(@NonNull EditSession.Keyed keyed, int accent) {
         if (mTrailTiles.isEmpty()) return;
@@ -6421,10 +6655,13 @@ public final class EditModeController {
         }
         com.termux.app.terminal.PaneRetroStyle effect = com.termux.app.terminal.PaneRetroStyle.fromId(
             String.valueOf(keyed.get(EditSession.Keyed.EFFECT)));
+        if (effect.usesCrt()) mLastCrt = effect.id();
+        refreshCrt(keyed, effect, accent, hairline);
         for (SampleChoice choice : mEffectTiles) {
+            boolean crt = ANY_CRT.equals(choice.value);
             com.termux.app.terminal.PaneRetroStyle style =
-                com.termux.app.terminal.PaneRetroStyle.fromId(choice.value);
-            wear(choice, style == effect, accent, hairline);
+                com.termux.app.terminal.PaneRetroStyle.fromId(crt ? mLastCrt : choice.value);
+            wear(choice, crt ? effect.usesCrt() : style == effect, accent, hairline);
             if (mSamplePainter != null) {
                 choice.tile.wear(style, mSamplePainter,
                     keyedNumber(keyed, EditSession.Keyed.EFFECT_STRENGTH),

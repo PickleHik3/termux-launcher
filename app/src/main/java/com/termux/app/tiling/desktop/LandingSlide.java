@@ -70,12 +70,13 @@ final class LandingSlide {
      * from and to (18), the room its terminal has short of its top and bottom, from (20) and to (22),
      * how much of itself it was shown at last ({@link #solid}, less 1, at 24), and the size under which
      * it is see-through, from and to (25), 0 for one that neither opens nor closes; then how much of
-     * its title bar shows, from and to (27), and how much of itself is still out of sight, from and to (29).
+     * its title bar shows, from and to (27), and how much of itself is still out of sight, from and to (29);
+     * and how far in from their places its title bar's name and pill stand, from (32) and to (34).
      */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
     /** How many numbers {@link #mRects} holds for a frame. */
-    private static final int WAY = 32;
+    private static final int WAY = 36;
 
     /**
      * Below this a pane opening from nothing or closing to it is see-through, the more the thinner:
@@ -93,11 +94,41 @@ final class LandingSlide {
         return Math.min(SOLID_FROM_DP * page.getResources().getDisplayMetrics().density, Math.min(width, height));
     }
 
+    /** What cuts each frame on its way, those on their way out too ({@link SlideCut}). */
+    @NonNull private final Map<TilingDesktopView.PaneFrame, SlideCut> mCuts = new HashMap<>();
+    /** The box a step gives a frame; reused, so a step allocates nothing. */
+    @NonNull private final float[] mCutNow = new float[SlideCut.BOX];
+
+    /** What cut {@code frame} where it stood: as the slide before left it ({@link #mFrom}), or as it stands. */
+    @Nullable
+    private float[] cutFrom(@NonNull TilingDesktopView.PaneFrame frame) {
+        float[] from = mFrom == null ? null : mFrom.get(frame);
+        if (from == null) return frame.cutNow();
+        return from[STOOD] == 0f ? null : java.util.Arrays.copyOfRange(from, STOOD + 1, STOOD + 1 + SlideCut.BOX);
+    }
+
+    /** {@code frame} starts under the box {@code from}, null for none. */
+    private void startCut(@NonNull TilingDesktopView.PaneFrame frame, @Nullable float[] from) {
+        SlideCut cut = new SlideCut();
+        cut.from = from;
+        mCuts.put(frame, cut);
+    }
+
+    /** What cuts {@code frame} on its way {@code r} at {@code t}, where it shows from {@code left} to {@code bottom}. */
+    private void cut(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t,
+                     float left, float top, float right, float bottom) {
+        SlideCut cut = mCuts.get(frame);
+        frame.setSlideBox(cut != null && cut.at(r, t, left, top, right, bottom, mCutNow) ? mCutNow : null);
+    }
+
     /** The windows the page was given while the slide ran; applied when it ends. */
     @Nullable private List<Windows.Box> mBoxes;
     @Nullable private Map<Long, Windows.Box> mClips;
     @Nullable private List<Windows.Edge> mEdges;
     private float mEdgeScaleY = 1f;
+    /** The gaps, and their handles ({@link TilingDesktopView.Page#handlesNow}), before the first render the slide holds. */
+    @Nullable List<Windows.Edge> mGapsStood;
+    @Nullable float[] mHandlesStood;
     @Nullable private ValueAnimator mAnimator;
     /** The carried pane's frame among {@link #mFrames}, once a render placed it. */
     @Nullable private TilingDesktopView.PaneFrame mCarriedFrame;
@@ -179,7 +210,6 @@ final class LandingSlide {
             if (!leaving.contains(frame)) {
                 int at = beginRiding(frame, lp);
                 prepare(frame, mRects.get(at));
-                frame.setWindowBox(null, null);
                 rideStep(at);
                 continue;
             }
@@ -193,6 +223,7 @@ final class LandingSlide {
             r[29] = r[30] = from[11];
             mLeaving.add(frame);
             mLeavingRects.add(r);
+            startLeavingCut(frame);
         }
         if (before.mBoxes != null && before.mClips != null && before.mEdges != null)
             holdWindows(before.mBoxes, before.mClips, before.mEdges, before.mEdgeScaleY);
@@ -269,18 +300,32 @@ final class LandingSlide {
             float[] room = new float[2];
             frame.contentShift(shift);
             frame.roomNow(room);
-            into.put(frame, new float[] {left, top, r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT,
+            into.put(frame, withCut(new float[] {left, top, r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT,
                 shift[0], shift[1], r[16] + (r[17] - r[16]) * mT, frame.edgeOut(), room[0], room[1],
-                r[25] + (r[26] - r[25]) * mT, r[29] + (r[30] - r[29]) * mT});
+                r[25] + (r[26] - r[25]) * mT, r[29] + (r[30] - r[29]) * mT}, frame));
         }
         for (int i = 0; i < mLeaving.size(); i++) {
             float[] r = mLeavingRects.get(i);
             float[] room = new float[2];
             mLeaving.get(i).roomNow(room);
-            into.put(mLeaving.get(i), new float[] {r[0] + (r[4] - r[0]) * mT, r[1] + (r[5] - r[1]) * mT,
+            into.put(mLeaving.get(i), withCut(new float[] {r[0] + (r[4] - r[0]) * mT, r[1] + (r[5] - r[1]) * mT,
                 r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f, 0f, mLeaving.get(i).edgeOut(),
-                room[0], room[1], r[25], r[29] + (r[30] - r[29]) * mT});
+                room[0], room[1], r[25], r[29] + (r[30] - r[29]) * mT}, mLeaving.get(i)));
         }
+    }
+
+    /** Where {@link #boxesNow} says whether something cuts the frame (1, 0), and behind it the box that does. */
+    private static final int STOOD = 12;
+
+    /** {@code stood} with what cuts {@code frame} now behind it. */
+    @NonNull
+    private static float[] withCut(@NonNull float[] stood, @NonNull TilingDesktopView.PaneFrame frame) {
+        float[] out = java.util.Arrays.copyOf(stood, STOOD + 1 + SlideCut.BOX);
+        float[] cut = frame.cutNow();
+        if (cut == null) return out;
+        out[STOOD] = 1f;
+        System.arraycopy(cut, 0, out, STOOD + 1, SlideCut.BOX);
+        return out;
     }
 
     /**
@@ -591,10 +636,30 @@ final class LandingSlide {
                 continue;
             }
             frame.leaveBeside(mFrames.get(taker));
-            frame.setWindowBox(null, null);
+            startLeavingCut(frame);
             mLeavingRects.add(0, r);
             box(frame, r, 0f);
         }
+    }
+
+    /**
+     * {@code frame}, on its way out, stays in its window, whose edge it closes to; to full screen, which takes it
+     * past that edge, it goes whole.
+     */
+    private void startLeavingCut(@NonNull TilingDesktopView.PaneFrame frame) {
+        startCut(frame, shifted(cutFrom(frame), mStartX, mStartY));
+        mCuts.get(frame).to = mFull ? null : frame.windowNow();
+    }
+
+    /** {@code box} moved by ({@code x}, {@code y}) px. */
+    @Nullable
+    private static float[] shifted(@Nullable float[] box, float x, float y) {
+        if (box == null) return null;
+        box[0] += x;
+        box[1] += y;
+        box[2] += x;
+        box[3] += y;
+        return box;
     }
 
     /** Where {@code frame}, on its way out from where {@code r} has it, goes; the frame that takes its room, -1 for none. */
@@ -689,6 +754,8 @@ final class LandingSlide {
         if (!mFull || mEnded || !mStarted) return;
         for (int i = 0; i < mFrames.size(); i++) if (!mOpening.contains(mFrames.get(i))) mRects.get(i)[0] -= px;
         for (float[] r : mLeavingRects) r[0] -= px;
+        for (Map.Entry<TilingDesktopView.PaneFrame, SlideCut> cut : mCuts.entrySet())
+            if (!mOpening.contains(cut.getKey())) shifted(cut.getValue().from, -px, 0f);
         goOn();
     }
 
@@ -747,7 +814,8 @@ final class LandingSlide {
         mT = share;
         for (int i = 0; i < mFrames.size(); i++) rideStep(i);
         rideLeaving();
-        if (!mFrames.isEmpty()) page.showEdgesAt(edgeScaleNow());
+        if (page.handlesGoAlong()) page.moveHandles(mT);
+        else if (!mFrames.isEmpty()) page.showEdgesAt(edgeScaleNow());
     }
 
     /** What the gaps between the panes are shortened by where the ride stands. */
@@ -800,6 +868,8 @@ final class LandingSlide {
         mEnded = true;
         for (int i = 0; i < mFrames.size(); i++) {
             float[] r = mRects.get(i);
+            // Laid out where it was, it is cut as it was there.
+            mFrames.get(i).setSlideBox(mLaidCuts.get(mFrames.get(i)));
             mFrames.get(i).clearDragBox();
             showSolid(mFrames.get(i), r, 1f);
             TilingDesktopView.placeAt(mFrames.get(i), r[20], r[21], r[20] + r[22], r[21] + r[23]);
@@ -807,6 +877,7 @@ final class LandingSlide {
         }
         letLeavingGo();
         settleTexts();
+        page.landHandles();
         page.showEdgesAt(mEdgeScaleFrom);
         mHost.slideEnded(this);
     }
@@ -860,9 +931,11 @@ final class LandingSlide {
         r[8] = params.leftMargin;
         r[9] = params.topMargin;
         prepare(frame, r);
-        frame.setWindowBox(null, null);
         rideStep(at);
     }
+
+    /** What cut a ride's frames where they were laid out as it began, null for one nothing did ({@link #turnBack}). */
+    @NonNull private final Map<TilingDesktopView.PaneFrame, float[]> mLaidCuts = new HashMap<>();
 
     /**
      * {@code frame}, laid out as {@code laid} says, rides from here on, so far to that same place: from it, or
@@ -886,6 +959,8 @@ final class LandingSlide {
             r[25] = from[10];
             r[26] = Math.min(from[10], solidFrom(r[22], r[23]));
         }
+        mLaidCuts.put(frame, frame.cutNow());
+        startCut(frame, cutFrom(frame));
         mFrames.add(frame);
         mRects.add(r);
         mTargets.add(null);
@@ -985,13 +1060,14 @@ final class LandingSlide {
         // Split again as it opens, a pane may end smaller than it was to be: whole there all the same.
         r[26] = Math.min(r[25], solidFrom(r[6], r[7]));
         r[18] = r[19] = from == null ? frame.edgeOut() : from[7];
+        r[32] = frame.barInLeft();
+        r[33] = frame.barInRight();
         float[] room = new float[2];
         frame.roomNow(room);
         r[20] = r[22] = from == null ? room[0] : from[8];
         r[21] = r[23] = from == null ? room[1] : from[9];
         // Full screen's room may be known only behind this render (aimAgain): its pane waits for it.
-        if (!carried && !opens && !mFull && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f
-            && Math.abs(r[2] - r[6]) < 0.5f && Math.abs(r[3] - r[7]) < 0.5f) {
+        if (!carried && !opens && !mFull && standsAt(r)) {
             frame.place(target);
             if (from != null) frame.restContent();
             frame.landBar();
@@ -1002,9 +1078,17 @@ final class LandingSlide {
         if (opens) mOpening.add(frame);
         mTargets.add(created ? null : target);
         mRects.add(r);
+        // The carried pane comes from the finger, over every window; one that opens has its window's from holdWindows.
+        startCut(frame, opens || carried ? null : shifted(cutFrom(frame), mStartX, mStartY));
         prepare(frame, r);
-        frame.setWindowBox(null, null);
         step(frame, r, 0f);
+    }
+
+    /** Whether the way {@code r} ends where it starts, on the whole px its end is laid out on. */
+    private static boolean standsAt(@NonNull float[] r) {
+        return Math.abs(r[0] - Math.round(r[4])) < 0.5f && Math.abs(r[1] - Math.round(r[5])) < 0.5f
+            && Math.abs(r[0] + r[2] - Math.round(r[4] + r[6])) < 0.5f
+            && Math.abs(r[1] + r[3] - Math.round(r[5] + r[7])) < 0.5f;
     }
 
     /** The most {@code frame}'s box grows past its laid-out bounds on the way: how far its glass records. */
@@ -1028,6 +1112,8 @@ final class LandingSlide {
         mRects.remove(at);
         if (frame == mCarriedFrame) mCarriedFrame = null;
         mOpening.remove(frame);
+        SlideCut cut = mCuts.remove(frame);
+        frame.setSlideBox(cut == null ? null : cut.to);
         if (target != null) frame.place(target);
         else frame.clearDragBox();
         frame.landBar();
@@ -1036,13 +1122,28 @@ final class LandingSlide {
         if (!mRide) frame.restContent();
     }
 
-    /** The page's windows as the render set them; held back so a frame on its way is not cut by its new window. */
+    /** The page's windows as the render set them: a frame on its way goes from the cut it had to its new window's. */
     void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Windows.Box> clips,
                      @NonNull List<Windows.Edge> edges, float edgeScaleY) {
         mBoxes = boxes;
         mClips = clips;
         mEdges = edges;
         mEdgeScaleY = edgeScaleY;
+        for (int i = 0; i < mFrames.size(); i++) {
+            TilingDesktopView.PaneFrame frame = mFrames.get(i);
+            SlideCut cut = mCuts.get(frame);
+            Windows.Box clip = clips.get(frame.mPaneId);
+            Windows.Box window = clip == null ? null : page.windowHolding(boxes, clip);
+            cut.to = clip == null ? null : page.cutOf(clip, window);
+            // A pane that opens comes from its window's edge, not from past it; full screen's from where that pushed it.
+            if (mOpening.contains(frame) && mSplit)
+                cut.from = mFull || clip == null ? null : page.cutOf(window == null ? clip : window, window);
+            float[] r = mRects.get(i);
+            int left = leftAt(r, mT);
+            int top = topAt(r, mT);
+            cut(frame, r, mT, left, top, rightAt(r, mT), bottomAt(r, mT));
+            frame.cutAgain();
+        }
     }
 
     /**
@@ -1072,7 +1173,7 @@ final class LandingSlide {
             step(carried, r, 0f);
         }
         for (int i = 0; i < mFrames.size(); i++) aimText(i);
-        page.setHandlesShown(false);
+        page.setHandlesShown(page.handlesGoAlong());
         ValueAnimator slide = ValueAnimator.ofFloat(0f, 1f);
         slide.setDuration(StackMotion.moveMs(page.getContext()));
         slide.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1], StackMotion.EASE[2],
@@ -1084,6 +1185,7 @@ final class LandingSlide {
                 mLeaving.get(i).fadeOffLine(a.getAnimatedFraction());
                 box(mLeaving.get(i), mLeavingRects.get(i), t);
             }
+            page.moveHandles(t);
             showFloats(t);
         });
         slide.addListener(new android.animation.AnimatorListenerAdapter() {
@@ -1148,11 +1250,15 @@ final class LandingSlide {
         float[] now = new float[3];
         float[] end = new float[3];
         frame.textAt(laid.width, laid.height, now);
-        int width = Math.round(r[6]);
+        // It may land going on under a camera at a side it was clear of, or clear of one it was under.
+        ScrollingLayoutPolicy.Placement target = mTargets.get(at);
+        r[34] = target == null ? 0f : Math.round(target.reachLeft) - frame.sideLeft();
+        r[35] = target == null ? 0f : Math.round(target.reachRight) - frame.sideRight();
+        int width = Math.round(r[6] - r[34] - r[35]);
         int height = Math.round(r[7]);
         if (look != null) look.textAt(width, height, end);
         else frame.textAt(width, height, end);
-        r[15] = end[0] - now[0];
+        r[15] = end[0] + r[34] - now[0];
         // A drop's new look may size the shell as it begins: only what is left from there.
         float rows = end[2] - now[2];
         r[12] = end[1] - now[1] + rows;
@@ -1226,7 +1332,7 @@ final class LandingSlide {
         showFloats(1f);
         if (mNarrowsAtEnd) page.setViewport(false, mBareAtLast);
         if (mRide) settleTexts();
-        else page.setHandlesShown(true);
+        page.landHandles();
         List<Windows.Box> boxes = mBoxes;
         Map<Long, Windows.Box> clips = mClips;
         List<Windows.Edge> edges = mEdges;
@@ -1269,8 +1375,9 @@ final class LandingSlide {
     private void box(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
         int left = leftAt(r, t);
         int top = topAt(r, t);
-        int right = Math.round(r[0] + r[2] + (r[4] + r[6] - r[0] - r[2]) * t);
-        int bottom = Math.round(r[1] + r[3] + (r[5] + r[7] - r[1] - r[3]) * t);
+        int right = rightAt(r, t);
+        int bottom = bottomAt(r, t);
+        cut(frame, r, t, left, top, right, bottom);
         frame.setDragBox(left - r[8], top - r[9], right - left, bottom - top);
         if (r[25] > 0f || r[29] != r[30]) {
             showSolid(frame, r, solid(right - left, bottom - top, r[25] + (r[26] - r[25]) * t)
@@ -1293,6 +1400,14 @@ final class LandingSlide {
         return Math.round(r[1] + (r[5] - r[1]) * t);
     }
 
+    private static int rightAt(@NonNull float[] r, float t) {
+        return Math.round(r[0] + r[2] + (r[4] + r[6] - r[0] - r[2]) * t);
+    }
+
+    private static int bottomAt(@NonNull float[] r, float t) {
+        return Math.round(r[1] + r[3] + (r[5] + r[7] - r[1] - r[3]) * t);
+    }
+
     private void step(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
         mT = t;
         // The edge first: the box's corner rounds with it.
@@ -1303,6 +1418,7 @@ final class LandingSlide {
         // will have it.
         if (mRide || mOpening.contains(frame)) return;
         frame.setContentShift(Math.round(r[10] + (r[15] - r[10]) * t), Math.round(r[11] + (r[12] - r[11]) * t));
+        frame.setBarIn(r[32] + (r[34] - r[32]) * t, r[33] + (r[35] - r[33]) * t);
         if (mSplit) {
             if (frame.setNearLine(r[13] + (r[14] - r[13]) * t)) page.barMoved();
             // Set as the slide starts: a render before it says whether the bar stays.

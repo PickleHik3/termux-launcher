@@ -36,7 +36,6 @@ public final class SetupCards {
     public static final String ACCESSIBILITY = "accessibility";
     public static final String NOTIFICATIONS = "notifications";
     public static final String NOTIFICATION_ACCESS = "notificationAccess";
-    public static final String PINNED = "pinned";
     public static final String DISPLAY = "display";
     public static final String AI = "ai";
     public static final String HOME = "home";
@@ -45,7 +44,7 @@ public final class SetupCards {
 
     /** Every card id, in the order the sheet lists them. */
     static final String[] ORDER = {SHIZUKU, ACCESSIBILITY, NOTIFICATIONS, NOTIFICATION_ACCESS,
-        PINNED, DISPLAY, GRAPHICS, AI, HOME};
+        DISPLAY, GRAPHICS, AI, HOME};
 
     public enum State { OPEN, DONE, DISMISSED }
 
@@ -322,7 +321,6 @@ public final class SetupCards {
             case ACCESSIBILITY: return R.string.setup_card_accessibility_name;
             case NOTIFICATIONS: return R.string.setup_card_notifications_name;
             case NOTIFICATION_ACCESS: return R.string.setup_card_access_name;
-            case PINNED: return R.string.setup_card_pinned_name;
             case DISPLAY: return R.string.setup_card_display_name;
             case GRAPHICS: return R.string.setup_card_graphics_name;
             case AI: return R.string.setup_card_ai_name;
@@ -352,7 +350,6 @@ public final class SetupCards {
             case ACCESSIBILITY: return R.string.setup_card_accessibility_description;
             case NOTIFICATIONS: return R.string.setup_card_notifications_description;
             case NOTIFICATION_ACCESS: return R.string.setup_card_access_description;
-            case PINNED: return R.string.setup_card_pinned_description;
             case DISPLAY: return R.string.setup_card_display_description;
             case GRAPHICS: return R.string.setup_card_graphics_waiting;
             case AI: return R.string.setup_card_ai_description;
@@ -367,7 +364,6 @@ public final class SetupCards {
             case ACCESSIBILITY: return new int[] {R.string.setup_card_accessibility_step};
             case NOTIFICATIONS: return new int[] {R.string.setup_card_notifications_step};
             case NOTIFICATION_ACCESS: return new int[] {R.string.setup_card_access_step};
-            case PINNED: return new int[] {R.string.setup_card_pinned_step};
             case DISPLAY: return new int[] {R.string.setup_card_display_step_where,
                 R.string.setup_card_display_step_install, R.string.setup_card_display_step_gpu};
             case AI: return new int[] {R.string.setup_card_ai_step_choose,

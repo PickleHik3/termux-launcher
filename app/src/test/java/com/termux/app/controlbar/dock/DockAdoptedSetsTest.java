@@ -58,6 +58,25 @@ public class DockAdoptedSetsTest {
             source.layouts().of(DockLayoutKind.TERMINAL));
     }
 
+    /** {@code bar.show_*} from a settings file or the shell reaches a Dock that already stands. */
+    @Test
+    public void aReadingSwitchedOffLeavesTheStandingDockAtOnce() {
+        DockLayoutStore store = new DockLayoutStore(
+            new DockLayoutStore.PrefsStorage(mContext.getSharedPreferences("dock_test", Context.MODE_PRIVATE)),
+            installWith(DockLayoutDefaults.FIRST_SETS), Runnable::run);
+        assertEquals(true, holds(store, DockBlock.MEMORY));
+        prefs().edit().putBoolean(TERMUX_APP.KEY_TRMX_BAR_SHOW_RAM, false).commit();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals(false, holds(store, DockBlock.MEMORY));
+        assertEquals("the others stay", true, holds(store, DockBlock.CPU));
+    }
+
+    private static boolean holds(DockLayoutStore store, DockBlock reading) {
+        for (DockRow row : store.current().of(DockLayoutKind.TERMINAL).rows())
+            for (DockItem item : row.itemsOf(0)) if (item.block() == reading) return true;
+        return false;
+    }
+
     @Test
     public void aNewInstallTakesTheNewestSets() {
         DockShippedLayouts.Source source = installWith(0);

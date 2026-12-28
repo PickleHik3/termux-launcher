@@ -34,7 +34,7 @@ public class GlassEffectGoldenTest {
 
     /** A coloured look: the colour reaches only content the program treats as a backdrop. */
     private static final GlassRefraction.Look TINTED =
-        GlassRefraction.Look.DEFAULT.withColour(140, 0x3366AAFF);
+        GlassRefraction.Look.DEFAULT.withColour(140);
 
     private final List<RecordingUniforms> mMade = new ArrayList<>();
     private final StringBuilder mOut = new StringBuilder();

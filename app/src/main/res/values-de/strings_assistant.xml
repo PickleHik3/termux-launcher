@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_chats_button">Chats</string>
+    <string name="assistant_chats_button_asks">Chats. Einer wartet auf deine Antwort</string>
     <string name="assistant_new_chat">Neuer Chat</string>
     <string name="assistant_chat_title_new">Neuer Chat</string>
     <string name="assistant_title">Assistent</string>
@@ -22,6 +23,14 @@
     <string name="assistant_status_responding">Antwortet</string>
     <string name="assistant_waiting">Wartet auf das Modell</string>
     <string name="assistant_waiting_elsewhere">Ein anderer Chat wartet auf deine Antwort</string>
+    <string name="assistant_waiting_chat">Wartet, bis ein anderer Chat fertig ist</string>
+    <string name="assistant_waiting_answer">Wartet auf die Antwort in „%1$s“</string>
+    <string name="assistant_waiting_stop">Diese Antwort stoppen</string>
+    <string name="assistant_waiting_open">Diesen Chat öffnen</string>
+    <string name="assistant_waiting_chats">Chats ansehen</string>
+    <string name="assistant_chat_works">Arbeitet</string>
+    <string name="assistant_chat_asks">Wartet auf deine Antwort</string>
+    <string name="assistant_chat_waits">Wartet</string>
     <string name="assistant_stopped">Gestoppt</string>
     <string name="assistant_speed_tps">%1$s Tok/s</string>
     <string name="assistant_speed_seconds">%1$s s</string>
@@ -58,6 +67,11 @@
     <string name="assistant_job_ask_build">Workspace „%1$s“ einrichten?</string>
     <string name="assistant_job_ask_in">Das in „%1$s“ ausführen?</string>
     <string name="assistant_job_ask_yours">Das in deinem Terminal „%1$s“ ausführen?</string>
+    <string name="assistant_job_ask_command">Diesen Befehl ausführen?</string>
+    <string name="assistant_job_ask_file">Diese Datei ändern?</string>
+    <string name="assistant_job_ask_setting">Diese Einstellung ändern?</string>
+    <string name="assistant_job_change">Ändern</string>
+    <string name="assistant_job_refuse_change">Nicht ändern</string>
     <string name="assistant_job_sent">Die Ausgabe wird an %1$s gesendet.</string>
     <string name="assistant_job_run">Ausführen</string>
     <string name="assistant_job_refuse">Nicht ausführen</string>
@@ -66,11 +80,13 @@
     <string name="assistant_job_go">Zu „%1$s“ wechseln</string>
     <string name="assistant_job_show">Anzeigen</string>
     <string name="assistant_job_hide">Ausblenden</string>
+    <string name="assistant_job_hide_terminal">Terminal ausblenden</string>
+    <string name="assistant_job_show_terminal">Terminal anzeigen</string>
     <string name="assistant_job_failed">Fehlgeschlagen mit Code %1$d</string>
     <string name="assistant_job_refused">Nicht ausgeführt</string>
-    <plurals name="assistant_job_ran">
-        <item quantity="one">%1$d Befehl ausgeführt</item>
-        <item quantity="other">%1$d Befehle ausgeführt</item>
+    <plurals name="assistant_job_steps">
+        <item quantity="one">%1$d Schritt</item>
+        <item quantity="other">%1$d Schritte</item>
     </plurals>
     <string name="assistant_status_asking">Wartet auf deine Antwort</string>
     <string name="assistant_status_working">Arbeitet im Terminal</string>
@@ -98,6 +114,7 @@
     <string name="assistant_error_model_gone">Der Server bietet dieses Modell nicht mehr an.</string>
     <string name="assistant_error_key_refused">Der Server hat deinen Schlüssel nicht akzeptiert.</string>
     <string name="assistant_error_free_settings_body">Prüfe ihn in den Einstellungen unter „KI“.</string>
+    <string name="assistant_error_said">Der Server hat mit einem Fehler geantwortet.</string>
     <string name="assistant_error_offline">Der Server ist nicht erreichbar.</string>
     <string name="assistant_error_offline_body">Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="assistant_use_e2b">Gemma E2B verwenden</string>
@@ -171,7 +188,27 @@
     <string name="assistant_delete_title">Diesen Chat löschen?</string>
     <string name="assistant_delete_body">„%1$s“ wird von diesem Handy entfernt.</string>
     <string name="assistant_chat_deleted">Chat gelöscht</string>
-    <string name="assistant_undo">Rückgängig</string>
+    <plurals name="assistant_chats_deleted">
+        <item quantity="one">%1$d Chat gelöscht</item>
+        <item quantity="other">%1$d Chats gelöscht</item>
+    </plurals>
+    <plurals name="assistant_delete_chats_title">
+        <item quantity="one">%1$d Chat löschen?</item>
+        <item quantity="other">%1$d Chats löschen?</item>
+    </plurals>
+    <string name="assistant_delete_chats_body">Sie werden von diesem Handy entfernt.</string>
+    <string name="assistant_history">Verlauf</string>
+    <plurals name="assistant_history_older">
+        <item quantity="one">%1$d älterer Chat</item>
+        <item quantity="other">%1$d ältere Chats</item>
+    </plurals>
+    <string name="assistant_history_clear">Alle älteren Chats löschen</string>
+    <string name="assistant_select">Auswählen</string>
+    <string name="assistant_select_stop">Auswahl beenden</string>
+    <plurals name="assistant_chats_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
     <string name="assistant_no_chats_title">Noch keine Chats</string>
     <string name="assistant_no_chats_body">Chats bleiben auf diesem Handy, bis du sie löschst.</string>
     <string name="assistant_no_results_title">Keine Chats passen zu „%1$s“</string>

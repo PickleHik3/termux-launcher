@@ -42,7 +42,6 @@ public class HomePageGlassTest {
         @Override public void batchBarRefresh(@NonNull Runnable work) { work.run(); }
         @Override public void releaseHomeFloatFocus() { }
         @Override public boolean homeFloatFocused() { return false; }
-        @Override public boolean homeHoldsKeyboardUp() { return false; }
         @Override public boolean lowerKeyboard() { return false; }
         @Nullable @Override public PageKind committedKind() { return null; }
         @NonNull @Override public View view() { throw new UnsupportedOperationException(); }

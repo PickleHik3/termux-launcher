@@ -120,7 +120,7 @@ public final class ContextFitter {
                 continue;
             }
             if (answer == null) continue;
-            String answerText = withMoodTag(answer);
+            String answerText = answer.text;
             String questionText = sentText(m);
             int cost = estimateTokens(questionText) + estimateTokens(answerText);
             if (used + cost > budget) {
@@ -142,16 +142,6 @@ public final class ContextFitter {
     static String sentText(@NonNull AssistantMessage question) {
         return question.guide == null || question.guide.isEmpty() ? question.text
             : question.text + "\n\n" + question.guide;
-    }
-
-    /**
-     * An older answer as the model produced it: with its mood tag back on. The runtime fingerprints
-     * the reply it streamed, tag included; without the tag the next request would not continue its
-     * conversation and the whole chat would be prefilled again every turn.
-     */
-    @NonNull
-    private static String withMoodTag(@NonNull AssistantMessage answer) {
-        return answer.moodTag == null || answer.moodTag.isEmpty() ? answer.text : answer.text + answer.moodTag;
     }
 
     /** The longest end of the text that fits the budget, never starting inside a surrogate pair. */

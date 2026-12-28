@@ -44,7 +44,7 @@ public class PageSlideControllerTest {
     private static final int KEYBOARD_PX = 900;
 
     private static PlaceLayout laidOut(boolean home) {
-        return new PlaceLayout(PlaceOrientation.PORTRAIT, home, false, null, false,
+        return new PlaceLayout(PlaceOrientation.PORTRAIT, home, false, null,
             PlaceLayout.KeyboardForm.DOCKED, true);
     }
 

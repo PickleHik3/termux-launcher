@@ -37,7 +37,6 @@ public class KeyboardTravelGateTest {
             ask.home = true;
             ask.homePaletteGesture = false;
             ask.paletteOpen = true;
-            ask.homeAlwaysOn = true;
             assertEquals(Why.NONE, KeyboardTravelGate.why(ask));
         }
     }
@@ -56,9 +55,6 @@ public class KeyboardTravelGateTest {
         assertEquals(Why.NONE, KeyboardTravelGate.why(down));
         down.paletteOpen = true;
         assertEquals("down collapses the palette on release", Why.HOME_GESTURE, KeyboardTravelGate.why(down));
-        down.paletteOpen = false;
-        down.homeAlwaysOn = true;
-        assertEquals("always on keeps it up", Why.HOME_GESTURE, KeyboardTravelGate.why(down));
     }
 
     @Test

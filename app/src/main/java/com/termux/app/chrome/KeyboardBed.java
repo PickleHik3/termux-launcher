@@ -49,6 +49,11 @@ public final class KeyboardBed {
         mLayers.setCard(radiusPx);
     }
 
+    /** What the fill carries over its colour: a case's own drawing, null for none ({@link RetroCaseSkin#drawFinish}). */
+    public void setFinish(@Nullable RetroCaseSkin skin) {
+        mLayers.setFinish(skin);
+    }
+
     /** What the host's background is, given its own: {@code inner} itself while the bed is not worn. */
     @Nullable
     public Drawable dress(@Nullable Drawable inner) {
@@ -66,6 +71,7 @@ public final class KeyboardBed {
         @NonNull private final Paint mEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float mRadius = -1f;
         private boolean mWhole;
+        @Nullable private RetroCaseSkin mFinish;
 
         Layers(float hairlinePx) {
             mEdge.setStyle(Paint.Style.STROKE);
@@ -88,6 +94,12 @@ public final class KeyboardBed {
             invalidateSelf();
         }
 
+        void setFinish(@Nullable RetroCaseSkin skin) {
+            if (skin == mFinish) return;
+            mFinish = skin;
+            invalidateSelf();
+        }
+
         void setInner(@Nullable Drawable inner) {
             if (mInner == inner) return;
             mInner = inner;
@@ -105,6 +117,7 @@ public final class KeyboardBed {
             if (mInner != null && !mWhole) mInner.draw(canvas);
             Rect b = getBounds();
             canvas.drawRect(b, mFill);
+            if (mFinish != null) mFinish.drawFinish(canvas, b, 0f, mFill.getAlpha() / 255f);
             if (mRadius < 0f) return;
             float in = mEdge.getStrokeWidth() / 2f;
             float radius = Math.max(0f, mRadius - in);

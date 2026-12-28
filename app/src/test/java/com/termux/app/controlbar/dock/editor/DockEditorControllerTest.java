@@ -195,8 +195,8 @@ public class DockEditorControllerTest {
         DockEdit.Spot spot = DockEdit.Spot.of(0, 0, at);
         controller.select(Selection.item(spot));
         assertEquals("floating", controller.selectedArgument());
-        controller.setArgument("split");
-        assertEquals(DockAct.action("keyboard.set_form:form=split"), controller.itemAt(spot).button().tap());
+        controller.setArgument("docked");
+        assertEquals(DockAct.action("keyboard.set_form:form=docked"), controller.itemAt(spot).button().tap());
     }
 
     @Test
@@ -1690,5 +1690,45 @@ public class DockEditorControllerTest {
         @Override public void showSheet() { }
         @Override public void closeSheet() { }
         @Override public void dispose() { disposed = true; }
+    }
+
+    /** From the list: over the middle of the apps they become the last page, over an end they go beside. */
+    @Test
+    public void theFrequentAppsHeldOverTheAppsGoIntoThemAndOverTheirEndBeside() {
+        com.termux.app.controlbar.dock.DockBlock pins = com.termux.app.controlbar.dock.DockBlock.PINNED_APPS;
+        com.termux.app.controlbar.dock.DockBlock frequent = com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS;
+        storeTerminal(row(DockRow.Show.ALWAYS, false, DockItem.block(pins, 0, 5 * C)));
+        controller.open();
+        stage.geometry = new DockEditorStage.Geometry(new DockEditorStage.Box(0, 90, 440, 150),
+            Collections.singletonList(new DockEditorStage.Row(0, new DockEditorStage.Box(20, 100, 420, 140), 0, 1,
+                Collections.singletonList(new DockEditorStage.Item(DockEdit.Spot.of(0, 0, 0),
+                    new DockEditorStage.Box(20, 100, 220, 140), 5 * C, 1)), 1)));
+        controller.openSheet();
+        assertTrue(controller.beginHold(null, frequent));
+        assertFalse("over the end", controller.holdAt(215, 120).drop.into);
+        DockEditorController.Placement over = controller.holdAt(120, 120);
+        assertTrue(over.drop.into);
+        assertTrue(over.valid);
+        assertEquals("the outline is the apps'", 5 * C, over.width);
+        assertTrue(controller.holdRelease(120, 120));
+        DockItem apps = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0);
+        assertTrue(apps.frequentPage());
+        assertEquals(1, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+        assertEquals("one step to take back", 1, controller.changes());
+        controller.undo();
+        assertFalse(stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).frequentPage());
+    }
+
+    /** Let go into the apps from a row of its own, the item takes that row with it. */
+    @Test
+    public void theFrequentAppsRowGoesWhenTheyMoveIntoTheApps() {
+        storeTerminal(row(DockRow.Show.ALWAYS, false,
+                DockItem.block(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS, 0, 10 * C)),
+            row(DockRow.Show.ALWAYS, false, DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 0, 10 * C)));
+        controller.open();
+        controller.setBoard(true);
+        controller.move(DockEdit.Spot.of(0, 0, 0), DockEditorGestures.Drop.into(DockEdit.Spot.of(1, 0, 0)));
+        assertEquals(1, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertTrue(stored.of(DockLayoutKind.TERMINAL).rows().get(0).frequentPage());
     }
 }

@@ -76,6 +76,8 @@ public final class SettingsSearchIndex {
     /** The index built once per process (and again for another language), shared by every box. */
     @Nullable private static SettingsSearchIndex sCached;
     @Nullable private static java.util.Locale sCachedLocale;
+    /** Whether {@link #sCached} holds the rows a page shows only at times. */
+    private static boolean sCachedAssistant;
 
     /**
      * The index, built on the first query and kept: every search box of the process shares it, so
@@ -84,9 +86,11 @@ public final class SettingsSearchIndex {
     @NonNull
     public static synchronized SettingsSearchIndex get(@NonNull Context context) {
         java.util.Locale locale = context.getResources().getConfiguration().locale;
-        if (sCached == null || !locale.equals(sCachedLocale)) {
+        boolean assistant = com.termux.ai.AgentAnswers.configurable(context);
+        if (sCached == null || !locale.equals(sCachedLocale) || assistant != sCachedAssistant) {
             sCached = build(context);
             sCachedLocale = locale;
+            sCachedAssistant = assistant;
         }
         return sCached;
     }
@@ -133,12 +137,19 @@ public final class SettingsSearchIndex {
     private static boolean hiddenOnThisPhone(@Nullable String key) {
         return "terminal_engine".equals(key)
             || (("terminal_retro_effect".equals(key) || "terminal_retro_strength".equals(key)
+                || "terminal_retro_controls".equals(key)
                 || "terminal_retro_curve".equals(key) || "terminal_screen_events".equals(key)
                 || "terminal_retro_composite".equals(key))
                 && !com.termux.app.terminal.PaneRetroEffect.available())
             || ("terminal_clipboard_read_reset".equals(key)
                 && !com.termux.terminal.TerminalEngine.isAvailable())
             || ("linux_display_backend".equals(key) && !com.termux.app.wayland.WaylandSupport.available());
+    }
+
+    /** Whether a section its page shows only at times is on it now. */
+    private static boolean hasRowsNow(@NonNull Preference section) {
+        return !"tai_assistant_category".equals(section.getKey())
+            || com.termux.ai.AgentAnswers.configurable(section.getContext());
     }
 
     /** Reads give the default; writes go nowhere. */
@@ -171,7 +182,7 @@ public final class SettingsSearchIndex {
             Preference row = group.getPreference(i);
             if (row instanceof PreferenceGroup) {
                 // A section hidden in the XML is not offered, so neither are its rows.
-                if (!row.isVisible()) continue;
+                if (!row.isVisible() || !hasRowsNow(row)) continue;
                 // A section header is not a destination; its rows are.
                 collect((PreferenceGroup) row, breadcrumb, screen, out);
                 continue;

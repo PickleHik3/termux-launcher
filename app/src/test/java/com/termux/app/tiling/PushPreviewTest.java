@@ -15,7 +15,7 @@ public class PushPreviewTest {
     @Test
     public void everyMoveShowsThePanesAndHandlesWhereTheLayoutWouldPutThem() {
         Windows.State state = WindowsTest.gridOverOne();
-        for (Windows.Metrics room : new Windows.Metrics[] {PHONE, PHONE.withFits(true)}) {
+        for (Windows.Metrics room : new Windows.Metrics[] {PHONE, PHONE.withFits(true), PHONE.withSides(30f, 12f)}) {
             for (long[] gap : new long[][] {{2, 4}, {4, 5}, {1, 2}}) {
                 for (int way : new int[] {1, -1}) {
                     Windows.Drag drag = Windows.beginDrag(state, Windows.edgeBetween(state, gap[0], gap[1], room), way, room);
@@ -51,7 +51,9 @@ public class PushPreviewTest {
         for (int i = 0; i < plan.count(); i++) {
             Windows.Placed p = WindowsTest.at(laid, plan.ids[i]);
             String pane = what + ", pane " + p.id;
-            assertEquals(pane + " left", p.left, plan.leftAt(i, d), 1f);
+            // The frame, where it goes on under a camera at the side.
+            assertEquals(pane + " left", p.left - p.reachLeft, plan.leftAt(i, d), 1f);
+            assertEquals(pane + " width", p.right + p.reachRight - p.left + p.reachLeft, plan.widthAt(i, d), 1f);
             assertEquals(pane + " top", p.top, plan.topAt(i, d), 1f);
             assertEquals(pane + " height", p.bottom - p.top, plan.heightAt(i, d), 1f);
             assertEquals(pane + " cut at the top", p.clip.top, plan.clipTopAt(i, d), 1f);
@@ -68,16 +70,7 @@ public class PushPreviewTest {
             Windows.Edge e = edges.get(i);
             assertEquals(what + ", gap " + i, e.middleX(), plan.middleXAt(gap, d), 1f);
             assertEquals(what + ", gap " + i, e.middleY(), plan.middleYAt(gap, d), 1f);
-            float[] faces = plan.facesAt(gap, d);
-            assertEquals(e.handles() * 2, faces.length);
-            for (int h = 0; h < e.handles(); h++) {
-                String handle = what + ", gap " + i + " handle " + h;
-                float room = faces[h * 2 + 1] - faces[h * 2];
-                // One of no length shows nothing, wherever it is.
-                if (Math.max(room, e.handleRoom(h)) < 8f) continue;
-                assertEquals(handle, e.handleRoom(h), room, 2f);
-                assertEquals(handle, e.horizontal ? e.handleX(h) : e.handleY(h), (faces[h * 2] + faces[h * 2 + 1]) / 2f, 1f);
-            }
+            assertEquals(what + ", gap " + i, e.shownLength(), plan.lengthAt(gap, d), 2f);
         }
     }
 }

@@ -50,6 +50,10 @@ upstream is committed here.
   - `wayland/shm/mod.rs`: `remove_destruction_hook` removes the hook it is given (upstream
     compares with `!=`, so with one hook it removed nothing). On a version bump, check whether
     upstream's `Request::Destroy` does this before dropping the patch.
+- Patch: `patches/smithay-0.7.0-xwayland-initial-fullscreen.patch`.
+  - `xwayland/xwm/`: a map request reads whether the client wrote `_NET_WM_STATE_FULLSCREEN` on its
+    window, which is how an X app opens full screen (EWMH; Tk, SDL). smithay never reads the property,
+    so `X11Surface::is_fullscreen()` said no and the wish was lost.
 - Refresh: bump the version and sha256 in the script, re-cut the patch against the new tree
   (`diff -u` of the two files, paths `a/` and `b/`), rename it to the new version, run the script
   and `cargo test`. The `.patched` stamp re-applies the patch when its text changes.

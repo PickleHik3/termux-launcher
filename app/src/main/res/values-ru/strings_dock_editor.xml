@@ -165,6 +165,7 @@
     <string name="dock_things_form">Форма</string>
     <string name="dock_quick_drawer">Меню приложений</string>
     <string name="dock_apps_az">Ряд A–Z</string>
+    <string name="dock_apps_frequent">Страница частых приложений</string>
     <string name="dock_frequent_show">Показывать</string>
     <string name="dock_frequent_show_all">Все</string>
     <string name="dock_frequent_show_linux">Linux</string>

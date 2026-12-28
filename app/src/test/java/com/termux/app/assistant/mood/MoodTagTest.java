@@ -21,6 +21,15 @@ public class MoodTagTest {
             MoodTag.HAPPINESS, 0.6f, MoodTag.CALM, 0.3f);
     }
 
+    /** What the model is shown as an example must be a mood the app reads. */
+    @Test
+    public void theExampleInTheInstructionsIsRead() {
+        java.util.regex.Matcher example = java.util.regex.Pattern.compile("\\[\\[mood:.*?]]").matcher(com.termux.ai.AgentAnswers.MOODS);
+        assertTrue(example.find());
+        assertPairs(MoodTag.parse(example.group()), MoodTag.HAPPINESS, 0.6f, MoodTag.BONDING, 0.3f);
+        for (String word : MoodTag.EMOTIONS) assertTrue(word, com.termux.ai.AgentAnswers.MOODS.contains(word));
+    }
+
     @Test
     public void caseAndSpacingAreFree() {
         assertPairs(MoodTag.parse("[[MOOD:Happiness 0.6 ,CALM   0.3]]"),
@@ -33,6 +42,7 @@ public class MoodTagTest {
         assertPairs(MoodTag.parse("[[mood: anger .6]]"), MoodTag.ANGER, 0.6f);
         assertPairs(MoodTag.parse("[[mood: anger 1.]]"), MoodTag.ANGER, 1f);
         assertPairs(MoodTag.parse("[[mood: bonding]]"), MoodTag.BONDING, 0.5f);
+        assertPairs(MoodTag.parse("[[mood: calm: 0.4, bonding=0.2]]"), MoodTag.CALM, 0.4f, MoodTag.BONDING, 0.2f);
         assertPairs(MoodTag.parse("[[mood: euphoria 1.7]]"), MoodTag.EUPHORIA, 1f);
     }
 

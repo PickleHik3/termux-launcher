@@ -25,4 +25,11 @@
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M70.2,88.2 L70.2,75.9" />
+    <!-- the x over the roof, as in ic_foreground -->
+    <path
+        android:strokeColor="@color/icon_accent"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M75.4,16.5 L92.6,33.7 M92.6,16.5 L75.4,33.7" />
 </vector>
