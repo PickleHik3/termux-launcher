@@ -581,6 +581,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         int count = 0;
         for (Page page : mPages.values()) {
             if (page.getVisibility() != VISIBLE) continue;
+            float end = floorOnScreen(page);
             for (PaneFrame frame : page.mFrames.values()) {
                 if (!frame.mBare || frame.getVisibility() != VISIBLE || count * 4 + 4 > into.length) continue;
                 RectF box = frame.mCovered;
@@ -589,8 +590,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 into[count * 4] = mScreenAt[0] + box.left;
                 into[count * 4 + 1] = mScreenAt[1] + box.top;
                 into[count * 4 + 2] = mScreenAt[0] + box.right;
-                into[count * 4 + 3] = mScreenAt[1] + box.bottom;
-                count++;
+                into[count * 4 + 3] = Math.min(mScreenAt[1] + box.bottom, end);
+                if (into[count * 4 + 3] > into[count * 4 + 1]) count++;
             }
         }
         return count;
@@ -1047,7 +1048,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The sides on screen the walk's windows are cut at: their page's viewport's ({@link #narrowShown}). */
     private float mShownLeft;
     private float mShownRight;
-    /** This view's bottom, which cuts them too: it moves up for a keyboard a frame before they are laid out again. */
+    /**
+     * This view's bottom, which cuts them too, as their page's floor does: it moves up for a keyboard a frame
+     * before they are laid out again.
+     */
     private float mShownBottom;
 
     /**
@@ -1063,6 +1067,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         group.getLocationOnScreen(mOutlineAt);
         mShownLeft = Math.max(mShownLeft, mOutlineAt[0] + mOutlineClip.left * scale);
         mShownRight = Math.min(mShownRight, mOutlineAt[0] + mOutlineClip.right * scale);
+    }
+
+    /**
+     * Where the floor {@code page} draws above stands on screen, the keyboard's top on its way
+     * ({@link #clipAtFloor}): nothing of the page shows below it. Infinite with none.
+     */
+    private float floorOnScreen(@NonNull View page) {
+        float floor = floorPx(page, reachPx());
+        if (Float.isNaN(floor)) return Float.POSITIVE_INFINITY;
+        getLocationOnScreen(mOutlineAt);
+        return mOutlineAt[1] + floor;
     }
 
     /** Cuts the outline at {@code at} to the shown sides and bottom; false when nothing is left of it. */
@@ -1118,10 +1133,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             } else if (child instanceof ViewGroup) {
                 float left = mShownLeft;
                 float right = mShownRight;
+                float bottom = mShownBottom;
                 narrowShown(child);
+                if (group == this) mShownBottom = Math.min(mShownBottom, floorOnScreen(child));
                 count = outlinesUnder((ViewGroup) child, into, count);
                 mShownLeft = left;
                 mShownRight = right;
+                mShownBottom = bottom;
             }
         }
         return count;
