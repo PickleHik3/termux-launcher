@@ -49,7 +49,7 @@ The terminal and Workspaces
 - The terminal's welcome is two short sentences, and its logo draws itself in the first terminals you open in a window.
 - With Fit panes off, panes side by side can be pushed off the side of the screen too, as they can be up and down.
 - In landscape, panes, a Docked Dock and a Docked keyboard reach the edge of the screen on the camera's side, with their text and buttons clear of the camera.
-- With Display server set to Wayland Display, a Linux app can fill the screen when it asks to, from a video's full screen button or as a game starts. Back ends it.
+- With Display server set to Wayland, a Linux app can fill the screen when it asks to, from a video's full screen button or as a game starts. Back ends it.
 
 tlstore
 - The skills that teach a coding agent, such as Claude Code or Codex, how to use this launcher are an item of their own, in every edition: `tlstore install launcher-skill`.
@@ -67,7 +67,7 @@ tlstore
 - In AI features, Dawn notes is now called Search by meaning.
 - The CRT, TFT and Starfield effects take less graphics work while you type and scroll.
 - The user guide, which the Assistant answers from, is corrected throughout. It shows how to back up and restore your home folder as well as your packages.
-- `launcherctl look` no longer sets opacity, blur, tint, colour, grain, rim or edge, nor the Dock's and keyboard's look, and says what to use instead. A tint you set with it is gone: use `launcherctl config set look.custom.tint`. Grain and Edge width can be set with `launcherctl config` too.
+- `launcherctl look` no longer sets the opacity, blur, tint, colour, grain, rim or edge of all glass at once, nor the Dock's and keyboard's look, and says what to use instead. A tint or colour you set with it no longer shows: use `launcherctl config set look.tint` for the colour, and `look.custom.tint` for the strength while Custom is your Look. Grain and Edge width can be set with `launcherctl config` too.
 - Gone, as they no longer did anything in 2.0: Keyboard behaviour in the display's settings, with its button on the display's touchpad, and the "Pinned notifications" setup card. The A–Z letters' Pull tab is gone too; where it was still saved, the letters stand as a column on Home's side.
 
 ### Fixes
