@@ -5578,12 +5578,104 @@ public class TilingDesktopTest {
         assertEquals("the pushed pane alone", 1, dissolving);
     }
 
+    /** A view this wide, px, shows two windows. */
+    private static final int TWO_WINDOWS_WIDE = 2100;
+
+    /** Where {@code frame} shows from and to across the screen, its cut and all. */
+    private float[] shownAcross(@NonNull TilingDesktopView.PaneFrame frame) {
+        android.graphics.Rect clip = frame.getClipBounds();
+        int left = inRoot(frame)[0];
+        return new float[] {left + (clip == null ? 0 : clip.left), left + (clip == null ? frame.getWidth() : clip.right)};
+    }
+
+    /** Drags the upright border number {@code index} by {@code px}. */
+    private void pushAcross(@NonNull TilingDesktop desktop, int index, float px) {
+        TilingInput.Zone edge = TilingInput.edge(index, true);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, px, 0f);
+        desktop.onGapDragEnd();
+        idle();
+    }
+
+    /** With every pane framed, a pane pushed off the next window showed in this one's margin. */
+    @Test public void aPanePushedOffTheNextWindowStaysOutOfSight() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.SPLIT_OTHER);
+        idle();
+        assertTrue(desktop.setFitPanes(1, false));
+        desktop.focusPane(2);
+        pushAcross(desktop, 0, 200f);
+        desktop.focusPane(3);
+        idle();
+        assertEquals("the left one gives way", com.termux.app.tiling.PushedEdge.LEFT, frame(desktop, 2).dissolvingSides());
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        assertEquals("and goes to the screen's side", inRoot(view)[0], shownAcross(frame(desktop, 2))[0], 1f);
+
+        desktop.focusPane(1);
+        idle();
+        assertTrue("none of it beside the window in front",
+            shownAcross(frame(desktop, 2))[0] >= inRoot(view)[0] + view.getWidth());
+    }
+
+    /** Two windows side by side: at the screen's own sides a pushed pane still goes all the way out. */
+    @Test public void aPanePushedOffTheOuterSideOfTwoWindowsReachesTheScreensSide() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+land");
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLayoutParams(new FrameLayout.LayoutParams(TWO_WINDOWS_WIDE, 900));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.split();
+        idle();
+        assertTrue(desktop.setFitPanes(1, false));
+        pushAcross(desktop, 0, 100f);
+        assertEquals(com.termux.app.tiling.PushedEdge.RIGHT, frame(desktop, 3).dissolvingSides());
+        assertEquals(inRoot(view)[0] + view.getWidth(), shownAcross(frame(desktop, 3))[1], 1f);
+
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.focusPane(1);
+        idle();
+        assertTrue("but not under a third window's own half", shownAcross(frame(desktop, 3))[1]
+            < inRoot(view)[0] + view.getWidth());
+    }
+
+    /** Two panes pushed towards each other from windows side by side took the tint away between them. */
+    @Test public void panesPushedTowardsEachOtherMeetBetweenTheirWindows() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+land");
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(TWO_WINDOWS_WIDE, 900));
+        idle();
+        assertEquals("two windows side by side", 2, com.termux.app.tiling.Windows.windowsShown(desktop.view().getWidth(),
+            activity.getResources().getDisplayMetrics().density, 0f));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.split();
+        idle();
+        assertTrue(desktop.setFitPanes(1, false));
+        desktop.focusPane(3);
+        pushAcross(desktop, 1, 100f);
+        desktop.focusPane(4);
+        idle();
+        desktop.focusPane(1);
+        pushAcross(desktop, 0, 100f);
+        assertEquals(com.termux.app.tiling.PushedEdge.RIGHT, frame(desktop, 2).dissolvingSides());
+        assertEquals(com.termux.app.tiling.PushedEdge.LEFT, frame(desktop, 3).dissolvingSides());
+        assertTrue("neither goes over the other",
+            shownAcross(frame(desktop, 2))[1] <= shownAcross(frame(desktop, 3))[0]);
+    }
+
     /** The same lift on a pane also pushed sideways: it drew over the window beside it. */
     @Test public void aLiftedPaneKeepsItsSidewaysCut() {
         org.robolectric.RuntimeEnvironment.setQualifiers("+land");
         TilingDesktop desktop = start();
-        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1800, 900));
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(TWO_WINDOWS_WIDE, 900));
         idle();
+        assertEquals("two windows side by side", 2, com.termux.app.tiling.Windows.windowsShown(desktop.view().getWidth(),
+            activity.getResources().getDisplayMetrics().density, 0f));
         desktop.run(TilingInput.Command.DOWN);
         desktop.split();
         desktop.run(TilingInput.Command.NEW_WINDOW);
@@ -6373,8 +6465,10 @@ public class TilingDesktopTest {
     @Test public void aPushedPanesHiddenEndLeavesTheCursorToTheWindowBeside() {
         org.robolectric.RuntimeEnvironment.setQualifiers("+land");
         TilingDesktop desktop = start();
-        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1800, 900));
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(TWO_WINDOWS_WIDE, 900));
         idle();
+        assertEquals("two windows side by side", 2, com.termux.app.tiling.Windows.windowsShown(desktop.view().getWidth(),
+            activity.getResources().getDisplayMetrics().density, 0f));
         desktop.run(TilingInput.Command.DOWN);
         desktop.split();
         desktop.run(TilingInput.Command.NEW_WINDOW);
