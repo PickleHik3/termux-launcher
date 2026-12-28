@@ -181,8 +181,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @Nullable private Runnable opened;
     /** The page shows what is shared: a terminal of the user's got another name or closed. */
     @Nullable private Runnable sharedChanged;
-    /** The last shell asked for was refused: as many are open as there may be. */
-    private volatile boolean full;
+    /** The chats whose last shell was refused: as many are open as there may be. */
+    private final java.util.Set<Long> full = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Whether a chat is being answered. */
+    @NonNull private volatile java.util.function.LongPredicate atWork = chatId -> false;
 
     AssistantShells(@NonNull Handler main) {
         this.main = main;
@@ -191,6 +193,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @NonNull
     public static AssistantShells shared() {
         return SHARED;
+    }
+
+    void setAtWork(@NonNull java.util.function.LongPredicate atWork) {
+        this.atWork = atWork;
     }
 
     /** The activity on screen now. */
@@ -610,7 +616,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         AssistantCommandEnd.Look before = shell == null ? null : look(shell);
         if (before == null) {
             Shell there = onMain(() -> running(chatId, pane));
-            if (there == null && pane == 0 && full) return Result.problem(FULL);
+            if (there == null && pane == 0 && full.contains(chatId)) return Result.problem(FULL);
             AssistantCommandEnd.Look is = there == null || cancelled.getAsBoolean() ? null : look(there);
             return Result.problem(is == null ? NOT_READY : is.busy() ? BUSY : STARTING);
         }
@@ -842,12 +848,12 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     private Shell open(long chatId, @NonNull BooleanSupplier cancelled) {
         Shell there = onMain(() -> running(chatId));
         if (there == null) endUnused(chatId);
-        full = false;
+        full.remove(chatId);
         long until = now() + READY_MS;
         Shell shell = there;
         while (shell == null) {
             shell = onMain(() -> cancelled.getAsBoolean() ? null : openNow(chatId));
-            if (shell == null && (full || cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS))) return null;
+            if (shell == null && (full.contains(chatId) || cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS))) return null;
         }
         return waitReady(shell, until, cancelled) ? shell : null;
     }
@@ -881,12 +887,17 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         return true;
     }
 
-    /** Ends the shells of other chats that sit at their prompt with nothing behind them. */
+    /** Whether the chat's next command may need its shell as it stands: the folder it is in, what was set there. */
+    private boolean needsShell(long chatId) {
+        return atWork.test(chatId) || isPrinting(chatId);
+    }
+
+    /** Ends the shells of other chats that sit at their prompt with nothing behind them and are not at work. */
     private void endUnused(long chatId) {
         List<Long> idle = onMain(() -> {
             List<Long> found = new ArrayList<>();
             for (Map.Entry<Long, Shell> each : shells.entrySet()) {
-                if (each.getKey() == chatId || isPrinting(each.getKey())) continue;
+                if (each.getKey() == chatId || needsShell(each.getKey())) continue;
                 AssistantCommandEnd.Look is = lookNow(each.getValue());
                 if (!is.alive || !is.busy() && is.idle != null) found.add(each.getKey());
             }
@@ -899,7 +910,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             if (pids == null || pids[0] > 0 && ShellForeground.hasChildren(pids[0], pids[1])
                 || pids[1] > 0 && pids[1] != pids[0] && ShellForeground.hasChildren(pids[1], 0)) continue;
             onMain(() -> {
-                endOwn(id);
+                // It may have been asked something meanwhile.
+                if (!needsShell(id)) endOwn(id);
                 return true;
             });
         }
@@ -912,8 +924,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         Host host = hostRef.get();
         if (host == null || !host.shellsReady()) return null;
         TerminalSession session = host.createShell();
-        full = session == null;
-        if (full) return null;
+        if (session == null) {
+            full.add(chatId);
+            return null;
+        }
         // One that ended leaves the service too.
         endOwn(chatId);
         shell = new Shell(session);
@@ -980,13 +994,13 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @NonNull
     @Override
     public Result build(long chatId, @NonNull String name, @NonNull List<String> commands, @NonNull BooleanSupplier cancelled) {
-        full = false;
+        full.remove(chatId);
         long until = now() + READY_MS;
         List<Shell> made = null;
         while (made == null) {
-            made = onMain(() -> startNow(name, commands.size()));
-            if (made == null && (full || cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS))) {
-                return Result.problem(full ? FULL : NOT_READY);
+            made = onMain(() -> startNow(chatId, name, commands.size()));
+            if (made == null && (full.contains(chatId) || cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS))) {
+                return Result.problem(full.contains(chatId) ? FULL : NOT_READY);
             }
         }
         List<Shell> started = made;
@@ -1050,14 +1064,14 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     /** {@code count} shells for a Workspace, or null with none started. Main thread. */
     @Nullable
-    private List<Shell> startNow(@NonNull String workspace, int count) {
+    private List<Shell> startNow(long chatId, @NonNull String workspace, int count) {
         Host host = hostRef.get();
         if (host == null || !host.shellsReady()) return null;
         List<Shell> made = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             TerminalSession session = host.createShell();
-            full = session == null;
-            if (full) {
+            if (session == null) {
+                full.add(chatId);
                 for (Shell each : made) host.killShell(each.session);
                 return null;
             }
