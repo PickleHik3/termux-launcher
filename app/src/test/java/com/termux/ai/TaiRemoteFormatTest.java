@@ -117,6 +117,19 @@ public class TaiRemoteFormatTest {
         assertEquals(java.util.Arrays.asList("0.2", "", "", "0.2"), temperatures);
     }
 
+    /** The server takes the word on what to do with a thought that no longer fits only beside this header. */
+    @Test
+    public void aRequestWithToolsToAMessagesServerNamesTheBetaItNeeds() throws Exception {
+        try (MessagesServer server = new MessagesServer()) {
+            TaiRemoteClient client = new TaiRemoteClient(null, server.address(), "key-1", TaiRemoteFormat.MESSAGES);
+            client.chatCompletions(chat(), 5_000L, new TaiRemoteClient.Cancel());
+            JSONObject tool = new JSONObject().put("type", "function").put("function", new JSONObject().put("name", "ls"));
+            client.chatCompletions(new JSONObject(chat()).put("tools", new JSONArray().put(tool)).toString(), 5_000L,
+                new TaiRemoteClient.Cancel());
+            assertEquals(java.util.Arrays.asList("", TaiMessagesFormat.BETA), server.betas);
+        }
+    }
+
     /** What a new try may cure is marked, and an answer that broke off is no whole answer. */
     @Test
     public void aFailureOfTheMomentIsToldFromOneThatStays() throws Exception {
@@ -161,6 +174,8 @@ public class TaiRemoteFormatTest {
     /** One request a connection; what a real server would refuse lands in {@link #refused}. */
     private static class MessagesServer implements AutoCloseable {
         final List<String> refused = Collections.synchronizedList(new ArrayList<>());
+        /** The {@code anthropic-beta} of each request, empty for none. */
+        final List<String> betas = Collections.synchronizedList(new ArrayList<>());
         private final ServerSocket socket = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
 
         MessagesServer() throws IOException {
@@ -189,14 +204,17 @@ public class TaiRemoteFormatTest {
             String[] request = line.split(" ");
             String key = "";
             String version = "";
+            String beta = "";
             int length = 0;
             while (!(line = in.readLine()).isEmpty()) {
                 String lower = line.toLowerCase(Locale.ROOT);
                 String value = line.substring(line.indexOf(':') + 1).trim();
                 if (lower.startsWith("x-api-key:")) key = value;
                 if (lower.startsWith("anthropic-version:")) version = value;
+                if (lower.startsWith("anthropic-beta:")) beta = value;
                 if (lower.startsWith("content-length:")) length = Integer.parseInt(value);
             }
+            betas.add(beta);
             char[] body = new char[length];
             for (int read = 0; read < length; ) read += in.read(body, read, length - read);
             answer(client, request[0] + " " + request[1], key, version, new String(body));

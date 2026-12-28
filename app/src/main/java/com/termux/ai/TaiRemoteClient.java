@@ -696,7 +696,7 @@ public final class TaiRemoteClient {
     }
 
     /** What an answer goes on without when a service does not take it. */
-    private static final String[] TUNING = {"temperature", "reasoning_effort"};
+    private static final String[] TUNING = {"temperature", "reasoning_effort", "output_config", "thinking"};
     /**
      * The values of those a service would not take from a model and then answered without, until the process
      * ends: an agent asks once a step, and each would be refused first. As few as the user tries out. One may
@@ -1135,6 +1135,7 @@ public final class TaiRemoteClient {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         connection.setDoOutput(true);
         connection.setRequestProperty("Content-Type", "application/json");
+        if (TaiMessagesFormat.bindsThoughts(body)) connection.setRequestProperty("anthropic-beta", TaiMessagesFormat.BETA);
         connection.setFixedLengthStreamingMode(bytes.length);
         try (OutputStream output = connection.getOutputStream()) {
             output.write(bytes);
