@@ -20814,6 +20814,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setKeyboardSwipeTravel(reveal);
         if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.keyboardMoveFrame(
             com.termux.app.controlbar.KeyboardMove.keyboardOffsetPx(reveal, mKeyboardMoveTravelPx));
+        syncHomeFloor();
     }
 
     /** Runs the move from where it stands to up ({@code open}) or down, then lands it. */
@@ -20899,6 +20900,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.endKeyboardMove(open);
         mKeyboardMoveWindows = false;
+        syncHomeFloor();
     }
 
     /**
@@ -22608,9 +22610,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             roomTop = Math.max(roomTop, Math.round(at[1] - column.getTranslationY()));
         }
         // The floats breathe the Margin inside all that, the same air as the widget grid's rim.
-        mPaneController.setHomeFloatObstructions(roomTop, roomBottom, keyboardTop,
+        mPaneController.setHomeFloatObstructions(roomTop, roomBottom,
+            mHomeFloor.place(keyboardTop, mControlBarLayout, root),
             Math.round(dpToPx(chromeMarginDp())));
+        syncHomeFloor();
     }
+
+    /** What stands under Home's Floats with a keyboard over Home, on each frame it moves; from elsewhere, once it is gone there. */
+    private void syncHomeFloor() {
+        if (mTilingDesktop == null || mPageSlide.running()) return;
+        boolean home = mLastWallPage == com.termux.app.page.PageKind.HOME;
+        if (!home && sideRestKeyboardUp(com.termux.app.page.PageKind.HOME)) return;
+        mHomeFloor.tell(mTilingDesktop, mControlBarLayout, home, mKeyboardMoving ? findViewById(R.id.inapp_keyboard_container) : null);
+    }
+
+    private final com.termux.app.controlbar.HomeFloor mHomeFloor = new com.termux.app.controlbar.HomeFloor();
 
     /** Linux apps tapped in the drawer run on the display; this is what runs them. */
     private void installLinuxAppRunner() {
@@ -26257,7 +26271,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void barRode() {
-            // The Assistant's foot stands on the bar's drawn top on the same frame.
+            // Home's Floats and the Assistant's foot stand on the bar's drawn top on the same frame.
+            syncHomeFloor();
             mAssistantRide.apply();
             // The palette from the bar stands above it wherever it went (round 6).
             com.termux.app.terminal.TerminalCommandPaletteController palette =

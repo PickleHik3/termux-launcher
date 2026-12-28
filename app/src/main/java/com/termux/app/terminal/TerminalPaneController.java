@@ -1361,7 +1361,7 @@ public class TerminalPaneController {
             // A Workspace gives its tiles the room above the keyboard: they end over it by themselves,
             // on the way there too. The edge here is Home's, and stays as Home left it where there is
             // no Home, so a tile lifted for it stood over the pane above with no keyboard up.
-            int lift = focused && !mSlot.tiled() ? liftPx(target) : 0;
+            int lift = focused && mSlot.liftedOverKeyboard() ? liftPx(target) : 0;
             if (lift == 0) {
                 // Only a lift of this float's own is undone: the grid moves its cells too.
                 if (mLifted == target) putLiftBack();

@@ -930,6 +930,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (layer == null) return;
         if (mHomeFloats == null) mHomeFloats = new FloatLayer(layer);
         mHomeFloats.set(floats, room);
+        mHomeFloats.standOver(mHomeFloorPx);
+    }
+
+    /** Where the Dock on Home's keyboard is drawn, px down the window; NaN with no keyboard up. */
+    private float mHomeFloorPx = Float.NaN;
+
+    /** Home's Floats stand over what a keyboard brings up to {@code topInWindowPx}: per frame, translations only. */
+    void setHomeFloor(float topInWindowPx) {
+        mHomeFloorPx = topInWindowPx;
+        if (mHomeFloats != null) mHomeFloats.standOver(topInWindowPx);
     }
 
     /** Whether a move between places is running. */
@@ -5669,6 +5679,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return !mInFloat;
         }
 
+        @Override public boolean liftedOverKeyboard() {
+            return false;
+        }
+
         @Override public boolean historyBand() {
             return mBareHistory && terminalReachesUp();
         }
@@ -8068,6 +8082,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             show(mShown);
         }
 
+        /** The Floats stand over what begins {@code floorInWindowPx} down the window; NaN for nothing. */
+        void standOver(float floorInWindowPx) {
+            float floor = Float.isNaN(floorInWindowPx) ? Float.NaN
+                : floorInWindowPx - TilingDesktop.laidOutTop(mHost);
+            for (FloatFrame floating : mFrames.values()) floating.standOver(floor);
+        }
+
         /** Stands the layer's views over each other as in {@code order}, the front one last; only those out of place move. */
         private void stand(@NonNull List<View> order) {
             int placed = 0;
@@ -8208,8 +8229,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private boolean mDragging;
         private float mDownRawX;
         private float mDownRawY;
-        /** The lift the Float had as the drag began, kept under the drag's own offset. */
-        private float mDragBaseY;
         /** A committed move's offset waits for the new margins' layout to go, so nothing jumps. */
         private boolean mSettleTranslation;
 
@@ -8484,9 +8503,36 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
         }
 
-        /** The drag's offset from where the Float stands, over the lift it had. */
+        /** The top of what a keyboard brings up under the Float, px down its layer; NaN for nothing. */
+        private float mFloorPx = Float.NaN;
+        /** The furthest down from where it is laid out it may be drawn, to stand over {@link #mFloorPx}: below 0 it is raised. */
+        private float mLowestPx = Float.POSITIVE_INFINITY;
+
+        void standOver(float floorPx) {
+            mFloorPx = floorPx;
+            lift();
+        }
+
+        /** Rises as far as {@link #mFloorPx} asks, with the panes' air between them, and no higher than its room. */
+        private void lift() {
+            FloatGeometry.Room room = mRoom;
+            float lowest = Float.POSITIVE_INFINITY;
+            if (room != null && getHeight() > 0 && !Float.isNaN(mFloorPx)) {
+                float most = Math.max(0f, getTop() - Math.round(room.top * mDensity));
+                lowest = Math.max(-most, mFloorPx - Math.round(EDGE_DP * mDensity) - getBottom());
+            }
+            if (lowest == mLowestPx) return;
+            mLowestPx = lowest;
+            // A drag just let go sets it as its box is laid out.
+            if (mSettleTranslation) return;
+            FloatGeometry.Box moved = mDrag == DRAG_MOVE ? mDragged : null;
+            if (moved == null) offsetBy(0f, 0f);
+            else offsetBy((moved.left - mBox.left) * mDensity, (moved.top - mBox.top) * mDensity);
+        }
+
+        /** The drag's offset from where the Float is laid out, no lower than a keyboard lets it stand: a held one is not raised twice. */
         private void offsetBy(float dx, float dy) {
-            float y = mDragBaseY + dy;
+            float y = Math.min(dy, mLowestPx);
             if (getTranslationX() != dx) setTranslationX(dx);
             if (getTranslationY() != y) setTranslationY(y);
         }
@@ -8512,6 +8558,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
             super.onLayout(changed, left, top, right, bottom);
             if (changed) post(this::reinkBar);
+            // In the pass that laid it out for the keyboard, so no frame has the one without the other.
+            lift();
             // The new margins stand now: the move's offset goes in the same frame.
             if (!mSettleTranslation) return;
             mSettleTranslation = false;
@@ -8532,7 +8580,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mDownOnBar) postDelayed(mBarHold, ViewConfiguration.getLongPressTimeout());
             mDownRawX = ev.getRawX();
             mDownRawY = ev.getRawY();
-            mDragBaseY = getTranslationY();
             mSettleTranslation = false;
             mDragging = false;
             // Nothing beneath (a page's swipe) takes the drag from the Float.

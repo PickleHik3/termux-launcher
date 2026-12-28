@@ -11230,6 +11230,99 @@ public class TilingDesktopTest {
         assertEquals("Home's own room changed", 1500f - edge, top(floating) + floating.getHeight(), 2f);
     }
 
+    /** The Dock rides up on Home's keyboard: a low Float's prompt was under the two. */
+    @Test public void aHomeFloatStandsOverTheKeyboardsDockAndGoesBackAsItWas() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        long low = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        long tall = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        float density = activity.getResources().getDisplayMetrics().density;
+        float edge = TilingDesktopView.EDGE_DP * density;
+        desktop.onFloatBoxChanged(low, new com.termux.app.tiling.FloatGeometry.Box(0f, 9000f, 300f, 300f));
+        desktop.onFloatBoxChanged(tall, new com.termux.app.tiling.FloatGeometry.Box(0f, 0f, 300f, 9000f));
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.FloatFrame lowFrame = floatFrame(desktop, low);
+        TilingDesktopView.FloatFrame tallFrame = floatFrame(desktop, tall);
+        int lowTop = top(lowFrame);
+        int tallHeight = tallFrame.getHeight();
+
+        desktop.setHomeFloor(1600f, false);
+        assertEquals("on the way it stands on the Dock as drawn", 1600f - edge,
+            lowFrame.getBottom() + lowFrame.getTranslationY(), 2f);
+        assertEquals("laid out as before", lowTop, top(lowFrame));
+
+        desktop.setHomeFloor(1200f, false);
+        desktop.setHomeFloor(1200f, true);
+        idle();
+        assertEquals(1200f - edge, lowFrame.getBottom() + lowFrame.getTranslationY(), 2f);
+        assertEquals("one too tall for the room is shorter", 1200f - edge,
+            tallFrame.getBottom() + tallFrame.getTranslationY(), 2f);
+
+        // Moved sideways meanwhile, it still has its own height after.
+        com.termux.app.tiling.FloatGeometry.Box shown = new com.termux.app.tiling.FloatGeometry.Box(20f, 0f,
+            300f, tallFrame.getHeight() / density);
+        desktop.onFloatBoxChanged(tall, shown);
+        desktop.setHomeFloor(Float.NaN, true);
+        idle();
+        assertEquals(lowTop, top(lowFrame));
+        assertEquals(0f, lowFrame.getTranslationY(), 0f);
+        assertEquals(tallHeight, tallFrame.getHeight());
+    }
+
+    /** Sized while a keyboard has it raised, it stands as the outline showed, not back towards its own place. */
+    @Test public void aRaisedHomeFloatSizedByItsCornerStaysWhereTheHandLeftIt() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        float density = activity.getResources().getDisplayMetrics().density;
+        desktop.onFloatBoxChanged(id, new com.termux.app.tiling.FloatGeometry.Box(0f, 9000f, 300f, 300f));
+        desktop.onRoomChanged();
+        desktop.setHomeFloor(1200f, true);
+        idle();
+        TilingDesktopView.FloatFrame frame = floatFrame(desktop, id);
+        int top = top(frame);
+        int edge = Math.round(TilingDesktopView.EDGE_DP * density);
+        float shorter = frame.getHeight() / density - 60f;
+
+        desktop.onFloatBoxChanged(id, new com.termux.app.tiling.FloatGeometry.Box(0f, (top - edge) / density,
+            300f, shorter));
+        idle();
+
+        assertEquals(top, top(frame), 2f);
+        assertEquals(shorter * density, frame.getHeight(), 2f);
+    }
+
+    /** Home's room begins higher on the screen than a Workspace's, and its box was read in both. */
+    @Test public void aPinnedHomeFloatStandsAtTheSamePlaceOverAWorkspace() {
+        host.homeLayer = new FrameLayout(activity);
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(1000, 1700);
+        at.topMargin = 200;
+        root.addView(host.homeLayer, at);
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onFloatBoxChanged(id, new com.termux.app.tiling.FloatGeometry.Box(10f, 300f, 300f, 300f));
+        desktop.onRoomChanged();
+        idle();
+        desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
+        int onHome = 200 + top(floatFrame(desktop, id));
+        assertTrue(desktop.toggleFrontPin());
+
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(onHome, top(floatFrame(desktop, id)), 2f);
+
+        desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
+        idle();
+        assertFalse("used here, it is this Workspace's", desktop.stack().placeOf(id).isHome());
+        assertEquals(onHome, top(floatFrame(desktop, id)), 2f);
+    }
+
     @Test public void aFloatThatHasTheFocusBehindAPinnedOneComesOverItAsItIsPressed() {
         TilingDesktop desktop = start();
         TilingStack stack = desktop.stack();

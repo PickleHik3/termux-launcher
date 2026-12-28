@@ -603,11 +603,24 @@ public final class ControlBarLayout {
     private void ridePills() {
         boolean rail = mBar.form().isRail();
         float density = mHost.getResources().getDisplayMetrics().density;
-        // Riding the keyboard, the outline as drawn, as a wall page's foot reads it: Home's top row
-        // folds away over the reveal and the pills come down with it, not a row at once. Otherwise
-        // the room the bar is laid out for: its own morphs (the palette closing) report no frames.
-        int top = ridingKeyboard() ? Math.round(drawnOutlineTopAbovePx()) : drawnTopAbovePx();
-        mBar.ridePills(MinimisedPills.bottomAbovePx(top, rail ? 0 : mFoldRowPx, density));
+        mBar.ridePills(MinimisedPills.bottomAbovePx(standTopAbovePx(), rail ? 0 : mFoldRowPx, density));
+    }
+
+    /**
+     * How far above the host's bottom what stands on the bar stands on this frame. Riding the keyboard, the
+     * outline as drawn, as a wall page's foot reads it: Home's top row folds away over the reveal and the
+     * pills come down with it, not a row at once. Otherwise the room the bar is laid out for: its own
+     * morphs (the palette closing) report no frames.
+     */
+    private int standTopAbovePx() {
+        return ridingKeyboard() ? Math.round(drawnOutlineTopAbovePx()) : drawnTopAbovePx();
+    }
+
+    /** {@link #standTopAbovePx}, px down the window: what Home's Floats and terminal widgets stand over. */
+    public int standTopInWindowPx() {
+        int[] at = new int[2];
+        mHost.getLocationInWindow(at);
+        return at[1] + hostBottom() - standTopAbovePx();
     }
 
     /** The pills' view: a row as wide as the bar's room above it, a column beside a rail ({@link #syncFoldRowAnchor}). */
@@ -1074,7 +1087,9 @@ public final class ControlBarLayout {
         ridePills();
         // The outline's top moves with the fold as well as the ride: a page ending on it hears both.
         int outlineTop = Math.round(drawnOutlineTopAbovePx());
-        if (top != mToldTopAbovePx || outlineTop != mToldOutlineTopAbovePx) {
+        boolean offRest = offRest();
+        if (top != mToldTopAbovePx || outlineTop != mToldOutlineTopAbovePx || offRest != mToldOffRest) {
+            mToldOffRest = offRest;
             mToldTopAbovePx = top;
             mToldOutlineTopAbovePx = outlineTop;
             mLauncher.barRode();
@@ -1225,6 +1240,14 @@ public final class ControlBarLayout {
         return mImeLiftPx == 0f || !mBar.form().ridesKeyboard() || Float.isNaN(mDrawnBottomAbovePx) ? 0f
             : mDrawnBottomAbovePx - settledBottomPx(marginPx());
     }
+
+    /** Whether a keyboard, the launcher's or Android's, has the bar away from its rest on this frame. */
+    public boolean offRest() {
+        return ridingKeyboard() || Math.abs(imeRidePx()) >= 0.5f;
+    }
+
+    /** {@link #offRest} as last told ({@link Host#barRode}): coming to rest is told though the top moves no more. */
+    private boolean mToldOffRest;
 
     /** The bar, the stack or the host was laid out again: the bar rides the stack's last frame from there. */
     private void rideAgain() {
