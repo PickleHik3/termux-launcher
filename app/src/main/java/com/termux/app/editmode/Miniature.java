@@ -12,8 +12,9 @@ import com.termux.app.place.BottomInsetFrameLayout;
  * Edit mode's miniature: the live shell drawn scaled about its top centre with rounded corners
  * ({@link BottomInsetFrameLayout#setContentTransform}), and the {@link MiniatureMapper} that
  * matches it. No picture of the desktop is kept: the live views draw under the transform, and
- * while it is shown they get no touch ({@link BottomInsetFrameLayout.MiniatureTap}). Only the transform animates (between the sheet's two
- * heights); {@link #restore} puts the shell back at full size at once and is safe from any state.
+ * while it is shown they get no touch ({@link BottomInsetFrameLayout.MiniatureTap}). Only the transform moves: with
+ * the sheet between its two heights ({@link #hold}), and in a glide to Edit Dock's board and back
+ * ({@link #show}). {@link #restore} puts the shell back at full size at once and is safe from any state.
  */
 final class Miniature {
 
@@ -41,6 +42,8 @@ final class Miniature {
     private int mShellWidth = -1;
     private int mShellHeight = -1;
     private boolean mShown;
+    /** The shell stands between two poses, where {@link #hold} put it. */
+    private boolean mHeld;
 
     Miniature(@Nullable BottomInsetFrameLayout shell, @NonNull Glide glide,
               @NonNull BottomInsetFrameLayout.MiniatureTap tap) {
@@ -59,7 +62,7 @@ final class Miniature {
         return mShown;
     }
 
-    /** Whether the shell is gliding between the sheet's two heights now. */
+    /** Whether the shell is gliding from one pose to another now. */
     boolean gliding() {
         return mMove != null && mMove.isRunning();
     }
@@ -83,7 +86,7 @@ final class Miniature {
 
     /**
      * Stands the shell at {@code pose}; {@code shellX} and {@code shellY} are its unscaled top-left
-     * on screen. {@code animate} glides from the pose it stands at (a sheet height change);
+     * on screen. {@code animate} glides from the pose it stands at (the board comes or goes);
      * otherwise it jumps, except while a glide runs and the shell has not moved or changed size:
      * then the glide keeps running and ends at {@code pose} (the Dock reports the board's rect a
      * frame after Arrange's glide began). The pose it already stands or glides at does nothing,
@@ -98,7 +101,9 @@ final class Miniature {
         mShellY = shellY;
         mShellWidth = shell.getWidth();
         mShellHeight = shell.getHeight();
-        if (mShown && pose.sameAs(mTo) && !resized && !moved) return;
+        boolean held = mHeld;
+        mHeld = false;
+        if (mShown && !held && pose.sameAs(mTo) && !resized && !moved) return;
         if (!animate && gliding() && !resized && !moved && mFrom != null) {
             mTo = pose;
             write(mFrom, pose, mT);
@@ -141,6 +146,29 @@ final class Miniature {
         move.start();
     }
 
+    /**
+     * Stands the shell {@code t} of the way from {@code from} to {@code to}, where the sheet stands
+     * between its two heights, until the next {@link #show}. False with no shell to stand.
+     */
+    boolean hold(@NonNull MiniatureGeometry.Pose from, @NonNull MiniatureGeometry.Pose to, float t,
+                 float shellX, float shellY) {
+        BottomInsetFrameLayout shell = mShell;
+        if (shell == null) return false;
+        mShellX = shellX;
+        mShellY = shellY;
+        mShellWidth = shell.getWidth();
+        mShellHeight = shell.getHeight();
+        ValueAnimator running = mMove;
+        mMove = null;
+        if (running != null) running.cancel();
+        mHeld = true;
+        mFrom = from;
+        mTo = to;
+        mT = t;
+        write(from, to, t);
+        return true;
+    }
+
     private void write(@NonNull MiniatureGeometry.Pose from, @NonNull MiniatureGeometry.Pose to, float t) {
         BottomInsetFrameLayout shell = mShell;
         if (shell == null) return;
@@ -158,6 +186,7 @@ final class Miniature {
     void restore() {
         ValueAnimator move = mMove;
         mMove = null;
+        mHeld = false;
         mShown = false;
         mFrom = null;
         mTo = null;
