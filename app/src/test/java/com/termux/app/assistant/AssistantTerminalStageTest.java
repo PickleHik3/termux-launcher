@@ -41,7 +41,7 @@ public class AssistantTerminalStageTest {
     };
 
     private final TerminalSession shell = new TerminalSession("/bin/bash", "/", new String[0], new String[0], 100, null);
-    private final AssistantJob runs = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM);
+    private final AssistantJob runs = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, -1);
     private AssistantChatView chat;
     private AssistantTerminalStage stage;
     private boolean hidden;

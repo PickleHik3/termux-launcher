@@ -205,7 +205,7 @@ public class AssistantHelpLoopTest {
         AssistantEngine engine = engine(false);
         transport.script = (request, sink) -> {
             calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"dock\"}"));
-            engine.stop();
+            ConversationFakes.stopAll(engine);
         };
         AssistantMessage answer = ask(engine, "how do I add a button to the dock");
         assertEquals(1, transport.bodies.size());
@@ -219,7 +219,7 @@ public class AssistantHelpLoopTest {
             if (request == 0) calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"dock\"}"));
         };
         transport.onStart = request -> {
-            if (request == 1) engine.stop();
+            if (request == 1) ConversationFakes.stopAll(engine);
         };
         AssistantMessage answer = ask(engine, "how do I add a button to the dock");
         assertEquals(2, transport.bodies.size());

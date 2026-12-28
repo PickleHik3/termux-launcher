@@ -315,6 +315,26 @@ public class AssistantShellsTest {
         assertTrue(first.killed);
     }
 
+    /** Its folder and variables are what the chat's next command runs on, also while the model thinks or a card waits. */
+    @Test
+    public void anotherChatsFirstCommandEndsNoShellOfAChatAtWork() {
+        Bash first = new Bash(true, 0L);
+        next.add(first);
+        next.add(new Bash(true, 0L));
+        next.add(new Bash(true, 0L));
+        bash = first;
+        shells.attach(host);
+        java.util.Set<Long> atWork = new java.util.HashSet<>(java.util.Collections.singleton(1L));
+        shells.setAtWork(atWork::contains);
+        assertEquals("ran cd project", run("cd project").output);
+        assertEquals("ran ls", shells.run(2, 0, "ls", 300, () -> false).output);
+        assertFalse(first.killed);
+        atWork.clear();
+        shells.endChat(2);
+        assertEquals("ran ls", shells.run(3, 0, "ls", 300, () -> false).output);
+        assertTrue("its answer has ended, so it may go", first.killed);
+    }
+
     /** Seen on an emulator: with the keyboard put away the window grew, and a prompt stood amid what the command printed. */
     @Test
     public void aNewSizePutsNoPromptAmongWhatAProgramPrints() {

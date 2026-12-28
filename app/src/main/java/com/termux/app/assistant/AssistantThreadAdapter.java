@@ -59,12 +59,24 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
         }
 
-        /** Goes to the chat whose answer waits for the user's word. */
-        default void openAskingChat() {
+        /** Goes to the chat a waiting question waits for. */
+        default void openChat(long chatId) {
+        }
+
+        /** Stops the answer a waiting question waits for. */
+        default void stopChat(long chatId) {
+        }
+
+        /** Shows the list of chats. */
+        default void openChats() {
         }
 
         /** Goes to pane {@code pane} the chat worked in, 0 for the newest it set up. */
         default void goToWorkspace(int pane) {
+        }
+
+        /** All that {@code row}'s answer did before its last words is shown under it, or folds again. */
+        default void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
         }
 
         /** The chat's terminal opens in a Workspace. */
@@ -109,7 +121,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     /** Answers whose thinking is open; not saved, so a chat opens with every one closed. */
     private final Set<Long> expandedThinking = new HashSet<>();
     /** The same for what they ran in the terminal. */
-    private final Set<Long> expandedJobs = new HashSet<>();
+    private final Set<String> expandedJobs = new HashSet<>();
 
     AssistantThreadAdapter(@NonNull Actions actions, @NonNull AssistantUi.Palette palette) {
         this.actions = actions;
@@ -122,21 +134,33 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         notifyDataSetChanged();
     }
 
-    /** Shows {@code next}; only the rows that differ are told. */
+    /**
+     * Shows {@code next}; only the rows that differ are told. What came or went between rows that stay is
+     * told as that, so the list keeps the ones on screen where they are.
+     */
     void submit(@NonNull List<AssistantRows.Row> next) {
         List<AssistantRows.Row> old = rows;
         rows = next;
-        boolean sameShape = old.size() == next.size();
-        for (int i = 0; sameShape && i < next.size(); i++) {
-            if (!old.get(i).key.equals(next.get(i).key)) sameShape = false;
-        }
-        if (!sameShape) {
+        int shorter = Math.min(old.size(), next.size()), before = 0, after = 0;
+        while (before < shorter && old.get(before).key.equals(next.get(before).key)) before++;
+        while (after < shorter - before && old.get(old.size() - 1 - after).key.equals(next.get(next.size() - 1 - after).key)) after++;
+        if (before == 0 && after == 0) {
             notifyDataSetChanged();
             return;
         }
-        for (int i = 0; i < next.size(); i++) {
-            if (!old.get(i).equals(next.get(i))) notifyItemChanged(i);
+        int gone = old.size() - before - after, come = next.size() - before - after;
+        if (gone > 0) notifyItemRangeRemoved(before, gone);
+        if (come > 0) notifyItemRangeInserted(before, come);
+        for (int i = 0; i < before; i++) if (!old.get(i).equals(next.get(i))) notifyItemChanged(i);
+        for (int i = next.size() - after; i < next.size(); i++) {
+            if (!old.get(i - next.size() + old.size()).equals(next.get(i))) notifyItemChanged(i);
         }
+    }
+
+    /** Where the row with {@code key} is, or -1. */
+    int positionOf(@NonNull String key) {
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).key.equals(key)) return i;
+        return -1;
     }
 
     /**
@@ -150,7 +174,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         if (isSummary(last)) return "summary " + last.messageId;
         if (last.job == null || !last.jobLive || last.job.last() == null
             || last.job.last().state != AssistantJob.State.ASKING) return null;
-        return last.messageId + " " + last.job.steps.size();
+        return last.messageId + " " + last.jobStep;
     }
 
     /** The row {@link #readAtEnd()} starts with: the last, or the sentence over a summary's card. */
@@ -224,13 +248,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         abstract void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p);
     }
 
-    /** Whether the row is the card of the sentence right above it. */
+    /** Whether the row is the card of the sentence right above it, or the same answer going on. */
     private static boolean belongsToAbove(@NonNull List<AssistantRows.Row> list, int position) {
-        return position > 0 && position < list.size() && list.get(position).type == AssistantRows.Type.MISSED
-            && list.get(position - 1).messageId == list.get(position).messageId;
+        if (position <= 0 || position >= list.size()) return false;
+        AssistantRows.Row row = list.get(position);
+        return row.goesOn || row.type == AssistantRows.Type.MISSED && list.get(position - 1).messageId == row.messageId;
     }
 
-    /** Spacing: 24 between messages, half of it between a sentence and its card. */
+    /** Spacing: 24 between messages, half of it within one: between a sentence and its card, words and the steps they led to. */
     static final class Gap extends RecyclerView.ItemDecoration {
         private final int gapPx;
         private final int groupedPx;
@@ -424,10 +449,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             ap.setMarginStart(-AssistantUi.dp(context, 2));
             root.addView(actionsRow, ap);
             copy.setOnClickListener(v -> {
-                if (row != null) actions.copy(row.text);
+                if (row != null) actions.copy(row.copies);
             });
             share.setOnClickListener(v -> {
-                if (row != null) actions.share(row.text);
+                if (row != null) actions.share(row.copies);
             });
             retry.setOnClickListener(v -> {
                 if (row != null) actions.retry(row.messageId);
@@ -521,9 +546,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------ status
 
-    /** The status line: a request queued behind another says so at the end, and leads to one that waits for the user. */
+    /** A question that is not answered yet says at the end what it waits for, and under it what can be done about that. */
     private static final class StatusHolder extends Holder {
         private final TextView text;
+        private final TextView action;
+        @Nullable private Conversation.Waits waits;
 
         /** The error's status row: the unsure mini alone; the error card under it says what went wrong. */
         static StatusHolder unsure(@NonNull Context context) {
@@ -536,21 +563,57 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         StatusHolder(@NonNull Context context, @Nullable Actions actions) {
             super(new LinearLayout(context));
             LinearLayout row = (LinearLayout) itemView;
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setGravity(Gravity.END);
             text = AssistantUi.text(context);
-            row.addView(text);
+            row.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             text.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-            if (actions != null) text.setOnClickListener(v -> actions.openAskingChat());
+            text.setMinHeight(AssistantUi.dp(context, 27));
+            action = AssistantUi.text(context);
+            row.addView(action, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            action.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            action.setMinHeight(AssistantUi.dp(context, 48));
+            AssistantUi.setVisible(action, false);
+            action.setOnClickListener(v -> {
+                Conversation.Waits now = waits;
+                if (actions == null || now == null) return;
+                switch (now.what) {
+                    case ANSWER:
+                        actions.stopChat(now.chatId);
+                        break;
+                    case USER:
+                        actions.openChat(now.chatId);
+                        break;
+                    default:
+                        actions.openChats();
+                }
+            });
         }
 
         @Override
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
-            boolean leads = AssistantRows.ASKS_ELSEWHERE.equals(row.text);
-            AssistantUi.bodySmall(text, leads ? p.primary : p.onSurfaceVariant);
-            text.setText(leads ? R.string.assistant_waiting_elsewhere : R.string.assistant_waiting);
-            text.setMinHeight(AssistantUi.dp(text.getContext(), leads ? 48 : 27));
-            text.setClickable(leads);
+            waits = row.waits;
+            Conversation.Waits.What what = waits == null ? Conversation.Waits.What.MODEL : waits.what;
+            AssistantUi.bodySmall(text, p.onSurfaceVariant);
+            AssistantUi.bodySmall(action, p.primary);
+            AssistantUi.setVisible(action, what != Conversation.Waits.What.MODEL);
+            switch (what) {
+                case ANSWER:
+                    text.setText(row.text.isEmpty() ? text.getContext().getString(R.string.assistant_waiting_chat)
+                        : text.getContext().getString(R.string.assistant_waiting_answer, row.text));
+                    action.setText(R.string.assistant_waiting_stop);
+                    break;
+                case USER:
+                    text.setText(R.string.assistant_waiting_elsewhere);
+                    action.setText(R.string.assistant_waiting_open);
+                    break;
+                case PLACE:
+                    text.setText(R.string.assistant_waiting_chat);
+                    action.setText(R.string.assistant_waiting_chats);
+                    break;
+                default:
+                    text.setText(R.string.assistant_waiting);
+            }
         }
     }
 
@@ -1049,12 +1112,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final com.google.android.material.chip.ChipGroup working;
         private final MaterialButton open;
         private final MaterialButton hide;
-        private final Set<Long> expanded;
+        private final Set<String> expanded;
         private final Asked asked;
         private AssistantRows.Row row;
         private AssistantUi.Palette palette;
 
-        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded, @NonNull Asked asked) {
+        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<String> expanded, @NonNull Asked asked) {
             super(new FrameLayout(context));
             this.expanded = expanded;
             this.asked = asked;
@@ -1070,7 +1133,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             show = plain(context);
             show.setOnClickListener(v -> {
                 if (row == null) return;
-                if (!expanded.remove(row.messageId)) expanded.add(row.messageId);
+                if (row.folds) {
+                    actions.unfold(row, !row.unfolded);
+                    return;
+                }
+                if (!expanded.remove(row.key)) expanded.add(row.key);
                 bind(row, palette);
             });
             summary.addView(show, own());
@@ -1117,7 +1184,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         private void answer(@NonNull Actions actions, @NonNull AssistantApprovals.Answer answer) {
             if (row == null || row.job == null || android.os.SystemClock.uptimeMillis() - asked.since < Asked.READ_MS) return;
-            actions.answerCommand(row.messageId, row.job.steps.size(), answer);
+            actions.answerCommand(row.messageId, row.jobStep, answer);
         }
 
         private static LinearLayout.LayoutParams wide() {
@@ -1153,8 +1220,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantJob.Step last = job == null ? null : job.last();
             if (last == null) return;
             boolean asking = r.jobLive && last.state == AssistantJob.State.ASKING;
-            if (asking) asked.on(r, job.steps.size());
-            boolean whole = !r.jobLive && expanded.contains(r.messageId);
+            if (asking) asked.on(r, r.jobStep);
+            boolean whole = !r.jobLive && expanded.contains(r.key);
             boolean plainRow = r.jobLive && !asking;
             int side = plainRow ? 0 : AssistantUi.dp(context, 14);
             if (plainRow) {
@@ -1200,7 +1267,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 ran.setText(count == 0 ? context.getString(R.string.assistant_job_refused)
                     : context.getResources().getQuantityString(job.commandsOnly() ? R.plurals.assistant_job_ran
                         : R.plurals.assistant_job_steps, count, count));
-                show.setText(whole ? R.string.assistant_job_hide : R.string.assistant_job_show);
+                show.setText(whole || r.unfolded ? R.string.assistant_job_hide : R.string.assistant_job_show);
                 show.setTextColor(p.primary);
             }
 

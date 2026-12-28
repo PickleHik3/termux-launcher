@@ -200,16 +200,18 @@ public final class AssistantChatStore implements Conversation.Store {
         return out;
     }
 
-    /** The oldest answer still waiting for the model, in any chat, or null. */
-    @Nullable
-    public synchronized AssistantMessage oldestWaiting() {
+    /** The answers that wait for a model or their turn, oldest first. */
+    @NonNull
+    public synchronized List<AssistantMessage> waiting() {
+        List<AssistantMessage> out = new ArrayList<>();
         SQLiteDatabase database = getDb();
-        if (database == null) return null;
+        if (database == null) return out;
         try (Cursor c = database.rawQuery(
             "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide, job FROM messages "
-                + "WHERE state = ? ORDER BY id LIMIT 1", new String[]{AssistantMessage.STATE_WAITING})) {
-            return c.moveToFirst() ? readMessage(c) : null;
+                + "WHERE state = ? ORDER BY id", new String[]{AssistantMessage.STATE_WAITING})) {
+            while (c.moveToNext()) out.add(readMessage(c));
         }
+        return out;
     }
 
     @Nullable
@@ -266,6 +268,18 @@ public final class AssistantChatStore implements Conversation.Store {
         database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
             + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
         return true;
+    }
+
+    /** Keeps what an answer has said so far; one that has ended, by a Stop say, stays as it ended. */
+    public synchronized void updateStreaming(long messageId, @NonNull String text, long nowMs) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("text", text);
+        if (database.update("messages", values, "id = ? AND state = ?",
+            new String[]{String.valueOf(messageId), AssistantMessage.STATE_STREAMING}) == 0) return;
+        database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
+            + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
     }
 
     /**

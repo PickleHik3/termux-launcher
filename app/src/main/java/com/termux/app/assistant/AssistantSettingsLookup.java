@@ -41,6 +41,8 @@ final class AssistantSettingsLookup {
     private int rebuilds;
     /** Bumped by {@link #release}; an embed that began under an older one is not kept. */
     private int generation;
+    /** One lookup at a time: the embedder is unloaded after each, and another chat's may be under way. */
+    private final Object one = new Object();
 
     AssistantSettingsLookup(@Nullable Embedder embedder, @NonNull Supplier<String> corpusSource,
                             @NonNull File cacheFile) {
@@ -55,7 +57,7 @@ final class AssistantSettingsLookup {
                                                        @NonNull String message) {
         if (embedder != null) {
             String modelId = embedder.modelId();
-            if (modelId != null && !modelId.isEmpty()) {
+            if (modelId != null && !modelId.isEmpty()) synchronized (one) {
                 try {
                     AssistantSettingsTurn.Shortlist byMeaning = byMeaning(registry, message, modelId);
                     if (byMeaning != null) return byMeaning;

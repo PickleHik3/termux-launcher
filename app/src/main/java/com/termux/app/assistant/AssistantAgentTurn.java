@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -38,16 +39,18 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     private final long messageId;
     @NonNull private final BooleanSupplier stopped;
     @NonNull private final Consumer<AssistantJob> onChange;
-    /** The step's words are whole: what was streamed so far is no longer the newest. */
-    @NonNull private final Runnable onStep;
+    /** The step's words are whole: what was streamed so far is no longer the newest. Says how long the answer is with them. */
+    @NonNull private final IntSupplier onStep;
     /** What the tools of this answer are given; asked for when a call needs it. */
     @NonNull private final Supplier<ToolContext> context;
     @NonNull private volatile AssistantJob job = AssistantJob.NONE;
     private final StringBuilder printed = new StringBuilder();
     private long lastProgressMs;
+    /** Where the calls of the step at hand stand in the answer's words. */
+    private int saidChars;
 
     AssistantAgentTurn(@NonNull AssistantApprovals approvals, long chatId, long messageId, @NonNull BooleanSupplier stopped,
-                       @NonNull Consumer<AssistantJob> onChange, @NonNull Runnable onStep,
+                       @NonNull Consumer<AssistantJob> onChange, @NonNull IntSupplier onStep,
                        @NonNull Supplier<ToolContext> context) {
         this.context = context;
         this.approvals = approvals;
@@ -94,7 +97,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     @Override
     public void onStep(@NonNull String said) {
-        onStep.run();
+        saidChars = onStep.getAsInt();
     }
 
     @Override
@@ -108,7 +111,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
             : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
         become(job.with(tool.summary(args, context.get()), AssistantJob.State.RUNNING, place == null ? null : place.workspace,
-            place == null ? 0 : place.pane, place != null && place.usersOwn, kind));
+            place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars));
     }
 
     @Override

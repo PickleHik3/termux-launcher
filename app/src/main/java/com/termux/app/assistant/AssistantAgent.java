@@ -176,7 +176,8 @@ final class AssistantAgent {
         return options.get();
     }
 
-    void prepare() {
+    /** Two chats may begin at once, and it writes files. */
+    synchronized void prepare() {
         Runnable run = prepare;
         if (run != null) run.run();
     }

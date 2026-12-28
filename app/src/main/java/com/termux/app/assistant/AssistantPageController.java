@@ -133,6 +133,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private long allowsFor;
     /** The page as last drawn had a command waiting for the user's word. */
     private boolean askedBefore;
+    /** The newest chats, as last read. */
+    @NonNull private List<AssistantChat> recent = java.util.Collections.emptyList();
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "assistant-page");
         t.setDaemon(true);
@@ -210,7 +212,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 return com.termux.app.window.WindowLayers.host(page.getRootView()::findViewById, com.termux.app.window.WindowLayer.CHROME);
             }
 
-            @Override public void stop() { AssistantPageController.this.onStop(); }
+            @Override public void stop(long chatId) { stopChat(chatId); }
 
             @Override public void open(long chatId) {
                 if (AssistantPageController.this.conversation.openChatId() != chatId) openChat(chatId);
@@ -274,10 +276,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         engine.removeListener(engineListener);
         screen.setDictating(false);
         updateFace();
-        if (conversation.isGenerating()) {
-            startFaceTail();
-            away.start();
-        }
+        if (conversation.isGeneratingHere()) startFaceTail();
+        if (conversation.isGenerating()) away.start();
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
         // A question held for a model on its way (downloading, loading) is sent when it is ready,
@@ -325,12 +325,25 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onRecent(@NonNull List<AssistantChat> latest) {
+        recent = latest;
+        renderRecent();
+    }
+
+    private void renderRecent() {
         List<AssistantChatView.Recent> cards = new ArrayList<>();
         long now = System.currentTimeMillis();
-        for (AssistantChat chat : latest) {
-            cards.add(new AssistantChatView.Recent(chat.id, displayTitle(chat), whenLabel(chat.updatedMs, now)));
+        Map<Long, Conversation.Work> work = conversation.work();
+        for (AssistantChat chat : recent) {
+            Conversation.Work does = work.get(chat.id);
+            cards.add(new AssistantChatView.Recent(chat.id, displayTitle(chat),
+                does == null ? whenLabel(chat.updatedMs, now) : says(does)));
         }
         chatView.setRecent(cards);
+    }
+
+    @NonNull
+    private String says(@NonNull Conversation.Work work) {
+        return context.getString(work == Conversation.Work.ASKS ? R.string.assistant_chat_asks : R.string.assistant_chat_works);
     }
 
     @NonNull
@@ -357,8 +370,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         page.postOnAnimation(renderRunnable);
     }
 
+    /** The ended answers whose work is shown whole; not saved, so a chat opens with each folded. */
+    private final java.util.Set<Long> unfolded = new java.util.HashSet<>();
+    /** The answer that was being written at the last render, 0 for none, and the chat that was open then. */
+    private long written, writtenIn;
+    /** The thread is not to go to its end: rows come under one that was tapped. */
+    private boolean staysPut;
+
     private void render() {
         Conversation.Snapshot snap = conversation.snapshot();
+        chatView.setChatsAsk(snap.asksElsewhere);
+        // How it ended is being read: drawn now, the answer would lose its last words and stand as stopped for a moment.
+        if (snap.ending) return;
         AssistantRows.Context rc = new AssistantRows.Context();
         rc.generatingId = snap.generatingId;
         rc.liveText = snap.liveText;
@@ -375,21 +398,27 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         stage.render(snap.chatId, snap.generatingHere ? snap.generatingId : 0L, snap.job);
         rc.job = snap.job;
         rc.missed = snap.missed;
-        rc.asksElsewhere = snap.askingChatId > 0;
+        rc.waits = snap.waits;
+        rc.waitsTitle = snap.waitsTitle;
         rc.terminalInView = stage.shows(snap.generatingId);
         rc.terminalHides = stage.canHide(snap.generatingId);
         rc.terminalShows = stage.canShow(snap.generatingId);
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
         rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
+        boolean follow = !staysPut && (forceFollow || chatView.followsEnd());
+        // What they read further up while it wrote does not fold away under their eyes.
+        if (written != 0L && writtenIn == snap.chatId && written != snap.generatingId && !follow && !staysPut) unfolded.add(written);
+        written = snap.generatingId;
+        writtenIn = snap.chatId;
+        rc.unfolded = unfolded;
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
-        boolean follow = forceFollow || chatView.followsEnd();
         forceFollow = false;
         chatView.adapter().submit(rows);
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
-        if (follow) chatView.thread().post(chatView::followEnd);
+        if (follow) chatView.followSoon();
         else chatView.updateJump();
         chatView.setNewChatEnabled(!rows.isEmpty());
         chatView.composer().setGenerating(snap.generatingHere);
@@ -645,6 +674,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** The answer's tag: its impulses, then the Answer done event. Never after stop or error. */
     public void onMoodTag(long changedChat, long messageId, @NonNull MoodTag tag) {
+        // The face is the open chat's.
+        if (changedChat != conversation.openChatId()) return;
         if (conversation.wasStopped(messageId) || conversation.hasFailed(messageId) || tag.isEmpty()) return;
         bot.advanceEngine();
         MoodRecipes.expand(tag, moodDeltas);
@@ -696,7 +727,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private void faceTick() {
         if (!faceTail) return;
         updateFace();
-        if (!conversation.isGenerating()) stopFaceTail();
+        if (!conversation.isGeneratingHere()) stopFaceTail();
     }
 
     // ------------------------------------------------------------- the conversation's changes
@@ -709,6 +740,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 scheduleRender();
                 break;
             case LISTS:
+                renderRecent();
                 if (screen.chatsOpen()) loadChats();
                 break;
             default:
@@ -734,7 +766,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             previews.put(e.getKey(), p.match
                 ? AssistantChatsView.highlight(p.text, list.query, palette.primary) : p.text);
         }
-        chatsView.bind(new AssistantChatsView.Data(list.items, previews, list.anyChats, list.query),
+        Map<Long, String> states = new HashMap<>();
+        for (Map.Entry<Long, Conversation.Preview> e : list.previews.entrySet()) {
+            if (e.getValue().waits) states.put(e.getKey(), context.getString(R.string.assistant_chat_waits));
+        }
+        for (Map.Entry<Long, Conversation.Work> e : conversation.work().entrySet()) states.put(e.getKey(), says(e.getValue()));
+        chatsView.bind(new AssistantChatsView.Data(list.items, previews, states, list.anyChats, list.query),
             conversation.openChatId());
     }
 
@@ -774,6 +811,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         conversation.stop();
         bot.endSpeech();
         updateFace();
+    }
+
+    @Override
+    public void stopChat(long chatId) {
+        if (chatId == conversation.openChatId()) onStop();
+        else conversation.stop(chatId);
     }
 
     /** The person stopped this answer: no impulse, and a tag that still arrives for it is dropped. */
@@ -854,12 +897,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void openAskingChat() {
-        long asking = conversation.snapshot().askingChatId;
-        if (asking > 0) openChat(asking);
-    }
-
-    @Override
     public void goToWorkspace(int pane) {
         TerminalSession shell = AssistantShells.shared().paneShell(conversation.snapshot().chatId, pane);
         if (shell != null) AssistantShells.shared().openInWorkspace(shell);
@@ -873,6 +910,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         stage.letGo();
         AssistantShells.shared().openInWorkspace(shell);
         render();
+    }
+
+    @Override
+    public void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
+        if (unfold) unfolded.add(row.messageId);
+        else unfolded.remove(row.messageId);
+        staysPut = true;
+        chatView.keepInPlace(row.key, this::render);
+        staysPut = false;
     }
 
     /** As the user leaves it, it stays: for the next answer, any chat, and after a restart. */
@@ -942,7 +988,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         openChat(id);
     }
 
-    private void openChat(long id) {
+    @Override
+    public void openChat(long id) {
         bot.endSpeech();
         forceFollow = true;
         conversation.open(id);
@@ -955,7 +1002,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     boolean chatsOpen() { return screen.chatsOpen(); }
 
-    private void openChats() {
+    @Override
+    public void openChats() {
         if (screen.chatsOpen()) return;
         screen.setChatsOpen(true);
         // The Chats list takes the screen: the composer lets go of focus and the keyboard, and the

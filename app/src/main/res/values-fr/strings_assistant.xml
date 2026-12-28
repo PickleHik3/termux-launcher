@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_chats_button">Chats</string>
+    <string name="assistant_chats_button_asks">Chats. L’un d’eux attend votre réponse</string>
     <string name="assistant_new_chat">Nouveau chat</string>
     <string name="assistant_chat_title_new">Nouveau chat</string>
     <string name="assistant_title">Assistant</string>
@@ -22,6 +23,14 @@
     <string name="assistant_status_responding">Réponse en cours</string>
     <string name="assistant_waiting">En attente du modèle</string>
     <string name="assistant_waiting_elsewhere">Un autre chat attend votre réponse</string>
+    <string name="assistant_waiting_chat">En attente de la fin d’un autre chat</string>
+    <string name="assistant_waiting_answer">En attente de la réponse dans « %1$s »</string>
+    <string name="assistant_waiting_stop">Arrêter cette réponse</string>
+    <string name="assistant_waiting_open">Ouvrir ce chat</string>
+    <string name="assistant_waiting_chats">Voir les chats</string>
+    <string name="assistant_chat_works">Au travail</string>
+    <string name="assistant_chat_asks">Attend votre réponse</string>
+    <string name="assistant_chat_waits">En attente</string>
     <string name="assistant_stopped">Arrêté</string>
     <string name="assistant_speed_tps">%1$s tok/s</string>
     <string name="assistant_speed_seconds">%1$s s</string>

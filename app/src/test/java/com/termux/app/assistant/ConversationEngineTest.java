@@ -65,25 +65,22 @@ public class ConversationEngineTest {
         file.delete();
     }
 
-    @Test public void aSendWaitsForAnotherChatsAnswerAndGoesOutWhenItEnds() {
+    @Test public void aSendWaitsForTheChatsAnswerAndGoesOutWhenItEnds() {
         long a = store.createChat(1);
-        long b = store.createChat(2);
         c.setModelReady(true);
         c.attach();
-        c.open(b);
-        // An answer starts in chat A; its stream has not run yet.
+        c.open(a);
+        // Its stream has not run yet.
         assertTrue(engine.send(a, "first"));
-        assertTrue(engine.isGenerating());
+        assertTrue(ConversationFakes.answers(engine));
         c.send("second");
-        assertEquals("kept as a waiting question in B", AssistantMessage.STATE_WAITING,
-            store.messages(b).get(1).state);
+        assertEquals("kept as a waiting question", AssistantMessage.STATE_WAITING, store.messages(a).get(1).state);
         assertEquals(0, bodies.size());
         stream.runAll();
-        assertFalse(engine.isGenerating());
-        List<AssistantMessage> inB = store.messages(b);
-        assertEquals("second", inB.get(0).text);
-        assertEquals(AssistantMessage.STATE_COMPLETE, inB.get(1).state);
-        assertEquals("answer 2", inB.get(1).text);
+        assertFalse(ConversationFakes.answers(engine));
+        List<AssistantMessage> all = store.messages(a);
+        assertEquals(4, all.size());
+        for (AssistantMessage m : all) assertEquals(AssistantMessage.STATE_COMPLETE, m.state);
         assertEquals(2, bodies.size());
     }
 
@@ -106,9 +103,9 @@ public class ConversationEngineTest {
         c.attach();
         c.open(a);
         c.send("question");
-        assertTrue(engine.isGenerating());
+        assertTrue(ConversationFakes.answers(engine));
         c.delete(a);
-        assertFalse("the answer was stopped at once", engine.isGenerating());
+        assertFalse("the answer was stopped at once", ConversationFakes.answers(engine));
         c.commitDelete();
         stream.runAll();
         assertTrue(store.chat(a) == null);

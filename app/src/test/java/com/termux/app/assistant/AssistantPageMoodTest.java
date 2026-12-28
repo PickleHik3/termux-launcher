@@ -33,6 +33,8 @@ public class AssistantPageMoodTest {
 
     private static final float EPS = 1e-4f;
     private static final long ID = 7L;
+    /** The open chat of a page nothing was opened on. */
+    private static final long OPEN = -1L;
 
     private static final class FakeClock implements FaceClock {
         long now = 1000;
@@ -72,7 +74,7 @@ public class AssistantPageMoodTest {
     @Test public void aTagBecomesItsImpulsesAndTheAnswerDoneEventOnceNotTwice() {
         AssistantPageController c = controller();
         MoodEngine e = c.moodEngineForTest();
-        c.onMoodTag(1, ID, MoodTag.parse("[[mood: happiness 0.6]]"));
+        c.onMoodTag(OPEN, ID, MoodTag.parse("[[mood: happiness 0.6]]"));
         // Recipe 0.5 * 0.6 plus the Answer done event's 0.08 (dopamine) and 0.12 + 0.05 (endorphins).
         assertEquals(0.30f + 0.08f, rise(e, MoodChemicals.DOPAMINE), EPS);
         assertEquals(0.12f + 0.05f, rise(e, MoodChemicals.ENDORPHINS), EPS);
@@ -93,7 +95,13 @@ public class AssistantPageMoodTest {
 
     @Test public void anEmptyTagIsNotApplied() {
         AssistantPageController c = controller();
-        c.onMoodTag(1, ID, MoodTag.NONE);
+        c.onMoodTag(OPEN, ID, MoodTag.NONE);
+        assertEquals(0f, rise(c.moodEngineForTest(), MoodChemicals.DOPAMINE), EPS);
+    }
+
+    @Test public void theFaceIsMovedByTheOpenChatOnly() {
+        AssistantPageController c = controller();
+        c.onMoodTag(4, ID, MoodTag.parse("[[mood: happiness 1]]"));
         assertEquals(0f, rise(c.moodEngineForTest(), MoodChemicals.DOPAMINE), EPS);
     }
 
@@ -103,7 +111,7 @@ public class AssistantPageMoodTest {
         c.botRequestEnded(ID, AssistantMessage.STATE_ERROR, false);
         assertEquals("Error: cortisol +0.30, dopamine -0.15", 0.30f, rise(e, MoodChemicals.CORTISOL), EPS);
         assertEquals(-0.15f, rise(e, MoodChemicals.DOPAMINE), EPS);
-        c.onMoodTag(1, ID, MoodTag.parse("[[mood: happiness 1]]"));
+        c.onMoodTag(OPEN, ID, MoodTag.parse("[[mood: happiness 1]]"));
         assertEquals(0.30f, rise(e, MoodChemicals.CORTISOL), EPS);
         assertEquals(-0.15f, rise(e, MoodChemicals.DOPAMINE), EPS);
     }
@@ -113,12 +121,12 @@ public class AssistantPageMoodTest {
         MoodEngine e = c.moodEngineForTest();
         c.noteStopped(ID);
         c.botRequestEnded(ID, AssistantMessage.STATE_STOPPED, false);
-        c.onMoodTag(1, ID, MoodTag.parse("[[mood: happiness 1]]"));
+        c.onMoodTag(OPEN, ID, MoodTag.parse("[[mood: happiness 1]]"));
         assertEquals(0f, rise(e, MoodChemicals.DOPAMINE), EPS);
         assertEquals(0f, rise(e, MoodChemicals.CORTISOL), EPS);
         // A stop read from the store (stopped elsewhere) is the same.
         c.botRequestEnded(ID + 1, AssistantMessage.STATE_STOPPED, false);
-        c.onMoodTag(1, ID + 1, MoodTag.parse("[[mood: happiness 1]]"));
+        c.onMoodTag(OPEN, ID + 1, MoodTag.parse("[[mood: happiness 1]]"));
         assertEquals(0f, rise(e, MoodChemicals.DOPAMINE), EPS);
     }
 
@@ -134,7 +142,7 @@ public class AssistantPageMoodTest {
         AssistantPageController c = controller();
         MoodEngine e = c.moodEngineForTest();
         clock.now += 60_000;
-        c.onMoodTag(1, ID, MoodTag.parse("[[mood: calm 0.5]]"));
+        c.onMoodTag(OPEN, ID, MoodTag.parse("[[mood: calm 0.5]]"));
         assertEquals("the minute passed is in the engine", 60.0, e.timeSeconds(), 0.01);
     }
 

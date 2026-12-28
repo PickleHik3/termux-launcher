@@ -146,7 +146,7 @@ public class AssistantEngineTest {
         assertEquals("Hello", messages.get(1).text);
         assertNull(messages.get(1).errorCode);
         assertEquals("hi there", store.chat(chat).title);
-        assertFalse(engine.isGenerating());
+        assertFalse(ConversationFakes.answers(engine));
         assertTrue(events.contains("c"));
         assertTrue(events.contains("m" + messages.get(1).id));
     }
@@ -221,7 +221,7 @@ public class AssistantEngineTest {
     }
 
     private long engineMessageId() {
-        return engine.generatingMessageId();
+        return ConversationFakes.writing(engine);
     }
 
     @Test
@@ -263,7 +263,7 @@ public class AssistantEngineTest {
         };
         engine.send(chat, "q2");
         assertEquals(AssistantMessage.ERROR_OTHER, last(chat).errorCode);
-        assertFalse(engine.isGenerating());
+        assertFalse(ConversationFakes.answers(engine));
     }
 
     @Test
@@ -282,8 +282,8 @@ public class AssistantEngineTest {
         transport.script = (body, sink) -> {
             sink.onEvent(delta("half "));
             sink.onEvent(delta("way"));
-            engine.stop();
-            assertFalse(engine.isGenerating());
+            ConversationFakes.stopAll(engine);
+            assertFalse(ConversationFakes.answers(engine));
             try {
                 sink.onEvent(delta(" more"));
                 throw new AssertionError("sink should have aborted");
@@ -303,7 +303,7 @@ public class AssistantEngineTest {
     @Test
     public void stopCancelsOnlyItsOwnCall() throws Exception {
         transport.script = (body, sink) -> {
-            engine.stop();
+            ConversationFakes.stopAll(engine);
             assertEquals(1, transport.calls.get(0).cancels);
             // A text event that arrives late ends the read; the cancel is not sent twice.
             try {
@@ -377,7 +377,7 @@ public class AssistantEngineTest {
     public void sendToAMissingChatDoesNothingAndFreesTheEngine() throws Exception {
         transport.script = (body, sink) -> sink.onEvent(delta("a"));
         engine.send(777, "x");
-        assertFalse(engine.isGenerating());
+        assertFalse(ConversationFakes.answers(engine));
         assertEquals(0, transport.bodies.size());
     }
 
@@ -446,9 +446,9 @@ public class AssistantEngineTest {
     public void stopWhileWaitingCancelsTheCall() throws Exception {
         transport.script = (body, sink) -> {
             sink.onEvent(FeatureRequest.Event.waiting());
-            assertEquals(AssistantEngine.AnswerPhase.WAITING, engine.answerPhase());
-            engine.stop();
-            assertEquals(AssistantEngine.AnswerPhase.NONE, engine.answerPhase());
+            assertEquals(AssistantEngine.AnswerPhase.WAITING, ConversationFakes.phase(engine));
+            ConversationFakes.stopAll(engine);
+            assertEquals(AssistantEngine.AnswerPhase.NONE, ConversationFakes.phase(engine));
             assertEquals(1, transport.calls.get(0).cancels);
         };
         long chat = store.createChat(1);
@@ -461,15 +461,15 @@ public class AssistantEngineTest {
     public void phaseFollowsTheEvents() throws Exception {
         final List<AssistantEngine.AnswerPhase> seen = new ArrayList<>();
         transport.script = (body, sink) -> {
-            seen.add(engine.answerPhase());
+            seen.add(ConversationFakes.phase(engine));
             sink.onEvent(FeatureRequest.Event.waiting());
-            seen.add(engine.answerPhase());
+            seen.add(ConversationFakes.phase(engine));
             sink.onEvent(FeatureRequest.Event.loading());
-            seen.add(engine.answerPhase());
+            seen.add(ConversationFakes.phase(engine));
             sink.onEvent(delta(""));
-            seen.add(engine.answerPhase());
+            seen.add(ConversationFakes.phase(engine));
             sink.onEvent(delta("text"));
-            seen.add(engine.answerPhase());
+            seen.add(ConversationFakes.phase(engine));
         };
         long chat = store.createChat(1);
         engine.send(chat, "q");
@@ -480,7 +480,7 @@ public class AssistantEngineTest {
         expected.add(AssistantEngine.AnswerPhase.STARTED);
         expected.add(AssistantEngine.AnswerPhase.STARTED);
         assertEquals(expected, seen);
-        assertEquals(AssistantEngine.AnswerPhase.NONE, engine.answerPhase());
+        assertEquals(AssistantEngine.AnswerPhase.NONE, ConversationFakes.phase(engine));
         assertEquals("text", last(chat).text);
     }
 
@@ -547,7 +547,7 @@ public class AssistantEngineTest {
             clock.addAndGet(200);
             sink.onEvent(delta("part"));
             clock.addAndGet(800);
-            engine.stop();
+            ConversationFakes.stopAll(engine);
             sink.onEvent(delta("more"));
         };
         long chat = store.createChat(1);
@@ -849,7 +849,7 @@ public class AssistantEngineTest {
         long chat = store.createChat(1);
         store.deleteChat(chat);
         assertTrue(engine.send(chat, "anyone"));
-        assertFalse(engine.isGenerating());
+        assertFalse(ConversationFakes.answers(engine));
         assertEquals("rejected " + chat + " anyone", heard.get(0));
         assertEquals("chats", heard.get(1));
     }
@@ -857,9 +857,9 @@ public class AssistantEngineTest {
     @Test
     public void theRunningAnswerNamesItsChat() {
         long chat = store.createChat(1);
-        assertEquals(-1L, engine.generatingChatId());
-        transport.script = (body, sink) -> assertEquals(chat, engine.generatingChatId());
+        assertEquals("[]", engine.generatingChats().toString());
+        transport.script = (body, sink) -> assertEquals("[" + chat + "]", engine.generatingChats().toString());
         engine.send(chat, "q");
-        assertEquals(-1L, engine.generatingChatId());
+        assertEquals("[]", engine.generatingChats().toString());
     }
 }

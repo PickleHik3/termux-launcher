@@ -83,6 +83,19 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     elsewhere is the user's files. Nothing walls it off: it is the same user as every other program
     here.
 
+11. **Chats are answered side by side.** A chat has one answer at a time; an online model answers up to
+    four chats at once, each with its own steps, cards, terminal and Stop, and a yes in one is no yes in
+    another. Four, because each may hold a shell, a program and a screen in a process that never ends,
+    and a free service takes few requests a minute. On the phone it is one, whose memory holds one model
+    at work. What finds no place waits, says what for, and goes out oldest first. The face, the status
+    line and the mood are the open chat's: an idle chat has an idle face while another works. The list
+    says which chats work, and a dot on its button that one waits for the user.
+12. **Steps stand where they were taken**, between the words before and after them. A step keeps how
+    long the answer was at that moment, so the order is the same while it is written, when the chat is
+    opened again and after the app was ended midway. The newest steps are open and the others fold in
+    place; once an answer with steps in three or more places has ended, all above its last words folds to
+    one line (chosen by the developer from pictures, over leaving it all and over never folding).
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

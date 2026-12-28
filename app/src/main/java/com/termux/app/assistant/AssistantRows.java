@@ -55,9 +55,17 @@ public final class AssistantRows {
         @NonNull public final String thinking;
         public final long thinkingMs;
         public final boolean thinkingLive;
+        /** All the answer's words, in order, where {@link #text} is only those between two steps. */
+        @NonNull public String copies;
+        /** It goes on with the answer the row above is of. */
+        public boolean goesOn;
         /** A JOB row's commands, and whether they still go on. */
         @Nullable public AssistantJob job;
         public boolean jobLive;
+        /** Which step of the answer its newest is, from 1. */
+        public int jobStep;
+        /** It stands for all an ended answer did and said before its last words; and whether those rows are shown under it. */
+        public boolean folds, unfolded;
         /** The page's window shows the terminal; the shell is there to be opened. */
         public boolean jobInView, jobOpens;
         /** The page's terminal can be hidden, or shown again. */
@@ -70,6 +78,8 @@ public final class AssistantRows {
         @Nullable public AssistantMissed missed;
         /** A CARD row's card: the settings changes or links the answer is. */
         @Nullable public SettingsCard card;
+        /** What a WAITING row waits for; {@link #text} is the title of the chat it names. */
+        @Nullable public Conversation.Waits waits;
         /** What the card looked like when the row was built, so a later state change reads as a change. */
         @NonNull private String cardSignature = "";
 
@@ -98,6 +108,7 @@ public final class AssistantRows {
             this.type = type;
             this.messageId = messageId;
             this.text = text;
+            this.copies = text;
             this.streaming = streaming;
             this.stopped = stopped;
             this.copyShare = copyShare;
@@ -128,22 +139,41 @@ public final class AssistantRows {
             return row;
         }
 
+        /** Steps {@code from} to {@code to} of {@code whole}. */
         @NonNull
-        static Row ofJob(long messageId, @NonNull AssistantJob job, boolean live, @NonNull Context context) {
-            Row row = new Row(Type.JOB, messageId, live ? context.modelName : "", live, false, false, false, null, false, "j" + messageId);
+        static Row ofJob(long messageId, @NonNull AssistantJob whole, int from, int to, boolean live, @NonNull Context context) {
+            boolean newest = to == whole.steps.size();
+            AssistantJob job = from == 0 && newest ? whole : whole.part(from, to);
+            Row row = new Row(Type.JOB, messageId, live ? context.modelName : "", live, false, false, false, null, false,
+                "j" + messageId + (from == 0 ? "" : "." + from));
             row.job = job;
+            row.jobStep = to;
             row.jobLive = live;
             row.jobInView = live && context.terminalInView;
             row.jobHides = live && context.terminalHides;
             row.jobShows = live && context.terminalShows;
             boolean elsewhere = live && job.last() != null && job.last().workspace != null;
-            row.jobOpens = context.terminalOpens && !elsewhere;
+            // The one terminal and each Workspace are gone to from the last steps that were taken there.
+            row.jobOpens = context.terminalOpens && !elsewhere && newest;
             AssistantJob.Step away = live && !elsewhere ? null : job.away();
+            for (int i = to; away != null && i < whole.steps.size(); i++) {
+                AssistantJob.Step later = whole.steps.get(i);
+                if (away.workspace.equals(later.workspace) && away.pane == later.pane) away = null;
+            }
             row.jobGoesToPane = away == null ? 0 : away.pane;
             row.jobGoesTo = away != null && context.stillThere.test(away.pane, away.workspace) ? away.workspace : null;
             // What the window shows changes nothing here: the row stays as it is while a finger is on its buttons.
-            row.cardSignature = (row.jobInView ? "in view " + job.steps.size() : job.signature()) + " " + live + " " + row.jobInView + " " + row.jobOpens + " " + row.jobHides
+            row.cardSignature = (row.jobInView ? "in view " + to : job.signature()) + " " + live + " " + row.jobInView + " " + row.jobOpens + " " + row.jobHides
                 + " " + row.jobShows + " " + row.jobGoesTo;
+            return row;
+        }
+
+        @NonNull
+        static Row ofWaiting(long messageId, @NonNull Context context) {
+            Conversation.Waits waits = context.waits == null ? Conversation.Waits.FOR_MODEL : context.waits;
+            Row row = new Row(Type.WAITING, messageId, context.waitsTitle, false, false, false, false, null, false, "q" + messageId);
+            row.waits = waits;
+            row.cardSignature = waits.what + " " + waits.chatId;
             return row;
         }
 
@@ -153,6 +183,32 @@ public final class AssistantRows {
                 newest, null, false, "m" + messageId);
             row.missed = missed;
             row.cardSignature = missed.toJson();
+            return row;
+        }
+
+        /** The one line for all of {@code job} and the words between its steps. */
+        @NonNull
+        static Row ofWork(long messageId, @NonNull AssistantJob job, boolean unfolded, @NonNull Context context) {
+            Row row = ofJob(messageId, job, 0, job.steps.size(), false, context);
+            Row work = new Row(Type.JOB, messageId, "", false, false, false, false, null, false, "w" + messageId);
+            work.job = job;
+            work.jobStep = row.jobStep;
+            work.folds = true;
+            work.unfolded = unfolded;
+            // Unfolded, the steps under it lead there themselves.
+            work.jobGoesTo = unfolded ? null : row.jobGoesTo;
+            work.jobGoesToPane = row.jobGoesToPane;
+            work.cardSignature = row.cardSignature + " " + unfolded;
+            return work;
+        }
+
+        /** The part of an answer's row that has {@code words}: the first has the thinking, the last what can be done with the answer. */
+        @NonNull
+        private Row part(@NonNull String words, @NonNull String key, boolean first, boolean last) {
+            Row row = new Row(type, messageId, words, streaming, last && stopped, last && copyShare, last && retry, error, offerE2b, key,
+                last ? durationMs : 0L, ttftMs, tokens, first ? thinking : "", thinkingMs, first && thinkingLive);
+            row.copies = text;
+            row.goesOn = !first;
             return row;
         }
 
@@ -199,18 +255,21 @@ public final class AssistantRows {
         public boolean terminalHides, terminalShows;
         /** Whether a pane the chat worked in is still there, by its number (0: the Workspace set up last) and name. */
         @NonNull public java.util.function.BiPredicate<Integer, String> stillThere = (pane, name) -> false;
-        /** Another chat's answer waits for the user's word, and this one's questions behind it. */
-        public boolean asksElsewhere;
+        /** What the chat's waiting questions wait for, null for the model; and the title of the chat it names. */
+        @Nullable Conversation.Waits waits;
+        @NonNull String waitsTitle = "";
         /** The model that reads what a command prints. */
         @NonNull public String modelName = "";
+        /** The ended answers whose work the user has open. */
+        @NonNull public java.util.Set<Long> unfolded = Collections.emptySet();
         /** The summary the running answer is, with the lines that have come; null for any other answer. */
         @Nullable public AssistantMissed missed;
         /** The settings cards of this process's answers, by message; null for none. */
         @Nullable public java.util.Map<Long, SettingsCard> cards;
     }
 
-    /** A WAITING row's text when what it waits for is the user's word in another chat. */
-    static final String ASKS_ELSEWHERE = "asks";
+    /** From this many places with steps on, an ended answer folds what is above its last words. */
+    static final int FOLDS_FROM = 3;
 
     private AssistantRows() {
     }
@@ -271,7 +330,7 @@ public final class AssistantRows {
                         kind == ErrorKind.MEMORY && context.offerE2b, "e" + m.id));
                     break;
                 case AssistantMessage.STATE_WAITING:
-                    rows.add(new Row(Type.WAITING, m.id, context.asksElsewhere ? ASKS_ELSEWHERE : "", false, false, false, false, null, false, "q" + m.id));
+                    rows.add(Row.ofWaiting(m.id, context));
                     break;
                 default:
                     SettingsCard card = context.cards == null ? null : context.cards.get(m.id);
@@ -307,13 +366,55 @@ public final class AssistantRows {
                     if (r.type == Type.ANSWER) rows.set(j, r.withThinking(thinking, thinkingMs, thinkingLive));
                 }
             }
-            if (!job.isEmpty()) rows.add(Row.ofJob(m.id, job, live, context));
+            if (job.isAmongWords()) placeSteps(rows, before, m.id, text, job, live, context);
+            else if (!job.isEmpty()) rows.add(Row.ofJob(m.id, job, 0, job.steps.size(), live, context));
             if (missed != null && missed.shows(newest)) rows.add(Row.ofMissed(m.id, missed, text, live, newest));
         }
         for (int i = 0; i < context.sending.size(); i++) {
             rows.add(new Row(Type.USER, 0, context.sending.get(i), false, false, false, false, null, false, "s" + i));
         }
         return rows;
+    }
+
+    /**
+     * Puts the steps where the answer took them: the words before them, the steps, its next words. {@code at}
+     * is where the answer's rows begin, with the one of all its words if it has that.
+     */
+    private static void placeSteps(@NonNull List<Row> rows, int at, long messageId, @NonNull String text, @NonNull AssistantJob job,
+                                   boolean live, @NonNull Context context) {
+        Row whole = at < rows.size() && rows.get(at).type == Type.ANSWER ? rows.remove(at) : null;
+        List<Row> placed = new ArrayList<>();
+        int read = 0, groups = 0;
+        for (int from = 0, to; from < job.steps.size(); from = to) {
+            to = job.groupEnd(from);
+            groups++;
+            // A process that ended before the words were kept leaves fewer than the step was taken after.
+            int end = Math.max(read, Math.min(job.steps.get(from).at, text.length()));
+            String words = text.substring(read, end).trim();
+            read = end;
+            if (whole != null && (!words.isEmpty() || from == 0 && whole.hasThinking())) {
+                placed.add(whole.part(words, wordsKey(messageId, from), from == 0, false));
+            }
+            Row steps = Row.ofJob(messageId, job, from, to, live && to == job.steps.size(), context);
+            steps.goesOn = !placed.isEmpty();
+            placed.add(steps);
+        }
+        String words = text.substring(read).trim();
+        // With no last words the answer is among its steps.
+        if (!live && groups >= FOLDS_FROM && !words.isEmpty()) {
+            boolean unfolded = context.unfolded.contains(messageId);
+            if (unfolded) placed.get(0).goesOn = true;
+            else placed.clear();
+            placed.add(0, Row.ofWork(messageId, job, unfolded, context));
+        }
+        if (whole != null && (!words.isEmpty() || whole.stopped || whole.copyShare || whole.retry)) {
+            placed.add(whole.part(words, wordsKey(messageId, job.steps.size()), false, true));
+        }
+        rows.addAll(at, placed);
+    }
+
+    private static String wordsKey(long messageId, int nextStep) {
+        return "a" + messageId + (nextStep == 0 ? "" : "." + nextStep);
     }
 
     private static long speedDuration(@NonNull AssistantMessage m, @NonNull String text) {
