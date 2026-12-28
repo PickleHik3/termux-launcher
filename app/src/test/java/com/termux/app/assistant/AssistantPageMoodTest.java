@@ -220,6 +220,16 @@ public class AssistantPageMoodTest {
         }
     }
 
+    @Test public void howItWentStaysWithItsChat() {
+        AssistantPageController c = controller();
+        c.botForTest().setActive(true);
+        during(c, true, null, "Ye");
+        ends(c, AssistantMessage.STATE_ERROR);
+        assertEquals(BotDirector.Bearing.CONCERN, c.botForTest().look());
+        c.onNewChat();
+        assertEquals(null, c.botForTest().look());
+    }
+
     @Test public void anEndReadLateLeavesTheFaceWithTheNextAnswer() {
         AssistantPageController c = controller();
         c.botForTest().setActive(true);

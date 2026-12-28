@@ -55,6 +55,7 @@ public class MoodTagFilterTest {
         assertSameWhateverTheSplit("Run `ls` or `a[0]`", "Run `ls` or `a[0]`");
         MoodTagFilter filter = new MoodTagFilter();
         run(filter, "Hi\n`" + TAG + "`");
+        assertEquals("and it is read all the same", 2, filter.tag().count);
     }
 
     @Test

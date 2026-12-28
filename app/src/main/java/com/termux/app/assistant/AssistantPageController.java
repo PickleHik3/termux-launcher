@@ -1000,7 +1000,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void onNewChat() {
         if (screen.chatsOpen()) closeChats();
-        bot.endSpeech();
+        leaveChat();
         conversation.newChat();
     }
 
@@ -1017,9 +1017,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void openChat(long id) {
-        bot.endSpeech();
+        leaveChat();
         forceFollow = true;
         conversation.open(id);
+    }
+
+    /** The face is the open chat's: what it did or showed there stays behind. */
+    private void leaveChat() {
+        bot.endSpeech();
+        bot.setLook(null);
     }
 
     @Override
