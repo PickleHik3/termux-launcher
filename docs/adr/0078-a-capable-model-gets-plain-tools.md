@@ -53,7 +53,9 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    the list does not know, or what the user says. A request a service refuses as too long is
    summed up and sent once more. What the model thought before its calls goes back to it with them, in
    the field it came in and only to the model that thought it, as pi does: DeepSeek refuses a request
-   without it. A service that refuses the field gets the request again without it.
+   without it. A service that refuses the field gets the request again without it. Claude signs its
+   thought for the conversation it came from and refuses the request once that has changed, by a tool
+   more or by a summary: the request says that such a thought is to be left out instead, as pi's does.
 8. **Asking goes by risk**, in one of three modes the user picks:
 
    | Mode | Asks before |
@@ -74,8 +76,8 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    for each shared terminal (ADR 0075 §9), so a yes to one is no yes to another; a yes to a root
    action, to sending notifications, to a setting changed by a command or to losing something in a
    shared terminal is for that once. Telling a harmful command from a harmless
-   one is a guess from its words (`BashRisk`, `CommandRisk`), and from what the shell and Python scripts it runs would do
-   (`PythonRisk`); the card then shows the lines that made it ask. It is a seat belt for mistakes, not a wall:
+   one is a guess from its words, once it is taken apart as a shell does it (`ShellLine`, `BashRisk`, `CommandRisk`),
+   and from what the shell and Python scripts it runs would do (`PythonRisk`); one that cannot be taken apart asks. The card then shows the lines that made it ask. It is a seat belt for mistakes, not a wall:
    a program in another language, or a path only running it would tell, is not seen through.
 9. **A settings change asks with its card** in Ask and Auto, as in ADR 0035, and the card's
    "Allow for this chat" is its "don't ask again": later changes of that chat then apply at once. In Full they apply at
