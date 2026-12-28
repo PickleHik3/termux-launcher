@@ -5964,8 +5964,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * The launcher keyboard begins to move ({@code controlbar/KeyboardMove}), {@code travelPx} tall.
      * The view takes the room the keyboard lands on, or gives back, in the pass this move asks for,
      * and the panes are arranged for it now, so the first frame already has them on their way: for
-     * that room as it was the last time, else for {@code roomChangePx} more than now, which knows
-     * nothing of a bar that is taller or lower over the keyboard. They are shown on that way with the
+     * {@code roomChangePx} more than now, which the Dock counts from its rows and its look as they are;
+     * told 0, for that room as it was the last time. They are shown on that way with the
      * keyboard ({@link #keyboardMoveFrame}), each terminal resized once. Panes that fold into tabs fold at once.
      */
     public void beginKeyboardMove(boolean opening, int travelPx, int roomChangePx) {
@@ -5978,6 +5978,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mView.armKeyboardRide(currentLevel());
         }
         if (mDestroyed || mView.getHeight() <= 0) return;
+        if (roomChangePx != 0 && mRoomAheadPx == 0) rememberRooms(opening, roomChangePx);
         float width = opening ? mKeyboardUpRoomWidth : mKeyboardDownRoomWidth;
         float bottom = opening ? keyboardUpRoomBottom() : keyboardDownRoomBottom();
         int ahead = width == mRoom.width() ? Math.round(bottom - mRoom.bottom) : roomChangePx;
@@ -5987,6 +5988,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mKeyboardMoveDownBottom = opening ? mRoom.bottom : mRoom.bottom + ahead;
         // Until the view has that room, a pass or more from now, or the move ends without it.
         if (opening ? ahead < 0 : ahead > 0) renderForRoomAhead(ahead);
+    }
+
+    /** The room now and {@code changePx} more are the two of the move: one remembered may be of a Dock since changed. */
+    private void rememberRooms(boolean opening, int changePx) {
+        mKeyboardDownRoomHeight = mRoom.height() + (opening ? 0 : changePx);
+        mKeyboardUpRoomBottom = mRoom.bottom + (opening ? changePx : 0);
+        mKeyboardDownRoomWidth = mKeyboardUpRoomWidth = mRoom.width();
+        mKeyboardDownSearchGrowthPx = mKeyboardUpSearchGrowthPx = mSearchGrowthPx;
     }
 
     /** Whether the running move opens the keyboard. */

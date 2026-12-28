@@ -3617,6 +3617,39 @@ public class TilingDesktopTest {
         assertEquals("open again", height + 200f, view.cutBelowPx(1), 1f);
     }
 
+    /** The Dock's rows or look changed since the keyboard was last down: the panes went for the old room, away from its top. */
+    @Test public void aDockChangedOverTheKeyboardGivesThePanesItsNewRoom() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        int travel = down - height;
+        int now = down - 100;
+
+        up[0] = false;
+        desktop.beginKeyboardMove(false, travel, now - height);
+        desktop.keyboardMoveFrame(travel);
+        assertEquals("closed, before the view has that room", now, view.cutBelowPx(1), 1f);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, now));
+        idle();
+        desktop.keyboardMoveFrame(travel);
+        assertEquals("closed", now, view.cutBelowPx(1), 1f);
+        desktop.endKeyboardMove(false);
+        idle();
+        landSlides();
+
+        desktop.beginKeyboardMove(true, travel, height - now);
+        up[0] = true;
+        desktop.keyboardMoveFrame(travel);
+        assertEquals("setting out again", now, view.cutBelowPx(1), 1f);
+    }
+
     /** A Dock with rows it shows only with the keyboard down: a search gives more there, and each room stands as it was seen. */
     @Test public void aSearchGivesAnotherHeightWithTheKeyboardDown() {
         TilingDesktop desktop = twoRows();
@@ -3641,7 +3674,7 @@ public class TilingDesktopTest {
 
         up[0] = true;
         int travel = down - height + 100;
-        desktop.beginKeyboardMove(true, travel, height - down);
+        desktop.beginKeyboardMove(true, travel, height + 120 - (down + 200));
         desktop.setSearchGrowthPx(120, false);
         desktop.keyboardMoveFrame(travel);
         assertEquals("from where it stood", down + 200f, view.cutBelowPx(1), 1f);

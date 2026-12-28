@@ -329,7 +329,7 @@ public final class ControlBarLayout {
         float offset = mStackTranslationPx;
         if (mRowsUpPx == mRowsDownPx || offset <= 0f || !mLauncher.launcherKeyboardShown()
             || mLauncher.phoneKeyboardShown() || mLauncher.stack().held() || mLauncher.stack().keyboardFloating()
-            || mBar.homeInFront() || mBar.paletteOpen() || !mBar.form().ridesKeyboard()
+            || mSearch != null || mBar.homeInFront() || mBar.paletteOpen() || !mBar.form().ridesKeyboard()
             || Float.isNaN(mDrawnBottomAbovePx)) return Float.NaN;
         int gap = marginPx();
         int upTop = ControlBarPlacement.settledBottomPx(floorPx(), stackDrawnPx(), 0f, gap) + mRowsUpPx;
