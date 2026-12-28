@@ -9400,7 +9400,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (kind == DockHold.NONE || (hold && kind != DockHold.LOCKS)) return false;
         com.termux.app.controlbar.dock.DockAct act = second ? button.up() : button.tap();
         if (act == null) return false;
-        // A finger's hold lets go of a modifier that is on; this one is called Lock.
+        // A finger's hold lets go of a modifier already kept on; this one is called Lock.
         if (hold) mListener.onDockLock(this, act);
         else mListener.onDockAct(this, act, false);
         return true;
