@@ -6436,8 +6436,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The Workspaces' own view ends where their windows do: on the Dock, or beside it.
             View workspaces = mTilingDesktop.view();
             workspaces.getLocationOnScreen(location);
-            left = location[0];
-            right = left + workspaces.getWidth();
+            // Clear of a camera at its side, which the view goes on under.
+            left = location[0] + mTilingDesktop.clearLeftPx();
+            right = location[0] + mTilingDesktop.clearRightPx();
             bottom = location[1] + workspaces.getHeight();
         }
         out.set(left + sideInset, top + verticalInset, right - sideInset, bottom - verticalInset);
@@ -6687,6 +6688,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A floating card keeps a thin 3dp rim at the sides and none above and below: the card's
         // own 3dp top rim, which its handle is drawn in, and the keyboard's margins are rim enough.
         int innerPadding = floating ? Math.round(dpToPx(3)) : capsule ? Math.round(dpToPx(6)) : 0;
+        // Docked, the glass goes on under a camera at the screen's side, to the edge; its keys stand
+        // where they did.
+        int reachLeft = ChromePolicy.keyboardCameraReachPx(floating || capsule,
+            mLastDisplayCutoutInsetLeft, mLastNavigationInsetLeft);
+        int reachRight = ChromePolicy.keyboardCameraReachPx(floating || capsule,
+            mLastDisplayCutoutInsetRight, mLastNavigationInsetRight);
+        int leftMargin = horizontalMargin - reachLeft;
+        int rightMargin = horizontalMargin - reachRight;
         // Under Trmx's bar a docked keyboard keeps a band above its keys for its grab handle,
         // inside its glass (KeyboardGrip): the same room on Home and on a Workspace, so the
         // keyboard's height never changes with the place in front, nor with whether it is drawn.
@@ -6713,21 +6722,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ViewGroup.LayoutParams layoutParams = surfaceHost.getLayoutParams();
         if (layoutParams instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) layoutParams;
-            if (params.leftMargin != horizontalMargin || params.rightMargin != horizontalMargin
+            if (params.leftMargin != leftMargin || params.rightMargin != rightMargin
                 || params.topMargin != topMargin || params.bottomMargin != bottomMargin) {
-                params.leftMargin = horizontalMargin;
-                params.rightMargin = horizontalMargin;
+                params.leftMargin = leftMargin;
+                params.rightMargin = rightMargin;
                 params.topMargin = topMargin;
                 params.bottomMargin = bottomMargin;
                 surfaceHost.setLayoutParams(params);
                 changed = true;
             }
         }
-        if (surfaceHost.getPaddingLeft() != innerPadding
+        if (surfaceHost.getPaddingLeft() != innerPadding + reachLeft
             || surfaceHost.getPaddingTop() != innerTopPadding
-            || surfaceHost.getPaddingRight() != innerPadding
+            || surfaceHost.getPaddingRight() != innerPadding + reachRight
             || surfaceHost.getPaddingBottom() != innerBottomPadding) {
-            surfaceHost.setPadding(innerPadding, innerTopPadding, innerPadding, innerBottomPadding);
+            surfaceHost.setPadding(innerPadding + reachLeft, innerTopPadding, innerPadding + reachRight,
+                innerBottomPadding);
             changed = true;
         }
         if (changed) {
@@ -7266,11 +7276,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean meets = false;
         if (rail && bar != null && keys.getWidth() > 0 && bar.getWidth() > 0) {
             bar.getLocationInWindow(mRailEndProbe);
-            int barLeft = mRailEndProbe[0];
+            // The rail's glass runs on under a camera at its side, as the keyboard's does.
+            int foot = mControlBar.sideFootPx();
+            int barLeft = mRailEndProbe[0] - (left ? foot : 0);
             keys.getLocationInWindow(mRailEndProbe);
             com.termux.app.chrome.KeyboardShape.Clip base = mKeyboardBaseClip;
             meets = com.termux.app.controlbar.DockedSheet.railMeetsKeyboardEnd(left, barLeft,
-                bar.getWidth(), mRailEndProbe[0], keys.getWidth(),
+                bar.getWidth() + foot, mRailEndProbe[0], keys.getWidth(),
                 base == null ? 0f : left ? base.topLeft : base.topRight);
         }
         return com.termux.app.controlbar.DockedSheet.barSquaresKeyboardTop(isDockedForm(), rail,
@@ -8765,6 +8777,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         androidx.core.graphics.Insets cutoutInsets = insetsCompat.getInsets(Type.displayCutout());
         mLastDisplayCutoutInsetLeft = cutoutInsets.left;
         mLastDisplayCutoutInsetRight = cutoutInsets.right;
+        androidx.core.graphics.Insets navigationInsets = insetsCompat.getInsets(Type.navigationBars());
+        mLastNavigationInsetLeft = navigationInsets.left;
+        mLastNavigationInsetRight = navigationInsets.right;
         syncCameraKeepOut(insetsCompat);
         syncAzBarHosts();
         applyEdgeStacksAndInvalidate(pageLayout());
@@ -8778,6 +8793,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || rootRelativeLayout.getPaddingRight() != cutoutRight)) {
             rootRelativeLayout.setPadding(cutoutLeft, rootRelativeLayout.getPaddingTop(),
                 cutoutRight, rootRelativeLayout.getPaddingBottom());
+            // The Workspaces go on under the camera, and a Docked keyboard's glass: laid out for the
+            // new padding in the same pass.
+            syncControlBarPlacement();
+            dressInAppKeyboardHost();
         }
 
         applyTerminalSurfaceAppearance();
@@ -13416,9 +13435,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull java.util.List<com.termux.app.surfaces.SurfaceLongPressRoute.Box> out) {
                 com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
                 if (grip != null && grip.shown()) {
-                    com.termux.app.surfaces.SurfaceLongPressRoute.Box host =
-                        screenBoxOf(findViewById(R.id.inapp_keyboard_view_host));
-                    if (host != null) out.add(com.termux.app.surfaces.SurfaceLongPressRoute.gripBox(host,
+                    // The handle stands over the keys, which a camera at one side has the glass run on past.
+                    View glass = findViewById(R.id.inapp_keyboard_view_host);
+                    com.termux.app.surfaces.SurfaceLongPressRoute.Box host = screenBoxOf(glass);
+                    if (host != null) out.add(com.termux.app.surfaces.SurfaceLongPressRoute.gripBox(
+                        new com.termux.app.surfaces.SurfaceLongPressRoute.Box(host.left + glass.getPaddingLeft(),
+                            host.top, host.right - glass.getPaddingRight(), host.bottom),
                         grip.bandPx(), dpToPx(com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP)));
                 }
                 // The Floating card's handle band, over its top rim; the keyboard's container stands
@@ -14505,6 +14527,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Horizontal display-cutout insets from the last insets pass; the rail never draws narrower. */
     private int mLastDisplayCutoutInsetLeft;
     private int mLastDisplayCutoutInsetRight;
+    /** Android's navigation at the screen's sides (three buttons with the phone turned), px. */
+    private int mLastNavigationInsetLeft;
+    private int mLastNavigationInsetRight;
 
     /**
      * Re-lays every piece of chrome the arrangement decides, after the wall changes place or the

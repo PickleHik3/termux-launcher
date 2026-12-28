@@ -31,6 +31,13 @@ import java.util.Random;
  */
 public final class RetroEffectBinder {
 
+    /** A {@link Shape#bareRoom} that is wider than the room a bare pane fills: from where to where that is in it, px. */
+    public interface BareRoom {
+        int roomLeftPx();
+
+        int roomRightPx();
+    }
+
     /** The card a pane's effect is cut to, and what it is drawn over. */
     public interface Shape {
         /**
@@ -564,7 +571,9 @@ public final class RetroEffectBinder {
         for (View v = room; v != null && v != root; v = parentOf(v)) left += v.getLeft();
         float top = 0f;
         for (View v = mView; v != null && v != root; v = parentOf(v)) top += v.getTop();
-        float right = root.getWidth() - left - room.getWidth();
+        BareRoom sides = room instanceof BareRoom ? (BareRoom) room : null;
+        float right = root.getWidth() - left - (sides == null ? room.getWidth() : sides.roomRightPx());
+        if (sides != null) left += sides.roomLeftPx();
         float bottom = root.getHeight() - top - mCard[3];
         top += mCard[1];
         if (mDock == null || mDock.getRootView() != root) mDock = root.findViewById(R.id.control_bar);
