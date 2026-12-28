@@ -67,6 +67,10 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             mController.onDestroy();
         if (mActivity != null)
             mActivity.finish();
+        // The list is one for the whole process: a shell left in it keeps a later test's service running.
+        com.termux.shared.termux.shell.TermuxShellManager shells =
+            com.termux.shared.termux.shell.TermuxShellManager.getShellManager();
+        if (shells != null) shells.mTermuxSessions.clear();
     }
 
     @Test
