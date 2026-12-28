@@ -43,6 +43,7 @@ import com.termux.app.page.PageKind;
 import com.termux.app.terminal.PaneAttention;
 import com.termux.app.terminal.PaneSurfaceStyle;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
+import com.termux.app.tiling.desktop.LinuxFullScreen;
 import com.termux.app.wall.WallLinux;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
@@ -89,13 +90,8 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         void removeAllWindows();
         /** Goes to window {@code id}'s tile. */
         void goToWindow(long id);
-        /**
-         * Window {@code id}'s tile takes the whole screen ({@code on}: only the one in use may) or
-         * gives it back. False when it can't.
-         */
-        default boolean setFullScreen(long id, boolean on) { return false; }
-        /** Whether window {@code id}'s tile has the whole screen. */
-        default boolean isFullScreen(long id) { return false; }
+        /** Where a tile is given the whole screen; null while there are no tiles. */
+        @Nullable default LinuxFullScreen fullScreen() { return null; }
         void notice(@NonNull String text);
         /** A window opened or went, or one's app or icon changed. */
         void windowsChanged();
@@ -980,7 +976,7 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
             }
             boolean back = !w.fullScreenBefore;
             endFullScreen(w);
-            if (back) host.setFullScreen(id, false);
+            if (back) giveTheScreen(id, false);
             return;
         }
         if (w.fullScreen) {
@@ -991,8 +987,8 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         boolean again = w.fullScreenEndedAt > 0L && nowMs - w.fullScreenEndedAt < FULL_SCREEN_AGAIN_MS;
         boolean may = !again && !w.floating && !w.overParent() && !w.isWaylandDesktop()
             && !WaylandDesktopServer.isRootfulTitle(w.title);
-        boolean before = may && host.isFullScreen(id);
-        if (!before && !(may && host.setFullScreen(id, true))) {
+        boolean before = may && hasTheScreen(id);
+        if (!before && !(may && giveTheScreen(id, true))) {
             w.wantsFullScreen = may && w.openedAt > 0L && LinuxOpenings.isOpening(w.openedAt, nowMs);
             tellFullScreen(w);
             return;
@@ -1008,10 +1004,20 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
     public void onTilesLaidOut() {
         for (int i = 0; i < windows.size(); i++) {
             Win w = windows.valueAt(i);
-            if (!w.fullScreen || w.fullScreenAwaited || host.isFullScreen(w.id)) continue;
+            if (!w.fullScreen || w.fullScreenAwaited || hasTheScreen(w.id)) continue;
             w.fullScreenEndedAt = SystemClock.uptimeMillis();
             endFullScreen(w);
         }
+    }
+
+    private boolean giveTheScreen(long id, boolean on) {
+        LinuxFullScreen tiles = host.fullScreen();
+        return tiles != null && tiles.setLinuxFullScreen(id, on);
+    }
+
+    private boolean hasTheScreen(long id) {
+        LinuxFullScreen tiles = host.fullScreen();
+        return tiles != null && tiles.isLinuxFullScreen(id);
     }
 
     private void endFullScreen(@NonNull Win w) {
@@ -1220,8 +1226,9 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
             Boolean before = sFullScreen.get(w.id);
             w.fullScreen = w.fullScreenAwaited = before != null;
             w.fullScreenBefore = before != null && before;
-            // After a restart nothing has the whole screen, whatever the app was last told.
-            if (!w.fullScreen) tellFullScreen(w);
+            // After a restart nothing has the whole screen, whatever the app was last told; and what
+            // it asked while no launcher listened is answered.
+            tellFullScreen(w);
             addWindow(w.id, false);
         } else {
             openWindow(w, false);

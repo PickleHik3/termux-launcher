@@ -23406,12 +23406,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void goToWindow(long id) {
                     if (mTilingDesktop != null) mTilingDesktop.showLinuxWindow(id);
                 }
-                @Override public boolean setFullScreen(long id, boolean on) {
-                    return mTilingDesktop != null && mTilingDesktop.setLinuxFullScreen(id, on);
-                }
-                @Override public boolean isFullScreen(long id) {
-                    return mTilingDesktop != null && mTilingDesktop.isLinuxFullScreen(id);
-                }
+                @Override public com.termux.app.tiling.desktop.LinuxFullScreen fullScreen() { return mTilingDesktop; }
                 @Override public void notice(@NonNull String text) { showToast(text, true); }
                 @Override public void windowsChanged() {
                     if (mTilingDesktop != null && mLinuxWindows != null) {

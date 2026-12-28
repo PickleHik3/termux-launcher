@@ -108,7 +108,8 @@ import java.util.concurrent.Executors;
  * when the launcher pauses; a restart reads it back: a shell still running reattaches by its
  * handle, and one that is gone opens again in its saved directory.
  */
-public final class TilingDesktop implements TilingDesktopView.Listener, com.termux.app.tiling.DisplayPlaceEdit {
+public final class TilingDesktop implements TilingDesktopView.Listener, com.termux.app.tiling.DisplayPlaceEdit,
+    LinuxFullScreen {
 
     /** What the desktop needs from the activity. */
     public interface Host {
@@ -2545,6 +2546,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * The app of Linux host window {@code linuxId} asks for the whole screen, or to give it back.
      * Only the pane in use gets it, so an app out of sight or beside takes nothing from the user.
      */
+    @Override
     public boolean setLinuxFullScreen(long linuxId, boolean on) {
         long id = paneOfLinux(linuxId);
         if (mDestroyed || id == TilingStack.NO_PANE) return false;
@@ -2555,7 +2557,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return true;
     }
 
-    /** Whether the pane of Linux host window {@code linuxId} is full screen. */
+    @Override
     public boolean isLinuxFullScreen(long linuxId) {
         TilingPane pane = mStack.pane(paneOfLinux(linuxId));
         return pane != null && pane.isFullScreen();

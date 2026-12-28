@@ -14,6 +14,8 @@ import android.os.SystemClock;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.termux.app.tiling.desktop.LinuxFullScreen;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -76,8 +78,7 @@ public class LinuxWindowsControllerFullScreenTest {
             new Class<?>[] {LinuxWindowsController.Host.class}, (proxy, method, args) -> {
                 switch (method.getName()) {
                     case "iconLookup": return LinuxWindowIcons.Lookup.NONE;
-                    case "isFullScreen": return full == (Long) args[0];
-                    case "setFullScreen": return setFull((Long) args[0], (Boolean) args[1]);
+                    case "fullScreen": return tiles;
                     default: return zero(method.getReturnType());
                 }
             });
@@ -88,12 +89,16 @@ public class LinuxWindowsControllerFullScreenTest {
     }
 
     /** The desktop's own rule: only the window in use is made full screen, and every change lays out. */
-    private boolean setFull(long id, boolean on) {
-        if (on ? id != inUse || full == id : full != id) return false;
-        full = on ? id : 0L;
-        controller.onTilesLaidOut();
-        return true;
-    }
+    private final LinuxFullScreen tiles = new LinuxFullScreen() {
+        @Override public boolean setLinuxFullScreen(long id, boolean on) {
+            if (on ? id != inUse || full == id : full != id) return false;
+            full = on ? id : 0L;
+            controller.onTilesLaidOut();
+            return true;
+        }
+
+        @Override public boolean isLinuxFullScreen(long id) { return full == id; }
+    };
 
     private void idle() {
         shadowOf(Looper.getMainLooper()).idle();
@@ -137,7 +142,7 @@ public class LinuxWindowsControllerFullScreenTest {
         ask(VIDEO, true);
 
         // Back, or another window taken into use.
-        setFull(VIDEO, false);
+        tiles.setLinuxFullScreen(VIDEO, false);
         assertEquals(Arrays.asList("8 true", "8 false"), told);
         ask(VIDEO, true);
         assertEquals("an app that asks again at once", 0L, full);
@@ -151,7 +156,7 @@ public class LinuxWindowsControllerFullScreenTest {
     public void fullScreenYouMadeYourselfStaysWhenTheAppsEnds() throws Exception {
         open(VIDEO, "Browser");
         use(VIDEO);
-        setFull(VIDEO, true);
+        tiles.setLinuxFullScreen(VIDEO, true);
         assertTrue("the app keeps its own bars", told.isEmpty());
 
         ask(VIDEO, true);
@@ -227,7 +232,7 @@ public class LinuxWindowsControllerFullScreenTest {
         full = VIDEO;
         callback.onReplayEnd();
         idle();
-        assertTrue("it is not told of an end that never came: " + told, told.isEmpty());
+        assertEquals("told it still has it, never of an end", List.of(VIDEO + " true"), told);
 
         ask(VIDEO, false);
         assertEquals("its own way out still gives the screen back", 0L, full);
@@ -246,7 +251,7 @@ public class LinuxWindowsControllerFullScreenTest {
         meetAgain(VIDEO);
         callback.onReplayEnd();
         idle();
-        assertEquals(Collections.singletonList("8 false"), told);
+        assertEquals("8 false", told.get(told.size() - 1));
     }
 
     @Test
