@@ -42,7 +42,7 @@ public final class HomeFloor {
      */
     public void tell(@NonNull TilingDesktop desktop, @Nullable ControlBarLayout bar, boolean home, @Nullable View moving) {
         boolean up = home && !Float.isNaN(mKeyboardTopPx);
-        if (home && bar != null && bar.ridingKeyboard()) {
+        if (home && bar != null && bar.offRest()) {
             desktop.setHomeFloor(bar.standTopInWindowPx(), false);
         } else if (bar != null && !bar.isRail()) {
             desktop.setHomeFloor(up ? bar.restTopInWindowPx() : Float.NaN, true);

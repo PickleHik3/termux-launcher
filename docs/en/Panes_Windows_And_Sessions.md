@@ -144,6 +144,7 @@ float button, or leader+`V`.
 
 - Drag its titlebar to move it; resize it from its corner.
 - Tap one that lies behind another to bring it to the front.
+- On Home it moves up while the keyboard is open, so you see what you type, and back when it closes.
 - **Pin to all** keeps it showing on every Workspace. Leader+`O` (**Pop out pane**) floats the
   focused pane and pins it in one go.
 - **Float terminal** in Home's hold menu opens a new terminal floating on that Home page. A hold on

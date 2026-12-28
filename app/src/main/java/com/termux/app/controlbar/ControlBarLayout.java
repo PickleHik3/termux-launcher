@@ -1087,7 +1087,9 @@ public final class ControlBarLayout {
         ridePills();
         // The outline's top moves with the fold as well as the ride: a page ending on it hears both.
         int outlineTop = Math.round(drawnOutlineTopAbovePx());
-        if (top != mToldTopAbovePx || outlineTop != mToldOutlineTopAbovePx) {
+        boolean offRest = offRest();
+        if (top != mToldTopAbovePx || outlineTop != mToldOutlineTopAbovePx || offRest != mToldOffRest) {
+            mToldOffRest = offRest;
             mToldTopAbovePx = top;
             mToldOutlineTopAbovePx = outlineTop;
             mLauncher.barRode();
@@ -1238,6 +1240,14 @@ public final class ControlBarLayout {
         return mImeLiftPx == 0f || !mBar.form().ridesKeyboard() || Float.isNaN(mDrawnBottomAbovePx) ? 0f
             : mDrawnBottomAbovePx - settledBottomPx(marginPx());
     }
+
+    /** Whether a keyboard, the launcher's or Android's, has the bar away from its rest on this frame. */
+    public boolean offRest() {
+        return ridingKeyboard() || Math.abs(imeRidePx()) >= 0.5f;
+    }
+
+    /** {@link #offRest} as last told ({@link Host#barRode}): coming to rest is told though the top moves no more. */
+    private boolean mToldOffRest;
 
     /** The bar, the stack or the host was laid out again: the bar rides the stack's last frame from there. */
     private void rideAgain() {
