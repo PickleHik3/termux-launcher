@@ -1504,7 +1504,6 @@ com.termux.app.terminal.LegibilityPairs.backgroundFloor(int, TerminalContrastLev
 com.termux.app.terminal.MaterialTerminalColorScheme.createPaletteSet(Context, TerminalContrastLevel)
 com.termux.app.terminal.MaterialTerminalColorScheme.signature(Context, TerminalContrastLevel, int, Polarity)
 com.termux.app.terminal.Motion.floatDepthMs(Context)
-com.termux.app.terminal.PaneAmbient.flickerShade(float, float)
 com.termux.app.terminal.PaneAmbient.nextTearDelayMs(Random)
 com.termux.app.terminal.PaneContentFrame.retroStyle()
 com.termux.app.terminal.PaneGlass.rimRadiusPx(boolean, float)

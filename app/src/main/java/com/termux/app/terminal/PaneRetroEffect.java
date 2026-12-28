@@ -25,7 +25,7 @@ import com.termux.shared.logger.Logger;
  * the veil laid over all of it instead ({@code uVeil} 1), and each pixel is put out already divided
  * by what the veil will take there.
  *
- * <p>Each owner ({@link RetroEffectBinder}) holds one instance, which compiles its look's program once and
+ * <p>Each owner ({@link RetroEffectBinder}) holds one instance, which compiles each of its two programs once and
  * only re-writes uniforms (and re-wraps the effect) when what it draws moved.
  */
 public final class PaneRetroEffect {
@@ -207,11 +207,11 @@ public final class PaneRetroEffect {
         + "    half a = col.a;\n"
         // Light round what is bright, over the glass too: it fills what is not lit yet. Ink has none.
         + "    float2 g = float2(1.0, 0.8) * " + GLOW_DP + " * uDensity;\n"
-        + "    half3 round = content.eval(clamp(at - g, lo, hi)).rgb\n"
+        + "    half3 ring = content.eval(clamp(at - g, lo, hi)).rgb\n"
         + "        + content.eval(clamp(at + float2(-g.x, g.y), lo, hi)).rgb\n"
         + "        + content.eval(clamp(at + g, lo, hi)).rgb\n"
         + "        + content.eval(clamp(at + float2(g.x, -g.y), lo, hi)).rgb;\n"
-        + "    half3 glow = max(round * 0.25 - " + GLOW_FLOOR + ", 0.0)\n"
+        + "    half3 glow = max(ring * 0.25 - " + GLOW_FLOOR + ", 0.0)\n"
         + "        * (" + GLOW_WEIGHT + " / (1.0 - " + GLOW_FLOOR + ") * half(uAmount) * (1.0 - half(uInk)));\n"
         + "    float2 q = p * uScale + uOrigin;\n"
         + "    half gapHere = gapAt(q);\n"
@@ -233,7 +233,7 @@ public final class PaneRetroEffect {
         + "    half k = " + SHARPEN + " * half(step(0.0001, uBend.x) * (1.0 - uComposite));\n"
         + "    half3 sharp = clamp(rgb * (1.0 + 4.0 * k) - k * near, 0.0, a);\n"
         // The cable: luma over three pixels, colour over five, so a dither fuses into its shade.
-        + "    half3 wide = (rgb + beside + 0.5 * round) * 0.2;\n"
+        + "    half3 wide = (rgb + beside + 0.5 * ring) * 0.2;\n"
         + "    half yc = dot(0.25 * beside + 0.5 * rgb, LUMA);\n"
         + "    half3 cable = clamp(half3(yc) + wide - half3(dot(wide, LUMA)), 0.0, a);\n"
         + "    rgb = mix(sharp, cable, half(uComposite));\n"
@@ -270,7 +270,9 @@ public final class PaneRetroEffect {
         + "    return half4(rgb, a) * half(m);\n"
         + "}\n";
 
-    private Program mProgram;
+    /** Both are kept: Edit Workspace's CRT and TFT previews share an owner. */
+    private Program mCrt;
+    private Program mTft;
     private boolean mFailed;
 
     /** True on phones that run an AGSL shader at all. */
@@ -290,9 +292,12 @@ public final class PaneRetroEffect {
             return null;
         android.os.Trace.beginSection("Effect.retro.build");
         try {
-            boolean tube = style.usesCrt();
-            if (mProgram == null || mProgram.mTube != tube) mProgram = new Program(tube);
-            return mProgram.build(style, uniforms);
+            if (style.usesCrt()) {
+                if (mCrt == null) mCrt = new Program(true);
+                return mCrt.build(style, uniforms);
+            }
+            if (mTft == null) mTft = new Program(false);
+            return mTft.build(style, uniforms);
         } catch (RuntimeException e) {
             mFailed = true;
             Logger.logError(LOG_TAG, "retro shader failed, effect disabled: " + e);
@@ -324,7 +329,7 @@ public final class PaneRetroEffect {
             shader.setFloatUniform("uTint", tint[0], tint[1], tint[2], tint[3]);
             shader.setFloatUniform("uTintKeep", style.keepsColour() ? 1f : 0f);
             shader.setFloatUniform("uDim", u.dim);
-            shader.setFloatUniform("uLight", light(u.flicker, u.time));
+            shader.setFloatUniform("uLight", 1f - PaneAmbient.flickerShade(u.flicker, u.time));
             writeScreen(shader, style, u.period, u.amount);
             if (mTube) writeTube(shader, u);
             // The effect keeps the uniforms it was made with; the next write starts a new copy.
@@ -345,13 +350,6 @@ public final class PaneRetroEffect {
             shader.setFloatUniform("uEventT", u.eventT);
             shader.setFloatUniform("uSeed", u.seed);
         }
-    }
-
-    /** What the ambient flicker of depth {@code flicker} leaves of the light at {@code seconds}: two slow waves. */
-    private static float light(float flicker, float seconds) {
-        double turn = 2.0 * Math.PI * seconds;
-        double wave = Math.sin(turn * 1.3) * 0.6 + Math.sin(turn * 0.37 + 1.7) * 0.4;
-        return (float) (1.0 - flicker * (0.5 + 0.5 * wave));
     }
 
     /** The uniforms {@link RetroVeil#AGSL} declares. */

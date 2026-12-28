@@ -95,6 +95,8 @@ public class StarfieldShaderParityTest {
     public void theLayerTablesMatch() throws IOException {
         List<float[]> wall = glslRows(asset());
         List<float[]> pane = agslRows(StarfieldEffect.AGSL);
+        assertTrue("each layer read from its own start", body(StarfieldEffect.AGSL, "half4 main")
+            .matches("(?s).*uFar.*uMid.*uNear.*"));
         assertEquals("three layers in the wallpaper", 3, wall.size());
         assertEquals("three layers in the pane", 3, pane.size());
         String[] cols = {"pan", "seed", "cells", "density", "size", "bright", "glint"};

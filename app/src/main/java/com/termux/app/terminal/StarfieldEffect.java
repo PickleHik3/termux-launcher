@@ -64,6 +64,7 @@ public final class StarfieldEffect {
         // How far in from the left, the top, the right and the bottom the sky fades out, in px; 0
         // for an edge it is cut at.
         + "uniform float4 uFade;\n"
+        // Named, so that layer() holds only the numbers the wallpaper's own has.
         // How many of a star's core radii its light reaches: past it the halo is under a thousandth.
         + "const float REACH = 3.8;\n"
         // The same for a glint, which is as wide as a star of this core.
