@@ -29,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -330,6 +331,8 @@ public final class TaiRemoteClient {
         }
         outgoing.put("stream", true);
         if (format == TaiRemoteFormat.MESSAGES) outgoing = TaiMessagesFormat.request(outgoing);
+        for (String key : TUNING) if (REFUSED.contains(refusal(outgoing, key))) outgoing.remove(key);
+        JSONObject wanted = outgoing;
         long started = System.currentTimeMillis();
         HttpURLConnection connection = null;
         try {
@@ -343,7 +346,10 @@ public final class TaiRemoteClient {
                 }
                 write(connection, outgoing.toString());
                 int status = connection.getResponseCode();
-                if (status >= 200 && status < 300) break;
+                if (status >= 200 && status < 300) {
+                    for (String key : TUNING) if (wanted.has(key) && !outgoing.has(key)) REFUSED.add(refusal(wanted, key));
+                    break;
+                }
                 String retryAfter = connection.getHeaderField("Retry-After");
                 String errorBody = readAll(connection.getErrorStream());
                 cancel.detach(connection);
@@ -637,6 +643,19 @@ public final class TaiRemoteClient {
         if (sent.has("reasoning_effort") && (error.contains("reasoning_effort") || error.contains("reasoning effort")
             || error.contains("reasoning.effort") || error.contains("thinking"))) return without(sent, "reasoning_effort");
         return null;
+    }
+
+    /** What an answer goes on without when a service does not take it. */
+    private static final String[] TUNING = {"temperature", "reasoning_effort"};
+    /**
+     * The values of those a service would not take from a model and then answered without, until the process
+     * ends: an agent asks once a step, and each would be refused first. As few as the user tries out.
+     */
+    private static final Set<String> REFUSED = ConcurrentHashMap.newKeySet();
+
+    @NonNull
+    private String refusal(@NonNull JSONObject body, @NonNull String key) {
+        return baseUrl + " " + body.optString("model") + " " + key + " " + body.opt(key);
     }
 
     @NonNull
