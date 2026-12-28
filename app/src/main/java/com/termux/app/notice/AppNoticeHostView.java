@@ -136,7 +136,8 @@ public final class AppNoticeHostView extends LinearLayout {
         setLayoutDirection(LAYOUT_DIRECTION_LOCALE);
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
-        setClickable(true);
+        // For TalkBack, whose tap is a click and no touch; a finger's tap is read in onTouchEvent.
+        setOnClickListener(v -> activateOrDismiss());
         setFocusable(false);
         setVisibility(GONE);
         setMinimumHeight(Math.round(dp(MIN_HEIGHT_DP)));
@@ -456,7 +457,8 @@ public final class AppNoticeHostView extends LinearLayout {
 
     /** Fades the current message out, then shows the next one or leaves the row empty. */
     private void leaveAndAdvance() {
-        mHoldRunnable = null;
+        // Taken down before its time, its timer would otherwise end the hold of the notice after it.
+        cancelHold();
         if (mActive == null) return;
         // It stops holding the pill the moment it starts leaving, not when the fade finishes.
         // Anything raised during those 160ms then gets a clean entrance of its own instead of
@@ -625,6 +627,8 @@ public final class AppNoticeHostView extends LinearLayout {
 
     private void settleBack() {
         mSwiping = false;
+        // Taken down under the finger, it is already on its way out.
+        if (mActive == null) return;
         animate().cancel();
         animate()
             .translationX(0f)
