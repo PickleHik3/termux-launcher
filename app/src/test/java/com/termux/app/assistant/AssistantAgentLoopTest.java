@@ -165,6 +165,16 @@ public class AssistantAgentLoopTest {
         return new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
+    /** Seen from Qwen: the page showed an answer with nothing in it. */
+    @Test
+    public void aMoodAloneIsNoAnswer() {
+        replies.add("[[mood: calm 0.2]]");
+        engine.send(chat, "are you there?");
+        List<AssistantMessage> all = store.messages(chat);
+        assertEquals(AssistantMessage.STATE_ERROR, all.get(all.size() - 1).state);
+        assertEquals(AssistantMessage.ERROR_EMPTY_ANSWER, all.get(all.size() - 1).errorCode);
+    }
+
     @Test
     public void itWorksInTheChatsFolderAndTheChatKeepsWhatItDid() throws Exception {
         replies.add(new String[] {"I'll write it.", "write", "{\"path\":\"hello.sh\",\"content\":\"echo hi from script\\n\"}"});
