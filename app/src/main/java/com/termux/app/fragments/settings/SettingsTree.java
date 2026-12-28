@@ -203,8 +203,6 @@ public final class SettingsTree {
         String notifications = PAGES + "NotificationsPreferencesFragment";
         section(Section.NOTIFICATIONS, notifications, R.string.settings_destination_notifications,
             R.xml.notifications_preferences);
-        page(notifications, PAGES + "EssentialNotificationRulesFragment",
-            R.string.settings_essential_notifications_title, 0);
         page(notifications, PAGES + "NotificationHistoryFragment", R.string.notif_history_title, 0);
 
         String ai = PAGES + "TaiPreferencesFragment";

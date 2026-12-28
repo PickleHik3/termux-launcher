@@ -26,17 +26,16 @@ opens a picker over every item you do not have yet. Inside the launcher, plain `
 nothing after it opens the store in a window of its own.
 
 ## What's in the store
-<!-- asked: how do I see what an item does | dawn does not respond to ctrl slash | tlstore info dawn -->
+<!-- asked: how do I see what an item does | which programs does tlstore have | tlstore info kitten -->
 
-Each item brings whatever it needs along with it. `tlstore list` shows what your edition has, and
-`tlstore info <name>` says more about one.
+Each item brings whatever it needs along with it. This is not the whole store: `tlstore list` shows
+everything your edition has, and `tlstore info <name>` says more about one.
 
 | Item | What you get |
 | --- | --- |
 | `btop` | A resource monitor that sees the whole phone, run as the shell user through [Shizuku](Shizuku.md#the-privileged-lane). Launcher only. |
 | `claude-code` | Claude Code, Anthropic's coding agent for the terminal. About 200 MB. Sign in by running `claude`. |
 | `codex` | Codex, OpenAI's coding agent, from Termux's own package, about 400 MB (in the io.vaj.tl edition, the last codex-termux build, about 275 MB). Sign in by running `codex`. |
-| `dawn` | A writing pad for the terminal: your markdown takes shape as you type. |
 | `fastfetch` | System information beside an animated logo. Launcher only. |
 | `fish-shell` | The fish shell with the launcher's setup: a prompt that follows your wallpaper colours, `eza`, `zoxide` and two plugins. |
 | `herdr` | Herdr, a workspace for coding agents: they keep working after you close the terminal, and it shows which one needs you. |
@@ -52,14 +51,11 @@ Each item brings whatever it needs along with it. `tlstore list` shows what your
 | `tuios` | A window manager for the terminal that shows what your coding agents are doing. |
 
 **Not every edition has every item.** `mesa-wayland-egl`, `pulse-aaudio-sink` and `terminal-browser` are for
-the Termux edition only. `claude-code`, `codex`, `dawn`, `fastfetch` and `opencode` are for the Termux and
+the Termux edition only. `claude-code`, `codex`, `fastfetch` and `opencode` are for the Termux and
 VAJ editions, and `herdr-gui` and `herdr-nightglass` cannot be installed on Trmx or Nix. The rest are for
 all.
 
 The coding agents' own updaters are switched off; `tlstore upgrade` is how they get new versions.
-**dawn** asks the launcher's AI with `Ctrl+/`, using the model picked for **Assistant** in the [AI features](On_Device_AI.md#what-uses-it), and finds notes by meaning through the
-**Dawn notes** feature. When the Assistant uses an online model, your open note goes to it too, unless
-you picked a model on the phone in Dawn's own chat; see [Online model](On_Device_AI.md#online-model).
 
 The wallpaper-matching prompt theme and the Neovim colour scheme are not tlstore items: they are
 set up from **Settings → Workspace → TUI app themes**. See

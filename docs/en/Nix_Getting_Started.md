@@ -236,10 +236,6 @@ of minutes. Let it run foregrounded, or drop the override.
 **A switch failed with an option error.** You almost certainly edited the wrong file — see the
 table above.
 
-**`nvim` complains in `:checkhealth`.** If your config was created before the template shipped the
-full neovim toolchain, a few packages are missing — see
-[Neovim / LazyVim](Nix_Package_Management.md#neovim--lazyvim) for the exact lines to add.
-
 **The glass bars are not blurred.** Unrelated to Nix: the launcher needs permission to read your
 wallpaper. **Settings → System → Permissions & services → Wallpaper access**, or set a wallpaper from inside
 the launcher, which needs no permission at all.
@@ -258,7 +254,7 @@ the launcher, which needs no permission at all.
 <!-- asked: where can i find the nix reference | i need help beyond this getting started page | nix package management reference -->
 
 - [Nix package management](Nix_Package_Management.md) — the reference for this edition, including
-  the animated fastfetch overlay and the full sshd details.
+  the full sshd details.
 - [Nix fork differences](Nix_Fork_Differences.md) — what this fork changes versus upstream nix-on-droid.
 - [Using the launcher](Launcher_Usage.md) — the launcher itself is identical across editions.
 - [Nix manual](https://nix.dev) and the

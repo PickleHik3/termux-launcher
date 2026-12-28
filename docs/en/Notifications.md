@@ -4,8 +4,7 @@
 The launcher can show your Android notifications in four ways: dots on app icons, the Dock's
 **Notifications** status item, two widgets, and a history your shell can search. Dots and history
 are under **Settings → Home → Notifications**. Notification access itself is under **Settings →
-System → Permissions & services**. (The pinned notification cards of 1.x sat in the status bar,
-which 2.0 replaces with the Dock; they are not offered in 2.0.)
+System → Permissions & services**. The pinned notification cards of 1.x are gone in 2.0.
 
 ## Notification access
 <!-- asked: how do i turn on notification access for the launcher? | my notifications are not showing up because access is off | turn on notification access -->

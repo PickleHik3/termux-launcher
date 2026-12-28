@@ -29,13 +29,13 @@ public class SetupCardsTest {
 
     @Test
     public void everyoneGetsPermissionCards() {
-        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,",
+        assertEquals("shizuku,accessibility,notifications,notificationAccess,",
             ids(build(false, false, false, new SetupCards.Stored())));
     }
 
     @Test
     public void optionalCardsFollowTheirFacts() {
-        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,display,ai,home,",
+        assertEquals("shizuku,accessibility,notifications,notificationAccess,display,ai,home,",
             ids(build(true, true, true, new SetupCards.Stored())));
         assertTrue(ids(build(true, false, false, new SetupCards.Stored())).contains("display"));
         assertFalse(ids(build(true, false, false, new SetupCards.Stored())).contains("ai"));
@@ -59,7 +59,7 @@ public class SetupCardsTest {
         List<SetupCards.Card> cards = build(false, false, false, stored, SetupCards.SHIZUKU);
         assertEquals(SetupCards.State.DONE, cards.get(0).state);
         assertEquals(SetupCards.State.DISMISSED, cards.get(1).state);
-        assertEquals(3, SetupCards.openCount(cards));
+        assertEquals(2, SetupCards.openCount(cards));
     }
 
     @Test
@@ -67,12 +67,12 @@ public class SetupCardsTest {
         SetupCards.Stored stored = new SetupCards.Stored();
         stored.completeStep(SetupCards.DISPLAY, 0);
         stored.completeStep(SetupCards.DISPLAY, 1);
-        SetupCards.Card display = build(true, false, false, stored).get(5);
+        SetupCards.Card display = build(true, false, false, stored).get(4);
         assertEquals(SetupCards.DISPLAY, display.id);
         assertEquals(2, display.completed);
         assertEquals(SetupCards.State.OPEN, display.state);
         stored.completeStep(SetupCards.DISPLAY, 2);
-        assertEquals(SetupCards.State.DONE, build(true, false, false, stored).get(5).state);
+        assertEquals(SetupCards.State.DONE, build(true, false, false, stored).get(4).state);
     }
 
     @Test
@@ -113,7 +113,7 @@ public class SetupCardsTest {
         SetupCards.Facts facts = new SetupCards.Facts(false, true, false);
         SetupCards.Stored stored = new SetupCards.Stored();
         for (String id : new String[] {SetupCards.SHIZUKU, SetupCards.ACCESSIBILITY,
-            SetupCards.NOTIFICATIONS, SetupCards.NOTIFICATION_ACCESS, SetupCards.PINNED})
+            SetupCards.NOTIFICATIONS, SetupCards.NOTIFICATION_ACCESS})
             stored.setDismissed(id, true);
         List<SetupCards.Card> untouched = SetupCards.build(facts, stored,
             java.util.Collections.emptySet());
@@ -190,9 +190,9 @@ public class SetupCardsTest {
     public void reopenStillWorksAndIsUnaffectedBySeen() {
         SetupCards.Stored stored = new SetupCards.Stored();
         stored.markSeen(build(false, false, false, stored));
-        stored.setDismissed(SetupCards.PINNED, true);
-        stored.setDismissed(SetupCards.PINNED, false);
-        assertEquals(SetupCards.State.OPEN, build(false, false, false, stored).get(4).state);
+        stored.setDismissed(SetupCards.NOTIFICATION_ACCESS, true);
+        stored.setDismissed(SetupCards.NOTIFICATION_ACCESS, false);
+        assertEquals(SetupCards.State.OPEN, build(false, false, false, stored).get(3).state);
         assertTrue(SetupCards.openCount(build(false, false, false, stored)) > 0);
         assertFalse(dueAtLaunch(stored, false, false, false));
     }
@@ -232,7 +232,7 @@ public class SetupCardsTest {
         SetupCards.Stored stored = new SetupCards.Stored();
         List<SetupCards.Card> cards = withGraphics(MesaFirstSetup.CardState.WAITING, stored,
             SetupCards.SHIZUKU, SetupCards.ACCESSIBILITY, SetupCards.NOTIFICATIONS,
-            SetupCards.NOTIFICATION_ACCESS, SetupCards.PINNED, SetupCards.HOME);
+            SetupCards.NOTIFICATION_ACCESS, SetupCards.HOME);
         stored.startSeen();
         assertFalse(SetupCards.isDueForLaunch(true, cards, false, stored));
         assertFalse(SetupCards.isDue(true, cards));

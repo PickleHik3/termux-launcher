@@ -99,7 +99,7 @@ final class AssistantHelpTurn {
      * on-device model, which gets only the best few sections, they count for less.
      */
     private static final java.util.Set<String> SPECIAL_PAGES = new java.util.HashSet<>(java.util.Arrays.asList(
-        "Agent_Skills.md", "Agent_Status.md", "Building_Terminal_Showcase_Tools.md", "Developer_Docs.md",
+        "Agent_Skills.md", "Agent_Status.md", "Developer_Docs.md",
         "LauncherCtl.md", "LauncherCtl_API.md", "Linux_Environment.md", "Moving_To_Trmx.md", "Nix_Fork_Differences.md",
         "Nix_Getting_Started.md", "Nix_Package_Management.md", "On_Device_AI_Backends.md",
         "Programs_Inside_The_Terminal.md", "Settings_Reference.md", "Terminal_Kitty_Protocols.md",

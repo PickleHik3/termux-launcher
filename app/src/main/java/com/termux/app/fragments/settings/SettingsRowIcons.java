@@ -182,7 +182,7 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_tour, "app_launcher_setup_rerun", "app_launcher_setup_cards");
 
         // Dock & drawer, app search
-        key(R.drawable.ic_ms_push_pin, "app_launcher_default_buttons", "essential_notification_rules_manage");
+        key(R.drawable.ic_ms_push_pin, "app_launcher_default_buttons");
         key(R.drawable.ic_ms_grid_view, "app_launcher_drawer_layout");
         key(R.drawable.ic_ms_search, "app_launcher_sub_search");
         key(R.drawable.ic_ms_tag, "app_launcher_input_char");

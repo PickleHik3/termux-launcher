@@ -140,7 +140,10 @@ public final class TaiFeaturePlan {
     @NonNull public final Reason residencyReason;
     /** What the feature does with no model; {@code NONE} when it has one. */
     @NonNull public final TaiTierPolicy.WithoutModel without;
-    /** The routing's fallback, {@code remote/<id>}, for when the local model cannot load; {@code null} without one. */
+    /**
+     * The routing's fallback, {@code remote/<id>}, for when Automatic's local model cannot load; {@code null}
+     * without one, and always for a model the user picked.
+     */
     @Nullable public final String remoteFallback;
     /** The model file is a quarter of the RAM class or more: "May close apps running in the background". */
     public final boolean warnBackground;
@@ -209,10 +212,10 @@ public final class TaiFeaturePlan {
         // Nothing resolved at all reads as "not set", not as the feature's model-less choice.
         TaiTierPolicy.WithoutModel without = resolution.source == TaiFunctionModels.Source.NONE
             ? TaiTierPolicy.WithoutModel.NONE : resolution.without;
-        boolean pickedOff = resolution.source == TaiFunctionModels.Source.PICK
-            && resolution.modelId == null && !resolution.isRemote();
-        // Local goes first: the provider is the fallback of a local-first routing.
-        String routedFallback = models.remote().prefersRemote() || pickedOff ? null : models.remoteModelFor(feature);
+        // Local goes first: the provider is the fallback of a local-first routing, and of Automatic only.
+        // A model on the phone the user picked, or no model at all, is a choice to keep the text here.
+        String routedFallback = models.remote().prefersRemote() || modelReason == Reason.PICK
+            ? null : models.remoteModelFor(feature);
         Residency residency = residencyFor(feature, residents, nowMs, memoryTight);
 
         if (resolution.isRemote()) {

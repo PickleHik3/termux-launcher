@@ -24,7 +24,7 @@ Open **Settings → AI features**. The page asks two questions, and keeps the re
   [**Local model**](#local-model), and, once an online model is set up, **Use first**: which of the two
   answers when both can.
 - **What uses it**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
-  and **Dawn notes**, each with where it runs now. See [What uses it](#what-uses-it).
+  and search by meaning, each with where it runs now. See [What uses it](#what-uses-it).
 - **More**: **Benchmark**, **Local API** (**API base URL**, **Load models automatically**, **Require API
   token**, **LAN access**), **Advanced** (**Parameters**, the global overrides such as **Idle unload**,
   10 minutes by default, **Memory limits**, **Runtime logs** and **Share diagnostics log**; see
@@ -71,25 +71,26 @@ own, with your own key. The app never ships a key.
 
 What you send to a feature that uses the online model goes to that service. These can use it:
 
-- the **Assistant**, and with it any program that uses the launcher's AI without naming a model. **Dawn** is
-  one: it sends the note you have open when you open its chat, and can send it by itself while you write,
-  to read it and to give it a title. To keep your notes on the phone, pick a model
-  on the phone in Dawn's own chat;
+- the **Assistant**, and with it any program that uses the launcher's AI without naming a model. What such a
+  program sends goes online too; to keep it on the phone, have the program name a model on the phone;
 - **Tidy dictation**, which sends the text, never the sound;
 - **App categories**, which sends your app list.
 
-**Read aloud**, the **On-device** speech engine and Dawn's search through your notes always run on the
+**Read aloud**, the **On-device** speech engine and search by meaning (embeddings) always run on the
 phone. With **Speech engine** on **Android system**, your voice goes to the phone's own recognizer, and its
 maker decides whether that sends it online.
 
 **Use first: Local does not keep everything on the phone.** Once an online model is set up:
 
-- a feature with no local model to run uses the online one, on a phone too small for a local model too;
-- **Tidy dictation** also sends the text there when its local model has no room in memory, even one you
-  picked yourself.
+- a feature on **Automatic** uses the online one when it has no local model to run. The Assistant can run any
+  installed chat model. **Tidy dictation** and **App categories** run only
+  [their own](#device-tiers-and-what-automatic-picks), and on a phone with 6 GB of RAM or less none, so there
+  they always go online;
+- **Tidy dictation** on **Automatic** also sends the text there when its local model has no room in memory.
+  With a local model you picked, the text stays on the phone and is left as heard at those times.
 
-To keep what you dictate on the phone, use the **On-device** speech engine and set Tidy dictation to **Raw
-text** or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
+To keep what you dictate on the phone, use the **On-device** speech engine, and for Tidy dictation pick a
+model under **Local** and keep it installed, set **Raw text**, or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
 [Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
 ## Local model
@@ -123,12 +124,14 @@ feature runs now: **Local**, **Online**, **Off** or **Not set**.
 
 | Feature | What it does |
 | --- | --- |
-| **Assistant** | The chat model for the Assistant page, Dawn chat and any program that names no model |
+| **Assistant** | The chat model for the Assistant page and any program that names no model |
 | **Dictation** | Turns speech into text for [dictation](Voice_Input.md) |
 | **Tidy dictation** | Cleans up a dictation once you stop |
 | **Read aloud** | Speaks text for [text to speech](Text_To_Speech.md) |
 | **App categories** | Sorts the app drawer into categories |
-| **Dawn notes** | Lets Dawn notes find notes by meaning |
+
+The last row picks the model for search by meaning: the Assistant finds settings with it, and programs use
+it through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings).
 
 **Dictation**, **Tidy dictation** and **Read aloud** open their own page, with the model and the
 settings together. The others open a picker with up to five sections:
@@ -158,11 +161,11 @@ The launcher puts the phone in a tier by its RAM. Swap and "virtual RAM" do not 
 | Tidy dictation | Raw text | Gemma 4 E2B | Gemma 4 E2B |
 | Read aloud | KittenTTS Nano 0.8 | KittenTTS Nano 0.8 | KittenTTS Nano 0.8 |
 | App categories | Off | Gemma 4 E2B | Gemma 4 E4B |
-| Dawn notes | EmbeddingGemma 2 Text 270M | EmbeddingGemma 2 Text+Vision 440M | EmbeddingGemma 2 Text+Vision 440M |
+| Search by meaning (embeddings) | EmbeddingGemma 2 Text 270M | EmbeddingGemma 2 Text+Vision 440M | EmbeddingGemma 2 Text+Vision 440M |
 
 Whisper picks the English-only file when the phone is set to English. When the automatic pick is
 not installed, the feature falls back down its chain: for example, Tidy dictation tries E4B next
-and then raw text, and Dawn notes takes the other EmbeddingGemma 2 file and then
+and then raw text, and search by meaning takes the other EmbeddingGemma 2 file and then
 EmbeddingGemma 300M.
 
 ## Connect an AI app
