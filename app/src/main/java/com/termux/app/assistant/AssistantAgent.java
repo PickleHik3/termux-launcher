@@ -1,12 +1,12 @@
 package com.termux.app.assistant;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.ai.AgentAnswers;
 import com.termux.app.assistant.agent.AgentCompaction;
 import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
@@ -59,6 +59,8 @@ final class AssistantAgent {
     @NonNull private final Function<String, Integer> window;
     /** How a long chat is summed up; pi's own until the user says otherwise. */
     @NonNull private Supplier<AgentCompaction.Settings> compaction = () -> AgentCompaction.Settings.DEFAULT;
+    /** What the user set for the model, as a request carries it. */
+    @NonNull private Supplier<Map<String, Object>> options = java.util.Collections::emptyMap;
     /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
     private final Map<Long, Set<String>> activated = new ConcurrentHashMap<>();
     /** What the prompt says besides the place: where the guide lies and how the launcher is driven. Null for nothing. */
@@ -82,9 +84,6 @@ final class AssistantAgent {
         this.window = window;
     }
 
-    /** The preference that turns agent answers on, in the page's preferences, while they are being built. */
-    static final String KEY_ENABLED = "agent";
-
     /** The agent of this phone: the plain tools, in Termux. */
     @NonNull
     static AssistantAgent forApp(@NonNull Context app, @NonNull Supplier<SettingsRegistry> registry,
@@ -96,15 +95,17 @@ final class AssistantAgent {
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
         File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");
         String build = String.valueOf(app.getApplicationInfo().sourceDir) + " " + new File(app.getApplicationInfo().sourceDir).lastModified();
-        SharedPreferences prefs = app.getSharedPreferences(AssistantPageController.PREFS, Context.MODE_PRIVATE);
-        String appName = String.valueOf(app.getApplicationInfo().loadLabel(app.getPackageManager()));
+        String appName = AgentAnswers.appName(app);
         String system = "Android " + Build.VERSION.RELEASE + ", " + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
+        AssistantAgentSettings settings = new AssistantAgentSettings(app);
+        Function<String, Integer> known = windows(app);
         return new AssistantAgent(tools, new File(TermuxConstants.TERMUX_HOME_DIR_PATH),
-            () -> prefs.getBoolean(KEY_ENABLED, false), () -> ApprovalMode.AUTO, () -> null,
+            () -> AgentAnswers.enabled(app), settings::mode, settings::instructions,
             (folder, model) -> new AgentPrompt.Place(appName, system, new File(AssistantBash.shell()).getName(),
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
-            windows(app))
+            model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
+            .asking(settings::compaction, settings::options)
             .with(() -> docs(guide), () -> {
                 try {
                     AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
@@ -157,9 +158,22 @@ final class AssistantAgent {
         return this;
     }
 
+    /** {@code compaction}: how a long chat is summed up. {@code options}: what a request carries of the user's. */
+    @NonNull
+    AssistantAgent asking(@NonNull Supplier<AgentCompaction.Settings> compaction, @NonNull Supplier<Map<String, Object>> options) {
+        this.compaction = compaction;
+        this.options = options;
+        return this;
+    }
+
     @NonNull
     AgentCompaction.Settings compaction() {
         return compaction.get();
+    }
+
+    @NonNull
+    Map<String, Object> options() {
+        return options.get();
     }
 
     void prepare() {

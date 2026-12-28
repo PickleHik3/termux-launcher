@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_set_default">Обычно</string>
+    <string name="assistant_set_auto">Авто</string>
+    <string name="assistant_set_ask_title">Спрашивать перед</string>
+    <string name="assistant_set_ask_line">Что Ассистент согласует с вами, прежде чем сделать.</string>
+    <string name="assistant_set_ask_every">Любым изменением</string>
+    <string name="assistant_set_ask_files">Изменением ваших файлов и настроек</string>
+    <string name="assistant_set_ask_deleting">Только удалением и переносом ваших файлов</string>
+    <string name="assistant_set_instructions_title">Инструкции</string>
+    <string name="assistant_set_instructions_line">Что Ассистент узнаёт в начале каждого чата.</string>
+    <string name="assistant_set_temperature_title">Температура</string>
+    <string name="assistant_set_temperature_line">Низкая — ответы ровнее, высокая — разнообразнее.</string>
+    <string name="assistant_set_thinking_title">Размышление</string>
+    <string name="assistant_set_thinking_line">Как долго модель думает перед ответом.</string>
+    <string name="assistant_set_thinking_low">Мало</string>
+    <string name="assistant_set_thinking_medium">Средне</string>
+    <string name="assistant_set_thinking_high">Много</string>
+    <string name="assistant_set_window_title">Окно контекста</string>
+    <string name="assistant_set_window_line">Какую часть чата модель принимает за раз, в токенах.</string>
+    <string name="assistant_set_summarise_title">Сокращать длинные чаты</string>
+    <string name="assistant_set_summarise_line">Пересказывает старую часть, чтобы длинный чат мог продолжаться.</string>
+    <string name="assistant_set_summarise_at_title">Сокращать с</string>
+    <string name="assistant_set_summarise_at_line">До какой длины чат дорастает перед этим, в токенах.</string>
+</resources>

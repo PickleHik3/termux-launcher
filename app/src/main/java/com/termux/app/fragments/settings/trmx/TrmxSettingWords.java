@@ -33,6 +33,12 @@ final class TrmxSettingWords {
     }
 
     static {
+        put(SettingDeclarations.ASSISTANT_ASK_BEFORE.id, R.string.assistant_set_ask_title, R.string.assistant_set_ask_line);
+        put(SettingDeclarations.ASSISTANT_TEMPERATURE.id, R.string.assistant_set_temperature_title, R.string.assistant_set_temperature_line);
+        put(SettingDeclarations.ASSISTANT_THINKING.id, R.string.assistant_set_thinking_title, R.string.assistant_set_thinking_line);
+        put(SettingDeclarations.ASSISTANT_CONTEXT_WINDOW.id, R.string.assistant_set_window_title, R.string.assistant_set_window_line);
+        put(SettingDeclarations.ASSISTANT_SUMMARISE.id, R.string.assistant_set_summarise_title, R.string.assistant_set_summarise_line);
+        put(SettingDeclarations.ASSISTANT_SUMMARISE_AT.id, R.string.assistant_set_summarise_at_title, R.string.assistant_set_summarise_at_line);
         put(SettingDeclarations.HOME_AI_PAGE.id, R.string.setting_home_ai_page_name,
             R.string.setting_home_ai_page_line);
         put(SettingDeclarations.HOME_LOCK_LAYOUT.id, R.string.settings_home_layout_locked_title,

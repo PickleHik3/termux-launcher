@@ -71,7 +71,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     AssistantChatView.Listener, AssistantComposer.Listener, AssistantThreadAdapter.Actions,
     AssistantChatsView.ImeListener, AssistantModelSheet.Host {
 
-    static final String PREFS = "assistant_page";
+    static final String PREFS = com.termux.ai.AgentAnswers.PREFS;
     private static final String KEY_MIC_ASKED = "mic_asked";
     private static final int REQUEST_MIC = 0x4153;
     private static final long SNACKBAR_MS = 4000L;

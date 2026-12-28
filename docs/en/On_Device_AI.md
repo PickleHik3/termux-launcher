@@ -204,7 +204,7 @@ each app. Tap an app's line to open its notification.
 - The summary stays in the chat until you delete it.
 
 ## Let the Assistant run commands
-<!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command -->
+<!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | change the assistant's instructions | set the temperature of the model | make the model think longer -->
 
 With an [online model](#online-model), the Assistant can run commands for you. Ask for what
 you want done, such as "build the project in ~/site and fix what fails". A local model answers
@@ -227,6 +227,20 @@ Workspace with a pane for each program, and goes there while it works.
   chat. **Go to** under the answer takes you back there.
 - **Show** under an answer lists the commands it ran and what they printed. **Open in Workspace** makes
   its terminal one of yours; that chat can still use it.
+
+**Settings › AI features › Assistant** has more to choose. A change counts from the next answer, and only
+for answers from an online model.
+
+- **Ask before** is what the Assistant checks with you first: every change, changes to your files and
+  settings, or only deleting and moving your files.
+- **Instructions** is the text the Assistant gets at the start of every chat. Write your own, such as
+  "Answer in Spanish"; **Reset** brings the app's text back.
+- **Temperature** and **Thinking** go to the model with each question. **Default** leaves them to the
+  model's service, and a service that does not take them answers without them.
+- **Context window** is how much of a chat the model takes at once. Leave it on **Auto** unless answers
+  forget what was said, or the service says the chat is too long.
+- **Summarise long chats** sums up the older part of a chat instead of leaving it out, and **Summarise
+  at** is how long the chat gets first.
 
 ## Share a terminal with the Assistant
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal -->

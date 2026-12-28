@@ -19,6 +19,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -103,9 +104,10 @@ public class AgentLoopTest {
 
     private int window = 100_000;
     private AgentCompaction.Settings compaction = AgentCompaction.Settings.DEFAULT;
+    private Map<String, Object> options = Map.of();
 
     private AgentLoop.Outcome run(ApprovalMode mode, int steps) {
-        return loop.run(new AgentLoop.Request("m", "SYSTEM", window, steps, mode, compaction), transcript, context,
+        return loop.run(new AgentLoop.Request("m", "SYSTEM", window, steps, mode, compaction, options), transcript, context,
             (tool, args, risk) -> {
                 asked.add(tool.name());
                 return allow;
@@ -315,5 +317,24 @@ public class AgentLoopTest {
 
         assertEquals(AgentLoop.End.FAILED, outcome.end);
         assertEquals(3, transcript.fit(100_000, 0).messages.length());
+    }
+
+    @Test
+    public void whatTheUserSetForTheModelGoesWithEachRequestAndNothingElseDoes() throws Exception {
+        transcript.addUser("look");
+        replies.add("Yes.");
+        run(ApprovalMode.AUTO, 10);
+        assertFalse(bodies.get(0).has("temperature"));
+        assertFalse(bodies.get(0).has("reasoning_effort"));
+
+        options = Map.of("temperature", 0.2, "reasoning_effort", "high");
+        transcript.addUser("again");
+        replies.add(calls("look", "{}"));
+        replies.add("Yes.");
+        run(ApprovalMode.AUTO, 10);
+        for (int i = 1; i < 3; i++) {
+            assertEquals(0.2, bodies.get(i).getDouble("temperature"), 0);
+            assertEquals("high", bodies.get(i).getString("reasoning_effort"));
+        }
     }
 }

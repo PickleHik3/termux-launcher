@@ -3,17 +3,14 @@ package com.termux.app.assistant.agent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.ai.AgentAnswers;
+
 /**
  * The system prompt of an agent's chat: a few lines the user may replace with their own, then what
  * only the app knows. Short on purpose: the model is told where it is and what it has, not how to
  * think.
  */
 public final class AgentPrompt {
-    /** The opening the user may change in Settings; {@code %s} is the app's name. */
-    public static final String PREAMBLE =
-        "You are an assistant running on the user's Android phone inside %s, a home screen built around a Termux terminal. "
-            + "Help with what they ask: answer questions, look things up, read and change files, run commands.";
-
     static final String RULES =
         "- Use read, edit, write, ls and grep for files, and bash for everything else\n"
             + "- You have a real Linux userland: install what you need with pkg, write scripts, use git, curl and the rest\n"
@@ -51,11 +48,11 @@ public final class AgentPrompt {
     private AgentPrompt() {
     }
 
-    /** {@code own}: the user's opening, or null or blank for {@link #PREAMBLE}. {@code more}: a section the app adds, or null. */
+    /** {@code own}: the user's opening, or null or blank for the app's. {@code more}: a section the app adds, or null. */
     @NonNull
     public static String build(@Nullable String own, @NonNull Place place, @Nullable String more) {
         StringBuilder out = new StringBuilder();
-        out.append(own == null || own.trim().isEmpty() ? PREAMBLE.replace("%s", place.appName) : own.trim());
+        out.append(own == null || own.trim().isEmpty() ? AgentAnswers.opening(place.appName) : own.trim());
         out.append("\n\n<rules>\n").append(RULES).append("\n</rules>");
         out.append("\n\n<environment>\n")
             .append("System: ").append(place.system).append(", Termux packages (pkg), no root unless the user says so\n")

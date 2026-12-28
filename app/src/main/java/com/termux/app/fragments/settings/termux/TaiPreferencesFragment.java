@@ -27,6 +27,7 @@ import com.termux.ai.TaiSettings;
 import com.termux.ai.TaiSpeechModels;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
+import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SegmentedPillPreference;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsValuePreference;
@@ -75,7 +76,10 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         Context context = getContext();
         if (context == null)
             return;
-        getPreferenceManager().setSharedPreferencesName(TaiSettings.PREFS_NAME);
+        // The Assistant's rows are the only ones that save themselves.
+        RegistryPreferenceDataStore store = RegistryPreferenceDataStore.forDevice(context,
+            RegistryPreferenceDataStore.ignoringUnknownKeys());
+        getPreferenceManager().setPreferenceDataStore(store);
         setPreferencesFromResource(R.xml.termux_ai_preferences, rootKey);
         SettingsLayoutUtils.applyScreenLayout(this);
         openOnClick(KEY_ONLINE, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title, null);
@@ -102,6 +106,9 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         openOnClick("tai_local_api", TaiApiPreferencesFragment.class, R.string.termux_ai_local_api_title, null);
         openOnClick("tai_advanced", TaiAdvancedPreferencesFragment.class, R.string.termux_ai_zone_advanced_title, null);
         onClick("tai_delete_all_chats", this::confirmDeleteAllChats);
+        AssistantAgentRows.bind(this, store);
+        store.bind(getPreferenceScreen());
+        AssistantAgentRows.refresh(this);
     }
 
     private void onClick(@NonNull String key, @NonNull Runnable action) {
@@ -159,6 +166,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         refreshFeatures(context);
         refreshBenchmarkRow(context);
         refreshChatsRow(context);
+        AssistantAgentRows.refresh(this);
     }
 
     @Override

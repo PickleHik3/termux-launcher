@@ -212,6 +212,24 @@ public class TaiRemoteClientTest {
         assertEquals(Collections.singletonList(3_000L), slept);
     }
 
+    /** A model that takes neither answers all the same: each refused setting is left out, the rest stays. */
+    @Test
+    public void exchange_leavesOutTheSettingsAServerRefuses() throws Exception {
+        FakeTransport transport = new FakeTransport(
+            new TaiRemoteClient.Reply(400, "{'error':{'message':\"Unsupported value: 'temperature' does not support 0.2 with this model.\"}}", null),
+            new TaiRemoteClient.Reply(422, "{'detail':[{'type':'extra_forbidden','loc':['body','reasoning_effort']}]}", null),
+            new TaiRemoteClient.Reply(200, chatReply("ok"), null));
+        TaiRemoteClient.Reply reply = TaiRemoteClient.exchange(new JSONObject().put("model", "m").put("temperature", 0.2)
+            .put("reasoning_effort", "high").put("max_tokens", 9), 120_000L, transport, ms -> { });
+        assertEquals(200, reply.status);
+        assertEquals(3, transport.sent.size());
+        JSONObject second = new JSONObject(transport.sent.get(1)), third = new JSONObject(transport.sent.get(2));
+        assertFalse(second.has("temperature"));
+        assertEquals("high", second.getString("reasoning_effort"));
+        assertFalse(third.has("reasoning_effort"));
+        assertEquals(9, third.getInt("max_tokens"));
+    }
+
     @Test
     public void cancel_disconnectsTheLiveConnectionOnce() throws Exception {
         TaiRemoteClient.Cancel cancel = new TaiRemoteClient.Cancel();

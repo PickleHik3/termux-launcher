@@ -803,7 +803,8 @@ public final class AssistantEngine implements Conversation.Runner {
             return call;
         };
         AgentLoop.Outcome outcome = new AgentLoop(watched, aside, agent.tools).run(
-            new AgentLoop.Request(modelId, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction()),
+            new AgentLoop.Request(modelId, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
+                agent.options()),
             transcript, context, turn, turn);
         turn.end();
         if (g.toolsRefused && !outcome.worked && !g.stopped && modelId.equals(modelId())) {

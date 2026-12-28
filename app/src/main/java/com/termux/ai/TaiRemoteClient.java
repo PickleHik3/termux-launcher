@@ -608,9 +608,10 @@ public final class TaiRemoteClient {
     }
 
     /**
-     * The one retry a 400 may earn, or {@code null}: a server that names {@code max_tokens} gets
-     * the same value as {@code max_completion_tokens} (OpenAI's reasoning models); one that
-     * objects to {@code response_format} gets the body without it.
+     * The one retry a refused body may earn, or {@code null}: a server that names {@code max_tokens}
+     * gets the same value as {@code max_completion_tokens} (OpenAI's reasoning models); one that
+     * objects to {@code response_format}, {@code temperature} or {@code reasoning_effort} gets the
+     * body without it. Some servers answer a field they do not know with 422.
      */
     @Nullable
     private static JSONObject retryBody(@NonNull TaiRemoteFormat format, @NonNull JSONObject sent, int status,
@@ -621,7 +622,7 @@ public final class TaiRemoteClient {
 
     @Nullable
     static JSONObject retryBody(@NonNull JSONObject sent, int status, @Nullable String errorBody) throws JSONException {
-        if (status != 400) return null;
+        if (status != 400 && status != 422) return null;
         String error = errorBody == null ? "" : errorBody.toLowerCase(Locale.ROOT);
         if (sent.has("max_tokens") && error.contains("max_tokens")) {
             JSONObject retry = new JSONObject(sent.toString());
@@ -630,11 +631,19 @@ public final class TaiRemoteClient {
         }
         if (sent.has("response_format")
             && (error.contains("response_format") || error.contains("json_object") || error.contains("json mode"))) {
-            JSONObject retry = new JSONObject(sent.toString());
-            retry.remove("response_format");
-            return retry;
+            return without(sent, "response_format");
         }
+        if (sent.has("temperature") && error.contains("temperature")) return without(sent, "temperature");
+        if (sent.has("reasoning_effort") && (error.contains("reasoning_effort") || error.contains("reasoning effort")
+            || error.contains("reasoning.effort") || error.contains("thinking"))) return without(sent, "reasoning_effort");
         return null;
+    }
+
+    @NonNull
+    private static JSONObject without(@NonNull JSONObject sent, @NonNull String key) throws JSONException {
+        JSONObject retry = new JSONObject(sent.toString());
+        retry.remove(key);
+        return retry;
     }
 
     /**
@@ -905,8 +914,8 @@ public final class TaiRemoteClient {
 
     // ---------------------------------------------------------------- transport
 
-    /** One for max_tokens, one for response_format; each removes its key, so two is all there are. */
-    private static final int MAX_BODY_RETRIES = 2;
+    /** One for each key {@link #retryBody} takes out or renames, so these are all there are. */
+    private static final int MAX_BODY_RETRIES = 4;
 
     static final class Reply {
         final int status;
