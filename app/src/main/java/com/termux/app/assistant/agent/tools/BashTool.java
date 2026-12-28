@@ -76,10 +76,6 @@ public final class BashTool implements AgentTool {
     @NonNull private final Starter starter;
     @NonNull private final Screen screen;
 
-    public BashTool(@NonNull Starter starter) {
-        this(starter, null);
-    }
-
     /** {@code screen}: null for nobody watching. */
     public BashTool(@NonNull Starter starter, @Nullable Screen screen) {
         this.starter = starter;

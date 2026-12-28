@@ -155,7 +155,7 @@ public class ToolsTest {
 
     private static BashTool bash() {
         return new BashTool((command, directory) ->
-            new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start());
+            new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start(), null);
     }
 
     @Test
