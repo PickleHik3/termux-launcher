@@ -130,12 +130,24 @@ public class AssistantPageMoodTest {
         assertEquals(0f, rise(e, MoodChemicals.DOPAMINE), EPS);
     }
 
-    @Test public void aNoMatchCardAddsTheSettingFailedEvent() {
+    @Test public void aSettingThatIsNotThereIsMetWithConcernForAMoment() {
         AssistantPageController c = controller();
-        MoodEngine e = c.moodEngineForTest();
+        c.botForTest().setActive(true);
         c.botRequestEnded(ID, AssistantMessage.STATE_COMPLETE, true);
-        assertEquals(0.20f, rise(e, MoodChemicals.CORTISOL), EPS);
-        assertEquals(0.08f - 0.10f, rise(e, MoodChemicals.DOPAMINE), EPS);
+        assertEquals(BotDirector.Bearing.CONCERN, c.botForTest().look());
+    }
+
+    /** Seen on the emulator: after one failed answer the face looked worried for minutes, through good answers too. */
+    @Test public void howAnAnswerWithNoMoodOfItsOwnWentLeavesNoTraceInTheMood() {
+        AssistantPageController c = controller();
+        c.botForTest().setActive(true);
+        MoodEngine e = c.moodEngineForTest();
+        for (String state : new String[] {AssistantMessage.STATE_ERROR, AssistantMessage.STATE_COMPLETE}) {
+            during(c, true, null, "Ye");
+            ends(c, state);
+            assertEquals(state, 0f, rise(e, MoodChemicals.CORTISOL), EPS);
+            assertEquals(state, 0f, rise(e, MoodChemicals.DOPAMINE), EPS);
+        }
     }
 
     @Test public void theEngineIsAdvancedByTheElapsedTimeBeforeImpulses() {
@@ -144,6 +156,76 @@ public class AssistantPageMoodTest {
         clock.now += 60_000;
         c.onMoodTag(OPEN, ID, MoodTag.parse("[[mood: calm 0.5]]"));
         assertEquals("the minute passed is in the engine", 60.0, e.timeSeconds(), 0.01);
+    }
+
+    /** What the face is given for an answer that is being written, its model asked for no mood ({@code moodless}). */
+    private static BotDirector.Bearing during(AssistantPageController c, boolean moodless, AssistantJob job, String text) {
+        AssistantMessage answer = new AssistantMessage(ID, OPEN, AssistantMessage.ROLE_ASSISTANT, "",
+            AssistantMessage.STATE_STREAMING, null, 1);
+        Conversation.Snapshot snap = new Conversation.Snapshot(OPEN, "", java.util.Collections.singletonList(answer), -1,
+            java.util.Collections.emptyList(), ID, true, text, AssistantEngine.AnswerPhase.STARTED);
+        snap.job = job;
+        snap.moodless = moodless;
+        c.trackBot(AssistantModelStatus.Kind.READY, snap);
+        return c.botForTest().look();
+    }
+
+    private static AssistantJob ran(AssistantJob.State state, Integer exit) {
+        return AssistantJob.NONE.with("ls", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 5)
+            .lastBecame(state, exit, "");
+    }
+
+    private static void ends(AssistantPageController c, String state) {
+        c.trackBot(AssistantModelStatus.Kind.READY, new Conversation.Snapshot(OPEN, "", java.util.Collections.emptyList(), -1,
+            java.util.Collections.emptyList(), 0L, false, null, AssistantEngine.AnswerPhase.NONE));
+        c.botRequestEnded(ID, state, false);
+    }
+
+    @Test public void anAnswerWithNoMoodOfItsOwnShowsWhatItIsDoingAndThenHowItWent() {
+        AssistantPageController c = controller();
+        c.botForTest().setActive(true);
+        assertEquals(BotDirector.Bearing.PONDER, during(c, true, null, ""));
+        assertEquals(BotDirector.Bearing.ANSWER, during(c, true, null, "Look:"));
+        assertEquals(BotDirector.Bearing.ASK, during(c, true, ran(AssistantJob.State.ASKING, null), "Look:"));
+        assertEquals(BotDirector.Bearing.WORK, during(c, true, ran(AssistantJob.State.RUNNING, null), "Look:"));
+        assertEquals("what it said before the command is no answer to it", BotDirector.Bearing.PONDER,
+            during(c, true, ran(AssistantJob.State.DONE, 0), "Look:"));
+        assertEquals(BotDirector.Bearing.CONCERN, during(c, true, ran(AssistantJob.State.DONE, 2), "Look:"));
+        assertEquals(BotDirector.Bearing.ANSWER, during(c, true, ran(AssistantJob.State.DONE, 0), "Look: two files"));
+        ends(c, AssistantMessage.STATE_COMPLETE);
+        assertEquals("work that went well", BotDirector.Bearing.GLAD, c.botForTest().look());
+
+        during(c, true, null, "Yes.");
+        ends(c, AssistantMessage.STATE_COMPLETE);
+        assertEquals("only words", BotDirector.Bearing.CONTENT, c.botForTest().look());
+        during(c, true, ran(AssistantJob.State.DONE, 2), "Look: it failed");
+        ends(c, AssistantMessage.STATE_COMPLETE);
+        assertEquals("work that did not", BotDirector.Bearing.CONTENT, c.botForTest().look());
+        during(c, true, null, "Ye");
+        ends(c, AssistantMessage.STATE_ERROR);
+        assertEquals(BotDirector.Bearing.CONCERN, c.botForTest().look());
+        during(c, true, null, "Ye");
+        ends(c, AssistantMessage.STATE_STOPPED);
+        assertEquals("stopped: itself again", null, c.botForTest().look());
+    }
+
+    @Test public void anAnswerWithAMoodOfItsOwnLeavesTheFaceToIt() {
+        AssistantPageController c = controller();
+        c.botForTest().setActive(true);
+        assertEquals(null, during(c, false, ran(AssistantJob.State.RUNNING, null), "Look:"));
+        for (String state : new String[] {AssistantMessage.STATE_COMPLETE, AssistantMessage.STATE_ERROR}) {
+            during(c, false, null, "Yes.");
+            ends(c, state);
+            assertEquals(state, null, c.botForTest().look());
+        }
+    }
+
+    @Test public void anEndReadLateLeavesTheFaceWithTheNextAnswer() {
+        AssistantPageController c = controller();
+        c.botForTest().setActive(true);
+        during(c, true, null, "Yes.");
+        c.botRequestEnded(ID - 1, AssistantMessage.STATE_COMPLETE, false);
+        assertEquals(BotDirector.Bearing.ANSWER, c.botForTest().look());
     }
 
     @Test public void theMouthFlapsFromTheFirstVisibleTextAndEndsWithTheRequest() {

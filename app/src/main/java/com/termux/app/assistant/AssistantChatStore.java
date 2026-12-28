@@ -69,6 +69,7 @@ public final class AssistantChatStore implements Conversation.Store {
             }
             SQLiteDatabase opened = SQLiteDatabase.openOrCreateDatabase(dbFile, null);
             opened.execSQL("PRAGMA foreign_keys = ON");
+            // Nothing reads mood_tag any more; the builds before this one do, on a store they may open again.
             if (opened.getVersion() < 1) {
                 opened.execSQL("CREATE TABLE IF NOT EXISTS chats ("
                     + "id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL DEFAULT '', "
@@ -193,7 +194,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide, job FROM messages "
+            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, guide, job FROM messages "
                 + "WHERE chat_id = ? ORDER BY id", new String[]{String.valueOf(chatId)})) {
             while (c.moveToNext()) out.add(readMessage(c));
         }
@@ -207,7 +208,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide, job FROM messages "
+            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, guide, job FROM messages "
                 + "WHERE state = ? ORDER BY id", new String[]{AssistantMessage.STATE_WAITING})) {
             while (c.moveToNext()) out.add(readMessage(c));
         }
@@ -219,7 +220,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return null;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide, job FROM messages WHERE id = ?",
+            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, guide, job FROM messages WHERE id = ?",
             new String[]{String.valueOf(messageId)})) {
             return c.moveToFirst() ? readMessage(c) : null;
         }
@@ -330,20 +331,6 @@ public final class AssistantChatStore implements Conversation.Store {
         ContentValues values = new ContentValues();
         if (cardJson == null || cardJson.isEmpty()) values.putNull("card");
         else values.put("card", cardJson);
-        return database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) > 0;
-    }
-
-    /**
-     * Sets the mood tag the model wrote at the end of an answer, raw with the whitespace before it
-     * (null or empty clears it). Only history sent back to the model reads it
-     * ({@link ContextFitter}); no page does.
-     */
-    public synchronized boolean setMoodTag(long messageId, @Nullable String rawTag) {
-        SQLiteDatabase database = getDb();
-        if (database == null) return false;
-        ContentValues values = new ContentValues();
-        if (rawTag == null || rawTag.isEmpty()) values.putNull("mood_tag");
-        else values.put("mood_tag", rawTag);
         return database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) > 0;
     }
 
@@ -461,6 +448,6 @@ public final class AssistantChatStore implements Conversation.Store {
             c.isNull(7) ? null : c.getLong(7), c.isNull(8) ? null : c.getLong(8),
             c.isNull(9) ? null : c.getInt(9), c.isNull(10) ? null : c.getString(10),
             c.isNull(11) ? null : c.getLong(11), c.isNull(12) ? null : c.getString(12), c.isNull(13) ? null : c.getString(13),
-            c.isNull(14) ? null : c.getString(14), c.isNull(15) ? null : c.getString(15));
+            c.isNull(14) ? null : c.getString(14));
     }
 }

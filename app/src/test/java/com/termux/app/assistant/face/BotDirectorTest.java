@@ -387,6 +387,69 @@ public class BotDirectorTest {
         assertEquals(draws, r.frames);
     }
 
+    // ---- Looks that are not the mood --------------------------------
+
+    @Test
+    public void aLookForAMomentIsWornAndGivesWayToTheMood() {
+        Rig r = new Rig(1f);
+        r.settle();
+        float[] look = new float[MoodProjection.MUSCLE_COUNT];
+        BotDirector.Bearing.GLAD.wear(look);
+        r.director.showLook(BotDirector.Bearing.GLAD);
+        r.clock.advance(BotDirector.LOOK_MS - 100);
+        for (int i = 0; i < look.length; i++) assertEquals(look[i], r.director.muscle(i), 0.01f);
+        r.clock.advance(3_000);
+        for (int i = 0; i < look.length; i++) assertEquals(r.director.restMuscle(i), r.director.muscle(i), 0.01f);
+        assertEquals("nothing is left waiting", 0, r.clock.pending());
+    }
+
+    @Test
+    public void theTerminalsLookComesFirstAndTheOtherIsThereAfterIt() {
+        Rig r = new Rig(1f);
+        r.settle();
+        r.director.setBearing(BotDirector.Bearing.WATCH);
+        r.director.setLook(BotDirector.Bearing.ANSWER);
+        r.clock.advance(3_000);
+        float[] worn = new float[MoodProjection.MUSCLE_COUNT];
+        BotDirector.Bearing.WATCH.wear(worn);
+        for (int i = 0; i < worn.length; i++) assertEquals(worn[i], r.director.muscle(i), 0.01f);
+        r.director.setBearing(null);
+        r.clock.advance(3_000);
+        BotDirector.Bearing.ANSWER.wear(worn);
+        for (int i = 0; i < worn.length; i++) assertEquals(worn[i], r.director.muscle(i), 0.01f);
+    }
+
+    @Test
+    public void aLookForAMomentDoesNotOutliveThePage() {
+        Rig r = new Rig(1f);
+        r.settle();
+        r.director.showLook(BotDirector.Bearing.GLAD);
+        r.clock.advance(500);
+        r.director.setActive(false);
+        assertEquals(0, r.clock.pending());
+        r.director.setActive(true);
+        for (int i = 0; i < MoodProjection.MUSCLE_COUNT; i++) assertEquals(r.director.restMuscle(i), r.director.muscle(i), 0.01f);
+        r.clock.advance(1_500);
+        r.director.setActive(false);
+        r.director.showLook(BotDirector.Bearing.GLAD);
+        assertEquals("one that comes while nobody looks is not kept", 0, r.clock.pending());
+        r.director.setActive(true);
+        for (int i = 0; i < MoodProjection.MUSCLE_COUNT; i++) assertEquals(r.director.restMuscle(i), r.director.muscle(i), 0.01f);
+    }
+
+    @Test
+    public void atWorkTheEyesAreOnTheWorkAndNotUpWaiting() {
+        Rig r = new Rig(1f);
+        r.settle();
+        r.director.setWaiting(true);
+        r.director.setLook(BotDirector.Bearing.WORK);
+        r.clock.advance(3_000);
+        assertEquals(BotDirector.FIELD_GAZE_Y, r.director.gazeY(), 0.02f);
+        r.director.setLook(BotDirector.Bearing.PONDER);
+        r.clock.advance(2_000);
+        assertEquals(BotDirector.WAIT_GAZE_Y, r.director.gazeY(), 0.02f);
+    }
+
     // ---- Idle life --------------------------------------------------
 
     @Test

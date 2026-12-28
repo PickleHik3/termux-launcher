@@ -13,12 +13,6 @@ public class AppMoodEventsTest {
 
     private static final float EPS = 1e-5f;
 
-    private static float smile(MoodEngine e) {
-        float[] m = new float[MoodProjection.MUSCLE_COUNT];
-        MoodProjection.muscles(e, m);
-        return m[MoodProjection.LIP_CORNER_PULL] - m[MoodProjection.LIP_CORNER_DEPRESS];
-    }
-
     @Test
     public void eachEventAppliesItsImpulsesFromRest() {
         MoodEngine e = new MoodEngine();
@@ -34,24 +28,6 @@ public class AppMoodEventsTest {
         AppMoodEvents.apply(e, AppMoodEvents.ERROR);
         assertEquals(0.50f, e.level(CORTISOL), EPS);
         assertEquals(0.15f, e.level(DOPAMINE), EPS);
-
-        e = new MoodEngine();
-        AppMoodEvents.apply(e, AppMoodEvents.SETTING_APPLIED);
-        assertEquals(0.55f, e.level(DOPAMINE), EPS);
-        assertEquals(0.35f, e.level(ENDORPHINS), EPS);
-
-        e = new MoodEngine();
-        AppMoodEvents.apply(e, AppMoodEvents.SETTING_FAILED);
-        assertEquals(0.40f, e.level(CORTISOL), EPS);
-        assertEquals(0.20f, e.level(DOPAMINE), EPS);
-    }
-
-    @Test
-    public void settingAppliedLiftsTheSmileFromRest() {
-        MoodEngine e = new MoodEngine();
-        assertEquals(0.20f, smile(e), 1e-3f);
-        AppMoodEvents.apply(e, AppMoodEvents.SETTING_APPLIED);
-        assertEquals(0.3675f, smile(e), 1e-3f);
     }
 
     /** The inner brow as the face wears it. */
@@ -76,21 +52,21 @@ public class AppMoodEventsTest {
     @Test
     public void repeatsOfOneEventSaturateWholeEventAtOnce() {
         MoodEngine e = new MoodEngine(1000f);
-        AppMoodEvents.apply(e, AppMoodEvents.SETTING_APPLIED);
+        AppMoodEvents.apply(e, AppMoodEvents.ANSWER_DONE);
         float dopamine = e.level(DOPAMINE);
         float endorphins = e.level(ENDORPHINS);
-        AppMoodEvents.apply(e, AppMoodEvents.SETTING_APPLIED);
-        assertEquals(0.25f / 1.3f, e.level(DOPAMINE) - dopamine, EPS);
-        assertEquals(0.15f / 1.3f, e.level(ENDORPHINS) - endorphins, EPS);
+        AppMoodEvents.apply(e, AppMoodEvents.ANSWER_DONE);
+        assertEquals(0.08f / 1.3f, e.level(DOPAMINE) - dopamine, EPS);
+        assertEquals(0.05f / 1.3f, e.level(ENDORPHINS) - endorphins, EPS);
     }
 
     @Test
     public void eventsDoNotSaturateEachOther() {
         MoodEngine e = new MoodEngine(1000f);
-        AppMoodEvents.apply(e, AppMoodEvents.ANSWER_DONE);
+        AppMoodEvents.apply(e, AppMoodEvents.ERROR);
         float before = e.level(DOPAMINE);
-        AppMoodEvents.apply(e, AppMoodEvents.SETTING_APPLIED);
-        assertEquals(0.25f, e.level(DOPAMINE) - before, EPS);
+        AppMoodEvents.apply(e, AppMoodEvents.ANSWER_DONE);
+        assertEquals(0.08f, e.level(DOPAMINE) - before, EPS);
     }
 
     @Test

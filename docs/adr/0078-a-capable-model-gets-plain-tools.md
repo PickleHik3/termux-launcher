@@ -117,6 +117,11 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     feelings in words, with a strength, and not for the eight chemicals of Kindalive that the app turns
     them into: asked for chemicals, the same models moved our face less. It is on by default, since the
     mood was asked for before there was a switch.
+15. **A model on the phone is not asked for its mood** (the developer's wish, 2026-12-28): only a
+    capable model can drive one. The face shows instead what the answer is doing (`AssistantLook`):
+    it thinks, works, asks, answers, and for a moment shows how it went. The same looks stand in for
+    the mood of an online model while Moods on the face is off. They are the ones the face wears
+    while it watches the terminal, which come first while it does.
 
 ## Consequences
 

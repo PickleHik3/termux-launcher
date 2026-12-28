@@ -103,6 +103,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** The message whose answer is being watched for the bot (0 when none), and how much of its text was seen. */
     private long botRequestId;
     private int botLiveLength;
+    /** The look for when that answer is there; null while its model has a mood of its own. */
+    @Nullable private BotDirector.Bearing botEndLook;
     /** The answer whose done impulse the tag already applied. */
     private long moodDoneId;
     /** The facts the screen derives from, and Back's next step. */
@@ -601,7 +603,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     /** The bot follows the model (asleep without one), the field's focus and the request that runs. */
-    private void trackBot(@Nullable AssistantModelStatus.Kind kind, @NonNull Conversation.Snapshot snap) {
+    void trackBot(@Nullable AssistantModelStatus.Kind kind, @NonNull Conversation.Snapshot snap) {
         bot.setAsleep(botAsleep(kind));
         bot.setFieldFocused(screen.fieldFocused());
         long id = snap.generatingId;
@@ -614,13 +616,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             botLiveLength = 0;
         }
         if (!snap.contains(id)) return;
+        String live = snap.liveText;
+        int length = live == null ? 0 : live.length();
+        botEndLook = snap.moodless ? AssistantLook.after(snap.job) : null;
+        bot.setLook(snap.moodless ? AssistantLook.during(snap.job, length) : null);
         if (snap.job != null && snap.job.asks()) {
             // It asked the user something: no glances about, it waits with its eyes on them.
             bot.setWaiting(false);
             return;
         }
-        String live = snap.liveText;
-        botText(live == null ? 0 : live.length());
+        botText(length);
     }
 
     /** Visible text of the running answer is {@code length} long: the first word ends the waiting, growth flaps the mouth. */
@@ -640,29 +645,46 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         botRequestId = 0L;
         botLiveLength = 0;
         bot.setWaiting(false);
-        if (conversation.wasStopped(id)) {
-            bot.endSpeech();
-            return;
-        }
-        if (!conversation.readEnd(id, this::botRequestEnded)) bot.endSpeech();
+        if (!conversation.wasStopped(id) && conversation.readEnd(id, this::botRequestEnded)) return;
+        bot.endSpeech();
+        endLook(null);
+    }
+
+    /** The answer is over: {@code how} for a moment, and then the mood. */
+    private void endLook(@Nullable BotDirector.Bearing how) {
+        // Another answer is being written by now: the face is with that one.
+        if (botRequestId != 0L) return;
+        botEndLook = null;
+        if (how == null) bot.setLook(null);
+        else bot.showLook(how);
     }
 
     /** How the request ended, as the store has it: done (and a no-match card), error, or stopped elsewhere. */
     void botRequestEnded(long messageId, @Nullable String state, boolean noMatchCard) {
+        // Shown for a moment, it leaves no trace: the next answer starts from an even face.
+        boolean moodless = botEndLook != null;
+        BotDirector.Bearing look = null;
         if (conversation.wasStopped(messageId)) {
             bot.endSpeech();
         } else if (AssistantMessage.STATE_COMPLETE.equals(state)) {
-            if (moodDoneId != messageId) moodEvent(AppMoodEvents.ANSWER_DONE);
-            if (noMatchCard) moodEvent(AppMoodEvents.SETTING_FAILED);
+            if (!moodless && moodDoneId != messageId) moodEvent(AppMoodEvents.ANSWER_DONE);
             bot.onAnswerEnd();
+            look = noMatchCard ? BotDirector.Bearing.CONCERN : botEndLook;
         } else if (AssistantMessage.STATE_ERROR.equals(state)) {
             conversation.noteFailed(messageId);
-            moodEvent(AppMoodEvents.ERROR);
+            if (moodless) look = BotDirector.Bearing.CONCERN;
+            else moodEvent(AppMoodEvents.ERROR);
             bot.endSpeech();
         } else {
             if (AssistantMessage.STATE_STOPPED.equals(state)) conversation.noteFailed(messageId);
             bot.endSpeech();
         }
+        endLook(look);
+    }
+
+    /** The user applied a setting, or took one back. */
+    private void settingLook(boolean worked) {
+        if (botRequestId == 0L) bot.showLook(worked ? BotDirector.Bearing.GLAD : BotDirector.Bearing.CONCERN);
     }
 
     /** One app event into the chemistry: advance to now first, so the elapsed time is not lost. */
@@ -868,10 +890,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         boolean proposed = cards.get(messageId) != null;
         if (cards.apply(messageId, registry(),
             LauncherSettings.applier())) {
-            moodEvent(AppMoodEvents.SETTING_APPLIED);
+            settingLook(true);
             render();
         } else if (proposed) {
-            moodEvent(AppMoodEvents.SETTING_FAILED);
+            settingLook(false);
         }
     }
 
@@ -879,7 +901,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public void undoCard(long messageId) {
         boolean back = AssistantCards.shared().undo(messageId, registry(),
             LauncherSettings.applier());
-        if (!back) moodEvent(AppMoodEvents.SETTING_FAILED);
+        if (!back) settingLook(false);
         render();
     }
 

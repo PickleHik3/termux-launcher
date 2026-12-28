@@ -65,7 +65,7 @@ public class AssistantRowsTest {
 
     private static AssistantMessage worked(String text, String state, AssistantJob job) {
         return new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, text, state, null, 2,
-            null, null, null, null, null, null, null, null, job.toJson());
+            null, null, null, null, null, null, null, job.toJson());
     }
 
     @Test

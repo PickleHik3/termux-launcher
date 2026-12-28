@@ -19,8 +19,6 @@ import com.termux.app.assistant.agent.AgentTranscript;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.assistant.mood.MoodTagFilter;
-import com.termux.app.assistant.mood.MoodTagGate;
-import com.termux.app.assistant.mood.MoodTagPrompt;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.terminal.TerminalActionDispatcher;
@@ -659,7 +657,6 @@ public final class AssistantEngine implements Conversation.Runner {
             store.updateMessage(id, "", state, null, now);
             if (before != null && AssistantMissed.isCard(before.card)) store.setCard(id, null);
             store.setThinking(id, null, null);
-            store.setMoodTag(id, null);
             store.setJob(id, null);
             store.deleteAgentSteps(id);
             // What an agent has changed stays changed, and its Undo with it.
@@ -692,12 +689,22 @@ public final class AssistantEngine implements Conversation.Runner {
         answer(g);
     }
 
-    /** What asks {@code modelId} for its mood: an online model while the user wants it, one on the phone always. */
+    /** What asks {@code modelId} for its mood: an online model while the user wants it, one on the phone never. */
     @Nullable
     private String moodLine(@Nullable String modelId) {
         AssistantAgent agent = this.agent;
-        if (agent != null && TaiCallerRequests.isRemoteModel(modelId)) return agent.moods();
-        return MoodTagGate.asks(modelId) ? MoodTagPrompt.TEXT : null;
+        return agent != null && TaiCallerRequests.isRemoteModel(modelId) ? agent.moods() : null;
+    }
+
+    @Override
+    public boolean isMoodless(long messageId) {
+        String modelId;
+        synchronized (lock) {
+            Generation g = writing(messageId);
+            if (g == null || !g.placed) return false;
+            modelId = g.modelId;
+        }
+        return moodLine(modelId) == null;
     }
 
     /** What stands in the chat before the answer. */
@@ -761,11 +768,9 @@ public final class AssistantEngine implements Conversation.Runner {
         }
         boolean settingsTurn = system != null;
         String asksMood = moodLine(modelId);
-        if (asksMood != null && (remote || !settingsTurn)) {
-            // A plain turn's system prompt is the tag line (after the guide's, on a help turn). A model on the phone
-            // writes no words beside a setting.
+        if (asksMood != null) {
             system = system == null ? asksMood : system + "\n\n" + asksMood;
-            window = Math.max(window / 2, window - MoodTagPrompt.TOKENS);
+            window = Math.max(window / 2, window - asksMood.length() / 3);
         }
         if (!settingsTurn && help != null) {
             system = system == null ? AssistantHelpTurn.LOCAL_INSTRUCTIONS
@@ -817,7 +822,6 @@ public final class AssistantEngine implements Conversation.Runner {
                 finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
             } else {
                 deliverMood(g, mood);
-                store.setMoodTag(g.messageId, g.moodFilter.rawTag());
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
             }
         }
@@ -933,7 +937,6 @@ public final class AssistantEngine implements Conversation.Runner {
                     return;
                 }
                 deliverMood(g, mood);
-                store.setMoodTag(g.messageId, g.moodFilter.rawTag());
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
         }
     }
@@ -1175,8 +1178,9 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** Tells the listeners the tag's mood. Logs only whether there was one, never the text. */
+    /** Tells the listeners the tag's mood, if it was asked for. Logs only whether there was one, never the text. */
     private void deliverMood(Generation g, @NonNull MoodTag tag) {
+        if (moodLine(g.modelId) == null) return;
         if (tag.isEmpty()) {
             Log.d(LOG_TAG, "mood: no tag");
             return;

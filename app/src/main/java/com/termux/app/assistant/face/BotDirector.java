@@ -48,12 +48,20 @@ public final class BotDirector {
         }
     }
 
-    /** What the face shows while it watches the Assistant's terminal; few, and each one mild. */
+    /**
+     * The looks that are not the mood: what the face shows while it watches the Assistant's terminal, and of an
+     * answer whose model says no mood. Few, and each one mild.
+     */
     public enum Bearing {
         WATCH(.24f, .08f, .04f, .16f, .03f, .05f, .03f, .13f),
         CONCERN(.12f, .22f, .18f, .12f, .40f, 0f, .02f, .05f),
         PONDER(.18f, .15f, .08f, .16f, .22f, 0f, .03f, .08f),
-        CONTENT(.42f, .03f, 0f, .05f, 0f, .03f, 0f, .10f);
+        CONTENT(.42f, .03f, 0f, .05f, 0f, .03f, 0f, .10f),
+        /** At something with no terminal to watch: narrowed eyes, on what lies before it. */
+        WORK(.14f, .04f, 0f, .42f, 0f, 0f, .16f, .24f),
+        ASK(.24f, 0f, .34f, 0f, .16f, .46f, 0f, .06f),
+        ANSWER(.40f, 0f, .06f, 0f, 0f, .14f, 0f, 0f),
+        GLAD(.66f, 0f, .06f, 0f, 0f, .24f, 0f, 0f);
 
         private final float smile, sad, wide, tight, inner, outer, brow, pucker;
 
@@ -95,6 +103,8 @@ public final class BotDirector {
     static final long FLAP_FRAME_MS = 33;
     static final long FLAP_PAUSE_MS = 1500;
     static final long WAIT_CAP_MS = 30_000;
+    /** How long the look at an answer's end stays. */
+    static final long LOOK_MS = 4_000;
     static final long DRIFT_MIN_MS = 30_000;
     static final long DRIFT_MAX_MS = 600_000;
     static final long DRIFT_DRIP_MS = 5_000;
@@ -133,8 +143,12 @@ public final class BotDirector {
     private float hx, hy, vhx, vhy;
     /** What it shows instead of its mood while it watches the terminal; null when it does not. */
     @Nullable private Bearing bearing;
+    /** What it shows instead of its mood otherwise; null for its mood. */
+    @Nullable private Bearing look;
     private boolean lookingAt;
     private float watchX, watchY;
+    /** {@link #look} goes by itself. */
+    private boolean lookPasses;
     private boolean asleep, focused, waiting;
     private long waitStartMs;
     private float glanceX;
@@ -167,6 +181,7 @@ public final class BotDirector {
     private final Runnable driftTask = this::onDrift;
     private final Runnable idleBlinkTask = this::onIdleBlink;
     private final Runnable idleGlanceTask = this::onIdleGlance;
+    private final Runnable lookTask = () -> setLook(null);
 
     public BotDirector(@NonNull FaceClock clock, @NonNull Random rng, @NonNull MoodEngine engine) {
         this.clock = clock;
@@ -201,6 +216,8 @@ public final class BotDirector {
         active = nowActive;
         if (nowActive && reducedSource != null) reduced = reducedSource.getAsBoolean();
         if (!nowActive) {
+            // A look that was to pass has passed when it comes back.
+            if (lookPasses) look = null;
             cancelAll();
             speaking = false;
             speechJaw = 0f;
@@ -318,6 +335,25 @@ public final class BotDirector {
         onMoodChanged();
     }
 
+    /** The face shows {@code how} in place of its mood, till the next; null: its mood again. The terminal's comes first. */
+    public void setLook(@Nullable Bearing how) {
+        clock.cancel(lookTask);
+        lookPasses = false;
+        if (look == how) return;
+        look = how;
+        advanceEngine();
+        retargetGaze();
+        onMoodChanged();
+    }
+
+    /** The same for a moment: then it is itself again. */
+    public void showLook(@NonNull Bearing how) {
+        setLook(active ? how : null);
+        if (!active) return;
+        lookPasses = true;
+        clock.postDelayed(lookTask, LOOK_MS);
+    }
+
     /** While it watches: the place its eyes hold, cells from straight ahead. */
     public void lookAt(float x, float y) {
         if (bearing == null) return;
@@ -420,6 +456,13 @@ public final class BotDirector {
         return speechJaw;
     }
 
+    /** The look it was last given; null when that has passed. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    public Bearing look() {
+        return look;
+    }
+
     float restMuscle(int i) {
         return rest[i];
     }
@@ -437,6 +480,8 @@ public final class BotDirector {
         clock.cancel(driftTask);
         clock.cancel(idleBlinkTask);
         clock.cancel(idleGlanceTask);
+        clock.cancel(lookTask);
+        lookPasses = false;
         idleGlanceX = 0f;
         framePosted = false;
         driftArmed = false;
@@ -471,10 +516,11 @@ public final class BotDirector {
 
     private float headGoalY() { return lookingAt ? gy : 0f; }
 
-    /** The engine's mood as the face wears it. */
+    /** The look it has, or the engine's mood as the face wears it. */
     private void project(float[] out) {
-        if (bearing != null) {
-            bearing.wear(out);
+        Bearing worn = bearing != null ? bearing : look;
+        if (worn != null) {
+            worn.wear(out);
             return;
         }
         MoodProjection.muscles(engine, mood);
@@ -694,6 +740,9 @@ public final class BotDirector {
         } else if (bearing != null) {
             nx = 0f;
             ny = REST_GAZE_Y;
+        } else if (look == Bearing.WORK) {
+            nx = idleGlanceX;
+            ny = FIELD_GAZE_Y;
         } else if (waiting) {
             nx = glanceX;
             ny = WAIT_GAZE_Y;
