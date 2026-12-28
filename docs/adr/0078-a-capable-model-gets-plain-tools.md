@@ -51,7 +51,9 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    the user may turn it off. The window is the served model's own, never the on-device model's:
    looked up by name in a list taken from pi's catalog (`model-windows.json`), 128 000 for a model
    the list does not know, or what the user says. A request a service refuses as too long is
-   summed up and sent once more.
+   summed up and sent once more. What the model thought before its calls goes back to it with them, in
+   the field it came in and only to the model that thought it, as pi does: DeepSeek refuses a request
+   without it. A service that refuses the field gets the request again without it.
 8. **Asking goes by risk**, in one of three modes the user picks:
 
    | Mode | Asks before |
@@ -70,8 +72,9 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    "Allow for this chat" holds as in ADR 0075 §2: for that chat, until the process ends, never
    written down. It is kept apart for changing the user's files, for losing them, for settings and
    for each shared terminal (ADR 0075 §9), so a yes to one is no yes to another; a yes to a root
-   action or to sending notifications is for that once. Telling a harmful command from a harmless
-   one is a guess from its words (`BashRisk`), and from what the shell and Python scripts it runs would do
+   action, to sending notifications, to a setting changed by a command or to losing something in a
+   shared terminal is for that once. Telling a harmful command from a harmless
+   one is a guess from its words (`BashRisk`, `CommandRisk`), and from what the shell and Python scripts it runs would do
    (`PythonRisk`); the card then shows the lines that made it ask. It is a seat belt for mistakes, not a wall:
    a program in another language, or a path only running it would tell, is not seen through.
 9. **A settings change asks with its card** in Ask and Auto, as in ADR 0035, and the card's
@@ -106,6 +109,12 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     a stream that broke off) is sent again three times, 2, 4 and 8 seconds apart. What the app adds to pi
     is what a phone's owner needs and a model does not see: the questions of §8, the refusals that belong
     to them, and Stop.
+14. **The face's mood is asked for by a part of the prompt that the user can switch off** (Settings,
+    Moods on the face; the developer's wish, 2026-12-28). It stands after the user's own instructions,
+    which it never changes, and the editor of the instructions shows its text. It asks for the eight
+    feelings in words, with a strength, and not for the eight chemicals of Kindalive that the app turns
+    them into: asked for chemicals, the same models moved our face less. It is on by default, since the
+    mood was asked for before there was a switch.
 
 ## Consequences
 

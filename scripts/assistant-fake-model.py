@@ -42,6 +42,10 @@ SCRIPTS = {
         call("bash", command="rm ~/agent-test-mine.txt"),
         "I tried to delete it.",
     ],
+    "overwrite": [
+        call("write", path="~/agent-notes.txt", content="new words\n"),
+        "I wrote it.",
+    ],
     "script": [
         call("write", path="tidy.py", content="import os\n" + "".join(
             'os.remove(os.path.expanduser("~/photos/holiday-%d.jpg"))\n' % i for i in range(1, 15))),
@@ -93,9 +97,9 @@ class Handler(BaseHTTPRequestHandler):
         script = SCRIPTS.get(words[0].lower().strip(".,!?") if words else "", None)
         step = sum(1 for m in messages[last_user + 1:] if m.get("role") == "tool")
         if not body.get("tools"):
-            reply = "I have no tools in this request." if script else "Hello. Say check, slow, colour, long, spawn, delete, script, setting or terminal."
+            reply = "I have no tools in this request." if script else "Hello. Say check, slow, colour, long, spawn, delete, overwrite, script, setting or terminal."
         elif script is None:
-            reply = "Hello. Say check, slow, colour, long, spawn, delete, script, setting or terminal."
+            reply = "Hello. Say check, slow, colour, long, spawn, delete, overwrite, script, setting or terminal."
         else:
             reply = script[min(step, len(script) - 1)]
         chunks = []
