@@ -182,13 +182,13 @@ after; Pixie dust follows kitty's particles.
 <!-- asked: how do I add a CRT effect to my home screen | screen effect makes the dock look curved | CRT screen effect -->
 
 **Screen effect** on edit mode's Workspace card (**Look** tab) gives your Workspaces a **CRT**,
-**CRT (green)**, **CRT (amber)**, **CRT (Material colours)**, **TFT grid** or **Starfield** look; **None** is the
-default. It needs Android 13 or newer. A CRT look makes every terminal pane an old television's
-screen, and the Dock, bars, keyboard and command palette around them its solid case. The TFT grid covers panes, Dock,
-bars and keyboard alike. Starfield shows in the panes only. **Effect strength** sets how much
-of the effect you see, and **Screen curve** (CRT only) how far the panes bend like a tube; the bars
-stay flat so every key is where you touch it. Home itself stays clear: a terminal floating on it
-wears the same effect, and a Terminal widget has a **Screen effect** of its own in its settings.
+**TFT** or **Starfield** look; **None** is the default. It needs Android 13 or newer. The Dock,
+bars, keyboard and command palette change to match each effect. For a CRT, **CRT colour** makes the
+picture green, amber or your theme's colour, and **Control style** picks what the controls around it
+are made of. **Effect strength** sets how much of the effect you see, and **Screen curve** (CRT
+only) how far the panes bend like a tube; the bars stay flat so every key is where you touch it.
+Home itself stays clear: a terminal floating on it wears the same effect, and a Terminal widget has
+a **Screen effect** of its own in its settings.
 
 ## Kitty graphics Tier 2
 <!-- asked: how do I display PNG images in terminal | kitty graphics images are not showing | terminal image previews -->
