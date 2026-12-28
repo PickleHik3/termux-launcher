@@ -2364,6 +2364,12 @@ public class TilingDesktopTest {
         holdAt(desktop, 0.3f);
         int[] column = columnOf(shell);
         assertEquals(0x40, android.graphics.Color.alpha(column[column.length / 2]), 1);
+
+        desktop.beginKeyboardMove(true, 800, -800);
+        desktop.keyboardMoveFrame(700f);
+        assertNotNull("still on its way out", shell.getParent());
+        column = columnOf(shell);
+        assertEquals("with the keyboard coming up", 0x40, android.graphics.Color.alpha(column[column.length / 2]), 1);
     }
 
     /** An app that draws its whole view, and the room it grows into in the colour of its last row. */
