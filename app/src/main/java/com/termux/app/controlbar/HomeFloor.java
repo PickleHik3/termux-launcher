@@ -9,51 +9,49 @@ import com.termux.app.tiling.desktop.TilingDesktop;
 
 /**
  * What a keyboard over Home brings up under Home's Floats and terminal widgets: the Dock, which rides on
- * it, or beside a Dock at the side the keyboard itself. The one reader of where that is drawn, on its way
+ * it, or beside a Dock at the side the keyboard itself. The one reader of where that begins, on its way
  * and at rest; the desktop stands its Floats over it ({@link TilingDesktop#setHomeFloor}).
  */
 public final class HomeFloor {
 
-    private HomeFloor() {}
+    /** The top of the keyboard over Home at rest, px down the window, as Home's last pass had it; NaN with none up. */
+    private float mKeyboardTopPx = Float.NaN;
 
     /**
-     * Tells {@code desktop} where that begins on this frame, or that there is nothing.
+     * Home's pass placed the keyboard, its top at {@code keyboardTopOnScreenPx} (-1 with none up).
+     * {@code root} is any view of the window.
      *
-     * @param up a keyboard is up at Home's rest, the launcher's or the phone's
-     * @param moving the launcher's is on its way up or down
-     * @param phoneTopPx the phone's keyboard's top, px down the screen, which the launcher's window fills
-     * @param launcher the launcher's keyboard's view while that is the one up or on its way; null for the phone's
+     * @return the top of what covers a terminal widget, on screen: the Dock on that keyboard covers as much
      */
-    public static void tell(@NonNull TilingDesktop desktop, @Nullable ControlBarLayout bar, boolean up,
-                            boolean moving, int phoneTopPx, @Nullable View launcher) {
-        if (bar == null || bar.isRail()) {
-            desktop.setHomeFloor(up || moving ? keyboardTopInWindowPx(launcher, phoneTopPx) : Float.NaN, !moving);
-        } else if (bar.ridingKeyboard()) {
-            desktop.setHomeFloor(bar.standTopInWindowPx(), false);
-        } else {
-            desktop.setHomeFloor(up ? bar.restTopInWindowPx() : Float.NaN, true);
-        }
-    }
-
-    /**
-     * The top of what covers a terminal widget, on screen, with a keyboard up whose own top is
-     * {@code keyboardTopOnScreenPx} (-1 with none): the Dock on it covers as much. {@code root} is any view of
-     * the window.
-     */
-    public static int widgetsFloorPx(int keyboardTopOnScreenPx, @Nullable ControlBarLayout bar, @NonNull View root) {
-        if (keyboardTopOnScreenPx < 0 || bar == null || bar.isRail()) return keyboardTopOnScreenPx;
+    public int place(int keyboardTopOnScreenPx, @Nullable ControlBarLayout bar, @NonNull View root) {
         int[] at = new int[2];
         root.getLocationOnScreen(at);
-        int onScreen = at[1];
+        int windowTop = at[1];
         root.getLocationInWindow(at);
-        return Math.min(keyboardTopOnScreenPx, bar.restTopInWindowPx() + onScreen - at[1]);
+        windowTop -= at[1];
+        mKeyboardTopPx = keyboardTopOnScreenPx < 0 ? Float.NaN : keyboardTopOnScreenPx - windowTop;
+        if (keyboardTopOnScreenPx < 0 || bar == null || bar.isRail()) return keyboardTopOnScreenPx;
+        return Math.min(keyboardTopOnScreenPx, bar.restTopInWindowPx() + windowTop);
     }
 
-    private static float keyboardTopInWindowPx(@Nullable View launcher, int phoneTopPx) {
-        if (launcher == null) return phoneTopPx;
-        if (launcher.getHeight() <= 0) return Float.NaN;
-        int[] at = new int[2];
-        launcher.getLocationInWindow(at);
-        return at[1];
+    /**
+     * Tells {@code desktop} where it begins on this frame, or that there is nothing.
+     *
+     * @param home Home is in front
+     * @param moving the launcher's keyboard while it is on its way up or down; null at rest
+     */
+    public void tell(@NonNull TilingDesktop desktop, @Nullable ControlBarLayout bar, boolean home, @Nullable View moving) {
+        boolean up = home && !Float.isNaN(mKeyboardTopPx);
+        if (home && bar != null && bar.ridingKeyboard()) {
+            desktop.setHomeFloor(bar.standTopInWindowPx(), false);
+        } else if (bar != null && !bar.isRail()) {
+            desktop.setHomeFloor(up ? bar.restTopInWindowPx() : Float.NaN, true);
+        } else if (home && moving != null && moving.getHeight() > 0) {
+            int[] at = new int[2];
+            moving.getLocationInWindow(at);
+            desktop.setHomeFloor(at[1], false);
+        } else {
+            desktop.setHomeFloor(up ? mKeyboardTopPx : Float.NaN, true);
+        }
     }
 }

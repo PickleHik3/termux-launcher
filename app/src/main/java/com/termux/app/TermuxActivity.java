@@ -22611,7 +22611,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // The floats breathe the Margin inside all that, the same air as the widget grid's rim.
         mPaneController.setHomeFloatObstructions(roomTop, roomBottom,
-            com.termux.app.controlbar.HomeFloor.widgetsFloorPx(keyboardTop, mControlBarLayout, root),
+            mHomeFloor.place(keyboardTop, mControlBarLayout, root),
             Math.round(dpToPx(chromeMarginDp())));
         syncHomeFloor();
     }
@@ -22621,10 +22621,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop == null || mPageSlide.running()) return;
         boolean home = mLastWallPage == com.termux.app.page.PageKind.HOME;
         if (!home && sideRestKeyboardUp(com.termux.app.page.PageKind.HOME)) return;
-        com.termux.app.controlbar.HomeFloor.tell(mTilingDesktop, mControlBarLayout,
-            home && (mHomeFloatKeyboardShown || mHomeFloatImePushPx > 0), home && mKeyboardMoving, systemImeTopOnScreenPx(),
-            mHomeFloatKeyboardShown || mKeyboardMoving ? findViewById(R.id.inapp_keyboard_container) : null);
+        mHomeFloor.tell(mTilingDesktop, mControlBarLayout, home, mKeyboardMoving ? findViewById(R.id.inapp_keyboard_container) : null);
     }
+
+    private final com.termux.app.controlbar.HomeFloor mHomeFloor = new com.termux.app.controlbar.HomeFloor();
 
     /** Linux apps tapped in the drawer run on the display; this is what runs them. */
     private void installLinuxAppRunner() {
