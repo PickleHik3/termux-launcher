@@ -77,7 +77,7 @@ final class AssistantChatView extends LinearLayout {
     private final TextView heading;
     private final TextView subline;
     private final TextView railLabel;
-    private final LinearLayout recentRows;
+    private final AssistantRail recentRows;
     private final FrameLayout missedOffer;
     private String missedTitle = "", missedSince = "";
     private final ScrollView emptyScroll;
@@ -218,11 +218,15 @@ final class AssistantChatView extends LinearLayout {
         railLabel.setSingleLine(true);
         railLabel.setEllipsize(TextUtils.TruncateAt.END);
         LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(m16 + AssistantUi.dp(context, 4), AssistantUi.dp(context, 20), m16 + AssistantUi.dp(context, 4),
-            AssistantUi.dp(context, 8));
+        // Over the words of the lines under it, as "7 steps" stands over an answer's steps.
+        lp.setMarginStart(m16 + AssistantUi.dp(context, AssistantRail.WORDS_DP));
+        lp.setMarginEnd(m16);
+        // The block centres what it holds, which moves a child whose two margins differ.
+        lp.gravity = Gravity.START;
+        lp.topMargin = AssistantUi.dp(context, 16);
+        lp.bottomMargin = AssistantUi.dp(context, 8);
         empty.addView(railLabel, lp);
-        recentRows = new LinearLayout(context);
-        recentRows.setOrientation(VERTICAL);
+        recentRows = new AssistantRail(context);
         LayoutParams rp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rp.setMargins(m16, 0, m16, 0);
         empty.addView(recentRows, rp);
@@ -737,8 +741,7 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.typeWeight(heading, 26f, 32f, 600, p.onSurface);
         heading.setLetterSpacing(-0.01f);
         AssistantUi.bodySmall(subline, p.onSurfaceVariant);
-        AssistantUi.typeWeight(railLabel, 13f, 18f, 600, p.onSurfaceVariant);
-        railLabel.setLetterSpacing(0.04f);
+        AssistantUi.meta(railLabel, p.onSurfaceVariant);
         // Light ink on a dark page shows at less than dark ink on a light one.
         boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > 0.5;
         sheet.setColors(androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, lightInk ? 26 : 33), p.primary);
@@ -922,63 +925,64 @@ final class AssistantChatView extends LinearLayout {
         recent = cards;
         Context context = getContext();
         recentRows.removeAllViews();
+        recentRows.dress(true, true, palette);
         int shown = Math.min(MAX_RECENT, cards.size());
         AssistantUi.setVisible(railLabel, shown > 0);
         AssistantUi.setVisible(recentRows, shown > 0);
         for (int i = 0; i < shown; i++) {
             Recent card = cards.get(i);
-            android.widget.ImageView chevron = new android.widget.ImageView(context);
-            chevron.setImageResource(R.drawable.ic_assistant_chevron_end);
-            androidx.core.widget.ImageViewCompat.setImageTintList(chevron,
-                android.content.res.ColorStateList.valueOf(palette.onSurfaceVariant));
-            chevron.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LayoutParams cp = new LayoutParams(AssistantUi.dp(context, 18), AssistantUi.dp(context, 18));
-            LinearLayout row = idleCard(card.title, card.when, chevron, cp, () -> {
+            LinearLayout row = idleLine(card.title, "", () -> {
                 if (listener != null) listener.onOpenRecent(card.id);
             });
+            TextView when = AssistantUi.text(context);
+            AssistantUi.meta(when, palette.onSurfaceVariant);
+            when.setSingleLine(true);
+            when.setEllipsize(TextUtils.TruncateAt.END);
+            when.setMaxWidth(AssistantUi.dp(context, 160));
+            when.setText(card.when);
+            row.addView(when, atEnd());
             row.setContentDescription(card.title + ", " + card.when);
-            LayoutParams bp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) bp.topMargin = AssistantUi.dp(context, 8);
-            recentRows.addView(row, bp);
+            recentRows.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
     }
 
-    /** A card of the empty chat: two lines, and what stands at its end. */
+    /** A line of the empty chat, with no box, as an answer's steps have none; {@code under} is small below it, or empty. */
     @NonNull
-    private LinearLayout idleCard(@NonNull String title, @NonNull String under, @NonNull View end,
-                                  @NonNull LayoutParams endSize, @NonNull Runnable tapped) {
+    private LinearLayout idleLine(@NonNull String words, @NonNull String under, @NonNull Runnable tapped) {
         Context context = getContext();
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = AssistantUi.dp(context, 14);
-        row.setPadding(pad, AssistantUi.dp(context, 6), pad, AssistantUi.dp(context, 6));
-        row.setMinimumHeight(AssistantUi.dp(context, 56));
-        GradientDrawable bg = AssistantUi.fill(palette.surfaceHigh, AssistantUi.dp(context, 20));
-        bg.setStroke(1, palette.outlineVariant);
-        row.setBackground(bg);
-        LinearLayout col = new LinearLayout(context);
-        col.setOrientation(VERTICAL);
-        TextView t = AssistantUi.text(context);
-        AssistantUi.typeWeight(t, 15f, 20f, 500, palette.onSurface);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setText(title);
-        TextView w = AssistantUi.text(context);
-        AssistantUi.meta(w, palette.onSurfaceVariant);
-        w.setSingleLine(true);
-        w.setEllipsize(TextUtils.TruncateAt.END);
-        w.setText(under);
-        col.addView(t);
-        LayoutParams wp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        wp.topMargin = AssistantUi.dp(context, 2);
-        col.addView(w, wp);
-        row.addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        endSize.setMarginStart(AssistantUi.dp(context, 12));
-        row.addView(end, endSize);
-        row.setClickable(true);
+        int inset = AssistantUi.dp(context, AssistantRail.TEXT_INSET_DP), over = AssistantUi.dp(context, 4);
+        row.setPaddingRelative(inset, over, inset, over);
+        row.setMinimumHeight(AssistantUi.dp(context, 44));
+        row.setBackground(AssistantUi.lineRipple(context));
+        TextView title = AssistantUi.text(context);
+        AssistantUi.bodySmall(title, palette.onSurface);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setText(words);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(VERTICAL);
+        column.addView(title);
+        if (!under.isEmpty()) {
+            TextView small = AssistantUi.text(context);
+            AssistantUi.meta(small, palette.onSurfaceVariant);
+            small.setSingleLine(true);
+            small.setEllipsize(TextUtils.TruncateAt.END);
+            small.setText(under);
+            column.addView(small);
+        }
+        row.addView(column, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.setOnClickListener(v -> tapped.run());
         return row;
+    }
+
+    @NonNull
+    private LayoutParams atEnd() {
+        LayoutParams p = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMarginStart(AssistantUi.dp(getContext(), 12));
+        return p;
     }
 
     /** The offer to sum up the new notifications: how many and since when, both empty for none. */
@@ -994,14 +998,25 @@ final class AssistantChatView extends LinearLayout {
         missedOffer.removeAllViews();
         AssistantUi.setVisible(missedOffer, !missedTitle.isEmpty());
         if (missedTitle.isEmpty()) return;
+        LinearLayout row = idleLine(missedTitle, missedSince, () -> {
+            if (listener != null) listener.onSumUp();
+        });
+        // It stands alone, with an icon as a lone step has one, where the other lines have their circle.
+        android.widget.ImageView bell = new android.widget.ImageView(context);
+        bell.setImageResource(R.drawable.ic_ms_notifications);
+        bell.setColorFilter(palette.onSurfaceVariant);
+        bell.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int size = AssistantUi.dp(context, AssistantRail.ICON_DP);
+        LayoutParams bp = new LayoutParams(size, size);
+        bp.setMarginEnd(AssistantUi.dp(context, AssistantRail.WORDS_DP - AssistantRail.ICON_START_DP - AssistantRail.ICON_DP));
+        row.addView(bell, 0, bp);
+        row.setPaddingRelative(AssistantUi.dp(context, AssistantRail.ICON_START_DP), row.getPaddingTop(), row.getPaddingEnd(), row.getPaddingBottom());
         TextView sums = AssistantUi.text(context);
-        AssistantUi.type(sums, 15f, 20f, true, palette.primary);
+        AssistantUi.labelSmall(sums, palette.primary);
         sums.setSingleLine(true);
         sums.setText(R.string.assistant_missed_offer);
-        missedOffer.addView(idleCard(missedTitle, missedSince, sums,
-            new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), () -> {
-                if (listener != null) listener.onSumUp();
-            }), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(sums, atEnd());
+        missedOffer.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     // ------------------------------------------------------------------------------ scroll
