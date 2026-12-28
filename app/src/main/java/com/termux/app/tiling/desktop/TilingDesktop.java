@@ -6253,9 +6253,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
         if (workspace == null) return false;
         Windows.State windows = windowsOf(workspace, metrics());
-        if (foldsPanes()) return windows.panes().length == 1 && windows.panesWith(id) == 1;
-        int panes = windows.panesWith(id);
-        return panes > 0 && panes <= WELCOMES_IN_A_WINDOW;
+        List<Long> beside = windows.panesWith(id);
+        if (beside.isEmpty()) return false;
+        if (foldsPanes()) {
+            beside.clear();
+            for (long pane : windows.panes()) beside.add(pane);
+        }
+        int before = 0;
+        for (long pane : beside) if (mShells.containsKey(pane)) before++;
+        return before < (foldsPanes() ? 1 : WELCOMES_IN_A_WINDOW);
     }
 
     /**

@@ -426,9 +426,19 @@ public class TilingDesktopTest {
         assertEquals(List.of(true, false, false), host.welcomes);
     }
 
+    /** A saved Workspace opens with all its panes in place before any of their shells starts. */
+    @Test public void theWelcomePlaysInTwoTerminalsOfAWindowThatOpensWithThree() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        for (int i = 0; i < 2; i++) stack.openIn(Place.workspace(1), PaneSpec.shell(null), false);
+        store.save(TilingDesktopStore.encode(stack, new HashMap<>()));
+        start().run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(List.of(true, true, false), host.welcomes);
+    }
+
     @Test public void terminalsThatComeBackKeepTheWelcomeStill() throws Exception {
         TilingStack stack = TilingStack.firstStart(1, null);
-        stack.openIn(Place.workspace(1), PaneSpec.shell(null), true);
+        stack.openIn(Place.workspace(1), PaneSpec.shell(null), false);
         Map<Long, String> shells = new HashMap<>();
         shells.put(1L, "ended-1");
         shells.put(2L, "ended-2");
