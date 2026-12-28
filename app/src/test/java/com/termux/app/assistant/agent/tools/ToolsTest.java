@@ -86,7 +86,7 @@ public class ToolsTest {
     }
 
     @Test
-    public void writeMakesFoldersAndOnlyReplacingTheUsersOwnFileIsDestructive() throws Exception {
+    public void writeMakesFoldersAndOnlyReplacingTheUsersOwnFileAsks() throws Exception {
         WriteTool write = new WriteTool();
         assertFalse(run(write, "path", "a/b/new.txt", "content", "hello").error);
         assertEquals("hello", text(new File(work, "a/b/new.txt")));
@@ -94,8 +94,8 @@ public class ToolsTest {
         File theirs = file(home, "notes.txt", "mine");
         assertEquals(Risk.CHANGE, write.risk(args("path", "a/b/new.txt"), context));
         assertEquals(Risk.CHANGE, write.risk(args("path", "~/brand-new.txt"), context));
-        assertEquals(Risk.DESTRUCTIVE, write.risk(args("path", "~/notes.txt"), context));
-        assertEquals(Risk.DESTRUCTIVE, write.risk(args("path", "../notes.txt"), context));
+        assertEquals(Risk.OVERWRITE, write.risk(args("path", "~/notes.txt"), context));
+        assertEquals(Risk.OVERWRITE, write.risk(args("path", "../notes.txt"), context));
         assertEquals("mine", text(theirs));
     }
 

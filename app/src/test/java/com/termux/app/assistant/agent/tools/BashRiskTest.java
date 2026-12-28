@@ -26,13 +26,19 @@ public class BashRiskTest {
     }
 
     @Test
-    public void deletingOrOverwritingOutsideTheChatsFolderIsDestructive() {
+    public void writingOverTheUsersOwnFilesIsAnOverwrite() {
+        is(Risk.OVERWRITE, "echo x > ~/.bashrc", "echo x >/sdcard/file", "cat a &> /sdcard/log", "sed -i s/a/b/ file",
+            "chmod -R 777 ~", "ls | tee ~/log.txt", "cd ~ && echo x > notes.txt");
+    }
+
+    @Test
+    public void losingSomethingOutsideTheChatsFolderIsDestructive() {
         is(Risk.DESTRUCTIVE, "rm ~/notes.txt", "rm -rf /sdcard/DCIM", "rm ../other", "cd ~ && rm notes.txt", "rm -rf $DIR",
-            "echo x > ~/.bashrc", "echo x >/sdcard/file", "cat a &> /sdcard/log", "mv a ~/b", "sed -i s/a/b/ file",
+            "mv a ~/b", "echo x > ~/a; rm ~/b",
             "git reset --hard HEAD~1", "git clean -fd", "git push --force", "git checkout -- .", "pkg uninstall vim",
             "find . -name '*.tmp' -delete", "find ~ -type f -exec rm {} +", "ls | xargs rm", "bash -c 'rm -rf ~/x'",
             "true; rm /etc/hosts", "echo $(rm ~/x)", "timeout 5 rm ~/x", "dd if=/dev/zero of=/sdcard/img", "kill -9 123",
-            "chmod -R 777 ~", "if true; then rm ~/x; fi", "nohup rm ~/x &");
+            "if true; then rm ~/x; fi", "nohup rm ~/x &");
     }
 
     @Test

@@ -39,7 +39,8 @@ public class AgentLoopTest {
 
     @Before
     public void setUp() {
-        tools = new ToolRegistry().add(tool("look", Risk.READ, false)).add(tool("wipe", Risk.DESTRUCTIVE, false))
+        tools = new ToolRegistry().add(tool("look", Risk.READ, false)).add(tool("make", Risk.CHANGE, false))
+            .add(tool("over", Risk.OVERWRITE, false)).add(tool("wipe", Risk.DESTRUCTIVE, false))
             .add(tool("root", Risk.ALWAYS, false)).add(tool("rare", Risk.READ, true));
         ChatTransport transport = (body, sink) -> {
             bodies.add(new JSONObject(body));
@@ -139,26 +140,24 @@ public class AgentLoopTest {
 
     @Test
     public void theModeDecidesWhatIsAskedAndANoIsToldToTheModel() throws Exception {
-        transcript.addUser("go");
-        replies.add(calls("look", "{}", "wipe", "{}", "root", "{}"));
-        replies.add("Done.");
-        run(ApprovalMode.AUTO, 10);
-        assertEquals(List.of("wipe", "root"), asked);
+        String[] all = {"look", "{}", "make", "{}", "over", "{}", "wipe", "{}", "root", "{}"};
+        Object[][] modes = {{ApprovalMode.ASK, List.of("make", "over", "wipe", "root")},
+            {ApprovalMode.AUTO, List.of("over", "wipe", "root")}, {ApprovalMode.FULL, List.of("wipe", "root")}};
+        for (Object[] mode : modes) {
+            asked.clear();
+            transcript.addUser("go");
+            replies.add(calls(all));
+            replies.add("Done.");
+            run((ApprovalMode) mode[0], 10);
+            assertEquals(mode[1], asked);
+        }
 
-        asked.clear();
-        replies.add(calls("look", "{}", "wipe", "{}", "root", "{}"));
-        replies.add("Done.");
-        transcript.addUser("again");
-        run(ApprovalMode.FULL, 10);
-        assertEquals(List.of("root"), asked);
-
-        asked.clear();
         ran.clear();
         allow = false;
         replies.add(calls("wipe", "{}"));
         replies.add("I wanted to wipe.");
         transcript.addUser("once more");
-        run(ApprovalMode.ASK, 10);
+        run(ApprovalMode.FULL, 10);
         assertTrue(ran.isEmpty());
         JSONArray last = sent(bodies.size() - 1);
         assertEquals(AgentLoop.DENIED, last.getJSONObject(last.length() - 1).getString("content"));
@@ -173,12 +172,12 @@ public class AgentLoopTest {
         assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.FULL, 10).end);
 
         JSONArray second = sent(1);
-        assertTrue(second.getJSONObject(3).getString("content").contains("no tool named nothing. You have: look, wipe, root."));
+        assertTrue(second.getJSONObject(3).getString("content").contains("no tool named nothing. You have: look, make, over, wipe, root."));
         assertTrue(second.getJSONObject(4).getString("content").contains("not valid JSON"));
         assertEquals("it broke", second.getJSONObject(5).getString("content"));
         // A deferred tool nobody brought in cannot be called, and is not offered.
         assertTrue(second.getJSONObject(6).getString("content").contains("no tool named rare"));
-        assertEquals(3, bodies.get(0).getJSONArray("tools").length());
+        assertEquals(5, bodies.get(0).getJSONArray("tools").length());
     }
 
     @Test
@@ -187,7 +186,7 @@ public class AgentLoopTest {
         activated.add("rare");
         replies.add("ok");
         run(ApprovalMode.AUTO, 10);
-        assertEquals(4, bodies.get(0).getJSONArray("tools").length());
+        assertEquals(6, bodies.get(0).getJSONArray("tools").length());
     }
 
     @Test

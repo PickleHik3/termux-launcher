@@ -46,18 +46,23 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    | Mode | Asks before |
    |---|---|
    | Ask | anything that changes something |
-   | Auto (the default) | what deletes, or overwrites outside the chat's folder |
-   | Full | nothing |
+   | Auto (the default) | what changes or loses a file of the user's own, and a settings change |
+   | Full | what loses something of the user's: a delete, a move, a git command that is hard to take back |
 
-   In every mode these ask: a root action, typing in a terminal the user shared, sending
-   notifications to a service. "Allow for this chat" holds as in ADR 0075 §2: for that chat, until
-   the process ends, never written down. Telling a harmful command from a harmless one is a guess
+   What the chat made in its own folder is its to change and delete, unasked, in Auto and Full. In
+   every mode these ask: a root action, typing in a terminal the user shared, sending notifications
+   to a service. "Allow for this chat" holds as in ADR 0075 §2: for that chat, until the process
+   ends, never written down; a yes to changing the user's files is no yes to deleting them, and what
+   asks in every mode is never remembered. Telling a harmful command from a harmless one is a guess
    from its words (`BashRisk`): it is a seat belt for mistakes, not a wall.
-9. **A settings change asks with its card**, as in ADR 0035, and the card may be told "Don't ask
-   again": later changes of that chat then apply at once, each checked against the registry and each
-   with Undo. The registry's check is never skipped.
-10. **Each chat has a folder of its own** to work in; what it writes elsewhere is the user's files.
-    Nothing walls it off: it is the same user as every other program here.
+9. **A settings change asks with its card** in Ask and Auto, as in ADR 0035, and the card may be
+   told "Don't ask again": later changes of that chat then apply at once. In Full they apply at
+   once from the first. Either way each is checked against the registry and each has Undo; the
+   registry's check is never skipped.
+10. **Each chat has a folder of its own** to work in, `~/.assistant/chats/<id>`, under the hidden
+    folder where the Assistant's own things live, as other agents keep theirs. What it writes
+    elsewhere is the user's files. Nothing walls it off: it is the same user as every other program
+    here.
 
 ## Consequences
 

@@ -22,8 +22,10 @@ import java.util.function.Consumer;
  * It stands between the loop, which knows no page, and the job and approvals the page already draws.
  */
 final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
-    /** Where {@link AssistantApprovals} keeps "Allow for this chat" for the chat's own work. */
+    /** Where {@link AssistantApprovals} keeps "Allow for this chat" for changing the user's own files. */
     private static final int OWN = 0;
+    /** And for what loses something of theirs: a yes to changing files is no yes to deleting them. */
+    private static final int LOSES = -2;
     /** A place nothing is ever looked up under: a yes to what asks in every mode is for that once. */
     private static final int NEVER_KEPT = -1;
     /** How often a running step's output reaches the page. */
@@ -100,8 +102,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     @Override
     public boolean allows(@NonNull AgentTool tool, @NonNull JSONObject args, @NonNull Risk risk) {
-        int kept = risk == Risk.ALWAYS ? NEVER_KEPT : OWN;
-        if (kept == OWN && approvals.isAllowed(chatId, OWN)) return true;
+        int kept = risk == Risk.ALWAYS ? NEVER_KEPT : risk == Risk.DESTRUCTIVE ? LOSES : OWN;
+        if (kept != NEVER_KEPT && approvals.isAllowed(chatId, kept)) return true;
         // Opened before the card shows, so a quick tap finds it.
         approvals.open(messageId, job.steps.size());
         become(job.lastBecame(AssistantJob.State.ASKING, null, ""));

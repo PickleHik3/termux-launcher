@@ -6,9 +6,9 @@ import androidx.annotation.NonNull;
 public enum ApprovalMode {
     /** Before anything that changes something. */
     ASK,
-    /** Before what deletes, or overwrites outside the chat's folder. */
+    /** Before what changes or loses a file of the user's own; what the chat made itself is its to change. */
     AUTO,
-    /** Only before what asks in every mode. */
+    /** Only before what loses something of the user's, and what asks in every mode. */
     FULL;
 
     /** Whether a call of {@code risk} waits for the user's word in this mode. */
@@ -17,9 +17,9 @@ public enum ApprovalMode {
             case ASK:
                 return risk != Risk.READ;
             case AUTO:
-                return risk.compareTo(Risk.DESTRUCTIVE) >= 0;
+                return risk.compareTo(Risk.OVERWRITE) >= 0;
             default:
-                return risk == Risk.ALWAYS;
+                return risk.compareTo(Risk.DESTRUCTIVE) >= 0;
         }
     }
 }

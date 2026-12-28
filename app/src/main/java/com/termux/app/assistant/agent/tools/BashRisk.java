@@ -64,7 +64,7 @@ public final class BashRisk {
             if (target.isEmpty() && i + 1 < words.length) target = words[i + 1];
             target = bare(target);
             if (target.isEmpty() || target.equals("/dev/null") || target.equals("/dev/stderr") || target.equals("/dev/stdout")) continue;
-            worst = max(worst, appends || (stays && inside(target)) ? Risk.CHANGE : Risk.DESTRUCTIVE);
+            worst = max(worst, appends || (stays && inside(target)) ? Risk.CHANGE : Risk.OVERWRITE);
         }
         int first = 0;
         boolean fed = false;
@@ -104,7 +104,7 @@ public final class BashRisk {
             case "find":
                 return has(rest, "-delete") || has(rest, "-exec", "-execdir", "-ok") ? execs(rest, stays) : Risk.READ;
             case "sed":
-                for (String word : rest) if (word.startsWith("-i") || word.equals("--in-place")) return Risk.DESTRUCTIVE;
+                for (String word : rest) if (word.startsWith("-i") || word.equals("--in-place")) return Risk.OVERWRITE;
                 return Risk.READ;
             case "pkg":
             case "apt":
@@ -120,7 +120,7 @@ public final class BashRisk {
                     ? Risk.READ : Risk.CHANGE;
             case "chmod":
             case "chown":
-                return has(rest, "-R", "--recursive") ? Risk.DESTRUCTIVE : Risk.CHANGE;
+                return has(rest, "-R", "--recursive") ? Risk.OVERWRITE : Risk.CHANGE;
             case "kill":
             case "pkill":
             case "killall":
@@ -129,7 +129,7 @@ public final class BashRisk {
                 for (String word : rest) {
                     String path = bare(word);
                     if (path.startsWith("-") || path.isEmpty()) continue;
-                    if (!has(rest, "-a", "--append") && (!stays || !inside(path))) return Risk.DESTRUCTIVE;
+                    if (!has(rest, "-a", "--append") && (!stays || !inside(path))) return Risk.OVERWRITE;
                 }
                 return Risk.CHANGE;
             default:

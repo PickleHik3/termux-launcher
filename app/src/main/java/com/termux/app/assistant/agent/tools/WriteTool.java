@@ -29,12 +29,12 @@ public final class WriteTool implements AgentTool {
             .string("content", "The whole content of the file", true).build();
     }
 
-    /** A new file is a change wherever it lies; replacing one outside the chat's folder loses the user's own. */
+    /** A new file is a change wherever it lies; replacing one outside the chat's folder changes the user's own. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");
         if (!(path instanceof String)) return Risk.CHANGE;
         File file = context.resolve((String) path);
-        return file.exists() && !context.inWorkDir(file) ? Risk.DESTRUCTIVE : Risk.CHANGE;
+        return file.exists() && !context.inWorkDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {

@@ -102,10 +102,10 @@ final class AssistantAgent {
         return window.apply(modelId);
     }
 
-    /** The chat's own folder; made by the first tool that needs it. */
+    /** The chat's own folder, under the Assistant's hidden one in home; made by the first tool that needs it. */
     @NonNull
     File folder(long chatId) {
-        return new File(home, "assistant/chat-" + chatId);
+        return new File(home, ".assistant/chats/" + chatId);
     }
 
     @NonNull
