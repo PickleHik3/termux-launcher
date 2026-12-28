@@ -387,8 +387,8 @@ public final class InAppKeyboardColorScheme {
     /**
      * {@link #resolvedOverrides()} while the keyboard wears other colours than the theme's (a
      * screen effect's, a Linux window's), whose letters are {@code letter} and {@code subLetter}: a
-     * key keeps the colours the user picked, its unpainted letters made to read on them, and one
-     * painted in a colour of the theme goes with the keys round it.
+     * key keeps the colours the user picked, on a picked cap with its unpainted letters made to read
+     * there, and one painted in a colour of the theme goes with the keys round it.
      */
     @NonNull
     public Map<String, Keyboard2View.KeyColorOverride> pickedOverrides(@ColorInt int letter,
@@ -403,6 +403,7 @@ public final class InAppKeyboardColorScheme {
             Integer border = picked(a.border);
             if (cap == null && primary == null && secondary == null && secondaryBottom == null && border == null)
                 continue;
+            if (cap != null) cap |= 0xFF000000;
             if (cap != null && primary == null)
                 primary = InAppKeyboardPaletteFactory.ensureContrast(letter, cap, PICKED_CAP_CONTRAST);
             if (cap != null && secondary == null)

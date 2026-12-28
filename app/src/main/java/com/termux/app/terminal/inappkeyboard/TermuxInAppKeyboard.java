@@ -2382,7 +2382,7 @@ public final class TermuxInAppKeyboard {
             mPreferences.getInAppKeyboardColorScheme());
         juloo.keyboard2.Theme.Palette worn = mScreenColours == null ? null : createPalette();
         mKeyboardView.setKeyColorOverrides(worn == null ? scheme.resolvedOverrides()
-            : scheme.pickedOverrides(worn.labelColor, worn.subLabelColor));
+            : scheme.pickedOverrides(worn.labelColor, worn.subLabelColor), worn != null);
     }
 
     /**
