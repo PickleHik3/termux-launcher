@@ -14,7 +14,7 @@
     <string name="tai_check_name_cleanup">Limpar ditado</string>
     <string name="tai_check_name_sorting">Categorias de apps</string>
     <string name="tai_check_name_assistant">Assistente</string>
-    <string name="tai_check_name_assistant_search">Assistente com busca</string>
+    <string name="tai_check_name_program_chat">Chat em programas</string>
     <string name="tai_check_name_search">Busca pelo sentido</string>
     <string name="tai_check_name_read_aloud">Ler em voz alta</string>
     <string name="tai_check_figure_cleanup">Um minuto de fala limpo em %1$s s</string>
