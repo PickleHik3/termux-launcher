@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
@@ -69,6 +70,7 @@ public final class BashRisk {
     }
 
     /** The same without a look at the phone. */
+    @VisibleForTesting
     @NonNull
     static Risk of(@NonNull String command, boolean inChatFolder) {
         return of(command, Ground.start(Ground.BLIND, inChatFolder, null));

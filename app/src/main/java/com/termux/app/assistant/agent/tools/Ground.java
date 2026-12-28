@@ -2,6 +2,7 @@ package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
@@ -34,6 +35,7 @@ final class Ground {
     }
 
     /** Sees nothing: every file may be there, and no script can be read. */
+    @VisibleForTesting
     static final Look BLIND = new Look() {
         @Override public boolean exists(@NonNull String path) {
             return true;
