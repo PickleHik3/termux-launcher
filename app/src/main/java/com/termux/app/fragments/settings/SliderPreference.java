@@ -31,6 +31,7 @@ public class SliderPreference extends Preference {
     private int mValue;
     private boolean mShowValue;
     @Nullable private String mValueSuffix;
+    @Nullable private java.util.function.IntFunction<String> mReadout;
     @Nullable private Tracking mTracking;
 
     /** A finger on the slider, for a page that shows what the value does while it moves. */
@@ -97,15 +98,29 @@ public class SliderPreference extends Preference {
         notifyChanged();
     }
 
+    /** For a slider that walks along a list, or has a place that is no number: what stands beside it at each value. */
+    public void setReadout(@Nullable java.util.function.IntFunction<String> readout) {
+        mReadout = readout;
+        notifyChanged();
+    }
+
     /** The readout text for a value: the number plus the suffix, if any. */
     @VisibleForTesting
     @NonNull
     String formatValue(int value) {
+        if (mReadout != null) return mReadout.apply(value);
         return mValueSuffix == null ? String.valueOf(value) : value + mValueSuffix;
     }
 
     public int getValue() {
         return mValue;
+    }
+
+    /** What stands beside the slider now. */
+    @VisibleForTesting
+    @NonNull
+    public String getReadout() {
+        return formatValue(mValue);
     }
 
     public void setMin(int min) {
@@ -172,6 +187,12 @@ public class SliderPreference extends Preference {
         if (readout != null) {
             readout.setVisibility(mShowValue ? View.VISIBLE : View.GONE);
             readout.setText(formatValue(mValue));
+            // As wide as its widest word: the slider must not change its length under the finger.
+            float widest = readout.getResources().getDimension(R.dimen.settings_touch_target);
+            for (int at = mMin; mReadout != null && at <= mMax; at++) {
+                widest = Math.max(widest, readout.getPaint().measureText(formatValue(at)));
+            }
+            readout.setMinWidth((int) Math.ceil(widest));
         }
         slider.addOnChangeListener((s, value, fromUser) -> {
             if (!fromUser) return;

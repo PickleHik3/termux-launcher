@@ -20,10 +20,16 @@ import com.termux.app.notice.TerminalDress;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * The Assistant in the Workspace it works in, while the AI page is away: a small card at the upper right of
  * that Workspace, with the face that watches and Stop, and words once it needs the user. It is there only while the user
- * looks at that Workspace, and leaves a moment after the answer. Main thread.
+ * looks at that Workspace, and leaves a moment after the answer. Chats work side by side: the card is the
+ * one's whose Workspace is looked at. Main thread.
  */
 final class AssistantAway {
 
@@ -43,7 +49,7 @@ final class AssistantAway {
         /** The window's layer the card stands in; null when there is none. */
         @Nullable ViewGroup layer();
 
-        void stop();
+        void stop(long chatId);
 
         /** Goes to the AI page and to this chat. */
         void open(long chatId);
@@ -66,9 +72,27 @@ final class AssistantAway {
     private final AssistantWatch watch;
     private final Rect text = new Rect(), corner = new Rect(), stood = new Rect();
 
-    private boolean away, shown, stopped;
-    private long chatId, doneAt;
-    @Nullable private AssistantJob.Step step;
+    /** A chat that works in a Workspace, or did until a moment ago. */
+    private static final class Worker {
+        final long chatId;
+        AssistantJob.Step step;
+        boolean works, stopped;
+        /** When it ended; 0 while it works. */
+        long doneAt;
+
+        Worker(long chatId) {
+            this.chatId = chatId;
+        }
+
+        boolean asks() {
+            return works && step.state == AssistantJob.State.ASKING;
+        }
+    }
+
+    private boolean away, shown;
+    private final Map<Long, Worker> workers = new LinkedHashMap<>();
+    /** Whose Workspace is looked at, and whose the card is. */
+    @Nullable private Worker seen;
     @Nullable private AssistantAwayCard card;
     @Nullable private BotDirector bot;
     @Nullable private TerminalEmulator screen;
@@ -113,9 +137,8 @@ final class AssistantAway {
     void end() {
         away = false;
         main.removeCallbacks(look);
-        step = null;
-        doneAt = 0L;
-        stopped = false;
+        workers.clear();
+        seen = null;
         screen = null;
         shown = false;
         stood.setEmpty();
@@ -127,69 +150,97 @@ final class AssistantAway {
     }
 
     private void stop() {
-        stopped = true;
-        host.stop();
+        if (seen == null) return;
+        seen.stopped = true;
+        host.stop(seen.chatId);
     }
 
     private void look() {
         main.removeCallbacks(look);
         if (!away) return;
-        long answer = runner.generatingMessageId(), now = SystemClock.uptimeMillis();
-        AssistantJob job = answer <= 0L ? null : runner.liveJob(answer);
-        boolean works = job != null && job.away() != null;
-        if (works) {
-            chatId = runner.generatingChatId();
-            step = job.last();
-            if (doneAt != 0L) stopped = false;
-            doneAt = 0L;
-        } else if (step == null) {
-            // Nothing in a Workspace so far.
-            if (runner.isGenerating()) main.postDelayed(look, LOOK_MS);
-            else end();
-            return;
-        } else if (doneAt == 0L) {
-            doneAt = now;
+        long now = SystemClock.uptimeMillis();
+        List<Long> answered = runner.generatingChats();
+        for (Worker each : workers.values()) each.works = false;
+        for (long chat : answered) {
+            AssistantJob job = runner.liveJob(runner.generatingMessageId(chat));
+            if (job == null || job.away() == null) continue;
+            Worker worker = workers.get(chat);
+            if (worker == null) workers.put(chat, worker = new Worker(chat));
+            if (worker.doneAt != 0L) worker.stopped = false;
+            worker.doneAt = 0L;
+            worker.works = true;
+            worker.step = job.last();
         }
-        boolean over = doneAt != 0L && now - doneAt >= (stopped ? STOPPED_MS : DONE_MS);
-        // Nobody sees it: there is nothing to say goodbye to.
-        if (over || doneAt != 0L && !shown) {
+        for (Iterator<Worker> i = workers.values().iterator(); i.hasNext(); ) {
+            Worker each = i.next();
+            if (each.works) continue;
+            if (each.doneAt == 0L) each.doneAt = now;
+            // Nobody sees it: there is nothing to say goodbye to.
+            if (each != seen || !shown || now - each.doneAt >= (each.stopped ? STOPPED_MS : DONE_MS)) i.remove();
+        }
+        if (workers.isEmpty() && answered.isEmpty()) {
             leave();
             return;
         }
         place();
-        if (shown && card != null) {
-            boolean asks = works && step.state == AssistantJob.State.ASKING;
-            card.say(works ? asks ? AssistantAwayCard.Says.ASKS : AssistantAwayCard.Says.WORKS
-                : stopped ? AssistantAwayCard.Says.STOPPED : AssistantAwayCard.Says.DONE);
-            if (!works) {
-                if (doneAt == now) watch.onEnd();
+        Worker worker = seen;
+        if (shown && card != null && worker != null) {
+            card.say(worker.works ? worker.asks() ? AssistantAwayCard.Says.ASKS : AssistantAwayCard.Says.WORKS
+                : worker.stopped ? AssistantAwayCard.Says.STOPPED : AssistantAwayCard.Says.DONE);
+            if (!worker.works) {
+                if (worker.doneAt == now) watch.onEnd();
             } else {
-                watch.onStep(step, screen, now);
-                if (!asks && screen != null) watch.look(screen, now);
+                watch.onStep(worker.step, screen, now);
+                if (!worker.asks() && screen != null) watch.look(screen, now);
             }
         }
         main.postDelayed(look, LOOK_MS);
     }
 
-    /** Puts the card where the Workspace has its upper right corner, or away while it is not looked at. */
+    /** Puts the card where the Workspace has its upper right corner, or away while none of theirs is looked at. */
     private void place() {
-        TerminalSession shell = shells.paneShell(chatId, step == null || step.workspace == null ? 0 : step.pane);
         ViewGroup layer = host.layer();
-        boolean here = shell != null && layer != null && layer.getWindowVisibility() == View.VISIBLE
-            && shells.onScreen(shell, text, corner);
-        screen = here ? shell.getEmulator() : null;
+        Worker here = null;
+        if (layer != null && layer.getWindowVisibility() == View.VISIBLE) {
+            // Two in one Workspace, through terminals the user shares: the one that waits for them first.
+            for (Worker each : workers.values()) {
+                if (shellOnScreen(each) != null && (here == null || each.asks() && !here.asks() || each == seen && !here.asks())) here = each;
+            }
+        }
+        if (here != seen) {
+            stood.setEmpty();
+            watch.forget();
+        }
+        if (here == null) {
+            screen = null;
+            stood.setEmpty();
+            hide();
+            // What it said last fades with it.
+            if (seen != null && !workers.containsKey(seen.chatId)) seen = null;
+            return;
+        }
+        seen = here;
+        TerminalSession shell = shellOnScreen(here);
+        screen = shell == null ? null : shell.getEmulator();
         // A Workspace on its way in is waited for.
-        boolean stands = here && corner.right == stood.right && corner.top == stood.top;
-        if (here) stood.set(corner);
-        else stood.setEmpty();
-        if (!here) hide();
-        else if (stands) show(layer);
+        boolean stands = corner.right == stood.right && corner.top == stood.top;
+        stood.set(corner);
+        if (stands) show(layer);
+    }
+
+    /** The shell it works in, with {@link #text} and {@link #corner} set to where that stands; null while it is not looked at. */
+    @Nullable
+    private TerminalSession shellOnScreen(@NonNull Worker worker) {
+        TerminalSession shell = shells.paneShell(worker.chatId, worker.step.workspace == null ? 0 : worker.step.pane);
+        return shell != null && shells.onScreen(shell, text, corner) ? shell : null;
     }
 
     private void show(@NonNull ViewGroup layer) {
         AssistantAwayCard now = card;
         if (now == null) {
-            card = now = new AssistantAwayCard(context, shells.dress(), this::stop, () -> host.open(chatId));
+            card = now = new AssistantAwayCard(context, shells.dress(), this::stop, () -> {
+                if (seen != null) host.open(seen.chatId);
+            });
             bot = new BotDirector(clock, new java.util.Random(), new MoodEngine(MoodEngine.PAGE_HALF_LIFE_SCALE));
             bot.setReducedMotion(ReducedMotion.isEnabled(context));
             bot.setSink(now.face());

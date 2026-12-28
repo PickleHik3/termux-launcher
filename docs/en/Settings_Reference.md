@@ -47,6 +47,13 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Dim other panes | `windows.unfocused_dim` | 0 to 60 | 0 | How much the panes you are not typing in are darkened, in percent. |
 | Fold panes into tabs | `windows.keyboard` | false, true | false | Shows one pane at a time, full size, with the others as pills above the Dock. |
 | Workspaces | `workspaces.place` | below, beside | below | Whether Workspaces stand below Home's pages, or beside them on one sideways row. |
+| Ask before | `assistant.ask_before` | every_change, files_and_settings, deleting_only | files_and_settings | What the Assistant asks you about before it does it, with an online model. |
+| Moods on the face | `assistant.moods` | false, true | true | The Assistant's face shows how the chat feels to an online model. Adds a few lines to its instructions. |
+| Temperature | `assistant.temperature` | default, 0–2 | default | How varied an online model's answers are: low is steady, high is surprising. |
+| Thinking | `assistant.thinking` | default, low, medium, high | default | How long an online model thinks before it answers. |
+| Context window | `assistant.context_window` | auto, 8k, 16k, 32k, 64k, 128k, 200k, 400k, 1m | auto | How much of a chat your online model can take at once, in tokens. |
+| Summarise long chats | `assistant.summarise_long_chats` | false, true | true | Sums up the older part of a long chat, so the Assistant can go on with it. |
+| Summarise at | `assistant.summarise_at` | auto, 50k, 100k, 200k, 500k | auto | How long a chat gets before its older part is summed up, in tokens. |
 | Allow vibration | `system.vibration` | false, true | true | Lets the launcher and its keyboard vibrate. Off silences both. |
 | Launcher vibration | `system.launcher_vibration` | false, true | true | Gives a light tick as you slide over the Dock and the app index. |
 | Show in Recents when not the default launcher | `system.show_in_recents` | false, true | true | Keeps the launcher in the Recents screen while another app is your home screen. |

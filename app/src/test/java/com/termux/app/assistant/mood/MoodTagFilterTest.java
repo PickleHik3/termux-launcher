@@ -43,6 +43,21 @@ public class MoodTagFilterTest {
         assertSameWhateverTheSplit("", TAG);
     }
 
+    /** Seen from Qwen: it copied the backticks of the instruction, and "``" stood under the answer. */
+    @Test
+    public void backticksAroundTheTagGoWithIt() {
+        assertSameWhateverTheSplit("Hello there.", "Hello there.\n\n`" + TAG + "`");
+        assertSameWhateverTheSplit("Run `ls`", "Run `ls`\n`" + TAG + "`\n");
+        assertSameWhateverTheSplit("```\nhi\n```", "```\nhi\n```\n" + TAG);
+        assertSameWhateverTheSplit("Hello there.", "Hello there.\n**" + TAG + "**");
+        assertSameWhateverTheSplit("Hello there.", "Hello there.\n" + TAG + ".");
+        assertSameWhateverTheSplit("**Hello** there, **you**", "**Hello** there, **you**");
+        assertSameWhateverTheSplit("Run `ls` or `a[0]`", "Run `ls` or `a[0]`");
+        MoodTagFilter filter = new MoodTagFilter();
+        run(filter, "Hi\n`" + TAG + "`");
+        assertEquals("\n" + TAG, filter.rawTag());
+    }
+
     @Test
     public void theTagIsParsedAtTheFlush() {
         MoodTagFilter filter = new MoodTagFilter();

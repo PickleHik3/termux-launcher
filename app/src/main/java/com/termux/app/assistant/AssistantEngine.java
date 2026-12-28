@@ -13,6 +13,10 @@ import com.termux.ai.TaiCallerRequests;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiRemoteClient;
+import com.termux.ai.TaiRemoteProvider;
+import com.termux.app.assistant.agent.AgentLoop;
+import com.termux.app.assistant.agent.AgentTranscript;
+import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.assistant.mood.MoodTagFilter;
 import com.termux.app.assistant.mood.MoodTagGate;
@@ -40,9 +44,10 @@ import java.util.function.Supplier;
  * Runs the Assistant's answers. It is process-scoped (it holds only the application context), so an
  * answer keeps streaming and is saved when the page is left.
  *
- * <p>One answer runs at a time: {@link #send} and {@link #retry} are refused while one is running
- * (the page shows Stop). The request carries no model, so the runtime serves the launcher's default
- * assistant model. The answer is saved at most every {@link #PERSIST_INTERVAL_MS} and once more at
+ * <p>A chat has one answer at a time: {@link #send} and {@link #retry} are refused while it has one
+ * (the page shows Stop). Chats answer side by side, up to {@link #MOST_ONLINE} with an online model and
+ * one on the phone, whose memory holds one model at work; a question past that waits and is answered in
+ * its turn ({@link #waits}). The answer is saved at most every {@link #PERSIST_INTERVAL_MS} and once more at
  * the end; {@link #liveText} has the text as it is right now. Listeners are called on the main
  * thread.
  */
@@ -53,6 +58,11 @@ public final class AssistantEngine implements Conversation.Runner {
     static final long NOTIFY_INTERVAL_MS = 50L;
     /** Used when the serving window cannot be read. */
     static final int FALLBACK_WINDOW_TOKENS = 4096;
+    /**
+     * How many chats an online model answers at once. Each may hold a shell, a program and a screen, and
+     * free services allow few requests a minute: more would mostly wait for each other out of sight.
+     */
+    static final int MOST_ONLINE = 4;
 
     public interface Listener {
         void onMessageChanged(long chatId, long messageId);
@@ -103,9 +113,16 @@ public final class AssistantEngine implements Conversation.Runner {
     /** The phone's notifications; null means "What did I miss?" is a question like any other. */
     @Nullable private volatile AssistantMissedSource missedSource;
     private AssistantApprovals approvals = AssistantApprovals.shared();
+    /** How an online model that takes tools is answered (ADR 0078); null means every model is guided. */
+    @Nullable private volatile AssistantAgent agent;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
-    @Nullable private Generation current;
+    /** The answer each chat has now, the one that began first first. Guarded by {@link #lock}. */
+    private final java.util.Map<Long, Generation> running = new java.util.LinkedHashMap<>();
+    /** The answers of a chat that has a thread, which run one after another there: a stopped one ends before the next begins. */
+    private final java.util.Map<Long, java.util.ArrayDeque<Generation>> lines = new java.util.HashMap<>();
+    /** The waiting answers that found no place, and whether it was one on the phone. Guarded by {@link #lock}. */
+    private java.util.Map<Long, Boolean> placeless = java.util.Collections.emptyMap();
     private volatile boolean modelReady = true;
 
     /** Where the running answer is, from the request's events. */
@@ -127,6 +144,11 @@ public final class AssistantEngine implements Conversation.Runner {
         /** The answer to redo, for a retry; 0 for a send. */
         final long retryMessageId;
         volatile long messageId;
+        /** The model it is answered with, and whether that runs on the phone; set with {@link #placed}. */
+        @Nullable String modelId;
+        boolean onPhone;
+        /** It has one of the places there are. Guarded by the engine's lock. */
+        boolean placed;
         final StringBuilder text = new StringBuilder();
         /** What the answer said before each round of its work in the terminal; {@link #text} is the current round's. */
         final StringBuilder said = new StringBuilder();
@@ -162,7 +184,7 @@ public final class AssistantEngine implements Conversation.Runner {
         volatile long startMs = -1L;
         volatile long firstTokenMs = -1L;
         volatile int outputTokens = -1;
-        /** Output tokens of the requests before this one, for a help answer that took several. */
+        /** Output tokens of the requests before this one, for an answer that took several. */
         int earlierTokens;
         volatile boolean loading;
         /** Settings turn: what the model was offered, and the tool calls it streamed, by index. */
@@ -171,17 +193,8 @@ public final class AssistantEngine implements Conversation.Runner {
         final java.util.TreeMap<Integer, JSONObject> toolCalls = new java.util.TreeMap<>();
         /** Settings turn: what the model wrote for a call the server refused to parse; null when none. */
         @Nullable String refusedCall;
-        /** A cloud model's help turn: the guide its tool calls are answered from; null otherwise. */
-        @Nullable AssistantHelpTurn help;
-        /** An online answer that may work in the Assistant's terminal; null otherwise. */
-        @Nullable volatile AssistantTerminalTurn terminal;
-        /** Requests of this answer that called the terminal, and calls the server could not parse. */
-        int jobRounds;
-        int lostCalls;
-        /** A help turn's answering request: the chat, and the system prompt and tools without the guide's. */
-        @Nullable ContextFitter.Result fit;
-        @Nullable String answerSystem;
-        @Nullable JSONArray answerTools;
+        /** This answer is an agent's: its calls, as the page shows them; null otherwise. */
+        @Nullable volatile AssistantAgentTurn agent;
 
         Generation(long chatId, @Nullable String userText, long retryMessageId) {
             this.chatId = chatId;
@@ -228,7 +241,7 @@ public final class AssistantEngine implements Conversation.Runner {
     public static synchronized AssistantEngine getInstance(@NonNull Context context) {
         if (sInstance == null) {
             Context app = context.getApplicationContext();
-            ExecutorService stream = Executors.newSingleThreadExecutor(r -> daemon(r, "assistant-stream"));
+            ExecutorService stream = Executors.newCachedThreadPool(r -> daemon(r, "assistant-stream"));
             ExecutorService control = Executors.newSingleThreadExecutor(r -> daemon(r, "assistant-control"));
             Handler main = new Handler(Looper.getMainLooper());
             sInstance = new AssistantEngine(AssistantChatStore.getInstance(app), new TaiChatTransport(app),
@@ -242,6 +255,9 @@ public final class AssistantEngine implements Conversation.Runner {
             com.termux.ai.TaiRemoteSettings online = new com.termux.ai.TaiRemoteSettings(app);
             sInstance.serverAddress = online::baseUrl;
             sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
+            AssistantShells.shared().setAtWork(sInstance::isGenerating);
+            sInstance.setAgent(AssistantAgent.forApp(app, () -> deviceRegistry(app), AssistantCards.shared(),
+                AssistantShells.shared()));
             sInstance.setMissed(new AssistantMissedSource(app));
         }
         return sInstance;
@@ -296,11 +312,34 @@ public final class AssistantEngine implements Conversation.Runner {
         listeners.remove(listener);
     }
 
-    /** True while an answer is running and has not been stopped. */
+    /** The answer of the chat that runs and was not stopped; null for none. Called with the lock held. */
+    @Nullable
+    private Generation runningIn(long chatId) {
+        Generation g = running.get(chatId);
+        return g == null || g.stopped ? null : g;
+    }
+
+    /** The answer being written as message {@code messageId}; null when it is none. Called with the lock held. */
+    @Nullable
+    private Generation writing(long messageId) {
+        if (messageId != 0L) for (Generation g : running.values()) if (g.messageId == messageId) return g;
+        return null;
+    }
+
+    @NonNull
     @Override
-    public boolean isGenerating() {
+    public List<Long> generatingChats() {
+        List<Long> chats = new java.util.ArrayList<>();
         synchronized (lock) {
-            return current != null && !current.stopped;
+            for (Generation g : running.values()) if (!g.stopped) chats.add(g.chatId);
+        }
+        return chats;
+    }
+
+    @Override
+    public boolean isGenerating(long chatId) {
+        synchronized (lock) {
+            return runningIn(chatId) != null;
         }
     }
 
@@ -310,14 +349,25 @@ public final class AssistantEngine implements Conversation.Runner {
         this.terminal = terminal;
     }
 
+    /** Answers models that take tools as an agent, with {@code agent}; null for none. */
+    void setAgent(@Nullable AssistantAgent agent) {
+        this.agent = agent;
+    }
+
     /** What the answer being written has done in the terminal so far; null when it is not that one. */
     @Nullable
     @Override
     public AssistantJob liveJob(long messageId) {
         synchronized (lock) {
-            AssistantTerminalTurn turn = current == null || current.messageId != messageId ? null : current.terminal;
-            return turn == null ? null : turn.job();
+            return jobOf(writing(messageId));
         }
+    }
+
+    @Nullable
+    private static AssistantJob jobOf(@Nullable Generation g) {
+        if (g == null) return null;
+        AssistantAgentTurn agent = g.agent;
+        return agent == null ? null : agent.job();
     }
 
     @Override
@@ -334,43 +384,42 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public void chatDeleted(long chatId) {
         approvals.forgetChat(chatId);
+        AssistantAgent agent = this.agent;
+        if (agent != null) agent.chatDeleted(chatId);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endChat(chatId);
     }
 
     /** Deletes every chat, with the answer being written, what it runs and what was allowed. Main thread. */
     public void deleteAllChats() {
+        List<AssistantChat> gone = store.listChats(null);
         // The chats first: a question that waits behind the answer finds none to be asked in.
         store.deleteAllChats();
-        stop();
+        for (long chat : generatingChats()) stop(chat);
         approvals.forgetAllChats();
+        AssistantAgent agent = this.agent;
+        if (agent != null) for (AssistantChat chat : gone) agent.chatDeleted(chat.id);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endAllChats();
         notifyChats();
     }
 
-    /** The id of the answer being written, or 0. */
+    /** The id of the answer being written in the chat, or 0. */
     @Override
-    public long generatingMessageId() {
+    public long generatingMessageId(long chatId) {
         synchronized (lock) {
-            return current == null || current.stopped ? 0L : current.messageId;
+            Generation g = runningIn(chatId);
+            return g == null ? 0L : g.messageId;
         }
     }
 
-    /** The chat the answer being written belongs to, or -1. */
-    @Override
-    public long generatingChatId() {
-        synchronized (lock) {
-            return current == null || current.stopped ? -1L : current.chatId;
-        }
-    }
-
-    /** The phase of the answer being written; NONE when there is none. */
+    /** The phase of the answer being written in the chat; NONE when there is none. */
     @NonNull
     @Override
-    public AnswerPhase answerPhase() {
+    public AnswerPhase answerPhase(long chatId) {
         synchronized (lock) {
-            return current == null || current.stopped ? AnswerPhase.NONE : current.phase;
+            Generation g = runningIn(chatId);
+            return g == null ? AnswerPhase.NONE : g.phase;
         }
     }
 
@@ -379,8 +428,8 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public String liveText(long messageId) {
         synchronized (lock) {
-            Generation g = current;
-            if (g == null || g.messageId != messageId) return null;
+            Generation g = writing(messageId);
+            if (g == null) return null;
             synchronized (g) {
                 if (g.done) return null;
                 if (g.missed != null) return waits(AssistantMissed.read(textOf(g), g.missed.apps, false));
@@ -392,14 +441,14 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /**
      * Stores the user's message and starts the answer. Returns false, and does nothing, when an
-     * answer is already running or the text is empty.
+     * answer is already running in the chat or the text is empty. Where no place is free the answer waits.
      */
     @Override
     public boolean send(long chatId, @NonNull String text) {
         if (text.trim().isEmpty()) return false;
         Generation g = new Generation(chatId, text, 0L);
         if (!begin(g)) return false;
-        streamExecutor.execute(() -> run(g));
+        start(g);
         return true;
     }
 
@@ -436,21 +485,59 @@ public final class AssistantEngine implements Conversation.Runner {
         if (ready) drainWaiting();
     }
 
+    /** Starts what waits and finds a place, oldest first, one of each chat; and notes what is left waiting for one. */
     private void drainWaiting() {
         if (!modelReady) return;
         controlExecutor.execute(() -> {
-            if (!modelReady || isGenerating()) return;
-            AssistantMessage w = store.oldestWaiting();
-            if (w == null) return;
-            Generation g = new Generation(w.chatId, null, w.id);
-            if (!begin(g)) return;
-            streamExecutor.execute(() -> run(g));
+            if (!modelReady) return;
+            List<AssistantMessage> waiting = store.waiting();
+            String modelId = waiting.isEmpty() ? null : modelId();
+            java.util.Set<Long> chats = new java.util.HashSet<>();
+            java.util.Map<Long, Boolean> left = new java.util.HashMap<>();
+            List<Generation> begun = new java.util.ArrayList<>();
+            List<AssistantMessage> told = new java.util.ArrayList<>();
+            synchronized (lock) {
+                for (AssistantMessage w : waiting) {
+                    // One that was stopped before it ran still ends this very question.
+                    if (!chats.add(w.chatId) || running.containsKey(w.chatId)) continue;
+                    Generation g = new Generation(w.chatId, null, w.id);
+                    if (place(g, modelId)) {
+                        put(g);
+                        begun.add(g);
+                    } else {
+                        left.put(w.id, g.onPhone);
+                        if (!placeless.containsKey(w.id)) told.add(w);
+                    }
+                }
+                placeless = left;
+            }
+            for (Generation g : begun) start(g);
+            for (AssistantMessage w : told) notifyMessage(w.chatId, w.id);
         });
+    }
+
+    /** What the waiting answer {@code messageId} waits for, as things stand now. */
+    @NonNull
+    @Override
+    public Conversation.Waits waits(long messageId) {
+        synchronized (lock) {
+            Boolean onPhone = modelReady ? placeless.get(messageId) : null;
+            if (onPhone == null) return Conversation.Waits.FOR_MODEL;
+            long asking = -1L;
+            for (Generation g : running.values()) {
+                if (g.stopped || !g.placed || g.onPhone != onPhone) continue;
+                if (onPhone) return new Conversation.Waits(Conversation.Waits.What.ANSWER, g.chatId);
+                AssistantJob job = jobOf(g);
+                if (asking < 0L && job != null && job.asks()) asking = g.chatId;
+            }
+            return onPhone ? Conversation.Waits.FOR_MODEL : asking > 0L
+                ? new Conversation.Waits(Conversation.Waits.What.USER, asking) : new Conversation.Waits(Conversation.Waits.What.PLACE, -1L);
+        }
     }
 
     /**
      * Runs the answer again for the user message before it. Only the newest message of a chat can
-     * be retried, and only an answer. Returns false when that does not hold or one is running.
+     * be retried, and only an answer. Returns false when that does not hold or the chat has one running.
      */
     @Override
     public boolean retry(long messageId) {
@@ -462,35 +549,76 @@ public final class AssistantEngine implements Conversation.Runner {
             || AssistantMessage.STATE_STREAMING.equals(message.state)) return false;
         Generation g = new Generation(message.chatId, null, messageId);
         if (!begin(g)) return false;
-        streamExecutor.execute(() -> run(g));
+        start(g);
         return true;
     }
 
+    /** Makes it the chat's answer; false when the chat has one. Its place is found on its own thread. */
     private boolean begin(Generation g) {
         synchronized (lock) {
-            if (current != null && !current.stopped) return false;
-            current = g;
+            if (runningIn(g.chatId) != null) return false;
+            put(g);
             return true;
         }
     }
 
+    private void put(Generation g) {
+        running.remove(g.chatId);
+        running.put(g.chatId, g);
+    }
+
+    /** Gives it one of the places there are for its model; false when all are taken. Called with the lock held. */
+    private boolean place(Generation g, @Nullable String modelId) {
+        g.modelId = modelId;
+        g.onPhone = !TaiCallerRequests.isRemoteModel(modelId);
+        int taken = 0;
+        for (Generation each : running.values()) if (each != g && each.placed && !each.stopped && each.onPhone == g.onPhone) taken++;
+        g.placed = taken < (g.onPhone ? 1 : MOST_ONLINE);
+        return g.placed;
+    }
+
+    /** Runs the answer on a thread of its chat's, after the one before it there has ended. */
+    private void start(Generation g) {
+        synchronized (lock) {
+            java.util.ArrayDeque<Generation> line = lines.get(g.chatId);
+            if (line != null) {
+                line.add(g);
+                return;
+            }
+            lines.put(g.chatId, new java.util.ArrayDeque<>());
+        }
+        streamExecutor.execute(() -> {
+            for (Generation next = g; next != null; ) {
+                run(next);
+                synchronized (lock) {
+                    next = lines.get(g.chatId).poll();
+                    if (next == null) lines.remove(g.chatId);
+                }
+            }
+        });
+    }
+
     /**
-     * Stops the running answer. It is marked stopped at once, keeping the text it has; its own
-     * request is cancelled (a waiting one leaves the queue), no other.
+     * Stops the answer running in the chat, no other. It is marked stopped at once, keeping the text it
+     * has; its own request is cancelled (a waiting one leaves the queue).
      */
     @Override
-    public void stop() {
+    public void stop(long chatId) {
         final Generation g;
         synchronized (lock) {
-            g = current;
-            if (g == null || g.stopped) return;
+            g = runningIn(chatId);
+            if (g == null) return;
             g.stopped = true;
         }
         controlExecutor.execute(() -> {
             cancelCall(g);
             finish(g, AssistantMessage.STATE_STOPPED, null);
-            AssistantTerminalTurn turn = g.terminal;
-            if (turn != null) turn.onStopped();
+            AssistantAgentTurn agent = g.agent;
+            if (agent == null) return;
+            agent.end();
+            // What it left running stops too. A program an earlier answer started runs on.
+            AssistantTerminal shell = terminal;
+            if (shell != null && agent.leftRunning()) shell.interrupt(g.chatId);
         });
     }
 
@@ -506,11 +634,16 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private void run(Generation g) {
         long now = clock.getAsLong();
+        String modelId = g.placed ? null : modelId();
+        boolean placed;
+        synchronized (lock) {
+            placed = g.placed || g.stopped || place(g, modelId);
+        }
+        String state = placed ? AssistantMessage.STATE_STREAMING : AssistantMessage.STATE_WAITING;
         if (g.userText != null) {
             long userId = store.appendMessage(g.chatId, AssistantMessage.ROLE_USER, g.userText,
                 AssistantMessage.STATE_COMPLETE, now);
-            long answerId = userId < 0 ? -1L : store.appendMessage(g.chatId, AssistantMessage.ROLE_ASSISTANT, "",
-                AssistantMessage.STATE_STREAMING, now);
+            long answerId = userId < 0 ? -1L : store.appendMessage(g.chatId, AssistantMessage.ROLE_ASSISTANT, "", state, now);
             if (answerId < 0) {
                 clear(g);
                 // First: the chats' reload would otherwise drop the gone chat's page before the text came back.
@@ -521,22 +654,50 @@ public final class AssistantEngine implements Conversation.Runner {
             g.messageId = answerId;
             notifyMessage(g.chatId, userId);
         } else {
-            g.messageId = g.retryMessageId;
-            AssistantMessage before = store.message(g.messageId);
-            store.updateMessage(g.messageId, "", AssistantMessage.STATE_STREAMING, null, now);
-            if (before != null && AssistantMissed.isCard(before.card)) store.setCard(g.messageId, null);
-            store.setThinking(g.messageId, null, null);
-            store.setMoodTag(g.messageId, null);
-            store.setJob(g.messageId, null);
-            cards.remove(g.messageId);
+            long id = g.retryMessageId;
+            AssistantMessage before = store.message(id);
+            store.updateMessage(id, "", state, null, now);
+            if (before != null && AssistantMissed.isCard(before.card)) store.setCard(id, null);
+            store.setThinking(id, null, null);
+            store.setMoodTag(id, null);
+            store.setJob(id, null);
+            store.deleteAgentSteps(id);
+            // What an agent has changed stays changed, and its Undo with it.
+            SettingsCard card = cards.get(id);
+            if (g.onPhone || card == null || !card.isApplied()) cards.remove(id);
+            // Last: from here on a Stop ends it as it stands, and nothing is written over that.
+            g.messageId = id;
+        }
+        if (!placed) {
+            synchronized (lock) {
+                placeless = new java.util.HashMap<>(placeless);
+                placeless.put(g.messageId, g.onPhone);
+                // A Stop that came while the question was stored found nothing to end yet; until it is, no other
+                // answer begins it again.
+                placed = g.stopped;
+                if (!placed) running.remove(g.chatId, g);
+            }
         }
         notifyChats();
         notifyMessage(g.chatId, g.messageId);
+        if (!placed) {
+            // One may have become free meanwhile.
+            drainWaiting();
+            return;
+        }
         if (g.stopped) {
             finish(g, AssistantMessage.STATE_STOPPED, null);
             return;
         }
         answer(g);
+    }
+
+    /** What asks {@code modelId} for its mood: an online model while the user wants it, one on the phone always. */
+    @Nullable
+    private String moodLine(@Nullable String modelId) {
+        AssistantAgent agent = this.agent;
+        if (agent != null && TaiCallerRequests.isRemoteModel(modelId)) return agent.moods();
+        return MoodTagGate.asks(modelId) ? MoodTagPrompt.TEXT : null;
     }
 
     /** What stands in the chat before the answer. */
@@ -550,12 +711,11 @@ public final class AssistantEngine implements Conversation.Runner {
     /** Asks the model for the answer to what stands before it, and ends it. */
     private void answer(Generation g) {
         List<AssistantMessage> stored = before(g);
-        String ranEarlier = AssistantTerminalTurn.earlier(stored);
         int window = windowSource.servingWindowTokens();
         if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
         String system = null;
         JSONArray tools = null;
-        String modelId = modelId();
+        String modelId = g.modelId;
         boolean remote = TaiCallerRequests.isRemoteModel(modelId);
         AssistantMissedSource notifications = missedSource;
         boolean tells = !remote || notifications != null && Boolean.TRUE.equals(notifications.sends());
@@ -566,12 +726,18 @@ public final class AssistantEngine implements Conversation.Runner {
             sumUp(g, notifications, modelId, window);
             return;
         }
+        AssistantAgent agent = this.agent;
+        if (remote && agent != null && !toolless(modelId) && !stored.isEmpty()) {
+            AssistantTerminal shell = terminal;
+            // Only while the page shows what is shared. A model that turns out to take no tools still gets it with this question.
+            if (shell != null) g.shown = AssistantTerminalTools.shown(shell.shared(g.chatId), window);
+            agentAnswer(g, agent, modelId, stored, tells);
+            return;
+        }
         // An online model that takes no tools gets what an on-device one does, with nothing to call.
-        boolean toolless = remote && toolless(modelId);
-        boolean cloud = remote && !toolless;
         AssistantHelpTurn help = request.isEmpty() ? null : help();
         // Offered settings, a small model answers every question with "I can only change settings".
-        boolean onlyAsks = !cloud && help != null && AssistantAsk.isQuestion(request);
+        boolean onlyAsks = help != null && AssistantAsk.isQuestion(request);
         if (registrySupplier != null && !request.isEmpty() && !onlyAsks) {
             try {
                 g.registry = registrySupplier.get();
@@ -584,62 +750,32 @@ public final class AssistantEngine implements Conversation.Runner {
                 g.shortlist = null;
             }
             if (g.shortlist != null && !g.shortlist.offered.isEmpty()) {
-                boolean explains = !cloud && help != null;
-                system = toolless ? AssistantSettingsTurn.writtenInstructions(g.shortlist)
+                boolean explains = help != null;
+                system = remote ? AssistantSettingsTurn.writtenInstructions(g.shortlist)
                     : explains ? AssistantSettingsTurn.localInstructions(g.shortlist)
                     : AssistantSettingsTurn.instructions(g.shortlist);
                 tools = AssistantSettingsTurn.tools(g.shortlist, !explains);
                 window = Math.max(window / 2, window - AssistantSettingsTurn.reserveTokens(system, tools));
-                if (toolless) tools = null;
+                if (remote) tools = null;
             }
         }
         boolean settingsTurn = system != null;
-        if (!settingsTurn && MoodTagGate.asks(modelId)) {
-            // A plain turn's system prompt is the tag line (after the guide's, on a help turn).
-            system = MoodTagPrompt.TEXT;
+        String asksMood = moodLine(modelId);
+        if (asksMood != null && (remote || !settingsTurn)) {
+            // A plain turn's system prompt is the tag line (after the guide's, on a help turn). A model on the phone
+            // writes no words beside a setting.
+            system = system == null ? asksMood : system + "\n\n" + asksMood;
             window = Math.max(window / 2, window - MoodTagPrompt.TOKENS);
         }
-        if (!settingsTurn && !cloud && help != null) {
+        if (!settingsTurn && help != null) {
             system = system == null ? AssistantHelpTurn.LOCAL_INSTRUCTIONS
                 : AssistantHelpTurn.LOCAL_INSTRUCTIONS + "\n\n" + system;
             window = Math.max(window / 2, window - AssistantHelpTurn.LOCAL_INSTRUCTIONS.length() / 3);
         }
-        AssistantTerminal shell = terminal;
-        if (cloud && shell != null) {
-            g.terminal = new AssistantTerminalTurn(shell, approvals, g.chatId, g.messageId, () -> g.stopped,
-                job -> onJob(g, job));
-            String works = AssistantTerminalTurn.instructions(shell.shellName());
-            if (ranEarlier != null) works += "\n\n" + ranEarlier;
-            system = system == null ? works : works + "\n\n" + system;
-            tools = joined(AssistantTerminalTurn.tools(), tools);
-            window = Math.max(window / 2, window - AssistantTerminalTurn.reserveTokens());
-        }
-        // Only while the page shows what is shared. A model that just turned out to take no tools still gets it with this question.
-        if (cloud && shell != null) g.shown = AssistantTerminalTurn.shown(shell.shared(g.chatId), window);
         String shown = remote ? g.shown : null;
-        if (shown != null) {
-            String says = AssistantTerminalTurn.SHARED_INSTRUCTIONS + (cloud ? AssistantTerminalTurn.SHARED_WORK : "");
-            system = system == null ? says : system + "\n\n" + says;
-        }
-        g.answerSystem = system;
-        g.answerTools = tools;
-        if (cloud && !history.isEmpty() && history.get(history.size() - 1).guide != null) {
-            // Retried on a cloud model after an on-device one: the tools find the sections now.
-            AssistantMessage question = history.get(history.size() - 1);
-            store.setGuide(question.id, null);
-            history = new java.util.ArrayList<>(history);
-            history.set(history.size() - 1, question.withGuide(null));
-        }
-        if (help != null && cloud) {
-            // A cloud model finds its sections with the guide tools, beside any settings ones.
-            g.help = help;
-            system = system == null ? AssistantHelpTurn.INSTRUCTIONS
-                : AssistantHelpTurn.INSTRUCTIONS + "\n\n"
-                    + (settingsTurn ? AssistantHelpTurn.SETTINGS_FIRST + "\n\n" : "") + system;
-            tools = joined(AssistantHelpTurn.tools(), tools);
-            window = Math.max(window / 2, window - AssistantHelpTurn.reserveTokens());
-        } else if (!cloud && !history.isEmpty() && history.get(history.size() - 1).isUser()) {
-            // An on-device model gets one request: the best sections ride along with the question,
+        if (shown != null) system = system == null ? AssistantTerminalTools.SHARED_LOOK : system + "\n\n" + AssistantTerminalTools.SHARED_LOOK;
+        if (!history.isEmpty() && history.get(history.size() - 1).isUser()) {
+            // A small model gets one request: the best sections ride along with the question,
             // and stay with it, so the chat is sent the same way every later turn.
             String excerpts = help == null ? null : help.excerpts(request,
                 AssistantHelpTurn.excerptBudget(window));
@@ -656,44 +792,15 @@ public final class AssistantEngine implements Conversation.Runner {
             history = new java.util.ArrayList<>(history);
             history.set(history.size() - 1, question.withGuide(question.guide == null ? shown : question.guide + "\n\n" + shown));
         }
-        ContextFitter.Result fit = ContextFitter.fit(history, window);
-        g.fit = fit;
-        JSONObject body;
+        String body;
         try {
-            body = bodyObject(fit, system, tools, null, modelId);
+            body = bodyObject(ContextFitter.fit(history, window), system, tools, modelId).toString();
         } catch (JSONException e) {
             finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
             return;
         }
         g.startMs = clock.getAsLong();
-        for (int round = 1; ; round++) {
-            if (!request(g, body.toString())) return;
-            // Refused later, the work is done and stands on the card; and the user may have chosen another model.
-            if (round == 1 && g.toolsRefused && !toolless && modelId != null && modelId.equals(modelId()) && !g.stopped) {
-                Log.i(LOG_TAG, "The model takes no tools; asking again without");
-                withoutTools.put(served(modelId), clock.getAsLong());
-                forgetTurn(g);
-                answer(g);
-                return;
-            }
-            if (g.stopped || g.errorCode != null) break;
-            JSONObject next;
-            try {
-                next = nextJobRound(g, body);
-                if (next == null && g.help != null && !worked(g)) next = nextHelpRound(g, body, request, round);
-                if (next != null) {
-                    // A command can wait long for the user's word, and another service may have been chosen meanwhile.
-                    String asked = modelId();
-                    next.put("model", asked);
-                    if (g.tellsNotifications && TaiCallerRequests.isRemoteModel(asked)
-                        && (notifications == null || !Boolean.TRUE.equals(notifications.sends()))) g.stopped = true;
-                }
-            } catch (JSONException e) {
-                next = null;
-            }
-            if (next == null || g.stopped) break;
-            body = next;
-        }
+        if (!request(g, body)) return;
         if (g.stopped) {
             finish(g, AssistantMessage.STATE_STOPPED, null);
         } else if (g.errorCode != null) {
@@ -701,13 +808,12 @@ public final class AssistantEngine implements Conversation.Runner {
         } else {
             // The held tag is read and dropped before anything below sees the text.
             MoodTag mood = flushMoodTag(g);
-            if (g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS) dropCalls(g);
-            if ((!worked(g) || hasCalls(g)) && settleSettingsTurn(g)) {
+            if (settleSettingsTurn(g)) {
                 deliverMood(g, mood);
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
             } else if (g.refusedCall != null) {
                 finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
-            } else if (textOf(g).isEmpty() && !worked(g)) {
+            } else if (textOf(g).isEmpty()) {
                 finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
             } else {
                 deliverMood(g, mood);
@@ -716,6 +822,143 @@ public final class AssistantEngine implements Conversation.Runner {
             }
         }
     }
+
+    /**
+     * Answers as an agent (ADR 0078): the model is given the chat with all its tools were asked and
+     * returned, and works with them until it answers in words. Each step is kept as it is made.
+     */
+    private void agentAnswer(Generation g, @NonNull AssistantAgent agent, @NonNull String modelId,
+                             @NonNull List<AssistantMessage> stored, boolean tells) {
+        agent.prepare();
+        String name = modelId.startsWith(TaiRemoteProvider.MODEL_PREFIX)
+            ? modelId.substring(TaiRemoteProvider.MODEL_PREFIX.length()) : modelId;
+        java.util.Map<Long, List<String>> steps = store.agentSteps(g.chatId);
+        // An agent's answer is sent as what it did, whatever became of its card; any other card as before.
+        List<AssistantMessage> plain = new java.util.ArrayList<>(stored.size());
+        for (AssistantMessage m : stored) {
+            plain.add(m.card != null && steps.containsKey(m.id)
+                ? new AssistantMessage(m.id, m.chatId, m.role, m.text, m.state, m.errorCode, m.createdMs) : m);
+        }
+        AgentTranscript transcript = AssistantAgentTurn.transcript(withoutCards(plain, tells), steps);
+        AssistantTerminal shell = terminal;
+        String shown = shell == null ? null : AssistantTerminalTools.shown(shell.shared(g.chatId), agent.window(name));
+        if (shown != null) {
+            // With this request only: the chat keeps no copy of the user's screen. Their terminal is in reach from the start.
+            transcript.addUser(AssistantTerminalTools.SHARED + "\n\n" + shown);
+            agent.activated(g.chatId).addAll(AssistantTerminalTools.NAMES);
+        }
+        transcript.keepWith(message -> store.appendAgentStep(g.chatId, g.messageId, message.toString()));
+        ToolContext[] made = new ToolContext[1];
+        AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
+            job -> onJob(g, job), () -> stepSaid(g), () -> made[0]);
+        g.agent = turn;
+        ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.home, () -> g.stopped,
+            turn::onProgress, agent.activated(g.chatId));
+        made[0] = context;
+        String system = agent.system(g.chatId, name, moodLine(modelId));
+        // Every request of the loop is this answer's: its events are read here as any answer's are.
+        ChatTransport watched = (body, sink) -> {
+            g.call = null;
+            g.cancelSent.set(false);
+            // A request sent again after one that came to nothing starts clean. What a step said is kept by then.
+            resetRound(g);
+            g.errorCode = null;
+            stopIfUnfit(g);
+            ChatTransport.Call call = transport.start(body, event -> {
+                onEvent(g, event);
+                sink.onEvent(event);
+            });
+            g.call = call;
+            if (g.stopped) cancelCall(g);
+            return call;
+        };
+        g.startMs = clock.getAsLong();
+        // A summary's words are none of the answer's: only Stop reaches that request.
+        ChatTransport aside = (body, sink) -> {
+            g.call = null;
+            g.cancelSent.set(false);
+            stopIfUnfit(g);
+            ChatTransport.Call call = transport.start(body, sink);
+            g.call = call;
+            if (g.stopped) cancelCall(g);
+            return call;
+        };
+        AgentLoop.Outcome outcome = new AgentLoop(watched, aside, agent.tools).run(
+            new AgentLoop.Request(() -> {
+                // Another service may have been chosen, which knows nothing of the old one's model.
+                String chosen = modelId();
+                return chosen == null ? modelId : chosen;
+            }, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
+                agent.options()),
+            transcript, context, turn, turn);
+        turn.end();
+        if (g.toolsRefused && !outcome.worked && !g.stopped && modelId.equals(modelId())) {
+            // The server takes no tools after all: this model is answered the guided way.
+            Log.i(LOG_TAG, "The model takes no tools; asking again without");
+            withoutTools.put(served(modelId), clock.getAsLong());
+            store.deleteAgentSteps(g.messageId);
+            forgetTurn(g);
+            answer(g);
+            return;
+        }
+        boolean said;
+        synchronized (g) {
+            said = g.said.length() > 0;
+        }
+        switch (outcome.end) {
+            case STOPPED:
+                finish(g, AssistantMessage.STATE_STOPPED, null);
+                return;
+            case FAILED:
+                finish(g, AssistantMessage.STATE_ERROR, g.errorCode != null ? g.errorCode : AssistantMessage.ERROR_OTHER);
+                return;
+            case EMPTY:
+                if (!said) {
+                    finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
+                    return;
+                }
+                // What it said while it worked is the answer.
+                // fall through
+            default:
+                MoodTag mood = flushMoodTag(g);
+                synchronized (g) {
+                    String clean = STRAY_MOOD.matcher(g.text.toString()).replaceAll("").trim();
+                    g.text.setLength(0);
+                    g.text.append(clean);
+                    said |= !clean.isEmpty();
+                }
+                if (!said) {
+                    // A tag alone is no answer.
+                    finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
+                    return;
+                }
+                deliverMood(g, mood);
+                store.setMoodTag(g.messageId, g.moodFilter.rawTag());
+                finish(g, AssistantMessage.STATE_COMPLETE, null);
+        }
+    }
+
+    /**
+     * An agent's step has said its words and begins its calls: they join what the answer said before, and are
+     * kept, so that a process that ends during the calls leaves the words they stand after. Gives their length.
+     */
+    private int stepSaid(Generation g) {
+        String said;
+        synchronized (g) {
+            // A tag written before the answer's end is no mood of the answer: it goes unseen.
+            String words = STRAY_MOOD.matcher(g.text.toString()).replaceAll("").trim();
+            if (!words.isEmpty()) {
+                if (g.said.length() > 0) g.said.append("\n\n");
+                g.said.append(words);
+            }
+            said = g.said.toString();
+        }
+        resetRound(g);
+        store.updateStreaming(g.messageId, said, clock.getAsLong());
+        return said.length();
+    }
+
+    private static final java.util.regex.Pattern STRAY_MOOD = java.util.regex.Pattern.compile("`?\\[\\[\\s*mood\\s*:[^\\]]*\\]\\]?`?");
 
     /**
      * "What did I miss?": the app picks the notifications and the model writes a line on what waits for the user
@@ -754,7 +997,7 @@ public final class AssistantEngine implements Conversation.Runner {
             AssistantMessage.ROLE_USER, body, AssistantMessage.STATE_COMPLETE, null, now)), window);
         String request;
         try {
-            request = bodyObject(fit, system, null, null, modelId).toString();
+            request = bodyObject(fit, system, null, modelId).toString();
         } catch (JSONException e) {
             finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
             return;
@@ -797,8 +1040,8 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public AssistantMissed liveMissed(long messageId) {
         synchronized (lock) {
-            Generation g = current;
-            AssistantMissed missed = g == null || g.messageId != messageId ? null : g.missed;
+            Generation g = writing(messageId);
+            AssistantMissed missed = g == null ? null : g.missed;
             return missed == null ? null : missed.with(AssistantMissed.read(textOf(g), missed.apps, false), false);
         }
     }
@@ -829,8 +1072,22 @@ public final class AssistantEngine implements Conversation.Runner {
         g.errorCode = null;
         g.shortlist = null;
         g.registry = null;
-        g.help = null;
-        g.terminal = null;
+        g.agent = null;
+    }
+
+    /**
+     * Before each request of an agent: a command can wait long for the user's word, and another model
+     * may have been chosen meanwhile. The answer stops where it may not go on: a model on the phone
+     * cannot take what it did so far, and a summary of the notifications goes only where the user lets it.
+     */
+    private void stopIfUnfit(Generation g) throws IOException {
+        String asked = modelId();
+        AssistantMissedSource notifications = missedSource;
+        boolean may = asked == null || TaiCallerRequests.isRemoteModel(asked);
+        if (g.tellsNotifications) may &= notifications != null && Boolean.TRUE.equals(notifications.sends());
+        if (may) return;
+        g.stopped = true;
+        throw new IOException("stopped");
     }
 
     /** The model this answer is served with, or null when that cannot be told. Never throws. */
@@ -855,12 +1112,6 @@ public final class AssistantEngine implements Conversation.Runner {
             Log.w(LOG_TAG, "Guide unavailable: " + e);
             return null;
         }
-    }
-
-    @NonNull
-    private static JSONArray joined(@NonNull JSONArray first, @Nullable JSONArray then) {
-        if (then != null) for (int i = 0; i < then.length(); i++) first.put(then.opt(i));
-        return first;
     }
 
     /** The answer's work in the terminal moved on: it is kept with the answer and shown. */
@@ -898,173 +1149,6 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** Whether this answer has done anything in the terminal. */
-    private static boolean worked(Generation g) {
-        AssistantTerminalTurn turn = g.terminal;
-        return turn != null && !turn.job().isEmpty();
-    }
-
-    private static boolean hasCalls(Generation g) {
-        synchronized (g) {
-            return !g.toolCalls.isEmpty();
-        }
-    }
-
-    /** At the round limit: what is still called for is not done, and the answer is what was said. */
-    private static void dropCalls(Generation g) {
-        synchronized (g) {
-            g.toolCalls.clear();
-            g.refusedCall = null;
-        }
-    }
-
-    /**
-     * After a request of an answer that may use the terminal: when the reply called it (or, once it
-     * is working, the guide), the calls are done one after another and their results join
-     * {@code body}, which is returned to be sent again. After {@link AssistantTerminalTurn#MAX_ROUNDS}
-     * the next request carries no tools, so the answer comes. A call the server lost is asked for
-     * again, twice at most. Null: this reply is no terminal work.
-     */
-    @Nullable
-    private JSONObject nextJobRound(Generation g, @NonNull JSONObject body) throws JSONException {
-        AssistantTerminalTurn turn = g.terminal;
-        if (turn == null) return null;
-        List<JSONObject> calls;
-        String text;
-        String refused;
-        synchronized (g) {
-            calls = new java.util.ArrayList<>(g.toolCalls.values());
-            text = g.text.toString();
-            refused = g.refusedCall;
-        }
-        if (calls.isEmpty()) {
-            boolean lost = AssistantTerminalTurn.namesTerminalTool(refused)
-                || (AssistantHelpTurn.isLeakedCall(text) && AssistantTerminalTurn.namesTerminalTool(text));
-            if (!lost || g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS || ++g.lostCalls > 2) return null;
-            resetRound(g);
-            return body;
-        }
-        boolean ours = false;
-        for (JSONObject call : calls) {
-            String name = nameOf(call);
-            ours |= AssistantTerminalTurn.isTerminalTool(name)
-                || (worked(g) && AssistantHelpTurn.isGuideTool(name));
-        }
-        // Some models go on calling with no tools offered: that is the end of it.
-        if (!ours || g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS) return null;
-        g.jobRounds++;
-        JSONArray sent = new JSONArray();
-        JSONArray results = new JSONArray();
-        for (int i = 0; i < calls.size(); i++) {
-            JSONObject call = calls.get(i);
-            JSONObject function = call.getJSONObject("function");
-            String id = call.optString("id", "");
-            if (id.isEmpty()) id = "job_" + g.jobRounds + "_" + i;
-            String name = nameOf(call);
-            Object arguments = function.opt("arguments");
-            String args = arguments == null ? "{}" : arguments.toString();
-            String result;
-            if (g.stopped) result = "Stopped by the user.";
-            else if (AssistantTerminalTurn.isTerminalTool(name)) result = turn.run(name, args);
-            else if (AssistantHelpTurn.isGuideTool(name) && g.help != null) result = g.help.run(name, args);
-            else result = "Not done. Call this by itself once the terminal work is finished.";
-            sent.put(new JSONObject().put("id", id).put("type", "function")
-                .put("function", new JSONObject().put("name", name).put("arguments", args)));
-            results.put(new JSONObject().put("role", "tool").put("tool_call_id", id).put("content", result));
-        }
-        JSONArray messages = body.getJSONArray("messages");
-        messages.put(new JSONObject().put("role", "assistant").put("content", text).put("tool_calls", sent));
-        for (int i = 0; i < results.length(); i++) messages.put(results.get(i));
-        AssistantTerminalTurn.trimOldOutput(messages);
-        if (g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS) body.remove("tools");
-        synchronized (g) {
-            String words = g.text.toString().trim();
-            if (!words.isEmpty() && !AssistantHelpTurn.isLeakedCall(words)) {
-                if (g.said.length() > 0) g.said.append("\n\n");
-                g.said.append(words);
-            }
-        }
-        resetRound(g);
-        return body;
-    }
-
-    @NonNull
-    private static String nameOf(@NonNull JSONObject call) {
-        JSONObject function = call.optJSONObject("function");
-        return function == null ? "" : function.optString("name", "");
-    }
-
-    /**
-     * After a request of a help turn: when the model called only guide tools, their answers join
-     * {@code body}, which is returned to be sent again. After {@link AssistantHelpTurn#TOOL_ROUNDS}
-     * such requests, or a guide call the server refused to parse, the next request is the answering
-     * one ({@link #answerBody}). Null: this request's reply is the answer.
-     */
-    @Nullable
-    private JSONObject nextHelpRound(Generation g, @NonNull JSONObject body, @NonNull String question,
-                                     int round) throws JSONException {
-        AssistantHelpTurn help = g.help;
-        if (help == null) return null;
-        JSONArray calls = new JSONArray();
-        String text;
-        String refused;
-        synchronized (g) {
-            for (JSONObject each : g.toolCalls.values()) calls.put(each);
-            text = g.text.toString();
-            refused = g.refusedCall;
-        }
-        if (calls.length() == 0
-            && (AssistantHelpTurn.namesGuideTool(refused) || AssistantHelpTurn.isLeakedCall(text))) {
-            // The call is lost: the answering request carries the question's best sections instead.
-            return answerBody(g, help, question);
-        }
-        if (calls.length() == 0) return null;
-        for (int i = 0; i < calls.length(); i++) {
-            JSONObject function = calls.getJSONObject(i).optJSONObject("function");
-            if (function == null || !AssistantHelpTurn.isGuideTool(function.optString("name"))) return null;
-        }
-        JSONArray sent = new JSONArray();
-        JSONArray results = new JSONArray();
-        for (int i = 0; i < calls.length(); i++) {
-            JSONObject call = calls.getJSONObject(i);
-            JSONObject function = call.getJSONObject("function");
-            String id = call.optString("id", "");
-            if (id.isEmpty()) id = "call_" + round + "_" + i;
-            String name = function.optString("name");
-            Object arguments = function.opt("arguments");
-            String args = arguments == null ? "{}" : arguments.toString();
-            sent.put(new JSONObject().put("id", id).put("type", "function")
-                .put("function", new JSONObject().put("name", name).put("arguments", args)));
-            results.put(new JSONObject().put("role", "tool").put("tool_call_id", id)
-                .put("content", help.run(name, args)));
-        }
-        if (round >= AssistantHelpTurn.TOOL_ROUNDS) return answerBody(g, help, question);
-        JSONArray messages = body.getJSONArray("messages");
-        messages.put(new JSONObject().put("role", "assistant").put("content", text)
-            .put("tool_calls", sent));
-        for (int i = 0; i < results.length(); i++) messages.put(results.get(i));
-        resetRound(g);
-        return body;
-    }
-
-    /**
-     * The request that answers a help turn: the chat as first sent, without the guide's
-     * instructions, tools or tool calls, the question carrying the sections the model read and the
-     * best ones for it. A model that is shown its own tool calls tends to keep calling tools even
-     * with none offered, and some servers then return the call as the answer's text.
-     */
-    @NonNull
-    private JSONObject answerBody(Generation g, @NonNull AssistantHelpTurn help,
-                                  @NonNull String question) throws JSONException {
-        ContextFitter.Result fit = g.fit;
-        if (fit == null) throw new JSONException("no chat");
-        JSONObject body = bodyObject(fit, g.answerSystem, g.answerTools,
-            help.answerExcerpts(question, AssistantHelpTurn.ANSWER_BUDGET_TOKENS), null);
-        resetRound(g);
-        g.help = null;
-        return body;
-    }
-
     /** Forgets a request whose reply was tool calls, so the next one's reply is read afresh. */
     private static void resetRound(Generation g) {
         synchronized (g) {
@@ -1076,16 +1160,6 @@ public final class AssistantEngine implements Conversation.Runner {
             g.finishSeen = false;
             if (g.outputTokens > 0) g.earlierTokens += g.outputTokens;
             g.outputTokens = -1;
-        }
-    }
-
-    private static void appendToLastUser(@NonNull JSONArray messages, @NonNull String note)
-        throws JSONException {
-        for (int i = messages.length() - 1; i >= 0; i--) {
-            JSONObject m = messages.getJSONObject(i);
-            if (!"user".equals(m.optString("role"))) continue;
-            m.put("content", m.optString("content", "") + "\n\n" + note);
-            return;
         }
     }
 
@@ -1254,9 +1328,8 @@ public final class AssistantEngine implements Conversation.Runner {
                     return;
                 }
                 String refused = tai.optString(TaiRemoteClient.FAILED_GENERATION, "");
-                if ((g.shortlist != null || g.help != null || g.terminal != null) && !refused.isEmpty()) {
-                    // The model's call may still be readable: the settings turn decides at the end,
-                    // or the help turn answers without it.
+                if (g.shortlist != null && !refused.isEmpty()) {
+                    // The model's call may still be readable: the settings turn decides at the end.
                     synchronized (g) {
                         g.refusedCall = refused;
                     }
@@ -1264,7 +1337,7 @@ public final class AssistantEngine implements Conversation.Runner {
                 }
                 g.toolsRefused = TaiRemoteClient.NO_TOOLS.equals(event.errorCode);
                 g.errorCode = AssistantMessage.remoteErrorFor(event.errorCode,
-                    tai.optInt("_statusCode", 0), tai.optLong(TaiRemoteClient.RETRY_AT_MS, 0L));
+                    tai.optInt("_statusCode", 0), tai.optLong(TaiRemoteClient.RETRY_AT_MS, 0L), tai.optString("message", ""));
                 return;
             case DONE:
                 return;
@@ -1279,7 +1352,7 @@ public final class AssistantEngine implements Conversation.Runner {
             throw new IOException("stopped");
         }
         if (event.finishReason != null) g.finishSeen = true;
-        if ((g.shortlist != null || g.help != null || g.terminal != null) && event.openAi != null) {
+        if (g.shortlist != null && event.openAi != null) {
             collectToolCalls(g, event.openAi);
         }
         if (!event.reasoning.isEmpty()) {
@@ -1323,7 +1396,7 @@ public final class AssistantEngine implements Conversation.Runner {
         if (snapshot != null) {
             AssistantMissed missed = g.missed;
             if (missed != null) snapshot = waits(AssistantMissed.read(snapshot, missed.apps, false));
-            store.updateMessage(g.messageId, snapshot, AssistantMessage.STATE_STREAMING, null, now);
+            store.updateStreaming(g.messageId, snapshot, now);
         }
         if (notify || persist) notifyMessage(g.chatId, g.messageId);
     }
@@ -1398,7 +1471,9 @@ public final class AssistantEngine implements Conversation.Runner {
         if (answered && g.startMs >= 0L && g.firstTokenMs >= g.startMs) {
             duration = now - g.startMs;
             ttft = g.firstTokenMs - g.startMs;
-            if (g.outputTokens >= 0) tokens = g.outputTokens + g.earlierTokens;
+            // Time spent in tools is none of the model's: an agent's answer that worked tells how long it took, no speed.
+            AssistantAgentTurn agent = g.agent;
+            if (g.outputTokens >= 0 && (agent == null || agent.job().isEmpty())) tokens = g.outputTokens + g.earlierTokens;
         }
         // Cut short, a summary keeps the lines it has.
         if (missed != null) {
@@ -1416,24 +1491,22 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private void clear(Generation g) {
         synchronized (lock) {
-            if (current == g) current = null;
+            running.remove(g.chatId, g);
         }
     }
 
     /**
-     * The request body, with {@code excerpts} (guide sections) after the last user text. It names the
-     * model it was written for: what may be in it was decided by whether that one is online.
+     * The request body. It names the model it was written for: what may be in it was decided by whether
+     * that one is online.
      */
     @NonNull
     static JSONObject bodyObject(@NonNull ContextFitter.Result fit, @Nullable String system,
-                                 @Nullable JSONArray tools, @Nullable String excerpts, @Nullable String modelId)
-        throws JSONException {
+                                 @Nullable JSONArray tools, @Nullable String modelId) throws JSONException {
         JSONArray messages = new JSONArray();
         if (system != null) messages.put(new JSONObject().put("role", "system").put("content", system));
         for (ContextFitter.Sent sent : fit.sent) {
             messages.put(new JSONObject().put("role", sent.role).put("content", sent.text));
         }
-        if (excerpts != null) appendToLastUser(messages, excerpts);
         JSONObject body = new JSONObject().putOpt("model", modelId).put("messages", messages).put("stream", true)
             .put("stream_options", new JSONObject().put("include_usage", true));
         if (tools != null) body.put("tools", tools);

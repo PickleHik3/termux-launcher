@@ -106,6 +106,10 @@ public final class AssistantChatStore implements Conversation.Store {
                 }
                 opened.setVersion(DB_VERSION);
             }
+            // Its own table, made whenever it is missing: an older build's visit leaves it alone.
+            opened.execSQL("CREATE TABLE IF NOT EXISTS agent_steps ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
+            opened.execSQL("CREATE INDEX IF NOT EXISTS agent_steps_chat ON agent_steps(chat_id, id)");
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
             opened.update("messages", stopped, "state = ?",
@@ -196,16 +200,18 @@ public final class AssistantChatStore implements Conversation.Store {
         return out;
     }
 
-    /** The oldest answer still waiting for the model, in any chat, or null. */
-    @Nullable
-    public synchronized AssistantMessage oldestWaiting() {
+    /** The answers that wait for a model or their turn, oldest first. */
+    @NonNull
+    public synchronized List<AssistantMessage> waiting() {
+        List<AssistantMessage> out = new ArrayList<>();
         SQLiteDatabase database = getDb();
-        if (database == null) return null;
+        if (database == null) return out;
         try (Cursor c = database.rawQuery(
             "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide, job FROM messages "
-                + "WHERE state = ? ORDER BY id LIMIT 1", new String[]{AssistantMessage.STATE_WAITING})) {
-            return c.moveToFirst() ? readMessage(c) : null;
+                + "WHERE state = ? ORDER BY id", new String[]{AssistantMessage.STATE_WAITING})) {
+            while (c.moveToNext()) out.add(readMessage(c));
         }
+        return out;
     }
 
     @Nullable
@@ -262,6 +268,18 @@ public final class AssistantChatStore implements Conversation.Store {
         database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
             + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
         return true;
+    }
+
+    /** Keeps what an answer has said so far; one that has ended, by a Stop say, stays as it ended. */
+    public synchronized void updateStreaming(long messageId, @NonNull String text, long nowMs) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("text", text);
+        if (database.update("messages", values, "id = ? AND state = ?",
+            new String[]{String.valueOf(messageId), AssistantMessage.STATE_STREAMING}) == 0) return;
+        database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
+            + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
     }
 
     /**
@@ -353,6 +371,39 @@ public final class AssistantChatStore implements Conversation.Store {
     }
 
     /**
+     * Keeps one message of what an agent's answer did (a step with its calls, a call's result, its last
+     * words), as it was sent or will be sent again ({@code AgentTranscript}). Added in the order made.
+     */
+    public synchronized boolean appendAgentStep(long chatId, long messageId, @NonNull String json) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return false;
+        ContentValues values = new ContentValues();
+        values.put("chat_id", chatId);
+        values.put("message_id", messageId);
+        values.put("json", json);
+        return database.insert("agent_steps", null, values) >= 0;
+    }
+
+    /** What the agent's answers of a chat did, by answer, each in the order made; empty for a chat with none. */
+    @NonNull
+    public synchronized java.util.Map<Long, List<String>> agentSteps(long chatId) {
+        java.util.Map<Long, List<String>> out = new java.util.HashMap<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT message_id, json FROM agent_steps WHERE chat_id = ? ORDER BY id",
+            new String[]{String.valueOf(chatId)})) {
+            while (c.moveToNext()) out.computeIfAbsent(c.getLong(0), id -> new ArrayList<>()).add(c.getString(1));
+        }
+        return out;
+    }
+
+    /** An answer is made again: what the one before it did is no part of the chat any more. */
+    public synchronized void deleteAgentSteps(long messageId) {
+        SQLiteDatabase database = getDb();
+        if (database != null) database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
+    }
+
+    /**
      * Adds a column to messages unless it is there: a store an older build opened after a newer
      * one has its version put back while keeping the newer columns.
      */
@@ -372,6 +423,7 @@ public final class AssistantChatStore implements Conversation.Store {
         if (database == null) return;
         // Explicit, so it does not depend on foreign keys being enforced.
         database.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
+        database.delete("agent_steps", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
     }
 
@@ -380,6 +432,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return;
         database.delete("messages", null, null);
+        database.delete("agent_steps", null, null);
         database.delete("chats", null, null);
     }
 

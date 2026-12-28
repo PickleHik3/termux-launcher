@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_chats_button">Чаты</string>
+    <string name="assistant_chats_button_asks">Чаты. Один из них ждёт вашего ответа</string>
     <string name="assistant_new_chat">Новый чат</string>
     <string name="assistant_chat_title_new">Новый чат</string>
     <string name="assistant_title">Ассистент</string>
@@ -22,6 +23,14 @@
     <string name="assistant_status_responding">Отвечает</string>
     <string name="assistant_waiting">Ожидание модели</string>
     <string name="assistant_waiting_elsewhere">Другой чат ждёт вашего ответа</string>
+    <string name="assistant_waiting_chat">Ожидание завершения другого чата</string>
+    <string name="assistant_waiting_answer">Ожидание ответа в чате «%1$s»</string>
+    <string name="assistant_waiting_stop">Остановить тот ответ</string>
+    <string name="assistant_waiting_open">Открыть тот чат</string>
+    <string name="assistant_waiting_chats">Показать чаты</string>
+    <string name="assistant_chat_works">Работает</string>
+    <string name="assistant_chat_asks">Ждёт вашего ответа</string>
+    <string name="assistant_chat_waits">Ожидает</string>
     <string name="assistant_stopped">Остановлено</string>
     <string name="assistant_speed_tps">%1$s ток/с</string>
     <string name="assistant_speed_seconds">%1$s с</string>
@@ -58,6 +67,11 @@
     <string name="assistant_job_ask_build">Собрать Workspace «%1$s»?</string>
     <string name="assistant_job_ask_in">Выполнить это в «%1$s»?</string>
     <string name="assistant_job_ask_yours">Выполнить это в вашем терминале «%1$s»?</string>
+    <string name="assistant_job_ask_command">Выполнить эту команду?</string>
+    <string name="assistant_job_ask_file">Изменить этот файл?</string>
+    <string name="assistant_job_ask_setting">Изменить эту настройку?</string>
+    <string name="assistant_job_change">Изменить</string>
+    <string name="assistant_job_refuse_change">Не изменять</string>
     <string name="assistant_job_sent">Вывод команды отправляется в %1$s.</string>
     <string name="assistant_job_run">Выполнить</string>
     <string name="assistant_job_refuse">Не выполнять</string>
@@ -66,13 +80,15 @@
     <string name="assistant_job_go">Перейти в «%1$s»</string>
     <string name="assistant_job_show">Показать</string>
     <string name="assistant_job_hide">Скрыть</string>
+    <string name="assistant_job_hide_terminal">Скрыть терминал</string>
+    <string name="assistant_job_show_terminal">Показать терминал</string>
     <string name="assistant_job_failed">Ошибка, код %1$d</string>
     <string name="assistant_job_refused">Не выполнено</string>
-    <plurals name="assistant_job_ran">
-        <item quantity="one">Выполнена %1$d команда</item>
-        <item quantity="few">Выполнено %1$d команды</item>
-        <item quantity="many">Выполнено %1$d команд</item>
-        <item quantity="other">Выполнено %1$d команды</item>
+    <plurals name="assistant_job_steps">
+        <item quantity="one">%1$d шаг</item>
+        <item quantity="few">%1$d шага</item>
+        <item quantity="many">%1$d шагов</item>
+        <item quantity="other">%1$d шага</item>
     </plurals>
     <string name="assistant_status_asking">Ждёт вашего ответа</string>
     <string name="assistant_status_working">Работает в терминале</string>
@@ -100,6 +116,7 @@
     <string name="assistant_error_model_gone">На сервере больше нет этой модели.</string>
     <string name="assistant_error_key_refused">Сервер не принял ваш ключ.</string>
     <string name="assistant_error_free_settings_body">Проверьте его в настройках, раздел ИИ.</string>
+    <string name="assistant_error_said">Сервер ответил ошибкой.</string>
     <string name="assistant_error_offline">Сервер недоступен.</string>
     <string name="assistant_error_offline_body">Проверьте подключение и повторите.</string>
     <string name="assistant_use_e2b">Взять Gemma E2B</string>

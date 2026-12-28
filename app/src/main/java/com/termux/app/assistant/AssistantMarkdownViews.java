@@ -44,10 +44,15 @@ final class AssistantMarkdownViews {
         return Typeface.MONOSPACE;
     }
 
-    /** Shows {@code blocks} in {@code column}, reusing its children where the kinds line up. */
+    /**
+     * Shows {@code blocks} in {@code column}, reusing its children where the kinds line up; {@code quiet} is
+     * for words that are not the answer, smaller and in the second colour.
+     */
     static void bind(@NonNull LinearLayout column, @NonNull List<AssistantMarkdown.Block> blocks,
-                     @NonNull AssistantUi.Palette palette, @NonNull CodeCopy copy) {
+                     @NonNull AssistantUi.Palette palette, boolean quiet, @NonNull CodeCopy copy) {
         Context context = column.getContext();
+        if (!Boolean.valueOf(quiet).equals(column.getTag())) column.removeAllViews();
+        column.setTag(quiet);
         AssistantMarkdown.Style style = new AssistantMarkdown.Style(palette.surfaceHighest, palette.onSurface,
             palette.primary, mono());
         for (int i = 0; i < blocks.size(); i++) {
@@ -55,7 +60,7 @@ final class AssistantMarkdownViews {
             View existing = i < column.getChildCount() ? column.getChildAt(i) : null;
             Object tag = existing == null ? null : existing.getTag(R.id.assistant_block_kind);
             if (existing == null || tag != block.kind) {
-                View made = make(context, block, palette);
+                View made = make(context, block, palette, quiet);
                 made.setTag(R.id.assistant_block_kind, block.kind);
                 if (existing != null) column.removeViewAt(i);
                 column.addView(made, i, new LinearLayout.LayoutParams(
@@ -70,25 +75,25 @@ final class AssistantMarkdownViews {
                 params.topMargin = gap;
                 existing.setLayoutParams(params);
             }
-            update(existing, block, palette, style, copy);
+            update(existing, block, palette, quiet ? palette.onSurfaceVariant : palette.onSurface, style, copy);
         }
         while (column.getChildCount() > blocks.size()) column.removeViewAt(column.getChildCount() - 1);
     }
 
     @NonNull
     private static View make(@NonNull Context context, @NonNull AssistantMarkdown.Block block,
-                             @NonNull AssistantUi.Palette p) {
+                             @NonNull AssistantUi.Palette p, boolean quiet) {
         switch (block.kind) {
             case LIST_ITEM: {
                 LinearLayout row = new LinearLayout(context);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 TextView marker = AssistantUi.text(context);
-                AssistantUi.body(marker, p.onSurfaceVariant);
+                words(marker, p, quiet);
                 marker.setGravity(Gravity.END);
                 row.addView(marker, new LinearLayout.LayoutParams(AssistantUi.dp(context, 20),
                     ViewGroup.LayoutParams.WRAP_CONTENT));
                 TextView text = AssistantUi.text(context);
-                AssistantUi.body(text, p.onSurface);
+                words(text, p, quiet);
                 text.setMovementMethod(LinkMovementMethod.getInstance());
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
                 lp.setMarginStart(AssistantUi.dp(context, 8));
@@ -99,16 +104,21 @@ final class AssistantMarkdownViews {
                 return makeCode(context, p);
             default: {
                 TextView text = AssistantUi.text(context);
-                if (block.kind == AssistantMarkdown.Kind.HEADING) AssistantUi.label(text, p.onSurface);
-                else AssistantUi.body(text, p.onSurface);
+                if (block.kind == AssistantMarkdown.Kind.HEADING && !quiet) AssistantUi.label(text, p.onSurface);
+                else words(text, p, quiet);
                 text.setMovementMethod(LinkMovementMethod.getInstance());
                 return text;
             }
         }
     }
 
+    private static void words(@NonNull TextView text, @NonNull AssistantUi.Palette p, boolean quiet) {
+        if (quiet) AssistantUi.bodySmall(text, p.onSurfaceVariant);
+        else AssistantUi.body(text, p.onSurface);
+    }
+
     private static void update(@NonNull View view, @NonNull AssistantMarkdown.Block block,
-                               @NonNull AssistantUi.Palette p, @NonNull AssistantMarkdown.Style style,
+                               @NonNull AssistantUi.Palette p, int color, @NonNull AssistantMarkdown.Style style,
                                @NonNull CodeCopy copy) {
         switch (block.kind) {
             case LIST_ITEM: {
@@ -119,7 +129,7 @@ final class AssistantMarkdownViews {
                 marker.setTextColor(p.onSurfaceVariant);
                 AssistantUi.setText(marker, block.marker);
                 TextView text = (TextView) row.getChildAt(1);
-                text.setTextColor(p.onSurface);
+                text.setTextColor(color);
                 text.setText(AssistantMarkdown.inline(block.text, style));
                 break;
             }
@@ -128,7 +138,7 @@ final class AssistantMarkdownViews {
                 break;
             default: {
                 TextView text = (TextView) view;
-                text.setTextColor(p.onSurface);
+                text.setTextColor(color);
                 text.setText(AssistantMarkdown.inline(block.text, style));
                 break;
             }

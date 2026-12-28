@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_set_default">Normal</string>
+    <string name="assistant_set_auto">Automático</string>
+    <string name="assistant_set_ask_title">Preguntar antes de</string>
+    <string name="assistant_set_ask_line">Lo que el Asistente consulta contigo antes de hacerlo.</string>
+    <string name="assistant_set_ask_every">Cualquier cambio</string>
+    <string name="assistant_set_ask_files">Cambiar tus archivos y ajustes</string>
+    <string name="assistant_set_ask_deleting">Solo eliminar o mover tus archivos</string>
+    <string name="assistant_set_instructions_title">Instrucciones</string>
+    <string name="assistant_set_instructions_line">Lo que se le dice al Asistente al empezar cada chat.</string>
+    <string name="assistant_set_moods_title">Estados de ánimo en la cara</string>
+    <string name="assistant_set_moods_line">La cara muestra cómo siente el modelo el chat. Añade unas líneas a las instrucciones.</string>
+    <string name="assistant_set_moods_adds">«Estados de ánimo en la cara» añade:</string>
+    <string name="assistant_set_temperature_title">Temperatura</string>
+    <string name="assistant_set_temperature_line">Baja, las respuestas son estables; alta, más variadas.</string>
+    <string name="assistant_set_thinking_title">Razonamiento</string>
+    <string name="assistant_set_thinking_line">Cuánto piensa el modelo antes de responder.</string>
+    <string name="assistant_set_thinking_low">Bajo</string>
+    <string name="assistant_set_thinking_medium">Medio</string>
+    <string name="assistant_set_thinking_high">Alto</string>
+    <string name="assistant_set_window_title">Ventana de contexto</string>
+    <string name="assistant_set_window_line">Cuánto de un chat acepta el modelo de una vez, en tokens.</string>
+    <string name="assistant_set_summarise_title">Resumir chats largos</string>
+    <string name="assistant_set_summarise_line">Resume la parte más antigua para que un chat largo pueda seguir.</string>
+    <string name="assistant_set_summarise_at_title">Resumir a partir de</string>
+    <string name="assistant_set_summarise_at_line">Lo largo que se hace un chat antes de eso, en tokens.</string>
+</resources>

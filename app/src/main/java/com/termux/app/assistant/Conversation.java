@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -54,16 +55,16 @@ final class Conversation {
 
     /** What answers the questions. {@link AssistantEngine} is the production adapter. */
     interface Runner {
-        /** Starts the answer to {@code text}; false when one is already running or the text is empty. */
+        /** Starts the answer to {@code text}; false when the chat already has one running or the text is empty. */
         boolean send(long chatId, @NonNull String text);
 
-        /** Keeps the question until the model can answer and no other answer runs. */
+        /** Keeps the question until the model can answer it and the chat's own answer has ended. */
         boolean hold(long chatId, @NonNull String text);
 
         boolean retry(long messageId);
 
-        /** Stops the answer that runs, whichever chat it belongs to. */
-        void stop();
+        /** Stops the answer running in this chat, no other. */
+        void stop(long chatId);
 
         void setModelReady(boolean ready);
 
@@ -71,19 +72,24 @@ final class Conversation {
 
         void removeListener(@NonNull AssistantEngine.Listener listener);
 
-        boolean isGenerating();
+        /** The chats being answered, the one that began first first. */
+        @NonNull List<Long> generatingChats();
 
-        /** The message being written, or 0. */
-        long generatingMessageId();
+        boolean isGenerating(long chatId);
 
-        /** The chat the running answer belongs to, or -1. */
-        long generatingChatId();
+        /** The message being written in the chat, or 0. */
+        long generatingMessageId(long chatId);
 
         @Nullable String liveText(long messageId);
 
-        @NonNull AssistantEngine.AnswerPhase answerPhase();
+        @NonNull AssistantEngine.AnswerPhase answerPhase(long chatId);
 
-        /** What the answer being written has done in the Assistant's terminal; null when it is not that one. */
+        /** What a waiting answer waits for. */
+        @NonNull default Waits waits(long messageId) {
+            return Waits.FOR_MODEL;
+        }
+
+        /** What an answer being written has done in the Assistant's terminal; null when it is none. */
         @Nullable default AssistantJob liveJob(long messageId) {
             return null;
         }
@@ -102,6 +108,33 @@ final class Conversation {
         }
     }
 
+
+    /** What a question that is not answered yet waits for. */
+    static final class Waits {
+        enum What {
+            /** The model: on its way to the phone, being loaded, or none is chosen. */
+            MODEL,
+            /** The answer of {@link #chatId}, which has the phone's model. */
+            ANSWER,
+            /** The user's word in {@link #chatId}: as many chats are at work as may be, and that one waits for them. */
+            USER,
+            /** One of the chats at work: they are as many as may be. */
+            PLACE
+        }
+
+        static final Waits FOR_MODEL = new Waits(What.MODEL, -1L);
+
+        @NonNull final What what;
+        final long chatId;
+
+        Waits(@NonNull What what, long chatId) {
+            this.what = what;
+            this.chatId = chatId;
+        }
+    }
+
+    /** What a chat that is being answered does. */
+    enum Work { WORKS, ASKS }
 
     /** Where the open chat is remembered between launches. */
     interface Memory {
@@ -142,19 +175,24 @@ final class Conversation {
         final int cutIndex;
         /** Questions just handed to the engine that the store does not hold yet, oldest first. */
         @NonNull final List<String> pending;
-        /** The message being written (any chat), or 0. */
+        /** The message being written in this chat, or 0. */
         final long generatingId;
         /** An answer runs, in the open chat. */
         final boolean generatingHere;
-        /** The running answer's text so far; null when none runs. */
+        /** Its text so far; null when none runs. */
         @Nullable final String liveText;
         @NonNull final AssistantEngine.AnswerPhase phase;
         /** What the running answer of this chat has done in the terminal so far; null for nothing. */
         @Nullable AssistantJob job;
         /** The summary the running answer of this chat is; null for any other answer. */
         @Nullable AssistantMissed missed;
-        /** Another chat whose answer waits for the user's word, so this one's questions wait too; -1 for none. */
-        long askingChatId = -1L;
+        /** What this chat's waiting questions wait for, and the title of the chat it names; null when none waits. */
+        @Nullable Waits waits;
+        @NonNull String waitsTitle = "";
+        /** Another chat waits for the user's word. */
+        boolean asksElsewhere;
+        /** The answer has just ended and the store is being read for how: what is on screen stands till then. */
+        boolean ending;
 
         Snapshot(long chatId, @NonNull String title, @NonNull List<AssistantMessage> messages, int cutIndex,
                  @NonNull List<String> pending, long generatingId, boolean generatingHere,
@@ -198,10 +236,13 @@ final class Conversation {
         @NonNull final String text;
         /** {@link #text} is the line around the searched words. */
         final boolean match;
+        /** Its last question is not answered yet and waits. */
+        final boolean waits;
 
-        Preview(@NonNull String text, boolean match) {
+        Preview(@NonNull String text, boolean match, boolean waits) {
             this.text = text;
             this.match = match;
+            this.waits = waits;
         }
     }
 
@@ -252,8 +293,13 @@ final class Conversation {
     private int loadSeq;
     private boolean restored;
     private boolean modelReady;
-    /** The {@link Snapshot#askingChatId} the page was last given. */
-    private long toldAsking = -1L;
+    /** The {@link #work()} the page was last told of. */
+    private Map<Long, Work> toldWork = Collections.emptyMap();
+    /** The answer last seen being written here, until the store was read after its end. */
+    private long wroteId;
+    /** The chat a waiting question names, and its title. */
+    private long waitsChatId = -1L;
+    private String waitsTitle = "";
     private boolean awaitingModel;
     private long stoppedId;
     private long failedId;
@@ -316,23 +362,43 @@ final class Conversation {
 
     @NonNull
     Snapshot snapshot() {
-        long generating = runner.generatingMessageId();
-        String live = generating == 0L ? null : runner.liveText(generating);
-        boolean here = chatId > 0 && runner.isGenerating() && runner.generatingChatId() == chatId;
-        Snapshot now = new Snapshot(chatId, title, messages, cutIndex, pending, generating, here, live,
-            runner.answerPhase());
-        if (here) {
-            now.job = runner.liveJob(generating);
-            now.missed = runner.liveMissed(generating);
+        boolean here = chatId > 0 && runner.isGenerating(chatId);
+        long writing = here ? runner.generatingMessageId(chatId) : 0L;
+        Snapshot now = new Snapshot(chatId, title, messages, cutIndex, pending, writing, here,
+            writing == 0L ? null : runner.liveText(writing), here ? runner.answerPhase(chatId) : AssistantEngine.AnswerPhase.NONE);
+        if (writing != 0L) {
+            wroteId = writing;
+            now.job = runner.liveJob(writing);
+            now.missed = runner.liveMissed(writing);
+        } else {
+            now.ending = wroteId != 0L && now.staleStreaming() && messages.get(messages.size() - 1).id == wroteId;
         }
-        now.askingChatId = toldAsking = askingElsewhere();
+        AssistantMessage waiting = firstWaiting(messages);
+        if (waiting != null) {
+            now.waits = runner.waits(waiting.id);
+            if (now.waits.chatId == waitsChatId) now.waitsTitle = waitsTitle;
+        }
+        for (Map.Entry<Long, Work> each : work().entrySet()) {
+            now.asksElsewhere |= each.getKey() != chatId && each.getValue() == Work.ASKS;
+        }
         return now;
     }
 
-    private long askingElsewhere() {
-        long chat = runner.generatingChatId();
-        AssistantJob job = chat <= 0 || chat == chatId ? null : runner.liveJob(runner.generatingMessageId());
-        return job != null && job.asks() ? chat : -1L;
+    /** The chats being answered now, and which of them wait for the user's word. */
+    @NonNull
+    Map<Long, Work> work() {
+        Map<Long, Work> work = new LinkedHashMap<>();
+        for (long chat : runner.generatingChats()) {
+            AssistantJob job = runner.liveJob(runner.generatingMessageId(chat));
+            work.put(chat, job != null && job.asks() ? Work.ASKS : Work.WORKS);
+        }
+        return work;
+    }
+
+    @Nullable
+    private static AssistantMessage firstWaiting(@NonNull List<AssistantMessage> messages) {
+        for (AssistantMessage m : messages) if (AssistantMessage.STATE_WAITING.equals(m.state)) return m;
+        return null;
     }
 
     /** The open chat's id, or -1 for none. */
@@ -348,7 +414,12 @@ final class Conversation {
 
     /** Whether any answer runs, in any chat. */
     boolean isGenerating() {
-        return runner.isGenerating();
+        return !runner.generatingChats().isEmpty();
+    }
+
+    /** Whether the open chat is being answered. */
+    boolean isGeneratingHere() {
+        return chatId > 0 && runner.isGenerating(chatId);
     }
 
     private boolean contains(long messageId) {
@@ -364,11 +435,14 @@ final class Conversation {
     // ---------------------------------------------------------------------- engine events
 
     private void onMessageChanged(long changedChat, long messageId) {
-        if (changedChat != chatId) {
-            if (askingElsewhere() != toldAsking) changed(Change.STREAMED);
-            return;
+        Map<Long, Work> work = work();
+        if (!work.equals(toldWork)) {
+            toldWork = work;
+            changed(Change.LISTS);
+            if (changedChat != chatId) changed(Change.STREAMED);
         }
-        if (messageId == runner.generatingMessageId() && contains(messageId)) changed(Change.STREAMED);
+        if (changedChat != chatId) return;
+        if (messageId == runner.generatingMessageId(chatId) && contains(messageId)) changed(Change.STREAMED);
         else reload();
     }
 
@@ -407,6 +481,7 @@ final class Conversation {
         title = "";
         pending = Collections.emptyList();
         pendingBase = 0;
+        wroteId = 0L;
         loadSeq++;
         memory.save(id);
     }
@@ -430,6 +505,7 @@ final class Conversation {
     void reload() {
         final int seq = ++loadSeq;
         final long id = chatId;
+        final boolean writing = id > 0 && runner.isGenerating(id);
         io.execute(() -> {
             List<AssistantMessage> loaded = id > 0 ? store.messages(id) : Collections.<AssistantMessage>emptyList();
             AssistantChat chat = id > 0 ? store.chat(id) : null;
@@ -442,6 +518,9 @@ final class Conversation {
                 }
             }
             final int cutResult = cut;
+            AssistantMessage waiting = firstWaiting(loaded);
+            final long named = waiting == null ? -1L : runner.waits(waiting.id).chatId;
+            AssistantChat namedChat = named > 0 ? store.chat(named) : null;
             main.execute(() -> {
                 if (seq != loadSeq) return;
                 if (id > 0 && chat == null) {
@@ -450,6 +529,9 @@ final class Conversation {
                 } else {
                     messages = loaded;
                     cutIndex = cutResult;
+                    if (!writing) wroteId = 0L;
+                    waitsChatId = named;
+                    waitsTitle = namedChat == null ? "" : namedChat.title;
                     title = chat == null ? "" : chat.title;
                     if (messages.size() > pendingBase) pending = Collections.emptyList();
                 }
@@ -492,9 +574,8 @@ final class Conversation {
         // The engine hears whether the model is ready before it is asked: a hold drains only then.
         runner.setModelReady(modelReady);
         boolean accepted;
-        // One answer runs at a time, app-wide: a question that meets another chat's answer waits
-        // as a held one and goes out when that answer ends.
-        if (modelReady && !hasWaiting() && !runner.isGenerating()) {
+        // A chat has one answer at a time: a question that meets it waits as a held one and goes out when it ends.
+        if (modelReady && !hasWaiting() && !runner.isGenerating(id)) {
             accepted = runner.send(id, text);
             if (accepted) notePending(id, text);
         } else {
@@ -524,18 +605,20 @@ final class Conversation {
 
     /** A question of the open chat is stored as waiting for the model. */
     boolean hasWaiting() {
-        for (AssistantMessage m : messages) {
-            if (AssistantMessage.STATE_WAITING.equals(m.state)) return true;
-        }
-        return false;
+        return firstWaiting(messages) != null;
     }
 
     // ---------------------------------------------------------------- stop, retry, endings
 
-    /** Stops the running answer. Its id is noted first, so a mood tag racing the stop is dropped. */
+    /** Stops the open chat's answer. */
     void stop() {
-        noteStopped(runner.generatingMessageId());
-        runner.stop();
+        if (chatId > 0) stop(chatId);
+    }
+
+    /** Stops this chat's answer, no other. Its id is noted first, so a mood tag racing the stop is dropped. */
+    void stop(long id) {
+        noteStopped(runner.generatingMessageId(id));
+        runner.stop(id);
     }
 
     /** The person stopped this answer: no impulse, and a tag that still arrives for it is dropped. */
@@ -589,7 +672,7 @@ final class Conversation {
         deletedId = id;
         deletedWasOpen = id == chatId;
         // Its answer goes with it: nothing keeps writing into a chat that is gone.
-        if (runner.isGenerating() && runner.generatingChatId() == id) stop();
+        if (runner.isGenerating(id)) stop(id);
         if (deletedWasOpen) switchTo(-1L);
         loadRecent();
         changed(Change.LISTS);
@@ -680,18 +763,19 @@ final class Conversation {
     @NonNull
     private Preview previewOf(long id, @NonNull String query) {
         List<AssistantMessage> all = store.messages(id);
+        boolean waits = firstWaiting(all) != null;
         if (!query.isEmpty()) {
             for (AssistantMessage m : all) {
                 if (m.text.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))) {
-                    return new Preview(AssistantChatsView.matchLine(m.text, query), true);
+                    return new Preview(AssistantChatsView.matchLine(m.text, query), true, waits);
                 }
             }
         }
         for (int i = all.size() - 1; i >= 0; i--) {
             AssistantMessage m = all.get(i);
-            if (!m.isUser() && !m.text.isEmpty()) return new Preview(AssistantMarkdown.plain(m.text), false);
+            if (!m.isUser() && !m.text.isEmpty()) return new Preview(AssistantMarkdown.plain(m.text), false, waits);
         }
-        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).isUser()) return new Preview(all.get(i).text, false);
-        return new Preview("", false);
+        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).isUser()) return new Preview(all.get(i).text, false, waits);
+        return new Preview("", false, waits);
     }
 }

@@ -1853,6 +1853,25 @@ public final class TermuxPreferenceConstants {
         public static final java.util.List<String> TRMX_DOCK_CLOCK_FACES = java.util.Collections.unmodifiableList(
             java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"));
 
+        /** When the Assistant's agent asks before it does something ({@code assistant.ask_before}). */
+        public static final String KEY_ASSISTANT_ASK_BEFORE = "assistant_ask_before";
+        public static final String ASSISTANT_ASK_EVERY_CHANGE = "every_change";
+        public static final String ASSISTANT_ASK_FILES_AND_SETTINGS = "files_and_settings";
+        public static final String ASSISTANT_ASK_DELETING_ONLY = "deleting_only";
+        /** The user's own opening of the agent's prompt; absent or blank for the app's. */
+        public static final String KEY_ASSISTANT_INSTRUCTIONS = "assistant_instructions";
+        /** Whether an online model is asked for its mood, which the Assistant's face wears. */
+        public static final String KEY_ASSISTANT_MOODS = "assistant_moods";
+        /** What an agent's request carries; {@code default} sends nothing. */
+        public static final String KEY_ASSISTANT_TEMPERATURE = "assistant_temperature";
+        public static final String KEY_ASSISTANT_THINKING = "assistant_thinking";
+        public static final String ASSISTANT_DEFAULT = "default";
+        /** How much of a chat the agent's model takes, and when a long one is summed up; {@code auto} follows the model. */
+        public static final String KEY_ASSISTANT_CONTEXT_WINDOW = "assistant_context_window";
+        public static final String KEY_ASSISTANT_SUMMARISE = "assistant_summarise";
+        public static final String KEY_ASSISTANT_SUMMARISE_AT = "assistant_summarise_at";
+        public static final String ASSISTANT_AUTO = "auto";
+
         /**
          * How the Dock's navigation item looks ({@code dock.navigation_look}): four arrows, or one
          * line. Either leans the way a swipe on the Dock takes you.

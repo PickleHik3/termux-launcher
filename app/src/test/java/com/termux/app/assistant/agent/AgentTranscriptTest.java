@@ -1,0 +1,92 @@
+package com.termux.app.assistant.agent;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+
+import java.util.List;
+
+public class AgentTranscriptTest {
+    private static StreamReply.Call call(String id, String args) {
+        StreamReply.Call call = new StreamReply.Call();
+        call.id = id;
+        call.name = "bash";
+        call.arguments.append(args);
+        return call;
+    }
+
+    private static String long_(char c) {
+        return String.valueOf(c).repeat(6000);
+    }
+
+    /** Two turns: each a question, a call with a long result, an answer. */
+    private static AgentTranscript twoTurns() {
+        AgentTranscript t = new AgentTranscript();
+        t.addUser("first");
+        t.addAssistant("", List.of(call("a", "{\"command\":\"one\"}")), null);
+        t.addResult("a", long_('x'));
+        t.addAssistant("did one", List.of(), null);
+        t.addUser("second");
+        t.addAssistant("", List.of(call("b", "{\"command\":\"two\"}")), null);
+        t.addResult("b", long_('y'));
+        return t;
+    }
+
+    @Test
+    public void whatFitsIsSentWhole() throws Exception {
+        AgentTranscript.Fit fit = twoTurns().fit(100_000, 0, "m");
+        assertEquals(7, fit.messages.length());
+        assertFalse(fit.turnsLeftOut);
+        assertEquals(6000, fit.messages.getJSONObject(2).getString("content").length());
+    }
+
+    @Test
+    public void anOlderTurnsOutputGoesFirstAndItsCallStays() throws Exception {
+        // Room for one long result, not two.
+        AgentTranscript.Fit fit = twoTurns().fit(4000, 0, "m");
+        assertEquals(7, fit.messages.length());
+        assertEquals(AgentTranscript.OLD_OUTPUT, fit.messages.getJSONObject(2).getString("content"));
+        assertEquals("a", fit.messages.getJSONObject(2).getString("tool_call_id"));
+        assertEquals(6000, fit.messages.getJSONObject(6).getString("content").length());
+    }
+
+    @Test
+    public void thenOlderTurnsGoWholeAndNoResultIsLeftWithoutItsCall() throws Exception {
+        AgentTranscript t = twoTurns();
+        t.addAssistant("did two", List.of(), null);
+        t.addUser("third " + "z".repeat(3000));
+        // Room for the newest question and little else.
+        AgentTranscript.Fit fit = t.fit(1400, 0, "m");
+        assertTrue(fit.turnsLeftOut);
+        assertEquals("user", fit.messages.getJSONObject(0).getString("role"));
+        for (int i = 0; i < fit.messages.length(); i++) {
+            JSONObject message = fit.messages.getJSONObject(i);
+            if (!"tool".equals(message.getString("role"))) continue;
+            JSONArray calls = fit.messages.getJSONObject(i - 1).optJSONArray("tool_calls");
+            assertTrue("a result stands after its call", calls != null);
+        }
+        assertTrue(fit.messages.getJSONObject(fit.messages.length() - 1).getString("content").startsWith("third"));
+    }
+
+    @Test
+    public void aChatCutOffBetweenACallAndItsResultIsMendedWhenRead() throws Exception {
+        AgentTranscript t = new AgentTranscript();
+        t.addUser("go");
+        t.addAssistant("", List.of(call("a", "{}"), call("b", "{}")), null);
+        t.addResult("a", "done");
+        // The process died here; the chat is put together again from what was kept.
+        AgentTranscript read = new AgentTranscript();
+        JSONArray kept = t.fit(100_000, 0, "m").messages;
+        for (int i = 0; i < kept.length(); i++) read.addKept(kept.getJSONObject(i));
+        read.keepWith(null);
+        JSONArray sent = read.fit(100_000, 0, "m").messages;
+        assertEquals(4, sent.length());
+        assertEquals("done", sent.getJSONObject(2).getString("content"));
+        assertEquals("b", sent.getJSONObject(3).getString("tool_call_id"));
+        assertTrue(sent.getJSONObject(3).getString("content").startsWith("Interrupted"));
+    }
+}

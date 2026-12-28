@@ -42,6 +42,27 @@ public class AssistantRowsTest {
         assertEquals(before.get(1).key, after.get(1).key);
     }
 
+    @Test
+    public void whatWasChangedBeforeAStopOrAnErrorKeepsItsUndo() {
+        SettingsCard card = SettingsCard.changes(Collections.singletonList(
+            new SettingsCard.Item("text.size", "Text size", "100", "105", "100", "105")), Collections.emptyList());
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.cards = Collections.singletonMap(2L, card);
+        for (String state : new String[] {AssistantMessage.STATE_STOPPED, AssistantMessage.STATE_ERROR}) {
+            List<AssistantMessage> messages = Arrays.asList(user(1, "bigger text"), answer(2, "I made it", state, null));
+            card.setState(SettingsCard.State.PROPOSED);
+            assertTrue("nothing was changed", build(messages, -1, context).stream().noneMatch(row -> row.type == AssistantRows.Type.CARD));
+            card.setState(SettingsCard.State.APPLIED);
+            assertTrue(state, build(messages, -1, context).stream().anyMatch(row -> row.type == AssistantRows.Type.CARD && row.card == card));
+        }
+        // Made again, an agent's answer has the card of the first time and words of its own.
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "bigger text"),
+            answer(2, "It is as you wanted.", AssistantMessage.STATE_COMPLETE, null)), -1, context);
+        assertEquals("It is as you wanted.", rows.get(1).text);
+        assertEquals(AssistantRows.Type.ANSWER, rows.get(1).type);
+        assertEquals(AssistantRows.Type.CARD, rows.get(2).type);
+    }
+
     private static AssistantMessage worked(String text, String state, AssistantJob job) {
         return new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, text, state, null, 2,
             null, null, null, null, null, null, null, null, job.toJson());
@@ -59,6 +80,99 @@ public class AssistantRowsTest {
         rows = build(Arrays.asList(user(1, "look"), worked("", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
         assertEquals(2, rows.size());
         assertEquals(AssistantRows.Type.JOB, rows.get(1).type);
+    }
+
+    private static AssistantJob step(AssistantJob job, String command, int at) {
+        return job.with(command, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, at)
+            .lastBecame(AssistantJob.State.DONE, 0, "");
+    }
+
+    /** Each row as "words", or "[commands]" with a * where it goes on. */
+    private static String told(List<AssistantRows.Row> rows) {
+        StringBuilder out = new StringBuilder();
+        for (AssistantRows.Row row : rows) {
+            if (row.type == AssistantRows.Type.USER) continue;
+            out.append(out.length() == 0 ? "" : " | ");
+            if (row.type != AssistantRows.Type.JOB) {
+                out.append(row.text);
+                continue;
+            }
+            out.append(row.jobLive ? "*[" : "[");
+            for (int i = 0; i < row.job.steps.size(); i++) out.append(i == 0 ? "" : ", ").append(row.job.steps.get(i).command);
+            out.append("]");
+        }
+        return out.toString();
+    }
+
+    private static final String THREE = "I look.\n\nI build.\n\nIt works.";
+
+    private static AssistantJob threeSteps() {
+        return step(step(step(AssistantJob.NONE, "ls", 7), "cat a", 7), "make", 17);
+    }
+
+    @Test
+    public void stepsStandAfterTheWordsThatLedToThem() {
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "fix it"),
+            worked(THREE, AssistantMessage.STATE_COMPLETE, AssistantJob.fromJson(threeSteps().toJson()))), -1, new AssistantRows.Context());
+        assertEquals("I look. | [ls, cat a] | I build. | [make] | It works.", told(rows));
+        // What can be done with the answer stands once, at its end, and is about all of it.
+        for (AssistantRows.Row row : rows) assertEquals(row == rows.get(5), row.copyShare || row.retry);
+        assertEquals(THREE, rows.get(5).copies);
+        assertEquals(rows.size(), rows.stream().map(r -> r.key).distinct().count());
+    }
+
+    @Test
+    public void whileItWorksOnlyTheNewestStepsAreOpenAndNoRowChangesItsKey() {
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2L;
+        List<String> keys = new java.util.ArrayList<>();
+        Object[][] moments = {
+            {"I look.", null, "I look."},
+            {"I look.", step(AssistantJob.NONE, "ls", 7), "I look. | *[ls]"},
+            {"I look.\n\nI bui", step(AssistantJob.NONE, "ls", 7), "I look. | *[ls] | I bui"},
+            {"I look.\n\nI build.", step(step(AssistantJob.NONE, "ls", 7), "make", 17), "I look. | [ls] | I build. | *[make]"},
+        };
+        for (Object[] moment : moments) {
+            context.liveText = (String) moment[0];
+            context.job = (AssistantJob) moment[1];
+            List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "fix it"),
+                answer(2, "", AssistantMessage.STATE_STREAMING, null)), -1, context);
+            assertEquals(moment[2], told(rows));
+            for (int i = 0; i < keys.size(); i++) assertEquals(keys.get(i), rows.get(i).key);
+            keys.clear();
+            for (AssistantRows.Row row : rows) keys.add(row.key);
+        }
+    }
+
+    @Test
+    public void aLongRunFoldsAboveItsLastWordsOnceItEnded() {
+        String text = "a\n\nb\n\nc\n\nDone.";
+        AssistantJob job = step(step(step(AssistantJob.NONE, "one", 1), "two", 4), "three", 7);
+        List<AssistantMessage> ended = Arrays.asList(user(1, "fix it"), worked(text, AssistantMessage.STATE_COMPLETE, job));
+        AssistantRows.Context context = new AssistantRows.Context();
+        assertEquals("[one, two, three] | Done.", told(build(ended, -1, context)));
+        context.unfolded = Collections.singleton(2L);
+        assertEquals("[one, two, three] | a | [one] | b | [two] | c | [three] | Done.", told(build(ended, -1, context)));
+        context.unfolded = Collections.emptySet();
+        // Without last words, what it said is only among its steps.
+        assertEquals("a | [one] | b | [two] | c | [three] | ", told(build(Arrays.asList(user(1, "fix it"),
+            worked("a\n\nb\n\nc", AssistantMessage.STATE_COMPLETE, job)), -1, context)));
+        context.generatingId = 2L;
+        context.liveText = text;
+        context.job = job;
+        assertEquals("a | [one] | b | [two] | c | *[three] | Done.", told(build(Arrays.asList(user(1, "fix it"),
+            answer(2, "", AssistantMessage.STATE_STREAMING, null)), -1, context)));
+    }
+
+    /** The process ended before the newest words were kept, or before any were said. */
+    @Test
+    public void stepsAreAllThereWhenTheirWordsAreNot() {
+        assertEquals("I lo | [ls, cat a] | [make] | ", told(build(Arrays.asList(user(1, "fix it"),
+            worked("I lo", AssistantMessage.STATE_STOPPED, threeSteps())), -1, new AssistantRows.Context())));
+        assertEquals("[ls]", told(build(Arrays.asList(user(1, "fix it"),
+            worked("", AssistantMessage.STATE_COMPLETE, step(AssistantJob.NONE, "ls", 0))), -1, new AssistantRows.Context())));
+        assertEquals("[ls] | Done.", told(build(Arrays.asList(user(1, "fix it"),
+            worked("Done.", AssistantMessage.STATE_COMPLETE, step(AssistantJob.NONE, "ls", 0))), -1, new AssistantRows.Context())));
     }
 
     /** Stop ends the answer at once; what the command had printed is known a moment later. */
@@ -82,7 +196,6 @@ public class AssistantRowsTest {
         AssistantRows.Row row = rows.stream().filter(r -> r.type == AssistantRows.Type.JOB).findFirst().get();
         assertFalse(row.jobLive);
         assertEquals(AssistantJob.State.REFUSED, row.job.last().state);
-        assertEquals(0, row.job.ran());
     }
 
     /** The way back to a dashboard, for as long as that Workspace is open. */

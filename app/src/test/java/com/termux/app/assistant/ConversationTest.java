@@ -228,11 +228,14 @@ public class ConversationTest {
     // -------------------------------------------------------------- stop, retry and engine events
 
     @Test public void stopNotesTheAnswerBeforeTheEngineIsToldToStop() {
-        runner.answering(1, 77);
+        long id = chatWith("one");
+        c.open(id);
+        settle();
+        runner.answering(id, 77);
         c.stop();
         assertTrue(c.wasStopped(77));
         assertEquals(Collections.emptyList(), runner.beforeStop);
-        assertEquals("stop", runner.calls.get(0));
+        assertEquals("stop " + id, runner.calls.get(0));
     }
 
     @Test public void retryForgetsWhatEndedTheAnswer() {
@@ -249,8 +252,10 @@ public class ConversationTest {
         c.attach();
         c.open(id);
         settle();
-        observer.changes.clear();
         runner.answering(id, answer);
+        runner.emitMessage(id, answer);
+        settle();
+        observer.changes.clear();
         runner.emitMessage(id, answer);
         assertEquals(Collections.singletonList(Conversation.Change.STREAMED), observer.changes);
         assertTrue(io.work.isEmpty());
@@ -347,7 +352,7 @@ public class ConversationTest {
         settle();
         runner.answering(a, 55);
         c.delete(a);
-        assertTrue(runner.calls.contains("stop"));
+        assertTrue(runner.calls.contains("stop " + a));
         assertTrue("a tag racing the stop is dropped", c.wasStopped(55));
     }
 
@@ -358,7 +363,7 @@ public class ConversationTest {
         settle();
         runner.answering(a, 55);
         c.delete(b);
-        assertFalse(runner.calls.contains("stop"));
+        assertFalse(runner.calls.toString().contains("stop"));
     }
 
     // ------------------------------------------------------ undo only while nothing new started
@@ -419,7 +424,7 @@ public class ConversationTest {
 
     // ------------------------------------------------------ another chat is answering
 
-    @Test public void aSendWaitsWhileAnotherChatIsAnswering() {
+    @Test public void aSendGoesOutWhileAnotherChatIsAnswering() {
         c.setModelReady(true);
         long a = chatWith("one", "two");
         long b = chatWith("x", "y");
@@ -427,9 +432,7 @@ public class ConversationTest {
         settle();
         runner.answering(b, 90);
         c.send("mine");
-        assertEquals("hold " + a + " mine", runner.calls.get(runner.calls.size() - 1));
-        assertFalse(runner.calls.contains("send " + a + " mine"));
-        assertTrue(c.snapshot().pending.isEmpty());
+        assertEquals("send " + a + " mine", runner.calls.get(runner.calls.size() - 1));
         assertEquals(Collections.singletonList("ok mine"), observer.sent);
     }
 
@@ -501,20 +504,21 @@ public class ConversationTest {
         assertEquals("ready true", runner.calls.get(runner.calls.size() - 1));
     }
 
-    @Test public void aQuestionHeldOnlyBecauseAnotherAnswerRunsDoesNotAwaitTheModel() {
+    @Test public void aQuestionHeldOnlyBecauseTheChatsAnswerRunsDoesNotAwaitTheModel() {
         c.setModelReady(true);
         long a = chatWith("one", "two");
         c.open(a);
         settle();
-        runner.answering(a + 1, 90);
+        runner.answering(a, 90);
         c.send("later");
+        assertEquals("hold " + a + " later", runner.calls.get(runner.calls.size() - 1));
         assertFalse(c.awaitingModel());
     }
 
     // ------------------------------------------------------------------ another chat's answer
 
-    /** One answer runs at a time: a question here would wait for ever behind a command nobody was asked about. */
-    @Test public void aChatSaysThatAnotherOneWaitsForTheUser() {
+    /** Nothing on the open chat shows it otherwise, and the other one waits until somebody says a word. */
+    @Test public void thePageHearsThatAnotherChatWaitsForTheUser() {
         long other = chatWith("build it");
         long here = chatWith("hi");
         memory.saved = here;
@@ -525,12 +529,44 @@ public class ConversationTest {
         observer.changes.clear();
         runner.emitMessage(other, 77);
         settle();
-        assertEquals(java.util.Collections.singletonList(Conversation.Change.STREAMED), observer.changes);
-        assertEquals(other, c.snapshot().askingChatId);
+        assertEquals(java.util.Arrays.asList(Conversation.Change.LISTS, Conversation.Change.STREAMED), observer.changes);
+        assertTrue(c.snapshot().asksElsewhere);
+        assertEquals("its text is no answer of this chat's", 0L, c.snapshot().generatingId);
+        runner.emitMessage(other, 77);
+        settle();
+        assertEquals("told once", 2, observer.changes.size());
         runner.job = runner.job.lastBecame(AssistantJob.State.RUNNING, null, "");
         runner.emitMessage(other, 77);
         settle();
-        assertEquals(2, observer.changes.size());
-        assertEquals(-1L, c.snapshot().askingChatId);
+        assertEquals(4, observer.changes.size());
+        assertFalse(c.snapshot().asksElsewhere);
+    }
+
+    @Test public void aWaitingQuestionNamesTheChatThatHasTheModel() {
+        long other = chatWith("build it");
+        long here = chatWith("hi");
+        store.append(here, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_WAITING);
+        runner.waits = new Conversation.Waits(Conversation.Waits.What.ANSWER, other);
+        c.open(here);
+        settle();
+        assertEquals(other, c.snapshot().waits.chatId);
+        assertEquals(store.chat(other).title, c.snapshot().waitsTitle);
+    }
+
+    /** Seen on an emulator: between the end and the store's read, the answer stood as "Stopped" without its last words. */
+    @Test public void anAnswerThatJustEndedKeepsItsPictureUntilTheStoreWasRead() {
+        long here = chatWith("hi");
+        long answer = store.append(here, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_STREAMING);
+        c.open(here);
+        settle();
+        runner.answering(here, answer);
+        c.attach();
+        settle();
+        assertFalse(c.snapshot().ending);
+        runner.ends();
+        assertTrue(c.snapshot().ending);
+        c.reload();
+        settle();
+        assertFalse("a process that died mid-answer leaves it so, and that is shown", c.snapshot().ending);
     }
 }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_chats_button">Chats</string>
+    <string name="assistant_chats_button_asks">Chats. L’un d’eux attend votre réponse</string>
     <string name="assistant_new_chat">Nouveau chat</string>
     <string name="assistant_chat_title_new">Nouveau chat</string>
     <string name="assistant_title">Assistant</string>
@@ -22,6 +23,14 @@
     <string name="assistant_status_responding">Réponse en cours</string>
     <string name="assistant_waiting">En attente du modèle</string>
     <string name="assistant_waiting_elsewhere">Un autre chat attend votre réponse</string>
+    <string name="assistant_waiting_chat">En attente de la fin d’un autre chat</string>
+    <string name="assistant_waiting_answer">En attente de la réponse dans « %1$s »</string>
+    <string name="assistant_waiting_stop">Arrêter cette réponse</string>
+    <string name="assistant_waiting_open">Ouvrir ce chat</string>
+    <string name="assistant_waiting_chats">Voir les chats</string>
+    <string name="assistant_chat_works">Au travail</string>
+    <string name="assistant_chat_asks">Attend votre réponse</string>
+    <string name="assistant_chat_waits">En attente</string>
     <string name="assistant_stopped">Arrêté</string>
     <string name="assistant_speed_tps">%1$s tok/s</string>
     <string name="assistant_speed_seconds">%1$s s</string>
@@ -58,6 +67,11 @@
     <string name="assistant_job_ask_build">Préparer le Workspace « %1$s » ?</string>
     <string name="assistant_job_ask_in">Exécuter ceci dans « %1$s » ?</string>
     <string name="assistant_job_ask_yours">Exécuter ceci dans votre terminal « %1$s » ?</string>
+    <string name="assistant_job_ask_command">Exécuter cette commande ?</string>
+    <string name="assistant_job_ask_file">Modifier ce fichier ?</string>
+    <string name="assistant_job_ask_setting">Modifier ce paramètre ?</string>
+    <string name="assistant_job_change">Modifier</string>
+    <string name="assistant_job_refuse_change">Ne pas modifier</string>
     <string name="assistant_job_sent">Ce qu’elle affiche est envoyé à %1$s.</string>
     <string name="assistant_job_run">Exécuter</string>
     <string name="assistant_job_refuse">Ne pas exécuter</string>
@@ -66,12 +80,14 @@
     <string name="assistant_job_go">Aller à « %1$s »</string>
     <string name="assistant_job_show">Afficher</string>
     <string name="assistant_job_hide">Masquer</string>
+    <string name="assistant_job_hide_terminal">Masquer le terminal</string>
+    <string name="assistant_job_show_terminal">Afficher le terminal</string>
     <string name="assistant_job_failed">Échec avec le code %1$d</string>
     <string name="assistant_job_refused">Non exécutée</string>
-    <plurals name="assistant_job_ran">
-        <item quantity="one">%1$d commande exécutée</item>
-        <item quantity="many">%1$d commandes exécutées</item>
-        <item quantity="other">%1$d commandes exécutées</item>
+    <plurals name="assistant_job_steps">
+        <item quantity="one">%1$d étape</item>
+        <item quantity="many">%1$d étapes</item>
+        <item quantity="other">%1$d étapes</item>
     </plurals>
     <string name="assistant_status_asking">En attente de votre réponse</string>
     <string name="assistant_status_working">Travail dans le terminal</string>
@@ -99,6 +115,7 @@
     <string name="assistant_error_model_gone">Le serveur ne propose plus ce modèle.</string>
     <string name="assistant_error_key_refused">Le serveur a refusé votre clé.</string>
     <string name="assistant_error_free_settings_body">Vérifiez-la dans les Paramètres, sous IA.</string>
+    <string name="assistant_error_said">Le serveur a répondu par une erreur.</string>
     <string name="assistant_error_offline">Serveur injoignable.</string>
     <string name="assistant_error_offline_body">Vérifiez votre connexion et réessayez.</string>
     <string name="assistant_use_e2b">Utiliser Gemma E2B</string>
