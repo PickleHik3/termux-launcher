@@ -396,6 +396,7 @@ public class BuiltinWidgetGlassTest {
         @NonNull ChromeInk.Polarity polarity = ChromeInk.Polarity.DARK_INK;
         boolean frameReady = true;
         int wallpaper = 0xFF202226;
+        int floorShare = 0;
 
         InkLook(@NonNull PaneSurfaceStyle look) { this.look = look; }
 
@@ -408,6 +409,7 @@ public class BuiltinWidgetGlassTest {
                 graphicInk, OnGlass.TARGET_LARGE_TEXT, veilColor);
         }
         @Override public int widgetWallpaper(@NonNull Rect rootRect) { return wallpaper; }
+        @Override public int floorShare() { return floorShare; }
 
         @Override public boolean isPaneGlassActive() { return look.isPaneGlassActive(); }
         @Override public Bitmap paneGlassBlurFrame() { return look.paneGlassBlurFrame(); }
@@ -461,6 +463,50 @@ public class BuiltinWidgetGlassTest {
         assertEquals("built again in it", builds + 1, view.builds);
         view.onGlassStyle(look);
         assertEquals("the same answer builds nothing", builds + 1, view.builds);
+    }
+
+    /**
+     * A terminal on glass is as see-through as any widget: its palette's ground is the one tint over
+     * the wallpaper, at the card's own strength, whatever its words read at. Only Thicker glass
+     * behind text adds to it, and an ended terminal is a card again.
+     */
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void aTerminalsGroundIsTheOneTintOnItsGlass() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Page page = new Page(activity);
+        InkLook look = new InkLook(glass(true, Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888)));
+        look.wallpaper = 0xFF808080;
+        page.glass = look;
+        TerminalWidgetView terminal = new TerminalWidgetView(activity, services, dayStyle());
+        terminal.bind(glassOn());
+        page.addView(terminal, new FrameLayout.LayoutParams(200, 100));
+        activity.setContentView(page);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue("the card's own tint, with no terminal on it", drawnOnBlack(terminal) != Color.BLACK);
+
+        int alpha = terminal.groundAlpha(Color.BLACK, 0xFF909090);
+        assertEquals("the card's own strength", terminal.groundAlpha(), alpha);
+        assertTrue(alpha < 255);
+        int ground = Color.argb(alpha, 0, 0, 0);
+        terminal.paneFrame().setBackgroundColor(ground);
+        terminal.woreGround(ground);
+        assertEquals("nothing tints the glass under it", Color.BLACK, drawnOnBlack(terminal));
+
+        look.floorShare = 100;
+        terminal.onGlassStyle(look);
+        assertTrue("Thicker glass behind text", terminal.groundAlpha(Color.BLACK, 0xFF909090) > alpha);
+
+        terminal.paneFrame().setBackground(null);
+        terminal.showEnded(true);
+        assertTrue("ended: the card again", drawnOnBlack(terminal) != Color.BLACK);
+    }
+
+    private static int drawnOnBlack(@NonNull View view) {
+        Bitmap drawn = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888);
+        drawn.eraseColor(Color.BLACK);
+        view.draw(new android.graphics.Canvas(drawn));
+        return drawn.getPixel(100, 12);
     }
 
     /**

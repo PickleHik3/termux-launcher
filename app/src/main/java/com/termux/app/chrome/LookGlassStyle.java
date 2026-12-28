@@ -170,7 +170,8 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         GlassRefraction.Look refraction = paneGlassRefraction();
         List<Object> key = Arrays.asList(spec(), worn(), paneGlassTintColor(),
             identity(paneGlassBlurFrame()), identity(paneGlassClearFrame()),
-            new Rect(paneGlassBlurFrameRect()), identity(paneGlassFrostFilter()), refraction);
+            new Rect(paneGlassBlurFrameRect()), identity(paneGlassFrostFilter()), refraction,
+            floorShare());
         return key;
     }
 
@@ -215,6 +216,10 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
     @Override @Nullable public android.graphics.ColorMatrix widgetEvenOut(@NonNull Rect rootRect) {
         return mChrome.ink().widgetEvenOutMatrix(rootRect);
+    }
+
+    @Override public int floorShare() {
+        return SheetLook.trmxLook(mHost.preferences()).floorShare();
     }
 
     @Override public int widgetWallpaper(@NonNull Rect rootRect) {

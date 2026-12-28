@@ -791,10 +791,27 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * round the whole square card.
      */
     private void wearOnSlab(@NonNull com.termux.app.terminal.PaneSurfaceStyle look) {
-        com.termux.app.terminal.PaneGlass.apply(look, this, slab, slabRadiusPx());
+        if (groundInContent()) {
+            com.termux.app.terminal.PaneGlass.applyUntinted(look, this, slab, slabRadiusPx());
+        } else {
+            com.termux.app.terminal.PaneGlass.apply(look, this, slab, slabRadiusPx());
+        }
         slab.setTiles(cardTiles, cardTileRadii, look);
         slab.setRim(slabRimRadius(), look);
         slab.setScreenCurve(glassCurve, glassCurveRect);
+    }
+
+    /**
+     * Whether what stands on the card brings the card's ground itself, at {@link #cardAlpha}: on
+     * glass the card then lays no tint and no fill of its own, or the glass would be tinted twice.
+     */
+    protected boolean groundInContent() { return false; }
+
+    /** {@link #groundInContent} changed its answer: the glass is dressed again, in place. */
+    protected final void onGroundInContentChanged() {
+        if (wornLook == null) return;
+        if (slab != null) wearOnSlab(wornLook);
+        applyChrome();
     }
 
     private float glassCurve;
@@ -1031,7 +1048,9 @@ public abstract class BuiltinWidgetView extends FrameLayout
         // The dress pass is where Live blur going on or off reaches the widgets.
         syncLiveGlass();
         int tintAlpha = android.graphics.Color.alpha(source.paneGlassTintColor());
-        boolean chromeMoved = wornLook == null || tintAlpha != wornTintAlpha;
+        int share = ink == null ? 0 : ink.floorShare();
+        boolean chromeMoved = wornLook == null || tintAlpha != wornTintAlpha || share != wornFloorShare;
+        wornFloorShare = share;
         wornLook = source;
         wornTintAlpha = tintAlpha;
         if (measureInk() || chromeMoved || styleMoved) applyChrome();
@@ -1200,6 +1219,18 @@ public abstract class BuiltinWidgetView extends FrameLayout
      */
     protected final int groundSurface() { return skin.ground(); }
 
+    /** {@link com.termux.app.chrome.WidgetInkSource#floorShare} of the glass worn; 0 with none. */
+    private int wornFloorShare;
+
+    /** How far the glass worn may be thickened for the text on it, in percent; 0 with none worn. */
+    protected final int floorShare() { return wornLook == null ? 0 : wornFloorShare; }
+
+    /** The opaque wallpaper behind this widget, as the band samples it; the card's ground before any. */
+    protected final int wallpaperBehind() {
+        com.termux.app.chrome.WidgetInkSource ink = preview ? null : inkSource(fedLook);
+        return ink == null || !skin.place(this) ? groundSurface() : ink.widgetWallpaper(skin.rect());
+    }
+
     /** {@link #widgetId()} of a view no record stands behind. */
     public static final int NO_WIDGET_ID = Integer.MIN_VALUE;
 
@@ -1359,7 +1390,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
             background.setBackground(android.graphics.Color.alpha(bareDim) == 0 ? null
                 : new SoftDim(bareDim));
         } else if (wornLook != null) {
-            if (android.graphics.Color.alpha(skin.fill()) == 0) {
+            if (groundInContent() || android.graphics.Color.alpha(skin.fill()) == 0) {
                 background.setBackground(null);
             } else {
                 GradientDrawable fill = new GradientDrawable();

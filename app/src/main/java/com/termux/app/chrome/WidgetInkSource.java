@@ -37,6 +37,14 @@ public interface WidgetInkSource {
         return null;
     }
 
+    /**
+     * How far, in percent, this glass may be thickened for the text on it: none unless Thicker
+     * glass behind text is on ({@link com.termux.app.look.TrmxLookStore#floorShare}).
+     */
+    default int floorShare() {
+        return 0;
+    }
+
     /** {@link ChromeInk#widgetWallpaper}. */
     @ColorInt int widgetWallpaper(@NonNull Rect rootRect);
 

@@ -117,6 +117,8 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     /** The terminal's ground as the pane last wore it (ARGB); clear while no pane is dressed. */
     private int paneGround;
+    /** What that ground lies on: the wallpaper behind the glass, else the card. */
+    private int outlinedOn;
 
     /**
      * Whether the outline is drawn: as its switch says, and until that is moved on a Bare Terminal
@@ -142,7 +144,7 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         float stroke = Math.max(1f, style.density);
         outline.setStyle(android.graphics.Paint.Style.STROKE);
         outline.setStrokeWidth(stroke);
-        outline.setColor(outlineColour(style.onSurfaceVariant, groundSurface(), paneGround));
+        outline.setColor(outlineColour(style.onSurfaceVariant, outlinedOn, paneGround));
         float half = stroke / 2f;
         float radius = Math.max(0f, cardRadiusPx() - half);
         canvas.drawRoundRect(half, half, getWidth() - half, getHeight() - half, radius, radius,
@@ -199,9 +201,18 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     }
 
     @Override public void woreGround(int argb) {
-        if (paneGround == argb) return;
+        int on = isBare() ? groundSurface() : wallpaperBehind();
+        if (paneGround == argb && outlinedOn == on) return;
+        boolean had = groundInContent();
         paneGround = argb;
+        outlinedOn = on;
+        if (groundInContent() != had) onGroundInContentChanged();
         invalidate();
+    }
+
+    /** The terminal fills the card with the palette's background, which is the card's ground then. */
+    @Override protected boolean groundInContent() {
+        return android.graphics.Color.alpha(paneGround) != 0;
     }
 
     /**
@@ -329,21 +340,27 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     /** The corner whose clearance ({@link com.termux.app.terminal.PaneShape#contentInsetPx}) is the case's own thickness and a little air. */
     private static final float CASE_CLEAR_DP = 18f;
 
-    /** The card's ground: whole on the solid card, the Look's tint on its glass. */
+    /** The card's ground: whole on the solid card, as see-through as any widget's on glass. */
     @Override public int groundAlpha() { return cardAlpha(); }
 
     /**
-     * The terminal's veil: the palette's background over the card at the smallest alpha, no less
-     * than the card's own, at which the palette's foreground reads at 4.5:1 and its dim (faint)
-     * foreground at 3:1 on what the widget stands on ({@link #groundSurface}). By day over a
-     * dark wallpaper a light palette's dark words stood on the see-through card and vanished.
+     * On glass, the card's own see-through ({@link #groundAlpha()}): this is the card's one tint
+     * ({@link #groundInContent}), and only Thicker glass behind text ({@link #floorShare}) takes it
+     * toward {@link #terminalGroundAlpha}. A Bare terminal has no glass to match and keeps that whole.
      */
     @Override public int groundAlpha(int paletteBackground, int paletteForeground) {
-        return terminalGroundAlpha(cardAlpha(), groundSurface(), paletteBackground,
-            paletteForeground);
+        int card = cardAlpha();
+        if (isBare()) return terminalGroundAlpha(card, groundSurface(), paletteBackground, paletteForeground);
+        int share = floorShare();
+        if (share <= 0) return card;
+        return com.termux.app.look.TrmxGlass.lift(card, terminalGroundAlpha(card, wallpaperBehind(),
+            paletteBackground, paletteForeground), share);
     }
 
-    /** {@link #groundAlpha(int, int)} as arithmetic, for tests. */
+    /**
+     * The palette's background at the smallest alpha, no less than {@code cardAlpha}, at which its
+     * foreground reads at 4.5:1 and its dim (faint) foreground at 3:1 over {@code groundSurface}.
+     */
     static int terminalGroundAlpha(int cardAlpha, int groundSurface, int paletteBackground,
                                    int paletteForeground) {
         if (cardAlpha >= 255) return 255;
