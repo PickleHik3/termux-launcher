@@ -14,6 +14,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.chrome.RetroCase;
+import com.termux.app.chrome.RetroCaseSkin;
+import com.termux.app.material.M3;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.PaneRetroEffect;
 import com.termux.app.terminal.PaneRetroStyle;
@@ -59,6 +62,7 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
                            @NonNull BuiltinWidgetUi ui) {
         BuiltinWidgetStyle style = style();
         // The outline is this view's own drawing: a switch moved draws it again.
+        caseSkin.setCase(isPreview() ? null : caseWorn());
         invalidate();
         if (isPreview()) {
             TextView sample = ui.mono(PREVIEW_TEXT, 11f);
@@ -130,6 +134,10 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     @Override protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
         if (!isOutlined() || getWidth() <= 0 || getHeight() <= 0) return;
+        if (caseSkin.worn() != null) {
+            caseSkin.drawCabinet(canvas, cabinet, getWidth(), getHeight(), cardRadiusPx());
+            return;
+        }
         BuiltinWidgetStyle style = style();
         float stroke = Math.max(1f, style.density);
         outline.setStyle(android.graphics.Paint.Style.STROKE);
@@ -139,6 +147,32 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         float radius = Math.max(0f, cardRadiusPx() - half);
         canvas.drawRoundRect(half, half, getWidth() - half, getHeight() - half, radius, radius,
             outline);
+    }
+
+    /** What draws the case, in a CRT's colours while the outline is one ({@link #caseWorn}). */
+    private final RetroCaseSkin caseSkin = new RetroCaseSkin(getResources().getDisplayMetrics().density);
+    private final RetroCaseSkin.Cabinet cabinet = new RetroCaseSkin.Cabinet();
+
+    /**
+     * The television case the outline is with a CRT on, as a Workspace pane has (ADR 0074); null for
+     * the thin line of a terminal with no effect or one that is no television, and with no outline.
+     */
+    @Nullable private RetroCase caseWorn() {
+        if (!isCased()) return null;
+        Context context = getContext();
+        return RetroCase.of(ownScreenEffect(),
+            M3.color(context, com.termux.shared.R.attr.termuxColorSurfacePanelHigh, R.color.termux_surface_panel_high),
+            style().primary);
+    }
+
+    boolean isCased() {
+        return isOutlined() && PaneRetroEffect.available() && ownScreenEffect().usesCrt();
+    }
+
+    /** A set is nearly square, whatever the Look rounds its cards to. */
+    @Override protected float mostCornerPx() {
+        return isCased() ? RetroCaseSkin.cabinetCornerPx(getResources().getDisplayMetrics().density)
+            : super.mostCornerPx();
     }
 
     /**
@@ -283,7 +317,17 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         return getParent() instanceof View ? (View) getParent() : this;
     }
 
-    @Override public float cornerRadiusPx() { return lookCornerRadiusPx(); }
+    /**
+     * The corner the terminal's text keeps clear of: the Look's though a case is squarer, so the case
+     * stands in the room kept and the rows and columns stay; no less than what clears the case itself.
+     */
+    @Override public float cornerRadiusPx() {
+        return isCased() ? Math.max(ownLookCornerPx(), CASE_CLEAR_DP * getResources().getDisplayMetrics().density)
+            : lookCornerRadiusPx();
+    }
+
+    /** The corner whose clearance ({@link com.termux.app.terminal.PaneShape#contentInsetPx}) is the case's own thickness and a little air. */
+    private static final float CASE_CLEAR_DP = 18f;
 
     /** The card's ground: whole on the solid card, the Look's tint on its glass. */
     @Override public int groundAlpha() { return cardAlpha(); }

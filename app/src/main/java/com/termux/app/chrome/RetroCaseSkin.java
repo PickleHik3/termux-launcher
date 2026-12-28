@@ -226,10 +226,29 @@ public final class RetroCaseSkin {
      */
     public void drawCabinet(@NonNull Canvas canvas, @NonNull Cabinet shape, float width, float height,
                             float topPx, float bottomPx, float shown) {
+        drawCabinet(canvas, shape, width, height, topPx, bottomPx, 0f, shown);
+    }
+
+    /**
+     * A cabinet that stands alone, with no pane's frame to cut its corners: even all round, and cut at
+     * {@code cornerPx}, which {@link #cabinetCornerPx} makes one with its screen's.
+     */
+    public void drawCabinet(@NonNull Canvas canvas, @NonNull Cabinet shape, float width, float height, float cornerPx) {
+        drawCabinet(canvas, shape, width, height, 0f, 0f, cornerPx, 1f);
+    }
+
+    /** The corner of a cabinet that stands alone. */
+    public static float cabinetCornerPx(float density) {
+        return (SCREEN_CORNER_DP + CABINET_DP) * density;
+    }
+
+    private void drawCabinet(@NonNull Canvas canvas, @NonNull Cabinet shape, float width, float height,
+                             float topPx, float bottomPx, float outerPx, float shown) {
         RetroCase c = mCase;
         if (c == null) return;
         float side = CABINET_DP * mDensity;
-        shape.set(width, height, side, Math.max(topPx, side), Math.max(bottomPx, side), SCREEN_CORNER_DP * mDensity);
+        shape.set(width, height, side, Math.max(topPx, side), Math.max(bottomPx, side), SCREEN_CORNER_DP * mDensity,
+            outerPx);
         int alpha = Math.round(255f * Math.max(0f, Math.min(1f, shown)));
         mFill.setColor(c.bed);
         mFill.setAlpha(alpha);
@@ -247,17 +266,19 @@ public final class RetroCaseSkin {
         private float mWidth = -1f;
         private float mHeight;
         private float mCorner;
+        private float mOuter;
 
-        private void set(float width, float height, float side, float top, float bottom, float corner) {
-            if (width == mWidth && height == mHeight && corner == mCorner && mScreen.left == side
+        private void set(float width, float height, float side, float top, float bottom, float corner, float outer) {
+            if (width == mWidth && height == mHeight && corner == mCorner && outer == mOuter && mScreen.left == side
                 && mScreen.top == top && mScreen.bottom == height - bottom) return;
             mWidth = width;
             mHeight = height;
             mCorner = corner;
+            mOuter = outer;
             mScreen.set(side, top, width - side, height - bottom);
             mPath.rewind();
             mPath.setFillType(android.graphics.Path.FillType.EVEN_ODD);
-            mPath.addRect(0f, 0f, width, height, android.graphics.Path.Direction.CW);
+            mPath.addRoundRect(0f, 0f, width, height, outer, outer, android.graphics.Path.Direction.CW);
             mPath.addRoundRect(mScreen, corner, corner, android.graphics.Path.Direction.CW);
         }
     }
