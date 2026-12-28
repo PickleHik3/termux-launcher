@@ -382,8 +382,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** The grid the user asked for on this orientation, before the wall's caps; 0 until asked. */
     private int wantedRows, wantedColumns;
-    /** The rows always on gives the keyboard, taken off the capped grid; 0 while it is off. */
-    private int keyboardRows;
     @Nullable private WidgetGridCaps appliedCaps;
     /**
      * Home's Margin as last settled, in dp: the rim the caps are worked out with. The grid's live
@@ -515,8 +513,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * The grid's geometry for both orientations' widget sizes: the screen, the chrome at the one
-     * icon step, Home's Margin and the grid as applied (the rows given to an always-on keyboard
-     * still count, since the cells keep their size).
+     * icon step, Home's Margin and the grid as applied.
      */
     @Nullable private WidgetOrientationCells.Geometry orientationGeometry() {
         android.content.res.Resources res = pane.getResources();
@@ -524,7 +521,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         float density = res.getDisplayMetrics().density;
         if (config.screenWidthDp <= 0 || config.screenHeightDp <= 0 || density <= 0f) return null;
         WidgetGridDefinition grid = widgets.repository().gridDefinition();
-        int columns = grid.columns, rows = grid.rows + keyboardRows;
+        int columns = grid.columns, rows = grid.rows;
         HomeOrientationGrids grids = orientationGrids;
         if (grids == null) {
             return new WidgetOrientationCells.Geometry(config.screenWidthDp,
@@ -566,20 +563,29 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * larger, so a wider orientation or a smaller font later gets the full count back.
      */
     public void applyWantedGrid(int rows, int columns) {
-        applyWantedGrid(rows, columns, keyboardRows);
+        wantedRows = rows;
+        wantedColumns = columns;
+        WidgetGridCaps caps = gridCaps();
+        appliedCaps = caps;
+        // A grid the caps cut is kept restorable: when the caps grow back, the wall returns as
+        // it stood instead of keeping the reflow.
+        int cappedRows = caps.clampRows(rows);
+        int cappedColumns = caps.clampColumns(columns);
+        boolean capped = cappedRows < rows || cappedColumns < columns || restorableGridChange;
+        widgets.applyGrid(cappedRows, cappedColumns, capped);
     }
 
     /**
-     * {@link #applyWantedGrid(int, int, int)} with Home's Margin as the rim, taken in the same
+     * {@link #applyWantedGrid(int, int)} with Home's Margin as the rim, taken in the same
      * pass: the caps are worked out once, with the rim the grid is about to wear, so a pass that
      * changes both the grid and the Margin (a launch, a turn of the screen) reflows at most once.
      */
-    public void applyWantedGrid(int rows, int columns, int takenRows, float edgeDp) {
+    public void applyWantedGrid(int rows, int columns, float edgeDp) {
         float edge = edgeDp > 0f ? edgeDp : 0f;
         float density = pane.getResources().getDisplayMetrics().density;
         pane.grid().setEdgePadding(Math.round(edge * density));
         gridEdgeDp = edge;
-        applyWantedGrid(rows, columns, takenRows);
+        applyWantedGrid(rows, columns);
     }
 
     /** Set around a change the edit mode's Columns and Rows make: its wall comes back on Revert. */
@@ -596,32 +602,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         } finally {
             restorableGridChange = false;
         }
-    }
-
-    /**
-     * The same, with {@code takenRows} of the capped grid given to an always-on keyboard
-     * ({@code LauncherWidgetRepository#shrinkGridRows}): the grid is applied that much shorter on
-     * every later pass, so a pass that re-reads the layout never grows it back under the keyboard.
-     */
-    public void applyWantedGrid(int rows, int columns, int takenRows) {
-        wantedRows = rows;
-        wantedColumns = columns;
-        keyboardRows = Math.max(0, takenRows);
-        WidgetGridCaps caps = gridCaps();
-        appliedCaps = caps;
-        // The rows given away stay part of the grid's height, so the cells keep their size.
-        pane.grid().setReservedRows(keyboardRows);
-        // A grid the caps cut is kept restorable: when the caps grow back, the wall returns as
-        // it stood instead of keeping the reflow.
-        int cappedRows = caps.clampRows(rows);
-        int cappedColumns = caps.clampColumns(columns);
-        boolean capped = cappedRows < rows || cappedColumns < columns || restorableGridChange;
-        widgets.applyGrid(cappedRows - keyboardRows, cappedColumns, capped);
-    }
-
-    /** The grid's height as last laid out, in px: what always on measures a keyboard row by. */
-    public int gridHeightPx() {
-        return pane.grid().getHeight();
     }
 
     private boolean isLandscape() {

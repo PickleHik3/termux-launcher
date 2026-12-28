@@ -178,17 +178,6 @@ public final class TermuxInAppKeyboard {
     private final Map<String, KeyboardData> mTextLayoutCache = new HashMap<>();
     /** {@link #trmxLayoutStamp} when the layouts were last built. */
     private String mTrmxLayoutStamp = "";
-    /** One-entry memo of the parted layout: what it was parted from, by how much, and the result. */
-    @Nullable private KeyboardData mPartedSource;
-    @Nullable private KeyboardData mPartedResult;
-    private float mPartedGapUnits;
-    /**
-     * A floor under the parting while something stands in it — the mouse-mode touchpad — in the
-     * view's own pixels. Zero is the user's own gap, which is what every other type gets.
-     */
-    private int mMinSplitGapPx;
-    /** The smallest change in the parting worth relaying the halves out for, in key-width units. */
-    private static final float MIN_SPLIT_GAP_STEP_UNITS = 0.01f;
     private View.OnFocusChangeListener mSystemImeFocusListener;
     private TerminalKeyEventHandler.KeyValueInterceptor mKeyValueInterceptor;
 
@@ -237,7 +226,7 @@ public final class TermuxInAppKeyboard {
     /**
      * The extra row-height multiplier a floating keyboard carries, from the card's grip and the
      * Settings slider. Multiplies {@link #mHeightScale} rather than replacing it, and only while
-     * the keyboard is floating — docked and split keep the height the user set for them.
+     * the keyboard is floating — docked keeps the height the user set for it.
      */
     private float mFloatingHeightScale = 1f;
     private float mKeyMarginScale = 1f;
@@ -666,9 +655,6 @@ public final class TermuxInAppKeyboard {
                 applyKeyMarginScale(mPreferences.getInAppKeyboardKeyMarginScale());
                 applyKeyCornerRadiusDp(storedKeyCornerRadiusDp());
                 applyKeyOpacity(mPreferences.getInAppKeyboardKeyOpacity());
-                // The gap slider is global and lands on the next resume, like the rows above.
-                if (mForm == PlaceLayout.KeyboardForm.SPLIT)
-                    applyKeyboardForm();
             }
         }
         recheckLayout();
@@ -1083,8 +1069,8 @@ public final class TermuxInAppKeyboard {
     }
 
     /**
-     * Hears that the place's keyboard type moved. Split re-parts the layout on screen and docked
-     * puts it back together; the floating frame hangs off this callback too.
+     * Hears that the place's keyboard type moved: the floating frame and its height hang off this
+     * callback.
      */
     public void onKeyboardFormChanged(@NonNull PlaceLayout.KeyboardForm form) {
         if (mDestroyed || mForm == form)
@@ -1210,7 +1196,7 @@ public final class TermuxInAppKeyboard {
         if (Float.compare(mFloatingHeightScale, clamped) == 0)
             return;
         mFloatingHeightScale = clamped;
-        // Docked and split are sized by the height scale alone, so the new multiplier is only
+        // Docked is sized by the height scale alone, so the new multiplier is only
         // remembered until the keyboard floats again — which re-applies it through the form.
         if (mForm != PlaceLayout.KeyboardForm.FLOATING)
             return;
@@ -2047,6 +2033,7 @@ public final class TermuxInAppKeyboard {
         endGlassBlend();
         if (mDestroyed || mKeyboardView == null) return;
         mKeyboardView.setPaletteColors(recordedPalette());
+        applyCustomColorScheme();
         applyKeyDress();
         if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
     }
@@ -2068,15 +2055,14 @@ public final class TermuxInAppKeyboard {
     }
 
     /**
-     * Whether the user coloured the keyboard themselves (an imported palette, a background or
-     * keys of their own): then no window's colours take their place.
+     * Whether the user coloured the keyboard themselves
+     * ({@link InAppKeyboardColorScheme#coloursWholeKeyboard}): then no effect's or window's colours
+     * take their place.
      */
     public boolean hasOwnColours() {
         if (mPreferences == null || mHost.getKeyboardContainer() == null) return false;
-        InAppKeyboardColorScheme scheme = parsedColorScheme(requireContainer().getContext(),
-            mPreferences.getInAppKeyboardColorScheme());
-        return scheme.shouldApplyImportedPalette(mPreferences.getInAppKeyboardTheme())
-            || scheme.resolvedKeyboardBackground() != null || !scheme.resolvedOverrides().isEmpty();
+        return parsedColorScheme(requireContainer().getContext(), mPreferences.getInAppKeyboardColorScheme())
+            .coloursWholeKeyboard(mPreferences.getInAppKeyboardTheme());
     }
 
     /** The last palette handed to the view. */
@@ -2378,10 +2364,11 @@ public final class TermuxInAppKeyboard {
     private void applyCustomColorScheme() {
         if (mKeyboardView == null)
             return;
-        Context context = requireContainer().getContext();
-        InAppKeyboardColorScheme scheme = InAppKeyboardColorScheme.fromJson(context,
+        InAppKeyboardColorScheme scheme = parsedColorScheme(requireContainer().getContext(),
             mPreferences.getInAppKeyboardColorScheme());
-        mKeyboardView.setKeyColorOverrides(scheme.resolvedOverrides());
+        juloo.keyboard2.Theme.Palette worn = mScreenColours == null ? null : createPalette();
+        mKeyboardView.setKeyColorOverrides(worn == null ? scheme.resolvedOverrides()
+            : scheme.pickedOverrides(worn.labelColor, worn.subLabelColor), worn != null);
     }
 
     /**
@@ -2416,7 +2403,7 @@ public final class TermuxInAppKeyboard {
             mMainKeyboardData = data;
             if (LAYOUT_MAIN.equals(mSelectedLayoutId)) {
                 resetInputPipeline();
-                applyKeyboardToView(formed(data));
+                applyKeyboardToView(data);
             }
             requestIntrinsicSizeGeometrySync();
         });
@@ -2458,7 +2445,7 @@ public final class TermuxInAppKeyboard {
                 LauncherKeyboardLayouts.rememberUserLabel(layoutId, data.name);
             if (layoutId.equals(mSelectedLayoutId)) {
                 resetInputPipeline();
-                applyKeyboardToView(formed(data));
+                applyKeyboardToView(data);
                 requestIntrinsicSizeGeometrySync();
             }
         });
@@ -2486,89 +2473,12 @@ public final class TermuxInAppKeyboard {
         return getLayoutData(mSelectedLayoutId);
     }
 
-    /** A layout as the resolved keyboard type renders it, which is where the parting happens. */
-    @Nullable
-    private KeyboardData getLayoutData(String layoutId) {
-        return formed(getParsedLayoutData(layoutId));
-    }
-
-    /**
-     * [data] parted into two halves while the type is split, and [data] itself otherwise.
-     * Memoised on the layout and gap it was built from: the whole host reads the layout through
-     * here, so the view and every index-keyed override describe the same keys.
-     */
-    @Nullable
-    private KeyboardData formed(@Nullable KeyboardData data) {
-        if (data == null)
-            return null;
-        float gapUnits = splitGapUnits(data);
-        if (gapUnits <= 0f)
-            return data;
-        if (mPartedSource != data || Float.compare(mPartedGapUnits, gapUnits) != 0) {
-            mPartedSource = data;
-            mPartedGapUnits = gapUnits;
-            mPartedResult = LayoutModifier.split(data, gapUnits);
-        }
-        return mPartedResult;
-    }
-
-    /**
-     * The parting [data] asks for, in key-width units; zero for any type but split. Never
-     * narrower than {@link #setMinimumSplitGapPx}'s floor once the view has been measured: the
-     * floor is pixels, and the units that buy them depend on how wide the keys are drawn. The
-     * floor is the strip between the two key runs, as the view reports it.
-     */
-    private float splitGapUnits(@Nullable KeyboardData data) {
-        if (data == null || mForm != PlaceLayout.KeyboardForm.SPLIT)
-            return 0f;
-        float units = LayoutModifier.gapUnits(data,
-            mPreferences.getInAppKeyboardSplitGapFraction());
-        if (mMinSplitGapPx <= 0 || mKeyboardView == null)
-            return units;
-        return Math.max(units, LayoutModifier.gapUnitsForPx(data,
-            mKeyboardView.getKeyContentWidthPx(), mMinSplitGapPx));
-    }
-
-    /**
-     * Asks the split keyboard to leave a strip at least [px] wide between its key runs, so a
-     * host can stand something in the gap; zero gives the user's own parting back.
-     * Idempotent, and re-read on every call: the floor is in pixels, so the same floor asks for
-     * different units once the view has been measured. Returns whether the halves moved, which
-     * is a relayout the caller can wait for.
-     */
-    public boolean setMinimumSplitGapPx(int px) {
-        mMinSplitGapPx = Math.max(0, px);
-        if (mDestroyed || mKeyboardView == null || mForm != PlaceLayout.KeyboardForm.SPLIT)
-            return false;
-        float applied = mKeyboardView.getSplitGapUnits();
-        float wanted = appliedSplitGapUnits();
-        // A parting that moved by less than this is not worth re-parting the whole layout for,
-        // and stops a measure that feeds back into the ask from oscillating.
-        if (Math.abs(applied - wanted) < MIN_SPLIT_GAP_STEP_UNITS)
-            return false;
-        applyKeyboardForm();
-        return true;
-    }
-
-    /** The parting for the layout on screen, read fresh: the gap is stored per orientation. */
-    private float appliedSplitGapUnits() {
-        return splitGapUnits(getParsedLayoutData(mSelectedLayoutId));
-    }
-
-    /**
-     * Hands the view a layout together with the parting it was built with. The two travel
-     * together: the view sizes its keys from the layout, and the gap tells it where the strip
-     * between the key runs is.
-     */
     private void applyKeyboardToView(@Nullable KeyboardData data) {
-        if (mKeyboardView == null)
-            return;
-        mKeyboardView.setSplitGapUnits(appliedSplitGapUnits());
-        if (data != null)
+        if (mKeyboardView != null && data != null)
             mKeyboardView.setKeyboard(data);
     }
 
-    /** Re-parts, or un-parts, what is on screen after the keyboard type or the gap moved. */
+    /** Sizes what is on screen again after the keyboard type moved. */
     private void applyKeyboardForm() {
         // The floating multiplier is only in force while floating, so the form moving is what
         // puts it on or takes it off. It has to land before the geometry sync below.
@@ -2580,7 +2490,7 @@ public final class TermuxInAppKeyboard {
         requestIntrinsicSizeGeometrySync();
     }
 
-    private KeyboardData getParsedLayoutData(String layoutId) {
+    private KeyboardData getLayoutData(String layoutId) {
         switch (layoutId) {
             case LAYOUT_NUMERIC:
                 if (mNumericKeyboardData == null)
@@ -2625,10 +2535,10 @@ public final class TermuxInAppKeyboard {
         LauncherKeyboardLayouts.Layout layout = LauncherKeyboardLayouts.find(
             requireContainer().getResources(), layoutId);
         if (layout == null || layout.xmlResId == 0)
-            return getParsedLayoutData(LAYOUT_MAIN);
+            return getLayoutData(LAYOUT_MAIN);
         KeyboardData data = loadBundledLayout(layout.xmlResId);
         if (data == null)
-            return getParsedLayoutData(LAYOUT_MAIN);
+            return getLayoutData(LAYOUT_MAIN);
         mTextLayoutCache.put(layoutId, data);
         return data;
     }

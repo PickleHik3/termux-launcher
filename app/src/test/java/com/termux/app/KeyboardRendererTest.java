@@ -174,7 +174,7 @@ public class KeyboardRendererTest {
     // ---- The system keyboard over Home -------------------------------------------------------
 
     @Test public void theSystemKeyboardLiftsAWindowsKeyboardAndNotHomes() {
-        mRenderer.setHomeCover(true, 0);
+        mRenderer.setHomeCover(0);
         mFrontHome = true;
         mRenderer.setTravel(10f, 300f);
         flush();
@@ -187,7 +187,7 @@ public class KeyboardRendererTest {
 
     @Test public void whatTheWindowsResizeTookIsStoodBackDownOverHome() {
         mFrontHome = true;
-        mRenderer.setHomeCover(true, 120);
+        mRenderer.setHomeCover(120);
         mRenderer.setTravel(0f, 30f);
         flush();
         assertEquals(120f, mContainer.getTranslationY(), 0f);

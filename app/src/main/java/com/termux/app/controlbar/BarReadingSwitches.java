@@ -8,9 +8,9 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * The Dock card's Readings row: one switch per reading (Processor, Memory, Battery, Weather, Now
- * playing), each kept under its own {@code bar.show_*} key and on by default. Pure; the activity
- * reads the store through {@link Store}.
+ * One switch per reading (Processor, Memory, Battery, Weather, Now playing), each kept under its own
+ * {@code bar.show_*} key and on by default: whether the shipped Docks hold it. A Dock the user
+ * arranged holds its own items. Pure; the store is read through {@link Store}.
  */
 public final class BarReadingSwitches {
 
@@ -21,7 +21,7 @@ public final class BarReadingSwitches {
         boolean isOn(@NonNull String key);
     }
 
-    /** The readings that have a switch, in the row's order. */
+    /** The readings that have a switch. */
     public static final ReadingKind[] SWITCHED = {ReadingKind.CPU, ReadingKind.RAM, ReadingKind.BATTERY,
         ReadingKind.WEATHER, ReadingKind.MEDIA};
 
@@ -51,34 +51,5 @@ public final class BarReadingSwitches {
         Set<ReadingKind> off = EnumSet.noneOf(ReadingKind.class);
         for (ReadingKind kind : SWITCHED) if (!store.isOn(keyOf(kind))) off.add(kind);
         return off;
-    }
-
-    /** The readings switched on as their stored words joined by commas, "-" for none (the edit step's value). */
-    @NonNull
-    public static String shownList(@NonNull Store store) {
-        StringBuilder out = new StringBuilder();
-        for (ReadingKind kind : SWITCHED) {
-            if (!store.isOn(keyOf(kind))) continue;
-            if (out.length() > 0) out.append(',');
-            out.append(kind.key());
-        }
-        return out.length() == 0 ? "-" : out.toString();
-    }
-
-    /** Whether {@code kind} is in a {@link #shownList} value. */
-    public static boolean listed(@NonNull String list, @NonNull ReadingKind kind) {
-        for (String word : list.split(",")) if (word.equals(kind.key())) return true;
-        return false;
-    }
-
-    /** {@code list} with {@code kind} switched to {@code on}, in the row's order. */
-    @NonNull
-    public static String toggled(@NonNull String list, @NonNull ReadingKind kind, boolean on) {
-        return shownList(key -> {
-            for (ReadingKind k : SWITCHED) {
-                if (keyOf(k).equals(key)) return k == kind ? on : listed(list, k);
-            }
-            return false;
-        });
     }
 }

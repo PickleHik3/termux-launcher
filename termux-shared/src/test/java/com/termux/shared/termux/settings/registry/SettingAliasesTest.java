@@ -62,20 +62,15 @@ public class SettingAliasesTest {
             assertTrue(!entry.declaration.id.equals("bar.margin"));
     }
 
+    /** A config written while Home's pages had effects: that line is skipped, the others apply. */
     @Test
-    public void anOldTrmxConfWithCarouselAppliesAsSlide() {
-        SettingsFile.Applied applied = SettingsFile.apply("motion.page_transition = carousel\ncutout.inset = 12", registry);
-        assertTrue(applied.errors.toString(), applied.ok);
-        assertEquals("slide", registry.get("motion.page_transition"));
-    }
-
-    /** Slide only since #513: a config naming Depth, Fade or Stack applies, as Slide. */
-    @Test
-    public void anOldTrmxConfWithARetiredPageEffectAppliesAsSlide() {
-        for (String effect : new String[] {"depth", "fade", "stack"}) {
-            SettingsFile.Applied applied = SettingsFile.apply("motion.page_transition = " + effect, registry);
+    public void anOldTrmxConfWithAPageEffectAppliesItsOtherLines() {
+        for (String effect : new String[] {"carousel", "depth", "slide"}) {
+            SettingsFile.Applied applied = SettingsFile.apply("motion.page_transition = " + effect
+                + "\ncutout.inset = 12", registry);
             assertTrue(effect + " " + applied.errors, applied.ok);
-            assertEquals(effect, "slide", registry.get("motion.page_transition"));
+            assertEquals(effect, "12", registry.get("cutout.inset"));
+            registry.set("cutout.inset", "default");
         }
     }
 }

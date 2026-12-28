@@ -137,7 +137,7 @@ public final class AppDrawerFolderCellView extends AppDrawerAppCellView {
             countBadge.setVisibility(GONE);
         }
         label.setText(folder.title);
-        label.setTextColor(shelf == null ? Color.WHITE : shelf.getLauncherTextColor());
+        label.setTextColor(shelf == null ? Color.WHITE : shelf.drawerTextColor());
         setContentDescription(folder.title);
         setOnClickListener(view -> {
             if (!clickGate.suppressCellClick() && shelf != null)

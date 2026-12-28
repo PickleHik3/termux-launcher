@@ -141,3 +141,11 @@ that drops every stored look value; the per-kind and per-page keys are deleted w
   wallpaper dim's "the Dock, bars, keyboard and sheets show it" for base chrome, and the bars'
   lighter half tint (2026-12-15). Raised glass still shows the tint whole. Checked against
   `docs/research/liquid-glass-guidelines-2026-12-17.md`.
+- **Sheets wear the Dock's values (2026-12-28).** The sheets (the drawer, the palette, menus, popups,
+  Overview, the Workspace list, edit mode's own glass) take their Opacity and Blur from the Dock where
+  it holds its own, else from Global (`TrmxSurface.valuesFrom`). Before, they read Global alone, so a
+  Dock, keyboard and windows made solid one by one still opened a blurred drawer and search card, and
+  no control reached those. They still hold no value of their own and have no card in edit mode; a card
+  of their own was turned down. They keep raised glass's least Blur and their floors: a Dock's Blur is
+  set for glass beside the content. It reaches everyone, not only new installs: nothing stored changes.
+  The drawer's card wears the rim the Dock and the other sheets wear.

@@ -143,13 +143,11 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.KEYBOARD_KEY_SOUND.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYBOARD_KEY_POPUP.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYBOARD_HAPTICS.id, Fate.CARRY);
-        m.put(SettingDeclarations.TRMX_EXTRA_KEYS.id, Fate.CARRY);
         m.put(SettingDeclarations.TRMX_DRAWER_TOOL.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_RAIL_SIDE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_RAIL_SIZE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING.id, Fate.CARRY);
         // The Dock card's own behaviour (#492, #493, #501) is Trmx's, kept as bar.* always is.
-        m.put(SettingDeclarations.BAR_READING_DETAIL.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_CPU.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_RAM.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_BATTERY.id, Fate.CARRY);
@@ -201,7 +199,6 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.HOME_MONOCHROME_ICONS.id, Fate.CARRY);
         m.put(com.termux.app.settings.InputMethodAdapter.ID, Fate.CARRY);
         // Rows that retire in Trmx (#453's list).
-        m.put(SettingDeclarations.PAGE_TRANSITION.id, Fate.DROP);
         m.put(SettingDeclarations.DOCK_STYLE.id, Fate.DROP);
         m.put(SettingDeclarations.STATUS_BATTERY.id, Fate.DROP);
         m.put(SettingDeclarations.STATUS_MEDIA.id, Fate.DROP);
@@ -240,6 +237,11 @@ public final class TrmxUpgradeFates {
         m.put("dock_peek_reflection", Fate.DROP);
         // The status items' Minimal look retired: they draw Classic only (2026-12-12).
         m.put("terl_bar_status_style", Fate.DROP);
+        // Home's page transition and the indicators' percentages went with their ids (2026-12-28).
+        m.put("app_launcher_home_page_transition", Fate.DROP);
+        m.put("terl_bar_reading_detail", Fate.DROP);
+        // The old extra keys row: still read to tell an upgraded user where the keys went.
+        carry(m, TERMUX_APP.KEY_TRMX_EXTRA_KEYS);
         // Live blur answers through its adapter now (its default follows the phone); a choice the
         // user made in v1 is carried, as its registry id is.
         carry(m, TERMUX_APP.KEY_LIVE_BLUR);

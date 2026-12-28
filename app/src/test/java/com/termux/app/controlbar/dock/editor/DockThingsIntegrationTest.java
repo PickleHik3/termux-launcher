@@ -1334,14 +1334,10 @@ public class DockThingsIntegrationTest {
         @Override public void onLeft() { }
     }
 
-    /** The readings switched on, as the bar keeps them. */
     private static final class Bar implements EditSession.Bar {
-        String shown = "cpu,ram,battery,weather,media";
         String place = "dock";
         @NonNull @Override public String statusPlace() { return place; }
         @Override public void setStatusPlace(@NonNull String value) { place = value; }
-        @NonNull @Override public String readings() { return shown; }
-        @Override public void setReadings(@NonNull String value) { shown = value; }
         @Override public boolean reading() { return true; }
         @Override public void setReading(boolean on) { }
         @NonNull @Override public String railSide() { return RAIL_RIGHT; }

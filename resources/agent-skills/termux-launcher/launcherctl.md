@@ -344,18 +344,20 @@ launcherctl config get ID
 launcherctl config set ID VALUE           # e.g. config set theme.mode dark
 launcherctl config export > setup.conf    # the setup as ID = VALUE lines
 launcherctl config apply setup.conf       # checks every line first; one bad line changes nothing
-launcherctl look get|set|reset PROPERTY [VALUE] [--element status|dock|keyboard|background]
-launcherctl layout get <home|terminal|terminal_minimal|sizes>   # display = the Terminal's
+launcherctl look get|set|reset PROPERTY [VALUE] [--element background]
+launcherctl layout get <home|terminal|sizes>   # display = the Terminal's
 launcherctl layout set <kind> FILE
 ```
 
 - `config`: ids, values and defaults are in `docs/Settings_Reference.md`. A value outside a
   setting's range is refused with the range, and nothing changes.
-- `look`: without `--element`, Global's `blur`, `opacity`, `tint`, `colour`, `corners`, `depth`,
-  `edge`, `grain`, `rim`, `vibrancy`, `margin`. `status`, `dock` and `keyboard` own only `opacity`
-  and `blur`; `background` (the Terminal's) owns `opacity`, `blur` and `dim`. `get` says whose the
-  value is (`"from"`); `reset` puts an element back on Global. Widgets, sheets and menus wear
-  Global and are refused as elements. `launcherctl look --help` has the value forms.
+- The look edit mode sets is under `config`: `look` (the Look), `look.custom.*`, `look.corners`,
+  `look.tint`, `look.film_grain`, `look.edge_width`, and the own values of the Dock
+  (`look.control-bar.opacity`, `.blur`), the keyboard (`look.keyboard.*`) and the windows
+  (`look.windows.*`); `follow` puts an own value back on the Look.
+- `look`: Global's `depth`, `shine`, `vibrancy`, `corners`, `margin`, `opacity`, `tint`, `colour`;
+  with `--element background`, the Terminal's `opacity`, `blur` and `dim`. A property that moved to
+  `config` is refused with the setting to use.
 - `layout set` replaces the whole document, so start from `layout get` and change one field; a
   field left out goes back to its default. A value the launcher can't use is refused with the
   field named, and nothing changes.

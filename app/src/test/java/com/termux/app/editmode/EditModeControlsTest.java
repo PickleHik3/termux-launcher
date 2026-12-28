@@ -134,9 +134,7 @@ public class EditModeControlsTest {
                 EditSession.Keyed.DISPLAY_AUTO_KEYBOARD}) {
             assertEquals(key, win, EditModeControls.of(EditSession.Setting.keyedNumber(key)).card);
         }
-        for (String key : new String[] {EditSession.Keyed.TOUCH_MODE, EditSession.Keyed.DISPLAY_KEYBOARD_MODE}) {
-            assertEquals(key, win, EditModeControls.of(EditSession.Setting.keyedChoice(key)).card);
-        }
+        assertEquals(win, EditModeControls.of(EditSession.Setting.keyedChoice(EditSession.Keyed.TOUCH_MODE)).card);
         assertEquals(EditModeController.Card.GLOBAL,
             EditModeControls.of(EditSession.Setting.READABLE_GLASS).card);
     }

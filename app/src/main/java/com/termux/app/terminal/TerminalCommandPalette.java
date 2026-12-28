@@ -260,7 +260,6 @@ public final class TerminalCommandPalette {
     static int formLabel(@NonNull KeyboardForm form) {
         switch (form) {
             case FLOATING: return R.string.settings_layout_keyboard_form_floating;
-            case SPLIT: return R.string.settings_layout_keyboard_form_split;
             case DOCKED:
             default: return R.string.settings_layout_keyboard_form_docked;
         }

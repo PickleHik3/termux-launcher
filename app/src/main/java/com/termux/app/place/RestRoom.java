@@ -28,8 +28,6 @@ public final class RestRoom {
         int keyboardHeightPx();
 
         int imeLiftPx();
-
-        boolean homeKeyboardAlwaysOn();
     }
 
     @NonNull private final Host mHost;
@@ -44,7 +42,6 @@ public final class RestRoom {
         KeyboardRoom.RestInput in = new KeyboardRoom.RestInput(
             mHost.keyboardEdgeGapPx(own.floating), own.home ? PageKind.HOME : PageKind.TERMINAL);
         in.imeLiftPx = mHost.imeLiftPx();
-        in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
         in.keyboardShown = keyboardUp;
         in.keyboardHeightPx = Math.max(0, mHost.keyboardHeightPx());
         in.keyboardOverlays = KeyboardOverlayPolicy.overlays(page,

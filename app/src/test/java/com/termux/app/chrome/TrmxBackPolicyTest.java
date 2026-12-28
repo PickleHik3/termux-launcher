@@ -68,21 +68,4 @@ public class TrmxBackPolicyTest {
         assertEquals(NAVIGATION_MODE, TrmxBackPolicy.topmost(EnumSet.of(NAVIGATION_MODE, PAGE)));
         assertEquals(FULL_SCREEN, TrmxBackPolicy.topmost(EnumSet.of(FULL_SCREEN, PAGE)));
     }
-
-    @Test public void backPutsTheKeyboardDownWheneverItIsUp() {
-        // A terminal, a Linux window or the Display in front.
-        assertTrue(TrmxBackPolicy.keyboardTakesBack(true, false, false));
-        assertTrue(TrmxBackPolicy.keyboardTakesBack(true, false, true));
-        // Home.
-        assertTrue(TrmxBackPolicy.keyboardTakesBack(true, true, false));
-    }
-
-    @Test public void homesAlwaysOnKeyboardStaysUp() {
-        assertFalse(TrmxBackPolicy.keyboardTakesBack(true, true, true));
-    }
-
-    @Test public void aKeyboardThatIsDownTakesNothing() {
-        assertFalse(TrmxBackPolicy.keyboardTakesBack(false, false, false));
-        assertFalse(TrmxBackPolicy.keyboardTakesBack(false, true, false));
-    }
 }

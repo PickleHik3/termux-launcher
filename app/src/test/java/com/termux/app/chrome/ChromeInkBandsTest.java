@@ -487,6 +487,24 @@ public class ChromeInkBandsTest {
         assertEquals(Color.WHITE, ink.popupInk(new Rect(WIDGET_A), 0f, Color.BLACK, Color.WHITE));
     }
 
+    /**
+     * The drawer's card lays the page's tint whole, over a Workspace window too: a light Workspace
+     * over a dark wallpaper is a light card, and the same card over Home is a dark one.
+     */
+    @Test
+    public void theDrawersCardShowsTheTintOverAWindowToo() {
+        wallpaper.widgetA = DARK_WALLPAPER;
+        surfaces.windowGround = Color.TRANSPARENT;
+        surfaces.frontGround = 0xCCFFFFFF;
+        int overWorkspace = ink.drawerFace(new Rect(WIDGET_A), 0.1f, Color.WHITE);
+        assertTrue(Integer.toHexString(overWorkspace),
+            OnGlass.ratio(Color.BLACK, overWorkspace) >= OnGlass.TARGET_BODY_TEXT);
+        surfaces.frontGround = Color.TRANSPARENT;
+        int overHome = ink.drawerFace(new Rect(WIDGET_A), 0.1f, Color.WHITE);
+        assertTrue(Integer.toHexString(overHome),
+            OnGlass.ratio(Color.WHITE, overHome) >= OnGlass.TARGET_BODY_TEXT);
+    }
+
     /** Over a Workspace window, a hole in the tint, a popup shows the pale wallpaper itself. */
     @Test
     public void aPopupOverAWindowReadsTheWallpaperTheHoleShows() {

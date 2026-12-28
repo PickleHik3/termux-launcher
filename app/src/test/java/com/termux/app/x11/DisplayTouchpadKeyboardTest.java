@@ -53,7 +53,7 @@ public class DisplayTouchpadKeyboardTest {
         DisplayTouchpad.Host host = (DisplayTouchpad.Host) Proxy.newProxyInstance(
             DisplayTouchpad.Host.class.getClassLoader(), new Class<?>[] {DisplayTouchpad.Host.class},
             (proxy, method, args) -> "inAppKeyboard".equals(method.getName()) ? mKeyboard : null);
-        mTouchpad = new DisplayTouchpad(activity, host, null, null, null);
+        mTouchpad = new DisplayTouchpad(host, null, null, null);
     }
 
     @After
@@ -117,9 +117,7 @@ public class DisplayTouchpadKeyboardTest {
             DisplayTouchpad.Host.class.getClassLoader(), new Class<?>[] {DisplayTouchpad.Host.class}, defaults);
         DisplayServer server = new DisplayServer(activity, (DisplayServer.Host) Proxy.newProxyInstance(
             DisplayServer.Host.class.getClassLoader(), new Class<?>[] {DisplayServer.Host.class}, defaults));
-        DisplayTouchpadSeat seat = new DisplayTouchpadSeat(activity, (DisplayTouchpadSeat.Host) Proxy.newProxyInstance(
-            DisplayTouchpadSeat.Host.class.getClassLoader(), new Class<?>[] {DisplayTouchpadSeat.Host.class}, defaults));
-        return new DisplayTouchpad(activity, host, server, null, seat);
+        return new DisplayTouchpad(host, server, null, new DisplayTouchpadSeat());
     }
 
     /** Emulator 12-26: Mouse mode over a terminal was the display's to take, so Trackpad never came on. */

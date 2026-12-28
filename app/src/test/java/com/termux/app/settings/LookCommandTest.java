@@ -33,16 +33,15 @@ public class LookCommandTest {
 
     @Test
     public void set_onAnElementWritesThatElementsEverywhereCell() throws Exception {
-        JSONObject set = run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"60\",\"element\":\"dock\"}");
+        JSONObject set = run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"60\",\"element\":\"status\"}");
         assertTrue(set.toString(), set.getBoolean("ok"));
-        assertEquals(60, grid.value(LookGrid.Property.OPACITY, LookGrid.Element.DOCK));
+        assertEquals(60, grid.value(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
         assertFalse(grid.has(LookGrid.Property.OPACITY, null));
 
-        JSONObject get = run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"dock\"}");
+        JSONObject get = run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"status\"}");
         assertEquals("60", get.getString("value"));
-        assertEquals("dock", get.getString("from"));
-        JSONObject other = run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"status\"}");
-        assertEquals("shipped", other.getString("from"));
+        assertEquals("status", get.getString("from"));
+        assertEquals("shipped", run("{\"op\":\"get\",\"property\":\"opacity\"}").getString("from"));
     }
 
     @Test
@@ -51,7 +50,7 @@ public class LookCommandTest {
         assertTrue(set.toString(), set.getBoolean("ok"));
         assertEquals("Global", set.getString("at"));
         assertTrue(grid.has(LookGrid.Property.OPACITY, null));
-        JSONObject get = run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"dock\"}");
+        JSONObject get = run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"status\"}");
         assertEquals("30", get.getString("value"));
         assertEquals("Global", get.getString("from"));
     }
@@ -62,7 +61,7 @@ public class LookCommandTest {
         for (String request : new String[] {
                 "{\"op\":\"set\",\"property\":\"tint\",\"value\":\"10\",\"page\":2}",
                 "{\"op\":\"get\",\"property\":\"opacity\",\"kind\":\"home\"}",
-                "{\"op\":\"reset\",\"element\":\"keyboard\",\"kind\":\"home\"}"}) {
+                "{\"op\":\"reset\",\"element\":\"status\",\"kind\":\"home\"}"}) {
             JSONObject refused = run(request);
             assertEquals(request, 400, refused.getInt("_statusCode"));
             assertEquals(LookCommand.NO_PAGE_LOOK, refused.getString("message"));
@@ -75,10 +74,6 @@ public class LookCommandTest {
         run("{\"op\":\"set\",\"property\":\"colour\",\"value\":\"tertiary\"}");
         assertEquals(LookGrid.TINT_HUE_TERTIARY,
             grid.value(LookGrid.Property.TINT_HUE, null));
-        run("{\"op\":\"set\",\"property\":\"rim\",\"value\":\"bright\"}");
-        assertEquals(LookGrid.RIM_GRADIENT, grid.value(LookGrid.Property.RIM, null));
-        run("{\"op\":\"set\",\"property\":\"frost\",\"value\":\"5\"}");
-        assertEquals(5, grid.value(LookGrid.Property.FROST, null));
         run("{\"op\":\"set\",\"property\":\"corners\",\"value\":\"auto\"}");
         assertEquals("auto is no corner any more", LookGrid.Property.CORNERS.shipped,
             grid.value(LookGrid.Property.CORNERS, null));
@@ -90,23 +85,26 @@ public class LookCommandTest {
     }
 
     @Test
-    public void frost_inDpLandsOnTheNearestStop() throws Exception {
-        run("{\"op\":\"set\",\"property\":\"frost\",\"value\":\"0dp\"}");
-        assertEquals(0, grid.value(LookGrid.Property.FROST, null));
+    public void blur_takesAStopOrTheNearestOneToASize() throws Exception {
+        run("{\"op\":\"set\",\"property\":\"blur\",\"value\":\"4\",\"element\":\"status\"}");
+        assertEquals(4, grid.value(LookGrid.Property.FROST, LookGrid.Element.STATUS));
+        run("{\"op\":\"set\",\"property\":\"frost\",\"value\":\"0dp\",\"element\":\"status\"}");
+        assertEquals(0, grid.value(LookGrid.Property.FROST, LookGrid.Element.STATUS));
+        assertEquals("blur", run("{\"op\":\"get\",\"property\":\"frost\",\"element\":\"status\"}").getString("property"));
     }
 
     @Test
     public void reset_putsTheCellBackToFollowing() throws Exception {
-        run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"60\",\"element\":\"dock\"}");
-        run("{\"op\":\"set\",\"property\":\"blur\",\"value\":\"4\",\"element\":\"dock\"}");
-        run("{\"op\":\"set\",\"property\":\"edge\",\"value\":\"10\"}");
-        JSONObject one = run("{\"op\":\"reset\",\"property\":\"opacity\",\"element\":\"dock\"}");
+        run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"60\",\"element\":\"status\"}");
+        run("{\"op\":\"set\",\"property\":\"blur\",\"value\":\"4\",\"element\":\"status\"}");
+        run("{\"op\":\"set\",\"property\":\"depth\",\"value\":\"10\"}");
+        JSONObject one = run("{\"op\":\"reset\",\"property\":\"opacity\",\"element\":\"status\"}");
         assertEquals(1, one.getInt("reset"));
-        assertFalse(grid.has(LookGrid.Property.OPACITY, LookGrid.Element.DOCK));
-        JSONObject all = run("{\"op\":\"reset\",\"element\":\"dock\"}");
+        assertFalse(grid.has(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
+        JSONObject all = run("{\"op\":\"reset\",\"element\":\"status\"}");
         assertEquals(1, all.getInt("reset"));
-        assertFalse(grid.has(LookGrid.Property.FROST, LookGrid.Element.DOCK));
-        assertTrue(grid.has(LookGrid.Property.EDGE, null));
+        assertFalse(grid.has(LookGrid.Property.FROST, LookGrid.Element.STATUS));
+        assertTrue(grid.has(LookGrid.Property.DEPTH, null));
     }
 
     @Test
@@ -114,35 +112,44 @@ public class LookCommandTest {
         assertEquals(400, run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"x\"}").getInt("_statusCode"));
         assertEquals(400, run("{\"op\":\"set\",\"property\":\"bogus\",\"value\":\"1\"}").getInt("_statusCode"));
         assertEquals(400, run("{\"op\":\"get\",\"property\":\"opacity\",\"element\":\"nope\"}").getInt("_statusCode"));
-        assertEquals(400, run("{\"op\":\"set\",\"property\":\"margin\",\"value\":\"4\",\"element\":\"dock\"}")
+        assertEquals(400, run("{\"op\":\"set\",\"property\":\"margin\",\"value\":\"4\",\"element\":\"status\"}")
             .getInt("_statusCode"));
-        assertEquals(400, run("{\"op\":\"set\",\"property\":\"frost\",\"value\":\"9\"}").getInt("_statusCode"));
+        assertEquals(400, run("{\"op\":\"set\",\"property\":\"frost\",\"value\":\"9\",\"element\":\"status\"}").getInt("_statusCode"));
         assertEquals(400, run("{\"op\":\"zap\"}").getInt("_statusCode"));
         assertTrue(grid.gridKeys().isEmpty());
     }
 
-    /** A surface owns Opacity and Blur only; every other property is Global's. */
+    /** The status bar owns Opacity and Blur only; every other property is Global's. */
     @Test
-    public void aSurfaceOwnsOnlyOpacityAndBlur() throws Exception {
-        String[] elements = {"status", "dock", "keyboard"};
+    public void theStatusBarOwnsOnlyOpacityAndBlur() throws Exception {
         for (String property : new String[] {"tint", "colour", "grain", "rim", "edge", "depth",
                 "corners", "vibrancy", "margin"}) {
-            for (String element : elements) {
-                JSONObject refused = run("{\"op\":\"set\",\"property\":\"" + property
-                    + "\",\"value\":\"1\",\"element\":\"" + element + "\"}");
-                assertEquals(property + " " + element, 400, refused.getInt("_statusCode"));
-                assertTrue(refused.getString("message"), refused.getString("message").contains("--element"));
+            JSONObject refused = run("{\"op\":\"set\",\"property\":\"" + property
+                + "\",\"value\":\"1\",\"element\":\"status\"}");
+            assertEquals(property, 400, refused.getInt("_statusCode"));
+            assertTrue(refused.getString("message"), refused.getString("message").contains("--element"));
+        }
+        assertTrue(grid.gridKeys().isEmpty());
+    }
+
+    /** What nothing draws from the grid any more is refused, saying which setting does it now. */
+    @Test
+    public void aLookThatMovedIsRefusedWithTheSettingThatHoldsIt() throws Exception {
+        String[][] moved = {
+            {"\"property\":\"opacity\",\"element\":\"dock\"", "look.control-bar.opacity"},
+            {"\"property\":\"blur\",\"element\":\"keyboard\"", "look.keyboard.blur"},
+            {"\"property\":\"blur\"", "look.windows.blur"},
+            {"\"property\":\"grain\"", "look.film_grain"},
+            {"\"property\":\"rim\"", "shine"},
+            {"\"property\":\"edge\"", "shine"}};
+        for (String[] each : moved) {
+            for (String op : new String[] {"get", "set", "reset"}) {
+                JSONObject refused = run("{\"op\":\"" + op + "\"," + each[0] + ",\"value\":\"1\"}");
+                assertEquals(op + each[0], 400, refused.getInt("_statusCode"));
+                assertTrue(refused.getString("message"), refused.getString("message").contains(each[1]));
             }
         }
         assertTrue(grid.gridKeys().isEmpty());
-        for (String element : elements) {
-            assertTrue(run("{\"op\":\"set\",\"property\":\"blur\",\"value\":\"3\",\"element\":\""
-                + element + "\"}").getBoolean("ok"));
-            assertTrue(run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"20\",\"element\":\""
-                + element + "\"}").getBoolean("ok"));
-        }
-        assertEquals(3, grid.value(LookGrid.Property.FROST, LookGrid.Element.KEYBOARD));
-        assertEquals(6, grid.gridKeys().size());
     }
 
     @Test
@@ -155,13 +162,6 @@ public class LookCommandTest {
             run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"5\",\"element\":\"terminal\"}")
                 .getString("message"));
         assertTrue(grid.gridKeys().isEmpty());
-    }
-
-    @Test
-    public void blur_isFrostUnderItsCardName() throws Exception {
-        run("{\"op\":\"set\",\"property\":\"blur\",\"value\":\"4\"}");
-        assertEquals(4, grid.value(LookGrid.Property.FROST, null));
-        assertEquals("blur", run("{\"op\":\"get\",\"property\":\"frost\"}").getString("property"));
     }
 
     @Test

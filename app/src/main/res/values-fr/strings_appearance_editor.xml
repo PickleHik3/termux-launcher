@@ -11,7 +11,6 @@
     <string name="appearance_card_customization">Global</string>
     <string name="appearance_row_keyboard_width">Largeur</string>
     <string name="appearance_row_keyboard_float_height">Hauteur du flottant</string>
-    <string name="appearance_row_keyboard_split_gap">Écart de division</string>
     <string name="appearance_row_font">Police</string>
     <string name="appearance_row_label_size">Taille des libellés</string>
     <string name="appearance_row_two_line">Libellés sur deux lignes</string>
@@ -24,7 +23,6 @@
     <string name="appearance_contrast_harder">Plus fort</string>
     <string name="appearance_form_docked">Ancré</string>
     <string name="appearance_form_floating">Flottant</string>
-    <string name="appearance_form_split">Divisé</string>
     <string name="appearance_theme_system">Système</string>
     <string name="appearance_theme_light">Clair</string>
     <string name="appearance_theme_dark">Sombre</string>

@@ -18,11 +18,10 @@ public class StarfieldSkyTest {
                                   float py) {
         float[] q = new float[2];
         place.skyPointOf(px, py, q);
-        float[] anchor = new float[2];
-        place.skyPointOf(0f, 0f, anchor);
         float[] out = new float[2];
-        StarfieldSky.layerPoint(layer, place.oneSky > 0.5f, q[0], q[1], anchor[0], anchor[1],
-            place.panX, place.panY, place.rootWidth / place.rootHeight, out);
+        place.layerStart(layer, out);
+        out[0] += q[0];
+        out[1] += q[1];
         return out;
     }
 

@@ -151,6 +151,8 @@ public class TrmxGlassTest {
             store.setOwn(surface, TrmxProperty.BLUR, 0);
         }
         for (TrmxSurface surface : TrmxSurface.values()) {
+            // The sheets wear the Dock's: theDrawerSearchAndMenusWearTheDocksOwnValues.
+            if (surface == TrmxSurface.SHEETS) continue;
             TrmxGlass.Worn worn = store.wear(at(surface));
             if (surface.acceptsOwn) {
                 assertEquals(surface.toString(), 80, worn.opacityPercent);
@@ -281,6 +283,37 @@ public class TrmxGlassTest {
             assertEquals(id, drawer.opacityPercent >= 100 ? sheet.blurDp
                 : Math.max(sheet.blurDp, TrmxGlass.FLOOR_BLUR_DP), drawer.blurDp);
         }
+    }
+
+    /** A solid Dock opened a blurred drawer and search card: only Global reached the sheets (2026-12-28). */
+    @Test
+    public void theDrawerSearchAndMenusWearTheDocksOwnValues() {
+        TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
+        store.pick(TrmxLooks.FROSTED, true);
+        Wearer[] sheets = {Wearer.SHEET, Wearer.DRAWER};
+
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 10);
+        store.setOwn(TrmxSurface.WINDOWS, TrmxProperty.OPACITY, 20);
+        for (Wearer sheet : sheets) {
+            assertEquals(sheet + " leaves the others' values", 60, store.wear(sheet).opacityPercent);
+        }
+
+        store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 100);
+        for (Wearer sheet : sheets) assertEquals(sheet.name(), 100, store.wear(sheet).opacityPercent);
+
+        store.pick(TrmxLooks.SOLID, true);
+        store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 20);
+        store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR, 0);
+        for (Wearer sheet : sheets) {
+            assertEquals(sheet.name(), 20, store.wear(sheet).opacityPercent);
+            assertEquals(sheet + " still stands over text", TrmxGlass.RAISED_BLUR_DP, store.wear(sheet).blurDp);
+        }
+        int thick = TrmxBlurStops.blurDpOf(TrmxBlurStops.COUNT - 1);
+        store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR, thick);
+        for (Wearer sheet : sheets) assertEquals(sheet.name(), thick, store.wear(sheet).blurDp);
+
+        store.followGlobal(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY);
+        for (Wearer sheet : sheets) assertEquals(sheet.name(), 100, store.wear(sheet).opacityPercent);
     }
 
     // ---- raised surfaces: nothing beneath reads into what stands over it (2026-12-11) --------

@@ -210,7 +210,7 @@ not.
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
-| `keyboard.set_form` | Keyboard type | `form`: `docked`, `floating`, `split` (required) |  |
+| `keyboard.set_form` | Keyboard type | `form`: `docked`, `floating` (required) |  |
 | `keyboard.cycle_form` | Next keyboard type | `direction`: `forward` (default), `backward` |  |
 | `keyboard.show` | Show keyboard | `source`: `manual` (default), `focus` |  |
 | `keyboard.hide` | Hide keyboard | `source`: `manual` (default), `focus` |  |
@@ -257,7 +257,7 @@ The old id `appearance.glass_lab` still runs **Appearance**.
 | `app.open_settings` | Trmx settings |  |  |
 | `app.open_help` | Help |  |  |
 | `app.open_look_and_feel` | Look and feel settings (opens edit mode on the **Global** card) |  |  |
-| `app.open_apps_bar` | Apps bar settings |  |  |
+| `app.open_apps_bar` | Apps settings |  |  |
 | `app.key_inspector` | Key inspector |  |  |
 | `app.open_app_drawer` | App drawer |  |  |
 | `app.launch` | Launch app | `query`: a package name, app label or stable id (required) |  |

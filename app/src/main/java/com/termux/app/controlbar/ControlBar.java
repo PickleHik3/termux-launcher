@@ -1242,11 +1242,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * Whether the handle in the keyboard's own glass draws: on a Workspace where the handle stands
      * and the peek card is not the strip's owner ({@link KeyboardHandle#peekOwnsStrip}), and on
-     * Home, which has no card, unless Home keeps its keyboard up.
+     * Home, which has no card.
      */
     public boolean keyboardGripShown() {
         KeyboardHandle.Listener keyboard = mHost.keyboardHandle();
-        if (mHomeKeyboardHandle) return keyboard.applies() && !keyboard.homeKeepsKeyboardUp();
+        if (mHomeKeyboardHandle) return keyboard.applies();
         return keyboardHandleShown() && !mPeekOwns;
     }
 
@@ -1397,6 +1397,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Where the activity hears of full screen and asks about motion. */
     public void setFullScreenHost(@Nullable FullScreenHost host) {
         mFullScreenHost = host;
+        // A bar built over a pane that is full screen already (a switch to dark) read so before this.
+        if (host != null && mFull.fullScreen()) host.onFullScreenChanged(true);
     }
 
     // ---- what the activity tells it --------------------------------------------------------------
@@ -2780,9 +2782,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return new android.view.animation.PathInterpolator(ease[0], ease[1], ease[2], ease[3]);
     }
 
-    /** Whether the bar slides to its place. */
+    /** Whether the bar slides to its place; before the activity listens it is not on screen yet, and stands there. */
     private boolean slides() {
-        return !(mFullScreenHost != null && mFullScreenHost.reducedMotion())
+        return mFullScreenHost != null && !mFullScreenHost.reducedMotion()
             && android.animation.ValueAnimator.areAnimatorsEnabled()
             && com.termux.app.tiling.desktop.StackMotion.moveMs(mView.getContext()) > 0L;
     }

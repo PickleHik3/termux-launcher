@@ -64,7 +64,6 @@
     <string name="settings_search_hint">Buscar en Ajustes</string>
     <string name="settings_layout_keyboard_form_docked">Acoplado</string>
     <string name="settings_layout_keyboard_form_floating">Flotante</string>
-    <string name="settings_layout_keyboard_form_split">Dividido</string>
     <string name="az_pull_tab_description">Índice A–Z. Desliza por él para encontrar y abrir apps.</string>
     <string name="settings_destination_terminal">Terminal</string>
     <string name="settings_destination_status_bar">Barra de estado</string>
@@ -335,10 +334,6 @@
     <string name="settings_x11_keyboard_follows_text_title">Teclado automático</string>
     <string name="settings_x11_keyboard_follows_text_summary">Abre el teclado al tocar un campo de texto en una app o una página web</string>
     <string name="settings_x11_keyboard_follows_text_needs_setup">Configura antes las apps de Linux</string>
-    <string name="settings_x11_keyboard_over_display_title">Comportamiento del teclado</string>
-    <string name="settings_x11_keyboard_over_display_overlay">Superponer</string>
-    <string name="settings_x11_keyboard_over_display_resize">Ajustar la pantalla</string>
-    <string name="settings_x11_keyboard_over_display_differs">Vertical: %1$s · Horizontal: %2$s</string>
     <string name="settings_x11_resolution_mode_title">Resolución</string>
     <string name="settings_x11_scale_title">Escala</string>
     <string name="settings_x11_filtering_title">Escalado</string>
@@ -2069,7 +2064,6 @@
     <string name="palette_category_pane">Panel</string>
     <string name="settings_keyboard_floating_width_title">Ancho del teclado flotante</string>
     <string name="settings_keyboard_floating_height_title">Alto del teclado flotante</string>
-    <string name="settings_keyboard_split_gap_title">Hueco del teclado dividido</string>
     <string name="palette_category_terminal">Terminal</string>
     <string name="palette_category_clipboard">Portapapeles</string>
     <string name="palette_category_appearance">Apariencia</string>
@@ -2151,9 +2145,6 @@
     <string name="tool_wall_go">Ir a un lugar</string>
     <string name="tool_mouse_toggle">Panel táctil</string>
     <string name="display_touchpad_exit_description">Cerrar el panel táctil</string>
-    <string name="display_touchpad_keyboard_mode_description">Modo del teclado</string>
-    <string name="display_touchpad_keyboard_mode_overlay">Superponer</string>
-    <string name="display_touchpad_keyboard_mode_resize">Ajustar</string>
     <string name="tool_extra_keys_edit">Editar la fila de teclas</string>
     <string name="tool_desc_extra_keys_edit">Abre el editor del Dock, donde están ahora las teclas extra.</string>
     <string name="tool_window_new">Ventana nueva</string>
@@ -2319,7 +2310,7 @@
     <string name="tool_appearance_surface_editor">Apariencia</string>
     <string name="tool_app_open_settings">Ajustes de Trmx</string>
     <string name="tool_app_open_look_and_feel">Ajustes de aspecto</string>
-    <string name="tool_app_open_apps_bar">Ajustes de la barra de apps</string>
+    <string name="tool_app_open_apps_bar">Ajustes de apps</string>
     <string name="tool_app_command_palette">Paleta de comandos</string>
     <string name="tool_app_launch">Abrir app</string>
     <string name="tool_app_open_app_drawer">Cajón de apps</string>
@@ -2343,8 +2334,8 @@
     <string name="tool_desc_overview_toggle">Muestra todos los Workspaces y sus ventanas.</string>
     <string name="tool_desc_terminal_reset">Restablece el estado de la terminal en la shell activa.</string>
     <string name="tool_desc_terminal_toggle_soft_keyboard">Muestra u oculta el teclado.</string>
-    <string name="tool_desc_keyboard_cycle_form">Alterna el teclado entre acoplado, flotante y dividido.</string>
-    <string name="tool_desc_keyboard_set_form">Usa un teclado acoplado, flotante o dividido.</string>
+    <string name="tool_desc_keyboard_cycle_form">Alterna el teclado entre acoplado y flotante.</string>
+    <string name="tool_desc_keyboard_set_form">Usa un teclado acoplado o flotante.</string>
     <string name="tool_desc_keyboard_show">Abre el teclado en pantalla.</string>
     <string name="tool_desc_keyboard_hide">Cierra el teclado en pantalla.</string>
     <string name="tool_desc_keyboard_cycle_layout">Pasa a la siguiente distribución del ciclo del teclado de la app.</string>
@@ -2383,12 +2374,12 @@
     <string name="key_inspector_hint">Pulsa teclas. Cada evento muestra la tecla de Android, el atajo que la usó y los bytes enviados.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Se desplaza al prompt anterior de la shell. Necesita la integración con la shell.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Se desplaza al prompt siguiente de la shell. Necesita la integración con la shell.</string>
-    <string name="tool_desc_appearance_surface_editor">Ajusta el aspecto del Dock, el teclado y la terminal.</string>
+    <string name="tool_desc_appearance_surface_editor">Abre el modo de edición.</string>
     <string name="tool_desc_app_open_settings">Abre los ajustes del launcher.</string>
     <string name="tool_app_open_help">Ayuda</string>
-    <string name="tool_desc_app_open_help">Abre la ayuda del lugar donde estás: Inicio o Terminal.</string>
-    <string name="tool_desc_app_open_look_and_feel">Abre los ajustes de aspecto.</string>
-    <string name="tool_desc_app_open_apps_bar">Abre los ajustes de la barra de apps.</string>
+    <string name="tool_desc_app_open_help">Abre la pantalla de ayuda.</string>
+    <string name="tool_desc_app_open_look_and_feel">Abre el modo de edición en la tarjeta Global.</string>
+    <string name="tool_desc_app_open_apps_bar">Abre Ajustes › Apps.</string>
     <string name="tool_desc_app_command_palette">Abre la paleta de comandos con búsqueda.</string>
     <string name="tool_desc_app_launch">Abre una app instalada por su nombre o el de su paquete.</string>
     <string name="terminal_key_chord_pending">Esperando tecla: %1$s › …</string>
@@ -2690,7 +2681,7 @@
     <string name="help_topic_empty_reveal">Aparta un widget para hacer sitio.</string>
     <string name="help_show_gesture">Mostrar gesto</string>
     <string name="help_settings_title">Ayuda</string>
-    <string name="help_settings_summary">Abre la ayuda del lugar donde estás: Inicio o Terminal.</string>
+    <string name="help_settings_summary">Abre la pantalla de ayuda.</string>
     <string name="help_topic_stats_title">Elementos de estado</string>
     <string name="help_topic_corners_title">Encontrar ayuda</string>
     <string name="help_topic_keys_title">Teclas en el Dock</string>
@@ -3000,13 +2991,6 @@
     <string name="help_explore_back">Volver a la ayuda</string>
     <string name="help_explore_read">Leer tema</string>
     <string name="help_overview_guide_action">Abrir la guía</string>
-    <string name="home_always_on_nothing_moved">Teclado siempre visible. No se movió nada.</string>
-    <string name="home_always_on_no_rows">Teclado siempre visible. No hay sitio en Inicio.</string>
-    <plurals name="home_always_on_moved">
-        <item quantity="one">Teclado siempre visible. Se movió %1$d widget.</item>
-        <item quantity="many">Teclado siempre visible. Se movieron %1$d widgets.</item>
-        <item quantity="other">Teclado siempre visible. Se movieron %1$d widgets.</item>
-    </plurals>
     <string name="termux_ai_share_diagnostics_title">Compartir registro de diagnóstico</string>
     <string name="termux_ai_share_diagnostics_summary">Cargas, descargas de memoria y fallos, el historial del motor y el último cierre, en un archivo de texto. Sin peticiones ni respuestas.</string>
     <string name="termux_ai_share_diagnostics_chooser">Compartir diagnóstico de IA</string>

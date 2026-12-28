@@ -40,12 +40,12 @@ public final class DockCatalogue {
         APP,
         /** A keyboard layout, picked in the button's card ({@code keyboard.select_layout:layout=<id>}). */
         LAYOUT,
-        /** A keyboard type, Docked, Floating or Split, picked in the button's card ({@code keyboard.set_form:form=<type>}). */
+        /** A keyboard type, Docked or Floating, picked in the button's card ({@code keyboard.set_form:form=<type>}). */
         FORM
     }
 
     /** The keyboard types a Keyboard type button can carry, in the order its card offers them. */
-    public static final String[] KEYBOARD_FORMS = {"docked", "floating", "split"};
+    public static final String[] KEYBOARD_FORMS = {"docked", "floating"};
 
     /** The greatest number a number button carries (a pane or a Workspace). */
     public static final int MAX_NUMBER = com.termux.launcherctl.LauncherToolRegistry.MAX_NUMBERED;
@@ -97,7 +97,7 @@ public final class DockCatalogue {
             }
         }
 
-        /** The value {@code action} carries for this button ({@code split} in {@code keyboard.set_form:form=split}), or null. */
+        /** The value {@code action} carries for this button ({@code floating} in {@code keyboard.set_form:form=floating}), or null. */
         @Nullable
         public String valueIn(@NonNull String action) {
             String argument = argument();
@@ -113,7 +113,7 @@ public final class DockCatalogue {
             return null;
         }
 
-        /** This button's action carrying {@code chosen} ({@code keyboard.set_form:form=split}); the bare action when it carries none. */
+        /** This button's action carrying {@code chosen} ({@code keyboard.set_form:form=floating}); the bare action when it carries none. */
         @Nullable
         public String carrying(@NonNull String chosen) {
             String action = action();

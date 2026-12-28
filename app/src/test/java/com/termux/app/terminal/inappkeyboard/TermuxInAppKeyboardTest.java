@@ -121,6 +121,31 @@ public class TermuxInAppKeyboardTest {
         assertEquals(juloo.keyboard2.KeyDress.Cut.RULED, ((Keyboard2View) mHost.attachedView).getKeyDress().cut);
     }
 
+    /**
+     * Two painted keys, one in a colour of the theme and one in a colour of the user's: under an effect only
+     * the second stands out, and both are back when the effect goes.
+     */
+    @Test
+    public void paintedKeysStandAmongAnEffectsKeys() {
+        mPreferences.setInAppKeyboardColorScheme("{\"schemaVersion\":" + InAppKeyboardColorScheme.SCHEMA_VERSION
+            + ",\"swatches\":[null," + 0xFFFFE08A + "],\"keys\":{\"1:4\":{\"bg\":0},\"1:5\":{\"bg\":1}}}");
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        Keyboard2View keys = (Keyboard2View) mHost.attachedView;
+        assertFalse(mController.hasOwnColours());
+        assertEquals(Integer.valueOf(0xFFFFE08A), keyOverride(keys, 1, 5).keyBackground);
+
+        mController.setScreenColours(ScreenColours.of(com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, com.termux.app.chrome.RetroCase.Finish.INK, 0), 100), false);
+        mController.applyScreenColours();
+        assertNull("in a colour of the theme", keyOverride(keys, 1, 4));
+        assertEquals(Integer.valueOf(0xFFFFE08A), keyOverride(keys, 1, 5).keyBackground);
+
+        mController.setScreenColours(null, false);
+        mController.applyScreenColours();
+        assertNotEquals(null, keyOverride(keys, 1, 4));
+    }
+
     /** A floating card has no room for a rim round the keys' recess; put back along the bottom, they stand in it again. */
     @Test
     public void onlyAKeyboardThatDoesNotFloatHasItsKeysInARecess() {
@@ -774,8 +799,8 @@ public class TermuxInAppKeyboardTest {
         mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.FLOATING);
         assertEquals(geometrySyncs + 1, mHost.geometrySyncCount);
 
-        mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.SPLIT);
-        assertEquals(PlaceLayout.KeyboardForm.SPLIT, mController.getForm());
+        mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.DOCKED);
+        assertEquals(PlaceLayout.KeyboardForm.DOCKED, mController.getForm());
         assertEquals(geometrySyncs + 2, mHost.geometrySyncCount);
     }
 
@@ -787,9 +812,9 @@ public class TermuxInAppKeyboardTest {
         assertFalse(mController.isEnabled());
         int geometrySyncs = mHost.geometrySyncCount;
 
-        mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.SPLIT);
+        mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.FLOATING);
 
-        assertEquals(PlaceLayout.KeyboardForm.SPLIT, mController.getForm());
+        assertEquals(PlaceLayout.KeyboardForm.FLOATING, mController.getForm());
         assertEquals(geometrySyncs, mHost.geometrySyncCount);
     }
 

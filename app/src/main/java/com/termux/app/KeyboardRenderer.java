@@ -95,7 +95,6 @@ public final class KeyboardRenderer {
 
     private int mHomeRoomPx;
     private int mWindowRoomPx;
-    private boolean mHomeCovered;
     private int mSystemImeTakePx;
 
     // What was last written to each view (KeyboardScene.V_*), and to which view object.
@@ -259,13 +258,12 @@ public final class KeyboardRenderer {
     }
 
     /**
-     * Whether the keyboard comes up over Home instead of lifting it, and the part of the system
-     * keyboard the window's own resize takes: covered, Home's container stays down under it.
+     * The part of the system keyboard the window's own resize takes: the keyboard comes up over
+     * Home instead of lifting it, so Home's container stays down under it.
      */
-    public void setHomeCover(boolean covered, int systemImeTakePx) {
+    public void setHomeCover(int systemImeTakePx) {
         int take = Math.max(0, systemImeTakePx);
-        if (mHomeCovered == covered && mSystemImeTakePx == take) return;
-        mHomeCovered = covered;
+        if (mSystemImeTakePx == take) return;
         mSystemImeTakePx = take;
         requestApply();
     }
@@ -316,7 +314,7 @@ public final class KeyboardRenderer {
         cutLaidOutDown();
 
         // Home stands under the system keyboard while that covers it.
-        float imeStand = KeyboardScene.homeShare(mEnds) * HomeKeyboardCover.imeStandPx(!mHomeCovered,
+        float imeStand = KeyboardScene.homeShare(mEnds) * HomeKeyboardCover.imeStandPx(
             mSystemImeTakePx, 0, mEffective.imeLiftPx);
         boolean moved = writeTranslationY(container, mFrame.containerTyPx + imeStand);
         moved |= writeClip(KeyboardScene.V_CONTAINER, container);

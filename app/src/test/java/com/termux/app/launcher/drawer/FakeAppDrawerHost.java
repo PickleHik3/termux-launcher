@@ -64,8 +64,11 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
         return 0f;
     }
 
+    /** Whether the blurred wallpaper the card asks for is made. */
+    boolean frostReady;
+
     @Override public boolean applyWallpaperFrost(@NonNull ImageView frost) {
-        return false;
+        return frostReady;
     }
 
     /** Whether the built-in keyboard is up (a laid-out one that is down is not). */

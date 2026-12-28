@@ -137,6 +137,62 @@ public class AppDrawerSameListTest {
         assertEquals(3, changes.all);
     }
 
+    /** The page behind the card changed, and with it the ink that reads there: the names follow. */
+    @Test public void anotherInkOnTheCardRecoloursTheNames() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
+        AppDrawerAppsAdapter adapter = new AppDrawerAppsAdapter(null);
+        shelf.setDrawerCardInk(Color.WHITE, Color.BLACK, Color.BLACK);
+        adapter.setShelf(shelf);
+        adapter.submit(apps(4));
+        android.widget.FrameLayout parent = new android.widget.FrameLayout(activity);
+        RecyclerView.ViewHolder cell = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0));
+        bind(adapter, cell);
+        assertEquals(Color.BLACK, nameColour(cell));
+
+        Changes changes = Changes.of(adapter);
+        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE, Color.WHITE);
+        adapter.setShelf(shelf);
+        assertEquals(1, changes.all);
+        bind(adapter, cell);
+        assertEquals(Color.WHITE, nameColour(cell));
+    }
+
+    /** A search result stands on a veil, not on the bare card: both its lines wear the veil's ink. */
+    @Test public void aSearchResultWearsTheInkOfItsVeilAndTheCardsAgainWithoutOne() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
+        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE, Color.WHITE);
+        AppDrawerAppsAdapter adapter = new AppDrawerAppsAdapter(null);
+        adapter.setSearchRowPresentation(true, app -> "Utilities");
+        adapter.setShelf(shelf);
+        adapter.submit(apps(1));
+        adapter.setResultVeil(0x99FFFFFF, Color.BLACK);
+        android.widget.FrameLayout parent = new android.widget.FrameLayout(activity);
+        RecyclerView.ViewHolder cell = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0));
+        bind(adapter, cell);
+        assertEquals(Color.BLACK, nameColour(cell));
+        assertEquals(Color.BLACK, categoryColour(cell));
+
+        adapter.setResultVeil(0, Color.TRANSPARENT);
+        bind(adapter, cell);
+        assertEquals(Color.WHITE, nameColour(cell));
+        assertEquals(Color.WHITE, categoryColour(cell));
+    }
+
+    private static int categoryColour(RecyclerView.ViewHolder cell) {
+        return 0xFF000000 | ((AppDrawerSearchResultRowView) cell.itemView).category.getCurrentTextColor();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bind(RecyclerView.Adapter<?> adapter, RecyclerView.ViewHolder cell) {
+        ((RecyclerView.Adapter<RecyclerView.ViewHolder>) adapter).bindViewHolder(cell, 0);
+    }
+
+    private static int nameColour(RecyclerView.ViewHolder cell) {
+        return ((AppDrawerAppCellView) cell.itemView).label.getCurrentTextColor();
+    }
+
     @Test public void equalMetricsRebindNothing() {
         AppDrawerAppsAdapter adapter = new AppDrawerAppsAdapter(null);
         adapter.setMetrics(AppDrawerGridMetrics.resolve(1080f, 2.75f, 40f, 0, 0));

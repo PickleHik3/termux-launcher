@@ -15,7 +15,6 @@ import android.os.Build;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -42,11 +41,12 @@ public class PlaceLayoutStoreTest {
 
     private Application app;
     private TermuxAppSharedPreferences launcher;
+    private SharedPreferences prefs;
 
     @Before
     public void setUp() {
         app = RuntimeEnvironment.getApplication();
-        SharedPreferences prefs =
+        prefs =
             app.getSharedPreferences("place-layout-store-test", Context.MODE_PRIVATE);
         prefs.edit().clear().commit();
         LayoutStore.prefs(app).edit().clear().commit();
@@ -74,25 +74,19 @@ public class PlaceLayoutStoreTest {
             store.layout(LANDSCAPE, false, Edge.RIGHT, false).azColumnShown());
     }
 
-    /** Home's always-on keyboard is Home's; the palette's Keyboard on/off is every other page's. */
+    /** 1.x kept Home's keyboard always on: one saved so has it down like any other. */
     @Test
-    public void homesAlwaysOnAndTheKeyboardSwitchAreTwoThings() {
+    public void aHomeKeyboardSavedAlwaysOnIsNoPartOfHome() {
+        store();
+        prefs.edit().putBoolean("layout.home.keyboard_shown", true)
+            .putInt("layout.home.keyboard_rows", 2).commit();
         PlaceLayoutStore store = store();
         assertFalse(store.layout(PORTRAIT, true, null, false).keyboardShown);
         assertTrue(store.layout(PORTRAIT, false, null, false).keyboardShown);
 
-        store.setHomeKeyboardAlwaysOn(true);
-        store.setHomeKeyboardRows(2);
-        assertTrue(store().layout(PORTRAIT, true, null, false).keyboardShown);
-        assertTrue("one value for both orientations",
-            store().layout(LANDSCAPE, true, null, false).keyboardShown);
-        assertEquals(2, store().homeKeyboardRows());
-        assertFalse("the keyboard switch is not touched", launcher.isKeyboardTurnedOff());
-
         store.setKeyboardShown(false);
         assertTrue(launcher.isKeyboardTurnedOff());
         assertFalse(store.layout(PORTRAIT, false, null, false).keyboardShown);
-        assertTrue(store.layout(PORTRAIT, true, null, false).keyboardShown);
     }
 
     // ------------------------------------------------------------------ writes from elsewhere
@@ -123,23 +117,11 @@ public class PlaceLayoutStoreTest {
         LayoutStore documents = LayoutStore.shared(app);
         documents.update(LayoutKind.TERMINAL, kind -> kind
             .with(PORTRAIT, "extra_keys", "bottom").with(PORTRAIT, "apps_row", "left"));
-        store.setKeyboardMode(PORTRAIT, KeyboardMode.RESIZE);
+        store.setPlaceKeyboardForm(PORTRAIT, PlaceLayout.KeyboardForm.FLOATING);
         assertEquals("bottom", documents.current().kind(LayoutKind.TERMINAL)
             .orientation(PORTRAIT).get("extra_keys"));
         assertEquals("left", documents.current().kind(LayoutKind.TERMINAL)
             .orientation(PORTRAIT).get("apps_row"));
-    }
-
-    // ------------------------------------------------------------------ the keyboard over a display
-
-    @Test
-    public void theKeyboardFloatsOverADisplayUntilThatOrientationIsSetToResize() {
-        PlaceLayoutStore store = store();
-        for (PlaceOrientation orientation : PlaceOrientation.values())
-            assertEquals(KeyboardMode.OVERLAY, store.keyboardMode(orientation));
-        store.setKeyboardMode(LANDSCAPE, KeyboardMode.RESIZE);
-        assertEquals(KeyboardMode.RESIZE, store().keyboardMode(LANDSCAPE));
-        assertEquals(KeyboardMode.OVERLAY, store().keyboardMode(PORTRAIT));
     }
 
     // ------------------------------------------------------------------ keyboard memory
@@ -216,22 +198,18 @@ public class PlaceLayoutStoreTest {
         assertEquals(4, store.widgetColumns(LANDSCAPE));
     }
 
-    // ------------------------------------------------------------------ the three sizes
+    // ------------------------------------------------------------------ the sizes
 
     @Test
     public void aSizeWrittenForOneOrientationLeavesTheOtherAlone() {
         PlaceLayoutStore store = store();
         store.setKeyboardHeightScale(PORTRAIT, 1.4f);
-        store.setDockHeightScale(PORTRAIT, 1.2f);
         store.setKeyboardChinDp(PORTRAIT, 18);
 
         assertEquals(1.4f, store().keyboardHeightScale(PORTRAIT), 0.0001f);
-        assertEquals(1.2f, store().dockHeightScale(PORTRAIT), 0.0001f);
         assertEquals(18, store().keyboardChinDp(PORTRAIT));
         assertEquals("landscape is untouched", TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_HEIGHT_SCALE,
             store.keyboardHeightScale(LANDSCAPE), 0.0001f);
-        assertEquals(TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT,
-            store.dockHeightScale(LANDSCAPE), 0.0001f);
         assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BOTTOM_PADDING,
             store.keyboardChinDp(LANDSCAPE));
     }
@@ -241,20 +219,15 @@ public class PlaceLayoutStoreTest {
     public void aSizeIsClampedOnTheWayInAndOnTheWayOut() {
         PlaceLayoutStore store = store();
         store.setKeyboardHeightScale(PORTRAIT, 9f);
-        store.setDockHeightScale(PORTRAIT, -3f);
         store.setKeyboardChinDp(PORTRAIT, 400);
         LayoutStore.shared(app).updateSizes(sizes -> sizes.with(LANDSCAPE, "keyboard_height", 0.01)
-            .with(LANDSCAPE, "dock_height", 99.0).with(LANDSCAPE, "keyboard_chin", -5));
+            .with(LANDSCAPE, "keyboard_chin", -5));
 
         assertEquals(TERMUX_APP.MAX_IN_APP_KEYBOARD_HEIGHT_SCALE,
             store.keyboardHeightScale(PORTRAIT), 0.0001f);
-        assertEquals(TERMUX_APP.MIN_APP_LAUNCHER_BAR_HEIGHT,
-            store.dockHeightScale(PORTRAIT), 0.0001f);
         assertEquals(TERMUX_APP.MAX_IN_APP_KEYBOARD_BOTTOM_PADDING, store.keyboardChinDp(PORTRAIT));
         assertEquals(TERMUX_APP.MIN_IN_APP_KEYBOARD_HEIGHT_SCALE,
             store.keyboardHeightScale(LANDSCAPE), 0.0001f);
-        assertEquals(TERMUX_APP.MAX_APP_LAUNCHER_BAR_HEIGHT,
-            store.dockHeightScale(LANDSCAPE), 0.0001f);
         assertEquals(TERMUX_APP.MIN_IN_APP_KEYBOARD_BOTTOM_PADDING, store.keyboardChinDp(LANDSCAPE));
     }
 

@@ -16,22 +16,9 @@ public final class HomeKeyboardCover {
 
     private HomeKeyboardCover() {}
 
-    /**
-     * Whether a keyboard lifts the rows {@code page} stands, for a Home whose keyboard is raised
-     * on demand: every page but Home. Same as {@link #liftsRows(PageKind, boolean)} with
-     * {@code false}.
-     */
+    /** Whether a keyboard lifts the rows {@code page} stands: every page but Home. */
     public static boolean liftsRows(@NonNull PageKind page) {
-        return liftsRows(page, false);
-    }
-
-    /**
-     * Whether a keyboard lifts the rows {@code page} stands. Every page but Home does. A Home
-     * whose keyboard is always on ({@code homeKeyboardAlwaysOn}) keeps the dock riding it, as
-     * before #309: the cover applies only when Home's keyboard is raised on demand.
-     */
-    public static boolean liftsRows(@NonNull PageKind page, boolean homeKeyboardAlwaysOn) {
-        return homeKeyboardAlwaysOn || !PaneWallPolicy.isHomePlace(page);
+        return !PaneWallPolicy.isHomePlace(page);
     }
 
     /**
@@ -49,11 +36,9 @@ public final class HomeKeyboardCover {
      * How far the container is drawn back down on Home so the system keyboard does not raise it:
      * the root's padding by the keyboard ({@code systemImeTakePx}), the stack's margin lift
      * ({@code marginImeLiftPx}) and the ride's animated offset ({@code rideOffsetPx}), which
-     * together are what raises it. 0 for a page whose rows the keyboard lifts.
+     * together are what raises it.
      */
-    public static float imeStandPx(boolean lifts, int systemImeTakePx, int marginImeLiftPx,
-                                   float rideOffsetPx) {
-        if (lifts) return 0f;
+    public static float imeStandPx(int systemImeTakePx, int marginImeLiftPx, float rideOffsetPx) {
         return Math.max(0f, systemImeTakePx + marginImeLiftPx + rideOffsetPx);
     }
 }

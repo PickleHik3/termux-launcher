@@ -137,7 +137,7 @@ public class HomeGesturesTest {
         assertTrue(HomeGestures.movedBy(Gesture.SWIPE_UP.key, Gesture.SWIPE_UP));
         assertTrue("the whole store cleared", HomeGestures.movedBy(null, Gesture.SWIPE_UP));
         assertFalse(HomeGestures.movedBy(Gesture.SWIPE_DOWN.key, Gesture.SWIPE_UP));
-        assertFalse(HomeGestures.movedBy(HomeSettings.KEY_PAGE_TRANSITION, Gesture.SWIPE_UP));
+        assertFalse(HomeGestures.movedBy(HomeSettings.KEY_ICON_SCALE, Gesture.SWIPE_UP));
     }
 
 }

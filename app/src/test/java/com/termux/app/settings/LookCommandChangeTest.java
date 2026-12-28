@@ -30,7 +30,7 @@ public class LookCommandChangeTest {
     @Test
     public void reset_ofACellThatHoldsValuesReportsOneChange() throws Exception {
         run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"95\"}");
-        run("{\"op\":\"set\",\"property\":\"frost\",\"value\":\"0\"}");
+        run("{\"op\":\"set\",\"property\":\"depth\",\"value\":\"0\"}");
         changes = 0;
         JSONObject reset = run("{\"op\":\"reset\"}");
         assertTrue(reset.toString(), reset.getBoolean("ok"));
@@ -56,14 +56,14 @@ public class LookCommandChangeTest {
 
     @Test
     public void badValue_reportsNoChange() throws Exception {
-        JSONObject bad = run("{\"op\":\"set\",\"property\":\"rim\",\"value\":\"loud\"}");
+        JSONObject bad = run("{\"op\":\"set\",\"property\":\"colour\",\"value\":\"loud\"}");
         assertFalse(bad.toString(), bad.optBoolean("ok", false));
         assertEquals(0, changes);
     }
 
     @Test
     public void reset_ofAnEmptyCellReportsNoChange() throws Exception {
-        JSONObject reset = run("{\"op\":\"reset\",\"property\":\"opacity\",\"element\":\"dock\"}");
+        JSONObject reset = run("{\"op\":\"reset\",\"property\":\"opacity\",\"element\":\"status\"}");
         assertTrue(reset.toString(), reset.getBoolean("ok"));
         assertEquals(0, reset.getInt("reset"));
         assertEquals(0, changes);

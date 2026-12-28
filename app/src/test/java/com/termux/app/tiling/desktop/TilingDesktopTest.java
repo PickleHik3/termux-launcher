@@ -2289,6 +2289,42 @@ public class TilingDesktopTest {
         assertEquals("under what it drew", 0xFF445566, drawn.getPixel(drawn.getWidth() / 2, (drew + shown) / 2));
     }
 
+    /** An app beside the window in use neither takes the screen nor hands it to that window. */
+    @Test public void aLinuxAppGetsTheWholeScreenOnlyWhileItsWindowIsInUse() {
+        TilingDesktop desktop = start();
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        desktop.focusPane(1L);
+        idle();
+        assertNotEquals("the terminal is in use", app, desktop.frontFocusedPaneId());
+        assertFalse(desktop.setLinuxFullScreen(70, true));
+        assertFalse(desktop.frontFullScreen());
+
+        desktop.showLinuxWindow(70);
+        idle();
+        assertTrue(desktop.setLinuxFullScreen(70, true));
+        assertTrue(desktop.isLinuxFullScreen(70));
+        assertTrue(desktop.setLinuxFullScreen(70, false));
+        assertFalse(desktop.isLinuxFullScreen(70));
+    }
+
+    /** A Float an app fills the screen from is the same Float after it. */
+    @Test public void aFloatedLinuxAppGetsTheWholeScreenAndGoesBackToItsFloat() {
+        TilingDesktop desktop = start();
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        assertTrue(desktop.stack().pane(app).isFloat());
+
+        assertTrue(desktop.setLinuxFullScreen(70, true));
+        assertTrue(desktop.isLinuxFullScreen(70));
+        assertTrue(desktop.setLinuxFullScreen(70, false));
+        assertTrue(desktop.stack().pane(app).isFloat());
+    }
+
     /** A closing app's view may stay in its pane: the pane slides shut in its glass, not as a slab of the app's colour. */
     @Test public void aClosingLinuxWindowGoesInItsGlass() {
         host.motion = true;

@@ -346,7 +346,7 @@ public final class SettingsTree {
             "terminal_retro_controls", "terminal_retro_curve", "terminal_screen_events",
             "terminal_retro_composite", "split_pane_controls", "pane_dwindle_default",
             "pane_focus_grows", "in_app_keyboard_floating_width",
-            "in_app_keyboard_floating_height", "in_app_keyboard_split_gap", "keyboard_shapes"));
+            "in_app_keyboard_floating_height", "keyboard_shapes"));
 
     @Nullable
     private static String pageForMovedRow(@NonNull String className, @NonNull String key) {

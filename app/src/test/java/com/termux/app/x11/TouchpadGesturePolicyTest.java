@@ -95,9 +95,8 @@ public class TouchpadGesturePolicyTest {
     }
 
     @Test
-    public void stripFits_leavesRoomAtTheNarrowestSplitGap() {
-        // DisplayTouchpadPlacement.MIN_GAP_DP (160) minus a 30dp strip is still 130dp to point
-        // in, comfortably past a 60dp minimum, so the strip stays up even at the narrowest gap.
+    public void stripFits_leavesRoomToPointIn() {
+        // 160dp minus a 30dp strip is still 130dp to point in, comfortably past a 60dp minimum.
         assertTrue(TouchpadGesturePolicy.stripFits(160f, 30f, 60f));
         assertFalse(TouchpadGesturePolicy.stripFits(80f, 30f, 60f));
         assertTrue(TouchpadGesturePolicy.stripFits(90f, 30f, 60f));

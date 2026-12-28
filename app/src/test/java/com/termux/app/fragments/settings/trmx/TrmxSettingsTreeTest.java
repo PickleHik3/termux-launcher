@@ -70,7 +70,6 @@ public class TrmxSettingsTreeTest {
     @Test
     public void theOldExtraKeysStripIsGone() {
         // The old strip's switch and editor are gone: one action arranges the Dock instead.
-        assertNull(TrmxSettingsTree.setting(SettingDeclarations.TRMX_EXTRA_KEYS.id));
         assertNull(TrmxSettingsTree.linkTo(PAGES + "ExtraKeysEditorFragment"));
         assertTrue(keys(TrmxSettingsTree.Group.KEYBOARD).contains(
             TrmxSettingsTree.ACTION_KEY_PREFIX + TrmxSettingsTree.ACTION_ARRANGE_DOCK));
@@ -178,7 +177,7 @@ public class TrmxSettingsTreeTest {
 
     /** Declarations of rows that retire with v1's surfaces. */
     private static final Set<String> RETIRED_IDS = new HashSet<>(Arrays.asList(
-        SettingDeclarations.PAGE_TRANSITION.id, SettingDeclarations.DOCK_STYLE.id,
+        SettingDeclarations.DOCK_STYLE.id,
         SettingDeclarations.STATUS_BATTERY.id, SettingDeclarations.STATUS_MEDIA.id,
         SettingDeclarations.STATUS_WEATHER.id, SettingDeclarations.STATUS_CLOCK_AM_PM.id,
         SettingDeclarations.NOTIFICATION_BADGE_STYLE.id));

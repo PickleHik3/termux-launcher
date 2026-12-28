@@ -60,6 +60,30 @@ public class DockEditorCardsTest {
         org.junit.Assert.assertNull(androidx.core.view.ViewCompat.getStateDescription(plus));
     }
 
+    /** The button does Docked and says so on its face, so its card shows Docked chosen too. */
+    @Test
+    public void aButtonSavedForTheSplitKeyboardShowsDockedChosen() {
+        Context context = new android.view.ContextThemeWrapper(mContext,
+            com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        android.widget.LinearLayout column = new android.widget.LinearLayout(context);
+        String saved = "keyboard.set_form:form=split";
+        com.termux.app.controlbar.dock.DockCatalogue.Button button =
+            com.termux.app.controlbar.dock.DockCatalogue.ofAction(saved);
+        DockEditorCards.valueChoices(context, column, button, button.valueIn(saved), value -> {});
+        java.util.List<String> chosen = new java.util.ArrayList<>();
+        collectChosen(column, chosen);
+        assertEquals(java.util.Collections.singletonList(
+            com.termux.app.controlbar.ControlBar.actionValueName(context, button, "docked")), chosen);
+    }
+
+    private static void collectChosen(android.view.View root, java.util.List<String> chosen) {
+        if (root instanceof android.widget.TextView && root.isSelected())
+            chosen.add(String.valueOf(((android.widget.TextView) root).getText()));
+        if (!(root instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup group = (android.view.ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) collectChosen(group.getChildAt(i), chosen);
+    }
+
     private static android.view.View describing(android.view.View root, CharSequence words) {
         if (words.equals(root.getContentDescription())) return root;
         if (root instanceof android.view.ViewGroup) {
