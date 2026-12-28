@@ -70,9 +70,10 @@ moves one bay at a time. Maximize gives one window the whole view.
 
 ## Resizing
 
-**Trade first (2026-12-22, ADR 0069).** A border inside a part of a bay, and every border while the
+**Trade first (2026-12-22, ADR 0069).** A border inside a part of a bay (but, since 2026-12-28, one
+between side-by-side panes as wide together as the bay, which pushes), and every border while the
 Workspace's **Fit panes** is on (the default), moves space from one side to the other: nothing is
-hidden, and each pane keeps a least size. The rest of this section is the outermost border with
+hidden, and each pane keeps a least size. The rest of this section is a border that pushes, with
 Fit panes off.
 
 **Push, never shrink, on all four sides.** Dragging the edge between windows changes one window:
