@@ -48,7 +48,9 @@ Android then deletes your home folder and everything you installed.
 
 Uninstalling the app, or clearing its storage in Android's settings, deletes your home folder and
 everything you installed. **`termux-backup` alone does not save your files**: it saves the installed
-packages (`$PREFIX`) and leaves your home folder out. A full backup is two files:
+packages (`$PREFIX`) and leaves your home folder out. The Nix edition has no `termux-backup`; there,
+[take your files along](Moving_To_Trmx.md#3-take-your-files-along) shows how to save your own files. In the
+other editions a full backup is two files:
 
 ```sh
 termux-setup-storage

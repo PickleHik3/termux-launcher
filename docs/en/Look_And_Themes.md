@@ -66,8 +66,8 @@ A preset moves the switches on the page and locks none of them. Change any one y
 **Effects** shows the preset that matches, or none for your own mix. Leaving **Low memory** brings
 back the look and effects it replaced, except what you changed in the meantime.
 
-A phone with 8 GB of memory or more and a strong graphics chip starts on **Full**. Any other starts
-on **Balanced**, and the last page of setup lets you pick another. An update never changes your choice.
+On a first install, a phone with 8 GB of memory or more and a strong graphics chip keeps every effect
+on. Any other starts on **Balanced**. Pick another here at any time; an update never changes your choice.
 
 ## A surface's own look
 <!-- asked: how do I give the dock its own blur | my dock keeps following the global look | set dock blur only -->
