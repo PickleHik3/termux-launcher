@@ -1047,7 +1047,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The sides on screen the walk's windows are cut at: their page's viewport's ({@link #narrowShown}). */
     private float mShownLeft;
     private float mShownRight;
-    /** This view's bottom, which cuts them too: it moves up for a keyboard a frame before they are laid out again. */
+    /**
+     * This view's bottom, which cuts them too, as their page's floor does: it moves up for a keyboard a frame
+     * before they are laid out again.
+     */
     private float mShownBottom;
 
     /**
@@ -1063,6 +1066,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         group.getLocationOnScreen(mOutlineAt);
         mShownLeft = Math.max(mShownLeft, mOutlineAt[0] + mOutlineClip.left * scale);
         mShownRight = Math.min(mShownRight, mOutlineAt[0] + mOutlineClip.right * scale);
+    }
+
+    /** Nothing of {@code page} shows below the floor it draws above: the keyboard's top on its way ({@link #clipAtFloor}). */
+    private void cutShownAtFloor(@NonNull View page) {
+        float floor = floorPx(page, reachPx());
+        if (Float.isNaN(floor)) return;
+        getLocationOnScreen(mOutlineAt);
+        mShownBottom = Math.min(mShownBottom, mOutlineAt[1] + floor);
     }
 
     /** Cuts the outline at {@code at} to the shown sides and bottom; false when nothing is left of it. */
@@ -1118,10 +1129,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             } else if (child instanceof ViewGroup) {
                 float left = mShownLeft;
                 float right = mShownRight;
+                float bottom = mShownBottom;
                 narrowShown(child);
+                if (group == this) cutShownAtFloor(child);
                 count = outlinesUnder((ViewGroup) child, into, count);
                 mShownLeft = left;
                 mShownRight = right;
+                mShownBottom = bottom;
             }
         }
         return count;

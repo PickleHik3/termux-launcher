@@ -560,6 +560,36 @@ public class TilingDesktopTest {
         assertEquals(room[1] + 1200, outlines[3], 1f);
     }
 
+    /** Emulator, 12-28: sharp wallpaper flashed beside the Dock as the keyboard closed over a folded window. */
+    @Test public void aLoneWindowsTintClosesUpToTheKeyboardOnItsWay() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        boolean[] up = {true};
+        desktop.setKeyboardUp(() -> up[0]);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        int[] room = new int[2];
+        desktop.view().getLocationOnScreen(room);
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+
+        up[0] = false;
+        desktop.beginKeyboardMove(false, 800, 800);
+        desktop.keyboardMoveFrame(0f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        for (float fallen : new float[] {100f, 400f, 700f}) {
+            desktop.keyboardMoveFrame(fallen);
+            assertEquals("fallen " + fallen, 1, desktop.windowOutlinesOnScreen(outlines));
+            assertEquals("fallen " + fallen, room[1] + 1200 + fallen, outlines[3], 1f);
+        }
+        desktop.endKeyboardMove(false);
+        idle();
+        assertEquals(1, desktop.windowOutlinesOnScreen(outlines));
+        assertEquals("landed", room[1] + 2000, outlines[3], 1f);
+    }
+
     /**
      * 12-17: folded, a bare window's pane reaches down under the capsules, its grid kept above
      * them (the prompt never stands under them), and its band there shows a scrolled-back
