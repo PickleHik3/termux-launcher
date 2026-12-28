@@ -60,6 +60,9 @@ SCRIPTS = {
     ],
 }
 
+# What it says before its first, second... step, over and over. As real models do, it goes on without a word at times.
+SAID = ["I'll look at what is there first. ", "Now the plan. ", "", "Checking that it is in. ", "", "The guide should say how. ", ""]
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -101,7 +104,8 @@ class Handler(BaseHTTPRequestHandler):
                 chunks.append({"content": piece + " "})
         else:
             name, args = reply["call"]
-            chunks.append({"content": "Step %d. " % (step + 1)})
+            if SAID[step % len(SAID)]:
+                chunks.append({"content": SAID[step % len(SAID)]})
             raw = json.dumps(args)
             half = len(raw) // 2
             chunks.append({"tool_calls": [{"index": 0, "id": "call_%d_%d" % (last_user, step), "type": "function",

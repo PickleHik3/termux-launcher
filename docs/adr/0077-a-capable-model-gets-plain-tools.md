@@ -98,7 +98,8 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     by the developer from pictures, over leaving it all and over never folding). These lines look like
     the model's thinking, with no box: a card is only for a step that asks. Boxes among the words looked
     like the message box (chosen from pictures, over a count in the row under the answer and over a
-    small chip).
+    small chip). What such a line opens is one close list: a circle on the thin line for each step, and
+    the words between them small, since they are not the answer (the developer's wish).
 13. **In doubt, as pi does it** (the developer, 2026-12-28): the goal is what pi's users have, with as
     little steering of the model as can be. So a command has no time limit unless the model gives one,
     the same call may be made again and again, and a request that fails in passing (a server's own fault,

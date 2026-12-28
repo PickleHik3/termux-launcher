@@ -120,7 +120,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     /** An answer's text stands this far in from the thread's edge, dp. */
     private static final int ANSWER_INSET_DP = 8;
     /** What a {@link FoldLine} opened stands beside a thin line under its arrow: where that is, its width and the room after it, dp. */
-    private static final int RULE_START_DP = ANSWER_INSET_DP + 5, RULE_DP = 2, AFTER_RULE_DP = 10;
+    private static final int RULE_START_DP = ANSWER_INSET_DP + 5, RULE_DP = 2, AFTER_RULE_DP = 12;
     /** How far in that puts a row whose words have {@link #ANSWER_INSET_DP} of their own, dp. */
     private static final int OPENED_INSET_DP = RULE_START_DP + RULE_DP + AFTER_RULE_DP - ANSWER_INSET_DP;
     /** Where a {@link FoldLine}'s words begin, and a step's beside its icon, dp. */
@@ -283,9 +283,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         AssistantRows.Row row = list.get(position), above = list.get(position - 1);
         // What a line opens, or folds away, comes right under it: the line has room of its own.
         if (above.folds) return 0;
-        // Steps stand with the words that led to them, apart from the next ones.
-        if (isPlainSteps(row)) return 2;
-        return isPlainSteps(above) && row.inFold == above.inFold ? 8 : 12;
+        // Steps stand with the words that led to them, apart from the next ones; opened from a line they are one close list.
+        if (isPlainSteps(row)) return row.inFold ? 0 : 2;
+        return !isPlainSteps(above) || row.inFold != above.inFold ? 12 : row.inFold ? 4 : 8;
     }
 
     /** The room between rows, and the thin line beside the ones a folded answer opened. */
@@ -301,7 +301,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             if (position >= rows.size()) return;
             Context context = parent.getContext();
             outRect.top = AssistantUi.dp(context, roomAbove(rows, position));
-            if (!rows.get(position).inFold) return;
+            // Steps keep to the whole width: their marks stand on the thin line.
+            if (!rows.get(position).inFold || rows.get(position).job != null) return;
             if (isRtl(parent)) outRect.right = AssistantUi.dp(context, OPENED_INSET_DP);
             else outRect.left = AssistantUi.dp(context, OPENED_INSET_DP);
         }
@@ -314,7 +315,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 View child = parent.getChildAt(i);
                 int position = parent.getChildAdapterPosition(child);
                 if (position < 0 || position >= adapter.rows.size() || !adapter.rows.get(position).inFold) continue;
-                rule.setColor(adapter.palette.outlineVariant);
+                rule.setColor(ruleColor(adapter.palette));
                 drawRule(canvas, rule, parent, parent.getPaddingLeft(), parent.getWidth() - parent.getPaddingRight(),
                     parent.getLayoutManager().getDecoratedTop(child), child.getBottom());
             }
@@ -323,6 +324,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     private static boolean isRtl(@NonNull View view) {
         return view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+    }
+
+    /** The words' own colour, fainter: an outline's is lost on light glass. */
+    private static int ruleColor(@NonNull AssistantUi.Palette p) {
+        return androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurfaceVariant, 0x59);
     }
 
     /** The thin line beside what a {@link FoldLine} opened, in the thread's width from {@code left} to {@code right}. */
@@ -558,7 +564,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
             thinkingHeader.show(thinkingLabel(thinkingHeader.getContext(), r), p);
             AssistantUi.bodySmall(thinkingText, p.onSurfaceVariant);
-            thinkingRule.setBackgroundColor(p.outlineVariant);
+            thinkingRule.setBackgroundColor(ruleColor(p));
             applyThinkingOpen(r);
         }
 
@@ -609,7 +615,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             bindThinking(r, p);
             AssistantUi.setVisible(column, !r.text.isEmpty());
             if (!r.text.isEmpty()) {
-                AssistantMarkdownViews.bind(column, AssistantMarkdown.parse(r.text), p,
+                AssistantMarkdownViews.bind(column, AssistantMarkdown.parse(r.text), p, r.inFold,
                     code -> actions.copy(code));
             }
             boolean hasSpeed = !r.streaming && r.durationMs > 0L;
@@ -1389,13 +1395,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             boolean works = r.jobLive && !asking && !r.jobInView;
             boolean lines = !r.jobLive && (!folds || unfolded && !r.folds);
             boolean looksIn = unfolded || r.inFold;
-            steps.show(works ? 1 : lines ? job.steps.size() : 0, folds ? p.outlineVariant : 0);
-            if (works) steps.at(0).show(last, p, true, false, false, null);
+            boolean marks = folds || r.inFold;
+            // Under a folded answer's line the thin one goes on from row to row: the thread draws it.
+            steps.show(works ? 1 : lines ? job.steps.size() : 0, marks, folds, p);
+            working.setPaddingRelative(r.inFold ? AssistantUi.dp(context, OPENED_INSET_DP) : 0, 0, 0, 0);
+            if (works) steps.at(0).show(last, p, false, true, false, false, null);
             for (int i = 0; lines && i < job.steps.size(); i++) {
                 String step = r.key + "#" + i;
                 boolean open = expanded.contains(step);
                 // The way to the terminal stands under the newest step: that one opens to it, whatever it was.
-                steps.at(i).show(job.steps.get(i), p, false, open, r.jobOpens && i == job.steps.size() - 1, () -> toggle(step));
+                steps.at(i).show(job.steps.get(i), p, marks, false, open, r.jobOpens && i == job.steps.size() - 1, () -> toggle(step));
                 looksIn |= open;
             }
             AssistantUi.setVisible(steps, steps.getChildCount() > 0);
@@ -1436,9 +1445,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             in.setText(out);
         }
 
-        /** The steps under each other, beside a thin line where a {@link FoldLine} opened them. */
+        /** The steps under each other, each with a mark on the thin line where a {@link FoldLine} opened them. */
         private static final class StepColumn extends LinearLayout {
+            private static final float MARK_DP = 3.5f;
             private final Paint rule = new Paint();
+            private final Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private boolean marks;
             private boolean ruled;
 
             StepColumn(@NonNull Context context) {
@@ -1447,13 +1459,15 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 setWillNotDraw(false);
             }
 
-            /** Has {@code count} steps; the thin line's colour, 0 for none. */
-            void show(int count, int color) {
+            /** Has {@code count} steps, with their marks and the thin line itself or without. */
+            void show(int count, boolean marks, boolean ruled, @NonNull AssistantUi.Palette p) {
                 if (getChildCount() > count) removeViews(count, getChildCount() - count);
                 while (getChildCount() < count) addView(new StepView(getContext()), wide());
-                ruled = color != 0;
-                rule.setColor(color);
-                setPaddingRelative(ruled ? AssistantUi.dp(getContext(), OPENED_INSET_DP) : 0, 0, 0, 0);
+                this.marks = marks;
+                this.ruled = ruled;
+                rule.setColor(ruleColor(p));
+                mark.setColor(p.onSurfaceVariant);
+                setPaddingRelative(marks ? AssistantUi.dp(getContext(), OPENED_INSET_DP) : 0, 0, 0, 0);
                 invalidate();
             }
 
@@ -1465,7 +1479,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             @Override
             protected void onDraw(@NonNull Canvas canvas) {
                 super.onDraw(canvas);
+                if (!marks) return;
                 if (ruled) drawRule(canvas, rule, this, 0, getWidth(), 0, getHeight());
+                float in = AssistantUi.dp(getContext(), RULE_START_DP) + AssistantUi.dp(getContext(), RULE_DP) / 2f;
+                float x = isRtl(this) ? getWidth() - in : in, r = MARK_DP * getResources().getDisplayMetrics().density;
+                for (int i = 0; i < getChildCount(); i++) canvas.drawCircle(x, getChildAt(i).getTop() + at(i).firstLine(), r, mark);
             }
         }
 
@@ -1488,19 +1506,29 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 addView(line, own());
                 printed = mono(context, 12f);
                 state = AssistantUi.text(context);
-                for (TextView under : new TextView[] {printed, state}) {
-                    under.setPaddingRelative(AssistantUi.dp(context, BESIDE_ICON_DP), 0, 0, AssistantUi.dp(context, 6));
-                    addView(under, wide());
-                }
+                addView(printed, wide());
+                addView(state, wide());
             }
 
-            /** @param leads something else opens with it; @param toggle what a tap does, null while it works */
-            void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean live, boolean open, boolean leads,
-                      @Nullable Runnable toggle) {
+            /** Where the middle of its first line is. */
+            float firstLine() {
+                return line.firstLine;
+            }
+
+            /**
+             * @param marked it has a mark on a thin line, and so no icon
+             * @param leads something else opens with it
+             * @param toggle what a tap does, null while it works
+             */
+            void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean marked, boolean live, boolean open,
+                      boolean leads, @Nullable Runnable toggle) {
+                int in = AssistantUi.dp(getContext(), marked ? ANSWER_INSET_DP : BESIDE_ICON_DP), under = AssistantUi.dp(getContext(), 6);
+                printed.setPaddingRelative(in, 0, 0, under);
+                state.setPaddingRelative(in, 0, 0, under);
                 boolean refused = step.state == AssistantJob.State.REFUSED;
                 String output = refused ? "" : step.output.trim();
                 boolean longer = !step.builds() && step.command.trim().indexOf('\n') >= 0;
-                line.show(step, p, live, open, leads || longer || !output.isEmpty() || step.failed()
+                line.show(step, p, marked, live, open, leads || longer || !output.isEmpty() || step.failed()
                     || step.state == AssistantJob.State.STOPPED, toggle);
                 // A program has no terminal to be watched in: the end of what it prints stands under it.
                 boolean prints = !output.isEmpty() && (open || live && step.kind == AssistantJob.Kind.PROGRAM);
@@ -1526,9 +1554,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         /** What kind a step is as an icon, and its first line, two while it runs, or all of it once open. */
         private static final class StepLine extends LinearLayout {
-            private static final int HEIGHT_DP = 36, ICON_DP = 16;
+            private static final int HEIGHT_DP = 36, MARKED_HEIGHT_DP = 30, ICON_DP = 16;
             private final ImageView icon;
             private final LinearLayout words;
+            private float firstLine;
             private boolean opens;
             private boolean open;
 
@@ -1547,9 +1576,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
 
             /** @param more there is more than its line shows, besides what may not fit */
-            void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean live, boolean open, boolean more,
-                      @Nullable Runnable toggle) {
+            void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean marked, boolean live, boolean open,
+                      boolean more, @Nullable Runnable toggle) {
                 Context context = getContext();
+                AssistantUi.setVisible(icon, !marked);
                 icon.setImageResource(icon(step.kind));
                 icon.setColorFilter(p.onSurfaceVariant);
                 String command = step.command.trim();
@@ -1571,8 +1601,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 }
                 // The icon stands beside the first line, however large the words are.
                 int high = ((TextView) words.getChildAt(0)).getLineHeight();
-                int over = Math.max(AssistantUi.dp(context, 6), (AssistantUi.dp(context, HEIGHT_DP) - high) / 2);
-                setPaddingRelative(AssistantUi.dp(context, ANSWER_INSET_DP - 1), over, AssistantUi.dp(context, 8), over);
+                int over = Math.max(AssistantUi.dp(context, 4), (AssistantUi.dp(context, marked ? MARKED_HEIGHT_DP : HEIGHT_DP) - high) / 2);
+                firstLine = over + high / 2f;
+                setPaddingRelative(AssistantUi.dp(context, marked ? ANSWER_INSET_DP : ANSWER_INSET_DP - 1), over, AssistantUi.dp(context, 8), over);
                 icon.setTranslationY((high - AssistantUi.dp(context, ICON_DP)) / 2f);
                 this.open = open;
                 opens = toggle != null && (more || open);
