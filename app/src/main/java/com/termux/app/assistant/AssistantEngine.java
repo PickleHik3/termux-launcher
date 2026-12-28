@@ -904,6 +904,12 @@ public final class AssistantEngine implements Conversation.Runner {
                     String clean = STRAY_MOOD.matcher(g.text.toString()).replaceAll("").trim();
                     g.text.setLength(0);
                     g.text.append(clean);
+                    said |= !clean.isEmpty();
+                }
+                if (!said) {
+                    // A tag alone is no answer.
+                    finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
+                    return;
                 }
                 deliverMood(g, mood);
                 store.setMoodTag(g.messageId, g.moodFilter.rawTag());
@@ -931,7 +937,7 @@ public final class AssistantEngine implements Conversation.Runner {
         return said.length();
     }
 
-    private static final java.util.regex.Pattern STRAY_MOOD = java.util.regex.Pattern.compile("\\[\\[\\s*mood\\s*:[^\\]]*\\]\\]?");
+    private static final java.util.regex.Pattern STRAY_MOOD = java.util.regex.Pattern.compile("`?\\[\\[\\s*mood\\s*:[^\\]]*\\]\\]?`?");
 
     /**
      * "What did I miss?": the app picks the notifications and the model writes a line on what waits for the user

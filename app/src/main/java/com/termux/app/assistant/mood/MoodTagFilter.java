@@ -13,7 +13,8 @@ import androidx.annotation.NonNull;
  * {@code ]]}. Everything before the held suffix is released at once. A candidate that stops
  * matching is released in order with the whitespace before it, and the breaking character is read
  * again (it may start a new candidate). A complete tag counts only as the last thing in the
- * answer: any other character after it (whitespace aside) releases it as ordinary text.
+ * answer: any other character after it (whitespace aside) releases it as ordinary text. Backticks
+ * right around the tag, which some models copy from the instruction, go with it.
  *
  * <p>Allocation free per chunk: one held and no per-call buffers; text is appended to the
  * caller's builder.
@@ -23,8 +24,10 @@ public final class MoodTagFilter {
     public static final int MAX_CANDIDATE = 80;
 
     private final StringBuilder held = new StringBuilder();
-    /** Index in {@link #held} of the candidate's first {@code [}; -1 while only whitespace is held. */
+    /** Index in {@link #held} of the candidate's first {@code [}; -1 while no more than whitespace and a backtick is held. */
     private int candidate = -1;
+    /** The last held character is a backtick that a tag may follow. */
+    private boolean ticked;
     /** The candidate ended in {@code ]]}: held is whitespace, a whole tag and maybe whitespace. */
     private boolean complete;
     private MoodTag tag = MoodTag.NONE;
@@ -42,9 +45,9 @@ public final class MoodTagFilter {
      */
     public void flush(@NonNull StringBuilder out) {
         if (complete) {
-            rawTag = held.toString();
+            rawTag = held.toString().replace("`", "");
             tag = MoodTag.parse(rawTag);
-        } else if (candidate >= 0 && held.length() - candidate <= 2) {
+        } else if (ticked || candidate >= 0 && held.length() - candidate <= 2) {
             out.append(held);
         }
         reset();
@@ -68,6 +71,7 @@ public final class MoodTagFilter {
     private void reset() {
         held.setLength(0);
         candidate = -1;
+        ticked = false;
         complete = false;
     }
 
@@ -78,18 +82,23 @@ public final class MoodTagFilter {
 
     private void step(char c, StringBuilder out) {
         if (complete) {
-            if (Character.isWhitespace(c)) {
+            if (Character.isWhitespace(c) || c == '`') {
                 held.append(c);
                 return;
             }
             release(out);
         }
         if (candidate < 0) {
-            if (Character.isWhitespace(c)) {
-                held.append(c);
-            } else if (c == '[') {
+            if (c == '[') {
                 candidate = held.length();
+                ticked = false;
                 held.append(c);
+            } else if (!ticked && (Character.isWhitespace(c) || c == '`')) {
+                ticked = c == '`';
+                held.append(c);
+            } else if (ticked) {
+                release(out);
+                step(c, out);
             } else {
                 release(out);
                 out.append(c);

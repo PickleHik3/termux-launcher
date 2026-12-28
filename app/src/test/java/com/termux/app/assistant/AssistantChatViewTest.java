@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.view.ContextThemeWrapper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -298,9 +299,9 @@ public class AssistantChatViewTest {
         }
     }
 
-    /** Seen on a low screen: "Run" stood in view and the command it runs did not. */
+    /** Seen on a low screen: "Run" stood in view and the command it runs did not. Too low for both, the command comes first. */
     @Test
-    public void aCommandTallerThanTheRoomIsReadFromItsTop() {
+    public void aQuestionTallerThanTheRoomIsReadFromItsTop() {
         AssistantChatView chat = attached();
         float d = chat.getResources().getDisplayMetrics().density;
         int w = Math.round(360 * d), h = Math.round(420 * d);
@@ -328,6 +329,41 @@ public class AssistantChatViewTest {
         layout(chat, w, h);
         layout(chat, w, h);
         assertTrue(chat.atBottom());
+    }
+
+    /** Seen on a phone: a script's lines filled the page, and "Run" was somewhere below with nothing to say so. */
+    @Test
+    public void aLongCommandScrollsBetweenTheQuestionAndItsButtons() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(640 * d);
+        layout(chat, w, h);
+        StringBuilder command = new StringBuilder("rm -r site");
+        for (int i = 0; i < 30; i++) command.append("\necho ").append(i);
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2;
+        context.job = AssistantJob.NONE.with(command.toString(), AssistantJob.State.ASKING, null, 0, false);
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "clean up"),
+            answer(2, "Let me see.", AssistantMessage.STATE_STREAMING, null)), -1, context));
+        layout(chat, w, h);
+        chat.followEnd();
+        // As it opens, with less room, and with the room back.
+        for (int room : new int[] {h, h - Math.round(20 * d), h}) {
+            layout(chat, w, room);
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            layout(chat, w, room);
+            View card = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 1);
+            assertTrue("its title is in view: " + card.getTop(), card.getTop() >= 0);
+            assertTrue("and its buttons, in " + room, chat.atBottom());
+            assertTrue("and what is left of the command is a scroll away", scrolls(card));
+        }
+        assertTrue("what the word on it leads to is followed", chat.followsEnd());
+    }
+
+    private static boolean scrolls(View v) {
+        if (v instanceof android.widget.ScrollView && v.canScrollVertically(1)) return true;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (scrolls(((ViewGroup) v).getChildAt(i))) return true;
+        return false;
     }
 
     /** Seen on an emulator: what a program printed came in before the thread was laid out at its end, and stayed below it. */

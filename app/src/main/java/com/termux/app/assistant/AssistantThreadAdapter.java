@@ -1184,8 +1184,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final TextView heading;
         /** What the user is asked about, whole however long: they must see all of it. */
         private final TextView command;
+        private final AssistantAskFrame.Command block;
         private final StepColumn steps;
         private final TextView note;
+        /** The note beside the heading, on a phone turned on its side: there is no line to spare for it. */
+        private final TextView noteBeside;
         private final AssistantAnswerRow answers;
         private final MaterialButton run;
         private final MaterialButton refuse;
@@ -1200,17 +1203,29 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final Asked asked;
         private AssistantRows.Row row;
         private AssistantUi.Palette palette;
+        /** The question the command block shows, which is read from its top. */
+        private String asksAt = "";
 
         JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<String> expanded,
                   @NonNull Asked asked) {
-            super(new FrameLayout(context));
+            super(new AssistantAskFrame(context));
             this.inPlace = inPlace;
             this.expanded = expanded;
             this.asked = asked;
             card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout title = new LinearLayout(context);
+            title.setGravity(Gravity.CENTER_VERTICAL);
             heading = AssistantUi.text(context);
-            card.addView(heading, wide());
+            title.addView(heading, own());
+            noteBeside = AssistantUi.text(context);
+            noteBeside.setSingleLine();
+            noteBeside.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            noteBeside.setGravity(Gravity.END);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            bp.setMarginStart(AssistantUi.dp(context, 16));
+            title.addView(noteBeside, bp);
+            card.addView(title, wide());
             fold = new FoldLine(context);
             fold.setOnClickListener(v -> {
                 if (row == null) return;
@@ -1223,7 +1238,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             command.setPadding(side, over, side, over);
             LinearLayout.LayoutParams cp = wide();
             cp.topMargin = AssistantUi.dp(context, 10);
-            card.addView(command, cp);
+            block = new AssistantAskFrame.Command(context, command);
+            card.addView(block, cp);
             steps = new StepColumn(context);
             card.addView(steps, wide());
             note = AssistantUi.text(context);
@@ -1261,6 +1277,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        }
+
+        /** Puts the note where the screen has room for it. */
+        private void placeNote(boolean shown) {
+            android.content.res.Configuration screen = itemView.getResources().getConfiguration();
+            boolean beside = screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
+            AssistantUi.setVisible(note, shown && !beside);
+            AssistantUi.setVisible(noteBeside, shown && beside);
         }
 
         private void answer(@NonNull Actions actions, @NonNull AssistantApprovals.Answer answer) {
@@ -1302,6 +1326,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             if (last == null) return;
             boolean asking = r.asks();
             if (asking) asked.on(r, r.jobStep);
+            String key = r.key + "#" + r.jobStep;
             int side = asking ? AssistantUi.dp(context, 14) : 0;
             if (asking) {
                 GradientDrawable bg = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, 24));
@@ -1313,21 +1338,25 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             card.setPadding(side, side, side, asking ? AssistantUi.dp(context, 12) : 0);
 
             AssistantUi.setVisible(heading, asking);
-            AssistantUi.setVisible(note, asking && !r.text.isEmpty());
+            boolean changes = asking && (last.kind == AssistantJob.Kind.FILE || last.kind == AssistantJob.Kind.SETTING);
+            // A change sends nothing new: the model wrote it.
+            boolean noted = asking && !changes && !r.text.isEmpty();
+            placeNote(noted);
+            ((AssistantAskFrame) itemView).onTurned = () -> placeNote(noted);
             AssistantUi.setVisible(answers, asking);
-            AssistantUi.setVisible(command, asking);
+            AssistantUi.setVisible(block, asking);
+            ((AssistantAskFrame) itemView).asksAbout(asking ? block : null);
             if (asking) {
                 // A setting is named as Settings names it, not as something typed.
                 command.setTypeface(last.kind == AssistantJob.Kind.SETTING ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
                 command.setTextColor(p.onSurface);
-                command.setBackground(AssistantUi.fill(p.surfaceHighest, AssistantUi.dp(context, 12)));
+                block.setBackground(AssistantUi.fill(p.surfaceHighest, AssistantUi.dp(context, 12)));
+                if (!key.equals(asksAt)) block.scrollTo(0, 0);
+                asksAt = key;
                 show(last, command);
                 AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
-                boolean changes = last.kind == AssistantJob.Kind.FILE || last.kind == AssistantJob.Kind.SETTING;
                 run.setText(changes ? R.string.assistant_job_change : R.string.assistant_job_run);
                 refuse.setText(changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
-                // A change sends nothing new: the model wrote it.
-                if (changes) AssistantUi.setVisible(note, false);
                 heading.setText(last.kind == AssistantJob.Kind.SETTING ? context.getString(R.string.assistant_job_ask_setting)
                     : last.kind == AssistantJob.Kind.FILE ? context.getString(R.string.assistant_job_ask_file)
                     : last.kind == AssistantJob.Kind.PROGRAM ? context.getString(R.string.assistant_job_ask_command)
@@ -1336,6 +1365,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                         : last.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, last.workspace));
                 AssistantUi.bodySmall(note, p.onSurfaceVariant);
                 note.setText(context.getString(R.string.assistant_job_sent, r.text));
+                AssistantUi.bodySmall(noteBeside, p.onSurfaceVariant);
+                noteBeside.setText(note.getText());
                 run.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.primary));
                 run.setTextColor(p.onPrimary);
                 run.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
@@ -1361,10 +1392,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             steps.show(works ? 1 : lines ? job.steps.size() : 0, folds ? p.outlineVariant : 0);
             if (works) steps.at(0).show(last, p, true, false, false, null);
             for (int i = 0; lines && i < job.steps.size(); i++) {
-                String key = r.key + "#" + i;
-                boolean open = expanded.contains(key);
+                String step = r.key + "#" + i;
+                boolean open = expanded.contains(step);
                 // The way to the terminal stands under the newest step: that one opens to it, whatever it was.
-                steps.at(i).show(job.steps.get(i), p, false, open, r.jobOpens && i == job.steps.size() - 1, () -> toggle(key));
+                steps.at(i).show(job.steps.get(i), p, false, open, r.jobOpens && i == job.steps.size() - 1, () -> toggle(step));
                 looksIn |= open;
             }
             AssistantUi.setVisible(steps, steps.getChildCount() > 0);
