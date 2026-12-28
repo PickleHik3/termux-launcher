@@ -28,14 +28,10 @@ public final class KeyboardCardRules {
         Math.round(TERMUX_APP.MIN_IN_APP_KEYBOARD_FLOATING_HEIGHT_SCALE * 100f);
     public static final int FLOATING_HEIGHT_MAX_PERCENT =
         Math.round(TERMUX_APP.MAX_IN_APP_KEYBOARD_FLOATING_HEIGHT_SCALE * 100f);
-    public static final int SPLIT_GAP_MIN_PERCENT =
-        Math.round(TERMUX_APP.MIN_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION * 100f);
-    public static final int SPLIT_GAP_MAX_PERCENT =
-        Math.round(TERMUX_APP.MAX_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION * 100f);
 
     private KeyboardCardRules() {}
 
-    /** The forms in the order the Form row offers them; Split is not offered. */
+    /** The forms in the order the Form row offers them. */
     @NonNull private static final KeyboardForm[] FORMS =
         {KeyboardForm.DOCKED, KeyboardForm.FLOATING};
 
@@ -61,11 +57,6 @@ public final class KeyboardCardRules {
             == com.termux.app.look.TrmxSurface.CONTROL_BAR;
     }
 
-    /** Split gap stands only for the Split form. */
-    public static boolean showsSplitGap(@Nullable KeyboardForm form) {
-        return form == KeyboardForm.SPLIT;
-    }
-
     public static int bottomPaddingDp(int dp) {
         return clamp(dp, BOTTOM_PADDING_MIN_DP, BOTTOM_PADDING_MAX_DP);
     }
@@ -76,10 +67,6 @@ public final class KeyboardCardRules {
 
     public static int floatingHeightPercent(int percent) {
         return clamp(percent, FLOATING_HEIGHT_MIN_PERCENT, FLOATING_HEIGHT_MAX_PERCENT);
-    }
-
-    public static int splitGapPercent(int percent) {
-        return clamp(percent, SPLIT_GAP_MIN_PERCENT, SPLIT_GAP_MAX_PERCENT);
     }
 
     private static int clamp(int value, int min, int max) {

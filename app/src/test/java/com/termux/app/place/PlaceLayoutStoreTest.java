@@ -15,7 +15,6 @@ import android.os.Build;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -123,23 +122,11 @@ public class PlaceLayoutStoreTest {
         LayoutStore documents = LayoutStore.shared(app);
         documents.update(LayoutKind.TERMINAL, kind -> kind
             .with(PORTRAIT, "extra_keys", "bottom").with(PORTRAIT, "apps_row", "left"));
-        store.setKeyboardMode(PORTRAIT, KeyboardMode.RESIZE);
+        store.setPlaceKeyboardForm(PORTRAIT, PlaceLayout.KeyboardForm.FLOATING);
         assertEquals("bottom", documents.current().kind(LayoutKind.TERMINAL)
             .orientation(PORTRAIT).get("extra_keys"));
         assertEquals("left", documents.current().kind(LayoutKind.TERMINAL)
             .orientation(PORTRAIT).get("apps_row"));
-    }
-
-    // ------------------------------------------------------------------ the keyboard over a display
-
-    @Test
-    public void theKeyboardFloatsOverADisplayUntilThatOrientationIsSetToResize() {
-        PlaceLayoutStore store = store();
-        for (PlaceOrientation orientation : PlaceOrientation.values())
-            assertEquals(KeyboardMode.OVERLAY, store.keyboardMode(orientation));
-        store.setKeyboardMode(LANDSCAPE, KeyboardMode.RESIZE);
-        assertEquals(KeyboardMode.RESIZE, store().keyboardMode(LANDSCAPE));
-        assertEquals(KeyboardMode.OVERLAY, store().keyboardMode(PORTRAIT));
     }
 
     // ------------------------------------------------------------------ keyboard memory

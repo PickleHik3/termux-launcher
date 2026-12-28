@@ -364,9 +364,7 @@ public class WindowSourceRulesTest {
         for (String name : new String[]{"isDisplayTouchpadFrame", "applyDisplayFrameKeyboard",
                 "applyDisplayFrameTextFocus", "applyDisplayFrameDecision", "syncDisplayTouchpad",
                 "raiseDisplayFrameKeyboard", "lowerDisplayFrameKeyboard",
-                "applyDisplayTouchpadFrame", "releaseDisplayTouchpadWait",
-                "splitKeyboardTouchpadGap", "seatDisplayTouchpad", "syncDisplayTouchpadModeSwitch",
-                "switchDisplayKeyboardMode"}) {
+                "applyDisplayTouchpadFrame", "releaseDisplayTouchpadWait"}) {
             if (java.util.regex.Pattern.compile("(?m)^    (private |public )?[\\w.<>]+ " + name + "\\(")
                     .matcher(activity).find()) problems.add("TA declares " + name);
         }

@@ -23,10 +23,10 @@ public final class KeyboardOptions {
         mOrientation = orientation;
     }
 
-    /** The type the keyboard wears; a stored Split is worn as Docked and never rewritten. */
+    /** The type the keyboard wears. */
     @NonNull
     public KeyboardForm form() {
-        return KeyboardForm.worn(mStore.placeKeyboardForm(mOrientation));
+        return mStore.placeKeyboardForm(mOrientation);
     }
 
     public void setForm(@NonNull KeyboardForm form) {

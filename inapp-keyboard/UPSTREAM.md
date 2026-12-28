@@ -146,46 +146,11 @@ fails when the catalogue has gone stale.
   The bundled space bar's four diagonal swipes (`bottom_row.xml`,
   `termux_launcher_qwerty.xml`) move pane focus left, right, up and down
   (`pane.focus_*`, 2026-12-08); they named the retired window and session steps.
-- Split keyboard type (local addition): the new file `SplitLayout.java`, the
-  `LayoutModifier.gapUnits`/`LayoutModifier.split` delegates in front of it,
-  `Keyboard2View.setSplitGapUnits`/`getSplitGapUnits`/`getSplitGapBounds`, and
-  the `split_before`/`split_at` key attributes (`KeyboardData.Key.splitAt`,
-  carried through every key copy and scaled by `scaleWidth`).
-  Upstream's own split — `split_middle_column.xml` plus its layout modifier —
-  was not ported (see "Deliberate removals"); this one is a step of its own
-  after `modify` that lays the composed layout out as two rectangular halves
-  against the edges with one straight gap between them, given in key-width
-  units. Each row is cut once: before a key marked `split_before="true"`, inside
-  a key at its `split_at` offset, or else at the key edge nearest the row's
-  midpoint (a key of 1.5 units or more — the space bar — is cut there instead).
-  Both halves are C wide, the widest run on either side of any row; left runs
-  keep their place, right runs are pushed to end on the right edge, so the band
-  [C, C+G] is clear on every row and letter keys keep one width throughout. A
-  cut key's two pieces both type its centre value; the west swipes stay left,
-  the east ones go right, north/south and the circle go to the wider piece. The
-  view is told the same gap, and only its keys part: the view background still
-  fills it, and a press in the parting is the keyboard's and lands on no key,
-  as upstream treats any press between keys. `getSplitGapBounds` reports the
-  strip between the two key runs (the band, cell edge to cell edge, the view's
-  full height); `getSplitGapKeyBounds` reports where a key standing in that
-  strip would be drawn (inset by half a key margin, so it keeps a whole margin
-  from the caps beside it, and spanning the first row's cap top to the last
-  row's cap bottom). Both are false at gap zero, which is the docked keyboard.
-- Parting asked for in pixels (local addition):
-  `SplitLayout.gapUnitsForPx` with `MAX_GAP_FRACTION`, the
-  `LayoutModifier.gapUnitsForPx` delegate, and
-  `Keyboard2View.getKeyContentWidthPx`/`getKeyCapRadiusPx`/`getKeyCapColor`.
-  The launcher stands
-  its mouse-mode touchpad in the parting and needs a floor on it in dp, but the
-  parting is stored in key-width units and parting widens the keyboard, so the
-  units that buy a pixel shrink as the gap grows; `gapUnitsForPx` inverts that.
-  The band is the same on every row, so no per-row correction is needed, and
-  the floor is the strip `getSplitGapBounds` reports. The ask is capped at half
-  the width so both halves keep their keys. `getKeyContentWidthPx` is the width
-  the keys are laid out across, which is what the conversion is measured
-  against; `getKeyCapRadiusPx` (the caps' fill radius out to the stroke's outer
-  edge) and `getKeyCapColor` (a letter cap's plain fill) let a host panel
-  seated at `getSplitGapKeyBounds` read as one more key.
+- Key cap probes (local addition): `Keyboard2View.getKeyCapRadiusPx` (the caps' fill radius out to
+  the stroke's outer edge) and `getKeyCapColor` (a letter cap's plain fill), which the tests of a
+  palette change read. The split keyboard type they were added for is gone (2026-12-28), with
+  `SplitLayout.java` and the `split_before`/`split_at` key attributes; a user layout that still
+  carries those attributes loads, and they do nothing.
 - Stateful suggestion labels have no global provider and render empty.
 - Key rect probe (local addition): `Keyboard2View.getKeyRectOnScreen` and its
   `getSpaceBarRectOnScreen` alias. The host has to be able to point at a key —
@@ -200,8 +165,7 @@ fails when the catalogue has gone stale.
 - Key edits (local addition, 2026-12-19): `LayoutModifier.LayoutOptions.keyEdits`, a
   `KeyboardData.MapKey` that `modify` applies to every key last, over the layout as composed,
   and `Keyboard2View.keyAt`, the key under a point. `KeyboardData.Key.origin` (with
-  `withOrigin`) remembers what an edited key's centre was; every copy of a key carries it, so the
-  split halves still say which key they are. The launcher keeps the user's own edits to
+  `withOrigin`) remembers what an edited key's centre was; every copy of a key carries it. The launcher keeps the user's own edits to
   keys (any key's tap or swipes, set from edit mode's key card) outside the layout files and
   lays them over whichever layout shows, so this module only needs the hook and the lookup.
   `KeyValue.LAUNCHER_TOOL_DEFAULT_SYMBOL` names the symbol a `tool:` key with none gets, so the

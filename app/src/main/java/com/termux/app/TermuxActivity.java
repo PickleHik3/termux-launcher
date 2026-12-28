@@ -634,7 +634,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.x11.DisplayInputSettings displayInput() {
         if (mDisplayInput == null) {
-            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this, this::placeLayoutStore);
+            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this);
         }
         return mDisplayInput;
     }
@@ -1615,36 +1615,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, mDisplayServer);
     /** Where mouse mode's touchpad stands in the keyboard's frame. */
     private final com.termux.app.x11.DisplayTouchpadSeat mTouchpadSeat =
-        new com.termux.app.x11.DisplayTouchpadSeat(this,
-            new com.termux.app.x11.DisplayTouchpadSeat.Host() {
-                @Nullable @Override public com.termux.app.x11.X11PaneFrame displayFrame() {
-                    return mPaneWallController == null ? null : mPaneWallController.displayWindow();
-                }
-                @Nullable @Override public com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard inAppKeyboard() {
-                    return mInAppKeyboard;
-                }
-                @Override public boolean isInAppKeyboardShown() {
-                    return TermuxActivity.this.isInAppKeyboardShown();
-                }
-                @NonNull @Override public PlaceLayout.KeyboardForm inAppKeyboardForm() {
-                    return TermuxActivity.this.inAppKeyboardForm();
-                }
-                @Nullable @Override public PlaceLayoutStore placeLayoutStore() {
-                    return TermuxActivity.this.placeLayoutStore();
-                }
-                @NonNull @Override public PlaceOrientation currentPlaceOrientation() {
-                    return TermuxActivity.this.currentPlaceOrientation();
-                }
-                @Override public void keyboardModeChanged() {
-                    mGeometry.requestNow(GeometryScheduler.Reason.KEYBOARD,
-                        GeometryScheduler.ResizePolicy.NOW);
-                    mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
-                        | ChromeRenderer.SCOPE_ACCESSORY_RENDER | ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
-                }
-            });
+        new com.termux.app.x11.DisplayTouchpadSeat();
     /** The Display place's mouse-mode frame: the touchpad, and the keyboard parked behind it. */
     private final com.termux.app.x11.DisplayTouchpad mTouchpad =
-        new com.termux.app.x11.DisplayTouchpad(this, new com.termux.app.x11.DisplayTouchpad.Host() {
+        new com.termux.app.x11.DisplayTouchpad(new com.termux.app.x11.DisplayTouchpad.Host() {
             @Nullable @Override public com.termux.app.x11.X11PaneFrame displayFrame() {
                 return mPaneWallController == null ? null : mPaneWallController.displayWindow();
             }
@@ -6519,7 +6493,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private PlaceLayout.KeyboardForm inAppKeyboardForm() {
         if (isKeyboardFloating()) return PlaceLayout.KeyboardForm.FLOATING;
-        if (isInAppKeyboardSplit()) return PlaceLayout.KeyboardForm.SPLIT;
         return PlaceLayout.KeyboardForm.DOCKED;
     }
 
@@ -6647,12 +6620,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int getInAppKeyboardBackdropOpacityPercent() {
         // Trmx fades the tint, not the stack.
         return TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_BACKDROP_OPACITY;
-    }
-
-    /** Whether the keyboard on screen is the split one: the docked keyboard with its keys parted. */
-    private boolean isInAppKeyboardSplit() {
-        return mInAppKeyboard != null
-            && mInAppKeyboard.getForm() == PlaceLayout.KeyboardForm.SPLIT;
     }
 
     /** True when the keyboard renders as the floating Rounded surface. */
@@ -7080,8 +7047,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyInAppKeyboardSurfaceClip(surfaceHost, capsule, cornerRadiusPx);
         setKeyboardCard(capsule ? cornerRadiusPx : -1f);
         // A floating keyboard wears its glass on its card's frame, handle row and keys in one
-        // material, and paints nothing inside the card. A split keyboard is painted as the docked
-        // one is; only its keys part.
+        // material, and paints nothing inside the card.
         if (inAppKeyboardForm() == PlaceLayout.KeyboardForm.FLOATING) {
             dressFloatingKeyboardGlass(state, surfaceHost);
             return;
@@ -12024,8 +11990,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mInAppKeyboard.onCreate(savedInstanceState);
         // A cold start on a place whose type is Floating has to be hosted before the first
         // geometry pass, or the stack reserves a keyboard that is not in it. The keyboard hears
-        // the type here too: the place pass that normally tells it ran before it existed, so a
-        // stored split came up docked until the next arrangement change.
+        // the type here too: the place pass that normally tells it ran before it existed.
         PlaceLayout.KeyboardForm form = pageLayout().keyboardForm;
         mFloatingKeyboard.onKeyboardFormResolved(form);
         mInAppKeyboard.onKeyboardFormChanged(form);
@@ -13154,8 +13119,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return Math.round(mPreferences.getInAppKeyboardFloatingWidthScale() * 100f);
                     case KEYBOARD_FLOAT_HEIGHT:
                         return Math.round(mPreferences.getInAppKeyboardFloatingHeightScale() * 100f);
-                    case KEYBOARD_SPLIT_GAP:
-                        return Math.round(mPreferences.getInAppKeyboardSplitGapFraction() * 100f);
                     default: return null;
                 }
             }
@@ -13301,12 +13264,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mKeyboardGeometry.invalidateMeasurementAndForceLayout();
                         break;
                     }
-                    case KEYBOARD_SPLIT_GAP:
-                        mPreferences.setInAppKeyboardSplitGapFraction(
-                            com.termux.app.editmode.KeyboardCardRules.splitGapPercent((Integer) value) / 100f);
-                        // The keyboard reads its shapes again, as the earlier editor had it.
-                        if (mInAppKeyboard != null) { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
-                        break;
                     case ICON_SIZE: {
                         com.termux.app.place.layout.IconSize size =
                             com.termux.app.place.layout.IconSize.forKey((String) value);
@@ -23088,14 +23045,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mFrameContent.isMouseMode();
     }
 
-    /** The parting of a split keyboard in the keyboard view's pixels; null when it has none. */
-    @Nullable
-    /**
-     * Dresses the touchpad for where it stands and answers its layout: in a split keyboard's
-     * parting it takes the seat a key would take there, with the caps' radius and fill, so it
-     * reads as one more key on the keyboard's background; anywhere else it is the panel over the
-     * whole frame.
-     */
     /** Whether the pane's own widget picker follows the Look (registered once, below). */
     private boolean mPanePickerFollowsLook;
 

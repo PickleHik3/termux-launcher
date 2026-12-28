@@ -308,12 +308,10 @@ public class TermuxActivityInAppKeyboardGeometryTest {
 
         View accessoryContainer = mActivity.findViewById(R.id.docked_keyboard_host);
         View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
-        // Floating to docked dresses the host in the docked card's gaps and rim; docked to split
-        // keeps the dock-side dressing. Either way the pass the switch runs, before any render,
-        // has to reserve the keyboard as it is about to lay out.
+        // Floating to docked dresses the host in the docked card's gaps and rim. The pass the switch
+        // runs, before any render, has to reserve the keyboard as it is about to lay out.
         for (PlaceLayout.KeyboardForm form : new PlaceLayout.KeyboardForm[] {
-            PlaceLayout.KeyboardForm.FLOATING, PlaceLayout.KeyboardForm.DOCKED,
-            PlaceLayout.KeyboardForm.SPLIT}) {
+            PlaceLayout.KeyboardForm.FLOATING, PlaceLayout.KeyboardForm.DOCKED}) {
             switchKeyboardForm(form);
             if (form == PlaceLayout.KeyboardForm.FLOATING) {
                 settleLayout();

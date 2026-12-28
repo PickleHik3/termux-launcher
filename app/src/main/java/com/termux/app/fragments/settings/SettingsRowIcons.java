@@ -142,7 +142,6 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_power_settings_new, "x11_sub_startup", "x11_display_autostart");
         key(R.drawable.ic_ms_build, "x11_sub_troubleshooting", "tai_advanced");
         key(R.drawable.ic_ms_keyboard_double_arrow_up, "x11_keyboard_follows_text");
-        key(R.drawable.ic_ms_layers, "x11_keyboard_over_display");
         key(R.drawable.ic_ms_content_paste, "clipboardEnable", "x11_paste_shortcut", "terminal_osc52_clipboard_read_enabled",
             "terminal_sub_clipboard");
         key(R.drawable.ic_ms_aspect_ratio, "displayResolutionMode", "app_launcher_home_icon_scale");
@@ -263,7 +262,6 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_keyboard_external_input, "keyboard_sub_hardware");
         key(R.drawable.ic_ms_keyboard_command_key, "keys_leader_row");
         key(R.drawable.ic_ms_width, "in_app_keyboard_floating_width");
-        key(R.drawable.ic_ms_space_bar, "in_app_keyboard_split_gap");
         key(R.drawable.ic_ms_ads_click, "in_app_keyboard_tap_correction");
         key(R.drawable.ic_ms_model_training, "in_app_keyboard_tap_correction_status");
         key(R.drawable.ic_ms_volume_up, "in_app_keyboard_key_sound_enabled", "keyboard_voice_sounds");

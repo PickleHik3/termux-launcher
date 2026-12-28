@@ -774,8 +774,8 @@ public class TermuxInAppKeyboardTest {
         mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.FLOATING);
         assertEquals(geometrySyncs + 1, mHost.geometrySyncCount);
 
-        mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.SPLIT);
-        assertEquals(PlaceLayout.KeyboardForm.SPLIT, mController.getForm());
+        mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.DOCKED);
+        assertEquals(PlaceLayout.KeyboardForm.DOCKED, mController.getForm());
         assertEquals(geometrySyncs + 2, mHost.geometrySyncCount);
     }
 
@@ -787,9 +787,9 @@ public class TermuxInAppKeyboardTest {
         assertFalse(mController.isEnabled());
         int geometrySyncs = mHost.geometrySyncCount;
 
-        mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.SPLIT);
+        mController.onKeyboardFormChanged(PlaceLayout.KeyboardForm.FLOATING);
 
-        assertEquals(PlaceLayout.KeyboardForm.SPLIT, mController.getForm());
+        assertEquals(PlaceLayout.KeyboardForm.FLOATING, mController.getForm());
         assertEquals(geometrySyncs, mHost.geometrySyncCount);
     }
 

@@ -30,7 +30,7 @@ public class DisplayScaleSettleTest {
         X11DisplayPreferencesFragment.X11DisplayPreferencesDataStore display =
             new X11DisplayPreferencesFragment.X11DisplayPreferencesDataStore(app);
         display.putString(DisplayInputSettings.KEY_RESOLUTION_MODE, "native");
-        DisplayInputSettings settings = new DisplayInputSettings(app, () -> null);
+        DisplayInputSettings settings = new DisplayInputSettings(app);
 
         settings.set(EditSession.Keyed.DISPLAY_SCALE, 150);
         settings.set(EditSession.Keyed.DISPLAY_SCALE, 175);

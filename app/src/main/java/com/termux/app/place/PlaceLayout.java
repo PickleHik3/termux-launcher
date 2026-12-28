@@ -39,44 +39,16 @@ public final class PlaceLayout {
         }
     }
 
-    /** What an open keyboard does to the place under it. */
-    public enum KeyboardMode {
-        /** The place shrinks to whatever the keyboard leaves. */
-        RESIZE,
-        /** The keyboard floats over the place, which keeps its size. */
-        OVERLAY;
-
-        @NonNull
-        public String storageValue() {
-            return name().toLowerCase(Locale.ROOT);
-        }
-
-        @NonNull
-        public static KeyboardMode parse(@Nullable String value, @NonNull KeyboardMode fallback) {
-            if (value != null) {
-                for (KeyboardMode mode : values()) {
-                    if (mode.storageValue().equals(value)) return mode;
-                }
-            }
-            return fallback;
-        }
-    }
-
     /**
      * The shape the on-screen keyboard takes on this place: the full-width row along the bottom it
-     * has always been, a narrower frame floating over the content, or that same bottom row parted
-     * in the middle for two thumbs.
-     *
-     * <p>Not the same question as {@link KeyboardMode}, which says what an open keyboard does to
-     * the place under it, and not a keyboard <em>layout</em>, which is how the keys are arranged.
+     * has always been, or a narrower frame floating over the content. Not a keyboard
+     * <em>layout</em>, which is how the keys are arranged. The split form of 1.x reads as Docked.
      */
     public enum KeyboardForm {
         /** Full width along the bottom edge. */
         DOCKED,
         /** A narrower frame the user can move, always over the content. */
-        FLOATING,
-        /** Along the bottom, with every row parted at its midpoint. */
-        SPLIT;
+        FLOATING;
 
         @NonNull
         public String storageValue() {
@@ -84,16 +56,7 @@ public final class PlaceLayout {
         }
 
         /**
-         * The type the keyboard wears: the stored one, Docked when there is none. A stored Split,
-         * which no control offers, is worn as Docked and never rewritten.
-         */
-        @NonNull
-        public static KeyboardForm worn(@Nullable KeyboardForm stored) {
-            return stored == null || stored == SPLIT ? DOCKED : stored;
-        }
-
-        /**
-         * The type {@code delta} steps along the cycle — docked, floating, split, and round again.
+         * The type {@code delta} steps along the cycle — docked, floating, and round again.
          * A backward cycle key is the same call with {@code -1}.
          */
         @NonNull

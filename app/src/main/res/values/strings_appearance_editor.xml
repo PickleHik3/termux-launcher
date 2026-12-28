@@ -24,7 +24,6 @@
 
     <string name="appearance_row_keyboard_width">Width</string>
     <string name="appearance_row_keyboard_float_height">Floating height</string>
-    <string name="appearance_row_keyboard_split_gap">Split gap</string>
     <string name="appearance_row_font">Font</string>
     <string name="appearance_row_label_size">Label size</string>
     <string name="appearance_row_two_line">Two-line labels</string>
@@ -42,7 +41,6 @@
     <string name="appearance_contrast_harder">Harder</string>
     <string name="appearance_form_docked">Docked</string>
     <string name="appearance_form_floating">Floating</string>
-    <string name="appearance_form_split">Split</string>
     <string name="appearance_theme_system">System</string>
     <string name="appearance_theme_light">Light</string>
     <string name="appearance_theme_dark">Dark</string>
