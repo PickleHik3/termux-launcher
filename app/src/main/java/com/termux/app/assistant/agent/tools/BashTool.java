@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
@@ -43,6 +44,7 @@ public final class BashTool implements AgentTool {
 
     static final int TIMEOUT_S = 120;
     static final int TIMEOUT_MOST_S = 3600;
+    private static final long SCRIPT_MOST_BYTES = 64 * 1024;
     /** What is kept of the output while it runs: the start and, of the rest, the end. */
     private static final int HEAD_CHARS = ToolOutput.MOST_CHARS / 5;
     private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS;
@@ -75,8 +77,31 @@ public final class BashTool implements AgentTool {
 
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object command = args.opt("command");
-        return command instanceof String
-            ? BashRisk.of((String) command, true, path -> context.resolve(path).exists()) : Risk.CHANGE;
+        if (!(command instanceof String)) return Risk.CHANGE;
+        return BashRisk.of((String) command, true, new BashRisk.Look() {
+            @Override public boolean exists(@NonNull String path) {
+                return context.resolve(path).exists();
+            }
+
+            @Nullable @Override public String script(@NonNull String path, boolean byShell) {
+                return scriptText(context.resolve(path), byShell);
+            }
+        });
+    }
+
+    /** The text of {@code file} when it is a shell script small enough to read through; null otherwise. */
+    @Nullable
+    static String scriptText(@NonNull File file, boolean byShell) {
+        try {
+            if (!file.isFile() || file.length() > SCRIPT_MOST_BYTES || Files.binary(file)) return null;
+            String text = Files.text(file, SCRIPT_MOST_BYTES);
+            String name = file.getName();
+            boolean named = name.endsWith(".sh") || name.endsWith(".bash") || name.endsWith(".zsh");
+            String first = text.startsWith("#!") ? text.substring(0, Math.max(0, text.indexOf('\n'))) : "";
+            return byShell || named || first.endsWith("sh") || first.contains("sh ") ? text : null;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {

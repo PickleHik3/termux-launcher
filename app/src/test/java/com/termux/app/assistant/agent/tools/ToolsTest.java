@@ -181,6 +181,28 @@ public class ToolsTest {
         assertEquals(Risk.OVERWRITE, bash().risk(args("command", "echo x > ~/old.txt"), context));
     }
 
+    @Test
+    public void aScriptIsAsRiskyAsWhatItsLinesDo() throws Exception {
+        file(work, "cleanup.sh", "#!/bin/sh\necho tidying\nrm -rf ~/eval-out\n");
+        file(work, "build.sh", "mkdir -p out\necho built > out/log\n");
+        file(work, "outer", "echo first\nsh cleanup.sh\n");
+        file(work, "tool.py", "import shutil\n");
+        assertEquals(Risk.DESTRUCTIVE, bash().risk(args("command", "bash cleanup.sh"), context));
+        assertEquals(Risk.DESTRUCTIVE, bash().risk(args("command", "chmod +x cleanup.sh && ./cleanup.sh"), context));
+        assertEquals(Risk.DESTRUCTIVE, bash().risk(args("command", "sh outer"), context));
+        assertEquals(Risk.CHANGE, bash().risk(args("command", "bash build.sh"), context));
+        assertEquals(Risk.CHANGE, bash().risk(args("command", "python tool.py"), context));
+    }
+
+    @Test
+    public void aFileChangeSaysWhatChangesOnItsCard() throws Exception {
+        assertEquals("edit ~/notes.txt\n- old line\n+ new line\n+ and another",
+            new EditTool().summary(args("path", "~/notes.txt", "edits",
+                new JSONArray().put(args("oldText", "old line", "newText", "new line\nand another")))));
+        assertEquals("write ~/a.txt\n+ 1\n+ 2\n+ 3\n+ 4\n+ 5\n+ 6\n+ … 2 more lines",
+            new WriteTool().summary(args("path", "~/a.txt", "content", "1\n2\n3\n4\n5\n6\n7\n8\n")));
+    }
+
     @Test(timeout = 20_000)
     public void bashEndsAProgramThatRunsTooLongOrIsStopped() throws Exception {
         ToolResult late = run(bash(), "command", "echo started; exec sleep 30", "timeout", 1);

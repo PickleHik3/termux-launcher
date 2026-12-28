@@ -36,6 +36,19 @@ public final class EditTool implements AgentTool {
             .property("edits", new JSONObject().put("type", "array").put("items", edit).put("minItems", 1), true).build();
     }
 
+    /** The file, and under it what goes and what comes in its place, so the user is asked about the change itself. */
+    @NonNull @Override public String summary(@NonNull JSONObject args) {
+        StringBuilder out = new StringBuilder(name()).append(' ').append(args.optString("path"));
+        JSONArray edits = args.optJSONArray("edits");
+        for (int i = 0; edits != null && i < edits.length() && out.length() < Preview.MOST_CHARS; i++) {
+            JSONObject edit = edits.optJSONObject(i);
+            if (edit == null) continue;
+            out.append('\n').append(Preview.lines("- ", edit.optString("oldText"))).append('\n')
+                .append(Preview.lines("+ ", edit.optString("newText")));
+        }
+        return Preview.cut(out.toString());
+    }
+
     /** Outside the chat's folder it is the user's own file that is written over. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");

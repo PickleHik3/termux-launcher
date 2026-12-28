@@ -1535,7 +1535,9 @@ public final class AssistantEngine implements Conversation.Runner {
         if (answered && g.startMs >= 0L && g.firstTokenMs >= g.startMs) {
             duration = now - g.startMs;
             ttft = g.firstTokenMs - g.startMs;
-            if (g.outputTokens >= 0) tokens = g.outputTokens + g.earlierTokens;
+            // Time spent in tools is none of the model's: an agent's answer that worked tells how long it took, no speed.
+            AssistantAgentTurn agent = g.agent;
+            if (g.outputTokens >= 0 && (agent == null || agent.job().isEmpty())) tokens = g.outputTokens + g.earlierTokens;
         }
         // Cut short, a summary keeps the lines it has.
         if (missed != null) {

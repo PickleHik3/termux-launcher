@@ -29,6 +29,12 @@ public final class WriteTool implements AgentTool {
             .string("content", "The whole content of the file", true).build();
     }
 
+    /** The file, and under it the start of what it will hold. */
+    @NonNull @Override public String summary(@NonNull JSONObject args) {
+        String content = args.optString("content");
+        return Preview.cut(name() + " " + args.optString("path") + (content.isEmpty() ? "" : "\n" + Preview.lines("+ ", content)));
+    }
+
     /** A new file is a change wherever it lies; replacing one outside the chat's folder changes the user's own. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");

@@ -1,13 +1,14 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.Risk;
 
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.function.Predicate;
+
 
 /**
  * Guesses from a command's words what it would do. A seat belt for a model's mistakes, never a wall:
@@ -18,7 +19,9 @@ public final class BashRisk {
     private static final Set<String> ROOT = set("su", "sudo", "tsu", "tsudo", "doas", "reboot", "magisk");
     private static final Set<String> DELETES = set("rm", "rmdir", "shred", "dd", "truncate", "mv", "wipefs", "unlink");
     /** Runs what follows it: the words after are looked at as a command of their own. */
-    private static final Set<String> WRAPS = set("command", "env", "nice", "nohup", "time", "exec", "xargs", "eval",
+    /** Hands the file after it to a shell. */
+    private static final Set<String> SHELLS = set("bash", "sh", "zsh", "dash", "source", ".");
+    private static final Set<String> WRAPS = set("source", ".", "command", "env", "nice", "nohup", "time", "exec", "xargs", "eval",
         "bash", "sh", "zsh", "fish", "dash", "busybox", "timeout", "setsid", "stdbuf", "then", "do", "else", "if", "while", "!");
     private static final Set<String> READS = set("ls", "cat", "head", "tail", "grep", "egrep", "fgrep", "rg", "wc", "pwd", "echo",
         "printf", "which", "type", "file", "stat", "du", "df", "ps", "date", "uname", "tree", "sort", "uniq", "cut", "tr",
@@ -42,28 +45,57 @@ public final class BashRisk {
      */
     @NonNull
     public static Risk of(@NonNull String command, boolean inChatFolder) {
-        return of(command, inChatFolder, path -> true);
+        return of(command, inChatFolder, BLIND);
     }
 
-    /**
-     * {@code exists}: whether a file named with its whole path ({@code /…} or {@code ~/…}) is there. Writing
-     * to one that is not makes a file and overwrites nothing.
-     */
+    /** What a command's words name on the phone, for the guess to look at. */
+    public interface Look {
+        /**
+         * Whether a file named with its whole path ({@code /…} or {@code ~/…}) is there. Writing to one
+         * that is not makes a file and overwrites nothing.
+         */
+        boolean exists(@NonNull String path);
+
+        /**
+         * The text of the shell script {@code path} names, or null when it is none that can be read.
+         * {@code byShell}: it was handed to a shell ({@code bash x}), so it is one whatever its name.
+         */
+        @Nullable String script(@NonNull String path, boolean byShell);
+    }
+
+    /** Sees nothing: every file may be there, and no script can be read. */
+    private static final Look BLIND = new Look() {
+        @Override public boolean exists(@NonNull String path) {
+            return true;
+        }
+
+        @Nullable @Override public String script(@NonNull String path, boolean byShell) {
+            return null;
+        }
+    };
+
+    /** A script that runs a script that runs a script: this deep and no further. */
+    private static final int SCRIPTS_DEEP = 3;
+
     @NonNull
-    public static Risk of(@NonNull String command, boolean inChatFolder, @NonNull Predicate<String> exists) {
+    public static Risk of(@NonNull String command, boolean inChatFolder, @NonNull Look look) {
+        return of(command, inChatFolder, look, 0);
+    }
+
+    private static Risk of(String command, boolean inChatFolder, Look look, int depth) {
         // A command that goes elsewhere first writes elsewhere: no path of it counts as the chat's folder.
         boolean stays = inChatFolder && !command.matches("(?s).*(^|[\\s;&|(])(cd|pushd)\\s.*");
         Risk worst = Risk.READ;
         // 2>&1 writes no file, and &>file is >file: neither may be split at its &.
         command = command.replaceAll("[0-9]*>&[0-9-]+", " ").replaceAll("&>", ">");
         for (String part : command.split("\\|\\||&&|[;|&\\n(){}`]|\\$\\(")) {
-            Risk risk = part(part.trim(), stays, exists);
+            Risk risk = part(part.trim(), stays, look, depth);
             if (risk.compareTo(worst) > 0) worst = risk;
         }
         return worst;
     }
 
-    private static Risk part(String part, boolean stays, Predicate<String> exists) {
+    private static Risk part(String part, boolean stays, Look look, int depth) {
         if (part.isEmpty()) return Risk.READ;
         String[] words = part.split("\\s+");
         Risk worst = Risk.READ;
@@ -78,15 +110,17 @@ public final class BashRisk {
             target = bare(target);
             if (target.isEmpty() || target.equals("/dev/null") || target.equals("/dev/stderr") || target.equals("/dev/stdout")) continue;
             boolean makes = (target.startsWith("/") || target.startsWith("~/")) && !target.contains("$") && !target.contains("*")
-                && !exists.test(target);
+                && !look.exists(target);
             worst = max(worst, appends || makes || (stays && inside(target)) ? Risk.CHANGE : Risk.OVERWRITE);
         }
         int first = 0;
         boolean fed = false;
+        boolean byShell = false;
         while (first < words.length) {
             String word = bare(words[first]);
             // xargs hands the command paths nobody sees here.
             fed |= name(word).equals("xargs");
+            byShell |= SHELLS.contains(name(word));
             // VAR=value before a command, a wrapper, or a wrapper's own option or number.
             boolean skipped = word.matches("[A-Za-z_][A-Za-z0-9_]*=.*") || WRAPS.contains(name(word))
                 || (first > 0 && (word.startsWith("-") || word.matches("[0-9.]+[smhd]?")));
@@ -94,6 +128,9 @@ public final class BashRisk {
             first++;
         }
         if (first >= words.length) return worst;
+        // A script does what its lines do: a delete in it is a delete, though the command names none.
+        String script = depth >= SCRIPTS_DEEP ? null : look.script(bare(words[first]), byShell);
+        if (script != null) worst = max(worst, of(script, stays, look, depth + 1));
         String command = name(bare(words[first]));
         String[] rest = Arrays.copyOfRange(words, first + 1, words.length);
         return max(worst, command(command, rest, stays && !fed));
@@ -144,7 +181,8 @@ public final class BashRisk {
             case "kill":
             case "pkill":
             case "killall":
-                return Risk.DESTRUCTIVE;
+                // Ends a program, maybe the user's own; nothing of theirs on disk is lost by it.
+                return Risk.OVERWRITE;
             case "tee":
                 for (String word : rest) {
                     String path = bare(word);

@@ -180,7 +180,7 @@ public class AssistantAgentLoopTest {
         assertEquals("echo hi from script\n", text(new File(home, ".assistant/chats/" + chat + "/hello.sh")));
         AssistantJob job = AssistantJob.fromJson(answer.job);
         assertEquals(2, job.steps.size());
-        assertEquals("write hello.sh", job.steps.get(0).command);
+        assertEquals("write hello.sh\n+ echo hi from script", job.steps.get(0).command);
         assertEquals("sh hello.sh", job.steps.get(1).command);
         assertEquals(AssistantJob.State.DONE, job.steps.get(1).state);
         assertEquals("hi from script\n", job.steps.get(1).output);
@@ -237,7 +237,7 @@ public class AssistantAgentLoopTest {
         replies.add(new String[] {"", "bash", "{\"command\":\"rm ~/a.txt\"}"});
         replies.add("Gone.");
         assertTrue(engine.send(chat, "now delete it"));
-        assertEquals(List.of("write ~/a.txt", "rm ~/a.txt"), asked);
+        assertEquals(List.of("write ~/a.txt\n+ b", "rm ~/a.txt"), asked);
     }
 
     @Test
@@ -293,7 +293,7 @@ public class AssistantAgentLoopTest {
         asked.clear();
         assertTrue(engine.send(chat, "twice more, and change my file"));
         assertEquals(2, asked.size());
-        assertEquals("write ~/mine.txt", asked.get(1));
+        assertEquals("write ~/mine.txt\n+ y", asked.get(1));
     }
 
     @Test

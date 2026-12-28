@@ -28,7 +28,7 @@ public class BashRiskTest {
     @Test
     public void writingOverTheUsersOwnFilesIsAnOverwrite() {
         is(Risk.OVERWRITE, "echo x > ~/.bashrc", "echo x >/sdcard/file", "cat a &> /sdcard/log", "sed -i s/a/b/ file",
-            "chmod -R 777 ~", "ls | tee ~/log.txt", "cd ~ && echo x > notes.txt");
+            "chmod -R 777 ~", "ls | tee ~/log.txt", "cd ~ && echo x > notes.txt", "kill -9 123", "pkill -f server.py");
     }
 
     @Test
@@ -37,7 +37,7 @@ public class BashRiskTest {
             "mv a ~/b", "echo x > ~/a; rm ~/b",
             "git reset --hard HEAD~1", "git clean -fd", "git push --force", "git checkout -- .", "pkg uninstall vim",
             "find . -name '*.tmp' -delete", "find ~ -type f -exec rm {} +", "ls | xargs rm", "bash -c 'rm -rf ~/x'",
-            "true; rm /etc/hosts", "echo $(rm ~/x)", "timeout 5 rm ~/x", "dd if=/dev/zero of=/sdcard/img", "kill -9 123",
+            "true; rm /etc/hosts", "echo $(rm ~/x)", "timeout 5 rm ~/x", "dd if=/dev/zero of=/sdcard/img",
             "if true; then rm ~/x; fi", "nohup rm ~/x &");
     }
 
