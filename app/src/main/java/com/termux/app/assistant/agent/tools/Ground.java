@@ -109,6 +109,12 @@ final class Ground {
         return new Ground(look, file, null, false, false, false, why, depth);
     }
 
+    /** The same for a program told to work in {@code folder}. */
+    @NonNull
+    Ground in(@NonNull String folder) {
+        return at(hole(folder) < 0 ? whole(folder) : null, sure, own(folder + "/."), closed);
+    }
+
     /** The same with nobody reading the lines. */
     @NonNull
     Ground quiet() {
@@ -160,6 +166,15 @@ final class Ground {
     Risk puts(@NonNull String from, @NonNull String to) {
         boolean folder = to.endsWith("/") || hole(to) < 0 && look.folder(whole(to));
         return writes(folder ? to + (to.endsWith("/") ? "" : "/") + from.substring(from.lastIndexOf('/') + 1) : to);
+    }
+
+    /** What unpacking into {@code folder} does: what lies there may give way, and what that is nobody sees here. */
+    @NonNull
+    Risk fills(@NonNull String folder) {
+        String inside = folder.equals(".") ? "x" : folder + (folder.endsWith("/") ? "x" : "/x");
+        if (own(inside)) return Risk.CHANGE;
+        boolean known = hole(folder) < 0 && (folder.startsWith("/") || folder.startsWith("~") || at != null && sure);
+        return known && !look.exists(whole(folder)) ? Risk.CHANGE : Risk.OVERWRITE;
     }
 
     /** Where in {@code path} stands what only running it would tell. */

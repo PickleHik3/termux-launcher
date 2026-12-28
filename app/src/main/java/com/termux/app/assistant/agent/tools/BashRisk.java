@@ -1,5 +1,9 @@
 package com.termux.app.assistant.agent.tools;
 
+import static com.termux.app.assistant.agent.tools.CommandRisk.bare;
+import static com.termux.app.assistant.agent.tools.CommandRisk.max;
+import static com.termux.app.assistant.agent.tools.CommandRisk.set;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
@@ -7,8 +11,6 @@ import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -21,22 +23,21 @@ import java.util.regex.Pattern;
  */
 public final class BashRisk {
     private static final Pattern PYTHON = Pattern.compile("python[0-9.]*");
-    private static final Set<String> ROOT = set("su", "sudo", "tsu", "tsudo", "doas", "reboot", "magisk");
-    private static final Set<String> DELETES = set("rm", "rmdir", "shred", "dd", "truncate", "mv", "wipefs", "unlink");
     /** Hands the file after it to a shell. */
     private static final Set<String> SHELLS = set("bash", "sh", "zsh", "dash", "source", ".");
     /** Runs what follows it: the words after are looked at as a command of their own. */
     private static final Set<String> WRAPS = set("source", ".", "command", "env", "nice", "nohup", "time", "exec", "xargs", "eval",
-        "bash", "sh", "zsh", "fish", "dash", "busybox", "timeout", "setsid", "stdbuf", "then", "do", "else", "if", "while", "!");
-    private static final Set<String> READS = set("ls", "cat", "head", "tail", "grep", "egrep", "fgrep", "rg", "wc", "pwd", "echo",
-        "printf", "which", "type", "file", "stat", "du", "df", "ps", "date", "uname", "tree", "sort", "uniq", "cut", "tr",
-        "jq", "diff", "cmp", "id", "whoami", "test", "[", "[[", "true", "false", "cd", "less", "more", "basename", "dirname",
-        "realpath", "readlink", "sleep", "nproc", "free", "uptime", "hostname", "getprop", "column", "fold", "nl", "tac",
-        "md5sum", "sha1sum", "sha256sum", "xxd", "hexdump", "strings", "awk", "printenv", "fd", "locate", "man", "help",
-        "seq", "expr", "top", "htop", "pgrep", "lsof", "ip", "ifconfig", "ping", "dig", "nslookup", "export", "set", "fi", "done");
-    private static final Set<String> GIT_READS = set("status", "log", "diff", "show", "blame", "ls-files", "rev-parse",
-        "describe", "remote", "config", "shortlog", "grep", "reflog", "ls-remote", "cat-file", "fetch", "version", "help");
-
+        "bash", "sh", "zsh", "fish", "dash", "busybox", "timeout", "setsid", "stdbuf", "ionice", "builtin", "parallel", "watch",
+        "then", "do", "else", "elif", "if", "while", "until", "!");
+    /** Hand the command they run paths nobody sees here. */
+    private static final Set<String> FEEDS = set("xargs", "parallel");
+    /** The options of those that take the next word: it is not the command. */
+    private static final Pattern TAKES = Pattern.compile("(xargs|parallel) (-[0rtpx]*[IdnPLsaEjNS]|--(max-args|max-procs|max-chars|max-lines|delimiter|arg-file|jobs|delay))"
+        + "|timeout (-[sk]|--signal|--kill-after)|nice (-n|--adjustment)|ionice -[cnp]|env (-[uC]|--unset|--chdir)|exec -a|time (-[fo]|--format|--output)"
+        + "|stdbuf -[ioe]|(ba|z|da)?sh (-[oO]|--rcfile|--init-file)|watch (-n|--interval)");
+    private static final Pattern SETS_LAUNCHER = Pattern.compile("\\blauncherctl\\s+(config|look|layout|wallpaper)\\s+(set|reset|apply)\\b");
+    /** What follows runs on another machine, or in another system on this one: no path there is the chat's. */
+    private static final Pattern ELSEWHERE = Pattern.compile("(^|[\\s;&|(\"'])(ssh|adb[ \\t]+shell|proot-distro[ \\t]+login)\\s");
     /** What may name a place outside the folder a command runs in, for a variable to hold. */
     private static final Pattern REACHES_OUT = Pattern.compile("~|\\.\\.|`|(^|[\\s=\"':])/|\\$\\{?[A-Z_]|\\bread\\b"
         + "|\\$\\((?!\\(|\\s*(ls|seq|basename|date|echo|printf|find|sort)\\b)");
@@ -45,7 +46,7 @@ public final class BashRisk {
     private static final Pattern WHOLE_PATH = Pattern.compile("(?<![\\w.*])~?/[^\\s\"';|&()<>]*");
     /** What a script was handed when it was run. */
     private static final Pattern HANDED = Pattern.compile("\\$\\{?[0-9@*]");
-    private static final Pattern GOES = Pattern.compile("(^|[\\s;&|(])(cd|pushd)(?=[\\s;&|)]|$)[ \\t]*(\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s;&|()]*)");
+    private static final Pattern GOES = Pattern.compile("(^|[\\s;&|(\"'])(cd|pushd)(?=[\\s;&|)]|$)[ \\t]*(\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s;&|()]*)");
     private static final Pattern HOME = Pattern.compile("\\$HOME\\b|\\$\\{HOME\\}");
     /** To the folder the script lies in. */
     private static final Pattern GOES_HOME = Pattern.compile(
@@ -54,10 +55,6 @@ public final class BashRisk {
     private static final Pattern SED = Pattern.compile("(\\bsed(?:[ \\t]+-\\S+)*[ \\t]+|[ \\t]-e[ \\t]+)('[^']*'|\"[^\"`(]*\")");
 
     private BashRisk() {
-    }
-
-    private static Set<String> set(String... words) {
-        return new HashSet<>(Arrays.asList(words));
     }
 
     /**
@@ -84,6 +81,11 @@ public final class BashRisk {
         return lines;
     }
 
+    /** Whether it changes a setting or the look of the launcher, which the launcher tool does with Undo. */
+    public static boolean setsLauncher(@NonNull String command) {
+        return SETS_LAUNCHER.matcher(command.replaceAll("[\"'\\\\]", "")).find();
+    }
+
     @NonNull
     static Risk of(@NonNull String command, @NonNull Ground from) {
         InlinePython python = InlinePython.in(plain(command));
@@ -97,11 +99,12 @@ public final class BashRisk {
     private static String plain(String command) {
         String text = SED.matcher(command).replaceAll("$1s");
         text = HOME.matcher(text).replaceAll("~").replace("{}", "$FOUND");
-        // 2>&1 writes no file, and &>file is >file: neither may be split at its &.
-        return text.replaceAll("[0-9]*>&[0-9-]+", " ").replaceAll("&>", ">");
+        // 2>&1 writes no file, and &>file and >|file are >file: none may be split at its sign.
+        return text.replaceAll("[0-9]*>&[0-9-]+", " ").replace("&>", ">").replace(">|", ">");
     }
 
     private static Ground ground(String text, Ground from) {
+        if (ELSEWHERE.matcher(text).find()) return from.fed();
         String at = from.at;
         boolean sure = from.sure;
         boolean stays = from.stays;
@@ -163,25 +166,40 @@ public final class BashRisk {
             target = bare(target);
             if (!target.isEmpty()) worst = max(worst, here.writes(target));
         }
+        return max(worst, words(words, here));
+    }
+
+    /** What the program that {@code words} begin with does, whatever stands before it. */
+    @NonNull
+    static Risk words(@NonNull String[] words, @NonNull Ground from) {
+        Ground here = from;
         int first = 0;
         boolean byShell = false;
-        while (first < words.length) {
+        String wrap = "";
+        for (; first < words.length; first++) {
             String word = bare(words[first]);
-            // xargs hands the command paths nobody sees here.
-            if (name(word).equals("xargs")) here = here.fed();
-            byShell |= SHELLS.contains(name(word));
-            // VAR=value before a command, a wrapper, or a wrapper's own option or number.
-            boolean skipped = word.matches("[A-Za-z_][A-Za-z0-9_]*=.*") || WRAPS.contains(name(word))
-                || (first > 0 && (word.startsWith("-") || word.matches("[0-9.]+[smhd]?")));
-            if (!skipped) break;
-            first++;
+            // \rm is rm, not what the user has made of it.
+            String name = name(word.replace("\\", ""));
+            if (WRAPS.contains(name)) {
+                wrap = name;
+                if (FEEDS.contains(name)) here = here.fed();
+                byShell |= SHELLS.contains(name);
+            } else if (first > 0 && word.startsWith("-")) {
+                if (wrap.equals("env") && word.matches("-C.*|--chdir.*")) here = here.fed();
+                if (TAKES.matcher(wrap + " " + word).matches()) first++;
+            } else if (!word.matches("[A-Za-z_][A-Za-z0-9_]*=.*") && !(first > 0 && word.matches("|[0-9.]+[smhd]?"))) {
+                // VAR=value before a command, and a wrapper's number, are passed over as well.
+                break;
+            }
         }
-        if (first >= words.length) return worst;
-        String[] rest = Arrays.copyOfRange(words, first + 1, words.length);
-        String command = name(bare(words[first]));
+        if (first >= words.length) return Risk.READ;
+        // What is left of a find after its first command or bracket.
+        if (words[first].startsWith("-")) return CommandRisk.finds(words, here);
+        String[] rest = CommandRisk.from(words, first + 1);
+        String command = name(bare(words[first]).replace("\\", ""));
         // A script does what its lines do: a delete in it is a delete, though the command names none.
-        worst = max(worst, PYTHON.matcher(command).matches() ? python(rest, here) : script(bare(words[first]), byShell, here));
-        return max(worst, command(command, rest, here));
+        Risk scripts = PYTHON.matcher(command).matches() ? python(rest, here) : script(bare(words[first]), byShell, here);
+        return max(scripts, CommandRisk.of(command, rest, here));
     }
 
     /** What the script {@code named} does, READ when it is none that can be read. */
@@ -220,7 +238,7 @@ public final class BashRisk {
             if (word.equals("-m")) {
                 if (i + 1 >= rest.length) return Risk.READ;
                 String module = bare(rest[i + 1]);
-                return module.equals("pip") ? command(module, Arrays.copyOfRange(rest, i + 2, rest.length), here)
+                return module.equals("pip") ? CommandRisk.of(module, CommandRisk.from(rest, i + 2), here)
                     : program(module.replace('.', '/') + ".py", here);
             }
             if (word.equals("-W") || word.equals("-X")) i++;
@@ -234,161 +252,9 @@ public final class BashRisk {
         return text == null ? Risk.READ : PythonRisk.of(text, here.script(named));
     }
 
-    private static Risk command(String command, String[] rest, Ground here) {
-        if (ROOT.contains(command)) return Risk.ALWAYS;
-        if (command.equals("launcherctl") && has(rest, "root", "reboot", "bootloader", "recovery")) return Risk.ALWAYS;
-        // The launcher's settings are the user's own, like their files; the launcher tool changes them with Undo.
-        // What it prints goes to the model's service: the user's notifications are asked about each time.
-        if (command.equals("launcherctl") && has(rest, "notifications")) return Risk.ALWAYS;
-        if (command.equals("launcherctl") && has(rest, "config") && OwnTerms.set(rest)) return Risk.ALWAYS;
-        if (command.equals("launcherctl")) return has(rest, "config") && has(rest, "set") ? Risk.OVERWRITE
-            : has(rest, "get", "list", "export", "battery") ? Risk.READ : Risk.CHANGE;
-        if (command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
-        if (DELETES.contains(command)) {
-            // dd names its file as of=path.
-            boolean named = false;
-            for (String word : rest) {
-                String path = bare(word);
-                if (path.startsWith("of=")) path = path.substring(3);
-                else if (path.isEmpty() || path.startsWith("-") || path.contains("=")) continue;
-                named = true;
-                if (here.loses(path) == Risk.DESTRUCTIVE) return Risk.DESTRUCTIVE;
-            }
-            // What it deletes stands where it cannot be read.
-            return named ? Risk.CHANGE : Risk.DESTRUCTIVE;
-        }
-        switch (command) {
-            case "git":
-                return git(rest);
-            case "find":
-                return has(rest, "-delete") || has(rest, "-exec", "-execdir", "-ok") ? execs(rest, here) : Risk.READ;
-            case "sed":
-                if (!has(rest, "-i", "--in-place") && !hasStart(rest, "-i")) return Risk.READ;
-                return sed(rest, here);
-            case "cp":
-            case "install":
-                return copies(rest, here);
-            case "curl":
-            case "wget":
-                return fetches(command, rest, here);
-            case "pkg":
-            case "apt":
-            case "apt-get":
-            case "pacman":
-            case "pip":
-            case "pip3":
-            case "npm":
-            case "cargo":
-            case "nix-env":
-                return has(rest, "remove", "uninstall", "purge", "autoremove", "-R", "-Rs", "-Rns", "clean", "-e", "--uninstall")
-                    ? Risk.DESTRUCTIVE : has(rest, "list", "search", "show", "info", "list-installed", "-Q", "-Qs", "-Ss", "-q")
-                    ? Risk.READ : Risk.CHANGE;
-            case "chmod":
-            case "chown":
-                return has(rest, "-R", "--recursive") ? Risk.OVERWRITE : Risk.CHANGE;
-            case "kill":
-            case "pkill":
-            case "killall":
-                // Ends a program, maybe the user's own; nothing of theirs on disk is lost by it. -0 and -l only look.
-                return has(rest, "-0", "-l", "-L") ? Risk.READ : Risk.OVERWRITE;
-            case "tee":
-                Risk writes = Risk.CHANGE;
-                for (String word : rest) if (!word.startsWith("-") && !bare(word).isEmpty()) writes = max(writes, here.writes(bare(word)));
-                return writes;
-            default:
-                return READS.contains(command) ? Risk.READ : Risk.CHANGE;
-        }
-    }
-
-    private static Risk git(String[] rest) {
-        String verb = "";
-        for (String word : rest) {
-            if (word.startsWith("-")) continue;
-            verb = bare(word);
-            break;
-        }
-        if (verb.equals("reset") && has(rest, "--hard")) return Risk.DESTRUCTIVE;
-        if (verb.equals("clean") || verb.equals("restore") || verb.equals("rm") || verb.equals("filter-branch")) return Risk.DESTRUCTIVE;
-        if (verb.equals("checkout") && has(rest, "--", ".", "-f", "--force")) return Risk.DESTRUCTIVE;
-        if (verb.equals("push") && has(rest, "-f", "--force", "--force-with-lease", "--delete", "--mirror")) return Risk.DESTRUCTIVE;
-        if (verb.equals("branch") && has(rest, "-D", "-d", "--delete")) return Risk.DESTRUCTIVE;
-        if (verb.equals("stash") && has(rest, "drop", "clear")) return Risk.DESTRUCTIVE;
-        if (verb.equals("branch") || verb.equals("tag") || verb.equals("stash")) return rest.length <= 1 || has(rest, "list", "-l", "-a", "-r", "-v", "-vv") ? Risk.READ : Risk.CHANGE;
-        return GIT_READS.contains(verb) ? Risk.READ : Risk.CHANGE;
-    }
-
-    /** {@code find … -exec cmd}: what the command it runs would do; {@code -delete} deletes. */
-    private static Risk execs(String[] rest, Ground here) {
-        if (has(rest, "-delete")) return Risk.DESTRUCTIVE;
-        for (int i = 0; i + 1 < rest.length; i++) {
-            if (!rest[i].equals("-exec") && !rest[i].equals("-execdir") && !rest[i].equals("-ok")) continue;
-            String command = name(bare(rest[i + 1]));
-            // What find hands it are found paths, not the chat's folder for sure.
-            if (DELETES.contains(command)) return Risk.DESTRUCTIVE;
-            return max(Risk.CHANGE, command(command, Arrays.copyOfRange(rest, i + 2, rest.length), here.fed()));
-        }
-        return Risk.CHANGE;
-    }
-
-    private static boolean has(String[] words, String... any) {
-        for (String word : words) {
-            String bare = bare(word);
-            for (String one : any) if (bare.equals(one)) return true;
-        }
-        return false;
-    }
-
-    /** In place: which files, after the word that says what to do with them. */
-    private static Risk sed(String[] rest, Ground here) {
-        Risk worst = Risk.CHANGE;
-        boolean told = false;
-        for (int i = 0; i < rest.length; i++) {
-            String word = bare(rest[i]);
-            if (word.equals("-e") || word.equals("-f") || word.equals("--expression") || word.equals("--file")) {
-                told = true;
-                i++;
-            } else if (!word.isEmpty() && !word.startsWith("-")) {
-                if (told) worst = max(worst, here.writes(word));
-                told = true;
-            }
-        }
-        return worst;
-    }
-
-    private static Risk copies(String[] rest, Ground here) {
-        List<String> paths = new ArrayList<>();
-        for (String word : rest) if (!word.startsWith("-") && !bare(word).isEmpty()) paths.add(bare(word));
-        Risk worst = Risk.CHANGE;
-        if (has(rest, "-n", "--no-clobber")) return worst;
-        for (int i = 0; i + 1 < paths.size(); i++) worst = max(worst, here.puts(paths.get(i), paths.get(paths.size() - 1)));
-        return worst;
-    }
-
-    private static Risk fetches(String command, String[] rest, Ground here) {
-        Risk worst = Risk.CHANGE;
-        for (int i = 0; i + 1 < rest.length; i++) {
-            boolean names = rest[i].matches(command.equals("curl") ? "-[a-zA-Z#]*o|--output" : "-[a-zA-Z]*[oO]|--output-document|--output-file");
-            if (names && !rest[i + 1].equals("-")) worst = max(worst, here.writes(bare(rest[i + 1])));
-        }
-        return worst;
-    }
-
-    private static boolean hasStart(String[] words, String start) {
-        for (String word : words) if (bare(word).startsWith(start) && !bare(word).startsWith("--")) return true;
-        return false;
-    }
-
-    private static String bare(String word) {
-        return word.replace("\"", "").replace("'", "");
-    }
-
     /** {@code /usr/bin/rm} is {@code rm}. */
     private static String name(String word) {
         int slash = word.lastIndexOf('/');
         return slash < 0 ? word : word.substring(slash + 1);
-    }
-
-    private static Risk max(Risk a, Risk b) {
-        return a.compareTo(b) >= 0 ? a : b;
     }
 }
