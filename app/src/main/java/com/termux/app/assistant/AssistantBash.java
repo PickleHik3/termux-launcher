@@ -30,10 +30,11 @@ final class AssistantBash implements BashTool.Starter {
      * Runs before the command, and then it: the programs people know in colour print in colour, but only
      * what goes straight to where the command's own output goes. In a pipe, a file or $(…) they print as
      * ever, so no script reads a colour. The model never sees one either ({@code PrintedText}).
+     * ls alone needs a TERM with colours: under a dumb one it leaves them out whatever it is told.
      */
     static final String COLOURS =
         "__coloured() { [ -p /proc/self/fd/1 ] && [ /proc/self/fd/1 -ef /proc/$$/fd/1 ]; }; "
-            + "ls() { if __coloured; then COLORTERM=1 command ls --color=always \"$@\"; else command ls \"$@\"; fi; }; "
+            + "ls() { if __coloured; then TERM=xterm command ls --color=always \"$@\"; else command ls \"$@\"; fi; }; "
             + "grep() { if __coloured; then command grep --color=always \"$@\"; else command grep \"$@\"; fi; }; "
             + "rg() { if __coloured; then command rg --color=always \"$@\"; else command rg \"$@\"; fi; }; "
             + "diff() { if __coloured; then command diff --color=always \"$@\"; else command diff \"$@\"; fi; }; "

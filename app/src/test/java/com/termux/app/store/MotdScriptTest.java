@@ -151,7 +151,8 @@ public class MotdScriptTest {
         background("#0E1A15");
         for (String language : LANGUAGES) {
             install(language);
-            String output = run(80, true);
+            // Wide enough for a sh that counts bytes: at 80 columns dash breaks a Russian link.
+            String output = run(200, true);
             assertTrue(language, output.contains("\033_G"));
             android.content.Context app = RuntimeEnvironment.getApplication();
             assertEquals(language, app.getString(com.termux.R.string.motd_guide), linkText(output, GUIDE));
