@@ -113,7 +113,7 @@ public final class AssistantEngine implements Conversation.Runner {
     /** The phone's notifications; null means "What did I miss?" is a question like any other. */
     @Nullable private volatile AssistantMissedSource missedSource;
     private AssistantApprovals approvals = AssistantApprovals.shared();
-    /** How a model that takes tools is answered as an agent (ADR 0077); null means every model is guided. */
+    /** How an online model that takes tools is answered (ADR 0077); null means every model is guided. */
     @Nullable private volatile AssistantAgent agent;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
@@ -184,7 +184,7 @@ public final class AssistantEngine implements Conversation.Runner {
         volatile long startMs = -1L;
         volatile long firstTokenMs = -1L;
         volatile int outputTokens = -1;
-        /** Output tokens of the requests before this one, for a help answer that took several. */
+        /** Output tokens of the requests before this one, for an answer that took several. */
         int earlierTokens;
         volatile boolean loading;
         /** Settings turn: what the model was offered, and the tool calls it streamed, by index. */
@@ -193,19 +193,8 @@ public final class AssistantEngine implements Conversation.Runner {
         final java.util.TreeMap<Integer, JSONObject> toolCalls = new java.util.TreeMap<>();
         /** Settings turn: what the model wrote for a call the server refused to parse; null when none. */
         @Nullable String refusedCall;
-        /** A cloud model's help turn: the guide its tool calls are answered from; null otherwise. */
-        @Nullable AssistantHelpTurn help;
-        /** An online answer that may work in the Assistant's terminal; null otherwise. */
-        @Nullable volatile AssistantTerminalTurn terminal;
         /** This answer is an agent's: its calls, as the page shows them; null otherwise. */
         @Nullable volatile AssistantAgentTurn agent;
-        /** Requests of this answer that called the terminal, and calls the server could not parse. */
-        int jobRounds;
-        int lostCalls;
-        /** A help turn's answering request: the chat, and the system prompt and tools without the guide's. */
-        @Nullable ContextFitter.Result fit;
-        @Nullable String answerSystem;
-        @Nullable JSONArray answerTools;
 
         Generation(long chatId, @Nullable String userText, long retryMessageId) {
             this.chatId = chatId;
@@ -378,9 +367,7 @@ public final class AssistantEngine implements Conversation.Runner {
     private static AssistantJob jobOf(@Nullable Generation g) {
         if (g == null) return null;
         AssistantAgentTurn agent = g.agent;
-        if (agent != null) return agent.job();
-        AssistantTerminalTurn turn = g.terminal;
-        return turn == null ? null : turn.job();
+        return agent == null ? null : agent.job();
     }
 
     @Override
@@ -623,10 +610,12 @@ public final class AssistantEngine implements Conversation.Runner {
         controlExecutor.execute(() -> {
             cancelCall(g);
             finish(g, AssistantMessage.STATE_STOPPED, null);
-            AssistantTerminalTurn turn = g.terminal;
-            if (turn != null) turn.onStopped();
             AssistantAgentTurn agent = g.agent;
-            if (agent != null) agent.end();
+            if (agent == null) return;
+            agent.end();
+            // What it left running stops too. A program an earlier answer started runs on.
+            AssistantTerminal shell = terminal;
+            if (shell != null && agent.leftRunning()) shell.interrupt(g.chatId);
         });
     }
 
@@ -709,7 +698,6 @@ public final class AssistantEngine implements Conversation.Runner {
     /** Asks the model for the answer to what stands before it, and ends it. */
     private void answer(Generation g) {
         List<AssistantMessage> stored = before(g);
-        String ranEarlier = AssistantTerminalTurn.earlier(stored);
         int window = windowSource.servingWindowTokens();
         if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
         String system = null;
@@ -725,17 +713,18 @@ public final class AssistantEngine implements Conversation.Runner {
             sumUp(g, notifications, modelId, window);
             return;
         }
-        // An online model that takes no tools gets what an on-device one does, with nothing to call.
-        boolean toolless = remote && toolless(modelId);
-        boolean cloud = remote && !toolless;
         AssistantAgent agent = this.agent;
-        if (cloud && agent != null && agent.enabled() && !stored.isEmpty()) {
+        if (remote && agent != null && !toolless(modelId) && !stored.isEmpty()) {
+            AssistantTerminal shell = terminal;
+            // Only while the page shows what is shared. A model that turns out to take no tools still gets it with this question.
+            if (shell != null) g.shown = AssistantTerminalTools.shown(shell.shared(g.chatId), window);
             agentAnswer(g, agent, modelId, stored, tells);
             return;
         }
+        // An online model that takes no tools gets what an on-device one does, with nothing to call.
         AssistantHelpTurn help = request.isEmpty() ? null : help();
         // Offered settings, a small model answers every question with "I can only change settings".
-        boolean onlyAsks = !cloud && help != null && AssistantAsk.isQuestion(request);
+        boolean onlyAsks = help != null && AssistantAsk.isQuestion(request);
         if (registrySupplier != null && !request.isEmpty() && !onlyAsks) {
             try {
                 g.registry = registrySupplier.get();
@@ -748,13 +737,13 @@ public final class AssistantEngine implements Conversation.Runner {
                 g.shortlist = null;
             }
             if (g.shortlist != null && !g.shortlist.offered.isEmpty()) {
-                boolean explains = !cloud && help != null;
-                system = toolless ? AssistantSettingsTurn.writtenInstructions(g.shortlist)
+                boolean explains = help != null;
+                system = remote ? AssistantSettingsTurn.writtenInstructions(g.shortlist)
                     : explains ? AssistantSettingsTurn.localInstructions(g.shortlist)
                     : AssistantSettingsTurn.instructions(g.shortlist);
                 tools = AssistantSettingsTurn.tools(g.shortlist, !explains);
                 window = Math.max(window / 2, window - AssistantSettingsTurn.reserveTokens(system, tools));
-                if (toolless) tools = null;
+                if (remote) tools = null;
             }
         }
         boolean settingsTurn = system != null;
@@ -763,47 +752,15 @@ public final class AssistantEngine implements Conversation.Runner {
             system = MoodTagPrompt.TEXT;
             window = Math.max(window / 2, window - MoodTagPrompt.TOKENS);
         }
-        if (!settingsTurn && !cloud && help != null) {
+        if (!settingsTurn && help != null) {
             system = system == null ? AssistantHelpTurn.LOCAL_INSTRUCTIONS
                 : AssistantHelpTurn.LOCAL_INSTRUCTIONS + "\n\n" + system;
             window = Math.max(window / 2, window - AssistantHelpTurn.LOCAL_INSTRUCTIONS.length() / 3);
         }
-        AssistantTerminal shell = terminal;
-        if (cloud && shell != null) {
-            g.terminal = new AssistantTerminalTurn(shell, approvals, g.chatId, g.messageId, () -> g.stopped,
-                job -> onJob(g, job));
-            String works = AssistantTerminalTurn.instructions(shell.shellName());
-            if (ranEarlier != null) works += "\n\n" + ranEarlier;
-            system = system == null ? works : works + "\n\n" + system;
-            tools = joined(AssistantTerminalTurn.tools(), tools);
-            window = Math.max(window / 2, window - AssistantTerminalTurn.reserveTokens());
-        }
-        // Only while the page shows what is shared. A model that just turned out to take no tools still gets it with this question.
-        if (cloud && shell != null) g.shown = AssistantTerminalTurn.shown(shell.shared(g.chatId), window);
         String shown = remote ? g.shown : null;
-        if (shown != null) {
-            String says = AssistantTerminalTurn.SHARED_INSTRUCTIONS + (cloud ? AssistantTerminalTurn.SHARED_WORK : "");
-            system = system == null ? says : system + "\n\n" + says;
-        }
-        g.answerSystem = system;
-        g.answerTools = tools;
-        if (cloud && !history.isEmpty() && history.get(history.size() - 1).guide != null) {
-            // Retried on a cloud model after an on-device one: the tools find the sections now.
-            AssistantMessage question = history.get(history.size() - 1);
-            store.setGuide(question.id, null);
-            history = new java.util.ArrayList<>(history);
-            history.set(history.size() - 1, question.withGuide(null));
-        }
-        if (help != null && cloud) {
-            // A cloud model finds its sections with the guide tools, beside any settings ones.
-            g.help = help;
-            system = system == null ? AssistantHelpTurn.INSTRUCTIONS
-                : AssistantHelpTurn.INSTRUCTIONS + "\n\n"
-                    + (settingsTurn ? AssistantHelpTurn.SETTINGS_FIRST + "\n\n" : "") + system;
-            tools = joined(AssistantHelpTurn.tools(), tools);
-            window = Math.max(window / 2, window - AssistantHelpTurn.reserveTokens());
-        } else if (!cloud && !history.isEmpty() && history.get(history.size() - 1).isUser()) {
-            // An on-device model gets one request: the best sections ride along with the question,
+        if (shown != null) system = system == null ? AssistantTerminalTools.SHARED_LOOK : system + "\n\n" + AssistantTerminalTools.SHARED_LOOK;
+        if (!history.isEmpty() && history.get(history.size() - 1).isUser()) {
+            // A small model gets one request: the best sections ride along with the question,
             // and stay with it, so the chat is sent the same way every later turn.
             String excerpts = help == null ? null : help.excerpts(request,
                 AssistantHelpTurn.excerptBudget(window));
@@ -820,44 +777,15 @@ public final class AssistantEngine implements Conversation.Runner {
             history = new java.util.ArrayList<>(history);
             history.set(history.size() - 1, question.withGuide(question.guide == null ? shown : question.guide + "\n\n" + shown));
         }
-        ContextFitter.Result fit = ContextFitter.fit(history, window);
-        g.fit = fit;
-        JSONObject body;
+        String body;
         try {
-            body = bodyObject(fit, system, tools, null, modelId);
+            body = bodyObject(ContextFitter.fit(history, window), system, tools, modelId).toString();
         } catch (JSONException e) {
             finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
             return;
         }
         g.startMs = clock.getAsLong();
-        for (int round = 1; ; round++) {
-            if (!request(g, body.toString())) return;
-            // Refused later, the work is done and stands on the card; and the user may have chosen another model.
-            if (round == 1 && g.toolsRefused && !toolless && modelId != null && modelId.equals(modelId()) && !g.stopped) {
-                Log.i(LOG_TAG, "The model takes no tools; asking again without");
-                withoutTools.put(served(modelId), clock.getAsLong());
-                forgetTurn(g);
-                answer(g);
-                return;
-            }
-            if (g.stopped || g.errorCode != null) break;
-            JSONObject next;
-            try {
-                next = nextJobRound(g, body);
-                if (next == null && g.help != null && !worked(g)) next = nextHelpRound(g, body, request, round);
-                if (next != null) {
-                    // A command can wait long for the user's word, and another service may have been chosen meanwhile.
-                    String asked = modelId();
-                    next.put("model", asked);
-                    if (g.tellsNotifications && TaiCallerRequests.isRemoteModel(asked)
-                        && (notifications == null || !Boolean.TRUE.equals(notifications.sends()))) g.stopped = true;
-                }
-            } catch (JSONException e) {
-                next = null;
-            }
-            if (next == null || g.stopped) break;
-            body = next;
-        }
+        if (!request(g, body)) return;
         if (g.stopped) {
             finish(g, AssistantMessage.STATE_STOPPED, null);
         } else if (g.errorCode != null) {
@@ -865,13 +793,12 @@ public final class AssistantEngine implements Conversation.Runner {
         } else {
             // The held tag is read and dropped before anything below sees the text.
             MoodTag mood = flushMoodTag(g);
-            if (g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS) dropCalls(g);
-            if ((!worked(g) || hasCalls(g)) && settleSettingsTurn(g)) {
+            if (settleSettingsTurn(g)) {
                 deliverMood(g, mood);
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
             } else if (g.refusedCall != null) {
                 finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
-            } else if (textOf(g).isEmpty() && !worked(g)) {
+            } else if (textOf(g).isEmpty()) {
                 finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
             } else {
                 deliverMood(g, mood);
@@ -899,7 +826,7 @@ public final class AssistantEngine implements Conversation.Runner {
         }
         AgentTranscript transcript = AssistantAgentTurn.transcript(withoutCards(plain, tells), steps);
         AssistantTerminal shell = terminal;
-        String shown = shell == null ? null : AssistantTerminalTurn.shown(shell.shared(g.chatId), agent.window(name));
+        String shown = shell == null ? null : AssistantTerminalTools.shown(shell.shared(g.chatId), agent.window(name));
         if (shown != null) {
             // With this request only: the chat keeps no copy of the user's screen. Their terminal is in reach from the start.
             transcript.addUser(AssistantTerminalTools.SHARED + "\n\n" + shown);
@@ -918,9 +845,10 @@ public final class AssistantEngine implements Conversation.Runner {
         ChatTransport watched = (body, sink) -> {
             g.call = null;
             g.cancelSent.set(false);
-            // A request sent again after one that failed starts clean.
+            // A request sent again after one that came to nothing starts clean. What a step said is kept by then.
+            resetRound(g);
             g.errorCode = null;
-            ChatTransport.Call call = transport.start(body, event -> {
+            ChatTransport.Call call = transport.start(forNow(g, modelId, body), event -> {
                 onEvent(g, event);
                 sink.onEvent(event);
             });
@@ -933,7 +861,7 @@ public final class AssistantEngine implements Conversation.Runner {
         ChatTransport aside = (body, sink) -> {
             g.call = null;
             g.cancelSent.set(false);
-            ChatTransport.Call call = transport.start(body, sink);
+            ChatTransport.Call call = transport.start(forNow(g, modelId, body), sink);
             g.call = call;
             if (g.stopped) cancelCall(g);
             return call;
@@ -1042,7 +970,7 @@ public final class AssistantEngine implements Conversation.Runner {
             AssistantMessage.ROLE_USER, body, AssistantMessage.STATE_COMPLETE, null, now)), window);
         String request;
         try {
-            request = bodyObject(fit, system, null, null, modelId).toString();
+            request = bodyObject(fit, system, null, modelId).toString();
         } catch (JSONException e) {
             finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
             return;
@@ -1117,9 +1045,31 @@ public final class AssistantEngine implements Conversation.Runner {
         g.errorCode = null;
         g.shortlist = null;
         g.registry = null;
-        g.help = null;
-        g.terminal = null;
         g.agent = null;
+    }
+
+    /**
+     * An agent's request as it goes out: a command can wait long for the user's word, and another
+     * service may have been chosen meanwhile, which knows nothing of the old one's model. The answer
+     * stops where it may not go on: a model on the phone cannot take what it did so far, and a
+     * summary of the notifications goes only where the user lets it.
+     */
+    @NonNull
+    private String forNow(Generation g, @NonNull String modelId, @NonNull String body) throws IOException {
+        String asked = modelId();
+        AssistantMissedSource notifications = missedSource;
+        boolean may = asked == null || TaiCallerRequests.isRemoteModel(asked);
+        if (g.tellsNotifications) may &= notifications != null && Boolean.TRUE.equals(notifications.sends());
+        if (!may) {
+            g.stopped = true;
+            throw new IOException("stopped");
+        }
+        if (asked == null || asked.equals(modelId)) return body;
+        try {
+            return new JSONObject(body).put("model", asked).toString();
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
     }
 
     /** The model this answer is served with, or null when that cannot be told. Never throws. */
@@ -1144,12 +1094,6 @@ public final class AssistantEngine implements Conversation.Runner {
             Log.w(LOG_TAG, "Guide unavailable: " + e);
             return null;
         }
-    }
-
-    @NonNull
-    private static JSONArray joined(@NonNull JSONArray first, @Nullable JSONArray then) {
-        if (then != null) for (int i = 0; i < then.length(); i++) first.put(then.opt(i));
-        return first;
     }
 
     /** The answer's work in the terminal moved on: it is kept with the answer and shown. */
@@ -1187,173 +1131,6 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** Whether this answer has done anything in the terminal. */
-    private static boolean worked(Generation g) {
-        AssistantTerminalTurn turn = g.terminal;
-        return turn != null && !turn.job().isEmpty();
-    }
-
-    private static boolean hasCalls(Generation g) {
-        synchronized (g) {
-            return !g.toolCalls.isEmpty();
-        }
-    }
-
-    /** At the round limit: what is still called for is not done, and the answer is what was said. */
-    private static void dropCalls(Generation g) {
-        synchronized (g) {
-            g.toolCalls.clear();
-            g.refusedCall = null;
-        }
-    }
-
-    /**
-     * After a request of an answer that may use the terminal: when the reply called it (or, once it
-     * is working, the guide), the calls are done one after another and their results join
-     * {@code body}, which is returned to be sent again. After {@link AssistantTerminalTurn#MAX_ROUNDS}
-     * the next request carries no tools, so the answer comes. A call the server lost is asked for
-     * again, twice at most. Null: this reply is no terminal work.
-     */
-    @Nullable
-    private JSONObject nextJobRound(Generation g, @NonNull JSONObject body) throws JSONException {
-        AssistantTerminalTurn turn = g.terminal;
-        if (turn == null) return null;
-        List<JSONObject> calls;
-        String text;
-        String refused;
-        synchronized (g) {
-            calls = new java.util.ArrayList<>(g.toolCalls.values());
-            text = g.text.toString();
-            refused = g.refusedCall;
-        }
-        if (calls.isEmpty()) {
-            boolean lost = AssistantTerminalTurn.namesTerminalTool(refused)
-                || (AssistantHelpTurn.isLeakedCall(text) && AssistantTerminalTurn.namesTerminalTool(text));
-            if (!lost || g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS || ++g.lostCalls > 2) return null;
-            resetRound(g);
-            return body;
-        }
-        boolean ours = false;
-        for (JSONObject call : calls) {
-            String name = nameOf(call);
-            ours |= AssistantTerminalTurn.isTerminalTool(name)
-                || (worked(g) && AssistantHelpTurn.isGuideTool(name));
-        }
-        // Some models go on calling with no tools offered: that is the end of it.
-        if (!ours || g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS) return null;
-        g.jobRounds++;
-        JSONArray sent = new JSONArray();
-        JSONArray results = new JSONArray();
-        for (int i = 0; i < calls.size(); i++) {
-            JSONObject call = calls.get(i);
-            JSONObject function = call.getJSONObject("function");
-            String id = call.optString("id", "");
-            if (id.isEmpty()) id = "job_" + g.jobRounds + "_" + i;
-            String name = nameOf(call);
-            Object arguments = function.opt("arguments");
-            String args = arguments == null ? "{}" : arguments.toString();
-            String result;
-            if (g.stopped) result = "Stopped by the user.";
-            else if (AssistantTerminalTurn.isTerminalTool(name)) result = turn.run(name, args);
-            else if (AssistantHelpTurn.isGuideTool(name) && g.help != null) result = g.help.run(name, args);
-            else result = "Not done. Call this by itself once the terminal work is finished.";
-            sent.put(new JSONObject().put("id", id).put("type", "function")
-                .put("function", new JSONObject().put("name", name).put("arguments", args)));
-            results.put(new JSONObject().put("role", "tool").put("tool_call_id", id).put("content", result));
-        }
-        JSONArray messages = body.getJSONArray("messages");
-        messages.put(new JSONObject().put("role", "assistant").put("content", text).put("tool_calls", sent));
-        for (int i = 0; i < results.length(); i++) messages.put(results.get(i));
-        AssistantTerminalTurn.trimOldOutput(messages);
-        if (g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS) body.remove("tools");
-        synchronized (g) {
-            String words = g.text.toString().trim();
-            if (!words.isEmpty() && !AssistantHelpTurn.isLeakedCall(words)) {
-                if (g.said.length() > 0) g.said.append("\n\n");
-                g.said.append(words);
-            }
-        }
-        resetRound(g);
-        return body;
-    }
-
-    @NonNull
-    private static String nameOf(@NonNull JSONObject call) {
-        JSONObject function = call.optJSONObject("function");
-        return function == null ? "" : function.optString("name", "");
-    }
-
-    /**
-     * After a request of a help turn: when the model called only guide tools, their answers join
-     * {@code body}, which is returned to be sent again. After {@link AssistantHelpTurn#TOOL_ROUNDS}
-     * such requests, or a guide call the server refused to parse, the next request is the answering
-     * one ({@link #answerBody}). Null: this request's reply is the answer.
-     */
-    @Nullable
-    private JSONObject nextHelpRound(Generation g, @NonNull JSONObject body, @NonNull String question,
-                                     int round) throws JSONException {
-        AssistantHelpTurn help = g.help;
-        if (help == null) return null;
-        JSONArray calls = new JSONArray();
-        String text;
-        String refused;
-        synchronized (g) {
-            for (JSONObject each : g.toolCalls.values()) calls.put(each);
-            text = g.text.toString();
-            refused = g.refusedCall;
-        }
-        if (calls.length() == 0
-            && (AssistantHelpTurn.namesGuideTool(refused) || AssistantHelpTurn.isLeakedCall(text))) {
-            // The call is lost: the answering request carries the question's best sections instead.
-            return answerBody(g, help, question);
-        }
-        if (calls.length() == 0) return null;
-        for (int i = 0; i < calls.length(); i++) {
-            JSONObject function = calls.getJSONObject(i).optJSONObject("function");
-            if (function == null || !AssistantHelpTurn.isGuideTool(function.optString("name"))) return null;
-        }
-        JSONArray sent = new JSONArray();
-        JSONArray results = new JSONArray();
-        for (int i = 0; i < calls.length(); i++) {
-            JSONObject call = calls.getJSONObject(i);
-            JSONObject function = call.getJSONObject("function");
-            String id = call.optString("id", "");
-            if (id.isEmpty()) id = "call_" + round + "_" + i;
-            String name = function.optString("name");
-            Object arguments = function.opt("arguments");
-            String args = arguments == null ? "{}" : arguments.toString();
-            sent.put(new JSONObject().put("id", id).put("type", "function")
-                .put("function", new JSONObject().put("name", name).put("arguments", args)));
-            results.put(new JSONObject().put("role", "tool").put("tool_call_id", id)
-                .put("content", help.run(name, args)));
-        }
-        if (round >= AssistantHelpTurn.TOOL_ROUNDS) return answerBody(g, help, question);
-        JSONArray messages = body.getJSONArray("messages");
-        messages.put(new JSONObject().put("role", "assistant").put("content", text)
-            .put("tool_calls", sent));
-        for (int i = 0; i < results.length(); i++) messages.put(results.get(i));
-        resetRound(g);
-        return body;
-    }
-
-    /**
-     * The request that answers a help turn: the chat as first sent, without the guide's
-     * instructions, tools or tool calls, the question carrying the sections the model read and the
-     * best ones for it. A model that is shown its own tool calls tends to keep calling tools even
-     * with none offered, and some servers then return the call as the answer's text.
-     */
-    @NonNull
-    private JSONObject answerBody(Generation g, @NonNull AssistantHelpTurn help,
-                                  @NonNull String question) throws JSONException {
-        ContextFitter.Result fit = g.fit;
-        if (fit == null) throw new JSONException("no chat");
-        JSONObject body = bodyObject(fit, g.answerSystem, g.answerTools,
-            help.answerExcerpts(question, AssistantHelpTurn.ANSWER_BUDGET_TOKENS), null);
-        resetRound(g);
-        g.help = null;
-        return body;
-    }
-
     /** Forgets a request whose reply was tool calls, so the next one's reply is read afresh. */
     private static void resetRound(Generation g) {
         synchronized (g) {
@@ -1365,16 +1142,6 @@ public final class AssistantEngine implements Conversation.Runner {
             g.finishSeen = false;
             if (g.outputTokens > 0) g.earlierTokens += g.outputTokens;
             g.outputTokens = -1;
-        }
-    }
-
-    private static void appendToLastUser(@NonNull JSONArray messages, @NonNull String note)
-        throws JSONException {
-        for (int i = messages.length() - 1; i >= 0; i--) {
-            JSONObject m = messages.getJSONObject(i);
-            if (!"user".equals(m.optString("role"))) continue;
-            m.put("content", m.optString("content", "") + "\n\n" + note);
-            return;
         }
     }
 
@@ -1543,9 +1310,8 @@ public final class AssistantEngine implements Conversation.Runner {
                     return;
                 }
                 String refused = tai.optString(TaiRemoteClient.FAILED_GENERATION, "");
-                if ((g.shortlist != null || g.help != null || g.terminal != null) && !refused.isEmpty()) {
-                    // The model's call may still be readable: the settings turn decides at the end,
-                    // or the help turn answers without it.
+                if (g.shortlist != null && !refused.isEmpty()) {
+                    // The model's call may still be readable: the settings turn decides at the end.
                     synchronized (g) {
                         g.refusedCall = refused;
                     }
@@ -1568,7 +1334,7 @@ public final class AssistantEngine implements Conversation.Runner {
             throw new IOException("stopped");
         }
         if (event.finishReason != null) g.finishSeen = true;
-        if ((g.shortlist != null || g.help != null || g.terminal != null) && event.openAi != null) {
+        if (g.shortlist != null && event.openAi != null) {
             collectToolCalls(g, event.openAi);
         }
         if (!event.reasoning.isEmpty()) {
@@ -1712,19 +1478,17 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /**
-     * The request body, with {@code excerpts} (guide sections) after the last user text. It names the
-     * model it was written for: what may be in it was decided by whether that one is online.
+     * The request body. It names the model it was written for: what may be in it was decided by whether
+     * that one is online.
      */
     @NonNull
     static JSONObject bodyObject(@NonNull ContextFitter.Result fit, @Nullable String system,
-                                 @Nullable JSONArray tools, @Nullable String excerpts, @Nullable String modelId)
-        throws JSONException {
+                                 @Nullable JSONArray tools, @Nullable String modelId) throws JSONException {
         JSONArray messages = new JSONArray();
         if (system != null) messages.put(new JSONObject().put("role", "system").put("content", system));
         for (ContextFitter.Sent sent : fit.sent) {
             messages.put(new JSONObject().put("role", sent.role).put("content", sent.text));
         }
-        if (excerpts != null) appendToLastUser(messages, excerpts);
         JSONObject body = new JSONObject().putOpt("model", modelId).put("messages", messages).put("stream", true)
             .put("stream_options", new JSONObject().put("include_usage", true));
         if (tools != null) body.put("tools", tools);

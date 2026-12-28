@@ -83,9 +83,6 @@ public class TaiPreferencesFragmentTest {
         TaiRemoteSettings settings = new TaiRemoteSettings(context);
         settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
         settings.setModelId("openai/gpt-oss-120b");
-        assertFalse(open().findPreference(AssistantAgentRows.CATEGORY).isVisible());
-        context.getSharedPreferences(AgentAnswers.PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(AgentAnswers.KEY_ENABLED, true).commit();
         assertTrue(open().findPreference(AssistantAgentRows.CATEGORY).isVisible());
     }
 

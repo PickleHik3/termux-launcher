@@ -691,7 +691,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             // At their prompt it would join what they left on the line, and "enter" would run that.
             if (stands != null && !stands.busy()) {
                 return keys.length() > 1 && keys.endsWith("\r")
-                    ? run(chatId, pane, keys.substring(0, keys.length() - 1), AssistantTerminalTurn.COMMAND_WAIT_MS, cancelled)
+                    ? run(chatId, pane, keys.substring(0, keys.length() - 1), AssistantTerminalTools.COMMAND_WAIT_MS, cancelled)
                     : Result.problem(AT_PROMPT);
             }
         }
@@ -716,7 +716,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             // A shell that marks its prompts gives one after ctrl+c: this is another, started in its place.
             unmarked(shell, is.prompts);
         }
-        Result found = screen(shell, emulator -> AssistantShellText.since(emulator, from, AssistantTerminalTurn.READ_LINES));
+        Result found = screen(shell, emulator -> AssistantShellText.since(emulator, from, AssistantTerminalTools.READ_LINES));
         letRun(shell, cancelled);
         return found;
     }

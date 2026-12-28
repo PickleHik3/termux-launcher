@@ -52,7 +52,6 @@ public class AssistantAgentLoopTest {
     private final List<String> asked = new ArrayList<>();
     private AssistantApprovals.Answer word = AssistantApprovals.Answer.RUN;
     private final AtomicLong clock = new AtomicLong(1000);
-    private boolean agentOn = true;
     private final AssistantCards cards = new AssistantCards();
     private final InMemorySettingStore memory = new InMemorySettingStore();
     private final SettingsRegistry registry = new SettingsRegistry(which -> memory, SettingDeclarations.ALL);
@@ -130,7 +129,7 @@ public class AssistantAgentLoopTest {
             new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start(), null))
             .add(new AssistantLauncherTool(() -> registry, () -> applier, cards));
         AssistantTerminalTools.addTo(tools, terminal);
-        engine.setAgent(new AssistantAgent(tools, home, () -> agentOn, () -> ApprovalMode.AUTO, () -> null,
+        engine.setAgent(new AssistantAgent(tools, home, () -> ApprovalMode.AUTO, () -> null,
             (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model),
             model -> 100_000));
         engine.addListener(new AssistantEngine.Listener() {
@@ -333,14 +332,5 @@ public class AssistantAgentLoopTest {
         shares.clear();
         assertTrue(engine.send(chat, "thanks"));
         assertFalse(bodies.get(bodies.size() - 1).toString().contains("ERROR in app.js"));
-    }
-
-    @Test
-    public void switchedOffAnOnlineModelIsAnsweredAsBefore() throws Exception {
-        agentOn = false;
-        replies.add("Hello.");
-        assertTrue(engine.send(chat, "hi"));
-        assertTrue(bodies.get(0).getJSONArray("tools").toString().contains("run_command"));
-        assertEquals("Hello.", answer().text);
     }
 }

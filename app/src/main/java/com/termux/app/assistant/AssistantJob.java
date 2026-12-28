@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -142,6 +143,7 @@ public final class AssistantJob {
         return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode + " " + last.output.length();
     }
 
+    @VisibleForTesting
     @NonNull
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn) {
         return with(command, state, workspace, pane, usersOwn, Kind.COMMAND, -1);

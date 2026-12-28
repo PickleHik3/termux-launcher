@@ -48,6 +48,9 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     private long lastProgressMs;
     /** Where the calls of the step at hand stand in the answer's words. */
     private int saidChars;
+    /** The call at hand works in a terminal, and does not only look. */
+    private boolean types;
+    private volatile boolean leftRunning;
 
     AssistantAgentTurn(@NonNull AssistantApprovals approvals, long chatId, long messageId, @NonNull BooleanSupplier stopped,
                        @NonNull Consumer<AssistantJob> onChange, @NonNull IntSupplier onStep,
@@ -107,6 +110,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         }
         AssistantTerminalTools.Place place = tool instanceof AssistantTerminalTools.Tool
             ? ((AssistantTerminalTools.Tool) tool).place(args, context.get()) : null;
+        types = place != null && !AssistantTerminalTools.READ.equals(tool.name());
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
             : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
@@ -132,7 +136,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     /**
      * Where {@link AssistantApprovals} keeps "Allow for this chat" for a kind of call. Below zero, where
-     * no pane is: the old engine keeps its own under 0 and the shared panes' numbers.
+     * no pane is: a terminal the user shares keeps its own under the pane's number.
      */
     private static int place(@NonNull String consent) {
         switch (consent) {
@@ -167,10 +171,19 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.Step last = job.last();
         // A call that was refused, or never begun, has no step that runs.
         if (last == null || last.state != AssistantJob.State.RUNNING) return;
+        leftRunning |= types && result.ran == ToolResult.Ran.YES;
         // What a program printed is the user's to read; what a file or a search returned is the model's. Why it failed is both's.
         boolean shown = last.kind == AssistantJob.Kind.COMMAND || last.kind == AssistantJob.Kind.PROGRAM || result.error;
-        become(job.lastBecame(stopped.getAsBoolean() ? AssistantJob.State.STOPPED : AssistantJob.State.DONE,
-            result.exitCode != null ? result.exitCode : result.error ? Integer.valueOf(1) : null, shown ? result.text : ""));
+        AssistantJob.State state = stopped.getAsBoolean() || result.ran == ToolResult.Ran.UNSEEN ? AssistantJob.State.STOPPED
+            : result.ran == ToolResult.Ran.NO ? AssistantJob.State.REFUSED : AssistantJob.State.DONE;
+        boolean failed = result.error && result.ran == ToolResult.Ran.YES;
+        become(job.lastBecame(state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
+            !shown ? "" : result.printed != null ? result.printed : result.text));
+    }
+
+    /** Whether this answer ran or typed something in a terminal, which may still go on there. */
+    boolean leftRunning() {
+        return leftRunning;
     }
 
     /** The answer ended, however: nothing of it still asks or runs. */

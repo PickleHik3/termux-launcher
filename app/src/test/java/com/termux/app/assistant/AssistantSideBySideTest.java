@@ -63,7 +63,7 @@ public class AssistantSideBySideTest {
         engine = new AssistantEngine(store, this::start, () -> 4096, stream, control, main, System::currentTimeMillis, null,
             new AssistantCards(), () -> model);
         engine.setTerminal(null, approvals);
-        engine.setAgent(new AssistantAgent(new ToolRegistry().add(new WriteTool()), home, () -> true, () -> ApprovalMode.AUTO, () -> null,
+        engine.setAgent(new AssistantAgent(new ToolRegistry().add(new WriteTool()), home, () -> ApprovalMode.AUTO, () -> null,
             (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model),
             model -> 100_000));
     }
