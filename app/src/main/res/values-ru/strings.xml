@@ -2351,7 +2351,7 @@
     <string name="tool_appearance_surface_editor">Оформление</string>
     <string name="tool_app_open_settings">Настройки Trmx</string>
     <string name="tool_app_open_look_and_feel">Настройки оформления</string>
-    <string name="tool_app_open_apps_bar">Настройки полосы приложений</string>
+    <string name="tool_app_open_apps_bar">Настройки приложений</string>
     <string name="tool_app_command_palette">Палитра команд</string>
     <string name="tool_app_launch">Запустить приложение</string>
     <string name="tool_app_open_app_drawer">Меню приложений</string>
@@ -2416,12 +2416,12 @@
     <string name="key_inspector_hint">Нажимайте клавиши. Для каждого события видны клавиша Android, занявшее её сочетание и отправленные байты.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Прокручивает к предыдущему приглашению оболочки. Нужна интеграция с оболочкой.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Прокручивает к следующему приглашению оболочки. Нужна интеграция с оболочкой.</string>
-    <string name="tool_desc_appearance_surface_editor">Настройка Dock, клавиатуры и терминала.</string>
+    <string name="tool_desc_appearance_surface_editor">Открывает режим правки.</string>
     <string name="tool_desc_app_open_settings">Открывает настройки лаунчера.</string>
     <string name="tool_app_open_help">Справка</string>
-    <string name="tool_desc_app_open_help">Открывает справку по текущему месту: главный экран или терминал.</string>
-    <string name="tool_desc_app_open_look_and_feel">Открывает настройки оформления.</string>
-    <string name="tool_desc_app_open_apps_bar">Открывает настройки полосы приложений.</string>
+    <string name="tool_desc_app_open_help">Открывает экран справки.</string>
+    <string name="tool_desc_app_open_look_and_feel">Открывает режим правки на карточке «Общее».</string>
+    <string name="tool_desc_app_open_apps_bar">Открывает Настройки › Приложения.</string>
     <string name="tool_desc_app_command_palette">Открывает палитру команд с поиском.</string>
     <string name="tool_desc_app_launch">Запускает установленное приложение по пакету или названию.</string>
     <string name="terminal_key_chord_pending">Ждём клавишу: %1$s › …</string>

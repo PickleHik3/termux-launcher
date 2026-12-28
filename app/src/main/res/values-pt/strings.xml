@@ -2319,7 +2319,7 @@
     <string name="tool_appearance_surface_editor">Aparência</string>
     <string name="tool_app_open_settings">Configurações do Trmx</string>
     <string name="tool_app_open_look_and_feel">Configurações de aparência</string>
-    <string name="tool_app_open_apps_bar">Configurações da barra de apps</string>
+    <string name="tool_app_open_apps_bar">Configurações de apps</string>
     <string name="tool_app_command_palette">Paleta de comandos</string>
     <string name="tool_app_launch">Abrir app</string>
     <string name="tool_app_open_app_drawer">Gaveta de apps</string>
@@ -2383,12 +2383,12 @@
     <string name="key_inspector_hint">Aperte teclas. Cada evento mostra a tecla do Android, o atalho que a usou e os bytes enviados.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Rola até o prompt anterior do shell. Precisa da integração com o shell.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Rola até o próximo prompt do shell. Precisa da integração com o shell.</string>
-    <string name="tool_desc_appearance_surface_editor">Ajusta o Dock, o teclado e o terminal.</string>
+    <string name="tool_desc_appearance_surface_editor">Abre o modo de edição.</string>
     <string name="tool_desc_app_open_settings">Abre as configurações do launcher.</string>
     <string name="tool_app_open_help">Ajuda</string>
-    <string name="tool_desc_app_open_help">Abre a ajuda de onde você está: Início ou Terminal.</string>
-    <string name="tool_desc_app_open_look_and_feel">Abre as configurações de aparência.</string>
-    <string name="tool_desc_app_open_apps_bar">Abre as configurações da barra de apps.</string>
+    <string name="tool_desc_app_open_help">Abre a tela de ajuda.</string>
+    <string name="tool_desc_app_open_look_and_feel">Abre o modo de edição no cartão Global.</string>
+    <string name="tool_desc_app_open_apps_bar">Abre Configurações › Apps.</string>
     <string name="tool_desc_app_command_palette">Abre a paleta de comandos com busca.</string>
     <string name="tool_desc_app_launch">Abre um app instalado pelo pacote ou pelo nome.</string>
     <string name="terminal_key_chord_pending">Esperando tecla: %1$s › …</string>

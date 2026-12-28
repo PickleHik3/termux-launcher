@@ -2287,7 +2287,7 @@
     <string name="tool_appearance_surface_editor">Darstellung</string>
     <string name="tool_app_open_settings">Trmx-Einstellungen</string>
     <string name="tool_app_open_look_and_feel">Einstellungen für Look and Feel</string>
-    <string name="tool_app_open_apps_bar">Einstellungen der App-Leiste</string>
+    <string name="tool_app_open_apps_bar">App-Einstellungen</string>
     <string name="tool_app_command_palette">Befehlspalette</string>
     <string name="tool_app_launch">App starten</string>
     <string name="tool_app_open_app_drawer">App-Drawer</string>
@@ -2350,12 +2350,12 @@
     <string name="key_inspector_hint">Drücke Tasten. Jedes Ereignis zeigt die Android-Taste, die Belegung, die sie übernommen hat, und die gesendeten Bytes.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Scrollt zum vorherigen Shell-Prompt. Braucht die Shell-Integration.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Scrollt zum nächsten Shell-Prompt. Braucht die Shell-Integration.</string>
-    <string name="tool_desc_appearance_surface_editor">Stellt die Flächen von Dock, Tastatur und Terminal ein.</string>
+    <string name="tool_desc_appearance_surface_editor">Öffnet den Bearbeitungsmodus.</string>
     <string name="tool_desc_app_open_settings">Öffnet die Launcher-Einstellungen.</string>
     <string name="tool_app_open_help">Hilfe</string>
-    <string name="tool_desc_app_open_help">Öffnet die Hilfe für den Ort, an dem du bist: Home oder Terminal.</string>
-    <string name="tool_desc_app_open_look_and_feel">Öffnet die Einstellungen für Look and Feel.</string>
-    <string name="tool_desc_app_open_apps_bar">Öffnet die Einstellungen der App-Leiste.</string>
+    <string name="tool_desc_app_open_help">Öffnet die Hilfe.</string>
+    <string name="tool_desc_app_open_look_and_feel">Öffnet den Bearbeitungsmodus auf der Karte „Global“.</string>
+    <string name="tool_desc_app_open_apps_bar">Öffnet Einstellungen › Apps.</string>
     <string name="tool_desc_app_command_palette">Öffnet die durchsuchbare Befehlspalette.</string>
     <string name="tool_desc_app_launch">Startet eine installierte App nach Paketname oder Bezeichnung.</string>
     <string name="terminal_key_chord_pending">Wartet auf Taste: %1$s › …</string>

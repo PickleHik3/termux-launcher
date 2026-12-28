@@ -2319,7 +2319,7 @@
     <string name="tool_appearance_surface_editor">Apparence</string>
     <string name="tool_app_open_settings">Paramètres de Trmx</string>
     <string name="tool_app_open_look_and_feel">Paramètres d’apparence</string>
-    <string name="tool_app_open_apps_bar">Paramètres de la barre d’applis</string>
+    <string name="tool_app_open_apps_bar">Paramètres des applis</string>
     <string name="tool_app_command_palette">Palette de commandes</string>
     <string name="tool_app_launch">Lancer une appli</string>
     <string name="tool_app_open_app_drawer">Tiroir d’applis</string>
@@ -2383,12 +2383,12 @@
     <string name="key_inspector_hint">Appuyez sur des touches. Chaque événement montre la touche Android, le raccourci qui l’a prise et les octets envoyés.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Défile jusqu’à l’invite précédente du shell. Nécessite l’intégration du shell.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Défile jusqu’à l’invite suivante du shell. Nécessite l’intégration du shell.</string>
-    <string name="tool_desc_appearance_surface_editor">Règle le Dock, le clavier et le terminal.</string>
+    <string name="tool_desc_appearance_surface_editor">Ouvre le mode d’édition.</string>
     <string name="tool_desc_app_open_settings">Ouvre les paramètres du lanceur.</string>
     <string name="tool_app_open_help">Aide</string>
-    <string name="tool_desc_app_open_help">Ouvre l’aide de l’endroit où vous êtes : l’accueil ou le terminal.</string>
-    <string name="tool_desc_app_open_look_and_feel">Ouvre les paramètres d’apparence.</string>
-    <string name="tool_desc_app_open_apps_bar">Ouvre les paramètres de la barre d’applis.</string>
+    <string name="tool_desc_app_open_help">Ouvre l’écran d’aide.</string>
+    <string name="tool_desc_app_open_look_and_feel">Ouvre le mode d’édition sur la carte Global.</string>
+    <string name="tool_desc_app_open_apps_bar">Ouvre Paramètres › Applis.</string>
     <string name="tool_desc_app_command_palette">Ouvre la palette de commandes.</string>
     <string name="tool_desc_app_launch">Lance une appli installée par nom de paquet ou par nom.</string>
     <string name="terminal_key_chord_pending">En attente d’une touche : %1$s › …</string>
