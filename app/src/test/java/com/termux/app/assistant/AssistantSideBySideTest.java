@@ -37,7 +37,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Chats answered at once, on real threads. The model is scripted by the question: "talk X" says a word and
- * goes on once X is let go; "write X" changes the user's file X, which asks first.
+ * goes on once X is let go, "drag X" does so and ends no sooner when stopped; "write X" changes the user's
+ * file X, which asks first, and "late X" is stopped just as it has asked for that.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -94,13 +95,13 @@ public class AssistantSideBySideTest {
         return new ChatTransport.Call() {
             @Override public void cancel() {
                 cancelled.countDown();
-                gate(what).countDown();
+                if (!"drag".equals(does)) gate(what).countDown();
             }
 
             @Override public void await() throws Exception {
                 if (worked) {
                     sink.onEvent(FeatureRequest.Event.text("wrote " + what));
-                } else if ("write".equals(does)) {
+                } else if ("write".equals(does) || "late".equals(does)) {
                     JSONObject call = new JSONObject().put("index", 0).put("id", "call").put("function", new JSONObject().put("name", "write")
                         .put("arguments", new JSONObject().put("path", "~/" + what).put("content", "new").toString()));
                     sink.onEvent(FeatureRequest.Event.of(new JSONObject().put("choices", new JSONArray().put(new JSONObject()
@@ -112,6 +113,11 @@ public class AssistantSideBySideTest {
                     sink.onEvent(FeatureRequest.Event.text(what));
                 }
                 sink.onEvent(FeatureRequest.Event.done());
+                if ("late".equals(does)) {
+                    long chat = engine.generatingChats().get(0);
+                    engine.stop(chat);
+                    until("stopped", () -> is(chat, AssistantMessage.STATE_STOPPED));
+                }
             }
         };
     }
@@ -231,5 +237,35 @@ public class AssistantSideBySideTest {
         assertEquals(next, engine.waits(answer(after).id).chatId);
         assertTrue(approvals.answer(engine.generatingMessageId(next), 1, AssistantApprovals.Answer.REFUSE));
         until("then it goes", () -> speaks(after));
+    }
+
+    @Test
+    public void whatAStepSaidDoesNotUndoAStop() throws Exception {
+        long chat = ask("late a.txt");
+        until("stopped", () -> is(chat, AssistantMessage.STATE_STOPPED));
+        long stopped = answer(chat).id;
+        // It is answered once the one before it has let go.
+        assertTrue(engine.send(chat, "talk sun"));
+        until("the next speaks", () -> speaks(chat));
+        assertEquals(AssistantMessage.STATE_STOPPED, store.message(stopped).state);
+    }
+
+    /** The question's turn came while the stopped answer before it was still ending: Stop holds for it too. */
+    @Test
+    public void aStoppedQuestionIsNotBegunAgain() throws Exception {
+        long chat = ask("drag sun");
+        until("it speaks", () -> speaks(chat));
+        assertTrue(engine.hold(chat, "talk moon"));
+        until("held", () -> is(chat, AssistantMessage.STATE_WAITING));
+        engine.stop(chat);
+        until("the held one is next", () -> engine.isGenerating(chat));
+        engine.stop(chat);
+        // As when another chat's answer ends.
+        engine.setModelReady(true);
+        control.submit(() -> { }).get();
+        assertFalse(engine.isGenerating(chat));
+        gate("sun").countDown();
+        until("stopped", () -> is(chat, AssistantMessage.STATE_STOPPED));
+        assertEquals("", answer(chat).text);
     }
 }

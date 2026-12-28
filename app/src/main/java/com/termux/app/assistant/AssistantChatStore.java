@@ -270,6 +270,18 @@ public final class AssistantChatStore implements Conversation.Store {
         return true;
     }
 
+    /** Keeps what an answer has said so far; one that has ended, by a Stop say, stays as it ended. */
+    public synchronized void updateStreaming(long messageId, @NonNull String text, long nowMs) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("text", text);
+        if (database.update("messages", values, "id = ? AND state = ?",
+            new String[]{String.valueOf(messageId), AssistantMessage.STATE_STREAMING}) == 0) return;
+        database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
+            + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
+    }
+
     /**
      * Like {@link #updateMessage(long, String, String, String, long)}, and sets the answer's speed
      * numbers too (null clears them).

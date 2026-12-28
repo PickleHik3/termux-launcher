@@ -508,7 +508,8 @@ public final class AssistantEngine implements Conversation.Runner {
             List<AssistantMessage> told = new java.util.ArrayList<>();
             synchronized (lock) {
                 for (AssistantMessage w : waiting) {
-                    if (!chats.add(w.chatId) || runningIn(w.chatId) != null) continue;
+                    // One that was stopped before it ran still ends this very question.
+                    if (!chats.add(w.chatId) || running.containsKey(w.chatId)) continue;
                     Generation g = new Generation(w.chatId, null, w.id);
                     if (place(g, modelId)) {
                         put(g);
@@ -675,8 +676,10 @@ public final class AssistantEngine implements Conversation.Runner {
             synchronized (lock) {
                 placeless = new java.util.HashMap<>(placeless);
                 placeless.put(g.messageId, g.onPhone);
+                running.remove(g.chatId, g);
+                // A Stop that came while the question was stored found nothing to end yet.
+                placed = g.stopped;
             }
-            clear(g);
         }
         notifyChats();
         notifyMessage(g.chatId, g.messageId);
@@ -987,7 +990,7 @@ public final class AssistantEngine implements Conversation.Runner {
             said = g.said.toString();
         }
         resetRound(g);
-        store.updateMessage(g.messageId, said, AssistantMessage.STATE_STREAMING, null, clock.getAsLong());
+        store.updateStreaming(g.messageId, said, clock.getAsLong());
         return said.length();
     }
 
@@ -1598,7 +1601,7 @@ public final class AssistantEngine implements Conversation.Runner {
         if (snapshot != null) {
             AssistantMissed missed = g.missed;
             if (missed != null) snapshot = waits(AssistantMissed.read(snapshot, missed.apps, false));
-            store.updateMessage(g.messageId, snapshot, AssistantMessage.STATE_STREAMING, null, now);
+            store.updateStreaming(g.messageId, snapshot, now);
         }
         if (notify || persist) notifyMessage(g.chatId, g.messageId);
     }
