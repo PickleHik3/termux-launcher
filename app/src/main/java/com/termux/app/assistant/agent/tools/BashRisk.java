@@ -143,7 +143,7 @@ public final class BashRisk {
         // What it prints goes to the model's service: the user's notifications are asked about each time.
         if (command.equals("launcherctl") && has(rest, "notifications")) return Risk.ALWAYS;
         if (command.equals("launcherctl") && has(rest, "config") && OwnTerms.set(rest)) return Risk.ALWAYS;
-        if (command.equals("launcherctl")) return has(rest, "config") && has(rest, "set", "apply") ? Risk.OVERWRITE
+        if (command.equals("launcherctl")) return has(rest, "config") && has(rest, "set") ? Risk.OVERWRITE
             : has(rest, "get", "list", "export", "battery") ? Risk.READ : Risk.CHANGE;
         if (command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
         if (DELETES.contains(command)) {

@@ -65,7 +65,7 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    asks in Auto and not in Full. A command that writes to a file of the user's that is not there yet
    makes one and asks nothing. In every mode these ask: a root action, typing in a terminal the
    user shared, sending notifications to a service, and changing the mode itself or anything else
-   the user set for the Assistant.
+   the user set for the Assistant, or applying a settings file, which may hold those.
 
    "Allow for this chat" holds as in ADR 0075 §2: for that chat, until the process ends, never
    written down. It is kept apart for changing the user's files, for losing them, for settings and

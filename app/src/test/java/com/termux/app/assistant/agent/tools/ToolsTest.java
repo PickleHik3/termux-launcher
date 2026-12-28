@@ -97,6 +97,11 @@ public class ToolsTest {
         assertEquals(Risk.OVERWRITE, write.risk(args("path", "~/notes.txt"), context));
         assertEquals(Risk.OVERWRITE, write.risk(args("path", "../notes.txt"), context));
         assertEquals("mine", text(theirs));
+        // Where the app keeps what the user set, the Assistant's own terms among it.
+        for (String terms : new String[] {"/data/data/any/shared_prefs/assistant_page.xml", "shared_prefs/new.xml"}) {
+            assertEquals(Risk.ALWAYS, write.risk(args("path", terms), context));
+            assertEquals(Risk.ALWAYS, new EditTool().risk(args("path", terms), context));
+        }
     }
 
     @Test
