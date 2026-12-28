@@ -372,8 +372,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** The ended answers whose work is shown whole; not saved, so a chat opens with each folded. */
     private final java.util.Set<Long> unfolded = new java.util.HashSet<>();
-    /** The answer that was being written at the last render, 0 for none. */
-    private long written;
+    /** The answer that was being written at the last render, 0 for none, and the chat that was open then. */
+    private long written, writtenIn;
     /** The thread is not to go to its end: rows come under one that was tapped. */
     private boolean staysPut;
 
@@ -408,8 +408,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
         boolean follow = !staysPut && (forceFollow || chatView.followsEnd());
         // What they read further up while it wrote does not fold away under their eyes.
-        if (written != 0L && written != snap.generatingId && !follow && !staysPut) unfolded.add(written);
+        if (written != 0L && writtenIn == snap.chatId && written != snap.generatingId && !follow && !staysPut) unfolded.add(written);
         written = snap.generatingId;
+        writtenIn = snap.chatId;
         rc.unfolded = unfolded;
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
         forceFollow = false;
@@ -417,7 +418,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
-        if (follow) chatView.thread().post(chatView::followEnd);
+        if (follow) chatView.followSoon();
         else chatView.updateJump();
         chatView.setNewChatEnabled(!rows.isEmpty());
         chatView.composer().setGenerating(snap.generatingHere);

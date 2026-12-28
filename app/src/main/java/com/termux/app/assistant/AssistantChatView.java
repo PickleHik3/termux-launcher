@@ -1000,8 +1000,18 @@ final class AssistantChatView extends LinearLayout {
         return headsForEnd || atBottom() || readsFromTop();
     }
 
+    /** {@link #followEnd} is on its way: what is below the thread's end now is no reason to offer the way there. */
+    private boolean followsSoon;
+
+    /** {@link #followEnd} once the new rows are taken in. */
+    void followSoon() {
+        followsSoon = true;
+        thread.post(this::followEnd);
+    }
+
     /** To the end after new rows, unless what is there is still being read. */
     void followEnd() {
+        followsSoon = false;
         if (readsFromTop()) updateJump();
         else scrollToEnd();
     }
@@ -1028,6 +1038,7 @@ final class AssistantChatView extends LinearLayout {
 
     /** Jump to latest shows once the newest message is more than a screen of thread below. */
     void updateJump() {
+        if (followsSoon) return;
         int range = thread.computeVerticalScrollRange();
         int offset = thread.computeVerticalScrollOffset();
         int extent = thread.computeVerticalScrollExtent();
