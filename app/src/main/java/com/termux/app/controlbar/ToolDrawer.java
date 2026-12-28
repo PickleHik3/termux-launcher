@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.notifications.NotificationDots;
 
 import java.util.List;
@@ -231,6 +232,8 @@ final class ToolDrawer {
         drawIcon(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink);
     }
 
+    @NonNull private final GlyphInk mGlyphs = new GlyphInk();
+
     /** The apps of {@code pinned} from {@code first} on as plain icons with their dots, one in each of {@code cells}. */
     void drawApps(@NonNull Canvas canvas, @NonNull List<RectF> cells, @NonNull List<ControlBarView.PinnedApp> pinned,
                   int first, @NonNull Set<String> dotPackages) {
@@ -243,7 +246,12 @@ final class ToolDrawer {
             int l = Math.round(cell.centerX() - size / 2f);
             int t = Math.round(cell.centerY() - size / 2f);
             icon.setBounds(l, t, l + size, t + size);
-            icon.draw(canvas);
+            if (LauncherEntries.wearsGlyph(app.entry)) {
+                mGlyphs.set(mKit.ink);
+                mGlyphs.draw(canvas, icon);
+            } else {
+                icon.draw(canvas);
+            }
             if (NotificationDots.shows(true, app.packageName, dotPackages)) {
                 float r = NotificationDots.radiusPx(size, mKit.density);
                 NotificationDots.centre(l, t, l + size, t + size, mDotXY);

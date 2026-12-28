@@ -173,6 +173,24 @@ public class ControlBarAppIconsTest {
         assertNotNull(held());
     }
 
+    /**
+     * The system's word that the launcher was hidden can come once it is back in front: nothing
+     * would read the icons again then, so the buttons would stand bare until it was left.
+     */
+    @Test
+    public void aTrimHeardOnceTheWindowIsBackKeepsTheIcons() {
+        loaded = true;
+        showAppRow(DockRow.Show.ALWAYS);
+        bar.view().dispatchWindowVisibilityChanged(View.VISIBLE);
+        bar.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
+        assertNotNull(held());
+
+        // Out of sight, the same word gives them back.
+        bar.view().dispatchWindowVisibilityChanged(View.GONE);
+        bar.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
+        assertTrue(((ControlBarView) bar.view()).buttonArt().icons().isEmpty());
+    }
+
     @Test
     public void uncachedArtworkLoadsOffMainThread() throws Exception {
         loaded = true;

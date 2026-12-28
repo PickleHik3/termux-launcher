@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Outline;
@@ -8,6 +9,7 @@ import android.graphics.Path;
 import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
 import android.graphics.RenderNode;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 
@@ -16,6 +18,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.icon.AppDeckArtRenderer;
 import com.termux.app.launcher.icon.AppDeckBead;
@@ -61,6 +64,10 @@ final class DeckDrawer {
     @NonNull private final Paint mBitmap = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mReflection = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mDot = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final GlyphInk mGlyphs = new GlyphInk();
+    /** The deck holds a glyph as recorded, in {@link #mGlyphInk}: only then does an ink that moves record it again. */
+    private boolean mHoldsGlyph;
+    private int mGlyphInk;
     @NonNull private final RectF mRect = new RectF();
     @NonNull private final Path mClip = new Path();
     @NonNull private final float[] mDotXY = new float[2];
@@ -103,6 +110,28 @@ final class DeckDrawer {
     DeckDrawer(@NonNull BarDrawKit kit) {
         mKit = kit;
         mReflection.setAlpha(Math.round(255f * AppDeckGeometry.REFLECTION_ALPHA));
+    }
+
+    /** The ink of the deck's glyphs as it is now. */
+    private int glyphInk() {
+        return mKit.keptInk(mKit.ownInk);
+    }
+
+    /**
+     * {@code app}'s picture for a carry, as the deck draws it: its {@code art}, or its plain icon
+     * while that renders; a glyph in {@code ink}.
+     */
+    @Nullable
+    static Drawable picture(@NonNull Resources resources, @NonNull ControlBarView.PinnedApp app,
+                            @Nullable AppDeckArt art, int ink) {
+        Drawable picture = art == null ? app.icon : new BitmapDrawable(resources, art.icon);
+        if (picture == null || !LauncherEntries.wearsGlyph(app.entry)) return picture;
+        // The plain icon may be the icon store's own: the ink goes on a copy.
+        Drawable.ConstantState state = picture.getConstantState();
+        if (state == null) return picture;
+        Drawable own = state.newDrawable(resources).mutate();
+        own.setTint(ink);
+        return own;
     }
 
 
@@ -277,7 +306,7 @@ final class DeckDrawer {
             mStripNode = strip;
             mDirty = true;
         }
-        if (mDirty || !pane.hasDisplayList()) record(pane, strip, g, source);
+        if (mDirty || !pane.hasDisplayList() || mHoldsGlyph && mGlyphInk != glyphInk()) record(pane, strip, g, source);
         return pane;
     }
 
@@ -446,6 +475,8 @@ final class DeckDrawer {
     private void record(@NonNull RenderNode pane, @NonNull RenderNode strip,
                         @NonNull AppDeckLayout.Geometry g, @NonNull Source source) {
         mDirty = false;
+        mHoldsGlyph = false;
+        mGlyphInk = glyphInk();
         int deckW = Math.max(1, Math.round(g.deckWidth()));
         int deckH = Math.max(1, Math.round(g.deckHeight()));
         int left = Math.round(g.deckLeft);
@@ -536,6 +567,12 @@ final class DeckDrawer {
                           int index, @Nullable AppDeckArt art, float ox, float oy, int d, float density) {
         // A reflection stands under its icon: in rows it would lie on the icon below.
         boolean reflections = source.reflections() && g.rowsShown <= 1;
+        ControlBarView.PinnedApp app = source.app(index);
+        boolean glyph = LauncherEntries.wearsGlyph(app.entry);
+        if (glyph) {
+            mHoldsGlyph = true;
+            mGlyphs.set(glyphInk());
+        }
         if (art != null) {
             Bitmap shadow = art.isCircle() ? source.shadow() : art.ownShadow;
             if (shadow != null) {
@@ -544,20 +581,21 @@ final class DeckDrawer {
                 mRect.set(ox - pad, oy - pad, ox + d + pad, oy + d + pad);
                 canvas.drawBitmap(shadow, null, mRect, mBitmap);
             }
-            canvas.drawBitmap(art.icon, ox, oy, mBitmap);
+            canvas.drawBitmap(art.icon, ox, oy, glyph ? mGlyphs.icon : mBitmap);
             if (reflections) {
                 canvas.drawBitmap(art.reflection, ox, oy + d + AppDeckGeometry.reflectionGapPx(density),
-                    mReflection);
+                    glyph ? mGlyphs.reflection : mReflection);
             }
         } else {
-            Drawable icon = source.app(index).icon;
+            Drawable icon = app.icon;
             if (icon != null) {
                 // As big as its art will be, so nothing changes size as that arrives.
                 int inset = AppDeckArtRenderer.insetPx(icon, d);
                 int l = Math.round(ox);
                 int t = Math.round(oy);
                 icon.setBounds(l + inset, t + inset, l + d - inset, t + d - inset);
-                icon.draw(canvas);
+                if (glyph) mGlyphs.draw(canvas, icon);
+                else icon.draw(canvas);
             }
         }
         if (!source.dot(index)) return;

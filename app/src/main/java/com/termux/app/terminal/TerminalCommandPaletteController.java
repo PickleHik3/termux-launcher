@@ -292,6 +292,8 @@ public final class TerminalCommandPaletteController
      * Rebuilt with the rows so a stale icon can never outlive the app row it belonged to.
      */
     private final Map<String, Drawable> mRowIcons = new HashMap<>();
+    /** The keys of {@link #mRowIcons} that are the launcher's own bare glyphs, which the view inks. */
+    private final Set<String> mRowGlyphs = new HashSet<>();
     /** The phone inside a contact row's call chip; white, so it reads on the glass. */
     @Nullable private Drawable mCallIcon;
     @Nullable private Drawable mWindowIcon;
@@ -1360,6 +1362,7 @@ public final class TerminalCommandPaletteController
         mRowEntries.clear();
         mTapOnly.clear();
         mRowIcons.clear();
+        mRowGlyphs.clear();
         switch (mMode) {
             case ARGUMENT:
                 rows.add(CommandPaletteView.Row.notice(mUiContext
@@ -1477,8 +1480,7 @@ public final class TerminalCommandPaletteController
         for (CommandPaletteFilter.Entry entry : found) {
             com.termux.app.launcher.model.LauncherAppEntry app = appsByKey.get(entry.iconKey);
             if (app != null) {
-                Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app);
-                if (artwork != null) mRowIcons.put(entry.iconKey, artwork);
+                putRowIcon(entry.iconKey, app);
             }
             addEntryRow(rows, entry);
         }
@@ -1653,7 +1655,9 @@ public final class TerminalCommandPaletteController
             // A contact row carries its call button; no other row has one, the allow row included.
             // A search result and a most-used tile alike: the icon loads with the first one.
             callIcon != null ? new CommandPaletteView.Row.Action(callIcon) : null);
-        rows.add(contact ? row.withInitials(CommandPaletteTiles.initials(entry.title)) : row);
+        if (contact) row = row.withInitials(CommandPaletteTiles.initials(entry.title));
+        else if (entry.iconKey != null && mRowGlyphs.contains(entry.iconKey)) row = row.withGlyph();
+        rows.add(row);
         mRowEntries.add(entry);
     }
 
@@ -1794,14 +1798,13 @@ public final class TerminalCommandPaletteController
             }
             com.termux.app.launcher.model.LauncherAppEntry app = mApps.get(stableId);
             if (app == null || CommandPaletteTrmxSet.isLauncherItself(mUiContext, app)) return null;
-            Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app);
             // A tile opens an app as the app rows do, ending in the same hint.
             CommandPaletteTrmxSet.Row row =
                 new CommandPaletteTrmxSet.Row(CommandPaletteTrmxSet.sectionOf(app), app);
             CommandPaletteFilter.Entry entry = CommandPaletteTrmxSet.entryFor(mUiContext, row,
                 CommandPaletteTrmxSet.hintText(mUiContext,
                     CommandPaletteTrmxSet.hintOf(row, mTrmxHost::windowOpen)), mAppShortcuts);
-            if (artwork != null && entry.iconKey != null) mRowIcons.put(entry.iconKey, artwork);
+            if (entry.iconKey != null) putRowIcon(entry.iconKey, app);
             return entry;
         }
 
@@ -2007,6 +2010,14 @@ public final class TerminalCommandPaletteController
         mContacts = contacts;
         // The tiles the empty query offers can hold a contact.
         if (mOpen && mMode == Mode.LIST) rebuildRows();
+    }
+
+    /** The icon {@code app}'s row wears; one of the launcher's own is a copy, for the view to ink. */
+    private void putRowIcon(@NonNull String key, @NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
+        Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app, android.graphics.Color.WHITE);
+        if (artwork == null) return;
+        mRowIcons.put(key, artwork);
+        if (com.termux.app.launcher.LauncherEntries.wearsGlyph(app)) mRowGlyphs.add(key);
     }
 
     /** The glyph a window jump row wears, so it is not a blank tile. */

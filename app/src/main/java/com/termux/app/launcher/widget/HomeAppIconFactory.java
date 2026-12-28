@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.os.UserHandle;
 import android.view.View;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -203,10 +204,13 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
         return LauncherAppDataProvider.getInstance(context).hasLoadedApps();
     }
 
-    /** The artwork for {@code entry} as a drawable of its own, or the default icon for null. */
-    @Nullable Drawable artworkFor(@Nullable LauncherAppEntry entry) {
+    /**
+     * The artwork for {@code entry} as a drawable of its own, one of the launcher's own in
+     * {@code ink}, or the default icon for null.
+     */
+    @Nullable Drawable artworkFor(@Nullable LauncherAppEntry entry, @ColorInt int ink) {
         return entry == null ? defaultIcon()
-            : ownCopy(LauncherAppDataProvider.artworkFor(context, entry));
+            : ownCopy(LauncherAppDataProvider.artworkFor(context, entry, ink));
     }
 
     /** Drops the views of icons that are no longer anywhere on Home. */

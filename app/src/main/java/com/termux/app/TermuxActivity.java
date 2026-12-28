@@ -24168,8 +24168,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return com.termux.app.controlbar.ControlBar.toolGlyph(TermuxActivity.this, button.tap());
             }
             if (!(item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry)) return null;
-            return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this)
-                .icons().artwork((com.termux.app.launcher.model.LauncherAppEntry) item.payload);
+            return com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(TermuxActivity.this,
+                (com.termux.app.launcher.model.LauncherAppEntry) item.payload,
+                com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this));
         }
 
         @NonNull @Override public java.util.List<com.termux.app.things.ThingProvider> providers() {
@@ -26302,7 +26303,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mSheets.isCommandPaletteOpen() ? mSheets.commandPaletteIfBuilt() : null;
     }
 
-    /** The apps the desktop opens: the drawer's catalogue, Linux apps and the launcher's entries included. */
+    /** The apps the desktop opens: Android apps, Linux apps and the launcher's own entries. */
     @NonNull
     private List<com.termux.app.launcher.model.LauncherAppEntry> desktopCatalogue() {
         return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this).getAllApps();

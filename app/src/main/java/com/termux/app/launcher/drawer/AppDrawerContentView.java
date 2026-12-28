@@ -544,7 +544,7 @@ public final class AppDrawerContentView extends FrameLayout
 
             @NonNull @Override public List<LauncherAppEntry> catalogue() {
                 return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext())
-                    .getAllApps();
+                    .getDrawerApps();
             }
 
             @Override public void beforeTyping() {
@@ -2171,7 +2171,7 @@ public final class AppDrawerContentView extends FrameLayout
      */
     void readyCategories(@NonNull LauncherAppDataProvider provider) {
         if (hasQuery() || !provider.hasLoadedApps()) return;
-        classifyCatalogue(AppDrawerSectionIndex.sortByLabel(provider.getAllApps()), false);
+        classifyCatalogue(AppDrawerSectionIndex.sortByLabel(provider.getDrawerApps()), false);
     }
 
     /**
@@ -2214,7 +2214,7 @@ public final class AppDrawerContentView extends FrameLayout
         LauncherAppDataProvider provider = mProvider;
         AppDrawerSearchController search = mSearch;
         if (provider == null || search == null) return;
-        // Sorted before it reaches the search, not after: getAllApps() appends work and clone
+        // Sorted before it reaches the search, not after: getDrawerApps() appends work and clone
         // entries after the primary user's sorted block, and an A-Z index over that tail points at
         // the wrong position for every letter that also has a profile app. Sorting here is what
         // makes each letter one contiguous run, which is the whole premise of both the section
@@ -2225,7 +2225,7 @@ public final class AppDrawerContentView extends FrameLayout
         boolean loaded = provider.hasLoadedApps();
         mCategoryView.setCatalogueLoaded(loaded);
         if (!loaded) return;
-        List<LauncherAppEntry> catalogue = AppDrawerSectionIndex.sortByLabel(provider.getAllApps());
+        List<LauncherAppEntry> catalogue = AppDrawerSectionIndex.sortByLabel(provider.getDrawerApps());
         search.setCatalogue(catalogue);
         if (!mBinding && categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
     }

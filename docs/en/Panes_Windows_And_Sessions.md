@@ -41,7 +41,7 @@ hardware keyboard; see [Keyboard shortcuts](Keyboard_Shortcuts.md).
 
 A new pane splits the focused one along its longer side, until the window holds three panes (four
 in a window wider than tall). The next one opens a full-screen window to the right. Tap
-**Terminal** in the app drawer to go to the pane you left, or to open one if there is none.
+**Terminal** in the command palette to go to the pane you left, or to open one if there is none.
 
 **Auto tile.** Each Workspace has an **Auto tile** switch, on by default and kept with it. Off,
 every new pane opens as a full-screen window to the right and you arrange them by hand. Change it
@@ -148,7 +148,7 @@ float button, or leader+`V`.
 - **Pin to all** keeps it showing on every Workspace. Leader+`O` (**Pop out pane**) floats the
   focused pane and pins it in one go.
 - **Float terminal** in Home's hold menu opens a new terminal floating on that Home page. A hold on
-  **Terminal** in the drawer does the same on the page you are on.
+  **Terminal** on the Dock or Home does the same on the page you are on.
 - A floating pane minimised on Home waits as a coloured pill above the Dock; tap it, or pull it up,
   to bring it back.
 

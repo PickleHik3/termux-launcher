@@ -476,7 +476,7 @@ public final class AzEngine {
         int stripIconSizePx = Math.round(strip.iconSizePx);
         for (com.termux.app.launcher.model.LauncherAppEntry entry : entries) {
             Drawable artwork = com.termux.app.launcher.data.LauncherAppDataProvider
-                .artworkFor(mActivity, entry);
+                .artworkFor(mActivity, entry, host.labelInk());
             Drawable icon = artwork != null ? artwork : mActivity.getPackageManager().getDefaultActivityIcon();
             mAzStripIcons.add(icon);
             mAzStripVisuals.add(shelf().resolveFocusOutlineVisual(icon, stripIconSizePx));
@@ -667,7 +667,7 @@ public final class AzEngine {
         Drawable focusedIcon = interactionMode == LauncherAzGestureFxView.InteractionMode.ICON_TRACK_LOCKED
             && focusResult != null
             && focusResult.entry != null
-            ? com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(mActivity, focusResult.entry)
+            ? focusedArtwork(focusResult.entry)
             : null;
         if (focusedIcon == null && interactionMode == LauncherAzGestureFxView.InteractionMode.ICON_TRACK_LOCKED
             && focusResult != null && focusResult.entry != null) {
@@ -680,6 +680,26 @@ public final class AzEngine {
             : null;
         applyAzFxFocusedAppIcon(focusedIcon, focusedLabel);
     }
+
+    /** The held app's artwork for its bubble. A glyph's inked copy is kept while it is held: the bubble grows again for a new one. */
+    @Nullable
+    private Drawable focusedArtwork(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+        LauncherAzGestureFxView bubble = labelOverlay();
+        if (bubble == null || !com.termux.app.launcher.LauncherEntries.wearsGlyph(entry))
+            return com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(mActivity, entry);
+        int ink = bubble.labelInk();
+        if (mFocusedGlyph == null || mFocusedGlyphOf != entry || mFocusedGlyphInk != ink) {
+            mFocusedGlyph = com.termux.app.launcher.data.LauncherAppDataProvider.artworkFor(mActivity, entry, ink);
+            mFocusedGlyphOf = entry;
+            mFocusedGlyphInk = ink;
+        }
+        return mFocusedGlyph;
+    }
+
+    @Nullable private Drawable mFocusedGlyph;
+    @Nullable private com.termux.app.launcher.model.LauncherAppEntry mFocusedGlyphOf;
+    private int mFocusedGlyphInk;
+
     public void populateRawBounds(@Nullable View view, @NonNull RectF out) {
         if (view == null || !view.isShown() || view.getWidth() <= 0 || view.getHeight() <= 0) {
             out.setEmpty();

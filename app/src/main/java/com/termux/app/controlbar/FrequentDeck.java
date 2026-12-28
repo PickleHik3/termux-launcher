@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
@@ -457,9 +456,9 @@ final class FrequentDeck {
     /** App {@code index}'s picture for a carry: its deck art, or its plain icon while that renders. */
     @Nullable
     Drawable picture(int index) {
-        AppDeckArt art = mFeed.art(index);
-        if (art != null) return new BitmapDrawable(mContext.getResources(), art.icon);
-        return index < mShown.size() ? mShown.get(index).icon : null;
+        if (index >= mShown.size()) return null;
+        return DeckDrawer.picture(mContext.getResources(), mShown.get(index), mFeed.art(index),
+            mKit.keptInk(mKit.ownInk));
     }
 
     /** The side a deck icon is drawn at, px. */

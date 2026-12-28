@@ -20,7 +20,7 @@ Terminal and Display pages.
 
 - At most one Assistant page. It is opt-in: new installs and upgrades do not get one. Edit pages'
   Add offers Assistant while there is none; it lands after the selected page.
-- Any way into the chat (the drawer's Assistant entry, and later the share sheet, the palette's
+- Any way into the chat (the Assistant entry, off the drawer's list since 2026-12-28, and later the share sheet, the palette's
   `ask`, the Ask widget, a finished-answer notification) that finds no Assistant page adds one
   after Home 1, lands on it and shows "Assistant page added" with Undo.
 - Removing the page keeps the chats. The page can be the home page. It takes no Floats and no

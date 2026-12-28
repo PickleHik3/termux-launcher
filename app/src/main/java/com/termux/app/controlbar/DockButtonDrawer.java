@@ -610,7 +610,10 @@ final class DockButtonDrawer {
                     }
                     break;
                 case APP_ICON: {
-                    if (appIcon != null) {
+                    if (appIcon != null && button.tap().value().startsWith(com.termux.app.launcher.LauncherEntries.PACKAGE)) {
+                        // The launcher's own entries are bare glyphs: drawn as the tools beside them are.
+                        mTools.drawIcon(canvas, appIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk);
+                    } else if (appIcon != null) {
                         drawApp(canvas, appIcon, cell, dimmed);
                     } else if (cap) {
                         // Over the icons' budget, or the app has no icon: the button reads as its

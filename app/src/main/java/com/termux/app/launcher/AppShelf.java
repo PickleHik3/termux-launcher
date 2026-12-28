@@ -877,7 +877,7 @@ public final class AppShelf {
     }
 
     /**
-     * The launchable apps as the provider lists them now, which is what the drawer shows: not every
+     * The launchable apps as the provider lists them now, the launcher's own entries included: not every
      * refresh comes through here. While it loads another list, the last one stands.
      */
     @NonNull
@@ -885,6 +885,12 @@ public final class AppShelf {
         if (appDataProvider != null && appDataProvider.hasLoadedApps())
             heldApps = appDataProvider.getAllApps();
         return heldApps;
+    }
+
+    /** The apps the drawer lists, for what its app menu offers. */
+    @NonNull
+    private List<LauncherAppEntry> drawerApps() {
+        return appDataProvider == null ? java.util.Collections.emptyList() : appDataProvider.getDrawerApps();
     }
 
     /** Takes in a new list, drops what was resolved from the old one and tells the others. */
@@ -2625,7 +2631,7 @@ public final class AppShelf {
         inputs.canAddToFolder = categoryChoiceHandler != null && !linuxApp
             && configRepository != null
             && com.termux.app.launcher.folder.DrawerFolderChoices.showsAddToFolder(
-                apps(), configRepository.loadSnapshot().drawerFolders(), entry.appRef);
+                drawerApps(), configRepository.loadSnapshot().drawerFolders(), entry.appRef);
         if (folderSource) {
             inputs.customIcon = folderApp != null
                 && getIconResolver().loadOverride(folderApp.iconOverride) != null;
@@ -3606,7 +3612,7 @@ public final class AppShelf {
     private List<LauncherAppEntry> newFolderSecondApps(@NonNull LauncherAppEntry entry) {
         if (configRepository == null) return java.util.Collections.emptyList();
         List<LauncherAppEntry> second = com.termux.app.launcher.folder.DrawerFolderChoices.secondApps(
-            apps(), configRepository.loadSnapshot().drawerFolders(), entry.appRef);
+            drawerApps(), configRepository.loadSnapshot().drawerFolders(), entry.appRef);
         List<LauncherAppEntry> android = new ArrayList<>(second.size());
         for (LauncherAppEntry e : second) {
             if (!com.termux.app.x11.X11Apps.isLinuxApp(e.appRef)) android.add(e);
