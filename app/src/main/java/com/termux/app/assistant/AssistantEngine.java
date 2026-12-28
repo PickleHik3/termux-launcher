@@ -863,7 +863,8 @@ public final class AssistantEngine implements Conversation.Runner {
             // A request sent again after one that came to nothing starts clean. What a step said is kept by then.
             resetRound(g);
             g.errorCode = null;
-            ChatTransport.Call call = transport.start(forNow(g, modelId, body), event -> {
+            stopIfUnfit(g);
+            ChatTransport.Call call = transport.start(body, event -> {
                 onEvent(g, event);
                 sink.onEvent(event);
             });
@@ -876,13 +877,18 @@ public final class AssistantEngine implements Conversation.Runner {
         ChatTransport aside = (body, sink) -> {
             g.call = null;
             g.cancelSent.set(false);
-            ChatTransport.Call call = transport.start(forNow(g, modelId, body), sink);
+            stopIfUnfit(g);
+            ChatTransport.Call call = transport.start(body, sink);
             g.call = call;
             if (g.stopped) cancelCall(g);
             return call;
         };
         AgentLoop.Outcome outcome = new AgentLoop(watched, aside, agent.tools).run(
-            new AgentLoop.Request(modelId, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
+            new AgentLoop.Request(() -> {
+                // Another service may have been chosen, which knows nothing of the old one's model.
+                String chosen = modelId();
+                return chosen == null ? modelId : chosen;
+            }, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
                 agent.options()),
             transcript, context, turn, turn);
         turn.end();
@@ -1070,27 +1076,18 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /**
-     * An agent's request as it goes out: a command can wait long for the user's word, and another
-     * service may have been chosen meanwhile, which knows nothing of the old one's model. The answer
-     * stops where it may not go on: a model on the phone cannot take what it did so far, and a
-     * summary of the notifications goes only where the user lets it.
+     * Before each request of an agent: a command can wait long for the user's word, and another model
+     * may have been chosen meanwhile. The answer stops where it may not go on: a model on the phone
+     * cannot take what it did so far, and a summary of the notifications goes only where the user lets it.
      */
-    @NonNull
-    private String forNow(Generation g, @NonNull String modelId, @NonNull String body) throws IOException {
+    private void stopIfUnfit(Generation g) throws IOException {
         String asked = modelId();
         AssistantMissedSource notifications = missedSource;
         boolean may = asked == null || TaiCallerRequests.isRemoteModel(asked);
         if (g.tellsNotifications) may &= notifications != null && Boolean.TRUE.equals(notifications.sends());
-        if (!may) {
-            g.stopped = true;
-            throw new IOException("stopped");
-        }
-        if (asked == null || asked.equals(modelId)) return body;
-        try {
-            return new JSONObject(body).put("model", asked).toString();
-        } catch (JSONException e) {
-            throw new IOException(e);
-        }
+        if (may) return;
+        g.stopped = true;
+        throw new IOException("stopped");
     }
 
     /** The model this answer is served with, or null when that cannot be told. Never throws. */

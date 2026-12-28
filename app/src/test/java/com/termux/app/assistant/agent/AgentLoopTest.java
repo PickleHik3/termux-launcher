@@ -104,14 +104,17 @@ public class AgentLoopTest {
         return chunks.toArray(new JSONObject[0]);
     }
 
+    private String model = "m";
+    private Runnable whenAsked = () -> { };
     private int window = 100_000;
     private AgentCompaction.Settings compaction = AgentCompaction.Settings.DEFAULT;
     private Map<String, Object> options = Map.of();
 
     private AgentLoop.Outcome run(ApprovalMode mode, int steps) {
-        return loop.run(new AgentLoop.Request("m", "SYSTEM", window, steps, mode, compaction, options), transcript, context,
+        return loop.run(new AgentLoop.Request(() -> model, "SYSTEM", window, steps, mode, compaction, options), transcript, context,
             (tool, args, risk) -> {
                 asked.add(tool.name());
+                whenAsked.run();
                 return allow;
             }, new AgentLoop.Listener() { });
     }
@@ -216,6 +219,23 @@ public class AgentLoopTest {
         String other = transcript.fit(100_000, 0, "another").messages.toString();
         assertTrue(other, other.contains("All clear."));
         for (String thought : new String[] {"reasoning", "SIGN", "So it is"}) assertFalse(other, other.contains(thought));
+    }
+
+    /** A card can wait long: what one model thought must not go to the one that takes over, nor be kept as the other's. */
+    @Test
+    public void aModelChosenWhileACardWaitsGoesOnWithItsOwnThoughts() throws Exception {
+        transcript.addUser("go");
+        whenAsked = () -> model = "other";
+        JSONObject[] first = calls("wipe", "{}"), second = calls("look", "{}");
+        replies.add(new JSONObject[] {new JSONObject().put("reasoning", "The first's."), first[0], first[1]});
+        replies.add(new JSONObject[] {new JSONObject().put("reasoning", "The other's."), second[0], second[1]});
+        replies.add("Done.");
+        run(ApprovalMode.AUTO, 10);
+
+        assertEquals("m other other", bodies.get(0).getString("model") + " " + bodies.get(1).getString("model") + " "
+            + bodies.get(2).getString("model"));
+        assertFalse(sent(1).toString().contains("The first's."));
+        assertEquals("The other's.", sent(2).getJSONObject(4).getString("reasoning"));
     }
 
     @Test

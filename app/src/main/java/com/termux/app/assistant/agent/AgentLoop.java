@@ -15,6 +15,7 @@ import org.json.JSONObject;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * One answer of an agent: the model is asked, the tools it calls are run and their results sent
@@ -81,7 +82,8 @@ public final class AgentLoop {
 
     /** What one answer is made with. */
     public static final class Request {
-        @NonNull public final String model;
+        /** Asked before each request: the user may choose another one while a call waits for their word. */
+        @NonNull public final Supplier<String> model;
         @NonNull public final String system;
         /** The served model's window. */
         public final int windowTokens;
@@ -91,7 +93,7 @@ public final class AgentLoop {
         /** What the user set for the model, as the body carries it ({@code temperature}); empty for what the service does by itself. */
         @NonNull public final Map<String, Object> options;
 
-        public Request(@NonNull String model, @NonNull String system, int windowTokens, int maxSteps, @NonNull ApprovalMode mode,
+        public Request(@NonNull Supplier<String> model, @NonNull String system, int windowTokens, int maxSteps, @NonNull ApprovalMode mode,
                        @NonNull AgentCompaction.Settings compaction, @NonNull Map<String, Object> options) {
             this.compaction = compaction;
             this.options = options;
@@ -139,13 +141,14 @@ public final class AgentLoop {
             sumUpIfDue(request, transcript, context, listener);
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             StreamReply reply = new StreamReply();
+            String model = request.model.get();
             AtomicBoolean failed = new AtomicBoolean();
             AtomicBoolean tooLong = new AtomicBoolean();
             AtomicBoolean passing = new AtomicBoolean();
             AtomicBoolean unreached = new AtomicBoolean();
             ChatTransport.Call call;
             try {
-                call = transport.start(body(request, transcript, context, last).toString(), event -> {
+                call = transport.start(body(request, model, transcript, context, last).toString(), event -> {
                     switch (event.type) {
                         case WAITING:
                         case LOADING:
@@ -201,12 +204,12 @@ public final class AgentLoop {
             String said = reply.text.toString();
             List<StreamReply.Call> calls = reply.calls();
             if (calls.isEmpty() || last) {
-                if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(request.model));
+                if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(model));
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
                 return new Outcome(said.trim().isEmpty() ? End.EMPTY : End.ANSWERED, worked);
             }
             for (int i = 0; i < calls.size(); i++) if (calls.get(i).id.isEmpty()) calls.get(i).id = "call_" + step + "_" + i;
-            transcript.addAssistant(said, calls, reply.thought(request.model));
+            transcript.addAssistant(said, calls, reply.thought(model));
             listener.onStep(said);
             boolean stopped = false;
             for (StreamReply.Call made : calls) {
@@ -326,7 +329,7 @@ public final class AgentLoop {
         StringBuilder summary = new StringBuilder();
         AtomicBoolean failed = new AtomicBoolean();
         try {
-            JSONObject body = new JSONObject().put("model", request.model).put("stream", true).put("messages", new JSONArray()
+            JSONObject body = new JSONObject().put("model", request.model.get()).put("stream", true).put("messages", new JSONArray()
                 .put(new JSONObject().put("role", "system").put("content", AgentCompaction.SYSTEM))
                 .put(new JSONObject().put("role", "user").put("content",
                     // The writer's own window is the same: a part too long for it keeps its start and its end.
@@ -351,17 +354,17 @@ public final class AgentLoop {
     }
 
     @NonNull
-    private JSONObject body(Request request, AgentTranscript transcript, ToolContext context, boolean last) throws JSONException {
+    private JSONObject body(Request request, String model, AgentTranscript transcript, ToolContext context, boolean last) throws JSONException {
         JSONArray schemas = last ? new JSONArray() : tools.schemas(context.activated);
         String system = last ? request.system + "\n\nYou have used all the steps of this answer. Call nothing more: "
             + "say in a few sentences what is done and what is left." : request.system;
         int fixed = ContextFitter.estimateTokens(system) + ContextFitter.estimateTokens(schemas.toString());
-        AgentTranscript.Fit fit = transcript.fit(request.windowTokens, fixed, request.model);
+        AgentTranscript.Fit fit = transcript.fit(request.windowTokens, fixed, model);
         JSONArray messages = new JSONArray();
         messages.put(new JSONObject().put("role", "system").put("content",
             fit.turnsLeftOut ? system + "\n\n(The start of this chat no longer fits and was left out.)" : system));
         for (int i = 0; i < fit.messages.length(); i++) messages.put(fit.messages.get(i));
-        JSONObject body = new JSONObject().put("model", request.model).put("messages", messages).put("stream", true)
+        JSONObject body = new JSONObject().put("model", model).put("messages", messages).put("stream", true)
             .put("stream_options", new JSONObject().put("include_usage", true));
         if (schemas.length() > 0) body.put("tools", schemas);
         for (Map.Entry<String, Object> option : request.options.entrySet()) body.put(option.getKey(), option.getValue());
