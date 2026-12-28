@@ -27,7 +27,7 @@ the app leaves it alone and seeds nothing.
 ## Fonts: three tiers
 
 You do not have to write `fonts.conf` at all. Settings > Workspace > Terminal
-fonts lists seven families — a star marks the suggested one — and installing any
+fonts lists sixteen families — a star marks the suggested one — and installing any
 of them writes the faces plus Nerd Font icons and
 `~/.termux/fonts.d/10-launcher.conf` itself. It never touches `~/.termux/font.ttf`
 or `font-italic.ttf`, so a pick there changes the terminal only.
