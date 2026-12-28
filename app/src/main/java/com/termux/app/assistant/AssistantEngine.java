@@ -782,6 +782,8 @@ public final class AssistantEngine implements Conversation.Runner {
         ChatTransport watched = (body, sink) -> {
             g.call = null;
             g.cancelSent.set(false);
+            // A request sent again after one that failed starts clean.
+            g.errorCode = null;
             ChatTransport.Call call = transport.start(body, event -> {
                 onEvent(g, event);
                 sink.onEvent(event);
@@ -801,7 +803,7 @@ public final class AssistantEngine implements Conversation.Runner {
             return call;
         };
         AgentLoop.Outcome outcome = new AgentLoop(watched, aside, agent.tools).run(
-            new AgentLoop.Request(modelId, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode()),
+            new AgentLoop.Request(modelId, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction()),
             transcript, context, turn, turn);
         turn.end();
         if (g.toolsRefused && !outcome.worked && !g.stopped && modelId.equals(modelId())) {

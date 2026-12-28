@@ -84,8 +84,11 @@ public final class AgentLoop {
         public final int windowTokens;
         public final int maxSteps;
         @NonNull public final ApprovalMode mode;
+        @NonNull public final AgentCompaction.Settings compaction;
 
-        public Request(@NonNull String model, @NonNull String system, int windowTokens, int maxSteps, @NonNull ApprovalMode mode) {
+        public Request(@NonNull String model, @NonNull String system, int windowTokens, int maxSteps, @NonNull ApprovalMode mode,
+                       @NonNull AgentCompaction.Settings compaction) {
+            this.compaction = compaction;
             this.model = model;
             this.system = system;
             this.windowTokens = windowTokens;
@@ -121,6 +124,7 @@ public final class AgentLoop {
         boolean worked = false;
         String lastCall = null;
         int sameCalls = 0;
+        boolean recovered = false;
         for (int step = 1; ; step++) {
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             // Past its steps it is asked once more with no tools, so the work ends in words on where it stands.
@@ -129,6 +133,7 @@ public final class AgentLoop {
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             StreamReply reply = new StreamReply();
             AtomicBoolean failed = new AtomicBoolean();
+            AtomicBoolean tooLong = new AtomicBoolean();
             ChatTransport.Call call;
             try {
                 call = transport.start(body(request, transcript, context, last).toString(), event -> {
@@ -139,6 +144,7 @@ public final class AgentLoop {
                             return;
                         case ERROR:
                             failed.set(true);
+                            tooLong.set(isTooLong(event));
                             return;
                         case DONE:
                             return;
@@ -161,7 +167,16 @@ public final class AgentLoop {
                 }
                 return new Outcome(End.FAILED, worked);
             }
-            if (failed.get()) return new Outcome(End.FAILED, worked);
+            if (failed.get()) {
+                // The window was guessed too large: the chat is summed up to half of what was sent, and sent once more.
+                if (tooLong.get() && !recovered && request.compaction.enabled && reply.text.length() == 0
+                    && sumUp(request, transcript, context, listener, Math.max(2000, transcript.tokens() / 4))) {
+                    recovered = true;
+                    step--;
+                    continue;
+                }
+                return new Outcome(End.FAILED, worked);
+            }
             String said = reply.text.toString();
             List<StreamReply.Call> calls = reply.calls();
             if (calls.isEmpty() || last) {
@@ -231,10 +246,16 @@ public final class AgentLoop {
         }
     }
 
-    /**
-     * When the chat has outgrown the window, has the model write down its older part and puts that in
-     * its place. A summary that fails changes nothing: the request then leaves the oldest out instead.
-     */
+    /** Whether a service refused a request for being longer than its model takes. Services word it in many ways. */
+    static boolean isTooLong(@NonNull FeatureRequest.Event error) {
+        String said = ((error.errorCode == null ? "" : error.errorCode) + " " + (error.errorMessage == null ? "" : error.errorMessage)
+            + " " + (error.openAi == null ? "" : error.openAi.toString())).toLowerCase(java.util.Locale.ROOT);
+        return said.contains("context_length") || said.contains("context length") || said.contains("context window")
+            || said.contains("maximum context") || said.contains("prompt is too long") || said.contains("too many tokens")
+            || said.contains("input is too long") || said.contains("reduce the length") || said.contains("exceeds the model");
+    }
+
+    /** When the chat has outgrown the window, or the length the user set, its older part is summed up. */
     private void sumUpIfDue(Request request, AgentTranscript transcript, ToolContext context, Listener listener) {
         int fixed;
         try {
@@ -242,9 +263,19 @@ public final class AgentLoop {
         } catch (JSONException e) {
             return;
         }
-        if (!AgentCompaction.due(transcript.tokens(), fixed, request.windowTokens)) return;
-        String older = transcript.olderPart(request.windowTokens);
-        if (older == null) return;
+        if (!AgentCompaction.due(transcript.tokens(), fixed, request.windowTokens, request.compaction)) return;
+        sumUp(request, transcript, context, listener,
+            request.compaction.keep(request.compaction.threshold(request.windowTokens)));
+    }
+
+    /**
+     * Has the model write down all of the chat but its newest {@code keepTokens}, and puts that in
+     * its place. False when there was nothing to sum up or the summary failed: nothing changed then,
+     * and the request leaves the oldest out instead.
+     */
+    private boolean sumUp(Request request, AgentTranscript transcript, ToolContext context, Listener listener, int keepTokens) {
+        String older = transcript.olderPart(keepTokens);
+        if (older == null) return false;
         listener.onSummingUp();
         StringBuilder summary = new StringBuilder();
         AtomicBoolean failed = new AtomicBoolean();
@@ -260,10 +291,11 @@ public final class AgentLoop {
                 else if (event.type == FeatureRequest.Event.Type.TEXT) summary.append(event.text);
             }).await();
         } catch (Exception e) {
-            return;
+            return false;
         }
-        if (failed.get() || summary.toString().trim().isEmpty() || context.cancelled.getAsBoolean()) return;
-        transcript.sumUp(summary.toString().trim(), request.windowTokens);
+        if (failed.get() || summary.toString().trim().isEmpty() || context.cancelled.getAsBoolean()) return false;
+        transcript.sumUp(summary.toString().trim(), keepTokens);
+        return true;
     }
 
     /** Stopped while it wrote: what it had said stays in the chat, its unfinished calls do not. */

@@ -39,8 +39,13 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    what only it knows and the user need not write: the phone, the shell, the prefix, the date, where
    the guide lies. It is the same for every request of a chat.
 7. **A chat keeps what its tools were asked and what they returned**, and sends it again with the
-   next question. When it no longer fits the model's window the oldest part is summed up, not
-   dropped. The window is the served model's own, never the on-device model's.
+   next question. When it no longer fits, its older part is summed up as pi does it: the newest
+   20 000 tokens stay word for word, the model writes the rest down once, and the summary stands in
+   its place. This starts when 16 384 tokens of the window are left, or at a length the user set;
+   the user may turn it off. The window is the served model's own, never the on-device model's:
+   looked up by name in a list taken from pi's catalog (`model-windows.json`), 128 000 for a model
+   the list does not know, or what the user says. A request a service refuses as too long is
+   summed up and sent once more.
 8. **Asking goes by risk**, in one of three modes the user picks:
 
    | Mode | Asks before |

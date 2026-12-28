@@ -102,9 +102,10 @@ public class AgentLoopTest {
     }
 
     private int window = 100_000;
+    private AgentCompaction.Settings compaction = AgentCompaction.Settings.DEFAULT;
 
     private AgentLoop.Outcome run(ApprovalMode mode, int steps) {
-        return loop.run(new AgentLoop.Request("m", "SYSTEM", window, steps, mode), transcript, context,
+        return loop.run(new AgentLoop.Request("m", "SYSTEM", window, steps, mode, compaction), transcript, context,
             (tool, args, risk) -> {
                 asked.add(tool.name());
                 return allow;
@@ -260,6 +261,48 @@ public class AgentLoopTest {
         for (JSONObject each : kept) again.addKept(each);
         again.keepWith(null);
         assertEquals(transcript.fit(100_000, 0).messages.toString(), again.fit(100_000, 0).messages.toString());
+    }
+
+    @Test
+    public void theUsersOwnLengthSumsAChatUpLongBeforeTheWindowIsFull() throws Exception {
+        compaction = new AgentCompaction.Settings(true, 16_384, 20_000, 6000);
+        transcript.addUser("first question " + "a".repeat(15000));
+        replies.add("First answer " + "b".repeat(15000));
+        run(ApprovalMode.AUTO, 10);
+        transcript.addUser("second question");
+        replies.add("A summary.");
+        replies.add("Second answer.");
+
+        run(ApprovalMode.AUTO, 10);
+
+        assertTrue(sent(2).getJSONObject(1).getString("content").startsWith(AgentCompaction.SUMMARY + "A summary."));
+
+        // Switched off, nothing is summed up.
+        compaction = new AgentCompaction.Settings(false, 16_384, 20_000, 6000);
+        transcript.addUser("third " + "c".repeat(30000));
+        replies.add("Third answer.");
+        run(ApprovalMode.AUTO, 10);
+        assertEquals(4, bodies.size());
+    }
+
+    @Test
+    public void aRequestRefusedAsTooLongIsSummedUpAndSentOnceMore() throws Exception {
+        transcript.addUser("first question " + "a".repeat(15000));
+        replies.add("First answer " + "b".repeat(15000));
+        run(ApprovalMode.AUTO, 10);
+        transcript.addUser("second question");
+        replies.add(FeatureRequest.Event.error("invalid_request_error", "This model's maximum context length is 4096 tokens."));
+        replies.add("A summary.");
+        replies.add("Second answer.");
+
+        assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+        assertTrue(sent(3).getJSONObject(1).getString("content").startsWith(AgentCompaction.SUMMARY + "A summary."));
+
+        // Only once: a service that goes on refusing ends the answer.
+        transcript.addUser("third");
+        replies.add(FeatureRequest.Event.error("invalid_request_error", "maximum context length"));
+        replies.add(FeatureRequest.Event.error("invalid_request_error", "maximum context length"));
+        assertEquals(AgentLoop.End.FAILED, run(ApprovalMode.AUTO, 10).end);
     }
 
     @Test

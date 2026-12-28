@@ -7,6 +7,7 @@ import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.agent.AgentCompaction;
 import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.AgentWindow;
@@ -56,6 +57,8 @@ final class AssistantAgent {
     /** What the app knows of the place, for a chat's folder and the served model. */
     @NonNull private final PlaceSource place;
     @NonNull private final Function<String, Integer> window;
+    /** How a long chat is summed up; pi's own until the user says otherwise. */
+    @NonNull private Supplier<AgentCompaction.Settings> compaction = () -> AgentCompaction.Settings.DEFAULT;
     /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
     private final Map<Long, Set<String>> activated = new ConcurrentHashMap<>();
     /** What the prompt says besides the place: where the guide lies and how the launcher is driven. Null for nothing. */
@@ -101,7 +104,7 @@ final class AssistantAgent {
             (folder, model) -> new AgentPrompt.Place(appName, system, new File(AssistantBash.shell()).getName(),
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
-            AgentWindow::of)
+            windows(app))
             .with(() -> docs(guide), () -> {
                 try {
                     AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
@@ -109,6 +112,29 @@ final class AssistantAgent {
                     // Without the guide the model still has its tools.
                 }
             });
+    }
+
+    /** The windows of the models the app knows, read from its list when the first answer needs one. */
+    @NonNull
+    private static Function<String, Integer> windows(@NonNull Context app) {
+        AgentWindow[] read = new AgentWindow[1];
+        return model -> {
+            synchronized (read) {
+                if (read[0] == null) {
+                    String json = "";
+                    try (java.io.InputStream in = app.getAssets().open("assistant/model-windows.json")) {
+                        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                        byte[] buffer = new byte[16 * 1024];
+                        for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+                        json = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                    } catch (java.io.IOException e) {
+                        // Without the list every model is one the app does not know.
+                    }
+                    read[0] = AgentWindow.parse(json);
+                }
+                return read[0].of(model);
+            }
+        };
     }
 
     /** What the prompt says of the launcher itself; as pi tells where its own documentation lies. */
@@ -129,6 +155,11 @@ final class AssistantAgent {
         this.docs = docs;
         this.prepare = prepare;
         return this;
+    }
+
+    @NonNull
+    AgentCompaction.Settings compaction() {
+        return compaction.get();
     }
 
     void prepare() {

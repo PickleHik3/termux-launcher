@@ -85,8 +85,8 @@ public final class AgentTranscript {
 
     /** The messages a summary would replace, as text; null when the newest part is all there is. */
     @Nullable
-    String olderPart(int windowTokens) {
-        int cut = AgentCompaction.cut(messages, windowTokens);
+    String olderPart(int keepTokens) {
+        int cut = AgentCompaction.cut(messages, keepTokens);
         return cut <= 0 ? null : AgentCompaction.told(messages, cut);
     }
 
@@ -94,8 +94,8 @@ public final class AgentTranscript {
      * Puts {@code summary} in the place of the older part: the same part {@link #olderPart} told. The
      * chat's keeper is told with a mark, so the chat reads the same when it is put together again.
      */
-    void sumUp(@NonNull String summary, int windowTokens) {
-        int cut = AgentCompaction.cut(messages, windowTokens);
+    void sumUp(@NonNull String summary, int keepTokens) {
+        int cut = AgentCompaction.cut(messages, keepTokens);
         if (cut <= 0) return;
         int keep = messages.size() - cut;
         JSONObject mark = put(put(put(new JSONObject(), "role", COMPACTION), "summary", summary), "keep", keep);
