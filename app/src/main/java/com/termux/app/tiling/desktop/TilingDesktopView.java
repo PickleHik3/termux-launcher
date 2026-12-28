@@ -7038,15 +7038,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * The pane is gone: no touch and no screen reader meets the frame any more. Its shell is taken
-         * from it as it goes, so it draws a shell's ground itself, {@code beside}'s when its own went first.
+         * from it as it goes, so it draws that shell's ground itself, {@code beside}'s when it never had one.
          */
         void leaveBeside(@NonNull PaneFrame beside) {
             mLeaving = true;
             tellReaders();
             if (mGround == GROUND_SHELL && Color.alpha(mDragGround.getColor()) == 0) {
-                mDragGround.setColor(beside.dragGroundColour());
+                mDragGround.setColor(Color.alpha(mTakenGround) == 0 ? beside.dragGroundColour() : mTakenGround);
             }
             if (mGround == GROUND_LINUX) mDragGround.setColor(grownGroundColour());
+        }
+
+        /** The ground of the shell last taken from the frame. */
+        private int mTakenGround;
+
+        @Override
+        public void onViewRemoved(View child) {
+            super.onViewRemoved(child);
+            int ground = mGround == GROUND_SHELL ? shellGroundOf(child) : Color.TRANSPARENT;
+            if (Color.alpha(ground) != 0) mTakenGround = ground;
         }
 
         /** Its terminal switched off as its pane closed: its screen is black for as long as the frame shows. */
@@ -7404,7 +7414,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         private int dragGroundColour() {
             if (mGround != GROUND_SHELL) return Color.TRANSPARENT;
-            View pane = getChildCount() > 0 ? getChildAt(0) : null;
+            return shellGroundOf(getChildCount() > 0 ? getChildAt(0) : null);
+        }
+
+        private int shellGroundOf(@Nullable View pane) {
             Drawable ground = pane == null ? null : pane.getBackground();
             if (ground instanceof android.graphics.drawable.ColorDrawable)
                 return ((android.graphics.drawable.ColorDrawable) ground).getColor();

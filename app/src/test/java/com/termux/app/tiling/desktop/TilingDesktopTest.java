@@ -2345,6 +2345,27 @@ public class TilingDesktopTest {
         for (int colour : columnOf(window)) assertNotEquals(0xFF445566, colour);
     }
 
+    /** A shell that ended beside a Linux window went over bare wallpaper: that window had no shell's ground to lend it. */
+    @Test public void aShellClosingBesideALinuxWindowGoesInItsOwnGlass() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        host.linux.views.put(70L, new DrawnApp());
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        landSlides();
+        TilingDesktopView.PaneFrame shell = frame(desktop, 1);
+        ((ViewGroup) shell).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(0x40FFFFFF));
+
+        // The view of a shell that ended is taken before the desktop hears of it (TerminalPaneController).
+        ((ViewGroup) shell).removeViewAt(0);
+        desktop.onHostedShellEnded(1L);
+        assertSame("on its way out", shell, slides(desktop).get(0).leaving().get(0));
+        holdAt(desktop, 0.3f);
+        int[] column = columnOf(shell);
+        assertEquals(0x40, android.graphics.Color.alpha(column[column.length / 2]), 1);
+    }
+
     /** An app that draws its whole view, and the room it grows into in the colour of its last row. */
     private final class DrawnApp extends View implements AppGround {
         DrawnApp() {
