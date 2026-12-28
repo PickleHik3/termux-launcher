@@ -9,7 +9,6 @@ import androidx.annotation.VisibleForTesting;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.place.layout.Layouts;
 import com.termux.app.place.layout.LayoutsJson;
@@ -108,13 +107,13 @@ public final class PlaceLayoutStore {
         return new PlaceLayout(orientation, home,
             mPreferences.getLayoutStyle() == LayoutStyle.FLOATING,
             home ? letters : null, lettersInTab,
-            KeyboardForm.worn(placeKeyboardForm(orientation)),
-            home ? isHomeKeyboardAlwaysOn() : isKeyboardShown());
+            placeKeyboardForm(orientation),
+            !home && isKeyboardShown());
     }
 
     // ---------------------------------------------------------------- the keyboard
 
-    /** The keyboard's stored type: one for every page, held by Home's document. */
+    /** The keyboard's type: one for every page, held by Home's document. */
     @NonNull
     public KeyboardForm placeKeyboardForm(@NonNull PlaceOrientation orientation) {
         return KeyboardForm.parse(
@@ -126,22 +125,6 @@ public final class PlaceLayoutStore {
                                      @NonNull KeyboardForm form) {
         writeString(layoutKey(LayoutVariant.HOME, orientation, LayoutsJson.KEYBOARD_FORM),
             form.storageValue());
-    }
-
-    /**
-     * Whether an open keyboard shrinks the Linux display under it or floats over it, until the user
-     * chooses otherwise. The terminal's text always takes the room, whatever is stored here.
-     */
-    @NonNull
-    public KeyboardMode keyboardMode(@NonNull PlaceOrientation orientation) {
-        return KeyboardMode.parse(
-            readString(layoutKey(LayoutVariant.NORMAL, orientation, LayoutsJson.KEYBOARD_MODE)),
-            KeyboardMode.OVERLAY);
-    }
-
-    public void setKeyboardMode(@NonNull PlaceOrientation orientation, @NonNull KeyboardMode mode) {
-        writeString(layoutKey(LayoutVariant.NORMAL, orientation, LayoutsJson.KEYBOARD_MODE),
-            mode.storageValue());
     }
 
     /**
@@ -157,27 +140,6 @@ public final class PlaceLayoutStore {
         if (isKeyboardShown() == shown) return;
         mPreferences.setKeyboardTurnedOff(!shown);
         mRevision.incrementAndGet();
-    }
-
-    /** Whether the keyboard stays up on every Home page and takes rows of the widget grid. */
-    public boolean isHomeKeyboardAlwaysOn() {
-        return mStore != null && mStore.getBoolean(
-            layoutWideKey(LayoutVariant.HOME, LayoutsJson.KEYBOARD_SHOWN), false);
-    }
-
-    public void setHomeKeyboardAlwaysOn(boolean on) {
-        if (isHomeKeyboardAlwaysOn() != on)
-            writeBoolean(layoutWideKey(LayoutVariant.HOME, LayoutsJson.KEYBOARD_SHOWN), on);
-    }
-
-    /** The rows always on took from the grid when it was turned on; 0 while it is off. */
-    public int homeKeyboardRows() {
-        return mStore == null ? 0 : Math.max(0, mStore.getInt(
-            layoutWideKey(LayoutVariant.HOME, LayoutsJson.KEYBOARD_ROWS), 0));
-    }
-
-    public void setHomeKeyboardRows(int rows) {
-        writeInt(layoutWideKey(LayoutVariant.HOME, LayoutsJson.KEYBOARD_ROWS), Math.max(0, rows));
     }
 
     /** Whether pages of this kind were left with the keyboard up, which they come back with. */

@@ -14,7 +14,6 @@ import android.os.Build;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -75,9 +74,7 @@ public class PlaceLayoutUpgradeTest {
         start();
         assertNull(read("layout.landscape.apps_row"));
         assertNull(read("place.dress.home.portrait.apps_row"));
-        assertTrue("the resets never run on it later",
-            prefs.getBoolean(PlaceLayoutUpgrade.KEY_KEYBOARD_OVERLAY_RESET_DONE, false));
-        assertTrue(prefs.getBoolean(PlaceLayoutUpgrade.KEY_LANDSCAPE_GRID_RESET_DONE, false));
+        assertTrue("the reset never runs on it later", prefs.getBoolean(PlaceLayoutUpgrade.KEY_LANDSCAPE_GRID_RESET_DONE, false));
     }
 
     /**
@@ -292,9 +289,7 @@ public class PlaceLayoutUpgradeTest {
         version8WithHomeAsTheTerminal()
             .putBoolean("layout.home.keyboard_shown", true)
             .putString("layout.home.landscape.keyboard_form", "floating").commit();
-        PlaceLayoutStore store = start();
-        assertEquals(KeyboardForm.FLOATING, store.placeKeyboardForm(LANDSCAPE));
-        assertTrue(store.isHomeKeyboardAlwaysOn());
+        assertEquals(KeyboardForm.FLOATING, start().placeKeyboardForm(LANDSCAPE));
     }
 
     /** Sizes, Style, Corners and Margin are linked (#84): Home's own go. */
@@ -412,32 +407,7 @@ public class PlaceLayoutUpgradeTest {
         assertEquals(true, read("place.dress.terminal.portrait.apps_row"));
     }
 
-    // ------------------------------------------------------------------ the two resets
-
-    /**
-     * An older Layout editor's revert stored the portrait Resize it fell back to; the reset takes
-     * that away once, in every layout, and leaves a stored Overlay and landscape as they are.
-     */
-    @Test
-    public void aStoredPortraitResizeIsResetToOverlayOnce() {
-        // A version-16 store: the reset runs on the flat keys before step 17 folds them.
-        prefs.edit().putInt("place.migrated", 16)
-            .putString("layout.portrait.keyboard_mode", "resize")
-            .putString("layout.minimal.portrait.keyboard_mode", "resize")
-            .putString("layout.home.portrait.keyboard_mode", "overlay")
-            .putString("layout.landscape.keyboard_mode", "resize").commit();
-        PlaceLayoutStore store = start();
-        assertFalse(prefs.contains("layout.portrait.keyboard_mode"));
-        assertFalse(prefs.contains("layout.minimal.portrait.keyboard_mode"));
-        assertEquals(KeyboardMode.OVERLAY, store.keyboardMode(PORTRAIT));
-        assertEquals("overlay", read("layout.home.portrait.keyboard_mode"));
-        assertEquals("landscape always defaulted to Overlay, so its Resize was chosen",
-            KeyboardMode.RESIZE, store.keyboardMode(LANDSCAPE));
-
-        // A Resize picked after the reset is the user's, and a later start keeps it.
-        store.setKeyboardMode(PORTRAIT, KeyboardMode.RESIZE);
-        assertEquals(KeyboardMode.RESIZE, start().keyboardMode(PORTRAIT));
-    }
+    // ------------------------------------------------------------------ the landscape grid's reset
 
     /**
      * An upgrade shows no change: a landscape count left in the Home document while one grid

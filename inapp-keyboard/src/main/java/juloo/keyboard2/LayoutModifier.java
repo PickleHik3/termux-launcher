@@ -100,38 +100,6 @@ public final class LayoutModifier
     return result;
   }
 
-  /**
-   * The parting the split keyboard type asks for, in key-width units, for a fraction of the
-   * width its two halves take together. Read from the layout as parsed, never from one
-   * already parted.
-   */
-  public static float gapUnits(KeyboardData keyboard, float gapFraction)
-  {
-    return SplitLayout.gapUnits(keyboard, gapFraction);
-  }
-
-  /**
-   * The parting, in key-width units, that measures [gapPx] across once the keyboard is parted
-   * and laid out over [contentWidthPx] — what a host standing something in the gap asks for.
-   * The gap is one straight band on every row, so the whole parting is usable. Read from the
-   * layout as parsed, never from one already parted. See {@link SplitLayout}.
-   */
-  public static float gapUnitsForPx(KeyboardData keyboard, float contentWidthPx, float gapPx)
-  {
-    return SplitLayout.gapUnitsForPx(keyboard, contentWidthPx, gapPx);
-  }
-
-  /**
-   * The split keyboard type: the composed layout as two rectangular halves against the edges
-   * with a straight gap of [gapUnits] between them, every row cut where the layout marks it or
-   * else at its midpoint. A step of its own, applied after {@link #modify}, so the bottom row
-   * and the extra keys part with the rest. See {@link SplitLayout}.
-   */
-  public static KeyboardData split(KeyboardData keyboard, float gapUnits)
-  {
-    return SplitLayout.split(keyboard, gapUnits);
-  }
-
   static KeyboardData.Row modify_number_row(KeyboardData.Row row,
       KeyboardData keyboard)
   {

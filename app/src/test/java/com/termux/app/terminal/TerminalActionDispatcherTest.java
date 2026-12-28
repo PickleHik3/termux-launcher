@@ -138,8 +138,6 @@ public class TerminalActionDispatcherTest {
         assertEquals("docked", forward.getString("previousForm"));
         assertEquals(KeyboardForm.FLOATING, host.keyboardForm);
 
-        assertEquals("split",
-            dispatcher.execute("keyboard.cycle_form", new JSONObject()).getString("form"));
         assertEquals("docked",
             dispatcher.execute("keyboard.cycle_form", new JSONObject()).getString("form"));
     }
@@ -151,28 +149,34 @@ public class TerminalActionDispatcherTest {
 
         JSONObject backward = dispatcher.execute("keyboard.cycle_form",
             new JSONObject().put("direction", "backward"));
-        assertEquals("split", backward.getString("form"));
-        assertEquals(KeyboardForm.SPLIT, host.keyboardForm);
+        assertEquals("floating", backward.getString("form"));
+        assertEquals(KeyboardForm.FLOATING, host.keyboardForm);
 
         JSONObject bad = dispatcher.execute("keyboard.cycle_form",
             new JSONObject().put("direction", "sideways"));
         assertFalse(bad.getBoolean("ok"));
         assertEquals(400, bad.getInt("_statusCode"));
         // The refused call left the type where it was.
-        assertEquals(KeyboardForm.SPLIT, host.keyboardForm);
+        assertEquals(KeyboardForm.FLOATING, host.keyboardForm);
     }
 
     @Test
-    public void setFormTakesTheThreeTypesAndNothingElse() throws Exception {
+    public void setFormTakesTheTwoTypesAndNothingElse() throws Exception {
         FakeTerminalHost host = attach();
         host.inAppKeyboardEnabled = true;
 
-        for (String form : new String[]{"docked", "floating", "split"}) {
+        for (String form : new String[]{"docked", "floating"}) {
             JSONObject result = dispatcher.execute("keyboard.set_form",
                 new JSONObject().put("form", form));
             assertTrue(form, result.getBoolean("ok"));
             assertEquals(form, form, result.getString("form"));
         }
+
+        // A Dock button or a key saved for the split keyboard of 1.x.
+        JSONObject split = dispatcher.execute("keyboard.set_form", new JSONObject().put("form", "split"));
+        assertTrue(split.getBoolean("ok"));
+        assertEquals("docked", split.getString("form"));
+        assertEquals(KeyboardForm.DOCKED, host.keyboardForm);
 
         JSONObject missing = dispatcher.execute("keyboard.set_form", new JSONObject());
         assertEquals(400, missing.getInt("_statusCode"));
@@ -205,7 +209,7 @@ public class TerminalActionDispatcherTest {
         host.keyboardFormWritable = false;
 
         JSONObject result = dispatcher.execute("keyboard.set_form",
-            new JSONObject().put("form", "split"));
+            new JSONObject().put("form", "floating"));
         assertFalse(result.getBoolean("ok"));
         assertEquals(503, result.getInt("_statusCode"));
     }
@@ -366,8 +370,8 @@ public class TerminalActionDispatcherTest {
         assertEquals(KeyboardForm.DOCKED, dispatcher.keyboardForm());
 
         FakeTerminalHost host = attach();
-        host.keyboardForm = KeyboardForm.SPLIT;
-        assertEquals(KeyboardForm.SPLIT, dispatcher.keyboardForm());
+        host.keyboardForm = KeyboardForm.FLOATING;
+        assertEquals(KeyboardForm.FLOATING, dispatcher.keyboardForm());
     }
 
     @Test

@@ -1242,11 +1242,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * Whether the handle in the keyboard's own glass draws: on a Workspace where the handle stands
      * and the peek card is not the strip's owner ({@link KeyboardHandle#peekOwnsStrip}), and on
-     * Home, which has no card, unless Home keeps its keyboard up.
+     * Home, which has no card.
      */
     public boolean keyboardGripShown() {
         KeyboardHandle.Listener keyboard = mHost.keyboardHandle();
-        if (mHomeKeyboardHandle) return keyboard.applies() && !keyboard.homeKeepsKeyboardUp();
+        if (mHomeKeyboardHandle) return keyboard.applies();
         return keyboardHandleShown() && !mPeekOwns;
     }
 

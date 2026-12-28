@@ -18,7 +18,7 @@ public class TrmxKeyboardRestTest {
     @Test
     public void homeCommittedPutsTheKeyboardDownUnlessItAsksForIt() {
         assertTrue("Home committed from a Workspace", TrmxKeyboardRest.downOnHomeCommitted(false, true, true, false));
-        assertFalse("Home asks for it (always on, or the page left with it up)",
+        assertFalse("Home asks for it (the page was left with it up)",
             TrmxKeyboardRest.downOnHomeCommitted(false, true, true, true));
         assertFalse("already down", TrmxKeyboardRest.downOnHomeCommitted(false, true, false, false));
         assertFalse("Home again: nothing arrived", TrmxKeyboardRest.downOnHomeCommitted(true, true, true, false));

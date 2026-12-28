@@ -30,9 +30,6 @@ public interface HomePageHost {
     /** Whether a Home float has the focus. */
     boolean homeFloatFocused();
 
-    /** Whether Home keeps its keyboard up whatever a float does with it. */
-    boolean homeHoldsKeyboardUp();
-
     /** Hides the in-app keyboard as the user's own event; false when it is not up. */
     boolean lowerKeyboard();
 

@@ -91,15 +91,11 @@ public class Keyboard2View extends View
   private float _keyCornerRadiusOverridePx = -1f;
   /** Absolute key cap background opacity (0..1), or -1 to keep the theme's translucency. */
   private float _keyOpacity = -1f;
-  /** Parting of the split keyboard type in key-width units; 0 is the full-width docked one. */
-  private float _splitGapUnits;
 
   /** Stable host content height used as the fractional keyboard-height cap reference. */
   private int _heightCapReferencePx;
 
   private float _keyWidth;
-  /** The width the keys are laid out across: the measured view less its own side margins. */
-  private float _keyContentWidth;
   private float _mainLabelSize;
   private float _subLabelSize;
   private float _marginRight;
@@ -490,102 +486,6 @@ public class Keyboard2View extends View
   }
 
   /**
-   * Parts the keyboard for the split type: the layout the host hands in is already parted, and
-   * this is the gap it was parted by, in key-width units. Only the keys part: the background
-   * still fills the view, and a press in the parting is the keyboard's, doing nothing, like any
-   * press that misses a key. Zero — the default — is the docked keyboard. Local addition, see
-   * UPSTREAM.md.
-   */
-  public void setSplitGapUnits(float gapUnits)
-  {
-    requireMainThread();
-    float units = Float.isNaN(gapUnits) || Float.isInfinite(gapUnits)
-        || gapUnits < SplitLayout.MIN_GAP_UNITS ? 0f : gapUnits;
-    if (Float.compare(_splitGapUnits, units) == 0)
-      return;
-    _splitGapUnits = units;
-    requestLayout();
-    invalidate();
-  }
-
-  public float getSplitGapUnits()
-  {
-    return _splitGapUnits;
-  }
-
-  /**
-   * The strip between the two key runs, in view pixels and the view's full height, for a host
-   * that wants to stand something in the parting: the band no row has a key in, from the cell
-   * edge of the left run to that of the right. False, leaving [out] alone, when the keyboard is
-   * not split or has not been measured. The width is rounded as a whole, so a strip asked for in
-   * whole pixels measures them.
-   */
-  public boolean getSplitGapBounds(Rect out)
-  {
-    float[] band = splitBandPx();
-    if (band == null)
-      return false;
-    int left = Math.round(band[0]);
-    int right = left + Math.round(band[1] - band[0]);
-    int height = getHeight() > 0 ? getHeight() : getMeasuredHeight();
-    if (right <= left || height <= 0)
-      return false;
-    out.set(left, 0, right, height);
-    return true;
-  }
-
-  /**
-   * Where a key standing in the parting would be drawn, in view pixels: the strip
-   * {@link #getSplitGapBounds} reports, inset by the spacing keys keep from each other, from the
-   * top of the first row's caps to the bottom of the last row's. A host panel laid out there
-   * with {@link #getKeyCapRadiusPx} reads as one more key. False, leaving [out] alone, when there
-   * is no parting or it is too thin to hold one.
-   */
-  public boolean getSplitGapKeyBounds(Rect out)
-  {
-    float[] band = splitBandPx();
-    if (band == null)
-      return false;
-    float top = 0f;
-    float bottom = 0f;
-    boolean first = true;
-    float y = getPaddingTop() + _tc.margin_top;
-    for (KeyboardData.Row row : _keyboard.rows)
-    {
-      y += row.shift * _tc.row_height;
-      if (first)
-        top = y;
-      first = false;
-      bottom = y + row.height * _tc.row_height - _tc.vertical_margin;
-      y += row.height * _tc.row_height;
-    }
-    // A cap stands half a key margin in from its cell, so the strip's edge, a cell edge, is
-    // half a margin from the caps beside it; half a margin more is a whole one.
-    int left = Math.round(band[0] + _tc.margin_left);
-    int right = Math.round(band[1] - _tc.margin_left);
-    if (right <= left || bottom <= top)
-      return false;
-    out.set(left, Math.round(top), right, Math.round(bottom));
-    return true;
-  }
-
-  /**
-   * The parting's band in view pixels, {left, right}; null when the keyboard is not parted or has
-   * not been measured.
-   */
-  private float[] splitBandPx()
-  {
-    if (_splitGapUnits <= 0f || _keyboard == null || _tc == null || _keyWidth <= 0f)
-      return null;
-    float[] band = SplitLayout.gapBand(_keyboard, _splitGapUnits);
-    if (band == null)
-      return null;
-    band[0] = _marginLeft + band[0] * _keyWidth;
-    band[1] = _marginLeft + band[1] * _keyWidth;
-    return band;
-  }
-
-  /**
    * The radius of the key caps' outline, in px: their fill's corner out to the outer edge of
    * their stroke. Zero until the view has been measured once.
    */
@@ -598,22 +498,12 @@ public class Keyboard2View extends View
   }
 
   /**
-   * A letter key's cap fill, its opacity included, for a host panel standing among the keys.
+   * A letter key's cap fill, its opacity included.
    * Transparent until the view has been measured once.
    */
   public int getKeyCapColor()
   {
     return _tc == null ? Color.TRANSPARENT : _tc.key.bg_paint.getColor();
-  }
-
-  /**
-   * The width the keys are laid out across, in px: the measured view less its own side margins.
-   * Zero until the view has been measured once. A host converting a parting between pixels and
-   * key-width units measures it against this, not against the view's width.
-   */
-  public float getKeyContentWidthPx()
-  {
-    return _keyContentWidth;
   }
 
   /** Scales both horizontal and vertical gaps without replacing immutable Config. */
@@ -1968,7 +1858,6 @@ public class Keyboard2View extends View
     _marginRight = getPaddingRight() + _config.horizontalMarginPx;
     _marginBottom = getPaddingBottom() + _config.bottomMarginPx;
     float contentWidth = Math.max(0f, width - _marginLeft - _marginRight);
-    _keyContentWidth = contentWidth;
     _keyWidth = contentWidth / _keyboard.keysWidth;
 
     float fixedHeight = getPaddingTop() + _config.marginTopPx + _marginBottom;

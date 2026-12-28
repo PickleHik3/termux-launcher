@@ -11,7 +11,7 @@ import java.util.function.LongSupplier;
 /**
  * A wait on something Android or another process delivers late, as named state (ADR 0028 section
  * 4). The owner keeps the waiting element at its before-pose while {@link #isOpen}; the hold ends
- * once, by the signal it waits for ({@link #signal}), by the work landing ({@link #landing}) or by
+ * once, by the signal it waits for ({@link #signal}), by the work landing ({@link #LANDING}) or by
  * its backstop ({@link #BACKSTOP}), and the first release wins. Every release is counted under
  * {@code hold:<name>:<reason>} and logged with how long and how many frames it was held.
  *
@@ -51,13 +51,10 @@ public final class Hold {
         mTakenAt = clock.getAsLong();
     }
 
-    /** Takes a hold that backs off after {@code backstopMs}; the owner checks or arms the backstop. */
-    @NonNull
-    public static Hold take(@NonNull String name, long backstopMs) {
-        return take(name, backstopMs, NO_FRAME_LIMIT, SystemClock::uptimeMillis);
-    }
-
-    /** As {@link #take(String, long)}, also backing off after {@code maxFrames} frames asked. */
+    /**
+     * Takes a hold that backs off after {@code backstopMs}, or after {@code maxFrames} frames asked;
+     * the owner checks or arms the backstop.
+     */
     @NonNull
     public static Hold take(@NonNull String name, long backstopMs, int maxFrames,
                             @NonNull LongSupplier clock) {
@@ -123,11 +120,6 @@ public final class Hold {
     /** Ends the hold by the signal it waits for; false when it had already ended. */
     public boolean signal() {
         return release(SIGNAL, null);
-    }
-
-    /** Ends the hold because the work landed; false when it had already ended. */
-    public boolean landing() {
-        return release(LANDING, null);
     }
 
     /**

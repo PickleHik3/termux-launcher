@@ -451,9 +451,6 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
             case "in_app_keyboard_floating_height":
                 mPreferences.setInAppKeyboardFloatingHeightScale(value / 100f);
                 break;
-            case "in_app_keyboard_split_gap":
-                mPreferences.setInAppKeyboardSplitGapFraction(value / 100f);
-                break;
             default:
                 return;
         }
@@ -471,8 +468,6 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
                 return Math.round(mPreferences.getInAppKeyboardFloatingWidthScale() * 100f);
             case "in_app_keyboard_floating_height":
                 return Math.round(mPreferences.getInAppKeyboardFloatingHeightScale() * 100f);
-            case "in_app_keyboard_split_gap":
-                return Math.round(mPreferences.getInAppKeyboardSplitGapFraction() * 100f);
             default:
                 return defValue;
         }

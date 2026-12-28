@@ -265,7 +265,6 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.KEYBOARD_BOTTOM_PADDING, 0);
             keyedOthers.put(EditSession.Keyed.KEYBOARD_WIDTH, 80);
             keyedOthers.put(EditSession.Keyed.KEYBOARD_FLOAT_HEIGHT, 100);
-            keyedOthers.put(EditSession.Keyed.KEYBOARD_SPLIT_GAP, 20);
             keyedOthers.put(EditSession.Keyed.ICON_SIZE, "m");
             keyedOthers.put(EditSession.Keyed.MONOCHROME, EditSession.OFF);
             keyedOthers.put(EditSession.Keyed.LABELS_SHOWN, EditSession.ON);

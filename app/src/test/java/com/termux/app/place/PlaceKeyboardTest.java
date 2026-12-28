@@ -10,7 +10,7 @@ import com.termux.app.page.PageKind;
 
 /**
  * Whether the keyboard comes up on a page (moved from the Home chrome policy's test): a window's
- * memory, Home's always on, and the rows always on takes from the widget grid.
+ * memory and a Home page's.
  */
 public class PlaceKeyboardTest {
 
@@ -26,37 +26,12 @@ public class PlaceKeyboardTest {
     }
 
     @Test
-    public void backClosesTheKeyboardOnHomeOnlyWhenItIsUpAndNotAlwaysOn() {
-        assertTrue(PlaceKeyboard.backClosesKeyboard(HOME, true, false));
-        assertFalse("nothing up, nothing to close", PlaceKeyboard.backClosesKeyboard(HOME, false, false));
-        assertFalse("always on keeps it", PlaceKeyboard.backClosesKeyboard(HOME, true, true));
-        assertFalse("the Terminal's Back keeps its meaning", PlaceKeyboard.backClosesKeyboard(WINDOW, true, false));
+    public void backClosesTheKeyboardOnHomeOnlyWhenItIsUp() {
+        assertTrue(PlaceKeyboard.backClosesKeyboard(HOME, true));
+        assertFalse("nothing up, nothing to close", PlaceKeyboard.backClosesKeyboard(HOME, false));
+        assertFalse("the Terminal's Back keeps its meaning", PlaceKeyboard.backClosesKeyboard(WINDOW, true));
         assertFalse("the Display's Back keeps its meaning",
-            PlaceKeyboard.backClosesKeyboard(PageKind.DISPLAY, true, false));
-    }
-
-    @Test
-    public void homeComesBackAsItWasLeftAndIsAlwaysUpWhileAlwaysOn() {
-        assertTrue("Home remembers its keyboard per visit",
-            PlaceKeyboard.keyboardOnEnter(HOME, true, false));
-        assertFalse(PlaceKeyboard.keyboardOnEnter(HOME, false, false));
-        assertTrue(PlaceKeyboard.keyboardOnEnter(HOME, false, true));
-        // A Workspace keeps its memory; Always on is Home's.
-        assertTrue(PlaceKeyboard.keyboardOnEnter(WINDOW, true, false));
-        assertFalse(PlaceKeyboard.keyboardOnEnter(WINDOW, false, true));
-    }
-
-    @Test
-    public void alwaysOnTakesTheWholeRowsTheKeyboardCovers() {
-        // A 1000 px grid of 5 rows: 200 px a row.
-        assertEquals(2, PlaceKeyboard.keyboardRows(400, 1000, 5));
-        assertEquals(3, PlaceKeyboard.keyboardRows(401, 1000, 5));
-        assertEquals(1, PlaceKeyboard.keyboardRows(10, 1000, 5));
-        assertEquals("never the whole grid", 4, PlaceKeyboard.keyboardRows(5000, 1000, 5));
-        assertEquals("nothing measured yet", 0, PlaceKeyboard.keyboardRows(400, 0, 5));
-        assertEquals(0, PlaceKeyboard.keyboardRows(0, 1000, 5));
-        assertEquals("a one-row grid has none to give", 0,
-            PlaceKeyboard.keyboardRows(400, 1000, 1));
+            PlaceKeyboard.backClosesKeyboard(PageKind.DISPLAY, true));
     }
 
     @Test
@@ -69,13 +44,12 @@ public class PlaceKeyboardTest {
 
     /**
      * On Home the keyboard is kept per page (the crossing rule's Q1): only a page that holds a
-     * floating or widget terminal keeps it up, and always on keeps it up on every page.
+     * floating or widget terminal keeps it up.
      */
     @Test public void aHomePageKeepsItsKeyboardOnlyWithATerminal() {
-        assertTrue(PlaceKeyboard.homePageKeyboardUp(false, true, true));
-        assertFalse("no terminal, no keyboard", PlaceKeyboard.homePageKeyboardUp(false, true, false));
-        assertFalse(PlaceKeyboard.homePageKeyboardUp(false, false, true));
-        assertTrue("always on", PlaceKeyboard.homePageKeyboardUp(true, false, false));
+        assertTrue(PlaceKeyboard.homePageKeyboardUp(true, true));
+        assertFalse("no terminal, no keyboard", PlaceKeyboard.homePageKeyboardUp(true, false));
+        assertFalse(PlaceKeyboard.homePageKeyboardUp(false, true));
         assertTrue(PlaceKeyboard.homePageKeyboardToRemember(true, true));
         assertFalse(PlaceKeyboard.homePageKeyboardToRemember(true, false));
         assertFalse(PlaceKeyboard.homePageKeyboardToRemember(false, true));

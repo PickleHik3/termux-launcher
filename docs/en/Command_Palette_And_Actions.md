@@ -210,7 +210,7 @@ not.
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
-| `keyboard.set_form` | Keyboard type | `form`: `docked`, `floating`, `split` (required) |  |
+| `keyboard.set_form` | Keyboard type | `form`: `docked`, `floating` (required) |  |
 | `keyboard.cycle_form` | Next keyboard type | `direction`: `forward` (default), `backward` |  |
 | `keyboard.show` | Show keyboard | `source`: `manual` (default), `focus` |  |
 | `keyboard.hide` | Hide keyboard | `source`: `manual` (default), `focus` |  |
