@@ -4651,9 +4651,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                         @NonNull List<Windows.Edge> edges, float edgeScaleY) {
             LandingSlide slide = slideOn(this);
             if (slide != null) slide.holdWindows(boxes, clips, edges, edgeScaleY);
-            // The same gaps in other places: their handles go there with the panes.
-            if (slide != null && slide.recording() && !slide.rides())
-                mHandlesFrom = !edges.isEmpty() && sameGaps(mEdges, edges) ? handlesNow() : null;
+            // The same gaps in other places: their handles go there with the panes. A slide may take several
+            // renders to begin (a drop, then the mode's end): each is held against what stood before the first.
+            if (slide != null && slide.recording() && !slide.rides()) {
+                if (mGapsStood == null) {
+                    mGapsStood = mEdges;
+                    mHandlesStood = handlesNow();
+                }
+                mHandlesFrom = !edges.isEmpty() && sameGaps(mGapsStood, edges) ? mHandlesStood : null;
+            }
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
                 Windows.Box clip = clips.get(e.getKey());
                 Windows.Box window = clip == null ? null : windowHolding(boxes, clip);
@@ -4685,6 +4691,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mStrip.invalidate();
         }
 
+        /** The gaps, and their handles as {@link #handlesNow}, before the first render of a slide; null at rest. */
+        @Nullable private List<Windows.Edge> mGapsStood;
+        @Nullable private float[] mHandlesStood;
         /** Where the handles were as a slide between the same gaps began, as {@link #handlesNow}; null for none. */
         @Nullable private float[] mHandlesFrom;
         /** How far along that slide is, 0 to 1. */
@@ -4704,6 +4713,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The slide has landed: the handles stand on their gaps. */
         void landHandles() {
+            mGapsStood = null;
+            mHandlesStood = null;
             mHandlesFrom = null;
             mHandlesGone = 0f;
             setHandlesShown(true);

@@ -9700,9 +9700,11 @@ public class TilingDesktopTest {
         float density = activity.getResources().getDisplayMetrics().density;
         assertEquals("it opens out of the pill", TitleBar.PILL_WIDTH_DP * density, box[2] - box[0], 1f);
         assertNotNull("the terminals wait for the slide's end", fieldOf(view(desktop), "mAfterSlides"));
+        assertNull("the new gaps show no handles before the panes stand there", pageOf(target).handlesNow());
         idle();
 
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertNotNull("their handles are there as it lands", pageOf(target).handlesNow());
         assertTrue("the slide ended", slides(desktop).isEmpty());
         assertNull("the terminals sized once, after it", fieldOf(view(desktop), "mAfterSlides"));
     }
