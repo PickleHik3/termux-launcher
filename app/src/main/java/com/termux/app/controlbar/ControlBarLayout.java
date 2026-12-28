@@ -126,8 +126,8 @@ public final class ControlBarLayout {
         /**
          * Whether the launcher's keyboard is on its way down on its own: a move closing it runs
          * and no hand holds it. It still counts as up ({@link Host#launcherKeyboardShown}) until it
-         * lands. A drag on the handle is false from the finger's claim until its settle lands: the
-         * finger can turn it either way, so only the landing says where it went.
+         * lands. A drag on the handle is false while the finger has it, which can turn it either way;
+         * let go to fall, it is on its way down too.
          */
         default boolean keyboardGoingDown() {
             return false;
@@ -356,7 +356,19 @@ public final class ControlBarLayout {
             mBar.rideRows(rows, 0);
         } else {
             post();
+            return;
         }
+        mRowsNowPx = Float.isNaN(rows) ? typing ? mRowsUpPx : mRowsDownPx : rows;
+        rideFoldRow();
+    }
+
+    /** The rows as {@link #rideRows} last stood them, px, and the ones the folded tabs' row is laid out over. */
+    private float mRowsNowPx;
+    private boolean mFoldRowTyping;
+
+    /** The folded tabs' row stands on the Dock's top as its rows come and go under it. */
+    private void rideFoldRow() {
+        mBar.rideFoldRow(mSearch != null ? 0f : (mFoldRowTyping ? mRowsUpPx : mRowsDownPx) - mRowsNowPx);
     }
 
     /**
@@ -474,7 +486,7 @@ public final class ControlBarLayout {
         // The search strip stands in the rows' place, as tall with the keyboard up as down.
         int rows = onStack || mSearch != null || mBar.paletteOpen() ? 0
             : thicknessPx(formFor(opening), typingFor(opening)) - room.getHeight();
-        return hostBottom() - stands.getBottom() - then - rows;
+        return hostBottom() - stands.getBottom() - then - rows - (onStack ? searchRoomPx() : 0);
     }
 
     /**
@@ -696,6 +708,8 @@ public final class ControlBarLayout {
             syncFoldColumnAnchor(row, params);
             return;
         }
+        mFoldRowTyping = mBar.typing();
+        rideFoldRow();
         // As wide as the Dock: a Floating card's width, a Docked Dock's pinned apps' least inset.
         int side = FoldTabRow.sidePx(mLauncher.stack().docked(), marginPx(),
             px(com.termux.app.dock.DockLayoutPolicy.DOCKED_MIN_SIDE_INSET_DP));

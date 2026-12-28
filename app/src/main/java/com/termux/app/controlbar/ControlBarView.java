@@ -1760,7 +1760,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     public void setTranslationY(float translationY) {
         super.setTranslationY(translationY);
-        if (mFoldRow != null) mFoldRow.setTranslationY(translationY);
+        if (mFoldRow != null) mFoldRow.setTranslationY(translationY + mFoldRowOffPx);
     }
 
     /** So does their column, with a rail that leaves through its side. */
@@ -5410,6 +5410,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private boolean ridesRows() {
         return !Float.isNaN(mRowsRidePx) && !paletteOpen();
+    }
+
+    /** How far below its place over the bar the folded tabs' row stands, on a bar whose rows come or go under it, px. */
+    private float mFoldRowOffPx;
+
+    void rideFoldRow(float offPx) {
+        if (offPx == mFoldRowOffPx) return;
+        mFoldRowOffPx = offPx;
+        mFoldRow.setTranslationY(getTranslationY() + offPx);
     }
 
     /** {@link ControlBar#rideRows}: the outline alone moves; the bounds change once at each end. */

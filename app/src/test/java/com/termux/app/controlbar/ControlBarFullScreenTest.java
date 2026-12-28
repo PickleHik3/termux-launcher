@@ -1456,7 +1456,9 @@ public class ControlBarFullScreenTest {
 
     /** The panes start on their way with the keyboard's first frame: they are told the room before it is laid out. */
     @Test public void theRoomTheKeyboardTakesAndGivesIsToldAheadAsItIsLaidOut() {
-        for (boolean full : new boolean[] {false, true}) {
+        for (int turn = 0; turn < 4; turn++) {
+            boolean full = turn % 2 == 1;
+            boolean search = turn > 1;
             RelativeLayout host = new RelativeLayout(activity);
             View stack = new View(activity);
             View workspaces = new View(activity);
@@ -1472,6 +1474,11 @@ public class ControlBarFullScreenTest {
             ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
             host.addView(bar.view(), layout.firstParams());
             layout.setFullScreen(full);
+            if (search) {
+                View strip = new View(activity);
+                host.addView(strip, new RelativeLayout.LayoutParams(-1, 40));
+                layout.setSearch(strip, 40, 10);
+            }
             lay(host);
             layout.sync();
             lay(host);
@@ -1481,15 +1488,15 @@ public class ControlBarFullScreenTest {
             int told = layout.keyboardRoomChangePx(true);
             layout.sync();
             lay(host);
-            assertTrue("full screen " + full, workspaces.getHeight() < down - 400);
+            assertTrue("full screen " + full + " search " + search, workspaces.getHeight() < down - 400);
             int up = workspaces.getHeight();
-            assertEquals("up, full screen " + full, up - down, told);
+            assertEquals("up, full screen " + full + " search " + search, up - down, told);
 
             keyboard.headingUp = false;
             told = layout.keyboardRoomChangePx(false);
             layout.sync();
             lay(host);
-            assertEquals("down, full screen " + full, workspaces.getHeight() - up, told);
+            assertEquals("down, full screen " + full + " search " + search, workspaces.getHeight() - up, told);
         }
     }
 
@@ -1582,10 +1589,13 @@ public class ControlBarFullScreenTest {
         keyboard.shown = true;
         ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
         host.addView(bar.view(), layout.firstParams());
+        View tabs = bar.foldRowView();
+        host.addView(tabs, layout.foldRowParams());
         lay(host);
         layout.sync();
         lay(host);
         layout.ride(0f);
+        float tabsOff = tabsBottomAbovePx(host, tabs) - layout.drawnOutlineTopAbovePx();
         int up = workspaces.getHeight();
         float upTop = layout.drawnOutlineTopAbovePx();
         int told = layout.keyboardRoomChangePx(false);
@@ -1601,6 +1611,8 @@ public class ControlBarFullScreenTest {
             assertEquals("the Dock's top at " + offset,
                 upTop - KeyboardMove.roomLeftPx(offset, told, 600f), layout.drawnOutlineTopAbovePx(), 1.01f);
             assertEquals("no other layout on the way", down, workspaces.getHeight());
+            assertEquals("the folded tabs over it at " + offset, tabsOff,
+                tabsBottomAbovePx(host, tabs) - layout.drawnOutlineTopAbovePx(), 1.01f);
             opened |= bar.typing() != downOnly;
         }
         assertTrue(opened);
@@ -1614,9 +1626,16 @@ public class ControlBarFullScreenTest {
         assertFalse(bar.typing());
         assertEquals("the landing moves nothing", landing, layout.drawnOutlineTopAbovePx(), 1.01f);
         assertEquals("and resizes nothing", down, workspaces.getHeight());
+        assertEquals("nor the folded tabs", tabsOff,
+            tabsBottomAbovePx(host, tabs) - layout.drawnOutlineTopAbovePx(), 1.01f);
 
         told = layout.keyboardRoomChangePx(true);
         assertEquals("coming back up", up - down, told);
+    }
+
+    private static float tabsBottomAbovePx(View host, View tabs) {
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) tabs.getLayoutParams();
+        return params.bottomMargin - tabs.getTranslationY();
     }
 
     /** One frame of the keyboard's way, {@code offsetPx} below its up rest, and the pass it asks for. */
