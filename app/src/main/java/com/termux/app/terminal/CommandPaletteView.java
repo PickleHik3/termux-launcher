@@ -1643,6 +1643,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                     return true;
                 }
                 releaseVelocity();
+                // A quick flick can be let go far off with no move told in between.
+                noteMove(event.getX(), event.getY());
                 // The long press already acted, and a drag that did not scroll was no tap: neither
                 // release launches the tile under it.
                 if (!mLongPressFired && !mMovedOnCard) handleTap(event.getX(), event.getY());

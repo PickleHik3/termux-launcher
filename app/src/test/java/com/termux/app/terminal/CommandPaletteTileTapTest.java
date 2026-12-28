@@ -96,6 +96,9 @@ public class CommandPaletteTileTapTest {
             view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x + by[0], y + by[1], 0));
             view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x + 2f, y, 0));
         }
+        // A quick flick, with no move told between the press and the release.
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, lineY(view, 1), 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
         assertEquals(Arrays.asList(), calls);
     }
 
