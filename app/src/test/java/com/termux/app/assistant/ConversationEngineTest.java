@@ -114,25 +114,29 @@ public class ConversationEngineTest {
     }
 
     @Test public void aDeletedChatThatWaitsForItsTurnGetsItOnlyAfterUndo() {
-        long a = store.createChat(1), b = store.createChat(2), other = store.createChat(3);
-        c.setModelReady(true);
         c.attach();
-        for (long chat : new long[] {a, b}) {
-            c.open(chat);
-            c.send("question");
+        for (boolean undone : new boolean[] {true, false}) {
+            long a = store.createChat(1), b = store.createChat(2), other = store.createChat(3);
+            c.setModelReady(false);
+            for (long chat : new long[] {a, b}) {
+                c.open(chat);
+                c.send("question");
+            }
+            bodies.clear();
+            c.setModelReady(true);
+            assertEquals("the phone's model answers one chat", Collections.singletonList(a), engine.generatingChats());
+            c.delete(Arrays.asList(a, b));
+            stream.runAll();
+            assertEquals("the place it left went to no deleted chat", 0, bodies.size());
+            if (undone) c.undoDelete(a);
+            else c.commitDelete();
+            stream.runAll();
+            assertEquals(undone ? 1 : 0, bodies.size());
+            c.open(other);
+            c.send("another");
+            stream.runAll();
+            assertEquals("the next question finds the place free", AssistantMessage.STATE_COMPLETE, store.messages(other).get(1).state);
         }
-        assertTrue("the phone's model answers one chat", engine.isGenerating(a) && !engine.isGenerating(b));
-        c.delete(Arrays.asList(a, b));
-        assertFalse(ConversationFakes.answers(engine));
-        c.undoDelete(a);
-        assertTrue(engine.isGenerating(b));
-        c.delete(Arrays.asList(a, b));
-        c.commitDelete();
-        c.open(other);
-        c.send("another");
-        assertEquals("the place is free for the next question", Collections.singletonList(other), engine.generatingChats());
-        stream.runAll();
-        assertEquals(AssistantMessage.STATE_COMPLETE, store.messages(other).get(1).state);
     }
 
     @Test public void aQuestionForAGoneChatIsHandedBack() {
