@@ -113,7 +113,11 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     @Override
     public boolean allows(@NonNull AgentTool tool, @NonNull JSONObject args, @NonNull Risk risk) {
-        int kept = risk == Risk.ALWAYS ? NEVER_KEPT : place(tool.consent()) - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
+        // A terminal the user shares asks in every mode, and a yes for the chat holds for that terminal (ADR 0075 §9).
+        AssistantTerminalTools.Place where = tool instanceof AssistantTerminalTools.Tool
+            ? ((AssistantTerminalTools.Tool) tool).place(args, context.get()) : null;
+        int kept = where != null && where.usersOwn ? where.pane
+            : risk == Risk.ALWAYS ? NEVER_KEPT : place(tool.consent()) - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
         if (kept != NEVER_KEPT && approvals.isAllowed(chatId, kept)) return true;
         // Opened before the card shows, so a quick tap finds it.
         approvals.open(messageId, job.steps.size());

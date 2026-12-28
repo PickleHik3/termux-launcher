@@ -297,7 +297,7 @@ public class AssistantAgentLoopTest {
     }
 
     @Test
-    public void theTerminalIsFoundWhenNeededAndASharedOneIsInReachAndAlwaysAsks() throws Exception {
+    public void theTerminalIsFoundWhenNeededAndASharedOneIsInReachAndAsksInEveryMode() throws Exception {
         replies.add(new String[] {"", "terminal_run", "{\"command\":\"top\"}"});
         replies.add(new String[] {"", "tool_search", "{\"query\":\"interactive terminal\"}"});
         replies.add("Stuck.");
@@ -320,8 +320,8 @@ public class AssistantAgentLoopTest {
         assertTrue(question.startsWith("what went wrong there?"));
         assertTrue(question.contains("ERROR in app.js"));
         assertTrue(first.getJSONArray("tools").toString().contains("terminal_read"));
-        // A harmless command, but in a terminal of the user's: asked each time, whatever was said before.
-        assertEquals(2, asked.size());
+        // A harmless command, but in a terminal of the user's: asked in every mode, and their yes for the chat holds there.
+        assertEquals(List.of("ls"), asked);
         assertEquals(List.of("2: ls", "2: ls"), typed);
         AssistantJob.Step step = AssistantJob.fromJson(answer().job).steps.get(0);
         assertEquals("~/site", step.workspace);
