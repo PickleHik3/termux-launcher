@@ -492,6 +492,7 @@ public class BuiltinWidgetGlassTest {
         terminal.paneFrame().setBackgroundColor(ground);
         terminal.woreGround(ground);
         assertEquals("nothing tints the glass under it", Color.BLACK, drawnOnBlack(terminal));
+        assertEquals("the outline is measured on it", look.wallpaper, terminal.outlinedOn());
 
         look.floorShare = 100;
         terminal.onGlassStyle(look);
@@ -500,6 +501,7 @@ public class BuiltinWidgetGlassTest {
         terminal.paneFrame().setBackground(null);
         terminal.showEnded(true);
         assertTrue("ended: the card again", drawnOnBlack(terminal) != Color.BLACK);
+        assertEquals("and its outline's ground", terminal.groundSurface(), terminal.outlinedOn());
     }
 
     private static int drawnOnBlack(@NonNull View view) {

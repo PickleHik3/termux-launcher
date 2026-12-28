@@ -117,8 +117,8 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     /** The terminal's ground as the pane last wore it (ARGB); clear while no pane is dressed. */
     private int paneGround;
-    /** What that ground lies on: the wallpaper behind the glass, else the card. */
-    private int outlinedOn;
+    /** The wallpaper behind the widget when that ground was worn. */
+    private int groundOver;
 
     /**
      * Whether the outline is drawn: as its switch says, and until that is moved on a Bare Terminal
@@ -144,7 +144,7 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         float stroke = Math.max(1f, style.density);
         outline.setStyle(android.graphics.Paint.Style.STROKE);
         outline.setStrokeWidth(stroke);
-        outline.setColor(outlineColour(style.onSurfaceVariant, outlinedOn, paneGround));
+        outline.setColor(outlineColour(style.onSurfaceVariant, outlinedOn(), paneGround));
         float half = stroke / 2f;
         float radius = Math.max(0f, cardRadiusPx() - half);
         canvas.drawRoundRect(half, half, getWidth() - half, getHeight() - half, radius, radius,
@@ -201,14 +201,17 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     }
 
     @Override public void woreGround(int argb) {
-        int on = isBare() ? groundSurface() : wallpaperBehind();
-        if (paneGround == argb && outlinedOn == on) return;
+        int over = wallpaperBehind();
+        if (paneGround == argb && groundOver == over) return;
         boolean had = groundInContent();
         paneGround = argb;
-        outlinedOn = on;
+        groundOver = over;
         if (groundInContent() != had) onGroundInContentChanged();
         invalidate();
     }
+
+    /** What the pane's ground lies on: the wallpaper while it is the card's own, else the card (or, Bare, what that measured). */
+    int outlinedOn() { return groundInContent() && !isBare() ? groundOver : groundSurface(); }
 
     /** The terminal fills the card with the palette's background, which is the card's ground then. */
     @Override protected boolean groundInContent() {
