@@ -37,6 +37,9 @@ Use the host's android-control skill (`ad`) rather than re-deriving the setup. W
   page of every edit mode card in light, dark and large text (`smoke edit dark` for one), with a
   screenshot of each and a crash check: a quick look before a device round. `both OLD.apk CMD` answers "did I
   change this?": the same pictures on both builds, with what differs. The rest of its commands are in its header.
+- `SLOT=hub` drives the developer's Android 15 test device the same way, on a real GPU, so Live glass shows
+  there as on a phone. It is no emulator: `ad lease acquire --any` never gives it (lease it by name), and
+  `update` installs there but `fresh` is refused.
 - When you are done, force-stop the app and release the lease (`app-driver.sh done` does
   both and sets the stock home back), and stop any background monitor or logcat loop.
 
