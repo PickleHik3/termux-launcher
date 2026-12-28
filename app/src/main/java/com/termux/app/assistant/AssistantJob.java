@@ -104,7 +104,6 @@ public final class AssistantJob {
     }
 
     /** The commands that ran, so not the ones refused or still asked about. */
-    @VisibleForTesting
     int ran() {
         int n = 0;
         for (Step step : steps) {

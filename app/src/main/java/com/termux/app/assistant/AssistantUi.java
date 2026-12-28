@@ -180,6 +180,13 @@ final class AssistantUi {
         return new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);
     }
 
+    /** For a line of words: the ripple keeps to the line. */
+    @NonNull
+    static android.graphics.drawable.Drawable lineRipple(@NonNull Context context) {
+        int color = com.google.android.material.color.MaterialColors.getColor(context, androidx.appcompat.R.attr.colorControlHighlight, 0x33888888);
+        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(color), null, fill(Color.WHITE, dp(context, 10)));
+    }
+
     static void tint(@NonNull ImageButton b, int color) {
         ImageViewCompat.setImageTintList(b, ColorStateList.valueOf(color));
     }

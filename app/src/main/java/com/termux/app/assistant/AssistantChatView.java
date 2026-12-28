@@ -172,7 +172,13 @@ final class AssistantChatView extends LinearLayout {
         };
         thread.setVerticalFadingEdgeEnabled(true);
         thread.setFadingEdgeLength(AssistantUi.dp(context, 32));
-        layout = new LinearLayoutManager(context);
+        layout = new LinearLayoutManager(context) {
+            @Override
+            public void onLayoutCompleted(RecyclerView.State state) {
+                super.onLayoutCompleted(state);
+                placing = false;
+            }
+        };
         layout.setStackFromEnd(true);
         thread.setLayoutManager(layout);
         thread.setAdapter(adapter);
@@ -998,16 +1004,19 @@ final class AssistantChatView extends LinearLayout {
 
     /** Whether new rows are followed: the thread is at its end, or stands at the top of what is read there. */
     boolean followsEnd() {
-        return headsForEnd || atBottom() || readsFromTop();
+        return !placing && (headsForEnd || atBottom() || readsFromTop());
     }
 
     /** {@link #followEnd} is on its way: what is below the thread's end now is no reason to offer the way there. */
     private boolean followsSoon;
+    private final Runnable follow = this::followEnd;
+    /** What a tapped line opened has no place yet: until it has, that the thread is at its end says nothing. */
+    private boolean placing;
 
     /** {@link #followEnd} once the new rows are taken in. */
     void followSoon() {
         followsSoon = true;
-        thread.post(this::followEnd);
+        thread.post(follow);
     }
 
     /** To the end after new rows, unless what is there is still being read. */
@@ -1025,6 +1034,9 @@ final class AssistantChatView extends LinearLayout {
         View row = layout.findViewByPosition(adapter.positionOf(key));
         int top = row == null ? 0 : layout.getDecoratedTop(row) - thread.getPaddingTop();
         headsForEnd = false;
+        followsSoon = false;
+        thread.removeCallbacks(follow);
+        placing = true;
         change.run();
         int at = adapter.positionOf(key);
         if (row != null && at >= 0) layout.scrollToPositionWithOffset(at, top);
