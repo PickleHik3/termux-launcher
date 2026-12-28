@@ -52,7 +52,13 @@ public class LinuxWindowsControllerFullScreenTest {
     }
 
     @Before
-    public void attach() throws Exception {
+    public void setUp() throws Exception {
+        LinuxWindowsController.forgetFullScreen();
+        attach();
+    }
+
+    /** An activity's controller, on the host the apps run in. */
+    private void attach() throws Exception {
         Binder binder = new Binder();
         ILinuxWindows windows = (ILinuxWindows) Proxy.newProxyInstance(
             ILinuxWindows.class.getClassLoader(), new Class<?>[] {ILinuxWindows.class},
@@ -181,12 +187,64 @@ public class LinuxWindowsControllerFullScreenTest {
         use(VIDEO);
 
         assertEquals(VIDEO, full);
-        assertEquals(Collections.singletonList("8 true"), told);
+        assertEquals("told what it has each time", Arrays.asList("8 false", "8 true"), told);
+    }
+
+    @Test
+    public void everyAskIsAnsweredAlsoWhenNothingChanges() throws Exception {
+        open(VIDEO, "Video");
+        use(VIDEO);
+        ask(VIDEO, false);
+        ask(VIDEO, true);
+        ask(VIDEO, true);
+        assertEquals(Arrays.asList("8 false", "8 true", "8 true"), told);
+    }
+
+    private void meetAgain(long id) throws Exception {
+        callback.onWindowCreated(id, "Video", "video", 1234, ILinuxWindows.WINDOW_REPLAYED, 0L);
+        idle();
     }
 
     @Test
     public void aWindowMetAgainAfterARestartIsToldItHasNoFullScreen() throws Exception {
-        callback.onWindowCreated(VIDEO, "Video", "video", 1234, ILinuxWindows.WINDOW_REPLAYED, 0L);
+        meetAgain(VIDEO);
+        assertEquals(Collections.singletonList("8 false"), told);
+    }
+
+    @Test
+    public void aVideoKeepsTheScreenWhenTheActivityIsBuiltAgain() throws Exception {
+        open(VIDEO, "Video");
+        use(VIDEO);
+        ask(VIDEO, true);
+        controller.stop();
+        told.clear();
+
+        attach();
+        // Its tile comes back with the whole screen only as the replay ends.
+        full = 0L;
+        meetAgain(VIDEO);
+        controller.onTilesLaidOut();
+        full = VIDEO;
+        callback.onReplayEnd();
+        idle();
+        assertTrue("it is not told of an end that never came: " + told, told.isEmpty());
+
+        ask(VIDEO, false);
+        assertEquals("its own way out still gives the screen back", 0L, full);
+    }
+
+    @Test
+    public void aTileThatComesBackWithoutTheWholeScreenEndsTheAppsToo() throws Exception {
+        open(VIDEO, "Video");
+        use(VIDEO);
+        ask(VIDEO, true);
+        controller.stop();
+        told.clear();
+
+        attach();
+        full = 0L;
+        meetAgain(VIDEO);
+        callback.onReplayEnd();
         idle();
         assertEquals(Collections.singletonList("8 false"), told);
     }
