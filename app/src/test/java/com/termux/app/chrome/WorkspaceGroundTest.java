@@ -242,7 +242,7 @@ public class WorkspaceGroundTest {
             strip.setStackHoles(new GroundStripView.Holes() {
                 @Override public int outlines(float[] into) {
                     System.arraycopy(hole, 0, into, 0, 4);
-                    into[4] = 0f;
+                    into[4] = 12f;
                     into[5] = 0f;
                     return 1;
                 }
@@ -264,6 +264,11 @@ public class WorkspaceGroundTest {
             assertEquals("side " + side + ": the margin's at the edge", 0xCC, shown[0], 4);
             assertEquals("side " + side + ": half where half the window is left", 0x66, shown[1], 8);
             assertEquals("side " + side + ": none where it is whole", 0, shown[2], 1);
+            // A corner away from that side is still round: the margin's tint outside it, no light notch.
+            boolean right = side == 0 || side == 1;
+            boolean low = side == 0 || side == 1;
+            assertEquals("side " + side + ": outside the corner it keeps", 0xCC,
+                alphaAt(drawn, right ? 89 : 10, low ? 139 : 20), 2);
         }
     }
 

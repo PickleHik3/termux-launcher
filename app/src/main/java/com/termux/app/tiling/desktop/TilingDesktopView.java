@@ -994,7 +994,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         System.arraycopy(mOutlineFades, 0, into, 0, count * FADE_STRIDE);
     }
 
-    /** Window {@code i}'s dissolving sides, from its outline {@code into} at {@code at} before its page cuts it. */
+    /**
+     * Window {@code i}'s dissolving sides, from its outline {@code into} at {@code at}, just read
+     * ({@link #outlineOnScreen}) and not yet cut by its page. The corners it keeps are round again.
+     */
     private void fadesOf(@NonNull View child, @NonNull float[] into, int at, int i) {
         int to = i * FADE_STRIDE;
         java.util.Arrays.fill(mOutlineFades, to, to + FADE_STRIDE, 0f);
@@ -1007,6 +1010,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mOutlineFades[to + side] = into[at + side];
             mOutlineFades[to + 4 + side] = frame.mCutReach[side] * (side % 2 == 0 ? scaleX : scaleY);
         }
+        // A keyboard's cover cuts sides that don't dissolve: square, as before.
+        if (frame.mCover == null) into[at + 4] = Math.max(0f, mOutlineScratch.getRadius()) * Math.min(scaleX, scaleY);
     }
 
     @NonNull private final float[] mRestOutline = new float[OUTLINE_STRIDE];

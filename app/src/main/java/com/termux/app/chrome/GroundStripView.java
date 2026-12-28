@@ -117,6 +117,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** The windows' dissolving sides, in the order of {@link #mHoleNow}. */
     @NonNull private final float[] mFadeNow = new float[MAX_HOLES * WorkspaceGround.FADE_STRIDE];
     @NonNull private final float[] mReachScratch = new float[4];
+    @NonNull private final float[] mRadiiScratch = new float[8];
     @NonNull private final com.termux.app.tiling.PushedEdgeFade mFade = new com.termux.app.tiling.PushedEdgeFade();
     /** Takes what its layer holds away from what is under it. */
     @NonNull private final Paint mTakePaint = takePaint();
@@ -1743,7 +1744,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         mTintPathStale = false;
         for (int i = 0; i < mHoleCount; i++) {
             mHolePaths[i].rewind();
-            WorkspaceGround.addHole(mHolePaths[i], mHoleNow, i);
+            if (dissolves(i)) WorkspaceGround.addWindow(mHolePaths[i], mHoleNow, mFadeNow, i, mRadiiScratch);
+            else WorkspaceGround.addHole(mHolePaths[i], mHoleNow, i);
         }
     }
 }
