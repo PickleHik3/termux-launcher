@@ -1,8 +1,8 @@
 # Agent skills
 <!-- asked: how do I get my coding assistant to answer launcher questions? | my terminal agent only knows Termux and ignores the launcher | launcher agent skills -->
 
-A coding agent in the terminal knows Termux, not Trmx Launcher. Two skills teach it the rest. They come
-with the agents in [tlstore](Tlstore.md), and Claude Code, Codex, OpenCode, pi or any agent that reads
+A coding agent in the terminal knows Termux, not Trmx Launcher. Two skills teach it the rest. They are one
+item in [tlstore](Tlstore.md), and Claude Code, Codex, OpenCode, pi or any agent that reads
 skills picks them up on its own.
 
 | Skill | What your agent can do with it |
@@ -13,12 +13,11 @@ skills picks them up on its own.
 ## Install them
 <!-- asked: how do I install the agent skills for the launcher? | I ran the install command but my agent still does not know them | install agent skills -->
 
-In the Termux and VAJ editions, install Claude Code or OpenCode from tlstore and both skills come along;
-there is no separate item for them. The Trmx and Nix editions do not have them in tlstore yet.
-
 ```sh
-tlstore install claude-code     # or: tlstore install opencode
+tlstore install launcher-skill
 ```
+
+Every edition has it. If you installed Claude Code or OpenCode from tlstore, both skills are already there.
 
 They go to `~/.agents/skills/`, where OpenCode and pi look, and are linked from `~/.claude/skills/` for
 Claude Code and, if you have run Codex before (`~/.codex` is there), from `~/.codex/skills/`. tlstore's `codex` does not bring them
