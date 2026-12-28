@@ -653,7 +653,16 @@ final class AssistantChatView extends LinearLayout {
     }
 
     private int readTopPx() {
+        return readTopPx(thread);
+    }
+
+    private static int readTopPx(@NonNull RecyclerView thread) {
         return thread.getVerticalFadingEdgeLength() * 3 / 4;
+    }
+
+    /** How tall a row may be and still be seen whole, clear of the fade at the thread's top. */
+    static int readRoomPx(@NonNull RecyclerView thread) {
+        return thread.getHeight() - thread.getPaddingBottom() - readTopPx(thread);
     }
 
     /** Whether the thread's end is read from its top, is too tall for the room and was not scrolled yet. */
@@ -663,7 +672,7 @@ final class AssistantChatView extends LinearLayout {
         View ends = layout.findViewByPosition(adapter.getItemCount() - 1);
         if (ends == null) return false;
         View starts = layout.findViewByPosition(adapter.readFrom());
-        return starts == null || ends.getBottom() - starts.getTop() > thread.getHeight() - thread.getPaddingBottom() - readTopPx();
+        return starts == null || ends.getBottom() - starts.getTop() > readRoomPx(thread);
     }
 
     @NonNull AssistantThreadAdapter adapter() { return adapter; }

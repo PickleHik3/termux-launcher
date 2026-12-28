@@ -1101,6 +1101,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final TextView heading;
         private final LinearLayout steps;
         private final TextView note;
+        /** The note beside the heading, on a phone turned on its side: there is no line to spare for it. */
+        private final TextView noteBeside;
         private final AssistantAnswerRow answers;
         private final MaterialButton run;
         private final MaterialButton refuse;
@@ -1118,13 +1120,23 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private AssistantUi.Palette palette;
 
         JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<String> expanded, @NonNull Asked asked) {
-            super(new FrameLayout(context));
+            super(new AssistantAskFrame(context));
             this.expanded = expanded;
             this.asked = asked;
             card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout title = new LinearLayout(context);
+            title.setGravity(Gravity.CENTER_VERTICAL);
             heading = AssistantUi.text(context);
-            card.addView(heading, wide());
+            title.addView(heading, own());
+            noteBeside = AssistantUi.text(context);
+            noteBeside.setSingleLine();
+            noteBeside.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            noteBeside.setGravity(Gravity.END);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            bp.setMarginStart(AssistantUi.dp(context, 16));
+            title.addView(noteBeside, bp);
+            card.addView(title, wide());
             summary = new LinearLayout(context);
             summary.setOrientation(LinearLayout.HORIZONTAL);
             summary.setGravity(Gravity.CENTER_VERTICAL);
@@ -1182,6 +1194,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         }
 
+        /** Puts the note where the screen has room for it. */
+        private void placeNote(boolean shown) {
+            android.content.res.Configuration screen = itemView.getResources().getConfiguration();
+            boolean beside = screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
+            AssistantUi.setVisible(note, shown && !beside);
+            AssistantUi.setVisible(noteBeside, shown && beside);
+        }
+
         private void answer(@NonNull Actions actions, @NonNull AssistantApprovals.Answer answer) {
             if (row == null || row.job == null || android.os.SystemClock.uptimeMillis() - asked.since < Asked.READ_MS) return;
             actions.answerCommand(row.messageId, row.jobStep, answer);
@@ -1235,15 +1255,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 plainRow ? 0 : AssistantUi.dp(context, asking || whole ? 12 : 4));
 
             AssistantUi.setVisible(heading, asking);
-            AssistantUi.setVisible(note, asking && !r.text.isEmpty());
+            boolean changes = asking && (last.kind == AssistantJob.Kind.FILE || last.kind == AssistantJob.Kind.SETTING);
+            // A change sends nothing new: the model wrote it.
+            boolean noted = asking && !changes && !r.text.isEmpty();
+            placeNote(noted);
+            ((AssistantAskFrame) itemView).onTurned = () -> placeNote(noted);
             AssistantUi.setVisible(answers, asking);
             if (asking) {
                 AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
-                boolean changes = last.kind == AssistantJob.Kind.FILE || last.kind == AssistantJob.Kind.SETTING;
                 run.setText(changes ? R.string.assistant_job_change : R.string.assistant_job_run);
                 refuse.setText(changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
-                // A change sends nothing new: the model wrote it.
-                if (changes) AssistantUi.setVisible(note, false);
                 heading.setText(last.kind == AssistantJob.Kind.SETTING ? context.getString(R.string.assistant_job_ask_setting)
                     : last.kind == AssistantJob.Kind.FILE ? context.getString(R.string.assistant_job_ask_file)
                     : last.kind == AssistantJob.Kind.PROGRAM ? context.getString(R.string.assistant_job_ask_command)
@@ -1252,6 +1273,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                         : last.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, last.workspace));
                 AssistantUi.bodySmall(note, p.onSurfaceVariant);
                 note.setText(context.getString(R.string.assistant_job_sent, r.text));
+                AssistantUi.bodySmall(noteBeside, p.onSurfaceVariant);
+                noteBeside.setText(note.getText());
                 run.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.primary));
                 run.setTextColor(p.onPrimary);
                 run.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
@@ -1272,6 +1295,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
 
             steps.removeAllViews();
+            ((AssistantAskFrame) itemView).asksAbout(null);
             if (asking) {
                 addCommand(context, p, last, false);
             } else if (plainRow && !r.jobInView) {
@@ -1333,11 +1357,15 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             } else {
                 int h = AssistantUi.dp(context, 12), v = AssistantUi.dp(context, 10);
                 line.setPadding(h, v, h, v);
-                line.setBackground(AssistantUi.fill(p.surfaceHighest, AssistantUi.dp(context, 12)));
+                AssistantAskFrame.Command block = new AssistantAskFrame.Command(context, line);
+                block.setBackground(AssistantUi.fill(p.surfaceHighest, AssistantUi.dp(context, 12)));
+                LinearLayout.LayoutParams lp = wide();
+                lp.topMargin = AssistantUi.dp(context, 10);
+                steps.addView(block, lp);
+                ((AssistantAskFrame) itemView).asksAbout(block);
+                return;
             }
-            LinearLayout.LayoutParams lp = wide();
-            lp.topMargin = brief ? 0 : AssistantUi.dp(context, 10);
-            steps.addView(line, lp);
+            steps.addView(line, wide());
         }
 
         /** The last lines a running program printed. */
