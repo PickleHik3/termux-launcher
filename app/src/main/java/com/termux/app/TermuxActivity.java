@@ -27663,7 +27663,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override @Nullable public TerminalSession createShell(@Nullable String cwd, boolean welcome) {
             return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null,
-                false, welcome);
+                false, welcome && !isReducedMotionEnabled());
         }
 
         @Override @Nullable public TerminalSession createCommandShell(@NonNull java.util.List<String> command,
