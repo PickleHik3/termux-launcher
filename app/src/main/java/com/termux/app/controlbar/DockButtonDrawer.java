@@ -472,12 +472,17 @@ final class DockButtonDrawer {
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         for (int i = 0; i < pills.size(); i++) {
             RectF pill = pills.get(i);
-            if (pill instanceof DockPlate && ((DockPlate) pill).away) continue;
-            // Every group wears the one piece corner on all four corners, wherever it stands.
-            float corner = pillShape(pill, plateHeight, mPlate);
-            mKit.capsule.draw(canvas, mPlate, corner, mKit.capsuleBacking, mKit.ink,
-                readings.test(pill) ? CapsuleLook.Role.STATUS : CapsuleLook.Role.TOOLS, fullLine.test(pill));
+            drawPill(canvas, pill, plateHeight, readings.test(pill), fullLine.test(pill));
         }
+    }
+
+    /** One group's pill: {@code readings}, it holds nothing to press; {@code fullLine}, one of them stands taller than a glyph's line. */
+    void drawPill(@NonNull Canvas canvas, @NonNull RectF pill, float plateHeightPx, boolean readings, boolean fullLine) {
+        if (pill instanceof DockPlate && ((DockPlate) pill).away) return;
+        // Every group wears the one piece corner on all four corners, wherever it stands.
+        float corner = pillShape(pill, plateHeightPx, mPlate);
+        mKit.capsule.draw(canvas, mPlate, corner, mKit.capsuleBacking, mKit.ink,
+            readings ? CapsuleLook.Role.STATUS : CapsuleLook.Role.TOOLS, fullLine);
     }
 
     /** The rows' dividers as placed ({@link DockButtonRows#placeDividers}): thin rules in the ink, faint. */

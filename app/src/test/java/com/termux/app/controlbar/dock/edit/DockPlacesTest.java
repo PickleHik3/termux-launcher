@@ -82,4 +82,14 @@ public class DockPlacesTest {
         assertFalse(DockPlaces.open(onTop, DockLayoutKind.HOME, esc));
         assertTrue("each layout counts its own", DockPlaces.open(onTop, DockLayoutKind.TERMINAL, esc));
     }
+
+    /** The list offers the frequent apps once: as the last page of the apps they are on the Dock too. */
+    @Test
+    public void theFrequentAppsAsAPageOfTheAppsArePlaced() {
+        DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 0, 1260);
+        DockRow plain = DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(apps));
+        DockRow paged = DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(apps.withFrequentPage(true)));
+        assertTrue(open(home(plain), DockBlock.FREQUENT_APPS));
+        assertFalse(open(home(paged), DockBlock.FREQUENT_APPS));
+    }
 }

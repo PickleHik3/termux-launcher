@@ -772,6 +772,62 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE, false);
     }
 
+    /** When the Assistant's agent asks, as {@link SettingDeclarations#ASSISTANT_ASK_BEFORE} names it. */
+    @NonNull
+    public String getAssistantAskBefore() {
+        return choice(SettingDeclarations.ASSISTANT_ASK_BEFORE, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_ASK_BEFORE);
+    }
+
+    /** The user's own opening of the agent's prompt; null for the app's. */
+    @Nullable
+    public String getAssistantInstructions() {
+        String own = SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_INSTRUCTIONS, null, true);
+        return own == null || own.trim().isEmpty() ? null : own;
+    }
+
+    /** Null or blank goes back to the app's. */
+    public void setAssistantInstructions(@Nullable String own) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_INSTRUCTIONS,
+            own == null || own.trim().isEmpty() ? null : own, false);
+    }
+
+    public boolean hasAssistantMoods() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_MOODS, true);
+    }
+
+    @NonNull
+    public String getAssistantTemperature() {
+        return choice(SettingDeclarations.ASSISTANT_TEMPERATURE, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_TEMPERATURE);
+    }
+
+    @NonNull
+    public String getAssistantThinking() {
+        return choice(SettingDeclarations.ASSISTANT_THINKING, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_THINKING);
+    }
+
+    @NonNull
+    public String getAssistantContextWindow() {
+        return choice(SettingDeclarations.ASSISTANT_CONTEXT_WINDOW, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_CONTEXT_WINDOW);
+    }
+
+    public boolean isAssistantSummarising() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_SUMMARISE, true);
+    }
+
+    @NonNull
+    public String getAssistantSummariseAt() {
+        return choice(SettingDeclarations.ASSISTANT_SUMMARISE_AT, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_SUMMARISE_AT);
+    }
+
+    /** What the store holds for {@code declaration}, or its default. */
+    @NonNull
+    private String choice(@NonNull SettingDeclaration declaration, @NonNull String key) {
+        return declaration.storedChoiceOrDefault(SharedPreferenceUtils.getString(mSharedPreferences, key, null, true));
+    }
+
     /** How the Dock's navigation item looks: {@code line}, else {@code arrows}. */
     @NonNull
     public String getTrmxDockNavigationLook() {

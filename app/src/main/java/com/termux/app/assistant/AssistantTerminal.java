@@ -3,6 +3,8 @@ package com.termux.app.assistant;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.agent.tools.BashTool;
+
 import java.util.function.BooleanSupplier;
 
 /**
@@ -78,6 +80,12 @@ interface AssistantTerminal {
      */
     @NonNull
     Result run(long chatId, int pane, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled);
+
+    /** Where the user watches the programs a chat runs beside its terminal; null for nowhere. */
+    @Nullable
+    default BashTool.Screen screen() {
+        return null;
+    }
 
     /** The name of the shell that opens, "bash". */
     @NonNull

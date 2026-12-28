@@ -103,13 +103,17 @@ final class DockGlide {
     }
 
     /** The item of {@code before} that {@code item} was: the same button or block, the first not taken. */
-    private static int match(@NonNull List<Piece> before, @NonNull boolean[] taken, @NonNull DockItem item) {
+    static int match(@NonNull List<Piece> before, @NonNull boolean[] taken, @NonNull DockItem item) {
         for (int i = 0; i < before.size(); i++) {
             DockItem was = before.get(i).item;
-            if (taken[i] || was.height() != item.height()) continue;
-            if (item.isBlock() ? was.block() == item.block() : !was.isBlock() && item.button().equals(was.button())) return i;
+            if (!taken[i] && was.height() == item.height() && same(was, item)) return i;
         }
         return -1;
+    }
+
+    /** Whether the two are the same button or block, wherever each stands. */
+    static boolean same(@NonNull DockItem was, @NonNull DockItem item) {
+        return item.isBlock() ? was.block() == item.block() : !was.isBlock() && item.button().equals(was.button());
     }
 
     /** Where {@code plate} set out when all that stands on it was let go (a whole group): round them; else null. */
@@ -193,7 +197,7 @@ final class DockGlide {
         for (int i = 0; i < from.length; i++) if (kept[i] != null) list.get(i).set(kept[i]);
     }
 
-    private static void between(@NonNull RectF from, @NonNull RectF to, float f, @NonNull RectF out) {
+    static void between(@NonNull RectF from, @NonNull RectF to, float f, @NonNull RectF out) {
         out.set(from.left + (to.left - from.left) * f, from.top + (to.top - from.top) * f,
             from.right + (to.right - from.right) * f, from.bottom + (to.bottom - from.bottom) * f);
     }

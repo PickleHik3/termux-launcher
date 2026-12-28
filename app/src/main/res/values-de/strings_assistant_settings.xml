@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_set_default">Standard</string>
+    <string name="assistant_set_auto">Auto</string>
+    <string name="assistant_set_ask_title">Nachfragen vor</string>
+    <string name="assistant_set_ask_line">Was der Assistent erst mit dir abklärt, bevor er es tut.</string>
+    <string name="assistant_set_ask_every">Jeder Änderung</string>
+    <string name="assistant_set_ask_files">Änderungen an deinen Dateien und Einstellungen</string>
+    <string name="assistant_set_ask_deleting">Nur dem Löschen oder Verschieben deiner Dateien</string>
+    <string name="assistant_set_instructions_title">Anweisungen</string>
+    <string name="assistant_set_instructions_line">Was dem Assistenten zu Beginn jedes Chats gesagt wird.</string>
+    <string name="assistant_set_moods_title">Stimmungen im Gesicht</string>
+    <string name="assistant_set_moods_line">Das Gesicht zeigt, wie sich der Chat für das Modell anfühlt. Ergänzt die Anweisungen um ein paar Zeilen.</string>
+    <string name="assistant_set_moods_adds">„Stimmungen im Gesicht“ ergänzt:</string>
+    <string name="assistant_set_temperature_title">Temperatur</string>
+    <string name="assistant_set_temperature_line">Niedrig bleiben Antworten gleichmäßig, hoch werden sie abwechslungsreicher.</string>
+    <string name="assistant_set_thinking_title">Nachdenken</string>
+    <string name="assistant_set_thinking_line">Wie lange das Modell nachdenkt, bevor es antwortet.</string>
+    <string name="assistant_set_thinking_low">Kurz</string>
+    <string name="assistant_set_thinking_medium">Mittel</string>
+    <string name="assistant_set_thinking_high">Lang</string>
+    <string name="assistant_set_window_title">Kontextfenster</string>
+    <string name="assistant_set_window_line">Wie viel von einem Chat das Modell auf einmal annimmt, in Tokens.</string>
+    <string name="assistant_set_summarise_title">Lange Chats kürzen</string>
+    <string name="assistant_set_summarise_line">Fasst den älteren Teil zusammen, damit ein langer Chat weitergehen kann.</string>
+    <string name="assistant_set_summarise_at_title">Kürzen ab</string>
+    <string name="assistant_set_summarise_at_line">So lang wird ein Chat vorher, in Tokens.</string>
+</resources>

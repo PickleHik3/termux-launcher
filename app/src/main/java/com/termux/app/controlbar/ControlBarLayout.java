@@ -442,8 +442,9 @@ public final class ControlBarLayout {
         out.setEmpty();
         if (mWorkspaces == null || mWorkspaces.getHeight() <= 0) return;
         if (mBar.form().isRail()) {
-            if (railLeft()) out.left = railRoomPx();
-            else out.right = railRoomPx();
+            // And the camera's room on that side, which a rail keeps them clear of (syncWorkspaces).
+            if (railLeft()) out.left = railRoomPx() + mHost.getPaddingLeft();
+            else out.right = railRoomPx() + mHost.getPaddingRight();
         } else if (!mFullScreen) {
             out.bottom = Math.max(0, hostBottom() - ControlBarPlacement.workspacesBottomPx(true, stoodOnPx(), 0)
                 - mWorkspaces.getBottom());
@@ -1599,6 +1600,9 @@ public final class ControlBarLayout {
     private boolean mWorkspacesBesideRail;
     /** The one in front then was full screen: told ahead again, it still is. */
     private boolean mWorkspacesFullScreen;
+    /** The camera's room at the host's sides then: the phone turned round since, they are told ahead again. */
+    private int mWorkspacesCameraLeft;
+    private int mWorkspacesCameraRight;
 
     /**
      * Whether the Workspaces keep the layout a Workspace's Dock gave them: Home is in front, and a
@@ -1611,7 +1615,8 @@ public final class ControlBarLayout {
      */
     private boolean workspacesHeld() {
         if (!mWorkspacesLaidOut || !homeAnywhere()) return false;
-        if (workspaceForm().isRail() != mWorkspacesBesideRail) mWorkspacesLaidOut = false;
+        if (workspaceForm().isRail() != mWorkspacesBesideRail || mHost.getPaddingLeft() != mWorkspacesCameraLeft
+            || mHost.getPaddingRight() != mWorkspacesCameraRight) mWorkspacesLaidOut = false;
         return mWorkspacesLaidOut;
     }
 
@@ -1632,6 +1637,8 @@ public final class ControlBarLayout {
             mWorkspacesLaidOut = true;
             mWorkspacesBesideRail = form.isRail();
             mWorkspacesFullScreen = mFullScreen;
+            mWorkspacesCameraLeft = mHost.getPaddingLeft();
+            mWorkspacesCameraRight = mHost.getPaddingRight();
         }
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mWorkspaces.getLayoutParams();
         boolean rail = form.isRail();
@@ -1656,8 +1663,12 @@ public final class ControlBarLayout {
         mSearchRoomLaidPx = standOnStack ? searchRoomPx() : 0;
         // The folded tabs' row or column is not the Workspaces' edge: a folded Workspace's focused
         // pane ends short of it (KeyboardFold.Reserve), one that does not fold keeps the whole room.
-        int leftMargin = onLeft ? beside : 0;
-        int rightMargin = onLeft ? 0 : beside;
+        // The host keeps all of it clear of a camera at the screen's side by its padding. The panes' frames
+        // go on under that camera to the screen's edge (TilingDesktop.viewport), so with no rail between
+        // the Workspaces take that padding back, as the app drawer does Android's bars
+        // (SheetsController.applyAppDrawerEdgeBleed).
+        int leftMargin = onLeft && !over ? beside : -mHost.getPaddingLeft();
+        int rightMargin = rail && !onLeft && !over ? beside : -mHost.getPaddingRight();
         int[] rules = params.getRules();
         if (rules[RelativeLayout.ABOVE] == above
             && (rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) == standOnStack
@@ -1918,8 +1929,26 @@ public final class ControlBarLayout {
     private void syncFoot(float barBottomAbovePx, float drawnStackPx) {
         mFootBarBottomAbovePx = barBottomAbovePx;
         mFootDrawnStackPx = drawnStackPx;
-        mBar.setFoot(ControlBarPlacement.footPx(flushEdge(mBar.form()), peekUnder(), mSheetBehind,
-            barBottomAbovePx, drawnUnderPx(drawnStackPx)), footReachPx());
+        int reach = footReachPx();
+        // A rail's runs on to its side instead, as far at every height of the stack.
+        int side = mBar.form().isRail() ? sideFootPx() : 0;
+        mBar.setFoot(side > 0 ? side : ControlBarPlacement.footPx(flushEdge(mBar.form()), peekUnder(), mSheetBehind,
+            barBottomAbovePx, drawnUnderPx(drawnStackPx)), Math.max(side, reach));
+    }
+
+    /** How far a Docked rail's card runs on to the screen's edge, under the camera there ({@link ControlBarPlacement#sideFootPx}). */
+    private int sideFootPx() {
+        boolean onLeft = railLeft();
+        return ControlBarPlacement.sideFootPx(flushEdge(mBar.form()), sideNavigationPx(onLeft),
+            railEdgeMarginPx(onLeft, marginPx()), hostEdgeGapPx(onLeft));
+    }
+
+    /** Android's navigation on that side of the window (three buttons with the phone turned), px. */
+    private int sideNavigationPx(boolean onLeft) {
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mHost);
+        if (insets == null) return 0;
+        Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
+        return onLeft ? nav.left : nav.right;
     }
 
     /**

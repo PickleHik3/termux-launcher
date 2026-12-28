@@ -40,8 +40,9 @@ Surfaces join the Base look (glass, corners) and take colour roles from the wall
 ## 3. The chat
 
 - One chat at a time on the page, with a list of chats behind the top bar's Chats button. Chats
-  live in an app-private SQLite database and are kept until deleted (per chat, or "Delete all
-  chats" on the On-device AI settings page). Model requests cannot read them.
+  live in an app-private SQLite database and are kept until deleted ("Delete all chats" on the
+  On-device AI settings page, or in the list: the selected ones, or all but the newest 15). The list shows
+  those 15; the older ones stand on its History page, so its trash can never takes a recent chat. Model requests cannot read them.
 - The model is the launcher's default assistant model (`TaiSettings`
   `tai_role_default_assistant`, the same fallback the local API uses). The page's model sheet writes that
   role; there is no second, Assistant-only choice.

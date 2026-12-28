@@ -31,8 +31,10 @@ Open **Settings → AI features**. The page asks two questions, and keeps the re
   [Memory](On_Device_AI_Models.md#memory)) and **Delete all chats**.
 
 The Assistant's face and mood are adapted from [Kindalive](https://github.com/smithandrewjohn/kindalive),
-an MIT-licensed project. The Assistant's reply ends with a short mood line that the app hides, so
-nothing more is sent anywhere than the chat's own request.
+an MIT-licensed project. With a model on the phone the face shows what the Assistant is doing: it
+thinks, works, answers, and shows how it went. With an [online model](#online-model) it shows how the
+chat feels to the model, which says so in a short line at the end of its answer that the app hides.
+**Moods on the face** turns that off, and the face then shows what the Assistant is doing here too.
 
 ## Models for this phone
 <!-- asked: how do i download models for this phone | the models card never showed up | phone models -->
@@ -220,7 +222,7 @@ each app. Tap an app's line to open its notification.
 - The summary stays in the chat until you delete it.
 
 ## Let the Assistant run commands
-<!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command -->
+<!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | hide the assistant's terminal | change the assistant's instructions | set the temperature of the model | make the model think longer -->
 
 With an [online model](#online-model), the Assistant can run commands for you. Ask for what
 you want done, such as "build the project in ~/site and fix what fails". A local model answers
@@ -230,19 +232,71 @@ tools: the Assistant notices this at the first question and carries on without t
 It can also set up a Workspace for you: "make a dashboard with a clock and what is running" opens a new
 Workspace with a pane for each program, and goes there while it works.
 
-- **It asks first.** Each command is shown with **Run**, **Don't run** and **Allow for this chat**.
-  Allowing lasts for that chat until the launcher restarts.
+- **It asks before it touches what is yours.** Changing, moving or deleting a file of yours, or changing
+  a setting, waits for your **Run** or **Don't run**. **Allow for this chat** lasts for that chat until the
+  launcher restarts. What only looks, and work in the chat's own folder, `~/.assistant/chats`, goes ahead.
+  Choose what it asks about with **Ask before** (below).
+- **A script is read before it runs.** When a shell or Python script would delete or overwrite something
+  of yours, the question shows those lines. Programs in other languages are not looked through, so keep a
+  backup of what matters.
 - **It has its own terminal**, one for each chat. It reads or types in one of yours only when you
-  share it (below). Its commands reach the same files yours do, so read a command before you run it.
-- **You see it work.** The terminal opens in the upper part of the AI page while a command runs. On a
-  phone turned on its side there is no room for it, and the chat shows the command instead. In a
-  Workspace it sets up, a small face at the upper right watches along; tap it to go back to the chat.
+  share it (below).
+- **You see it work.** The terminal opens in the upper part of the AI page while a command runs. **Hide
+  terminal** closes it, and it stays closed for every chat until you tap **Show terminal**: the chat then
+  shows the command and the last lines it printed. On a phone turned on its side there is no room for the
+  terminal, and the chat does the same. In a Workspace it sets up, a small face at the upper right watches
+  along; tap it to go back to the chat.
 - **What a command prints is sent** to the model's server.
 - **Stop** in the message box, or beside the small face, ends the answer and the command.
 - **A Workspace it set up is yours.** Its programs run on after the answer, and after you delete the
   chat. **Go to** under the answer takes you back there.
-- **Show** under an answer lists the commands it ran and what they printed. **Open in Workspace** makes
-  its terminal one of yours; that chat can still use it.
+- **What it did stands where it did it**, between what it said before and after. Tap a step to see
+  all of it and what it printed. A long piece of work folds to one line above the answer once it is done,
+  such as "7 steps": tap it to open them. **Open in Workspace** makes its terminal one of yours; that chat
+  can still use it.
+
+**Settings › AI features › Assistant** has more to choose. A change counts from the next answer, and only
+for answers from an online model.
+
+- **Ask before** is what the Assistant checks with you first: every change, changes to your files and
+  settings, or only deleting and moving your files.
+- **Instructions** is the text the Assistant gets at the start of every chat. Write your own, such as
+  "Answer in Spanish"; **Reset** brings the app's text back.
+- **Moods on the face** has the model end each answer with its mood, which the face shows. It adds a few
+  lines to the instructions, also to your own: open **Instructions** to read them. Without it the face
+  shows what the Assistant is doing.
+- **Temperature** and **Thinking** go to the model with each question. **Default** leaves them to the
+  model's service, and a service that does not take them answers without them.
+- **Context window** is how much of a chat the model takes at once. Leave it on **Auto** unless answers
+  forget what was said, or the service says the chat is too long.
+- **Summarise long chats** sums up the older part of a chat instead of leaving it out, and **Summarise
+  at** is how long the chat gets first.
+
+## Ask in several chats at once
+<!-- asked: can the assistant answer two chats at the same time | why does my question wait | what does waiting for another chat mean | how many chats can work at once -->
+
+Ask something, start another chat with **+** and ask there too: with an [online model](#online-model) the
+Assistant works on up to four chats at the same time. Each has its own answer, terminal and **Stop**.
+
+- **The Chats list says what each is doing**: **Working**, **Waits for your answer** or **Waiting**. A dot on
+  the Chats button means a chat you are not looking at waits for your answer.
+- **A question that has to wait says what for.** With four chats at work it goes out as soon as one of them
+  is done.
+- **A local model answers one chat at a time.** The waiting question names the chat that is being answered,
+  and **Stop that answer** ends that one so yours comes next.
+
+## Find and delete chats
+<!-- asked: where are my old chats | how do I delete a chat | delete several chats at once | clear the assistant's history | find something I asked before -->
+
+The **Chats** button at the top left of the Assistant shows your 15 newest chats. **History** at the end of
+the list opens the older ones.
+
+- **Find a chat**: **Search chats** looks in the titles and the messages of all your chats.
+- **Delete some**: hold a chat to select it, tap others to add them, then tap the trash can.
+- **Delete the older ones**: tap the trash can on the **History** page. The 15 newest stay.
+- **Undo a delete**: tap the message that shows at the top for a few seconds.
+
+To delete every chat, use **Delete all chats** at the end of **Settings › AI features**.
 
 ## Share a terminal with the Assistant
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal -->

@@ -2127,7 +2127,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         sDockPages[mDockKind.ordinal()] = page;
         if (!rows.equals(mView.buttonRows())) {
             // The App buttons' icons follow what the view places (DockButtonArt).
-            if (mPlayerMoves) mView.fadeButtonRows(rows);
+            if (mPlayerMoves) mView.moveButtonRows(rows);
             else mView.setButtonRows(rows, mLandsItem);
             syncAzRow();
         }
@@ -2574,7 +2574,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         new PlayerPresence(this::onPlayerCameOrWent, () -> this.mMediaCardShown);
     /** The status card is open on what plays: its item stays until it closes. */
     private boolean mMediaCardShown;
-    /** The next rows differ by a player that came or went ({@link ControlBarView#fadeButtonRows}). */
+    /** The next rows differ by a player that came or went ({@link ControlBarView#moveButtonRows}). */
     private boolean mPlayerMoves;
 
     /**
@@ -2601,12 +2601,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private void onPlayerCameOrWent() {
         mPlayerMoves = true;
-        mFeed.topFades = true;
+        mFeed.topMoves = true;
         try {
             syncButtonRows();
         } finally {
             mPlayerMoves = false;
-            mFeed.topFades = false;
+            mFeed.topMoves = false;
         }
     }
 
@@ -2690,8 +2690,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * How far the card runs on below the bar on this frame ({@code footPx}) and the most it ever
-     * does ({@code reachPx}), px ({@link ControlBarPlacement#footPx}). The glass is laid the whole
+     * How far the card runs on past the bar's flush edge on this frame ({@code footPx}) and the most it
+     * ever does ({@code reachPx}), px: below a row ({@link ControlBarPlacement#footPx}), out to the
+     * screen's side from a rail ({@link ControlBarPlacement#sideFootPx}). The glass is laid the whole
      * reach once, so a frame moves only the outline; a new reach dresses the glass again.
      */
     public void setFoot(int footPx, int reachPx) {
@@ -2701,6 +2702,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFootReachPx = reach;
         mView.setFootReachPx(reach);
         restyle(false);
+    }
+
+    /** How far a rail's card runs on past the bar to the screen's side, under a camera there, px. */
+    public int sideFootPx() {
+        return mView.form().isRail() ? mView.footPx() : 0;
     }
 
     /**
@@ -3430,7 +3436,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             boolean holds = false;
             for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) {
                 holds |= (row.isTop() == top || (!top && kind == mStageKind))
-                    && row.holds(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS);
+                    && (row.holds(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS) || row.frequentPage());
             }
             // The editor's sheet shows the item with its apps before it is added.
             holds |= !top && mStageBoard && kind == mStageKind;

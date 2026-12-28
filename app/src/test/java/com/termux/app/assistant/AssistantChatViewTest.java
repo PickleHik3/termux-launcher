@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.view.ContextThemeWrapper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -103,7 +104,7 @@ public class AssistantChatViewTest {
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro\n\n- one\n- two\n```sh\nls -l\n```"),
-            palette, code -> { });
+            palette, false, code -> { });
         assertEquals(4, column.getChildCount());
         View code = column.getChildAt(3);
         TextView copy = AssistantMarkdownViews.copyLabel(code);
@@ -111,7 +112,7 @@ public class AssistantChatViewTest {
         // Streaming more text reuses the same views.
         View first = column.getChildAt(0);
         AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro more\n\n- one\n- two\n```sh\nls -l\ncd .."),
-            palette, c -> { });
+            palette, false, c -> { });
         assertTrue(first == column.getChildAt(0));
         assertEquals(4, column.getChildCount());
     }
@@ -298,9 +299,9 @@ public class AssistantChatViewTest {
         }
     }
 
-    /** Seen on a low screen: "Run" stood in view and the command it runs did not. */
+    /** Seen on a low screen: "Run" stood in view and the command it runs did not. Too low for both, the command comes first. */
     @Test
-    public void aCommandTallerThanTheRoomIsReadFromItsTop() {
+    public void aQuestionTallerThanTheRoomIsReadFromItsTop() {
         AssistantChatView chat = attached();
         float d = chat.getResources().getDisplayMetrics().density;
         int w = Math.round(360 * d), h = Math.round(420 * d);
@@ -330,6 +331,267 @@ public class AssistantChatViewTest {
         assertTrue(chat.atBottom());
     }
 
+    /** Seen on a phone: a script's lines filled the page, and "Run" was somewhere below with nothing to say so. */
+    @Test
+    public void aLongCommandScrollsBetweenTheQuestionAndItsButtons() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(640 * d);
+        layout(chat, w, h);
+        StringBuilder command = new StringBuilder("rm -r site");
+        for (int i = 0; i < 30; i++) command.append("\necho ").append(i);
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2;
+        context.job = AssistantJob.NONE.with(command.toString(), AssistantJob.State.ASKING, null, 0, false);
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "clean up"),
+            answer(2, "Let me see.", AssistantMessage.STATE_STREAMING, null)), -1, context));
+        layout(chat, w, h);
+        chat.followEnd();
+        // As it opens, with less room, and with the room back.
+        for (int room : new int[] {h, h - Math.round(20 * d), h}) {
+            layout(chat, w, room);
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            layout(chat, w, room);
+            View card = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 1);
+            assertTrue("its title is in view: " + card.getTop(), card.getTop() >= 0);
+            assertTrue("and its buttons, in " + room, chat.atBottom());
+            assertTrue("and what is left of the command is a scroll away", scrolls(card));
+        }
+        assertTrue("what the word on it leads to is followed", chat.followsEnd());
+    }
+
+    private static boolean scrolls(View v) {
+        if (v instanceof android.widget.ScrollView && v.canScrollVertically(1)) return true;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (scrolls(((ViewGroup) v).getChildAt(i))) return true;
+        return false;
+    }
+
+    /** A question that is asked each time has no button for the whole chat: the two others share the row, with no hole. */
+    @Test
+    public void aButtonThatIsNotThereLeavesNoRoomForItself() {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        AssistantAnswerRow row = new AssistantAnswerRow(activity);
+        for (String word : new String[] {"Run", "Allow for this chat", "Don't run"}) {
+            android.widget.TextView button = new android.widget.TextView(activity);
+            button.setText(word);
+            row.addView(button, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 48));
+        }
+        row.getChildAt(1).setVisibility(View.GONE);
+        for (int width : new int[] {1000, 40}) {
+            row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+            row.layout(0, 0, width, row.getMeasuredHeight());
+            View run = row.getChildAt(0), dont = row.getChildAt(2);
+            assertEquals("they end at the row's end", width, dont.getRight());
+            assertEquals("and at its foot", row.getMeasuredHeight(), dont.getBottom());
+            int gap = width == 1000 ? dont.getLeft() - run.getRight() : dont.getTop() - run.getBottom();
+            assertEquals("one gap apart", AssistantUi.dp(activity, 8), gap);
+        }
+    }
+
+    /** Seen on an emulator: what a program printed came in before the thread was laid out at its end, and stayed below it. */
+    @Test
+    public void theEndIsFollowedWhileItsLastRowStillGrows() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d);
+        layout(chat, w, h);
+        StringBuilder said = new StringBuilder("Let me see.");
+        for (int i = 0; i < 40; i++) said.append("\n\nLine ").append(i);
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2;
+        AssistantJob runs = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, -1);
+        for (String printed : new String[] {"", "one\ntwo\nthree\nfour"}) {
+            context.job = runs.lastBecame(AssistantJob.State.RUNNING, null, printed);
+            boolean follow = printed.isEmpty() || chat.followsEnd();
+            chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "build it"),
+                answer(2, said.toString(), AssistantMessage.STATE_STREAMING, null)), -1, context));
+            if (follow) chat.followEnd();
+        }
+        layout(chat, w, h);
+        assertTrue(chat.atBottom());
+        for (int i = 0; i < 3; i++) drag(chat.thread(), -200);
+        assertFalse("the user reads further up", chat.followsEnd());
+    }
+
+    private static List<TextView> seen(View view) {
+        List<TextView> out = new ArrayList<>();
+        if (view.getVisibility() != View.VISIBLE) return out;
+        if (view instanceof TextView) out.add((TextView) view);
+        else if (view instanceof android.view.ViewGroup) {
+            for (int i = 0; i < ((android.view.ViewGroup) view).getChildCount(); i++) out.addAll(seen(((android.view.ViewGroup) view).getChildAt(i)));
+        }
+        return out;
+    }
+
+    /** Taps the line with {@code words}, and gives it; null where a tap there does nothing. */
+    private static View tap(AssistantChatView chat, String words) {
+        for (TextView view : seen(chat.thread())) {
+            if (!view.getText().toString().equals(words)) continue;
+            View line = view;
+            while (!line.isClickable() && line != chat.thread()) line = (View) line.getParent();
+            if (line == chat.thread()) return null;
+            line.performClick();
+            return line;
+        }
+        return null;
+    }
+
+    /** What the thread shows, in order; the line with {@code tapped} is tapped first, where one is named. */
+    private static String said(AssistantChatView chat, String tapped) {
+        if (tapped != null) tap(chat, tapped);
+        layout(chat, chat.getWidth(), chat.getHeight());
+        StringBuilder out = new StringBuilder();
+        for (TextView view : seen(chat.thread())) out.append(out.length() == 0 ? "" : " | ").append(view.getText());
+        return out.toString();
+    }
+
+    private static AssistantChatView worked(AssistantJob job) {
+        return worked(job, new AssistantRows.Context());
+    }
+
+    private static AssistantChatView worked(AssistantJob job, AssistantRows.Context context) {
+        AssistantChatView chat = attached();
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
+            "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson())),
+            -1, context));
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(700 * d));
+        return chat;
+    }
+
+    private static AssistantJob ran(AssistantJob job, AssistantJob.Kind kind, String command, AssistantJob.State state, String printed) {
+        return job.with(command, AssistantJob.State.RUNNING, null, 0, false, kind, 4).lastBecame(state, state == AssistantJob.State.DONE ? 0 : null, printed);
+    }
+
+    @Test
+    public void eachStepIsALineThatOpensToAllOfItAndWhatItPrinted() {
+        AssistantJob job = ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "cat <<E\nmore\nE", AssistantJob.State.DONE, "more");
+        job = ran(job, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.REFUSED, "");
+        AssistantChatView chat = worked(job);
+        // One that was refused says so at once: its line would read as if it had run.
+        String closed = "build it | Now. | cat <<E | make | Not run | Done.";
+        assertEquals(closed, said(chat, null));
+        assertEquals("build it | Now. | cat <<E\nmore\nE | more | make | Not run | Done.", said(chat, "cat <<E"));
+        assertEquals("nothing more to see", said(chat, null), said(chat, "make"));
+        assertEquals(closed, said(chat, "cat <<E\nmore\nE"));
+    }
+
+    /** Seen in a review: only a step that printed something could be opened, and the way to the terminal is under it. */
+    @Test
+    public void theNewestStepLeadsToTheTerminalWhateverItWas() {
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.terminalOpens = true;
+        for (AssistantJob.State state : new AssistantJob.State[] {AssistantJob.State.DONE, AssistantJob.State.REFUSED}) {
+            for (AssistantJob.Kind kind : new AssistantJob.Kind[] {AssistantJob.Kind.PROGRAM, AssistantJob.Kind.LOOK}) {
+                AssistantChatView chat = worked(ran(AssistantJob.NONE, kind, "mkdir x", state, ""), context);
+                assertFalse(said(chat, null).contains("Open in Workspace"));
+                assertTrue(state + " " + kind, said(chat, "mkdir x").contains("Open in Workspace"));
+            }
+        }
+    }
+
+    @Test
+    public void aTappedLineKeepsTheFocusAndTheThreadStaysThoughMoreIsWritten() {
+        AssistantChatView chat = longChat(new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Now.\n\nDone.",
+            AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null,
+            ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive").toJson()));
+        int top = topOf(chat, "make");
+        chat.followSoon();
+        View line = tap(chat, "make");
+        assertTrue("a new view would have lost it", line.isAttachedToWindow());
+        // What is written before the next layout finds the thread at its end still.
+        assertFalse(chat.followsEnd());
+        ShadowLooper.idleMainLooper();
+        layout(chat, chat.getWidth(), chat.getHeight());
+        assertEquals(top, topOf(chat, "make"));
+    }
+
+    @Test
+    public void manyStepsInOnePlaceAreOneLineThatOpensToThem() {
+        AssistantJob job = AssistantJob.NONE;
+        for (String file : new String[] {"a", "b", "c"}) job = ran(job, AssistantJob.Kind.LOOK, "read " + file, AssistantJob.State.DONE, "");
+        AssistantChatView chat = worked(job);
+        assertEquals("build it | Now. | 3 steps | Done.", said(chat, null));
+        assertEquals("build it | Now. | 3 steps | read a | read b | read c | Done.", said(chat, "3 steps"));
+        assertEquals("build it | Now. | 3 steps | Done.", said(chat, "3 steps"));
+    }
+
+    @Test
+    public void whatAStepOpensComesUnderItAtTheEndOfTheThread() {
+        AssistantJob job = ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive");
+        opensUnderItself("make", new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE,
+            null, 2, null, null, null, null, null, null, null, job.toJson()));
+    }
+
+    @Test
+    public void whatThinkingOpensComesUnderItAtTheEndOfTheThread() {
+        opensUnderItself("Thought", new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Done.", AssistantMessage.STATE_COMPLETE,
+            null, 2, null, null, null, "one\ntwo\nthree\nfour\nfive", null));
+    }
+
+    /** The thread is laid out from its end: what a line of {@code last} opens there would push the line itself up. */
+    private static void opensUnderItself(String line, AssistantMessage last) {
+        AssistantChatView chat = longChat(last);
+        int[] tops = new int[3];
+        for (int i = 0; i < 3; i++) {
+            String thread = said(chat, i == 0 ? null : line);
+            assertEquals(i == 1, thread.contains("five"));
+            tops[i] = topOf(chat, line);
+        }
+        assertEquals("opened", tops[0], tops[1]);
+        assertEquals("closed", tops[0], tops[2]);
+    }
+
+    private static int topOf(AssistantChatView chat, String line) {
+        android.graphics.Rect at = new android.graphics.Rect();
+        for (TextView view : seen(chat.thread())) {
+            if (view.getText().toString().equals(line)) chat.thread().offsetDescendantRectToMyCoords(view, at);
+        }
+        return at.top;
+    }
+
+    /** A chat that ends with {@code last}, longer than the room it has. */
+    private static AssistantChatView longChat(AssistantMessage last) {
+        AssistantChatView chat = attached();
+        List<AssistantMessage> messages = new ArrayList<>();
+        for (int i = 0; i < 20; i++) messages.add(user(10 + i, "and " + i));
+        messages.add(last);
+        chat.adapter().submit(AssistantRows.build(messages, -1, new AssistantRows.Context()));
+        float d = chat.getResources().getDisplayMetrics().density;
+        // The window lays it out as large as the test does.
+        chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(Math.round(360 * d), Math.round(500 * d)));
+        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        return chat;
+    }
+
+    /** The rows Show brings come under the tapped line, which is the one the user looks at. */
+    @Test
+    public void whatShowOpensComesUnderTheTappedLine() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d);
+        AssistantJob job = AssistantJob.NONE;
+        StringBuilder said = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            said.append(i == 0 ? "" : "\n\n").append("Now part ").append(i);
+            job = job.with("make", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PROGRAM, said.length());
+        }
+        List<AssistantMessage> messages = Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
+            said + "\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson()));
+        AssistantRows.Context context = new AssistantRows.Context();
+        chat.adapter().submit(AssistantRows.build(messages, -1, context));
+        layout(chat, w, h);
+        View line = chat.thread().getLayoutManager().findViewByPosition(1);
+        int top = line.getTop();
+        for (boolean open : new boolean[] {true, false}) {
+            context.unfolded = open ? java.util.Collections.singleton(2L) : java.util.Collections.emptySet();
+            chat.keepInPlace("w2", () -> chat.adapter().submit(AssistantRows.build(messages, -1, context)));
+            layout(chat, w, h);
+            assertEquals(open ? 27 : 3, chat.adapter().getItemCount());
+            assertEquals(top, chat.thread().getLayoutManager().findViewByPosition(1).getTop());
+        }
+    }
+
     /** Seen with eight apps: the card's end stood in view, and the line on who waits was scrolled away. */
     @Test
     public void aSummaryTallerThanTheRoomIsReadFromItsSentence() {
@@ -341,7 +603,7 @@ public class AssistantChatViewTest {
         for (int i = 0; i < AssistantMissed.MAX_APPS; i++) apps.add(new AssistantMissed.App("p" + i, "App " + i, "k", "Says something", ""));
         AssistantMessage summed = new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Sara waits for an answer",
             AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null,
-            new AssistantMissed(AssistantMissed.Kind.SUMMARY, apps, Arrays.asList("Clock")).toJson(), null);
+            new AssistantMissed(AssistantMissed.Kind.SUMMARY, apps, Arrays.asList("Clock")).toJson());
         chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "What did I miss?"), summed), -1, new AssistantRows.Context()));
         layout(chat, w, h);
         chat.followEnd();

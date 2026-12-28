@@ -75,6 +75,12 @@ public class DockPickerCatalogueTest {
                 java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockItem.block(
                     com.termux.app.controlbar.dock.DockBlock.CLOCK, 0, 420)))));
         assertFalse(DockPickerCatalogue.suggested(clock, DockLayoutKind.HOME).contains("block:clock"));
+        DockLayout paged = DockLayout.of(java.util.Collections.singletonList(
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true,
+                java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockItem.block(
+                    com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 0, DockLayout.UNITS).withFrequentPage(true)))));
+        assertFalse("there as the apps' page",
+            DockPickerCatalogue.suggested(paged, DockLayoutKind.HOME).contains("block:frequent"));
     }
 
     @Test

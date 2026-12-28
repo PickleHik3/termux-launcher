@@ -205,6 +205,7 @@
     <string name="dock_quick_drawer">App drawer</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
     <string name="dock_apps_az">A–Z row</string>
+    <string name="dock_apps_frequent">Frequent apps page</string>
     <string name="dock_frequent_show">Show</string>
     <string name="dock_frequent_show_all">All apps</string>
     <string name="dock_frequent_show_linux">Linux apps</string>

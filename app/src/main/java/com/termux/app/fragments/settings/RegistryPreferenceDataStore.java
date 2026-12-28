@@ -62,6 +62,14 @@ public final class RegistryPreferenceDataStore extends PreferenceDataStore {
         rows.put("app_launcher_notification_dots", SettingDeclarations.NOTIFICATION_DOTS.id);
         rows.put("app_launcher_notification_badge_style",
             SettingDeclarations.NOTIFICATION_BADGE_STYLE.id);
+        // AI features › Assistant
+        rows.put("assistant_ask_before", SettingDeclarations.ASSISTANT_ASK_BEFORE.id);
+        rows.put("assistant_moods", SettingDeclarations.ASSISTANT_MOODS.id);
+        rows.put("assistant_temperature", SettingDeclarations.ASSISTANT_TEMPERATURE.id);
+        rows.put("assistant_thinking", SettingDeclarations.ASSISTANT_THINKING.id);
+        rows.put("assistant_context_window", SettingDeclarations.ASSISTANT_CONTEXT_WINDOW.id);
+        rows.put("assistant_summarise", SettingDeclarations.ASSISTANT_SUMMARISE.id);
+        rows.put("assistant_summarise_at", SettingDeclarations.ASSISTANT_SUMMARISE_AT.id);
         return Collections.unmodifiableMap(rows);
     }
 

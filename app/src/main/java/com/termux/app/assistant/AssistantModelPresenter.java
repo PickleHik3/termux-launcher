@@ -19,7 +19,7 @@ public final class AssistantModelPresenter {
     public enum Failure { NONE, DOWNLOAD_FAILED, NO_SPACE, NO_MEMORY }
 
     /** Where an answer in progress is: the stage the status line above the composer names. */
-    public enum Stage { NONE, WAITING, LOADING_MODEL, THINKING, RESPONDING, ASKING, WORKING }
+    public enum Stage { NONE, WAITING, LOADING_MODEL, THINKING, RESPONDING, ASKING, WORKING, DOING }
 
     private AssistantModelPresenter() {
     }
@@ -43,7 +43,8 @@ public final class AssistantModelPresenter {
         if (step == null) return answering;
         switch (step.state) {
             case ASKING: return Stage.ASKING;
-            case RUNNING: return Stage.WORKING;
+            // Only a command in a terminal is work "in the terminal".
+            case RUNNING: return step.kind == AssistantJob.Kind.COMMAND ? Stage.WORKING : Stage.DOING;
             default: return answering;
         }
     }

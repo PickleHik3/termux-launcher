@@ -37,6 +37,8 @@ public class AssistantAwayTest {
     private final ConversationFakes.Runner runner = new ConversationFakes.Runner();
     private final TerminalSession pane = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 100, null);
     private final List<String> did = new ArrayList<>();
+    /** The second chat's pane, and the one in view; null for whichever is asked about. */
+    @Nullable private TerminalSession otherPane, front;
     private boolean looked = true;
     private FrameLayout layer;
     private AssistantAway away;
@@ -52,11 +54,11 @@ public class AssistantAwayTest {
         activity.setContentView(layer);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         away = new AssistantAway(activity, runner, new AssistantAway.Shells() {
-            @Override public TerminalSession paneShell(long chatId, int number) { return pane; }
+            @Override public TerminalSession paneShell(long chatId, int number) { return chatId == 5L ? otherPane : pane; }
 
             @Override public boolean onScreen(@NonNull TerminalSession shell, @NonNull Rect text, @NonNull Rect corner) {
                 corner.set(100, 50, 300, 400);
-                return looked;
+                return looked && (front == null || front == shell);
             }
 
             @Nullable @Override public TerminalDress.Source dress() { return null; }
@@ -71,8 +73,8 @@ public class AssistantAwayTest {
         }, new AssistantAway.Host() {
             @Override public ViewGroup layer() { return layer; }
 
-            @Override public void stop() {
-                did.add("stop");
+            @Override public void stop(long chatId) {
+                did.add("stop " + chatId);
                 runner.ends();
             }
 
@@ -139,10 +141,30 @@ public class AssistantAwayTest {
         ViewGroup card = (ViewGroup) card();
         assertTrue(card.getChildAt(card.getChildCount() - 1).performClick());
         pass(800);
-        assertEquals("[stop]", did.toString());
+        assertEquals("[stop 4]", did.toString());
         assertEquals("Stopped", words());
         pass(3_000);
         assertEquals(0, layer.getChildCount());
+    }
+
+    /** Two chats, two Workspaces: Stop and the way back belong to the one looked at. */
+    @Test
+    public void theCardIsTheChatsWhoseWorkspaceIsLookedAt() {
+        inWorkspace(AssistantJob.State.RUNNING);
+        TerminalSession other = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 100, null);
+        runner.alsoAnswering(5L, 11L, AssistantJob.NONE.with("make", AssistantJob.State.ASKING, "Build", 1, false));
+        otherPane = other;
+        front = other;
+        away.start();
+        pass(1_000);
+        assertEquals("Waiting for your answer", words());
+        assertTrue(card().performClick());
+        front = pane;
+        pass(1_000);
+        assertEquals("", words());
+        ViewGroup card = (ViewGroup) card();
+        assertTrue(card.getChildAt(card.getChildCount() - 1).performClick());
+        assertEquals("[open 5, stop 4]", did.toString());
     }
 
     /** An answer that ends while nobody looks at the Workspace says no goodbye there later. */

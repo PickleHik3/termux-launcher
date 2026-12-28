@@ -50,6 +50,9 @@ down no longer changes Workspace.
 On a screen wide enough for two windows side by side, only Home's Dock moves to the side; the
 Workspaces keep theirs along the bottom.
 
+On the camera's side, split panes and the Docked Dock and keyboard reach the edge of the screen under the
+camera, in Full screen or not. Their text, buttons, keys and Linux apps stay clear of it.
+
 The Dock's size upright is the Apps item's **Icon size** ([Dock](Dock.md)).
 
 ## The camera cutout

@@ -102,7 +102,11 @@ public class AssistantShellsTest {
         }
 
         private void run(String command) {
-            print("\r\n" + (loaded && !silentStarts ? "\033]133;C\007" : ""));
+            print("\r\n" + (loaded && !silentStarts && !command.isEmpty() ? "\033]133;C\007" : ""));
+            if (command.isEmpty()) {
+                prompt(0);
+                return;
+            }
             if (command.contains("termux-launcher.bash")) {
                 loaded = true;
                 print("\033[H\033[2J\033[3J");
@@ -123,6 +127,28 @@ public class AssistantShellsTest {
             }
             prompt(0);
         }
+
+        /** What the user types in it does not come through here: a test says when. */
+        long typedMs;
+
+        @Override public long getLastTypedUptimeMs() { return typedMs; }
+
+        @Override public void printToScreen(byte[] data, int count) { emulator.append(data, count); }
+
+        private boolean waits, sizeKept;
+
+        /** A shell at its prompt that hears of another size draws the prompt again where it stands. */
+        @Override public void updateSize(int columns, int rows, int width, int height) {
+            sizeKept = waits;
+            if (!waits) print("\r\033[K" + prompt);
+        }
+
+        @Override public void setShellWaits(boolean waits) {
+            this.waits = waits;
+            if (!waits && sizeKept) updateSize(0, 0, 0, 0);
+        }
+
+        String shows() { return AssistantShellText.tail(emulator, 20); }
 
         @Override public void onColorsChanged() { }
 
@@ -202,6 +228,141 @@ public class AssistantShellsTest {
     private void open(boolean ownMarks, long startMs) {
         bash = new Bash(ownMarks, startMs);
         shells.attach(host);
+    }
+
+    /** A program beside the shell that printed {@code output} and ended; waits until its terminal is done with it. */
+    private com.termux.app.assistant.agent.tools.BashTool.Shown program(long chatId, String command, String output) {
+        com.termux.app.assistant.agent.tools.BashTool.Shown program = shells.screen().show(chatId, command);
+        program.print(output);
+        program.end(false);
+        until(((AssistantShown) program)::isDone);
+        return program;
+    }
+
+    private static void until(java.util.function.BooleanSupplier done) {
+        for (long end = System.nanoTime() + 10_000_000_000L; !done.getAsBoolean(); ) {
+            assertTrue("in time", System.nanoTime() < end);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            }
+        }
+    }
+
+    @Test
+    public void aProgramShowsInTheChatsShellWhichRunsNoneOfIt() {
+        open(true);
+        program(1, "git status", "\033[31mM a.txt\033[0m\n");
+        program(1, "printf x", "x");
+        assertTrue(shells.showsPrograms(1));
+        assertEquals("~ $ git status\nM a.txt\n~ $ printf x\nx\n~ $", bash.shows().replaceAll("(?m) +$", ""));
+        assertTrue(bash.ran.isEmpty());
+        // What runs in the shell after it has its own output and end.
+        AssistantTerminal.Result next = run("ls");
+        assertEquals("ran ls", next.output);
+        assertEquals(Integer.valueOf(0), next.exitCode);
+    }
+
+    @Test
+    public void aShellThatIsBusyOrTheUsersShowsNoProgram() {
+        open(true);
+        run("serve");
+        program(1, "echo hidden", "hidden\n");
+        assertFalse(shells.showsPrograms(1));
+        assertFalse(bash.shows().contains("hidden"));
+        bash.write(new byte[] {3}, 0, 1);
+        program(1, "echo seen", "seen\n");
+        assertTrue(shells.showsPrograms(1));
+        shells.onMovedOut(bash);
+        program(1, "echo hidden", "hidden\n");
+        assertFalse(shells.showsPrograms(1));
+        assertFalse(bash.shows().contains("hidden"));
+    }
+
+    @Test
+    public void nothingIsLaidOverWhatTheUserTypes() {
+        open(true);
+        com.termux.app.assistant.agent.tools.BashTool.Shown program = shells.screen().show(1, "make");
+        program.print("one\n");
+        until(() -> bash.shows().contains("one"));
+        bash.typedMs = 5L;
+        program.print("two\n");
+        until(() -> !shells.showsPrograms(1));
+        assertFalse(bash.shows().contains("two"));
+    }
+
+    /** Another chat's first command ends the shells that sit idle; one that shows a program only looks so. */
+    @Test
+    public void aShellThatShowsAProgramIsNotEndedForAnotherChats() {
+        Bash first = new Bash(true, 0L), second = new Bash(true, 0L);
+        next.add(first);
+        next.add(second);
+        next.add(new Bash(true, 0L));
+        bash = first;
+        shells.attach(host);
+        com.termux.app.assistant.agent.tools.BashTool.Shown program = shells.screen().show(1, "make");
+        program.print("working\n");
+        until(() -> first.shows().contains("working"));
+        AssistantTerminal.Result other = shells.run(2, 0, "ls", 300, () -> false);
+        assertEquals("ran ls", other.output);
+        assertFalse(first.killed);
+        program.end(false);
+        until(((AssistantShown) program)::isDone);
+        shells.endChat(2);
+        assertEquals("ran ls", shells.run(3, 0, "ls", 300, () -> false).output);
+        assertTrue(first.killed);
+    }
+
+    /** Its folder and variables are what the chat's next command runs on, also while the model thinks or a card waits. */
+    @Test
+    public void anotherChatsFirstCommandEndsNoShellOfAChatAtWork() {
+        Bash first = new Bash(true, 0L);
+        next.add(first);
+        next.add(new Bash(true, 0L));
+        next.add(new Bash(true, 0L));
+        bash = first;
+        shells.attach(host);
+        java.util.Set<Long> atWork = new java.util.HashSet<>(java.util.Collections.singleton(1L));
+        shells.setAtWork(atWork::contains);
+        assertEquals("ran cd project", run("cd project").output);
+        assertEquals("ran ls", shells.run(2, 0, "ls", 300, () -> false).output);
+        assertFalse(first.killed);
+        atWork.clear();
+        shells.endChat(2);
+        assertEquals("ran ls", shells.run(3, 0, "ls", 300, () -> false).output);
+        assertTrue("its answer has ended, so it may go", first.killed);
+    }
+
+    /** Seen on an emulator: with the keyboard put away the window grew, and a prompt stood amid what the command printed. */
+    @Test
+    public void aNewSizePutsNoPromptAmongWhatAProgramPrints() {
+        open(true);
+        AssistantShown program = (AssistantShown) shells.screen().show(1, "make");
+        program.print("one\n");
+        until(() -> bash.shows().contains("one"));
+        bash.updateSize(80, 12, 10, 20);
+        program.print("two\n");
+        program.end(false);
+        until(program::isDone);
+        assertEquals("~ $ make\none\ntwo\n~ $", bash.shows().trim());
+        assertFalse("the shell hears of it afterwards", bash.waits || bash.sizeKept);
+    }
+
+    @Test
+    public void aDeletedChatsProgramOpensNoShell() {
+        open(true);
+        shells.detach(host);
+        AssistantShown program = (AssistantShown) shells.screen().show(1, "make");
+        // It is past its own look at whether the chat is there, and waits for the main thread.
+        for (long end = System.nanoTime() + 10_000_000_000L; org.robolectric.shadows.ShadowLooper.shadowMainLooper().isIdle(); Thread.yield()) {
+            assertTrue("in time", System.nanoTime() < end);
+        }
+        shells.endAllChats();
+        shells.attach(host);
+        until(program::isDone);
+        assertNull(shells.shellOf(1));
     }
 
     @Test

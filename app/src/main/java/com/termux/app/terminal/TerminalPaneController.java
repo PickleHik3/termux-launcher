@@ -1268,6 +1268,7 @@ public class TerminalPaneController {
                 frame.setPaneShape(slot.cornerRadiusPx(), false);
                 frame.setBareRoom(slot.bareRoom());
                 frame.setTiled(slot.tiled());
+                frame.setSideInsets(slot.textLeftInsetPx(), slot.textRightInsetPx());
                 frame.setRimStrokePx(0f);
                 PaneRetroStyle own = slot.ownScreenEffect();
                 frame.setRetroStyle(own != null ? own : PaneRetroStyle.fromId(mRetroEffectId));

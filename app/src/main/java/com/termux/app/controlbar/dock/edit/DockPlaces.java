@@ -80,7 +80,7 @@ public final class DockPlaces {
         boolean down = false;
         boolean typing = false;
         for (DockRow row : layout.rows()) {
-            if (!row.holds(block)) continue;
+            if (!DockPickerCatalogue.placed(row, block)) continue;
             down |= row.isTop() || row.shows(false);
             typing |= row.isTop() || row.shows(true);
         }

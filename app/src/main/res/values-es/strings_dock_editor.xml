@@ -163,6 +163,7 @@
     <string name="dock_things_form">Forma</string>
     <string name="dock_quick_drawer">Cajón de apps</string>
     <string name="dock_apps_az">Fila A–Z</string>
+    <string name="dock_apps_frequent">Página de apps frecuentes</string>
     <string name="dock_frequent_show">Mostrar</string>
     <string name="dock_frequent_show_all">Todas las apps</string>
     <string name="dock_frequent_show_linux">Apps de Linux</string>

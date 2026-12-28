@@ -87,7 +87,8 @@ Form, and Dock side and Dock size in landscape; what stands on the Dock is **Edi
 card holds its own options, with replace and bin glyphs. The status bar has no card of its own: its parts are **status
 items**, placed on Edit Dock. Dropping a widget or button where it cannot go shows the reason at the
 drop point. In landscape the rail, Floats and **Overview** keep clear of the camera cutout, Automatic
-by default with a Custom setting for a phone that reports its cutout wrongly. Done and Back both leave,
+by default with a Custom setting for a phone that reports its cutout wrongly; the glass of a Docked
+rail and keyboard and the frames of tiled panes go on under it to the screen's edge. Done and Back both leave,
 with nothing to confirm. Undo and Revert sit in the bar; its Done shows how many changes were made
 since edit mode opened. While Opacity or Blur is dragged, a legibility meter beside the slider shows
 the contrast measured on screen; below readable it turns amber and offers Dim wallpaper as one tap.
