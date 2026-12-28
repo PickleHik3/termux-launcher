@@ -583,6 +583,9 @@ public class TilingDesktopTest {
             desktop.keyboardMoveFrame(fallen);
             assertEquals("fallen " + fallen, 1, desktop.windowOutlinesOnScreen(outlines));
             assertEquals("fallen " + fallen, room[1] + 1200 + fallen, outlines[3], 1f);
+            // So do the lines of a screen effect, which leave the window's own screen out.
+            assertEquals("its screen, fallen " + fallen, 1, desktop.bareScreens(outlines));
+            assertEquals("its screen, fallen " + fallen, room[1] + 1200 + fallen, outlines[3], 1f);
         }
         desktop.endKeyboardMove(false);
         idle();
