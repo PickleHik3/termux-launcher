@@ -11,11 +11,7 @@ import com.termux.app.assistant.agent.ToolResult;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 
 /** Reads a text file, a part of it when it is long. */
 public final class ReadTool implements AgentTool {
@@ -49,10 +45,9 @@ public final class ReadTool implements AgentTool {
         int number = 0;
         int last = 0;
         boolean full = false;
-        try (BufferedReader reader = new BufferedReader(
-            new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8), 64 * 1024)) {
+        try (Lines lines = new Lines(file, ToolOutput.MOST_CHARS + 1)) {
             // The lines after the part are only counted, so the model knows how much is left.
-            for (String line; (line = reader.readLine()) != null; ) {
+            for (String line; (line = lines.next()) != null; ) {
                 number++;
                 if (number < first || full) continue;
                 if (last - first + 1 >= limit || out.length() + line.length() > ToolOutput.MOST_CHARS) {

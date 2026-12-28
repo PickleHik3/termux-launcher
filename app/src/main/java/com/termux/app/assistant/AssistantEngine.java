@@ -392,10 +392,13 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** Deletes every chat, with the answer being written, what it runs and what was allowed. Main thread. */
     public void deleteAllChats() {
+        List<AssistantChat> gone = store.listChats(null);
         // The chats first: a question that waits behind the answer finds none to be asked in.
         store.deleteAllChats();
         for (long chat : generatingChats()) stop(chat);
         approvals.forgetAllChats();
+        AssistantAgent agent = this.agent;
+        if (agent != null) for (AssistantChat chat : gone) agent.chatDeleted(chat.id);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endAllChats();
         notifyChats();

@@ -12,6 +12,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -67,6 +68,10 @@ public final class EditTool implements AgentTool {
         }
         if (edits == null || edits.length() == 0) return ToolResult.error("Missing argument: edits");
         String text = Files.text(file, Files.MOST_EDIT_BYTES);
+        // Written back it would lose every letter that could not be read.
+        if (text.getBytes(StandardCharsets.UTF_8).length != file.length()) {
+            return ToolResult.error(file + " is not UTF-8 text, so edit would damage it; nothing was changed. Change it with a command that knows its encoding.");
+        }
         List<int[]> spans = new ArrayList<>();
         List<String> news = new ArrayList<>();
         for (int i = 0; i < edits.length(); i++) {

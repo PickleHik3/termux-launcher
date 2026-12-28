@@ -12,12 +12,8 @@ import com.termux.app.assistant.agent.ToolResult;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,6 +29,8 @@ public final class GrepTool implements AgentTool {
     private static final int FILES_MOST = 20_000;
     private static final long FILE_MOST_BYTES = 2L * 1024 * 1024;
     private static final int LINE_MOST = 300;
+    /** How much of a line is searched. */
+    private static final int LINE_READ = 100_000;
 
     @NonNull @Override public String name() {
         return "grep";
@@ -163,11 +161,10 @@ public final class GrepTool implements AgentTool {
             try {
                 if (Files.binary(file)) return;
                 files++;
-                try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+                try (Lines lines = new Lines(file, LINE_READ)) {
                     int number = 0;
                     Matcher matcher = pattern.matcher("");
-                    for (String line; (line = reader.readLine()) != null; ) {
+                    for (String line; (line = lines.next()) != null; ) {
                         number++;
                         if (!matcher.reset(line).find()) continue;
                         if (found >= limit) {

@@ -78,6 +78,24 @@ public class ToolsTest {
     }
 
     @Test
+    public void aLineOfAnyLengthIsReadOnlyAsFarAsItIsShown() throws Exception {
+        file(work, "one.json", "x".repeat(900_000) + "needle\r\nlast needle");
+        assertTrue(run(new ReadTool(), "path", "one.json").text.length() < 100_000);
+        assertEquals("last needle", run(new ReadTool(), "path", "one.json", "offset", 2).text.trim());
+        assertTrue(run(new GrepTool(), "pattern", "needle$", "path", "one.json").text.startsWith("one.json:2: last needle"));
+    }
+
+    @Test
+    public void editLeavesAFileInAnotherEncodingAlone() throws Exception {
+        File old = new File(work, "latin.txt");
+        byte[] bytes = "caf\u00e9 one".getBytes(StandardCharsets.ISO_8859_1);
+        java.nio.file.Files.write(old.toPath(), bytes);
+        JSONArray edits = new JSONArray().put(new JSONObject().put("oldText", "one").put("newText", "two"));
+        assertTrue(run(new EditTool(), "path", "latin.txt", "edits", edits).error);
+        org.junit.Assert.assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(old.toPath()));
+    }
+
+    @Test
     public void readSaysWhatItCannotRead() throws Exception {
         file(work, "blob", "a\u0000b");
         assertTrue(run(new ReadTool(), "path", "blob").text.contains("not a text file"));

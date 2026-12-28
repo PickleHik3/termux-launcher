@@ -101,11 +101,11 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     static final String NOT_READY = "The terminal cannot be opened right now. Nothing ran.";
     static final String STARTING = "The terminal is still starting. Nothing ran. Try again.";
-    static final String BUSY = "A program is still running in the terminal. Nothing ran. Use read_terminal to look, or "
-        + "type_in_terminal with ctrl+c to stop it.";
-    static final String AT_PROMPT = "No program runs in this terminal: it is at its prompt. Nothing was typed. Use run_command.";
+    static final String BUSY = "A program is still running in the terminal. Nothing ran. Use terminal_read to look, or "
+        + "terminal_type with ctrl+c to stop it.";
+    static final String AT_PROMPT = "No program runs in this terminal: it is at its prompt. Nothing was typed. Use terminal_run.";
     private static final String STOPPED = "Stopped by the user.";
-    static final String NONE_OPEN = "Your terminal is not open. run_command opens it.";
+    static final String NONE_OPEN = "Your terminal is not open. terminal_run opens it.";
     static final String FULL = "Another terminal could not be opened: the user may have as many open as the launcher allows. "
         + "Nothing ran. Tell them; closing some may help.";
     static final String REFUSED = "The shell refused the command line: it is not in its syntax. Nothing ran, and the line was dropped.";
