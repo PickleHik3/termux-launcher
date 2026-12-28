@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -133,6 +134,20 @@ public class ControlBarFrequentAppsTest {
 
     private RectF icon(int index) {
         return view.mFrequent.cells.get(index);
+    }
+
+    /** The palette makes room by what the Dock in front offers: the pins stand on Home's here, not on a terminal's. */
+    @Test public void theAppsInFrontAreTheOnesThisDockOffers() {
+        Set<String> onShow = new TreeSet<>();
+        for (ControlBarView.PinnedApp app : view.mFrequent.shown()) onShow.add(((LauncherAppEntry) app.entry).appRef.stableId());
+        assertFalse(onShow.isEmpty());
+        Set<String> home = new TreeSet<>(onShow);
+        home.add(ref("p").stableId());
+        home.add(ref("q").stableId());
+        assertEquals(home, new TreeSet<>(bar.appsInFront()));
+
+        ReflectionHelpers.setField(bar, "mDockKind", com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL);
+        assertFalse(bar.appsInFront().contains(ref("p").stableId()));
     }
 
     /** Drawing the item for Edit Dock's list leaves the standing item's icons as they are. */

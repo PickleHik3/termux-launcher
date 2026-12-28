@@ -42,8 +42,8 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
 
 "Swipes and taps on the Dock, Home and terminal".
 
-- **Dock**: **Button hints** (hold a Dock button to see what it does), **Swipe on the Dock to move**
-  and **Swipe direction** (**Natural** or **Directional**). See [The Dock](Dock.md#moving-with-the-dock).
+- **Dock**: **Button hints** (hold a Dock button such as Fit panes to see what it does), **Swipe on the
+  Dock to move** and **Swipe direction** (**Natural** or **Directional**). See [The Dock](Dock.md#moving-with-the-dock).
 - **Home**: what a swipe up, swipe down, double tap and two-finger swipes on Home's free space do.
   Each can open the command palette or the app drawer, go to the Workspace, open a floating
   terminal, open an app you pick, or, with the accessibility service or Shizuku on, pull down

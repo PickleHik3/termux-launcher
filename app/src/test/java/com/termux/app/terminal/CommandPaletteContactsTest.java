@@ -14,14 +14,14 @@ public class CommandPaletteContactsTest {
 
     /** Contacts whose numbers share digits, so tiers decide order. */
     private static final CommandPaletteContacts.Contact SAM =
-        new CommandPaletteContacts.Contact("Sam Rivera", 1L, "sam-key");
+        new CommandPaletteContacts.Contact("Sam Rivera", 1L, "sam-key", false);
     private static final CommandPaletteContacts.Contact ANNA =
-        new CommandPaletteContacts.Contact("Anna Lee", 2L, "anna-key");
+        new CommandPaletteContacts.Contact("Anna Lee", 2L, "anna-key", false);
     private static final CommandPaletteContacts.Contact BORING =
-        new CommandPaletteContacts.Contact("Boring Name", 3L, "boring-key");
+        new CommandPaletteContacts.Contact("Boring Name", 3L, "boring-key", false);
     /** A name that itself carries digits, so a digits query can name it. */
     private static final CommandPaletteContacts.Contact DANA =
-        new CommandPaletteContacts.Contact("Dana 555", 4L, "dana-key");
+        new CommandPaletteContacts.Contact("Dana 555", 4L, "dana-key", false);
 
     static {
         SAM.addNumber("+1 (555) 010-1234");
@@ -132,10 +132,10 @@ public class CommandPaletteContactsTest {
     @Test
     public void aCountryCodeFindsTheNumberStoredWithoutItButAShortNumberStaysOut() {
         CommandPaletteContacts.Contact home =
-            new CommandPaletteContacts.Contact("Home", 5L, "home-key");
+            new CommandPaletteContacts.Contact("Home", 5L, "home-key", false);
         home.addNumber("98765 43210");
         CommandPaletteContacts.Contact emergency =
-            new CommandPaletteContacts.Contact("Emergency", 6L, "emergency-key");
+            new CommandPaletteContacts.Contact("Emergency", 6L, "emergency-key", false);
         emergency.addNumber("911");
         List<CommandPaletteContacts.Contact> both = Arrays.asList(home, emergency);
 
@@ -158,7 +158,7 @@ public class CommandPaletteContactsTest {
         List<CommandPaletteContacts.Contact> many = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
             CommandPaletteContacts.Contact contact =
-                new CommandPaletteContacts.Contact("Contact " + i, i, "key" + i);
+                new CommandPaletteContacts.Contact("Contact " + i, i, "key" + i, false);
             contact.addNumber("555-010-" + String.format("%04d", i));
             many.add(contact);
         }
@@ -168,7 +168,7 @@ public class CommandPaletteContactsTest {
     @Test
     public void aContactWithNoNumberStillMatchesByNameButHasNothingToDial() {
         CommandPaletteContacts.Contact numberless =
-            new CommandPaletteContacts.Contact("No Number", 4L, "no-number");
+            new CommandPaletteContacts.Contact("No Number", 4L, "no-number", false);
         List<CommandPaletteContacts.Match> matches =
             CommandPaletteContacts.filter(
                 Collections.singletonList(numberless), "no number");

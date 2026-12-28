@@ -360,6 +360,14 @@ public final class Windows {
             return -1;
         }
 
+        /** The panes of the window holding {@code id}, itself among them; none when no window holds it. */
+        public List<Long> panesWith(long id) {
+            List<Long> ids = new ArrayList<>();
+            int window = windowOf(id);
+            if (window >= 0) leaves(windows.get(window).root, ids);
+            return ids;
+        }
+
         /** Every pane, window by window in fill order. */
         @NonNull
         public long[] panes() {

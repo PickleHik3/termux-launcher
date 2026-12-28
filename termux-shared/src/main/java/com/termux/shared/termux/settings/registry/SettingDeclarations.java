@@ -728,15 +728,15 @@ public final class SettingDeclarations {
             "Swipe the Dock or a window's title bar to move to the next window or Workspace.")
         .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
 
-    /** Holding a Dock button shows what it does; on by default. */
+    /** Holding one of the launcher's own Dock buttons shows what it does; on by default. */
     @NonNull
     public static final SettingDeclaration DOCK_HINTS = SettingDeclaration.bool(
         "gestures.dock_hints", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_DOCK_HINTS, TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_HINTS,
         SettingRefresh.LISTENER).described("Button hints",
-            "Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux.")
-        .saidAs("what does this dock button do", "stop showing hints when I hold a dock key",
-            "hold ctrl on the dock");
+            "Hold a Dock button such as Fit panes to see what it does. Keys and apps have no hint.")
+        .saidAs("what does this dock button do", "what do the dock icons mean",
+            "stop showing hints when I hold a dock button");
 
     /** A small name under each of the Dock's icon buttons; on for a new install. */
     @NonNull

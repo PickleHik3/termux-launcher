@@ -1,16 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dock_hint_modifier">Gilt für die nächste Taste, die du antippst.</string>
-    <string name="dock_hint_key">Sendet diese Taste an das vordere Fenster.</string>
-    <string name="dock_hint_keys">Sendet diese Tasten nacheinander an das vordere Fenster.</string>
-    <string name="dock_hint_text">Tippt diesen Text.</string>
-    <string name="dock_hint_app">Öffnet diese App.</string>
     <string name="dock_hint_no_target">Funktioniert, wenn ein Terminal oder eine Linux-App vorn ist.</string>
     <string name="dock_hint_up">Nach oben wischen für %1$s.</string>
-    <string name="dock_hint_lock">Hierher ziehen, um es anzulassen</string>
-    <string name="dock_hint_keep_on">Eingeschaltet lassen</string>
     <string name="dock_hint_see">Zeigen, was die Taste tut</string>
-    <string name="dock_hint_repeat">Hierher ziehen, um zu wiederholen</string>
     <string name="dock_hint_edit">Dock bearbeiten</string>
     <string name="dock_hint_locked">%1$s bleibt an</string>
     <string name="dock_hint_tool_keyboard">Blendet die Tastatur ein oder aus.</string>

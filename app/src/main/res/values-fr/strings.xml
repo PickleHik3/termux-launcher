@@ -2119,7 +2119,7 @@
     <string name="palette_contact_call_failed">Impossible de composer ce numéro</string>
     <string name="palette_argument_notice">SAISISSEZ UNE VALEUR POUR %1$s, ⏎ POUR APPLIQUER</string>
     <string name="palette_meta_awaiting_value">valeur</string>
-    <string name="palette_meta_idle">↓ parcourir</string>
+    <string name="palette_meta_idle">↑ parcourir</string>
     <plurals name="palette_meta_results">
         <item quantity="one">%1$d résultat</item>
         <item quantity="many">%1$d résultats</item>
@@ -2637,7 +2637,7 @@
     <string name="help_pad_two">Deux doigts font défiler, pincent ou font un clic droit.</string>
     <string name="help_pad_three">Trois doigts font un clic central ou changent de fenêtre.</string>
     <string name="help_topic_dock_purpose">Le Dock est la barre au bas de chaque emplacement, avec vos applis. Sur un Workspace, il montre le numéro du Workspace, les repères de fenêtres et les éléments d’état, là ou dans une rangée sous la barre d’état d’Android.</string>
-    <string name="help_topic_dock_action">Appuyez sur un bouton ou une appli. Maintenez un bouton pour voir ce qu’il fait.</string>
+    <string name="help_topic_dock_action">Appuyez sur un bouton ou une appli. Maintenez un bouton comme « Ajuster les panneaux » pour voir ce qu’il fait.</string>
     <string name="help_topic_dock_reveal">En mode d’édition, appuyez sur le Dock, puis sur Modifier le Dock, pour ajouter ou déplacer des éléments.</string>
     <string name="help_topic_az_purpose">L’index A–Z trouve une appli par sa première lettre.</string>
     <string name="help_topic_az_action">Glissez le long des lettres, puis relâchez sur l’appli voulue.</string>

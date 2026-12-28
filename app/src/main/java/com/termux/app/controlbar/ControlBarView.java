@@ -245,11 +245,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
         /**
          * The finger stayed on {@code button} (a tool as the button that runs it), whose cell in the
-         * view is {@code cell}: show what it does. {@code usable} false while it has nothing to act
-         * on. False when no hint could be shown.
+         * view is {@code cell}: show what it does. False when no hint could be shown.
          */
         default boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
-                               @NonNull Rect cell, boolean usable) {
+                               @NonNull Rect cell) {
             return false;
         }
 
@@ -259,7 +258,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
          */
         default boolean onHintAsked(@NonNull ControlBarView from,
                                     @NonNull com.termux.app.controlbar.dock.DockButton button,
-                                    @NonNull Rect cell, boolean usable, @NonNull Runnable gone) {
+                                    @NonNull Rect cell, @NonNull Runnable gone) {
             return false;
         }
 
@@ -299,7 +298,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         default void onHintLift() {
         }
 
-        /** The hint goes: the press ended another way, or the button is held for real and lifted. */
+        /** The hint goes: the press ended another way, or the button lifted off the Dock. */
         default void onHintGone() {
         }
 
@@ -2228,8 +2227,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * A finger holding a button whose hint is up went sideways: the button lifts. Up is the hint
-     * card's, so only a move more along the Dock than across it lifts.
+     * A finger holding a button went sideways: the button lifts. Up is the hint card's or the second
+     * key's, so only a move more along the Dock than across it lifts.
      */
     private boolean liftItem(@NonNull MotionEvent event) {
         float dx = event.getX() - mDownX;
@@ -2242,7 +2241,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         com.termux.app.controlbar.dock.editor.DockEditorStage.Item held = null;
         for (com.termux.app.controlbar.dock.editor.DockEditorStage.Row row : geometry.rows) {
             for (com.termux.app.controlbar.dock.editor.DockEditorStage.Item item : row.items) {
-                if (item.bounds.contains(mHintCell.centerX() + mStageViewX, mHintCell.centerY() + mStageViewY + top)) held = item;
+                if (item.bounds.contains(mHeldCell.centerX() + mStageViewX, mHeldCell.centerY() + mStageViewY + top)) held = item;
             }
         }
         if (held == null) return false;
@@ -3673,6 +3672,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
+    /** Adds the Frequent apps on show ({@code AppRef#stableId}) to {@code ids}. */
+    void addFrequentShown(@NonNull java.util.Set<String> ids) {
+        if (!mFrequent.placed()) return;
+        for (PinnedApp app : mFrequent.shown())
+            if (app.entry instanceof LauncherAppEntry) ids.add(((LauncherAppEntry) app.entry).appRef.stableId());
+    }
+
     /** Makes the Frequent apps' tiles, each with an icon of its own. */
     void setFrequentTiles(@NonNull FrequentDeck.Tiles tiles) {
         mFrequent.setTiles(tiles);
@@ -4142,11 +4148,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         DockButtonPress press = new DockButtonPress(item.button(),
             !DockButtonLook.dimmed(item.button(), mKeyTarget), mHints);
         if (!press.usable()) {
-            // A dimmed button (nothing to act on) sends nothing: no plate, no haptic. Its hold still
-            // says what it is.
-            if (mHints && item.button().tap().kind() != com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) {
-                mHintButton = item.button();
-                mHintCell.set(mButtonCells.get(index));
+            // A dimmed button (nothing to act on) sends nothing: no plate, no haptic. Held, it can
+            // still be slid along the Dock.
+            if (mHints && DockHold.of(item.button()) != DockHold.NONE) {
+                mHeldCell.set(mButtonCells.get(index));
                 mMainHandler.postDelayed(mDimmedHold, ViewConfiguration.getLongPressTimeout());
             }
             return;
@@ -4197,9 +4202,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
             if (!item.isBlock() && item.button() == press.button()) {
                 mButtonPressed = index;
+                if (mGrabbed) mHeldCell.set(mButtonCells.get(index));
                 return;
             }
         }
+        mGrabbed = false;
         cancelButton();
     }
 
@@ -4233,17 +4240,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         DockButtonPress.Fire fire = press.hold();
         if (fire == DockButtonPress.Fire.HINT) {
             if (mButtonPressed < 0 || mButtonPressed >= mButtonCells.size()) return;
-            mHintButton = press.button();
-            mHintCell.set(mButtonCells.get(mButtonPressed));
-            raiseHint(true);
+            mHeldCell.set(mButtonCells.get(mButtonPressed));
+            raiseHint(press.button());
             return;
         }
-        fireHeld(press, fire);
-    }
-
-    /** What a hold fires, and the ticks after it while the key repeats. */
-    private void fireHeld(@NonNull DockButtonPress press, @NonNull DockButtonPress.Fire fire) {
+        if (fire == DockButtonPress.Fire.GRAB) {
+            if (mButtonPressed < 0 || mButtonPressed >= mButtonCells.size()) return;
+            mHeldCell.set(mButtonCells.get(mButtonPressed));
+            grab();
+            return;
+        }
         fireButton(press, fire);
+        if (fire == DockButtonPress.Fire.LOCK) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         if (fire == DockButtonPress.Fire.TAP && press.repeating()) {
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             mMainHandler.postDelayed(mButtonRepeat,
@@ -4253,19 +4261,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     // ---- a held button's hint -------------------------------------------------------------------
 
-    /** Whether a hold says what the button does (Button hints); off, a hold holds the key as Termux does. */
+    /** Whether a hold on one of the launcher's own buttons says what it does (Button hints). */
     private boolean mHints = true;
     /** The finger down raised a hint, and is still down. */
     private boolean mHintUp;
     /** That finger has been on the hint's card. */
     private boolean mHintEntered;
-    /** The button the hint is about, its cell, and its tool cell's index (-1 for a button's). */
-    @Nullable private com.termux.app.controlbar.dock.DockButton mHintButton;
-    @NonNull private final RectF mHintCell = new RectF();
+    /** The cell of the button that is held, and for a hint its tool cell's index (-1 for a button's). */
+    @NonNull private final RectF mHeldCell = new RectF();
     private int mHintTool = -1;
+    /** The finger down has held a button with nothing to say or do: slid along the Dock, it moves. */
+    private boolean mGrabbed;
     @NonNull private final Runnable mDimmedHold = () -> {
         mDownHeld = true;
-        raiseHint(false);
+        grab();
     };
 
     /** The Button hints setting. */
@@ -4273,12 +4282,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mHints = on;
     }
 
-    /** Asks for the hint of {@link #mHintButton}; the press stands under it, and its lift sends nothing. */
-    private void raiseHint(boolean usable) {
-        com.termux.app.controlbar.dock.DockButton button = mHintButton;
-        if (button == null) return;
+    /** The button in {@link #mHeldCell} is the finger's to move. */
+    private void grab() {
+        mGrabbed = true;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    /** Whether the finger holds a key or a button of the rows, so its moves turn no page. */
+    private boolean holdsButton() {
+        return mGrabbed || (mButtonPress != null && mButtonPress.held());
+    }
+
+    /** Asks for the hint of {@code button}, which stands in {@link #mHeldCell}; the press's lift sends nothing. */
+    private void raiseHint(@NonNull com.termux.app.controlbar.dock.DockButton button) {
         mHintEntered = false;
-        mHintUp = mListener.onHint(this, button, viewCell(mHintCell), usable);
+        mHintUp = mListener.onHint(this, button, viewCell(mHeldCell));
         if (mHintUp) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
     }
 
@@ -4290,18 +4308,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             Math.round(cell.bottom) + top);
     }
 
-    /** The finger under a hint moved: onto the hint, a key that can be held is held from there. */
+    /** The finger under a hint moved: onto the hint, or along the Dock with the button. */
     private void moveHint(@NonNull MotionEvent event) {
-        if (!mListener.onHintMove(event.getRawX(), event.getRawY())) {
-            // Once on its card the finger is the card's: coming off it moves nothing.
-            if (!mHintEntered) liftItem(event);
-            return;
-        }
-        mHintEntered = true;
-        DockButtonPress press = mButtonPress;
-        if (press == null) return;
-        DockButtonPress.Fire fire = press.holdNow();
-        if (fire != DockButtonPress.Fire.NONE) fireHeld(press, fire);
+        // Once on its card the finger is the card's: coming off it moves nothing.
+        if (mListener.onHintMove(event.getRawX(), event.getRawY())) mHintEntered = true;
+        else if (!mHintEntered) liftItem(event);
     }
 
     /** The finger under a hint lifted. */
@@ -5886,6 +5897,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int pressed = mButtonPressed;
         placeCells();
         if (press != null) keepButtonPress(press, pressed);
+        else mGrabbed = false;
         wantButtonArt();
         // The page actions follow what was placed: a turning row shown, a page either side.
         syncPageActions();
@@ -7212,6 +7224,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mStrayed = false;
             mRunSwipe = false;
             mDownHeld = false;
+            mGrabbed = false;
             mDownStart = DockSwipePolicy.Start.OPEN;
             mDownKeyUp = false;
         } else if (mScreenFinger.dragging()) {
@@ -7274,11 +7287,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mDownOnButtons) {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_MOVE:
+                    if (mGrabbed && liftItem(event)) break;
                     if (mTurning) {
                         trackTurn(x);
                     } else if (swipeNavigates(event, x, y)) {
                         // The swipe moves the screen, or has not said yet which way it goes.
-                    } else if (mDownOnTurning && Math.abs(x - mDownX) > mTouchSlop
+                    } else if (mDownOnTurning && !holdsButton() && Math.abs(x - mDownX) > mTouchSlop
                             && Math.abs(x - mDownX) >= Math.abs(y - mDownY)) {
                         // Sideways past the slop on a turning row: the press ends, the rows turn.
                         startTurn(mDownX, mDownTime);
@@ -7905,9 +7919,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 return;
             }
             mHintTool = mTouchIndex;
-            mHintButton = toolButton(mTouchIndex);
-            mHintCell.set(mToolCells.get(mTouchIndex));
-            raiseHint(true);
+            mHeldCell.set(mToolCells.get(mTouchIndex));
+            raiseHint(toolButton(mTouchIndex));
             if (!mHintUp) {
                 mHintTool = -1;
                 return;
@@ -9125,8 +9138,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     static final int MOVE_ACTION_MAX = 64;
     /** A Dock button's second key (its swipe up) as a screen reader's custom action. */
     static final int SECOND_KEY_ACTION = MOVE_ACTION_BASE + MOVE_ACTION_MAX;
-    /** "See what it does" on a modifier, whose hold keeps it on; on any other button that is the hold. */
-    static final int HINT_ACTION = SECOND_KEY_ACTION + 1;
 
     /** The place the badge names, as it is spoken: "Home", the Workspace's name or "Workspace N". */
     @NonNull
@@ -9260,16 +9271,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) {
             return getContext().getString(R.string.dock_button_text_field);
         }
-        if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
-            CharSequence name = mButtonArt.label(tap);
-            if (name != null && name.length() > 0) return name;
-        }
-        ControlBarTool tool = DockButtonLook.toolOf(tap);
-        if (tool != null) return getContext().getString(toolLabel(tool));
-        return spokenAct(tap);
+        return nameOf(tap);
     }
 
-    /** What {@code act} is called in a hint: an app by its own name, anything else as it is spoken. */
+    /** What {@code act} is called, in a hint and aloud: an app by its own name, a key in words. */
     @NonNull
     CharSequence nameOf(@NonNull com.termux.app.controlbar.dock.DockAct act) {
         if (act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
@@ -9311,28 +9316,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             com.termux.app.controlbar.dock.DockAct.action(ControlBarToolOrder.id(mToolOrder.get(index))));
     }
 
-    /** Gives {@code node} the hint as its hold, or as an action beside a hold of its own ({@code beside}). */
-    private void addHint(@NonNull AccessibilityNodeInfoCompat node, boolean beside) {
+    /** Gives {@code node} the hint as its hold. */
+    private void addHint(@NonNull AccessibilityNodeInfoCompat node) {
         if (!mHints) return;
-        if (!beside) node.setLongClickable(true);
+        node.setLongClickable(true);
         node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-            beside ? HINT_ACTION : AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
-            getContext().getString(R.string.dock_hint_see)));
+            AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, getContext().getString(R.string.dock_hint_see)));
     }
 
     /** Whether {@code action} on node {@code id} asks for its hint. */
     private boolean asksHint(int id, int action) {
-        if (!mHints) return false;
-        if (action == HINT_ACTION) return isButtonNode(id);
-        if (action != AccessibilityNodeInfoCompat.ACTION_LONG_CLICK) return false;
-        return isToolNode(id) || (isButtonNode(id) && !locks(id - BUTTON_BASE));
-    }
-
-    /** Whether a hold keeps Dock button {@code index} on: a modifier that has something to act on. */
-    private boolean locks(int index) {
-        if (index < 0 || index >= mButtonItems.size() || mButtonItems.get(index).isBlock()) return false;
-        com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(index).button();
-        return DockHold.of(button) == DockHold.LOCKS && !DockButtonLook.dimmed(button, mKeyTarget);
+        if (!mHints || action != AccessibilityNodeInfoCompat.ACTION_LONG_CLICK) return false;
+        com.termux.app.controlbar.dock.DockButton button = buttonOf(id);
+        return button != null && DockHold.of(button) == DockHold.EXPLAINS;
     }
 
     private boolean isToolNode(int id) {
@@ -9351,11 +9347,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** A screen reader asked what node {@code id} does: its hint, and the reader back on it afterwards. */
     private boolean askHint(int id) {
         com.termux.app.controlbar.dock.DockButton button = buttonOf(id);
-        if (button == null || DockHold.of(button) == DockHold.NONE) return false;
-        boolean tool = isToolNode(id);
-        RectF cell = tool ? mToolCells.get(id - TOOL_BASE) : mButtonCells.get(id - BUTTON_BASE);
-        boolean usable = tool || !DockButtonLook.dimmed(button, mKeyTarget);
-        return mListener.onHintAsked(this, button, viewCell(cell), usable, () -> {
+        if (button == null) return false;
+        RectF cell = isToolNode(id) ? mToolCells.get(id - TOOL_BASE) : mButtonCells.get(id - BUTTON_BASE);
+        return mListener.onHintAsked(this, button, viewCell(cell), () -> {
             // Another layout may have come meanwhile, with another button here.
             com.termux.app.controlbar.dock.DockButton now = buttonOf(id);
             if (now == null || !now.tap().equals(button.tap())) return;
@@ -9373,14 +9367,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         node.setEnabled(!dimmed);
         DockHold hold = DockHold.of(button);
         if (hold == DockHold.NONE) return;
-        addHint(node, locks(index));
+        if (hold == DockHold.EXPLAINS) addHint(node);
         if (dimmed) return;
         node.setClickable(true);
         node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
         com.termux.app.controlbar.dock.DockAct up = button.up();
         if (up != null) {
             node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(SECOND_KEY_ACTION,
-                getContext().getString(R.string.dock_button_second_key, spokenAct(up))));
+                getContext().getString(R.string.dock_button_second_key, nameOf(up))));
         }
         Boolean on = mCues.on(button.tap());
         if (on != null) {
@@ -9413,7 +9407,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (kind == DockHold.NONE || (hold && kind != DockHold.LOCKS)) return false;
         com.termux.app.controlbar.dock.DockAct act = second ? button.up() : button.tap();
         if (act == null) return false;
-        // A finger's hold lets go of a modifier that is on; this one is called Lock.
+        // A finger's hold lets go of a modifier already kept on; this one is called Lock.
         if (hold) mListener.onDockLock(this, act);
         else mListener.onDockAct(this, act, false);
         return true;
@@ -9758,7 +9752,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             if (isToolNode(id)) {
                 node.setSelected(mLitTools.contains(mToolOrder.get(id - TOOL_BASE)));
-                addHint(node, false);
+                addHint(node);
             }
             ControlBarRows rows = mRows;
             if (id < TOOL_BASE && rows != null && id < rows.marks.size()) {

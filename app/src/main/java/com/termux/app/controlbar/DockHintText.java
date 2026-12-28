@@ -17,8 +17,8 @@ import java.util.Locale;
 
 /**
  * The words of a held Dock button's hint: what the button does in one line, what a swipe up on it
- * does, and the row at its foot, which goes by the button's kind ({@link DockHold}): keep a modifier
- * on, repeat a key, or for any other button Edit Dock.
+ * does, and the row at its foot, Edit Dock. Only the launcher's own actions have one
+ * ({@link DockHold#EXPLAINS}): a key says what it is.
  */
 final class DockHintText {
 
@@ -27,64 +27,41 @@ final class DockHintText {
     /** What a swipe up on the button does; null when it has no second key. */
     @Nullable final CharSequence up;
     @NonNull final CharSequence row;
-    /** The finger that raised the card holds the button by sliding onto it; else the row takes a tap. */
-    final boolean holds;
-    /** The row keeps a modifier on. */
-    final boolean locks;
     /** What it does in pictures; null when the words say enough. */
     @Nullable final DockPreview preview;
 
     private DockHintText(@NonNull CharSequence title, @NonNull CharSequence line, @Nullable CharSequence up,
-                         @NonNull CharSequence row, boolean holds, boolean locks, @Nullable DockPreview preview) {
+                         @NonNull CharSequence row, @Nullable DockPreview preview) {
         this.title = title;
         this.line = line;
         this.up = up;
         this.row = row;
-        this.holds = holds;
-        this.locks = locks;
         this.preview = preview;
     }
 
     /**
      * The hint of {@code button}, called {@code title} and its second key {@code up};
-     * {@code usable} false while it has nothing to act on, which the line then says;
-     * {@code asked}: a screen reader asked, and no finger is there to slide;
      * {@code preview} what the button would do now, or null.
      */
     @NonNull
     static DockHintText of(@NonNull Context context, @NonNull DockButton button, @NonNull CharSequence title,
-                           @Nullable CharSequence up, boolean usable, boolean asked, @Nullable DockPreview preview) {
-        DockHold kind = DockHold.of(button);
-        boolean locks = usable && kind == DockHold.LOCKS;
-        boolean holds = !asked && (locks || (usable && kind == DockHold.REPEATS));
-        CharSequence line = !usable ? context.getString(R.string.dock_hint_no_target)
-            : preview != null && preview.line != 0 ? context.getString(preview.line) : line(context, button.tap());
-        CharSequence row = context.getString(locks ? (asked ? R.string.dock_hint_keep_on : R.string.dock_hint_lock)
-            : holds ? R.string.dock_hint_repeat : R.string.dock_hint_edit);
-        return new DockHintText(title, line,
-            up == null || up.length() == 0 ? null : context.getString(R.string.dock_hint_up, up), row, holds, locks,
-            !usable || preview == null || preview.pictures.isEmpty() ? null : preview);
+                           @Nullable CharSequence up, @Nullable DockPreview preview) {
+        return new DockHintText(title,
+            preview != null && preview.line != 0 ? context.getString(preview.line) : line(context, button.tap()),
+            up == null || up.length() == 0 ? null : context.getString(R.string.dock_hint_up, up),
+            context.getString(R.string.dock_hint_edit),
+            preview == null || preview.pictures.isEmpty() ? null : preview);
     }
 
     @NonNull
     private static CharSequence line(@NonNull Context context, @NonNull DockAct act) {
-        switch (act.kind()) {
-            case MODIFIER: return context.getString(R.string.dock_hint_modifier);
-            case KEY: return context.getString(R.string.dock_hint_key);
-            case KEYS: return context.getString(R.string.dock_hint_keys);
-            case TEXT: return context.getString(R.string.dock_hint_text);
-            case APP: return context.getString(R.string.dock_hint_app);
-            case ACTION: {
-                ControlBarTool tool = ControlBarToolOrder.tool(act.value());
-                if (tool != null) return context.getString(toolLine(tool));
-                String id = act.value();
-                int colon = id.indexOf(':');
-                LauncherToolRegistry.ToolMetadata meta = LauncherToolRegistry.getInstance()
-                    .getTool(ToolAliases.canonical(colon < 0 ? id : id.substring(0, colon)));
-                return meta == null || meta.descriptionRes == 0 ? "" : context.getString(meta.descriptionRes);
-            }
-            default: return "";
-        }
+        ControlBarTool tool = ControlBarToolOrder.tool(act.value());
+        if (tool != null) return context.getString(toolLine(tool));
+        String id = act.value();
+        int colon = id.indexOf(':');
+        LauncherToolRegistry.ToolMetadata meta = LauncherToolRegistry.getInstance()
+            .getTool(ToolAliases.canonical(colon < 0 ? id : id.substring(0, colon)));
+        return meta == null || meta.descriptionRes == 0 ? "" : context.getString(meta.descriptionRes);
     }
 
     /**

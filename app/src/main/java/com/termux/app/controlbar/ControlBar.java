@@ -1880,11 +1880,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     modifiers.tap(button);
                     return;
                 }
-                if (mHintCard != null && mHintCard.isShowing() && mHintButton != null && mHintButton.tap().equals(act)) {
-                    lockThroughHint();
-                } else {
-                    modifiers.hold(button);
-                }
+                modifiers.hold(button);
                 return;
             }
             case ACTION: {
@@ -3397,6 +3393,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void refreshFrequentApps() {
         mFrequentRanks.clear();
         syncFrequentApps(false);
+    }
+
+    /**
+     * The apps ({@code AppRef#stableId}) the Dock in front and the top bar offer by a tap: the
+     * pinned ones, folders' included, where its layout holds them, and the Frequent apps shown.
+     */
+    @NonNull
+    public java.util.Set<String> appsInFront() {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        DockLayout front = dockLayout(mDockKind);
+        if (front != null && front.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS))
+            ids.addAll(FrequentAppsSource.pinnedIds(mView.getContext()));
+        mView.addFrequentShown(ids);
+        if (mTopBar != null) mTopBar.addFrequentShown(ids);
+        return ids;
     }
 
     /** The Frequent apps to the views whose rows hold them; {@code fresh}: their icons are made again. */
@@ -5519,10 +5530,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     // ---- a held button's hint, and what a press did ------------------------------------------------
 
     @Nullable private DockHintCard mHintCard;
-    /** The button the hint is about, for its row. */
-    @Nullable private com.termux.app.controlbar.dock.DockButton mHintButton;
-    /** The view the hinted button stands in, and its cell there. */
-    @Nullable private ControlBarView mHintFrom;
     @Nullable private Runnable mEditDock;
 
     /** Who opens the Dock's editor for a hint's Edit Dock; null: the row does nothing. */
@@ -5530,7 +5537,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mEditDock = editDock;
     }
 
-    /** Button hints: holding a Dock button says what it does; off, it holds the key. */
+    /** Button hints: holding one of the launcher's own buttons says what it does. */
     public void setHints(boolean on) {
         mFeed.hints.set(on);
         if (!on && mHintCard != null) mHintCard.dismiss();
@@ -5543,32 +5550,32 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
-                          @NonNull android.graphics.Rect cell, boolean usable) {
-        return showHint(from, button, cell, usable, null);
+                          @NonNull android.graphics.Rect cell) {
+        return showHint(from, button, cell, null);
     }
 
     @Override
     public boolean onHintAsked(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
-                               @NonNull android.graphics.Rect cell, boolean usable, @NonNull Runnable gone) {
-        if (!showHint(from, button, cell, usable, gone)) return false;
+                               @NonNull android.graphics.Rect cell, @NonNull Runnable gone) {
+        if (!showHint(from, button, cell, gone)) return false;
         // As once a finger has lifted: a bar raised in full screen stays under the card.
         scheduleIdle();
         return true;
     }
 
     private boolean showHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
-                             @NonNull android.graphics.Rect cell, boolean usable, @Nullable Runnable gone) {
-        if (mHintCard == null) mHintCard = new DockHintCard(mView, this::onHintRow);
+                             @NonNull android.graphics.Rect cell, @Nullable Runnable gone) {
+        if (mHintCard == null) mHintCard = new DockHintCard(mView, hint -> {
+            if (mEditDock != null) mEditDock.run();
+        });
         int[] at = new int[2];
         from.getLocationOnScreen(at);
         cell.offset(at[0], at[1]);
         com.termux.app.controlbar.dock.DockAct up = button.up();
         DockHintText words = DockHintText.of(from.getContext(), button, from.nameOf(button.tap()),
-            up == null ? null : from.nameOf(up), usable, gone != null,
+            up == null ? null : from.nameOf(up),
             DockPreview.of(button.tap(), modes(), mDesktop::splitOutcome, mDesktop::paneOutcome, joinsBeside()));
         if (!mHintCard.show(words, cell, isRail(from), gone)) return false;
-        mHintButton = button;
-        mHintFrom = from;
         if (mWatch != null) mWatch.onButtonHint();
         return true;
     }
@@ -5679,33 +5686,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onHintGone() {
         if (mHintCard != null) mHintCard.dismiss();
-        forgetHint();
     }
 
     @Override
     public void onHintLeft() {
         if (mHintCard != null) mHintCard.leave();
-        forgetHint();
-    }
-
-    private void forgetHint() {
-        mHintButton = null;
-        mHintFrom = null;
-    }
-
-    /** The hint's row was chosen: the modifier stays on, or the Dock's editor opens. */
-    private void onHintRow(@NonNull DockHintText hint) {
-        if (hint.locks) lockThroughHint();
-        else if (!hint.holds && mEditDock != null) mEditDock.run();
-    }
-
-    /** The hinted modifier stays on, as its card says: armed or locked before, it is not let go. */
-    private void lockThroughHint() {
-        com.termux.app.controlbar.dock.DockButton hinted = mHintButton;
-        ControlBarView from = mHintFrom;
-        if (mHintCard != null) mHintCard.dismiss();
-        forgetHint();
-        if (hinted != null && from != null) onDockLock(from, hinted.tap());
     }
 
     @Override

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Keep the two command captions short for a phone terminal. -->
-    <string name="motd_tools">Trmx tools</string>
-    <string name="motd_editors">Find editors</string>
-    <string name="motd_guide">Guide</string>
-    <string name="motd_support">Trmx support</string>
+    <!-- The terminal's welcome: %1$s is the command tlstore. -->
+    <string name="motd_tools">Type %1$s to add tools.</string>
+    <!-- %1$s is motd_guide and %2$s is motd_report, each a link, in this order. -->
+    <string name="motd_links">Read the %1$s or %2$s.</string>
+    <string name="motd_guide">guide</string>
+    <string name="motd_report">report a problem</string>
 </resources>

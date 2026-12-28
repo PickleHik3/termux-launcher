@@ -1,16 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dock_hint_modifier">S’applique à la prochaine touche appuyée.</string>
-    <string name="dock_hint_key">Envoie cette touche à la fenêtre au premier plan.</string>
-    <string name="dock_hint_keys">Envoie ces touches à la fenêtre au premier plan, l’une après l’autre.</string>
-    <string name="dock_hint_text">Saisit ce texte.</string>
-    <string name="dock_hint_app">Ouvre cette appli.</string>
     <string name="dock_hint_no_target">Fonctionne avec un terminal ou une appli Linux au premier plan.</string>
     <string name="dock_hint_up">Balayez vers le haut pour %1$s.</string>
-    <string name="dock_hint_lock">Glissez ici pour garder activé</string>
-    <string name="dock_hint_keep_on">Garder activé</string>
     <string name="dock_hint_see">Voir ce que fait ce bouton</string>
-    <string name="dock_hint_repeat">Glissez ici pour répéter</string>
     <string name="dock_hint_edit">Modifier le Dock</string>
     <string name="dock_hint_locked">%1$s reste activé</string>
     <string name="dock_hint_tool_keyboard">Affiche ou masque le clavier.</string>

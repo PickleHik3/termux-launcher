@@ -12,7 +12,7 @@ swipes, so this page also lists every action id you can use in those places.
 - Press the leader, then `Space` or `Shift+P` (see [Keyboard shortcuts](Keyboard_Shortcuts.md)).
 - Swipe up on the space bar of the [launcher keyboard](Keyboard.md).
 
-The palette opens inside the Dock, whose glass grows upward to hold it. It closes on **Esc**, on a
+The palette opens on a card over the Dock and the keyboard. It closes on **Esc**, on a
 tap outside, or once the action is done. Leaving the page puts away the keyboard it raised.
 
 ## Use it
@@ -32,20 +32,25 @@ tap outside, or once the action is done. Leaving the page puts away the keyboard
 - Start with `>` to search actions only, without apps or contacts: `>split` lists just the pane
   actions, and `>` alone lists every action by category. **Enter** never sends a `>` search to
   the shell. `>` searches never list settings or the guide.
-- What you type shows on the palette's bottom line, beside the keyboard. Results are one column
-  of rows over it: the best match is the row right above that line, and the rest stack upward.
-- **Enter** runs the selected row, which starts as the best match. **Up** selects the row above
-  and **Down** the row below; **Left** and **Right** move the caret in what you typed. **Esc**
-  closes.
-- With nothing typed, the palette shows the rows you use most, **All apps** among them and Terminal
-  left out. Over them,
-  on the palette's top edge, stands the Glance line: the date and the weather now, and the one thing that matters most, such
+- What you type shows on the palette's bottom line, beside the keyboard. Results stand over it, two
+  to a line: the best match is the first one right above that line, and the rest fill the lines
+  upward. Pull the results down to see more. A wide screen fits more to a line, and very large text
+  gets a line each.
+- **Enter** runs the selected result, which starts as the best match. **Up** selects one on the line
+  above and **Down** one on the line below; then **Left** and **Right** go along the line. Until you
+  press **Up** or **Down**, they move the caret in what you typed. **Esc** closes.
+- With nothing typed, the palette shows what you use most, **All apps** among them and Terminal
+  left out. Apps you can already tap, in the Dock below or on the Home page, make room for the
+  others you use; a search still finds them.
+- The top line is for two people: the ones you opened from the palette lately, then your starred
+  contacts. Without access to your contacts, more of what you use stands there.
+- Over them, on the palette's top edge, stands the Glance line: the date and the weather now, and the one thing that matters most, such
   as your next event. Tap the event to open it, or the date to open the calendar. The line leaves
   when you start typing. To hide it, hold it and tap **Hide Glance**; **Settings → Workspace →
   Search → Glance in search** brings it back.
 - **Trmx settings** opens the launcher's settings; **Android Settings** opens your phone's.
 - If nothing matches, **Enter** does nothing. Over a terminal, a **Run … in the shell** row runs what
-  you typed: tap it, or press **Down** and then **Enter**.
+  you typed: tap it, or press **Up** and then **Enter**.
 - Start with `!` to run a command in the shell without searching: `!ls` and **Enter**.
 - Rows marked **›** open a list of choices (a layout, an edge). Some rows ask you to type a
   value, such as a new window name, then **Enter** applies it.

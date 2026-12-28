@@ -2333,7 +2333,7 @@
     <string name="palette_contact_call_failed">Couldn\'t dial this number</string>
     <string name="palette_argument_notice">TYPE A VALUE FOR %1$s, ⏎ TO APPLY</string>
     <string name="palette_meta_awaiting_value">value</string>
-    <string name="palette_meta_idle">↓ browse</string>
+    <string name="palette_meta_idle">↑ browse</string>
     <plurals name="palette_meta_results">
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
@@ -2887,7 +2887,7 @@
     <string name="help_pad_two">Two fingers scroll, pinch or right-click.</string>
     <string name="help_pad_three">Three fingers middle-click or switch windows.</string>
     <string name="help_topic_dock_purpose">The Dock is the bar at the bottom of every place, with your apps. On a Workspace it shows the Workspace number, window marks and status items, there or in a top row under Android\'s status bar.</string>
-    <string name="help_topic_dock_action">Tap a button or an app. Hold a button to see what it does.</string>
+    <string name="help_topic_dock_action">Tap a button or an app. Hold a button such as Fit panes to see what it does.</string>
     <string name="help_topic_dock_reveal">In edit mode, tap the Dock, then Edit Dock, to add or move things.</string>
     <string name="help_topic_az_purpose">The A–Z index picks an app by its first letter.</string>
     <string name="help_topic_az_action">Slide along the letters, then let go on the app you want.</string>
