@@ -72,7 +72,7 @@ final class AssistantAskFrame extends FrameLayout {
 
     /** All of a command where there is room, else as much as fits, fading where it goes on. */
     static final class Command extends ScrollView {
-        private static final int LEAST_DP = 48, FADE_DP = 28;
+        private static final int LEAST_DP = 36, FADE_DP = 28;
         private final int leastPx;
         private int mostPx = Integer.MAX_VALUE;
         private float downX, downY;
