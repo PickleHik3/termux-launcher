@@ -118,7 +118,7 @@ final class Ground {
     /** {@code line} of this script makes the command ask. What the model typed itself is on the card already. */
     void shows(@NonNull String line) {
         if (why == null || file == null) return;
-        String said = "# in " + file.substring(file.lastIndexOf('/') + 1) + ": " + ToolOutput.line(line, LINE_SHOWN);
+        String said = "# in " + file.substring(file.lastIndexOf('/') + 1) + ":\n" + ToolOutput.line(line, LINE_SHOWN);
         if (!why.contains(said)) why.add(said);
     }
 

@@ -289,8 +289,8 @@ public final class BashRisk {
             case "kill":
             case "pkill":
             case "killall":
-                // Ends a program, maybe the user's own; nothing of theirs on disk is lost by it.
-                return Risk.OVERWRITE;
+                // Ends a program, maybe the user's own; nothing of theirs on disk is lost by it. -0 and -l only look.
+                return has(rest, "-0", "-l", "-L") ? Risk.READ : Risk.OVERWRITE;
             case "tee":
                 Risk writes = Risk.CHANGE;
                 for (String word : rest) if (!word.startsWith("-") && !bare(word).isEmpty()) writes = max(writes, here.writes(bare(word)));

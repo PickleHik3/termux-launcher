@@ -67,10 +67,8 @@ public final class BashTool implements AgentTool {
         }
     };
 
-    static final int TIMEOUT_S = 120;
-    static final int TIMEOUT_MOST_S = 3600;
     static final long SCRIPT_MOST_BYTES = 64 * 1024;
-    private static final int SCRIPT_LINES_SHOWN = 4;
+    private static final int SCRIPT_LINES_SHOWN = 40;
     /** What is kept of the output while it runs: the start and, of the rest, the end. */
     private static final int HEAD_CHARS = ToolOutput.MOST_CHARS / 5;
     private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS;
@@ -91,12 +89,12 @@ public final class BashTool implements AgentTool {
     @NonNull @Override public String description() {
         return "Run a shell command in the chat's folder and get what it printed (stdout and stderr together) and its exit code. "
             + "It has no terminal and no input: give non-interactive commands (-y), and start what keeps running in the "
-            + "background (nohup … &) or in a terminal (tool_search finds it). Stops after timeout seconds (" + TIMEOUT_S + " when left out).";
+            + "background (nohup … &) or in a terminal (tool_search finds it).";
     }
 
     @NonNull @Override public JSONObject parameters() throws JSONException {
         return new Schema().string("command", "The command line", true)
-            .integer("timeout", "Seconds to wait for it, " + TIMEOUT_MOST_S + " at most").build();
+            .integer("timeout", "Timeout in seconds (optional, no default timeout)").build();
     }
 
     /** The command itself: it is what the user is asked about. */
@@ -109,7 +107,13 @@ public final class BashTool implements AgentTool {
     public static String shown(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
         List<String> why = BashRisk.why(command, inChatFolder, context);
         StringBuilder out = new StringBuilder(command);
-        for (int i = 0; i < Math.min(SCRIPT_LINES_SHOWN, why.size()); i++) out.append('\n').append(why.get(i));
+        String script = "";
+        for (int i = 0; i < Math.min(SCRIPT_LINES_SHOWN, why.size()); i++) {
+            // The script is named once, over its lines.
+            String named = why.get(i).substring(0, why.get(i).indexOf('\n') + 1);
+            out.append('\n').append(named.equals(script) ? why.get(i).substring(named.length()) : why.get(i));
+            script = named;
+        }
         int more = why.size() - SCRIPT_LINES_SHOWN;
         if (more > 0) out.append("\n# … and ").append(more).append(more == 1 ? " more line" : " more lines");
         return out.toString();
@@ -120,9 +124,33 @@ public final class BashTool implements AgentTool {
         return command instanceof String ? BashRisk.of((String) command, true, context) : Risk.CHANGE;
     }
 
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        String hidden = hiddenCharacter(args.optString("command"));
+        return hidden == null ? null : "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out, or write it as an escape.";
+    }
+
+    /**
+     * The first character of {@code text} the card would not show for what it is (a control character,
+     * one that turns the text's direction), by name; null for none. What the user reads is what runs.
+     */
+    @Nullable
+    public static String hiddenCharacter(@NonNull String text) {
+        for (int i = 0; i < text.length(); ) {
+            int c = text.codePointAt(i);
+            i += Character.charCount(c);
+            int type = Character.getType(c);
+            boolean hidden = type == Character.CONTROL ? c != '\n' && c != '\t'
+                // Joiners stand inside emoji and words of several scripts, and move nothing.
+                : type == Character.FORMAT ? c != 0x200C && c != 0x200D
+                : type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR || type == Character.SURROGATE;
+            if (hidden) return String.format(java.util.Locale.ROOT, "the character U+%04X", c);
+        }
+        return null;
+    }
+
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         String command = Schema.need(args, "command");
-        int timeout = Math.min(TIMEOUT_MOST_S, Math.max(1, Schema.integer(args, "timeout", TIMEOUT_S)));
+        int timeout = Schema.integer(args, "timeout", 0);
         if (!context.workDir.isDirectory() && !context.workDir.mkdirs() && !context.workDir.isDirectory()) {
             return ToolResult.error("Cannot make the chat's folder " + context.workDir);
         }
@@ -134,11 +162,11 @@ public final class BashTool implements AgentTool {
         Thread reader = new Thread(() -> read(process.getInputStream(), kept, shown, context), "assistant-bash-output");
         reader.setDaemon(true);
         reader.start();
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeout);
+        long started = System.nanoTime();
         String ended = null;
         while (!waitFor(process, shown)) {
             if (context.cancelled.getAsBoolean()) ended = "[stopped by the user]";
-            else if (System.nanoTime() >= end) ended = "[stopped: still running after " + timeout + " s]";
+            else if (timeout > 0 && System.nanoTime() - started >= TimeUnit.SECONDS.toNanos(timeout)) ended = "[stopped: still running after " + timeout + " s]";
             if (ended != null) {
                 starter.end(process);
                 break;
@@ -153,9 +181,9 @@ public final class BashTool implements AgentTool {
         String printed = kept.text();
         if (ended != null) return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + ended);
         int code = process.exitValue();
-        if (code == 0) return ToolResult.ok(printed.isEmpty() ? "(no output)" : printed).exited(0);
+        if (code == 0) return ToolResult.ok(printed.isEmpty() ? "(no output)" : printed).exited(0).ran(ToolResult.Ran.YES, printed);
         return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + "[exit code " + code + "]")
-            .exited(code);
+            .exited(code).ran(ToolResult.Ran.YES, printed);
     }
 
     private static boolean waitFor(Process process, Shown shown) throws InterruptedException {

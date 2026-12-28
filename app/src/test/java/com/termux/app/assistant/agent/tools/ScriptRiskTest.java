@@ -145,13 +145,14 @@ public class ScriptRiskTest {
     public void theCardShowsTheLinesThatMakeAScriptAsk() throws Exception {
         file(work, "clean.py", "import shutil, os\nTARGET = os.path.expanduser('~/photos')\nshutil.rmtree('build')\nshutil.rmtree(TARGET)\n");
         file(work, "outer.sh", "echo first\npython clean.py\n");
-        assertEquals("python clean.py\n# in clean.py: shutil.rmtree(TARGET) → ~/photos", card("python clean.py"));
-        assertEquals("sh outer.sh\n# in clean.py: shutil.rmtree(TARGET) → ~/photos", card("sh outer.sh"));
+        assertEquals("python clean.py\n# in clean.py:\nshutil.rmtree(TARGET) → ~/photos", card("python clean.py"));
+        assertEquals("sh outer.sh\n# in clean.py:\nshutil.rmtree(TARGET) → ~/photos", card("sh outer.sh"));
         StringBuilder many = new StringBuilder();
-        for (int i = 0; i < 7; i++) many.append("rm ~/photos/").append(i).append('\n');
+        for (int i = 0; i < 42; i++) many.append("rm ~/photos/").append(i).append('\n');
         file(work, "many.sh", many.toString());
-        assertEquals("sh many.sh\n# in many.sh: rm ~/photos/0\n# in many.sh: rm ~/photos/1\n# in many.sh: rm ~/photos/2\n# in many.sh: rm ~/photos/3\n# … and 3 more lines",
-            card("sh many.sh"));
+        String card = card("sh many.sh");
+        assertTrue(card, card.startsWith("sh many.sh\n# in many.sh:\nrm ~/photos/0\nrm ~/photos/1\n"));
+        assertTrue(card, card.endsWith("rm ~/photos/39\n# … and 2 more lines"));
         assertEquals("python -c 'import os; os.remove(\"/sdcard/x\")'", card("python -c 'import os; os.remove(\"/sdcard/x\")'"));
     }
 
@@ -176,7 +177,7 @@ public class ScriptRiskTest {
         for (String command : new String[] {"python loose.py", "python all.py", "python post.py", "python store.py", "sh loose.sh",
             "python -c \"open('/data/data/x/shared_prefs/a.xml', 'w')\""}) assertEquals(command, Risk.ALWAYS, risk(command));
         assertEquals(Risk.CHANGE, risk("python assistant.py"));
-        assertTrue(card("python post.py"), card("python post.py").contains("# in post.py: u.urlopen("));
-        assertTrue(card("sh loose.sh"), card("sh loose.sh").contains("# in loose.sh: curl -d id=assistant.ask_before"));
+        assertTrue(card("python post.py"), card("python post.py").contains("# in post.py:\nu.urlopen("));
+        assertTrue(card("sh loose.sh"), card("sh loose.sh").contains("# in loose.sh:\ncurl -d id=assistant.ask_before"));
     }
 }
