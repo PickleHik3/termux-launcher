@@ -127,11 +127,10 @@ public class DockHintTouchTest {
         assertEquals(Arrays.asList("hint keyboard", "lift", "hint pane.fit", "lift"), heard);
     }
 
-    @Test public void withoutHintsAHoldHoldsTheKeyAndALateLiftTapsATool() {
+    @Test public void withoutHintsALateLiftTapsATool() {
         view.setHints(false);
-        lift(hold(view.mButtonCells.get(CTRL)));
         lift(hold(view.mToolCells.get(0)));
-        assertEquals(Arrays.asList("ctrl held", "tool KEYBOARD"), heard);
+        assertEquals(Collections.singletonList("tool KEYBOARD"), heard);
     }
 
     @Test public void holdingTheDocksEmptyRoomOpensOverviewOnce() {

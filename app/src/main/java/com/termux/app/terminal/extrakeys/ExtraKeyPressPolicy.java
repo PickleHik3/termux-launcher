@@ -82,7 +82,7 @@ public final class ExtraKeyPressPolicy {
 
     /** A key that is held (repeating, or a modifier kept on) stays held wherever the finger drifts. */
     public Move move(float dxPx, float dyPx, float touchSlopPx, float fireDistancePx) {
-        if (!mPressed || mHandedToHost || mRepeating || mHeldModifier) return Move.NONE;
+        if (!mPressed || mHandedToHost || isHeld()) return Move.NONE;
         if (mPaging) return Move.PAGE_DRAG;
         if (mSwiping) {
             mSwipeProgress = ExtraKeyGesturePolicy.swipeProgress(-dyPx, fireDistancePx);
@@ -137,6 +137,11 @@ public final class ExtraKeyPressPolicy {
 
     public boolean isRepeating() {
         return mRepeating;
+    }
+
+    /** Whether the key itself is held: it repeats, or it is a modifier kept on. */
+    public boolean isHeld() {
+        return mRepeating || mHeldModifier;
     }
 
     public boolean isPaging() {

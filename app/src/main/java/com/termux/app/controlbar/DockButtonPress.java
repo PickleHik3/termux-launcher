@@ -91,6 +91,11 @@ final class DockButtonPress {
         return mPolicy.isRepeating();
     }
 
+    /** Whether the key itself is held, until the lift: the finger's drift is nothing else's. */
+    boolean held() {
+        return mPolicy.isHeld();
+    }
+
     /**
      * The finger moved by ({@code dx}, {@code dy}): false when a sideways move past the slop ends
      * the press (it does nothing else; pages come later), true while the press stands.

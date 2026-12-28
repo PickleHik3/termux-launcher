@@ -4240,10 +4240,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (fire == DockButtonPress.Fire.GRAB) {
             if (mButtonPressed < 0 || mButtonPressed >= mButtonCells.size()) return;
             mHeldCell.set(mButtonCells.get(mButtonPressed));
-            mGrabbed = true;
+            grab();
             return;
         }
         fireButton(press, fire);
+        if (fire == DockButtonPress.Fire.LOCK) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         if (fire == DockButtonPress.Fire.TAP && press.repeating()) {
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             mMainHandler.postDelayed(mButtonRepeat,
@@ -4266,12 +4267,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean mGrabbed;
     @NonNull private final Runnable mDimmedHold = () -> {
         mDownHeld = true;
-        mGrabbed = true;
+        grab();
     };
 
     /** The Button hints setting. */
     public void setHints(boolean on) {
         mHints = on;
+    }
+
+    /** The button in {@link #mHeldCell} is the finger's to move. */
+    private void grab() {
+        mGrabbed = true;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    /** Whether the finger holds a key or a button of the rows, so its moves turn no page. */
+    private boolean holdsButton() {
+        return mGrabbed || (mButtonPress != null && mButtonPress.held());
     }
 
     /** Asks for the hint of {@code button}, which stands in {@link #mHeldCell}; the press's lift sends nothing. */
@@ -7273,7 +7285,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         trackTurn(x);
                     } else if (swipeNavigates(event, x, y)) {
                         // The swipe moves the screen, or has not said yet which way it goes.
-                    } else if (mDownOnTurning && !mDownHeld && Math.abs(x - mDownX) > mTouchSlop
+                    } else if (mDownOnTurning && !holdsButton() && Math.abs(x - mDownX) > mTouchSlop
                             && Math.abs(x - mDownX) >= Math.abs(y - mDownY)) {
                         // Sideways past the slop on a turning row: the press ends, the rows turn.
                         startTurn(mDownX, mDownTime);

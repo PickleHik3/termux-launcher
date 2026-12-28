@@ -160,6 +160,15 @@ public class ControlBarButtonTouchTest {
         assertEquals("the press itself sent nothing", Collections.<String>emptyList(), sent);
     }
 
+    @Test public void aDimmedKeyHeldAndSlidAlongTheDockMovesToo() {
+        target = false;
+        RectF from = carryEsc();
+        touch(MotionEvent.ACTION_UP, from.centerX() + from.width() * 1.1f, from.centerY());
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        assertEquals(1, moves.size());
+        assertEquals(Collections.<String>emptyList(), sent);
+    }
+
     @Test public void aCarryTakenAwayPutsTheButtonBackAndTheDockTakesTheNextTouch() {
         RectF from = carryEsc();
         touch(MotionEvent.ACTION_CANCEL, from.centerX(), from.centerY());
