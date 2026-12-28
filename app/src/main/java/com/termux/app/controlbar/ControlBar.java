@@ -1689,6 +1689,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
+     * The rows that come and go with the keyboard stand {@code heightPx} tall in all on this frame, of
+     * {@code tallestPx} at the taller end; NaN at rest.
+     */
+    void rideRows(float heightPx, int tallestPx) {
+        mView.rideRows(heightPx, tallestPx);
+    }
+
+    /** Stands the folded tabs' row {@code offPx} below where it is laid out over the bar. */
+    void rideFoldRow(float offPx) {
+        mView.rideFoldRow(offPx);
+    }
+
+    /**
      * How far Home's top row has folded away over the keyboard, 0 to 1: the keyboard's reveal on
      * the frame the bar rides ({@link ControlBarFold#fraction}).
      */

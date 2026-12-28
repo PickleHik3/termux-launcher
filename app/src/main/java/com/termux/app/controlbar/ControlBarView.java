@@ -1760,7 +1760,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     public void setTranslationY(float translationY) {
         super.setTranslationY(translationY);
-        if (mFoldRow != null) mFoldRow.setTranslationY(translationY);
+        if (mFoldRow != null) mFoldRow.setTranslationY(translationY + mFoldRowOffPx);
     }
 
     /** So does their column, with a rail that leaves through its side. */
@@ -5367,7 +5367,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     appRowRoomPx(), mFold));
             }
             // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
-            boolean jump = fold || !isAttachedToWindow() || getHeight() <= 0
+            boolean jump = fold || ridesRows() || !isAttachedToWindow() || getHeight() <= 0
                 || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
                 || (moving && mPlaceFade);
             // Between Home and a Workspace the dock's height runs on the emphasized curve (#489).
@@ -5376,7 +5376,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (!mMorph.doneAt(now)) postMorphFrame();
         }
         invalidateOutline();
-        notifyMorphBounds();
+        // Riding the keyboard the bounds hold either end's rows: nothing to lay out.
+        if (!ridesRows()) notifyMorphBounds();
     }
 
     /**
@@ -5385,6 +5386,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     public int morphBoundsPx() {
         if (mMorph == null) return -1;
+        if (ridesRows()) return Math.max(mRowsTallestPx, mTargetPx);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (folding(now)) {
             return (int) Math.ceil(ControlBarFold.boundsPx(twoRowsRoomPx(), mTargetPx, mFold,
@@ -5396,9 +5398,39 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The outline's drawn height now, px: the view's height at rest or for a rail. */
     private float outlineHeightPx() {
         if (mMorph == null) return getHeight();
+        if (ridesRows()) return mRowsRidePx;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (folding(now)) return ControlBarFold.heightPx(twoRowsRoomPx(), appRowRoomPx(), mFold);
         return mMorph.heightAt(now);
+    }
+
+    /** The outline's height while the keyboard moves and takes rows away or brings them, px; NaN at rest. */
+    private float mRowsRidePx = Float.NaN;
+    private int mRowsTallestPx;
+
+    private boolean ridesRows() {
+        return !Float.isNaN(mRowsRidePx) && !paletteOpen();
+    }
+
+    /** How far below its place over the bar the folded tabs' row stands, on a bar whose rows come or go under it, px. */
+    private float mFoldRowOffPx;
+
+    void rideFoldRow(float offPx) {
+        if (offPx == mFoldRowOffPx) return;
+        mFoldRowOffPx = offPx;
+        mFoldRow.setTranslationY(getTranslationY() + offPx);
+    }
+
+    /** {@link ControlBar#rideRows}: the outline alone moves; the bounds change once at each end. */
+    void rideRows(float heightPx, int tallestPx) {
+        if (Float.compare(heightPx, mRowsRidePx) == 0 && tallestPx == mRowsTallestPx) return;
+        int before = morphBoundsPx();
+        mRowsRidePx = heightPx;
+        mRowsTallestPx = tallestPx;
+        if (ridesRows() && morphing()) landMorph();
+        invalidateOutline();
+        invalidate();
+        if (morphBoundsPx() != before) notifyMorphBounds();
     }
 
     // ---- the keyboard fold (ControlBarFold) -----------------------------------------------------
@@ -5723,7 +5755,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * build (below Android 10) has no node to record into: the arriving parts show at once.
      */
     private void snapshotForMorph() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRows == null
+        if (ridesRows() || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRows == null
             || getWidth() <= 0 || getHeight() <= 0 || !isAttachedToWindow()) {
             mSnapShown = false;
             return;
