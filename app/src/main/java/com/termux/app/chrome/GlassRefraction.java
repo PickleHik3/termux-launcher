@@ -226,12 +226,10 @@ public final class GlassRefraction {
          */
         public final int edgeSharePercent;
         /**
-         * The glass's colour, Vibrancy (percent) and the frame tint ({@link GlassFrameTint}): not
-         * stored with the look, set by {@link #withColour} where Fancier Glass draws the backdrop,
+         * The glass's colour, Vibrancy (percent): not stored with the look, set by {@link #withColour} where Fancier Glass draws the backdrop,
          * and applied by the program, not baked into the frames.
          */
         public final int vibrancyPercent;
-        public final int frameTint;
         /** The same colour as one value, with its matrix built once; see {@link GlassColour}. */
         @NonNull private final GlassColour colour;
 
@@ -271,16 +269,15 @@ public final class GlassRefraction {
                      int shine) {
             this(bendDp, edgeWidthDp, edgeLightPercent, specularPercent, dispersionPercent,
                 clarityPercent, faceClarityPercent, dimPercent, sizeLensPercent, concave, shine,
-                GlassVibrancy.NO_VIBRANCY, GlassFrameTint.NONE);
+                GlassVibrancy.NO_VIBRANCY);
         }
 
         private Look(int bendDp, int edgeWidthDp, int edgeLightPercent, int specularPercent,
                      int dispersionPercent, int clarityPercent,
                      int faceClarityPercent, int dimPercent, int sizeLensPercent, boolean concave,
-                     int shine, int vibrancyPercent, int frameTint) {
-            this.colour = GlassColour.of(vibrancyPercent, frameTint);
+                     int shine, int vibrancyPercent) {
+            this.colour = GlassColour.of(vibrancyPercent);
             this.vibrancyPercent = colour.vibrancyPercent;
-            this.frameTint = colour.frameTint;
             this.shine = Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine));
             this.edgeSharePercent = GlassMaterial.EDGE_WIDTH_DEFAULT;
             this.concave = concave;
@@ -298,7 +295,6 @@ public final class GlassRefraction {
         private Look(@NonNull Look base, int edgeSharePercent) {
             this.colour = base.colour;
             this.vibrancyPercent = base.vibrancyPercent;
-            this.frameTint = base.frameTint;
             this.shine = base.shine;
             this.edgeSharePercent = GlassMaterial.clampEdgeWidth(edgeSharePercent);
             this.concave = base.concave;
@@ -339,7 +335,7 @@ public final class GlassRefraction {
             if (concave == this.concave) return this;
             return new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
                 dispersionPercent, clarityPercent, faceClarityPercent, dimPercent,
-                sizeLensPercent, concave, shine, vibrancyPercent, frameTint)
+                sizeLensPercent, concave, shine, vibrancyPercent)
                 .withEdgeShare(edgeSharePercent);
         }
 
@@ -348,7 +344,7 @@ public final class GlassRefraction {
         public Look withFaceTerms(int faceClarity, int dim, int sizeLens) {
             Look next = new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
                 dispersionPercent, clarityPercent, faceClarity, dim, sizeLens, concave, shine,
-                vibrancyPercent, frameTint).withEdgeShare(edgeSharePercent);
+                vibrancyPercent).withEdgeShare(edgeSharePercent);
             return next.equals(this) ? this : next;
         }
 
@@ -361,23 +357,23 @@ public final class GlassRefraction {
             int s = Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine));
             Look next = new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
                 GlassMaterial.dispersionPercent(s), clarityPercent, faceClarityPercent,
-                dimPercent, sizeLensPercent, concave, s, vibrancyPercent, frameTint)
+                dimPercent, sizeLensPercent, concave, s, vibrancyPercent)
                 .withEdgeShare(edgeSharePercent);
             return next.equals(this) ? this : next;
         }
 
         /**
-         * This look wearing the glass's colour: {@code vibrancyPercent} ({@link GlassVibrancy})
-         * and {@code frameTint}'s hue shift ({@link GlassFrameTint}), which the program applies to
-         * the backdrop it samples ({@link #colourMatrix}) instead of a bake in the stored frames,
-         * so a stored frame and a live picture take the same colour by construction.
+         * This look wearing the glass's colour: {@code vibrancyPercent} ({@link GlassVibrancy}),
+         * which the program applies to the backdrop it samples ({@link #colourMatrix}) instead of a
+         * bake in the stored frames, so a stored frame and a live picture take the same colour by
+         * construction.
          */
         @NonNull
-        public Look withColour(int vibrancyPercent, int frameTint) {
-            if (colour.is(vibrancyPercent, frameTint)) return this;
+        public Look withColour(int vibrancyPercent) {
+            if (colour.is(vibrancyPercent)) return this;
             return new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
                 dispersionPercent, clarityPercent, faceClarityPercent, dimPercent,
-                sizeLensPercent, concave, shine, vibrancyPercent, frameTint)
+                sizeLensPercent, concave, shine, vibrancyPercent)
                 .withEdgeShare(edgeSharePercent);
         }
 
@@ -486,15 +482,15 @@ public final class GlassRefraction {
                 && sizeLensPercent == that.sizeLensPercent
                 && concave == that.concave && shine == that.shine
                 && edgeSharePercent == that.edgeSharePercent
-                && vibrancyPercent == that.vibrancyPercent && frameTint == that.frameTint;
+                && vibrancyPercent == that.vibrancyPercent;
         }
 
         @Override
         public int hashCode() {
-            return ((((((((((((bendDp * 31 + edgeWidthDp) * 31 + edgeLightPercent) * 31 + specularPercent) * 31
+            return (((((((((((bendDp * 31 + edgeWidthDp) * 31 + edgeLightPercent) * 31 + specularPercent) * 31
                 + dispersionPercent) * 31 + clarityPercent) * 31
                 + faceClarityPercent) * 31 + dimPercent) * 31 + sizeLensPercent) * 31
-                + (concave ? 1 : 0)) * 31 + shine) * 31 + vibrancyPercent) * 31 + frameTint)
+                + (concave ? 1 : 0)) * 31 + shine) * 31 + vibrancyPercent)
                 * 31 + edgeSharePercent;
         }
 
@@ -505,8 +501,7 @@ public final class GlassRefraction {
                 + specularPercent + "%, dispersion=" + dispersionPercent + "%, clarity=" + clarityPercent
                 + "%, face=" + faceClarityPercent + "%, dim=" + dimPercent
                 + "%, sizeLens=" + sizeLensPercent + "%, shine=" + shine + ", share=" + edgeSharePercent + "%"
-                + (coloursBackdrop() ? ", vibrancy=" + vibrancyPercent + "%, tint=#"
-                    + Integer.toHexString(frameTint) : "")
+                + (coloursBackdrop() ? ", vibrancy=" + vibrancyPercent + "%" : "")
                 + (concave ? ", concave" : "") + "}";
         }
     }

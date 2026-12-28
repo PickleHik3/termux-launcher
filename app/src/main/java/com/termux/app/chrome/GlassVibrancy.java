@@ -13,8 +13,8 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
- * Vibrancy: the saturation of the blurred backdrop every glass surface shows, with the Tint
- * amount's frame tint ({@link GlassFrameTint}) after it, as one colour matrix ({@link #bakeMatrix}).
+ * Vibrancy: the saturation of the blurred backdrop every glass surface shows, as one colour
+ * matrix ({@link #bakeMatrix}).
  *
  * <p>Where Fancier Glass draws the backdrop, the program applies the matrix to every backdrop
  * sample ({@link GlassRefraction.Look#withColour}), so the stored frames and the live pictures
@@ -52,11 +52,11 @@ public final class GlassVibrancy {
 
     /**
      * The colour matrix a frame is baked through: {@code percent}'s saturation (as
-     * {@code ColorMatrix.setSaturation}), then {@code frameTint}'s hue shift: what the program
-     * applies to its backdrop, or the plain draw's frames are baked through. Pure.
+     * {@code ColorMatrix.setSaturation}), which the program applies to its backdrop, or the plain
+     * draw's frames are baked through. Pure.
      */
     @NonNull
-    public static float[] bakeMatrix(int percent, int frameTint) {
+    public static float[] bakeMatrix(int percent) {
         float sat = saturation(percent);
         float inv = 1f - sat;
         float r = 0.213f * inv;
@@ -67,8 +67,7 @@ public final class GlassVibrancy {
         m[5] = r; m[6] = g + sat; m[7] = b;
         m[10] = r; m[11] = g; m[12] = b + sat;
         m[18] = 1f;
-        if (frameTint == GlassFrameTint.NONE) return m;
-        return concat(GlassFrameTint.matrix(frameTint), m);
+        return m;
     }
 
     /**
@@ -90,33 +89,15 @@ public final class GlassVibrancy {
     }
 
     /**
-     * {@code outer} after {@code inner}, as {@code ColorMatrix.setConcat(outer, inner)}: a colour
-     * goes through {@code inner} first.
-     */
-    @NonNull
-    static float[] concat(@NonNull float[] outer, @NonNull float[] inner) {
-        float[] out = new float[20];
-        for (int row = 0; row < 4; row++) {
-            for (int col = 0; col < 5; col++) {
-                float sum = col == 4 ? outer[row * 5 + 4] : 0f;
-                for (int k = 0; k < 4; k++) sum += outer[row * 5 + k] * inner[k * 5 + col];
-                out[row * 5 + col] = sum;
-            }
-        }
-        return out;
-    }
-
-    /**
-     * {@code frame} at {@code percent}'s saturation and then {@code frameTint}'s hue shift
-     * ({@link GlassFrameTint}), in one pass, as a new bitmap; {@code frame} is recycled. Null when
-     * the copy cannot be made, which the cache treats as a frame that failed to blur.
+     * {@code frame} at {@code percent}'s saturation, as a new bitmap; {@code frame} is recycled.
+     * Null when the copy cannot be made, which the cache treats as a frame that failed to blur.
      */
     @Nullable
-    static Bitmap baked(@NonNull Bitmap frame, int percent, int frameTint) {
+    static Bitmap baked(@NonNull Bitmap frame, int percent) {
         Bitmap out = null;
         try {
             out = Bitmap.createBitmap(frame.getWidth(), frame.getHeight(), Bitmap.Config.ARGB_8888);
-            ColorMatrix matrix = new ColorMatrix(bakeMatrix(percent, frameTint));
+            ColorMatrix matrix = new ColorMatrix(bakeMatrix(percent));
             Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
             paint.setColorFilter(new ColorMatrixColorFilter(matrix));
             new Canvas(out).drawBitmap(frame, 0f, 0f, paint);

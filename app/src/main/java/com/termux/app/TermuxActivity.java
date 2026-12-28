@@ -4051,10 +4051,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public int paneGlassTintColor() {
                 // Under both Styles the pane is bare glass until Darkness is raised.
                 if (!shouldShowTerminalOverlaySurface()) return Color.TRANSPARENT;
-                return mChrome.glass().look(mPreferences != null
-                        ? mPreferences.getTerminalTintStrength()
-                        : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT)
-                    .flatTint(resolveTerminalSurfaceColor());
+                return mChrome.glass().look().flatTint(resolveTerminalSurfaceColor());
             }
 
             @Override public int paneGlassVeil(@NonNull Rect rootRect) {
@@ -4388,7 +4385,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // stored frames and the live pictures carry none (#321).
         com.termux.app.chrome.WallpaperBlurCache cache = mChrome.blurCache();
         return com.termux.app.chrome.GlassRefraction.Look.of(mPreferences)
-            .withColour(cache.glassVibrancyPercent(), cache.glassFrameTint());
+            .withColour(cache.glassVibrancyPercent());
     }
 
     /**

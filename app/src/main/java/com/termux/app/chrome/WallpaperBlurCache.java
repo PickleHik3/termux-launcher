@@ -83,12 +83,12 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
 
         /**
          * Bakes a captured frame ({@link FrameBake}): blurred at {@code blurRadiusDp}, coloured
-         * with {@code vibrancy} and {@code frameTint} where they bake, and published as a
+         * with {@code vibrancy} where it bakes, and published as a
          * {@code HARDWARE} frame when {@code hardware}. Radius 0 may return {@code sourceBitmap}
          * itself; it is never recycled here. Null for a bake that failed.
          */
         @Nullable Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
-                                   int frameTint, boolean hardware);
+                                   boolean hardware);
 
         /**
          * {@link #bakeFrame} for a frame that is drawn ({@link FrameDrawing}). By default it is
@@ -97,10 +97,10 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
          */
         @Nullable
         default Bitmap bakeDrawing(@NonNull FrameDrawing drawing, int blurRadiusDp, int vibrancy,
-                                   int frameTint, boolean hardware) {
+                                   boolean hardware) {
             Bitmap drawn = drawnInSoftware(drawing);
             if (drawn == null) return null;
-            Bitmap baked = bakeFrame(drawn, blurRadiusDp, vibrancy, frameTint, hardware);
+            Bitmap baked = bakeFrame(drawn, blurRadiusDp, vibrancy, hardware);
             if (baked != drawn) drawn.recycle();
             return baked;
         }
@@ -124,20 +124,10 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         }
 
         /**
-         * The Tint amount's frame tint the frames are baked with ({@link GlassFrameTint});
-         * {@link GlassFrameTint#NONE}, the default, bakes nothing. A change re-bakes every frame
-         * on the next obtain.
-         */
-        default int glassFrameTint() {
-            return GlassFrameTint.NONE;
-        }
-
-        /**
          * True while the glass program draws the backdrop (Fancier Glass on) and applies
-         * Vibrancy and the frame tint itself ({@link GlassRefraction.Look#withColour}): the frames
-         * then stay the raw blur, so a stored frame and a live picture hand the program the same
-         * picture. False, the default, bakes both into the frames for the plain draw, which has
-         * no program to apply them.
+         * Vibrancy itself ({@link GlassRefraction.Look#withColour}): the frames then stay the raw
+         * blur, so a stored frame and a live picture hand the program the same picture. False, the
+         * default, bakes it into the frames for the plain draw, which has no program to apply it.
          */
         default boolean glassColourOnDraw() {
             return false;
@@ -329,13 +319,8 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     private long mManagedLength = -1L;
     /** The Vibrancy the resident frames were baked at. */
     private int mVibrancy = GlassVibrancy.NO_VIBRANCY;
-    /**
-     * The glass's colour now ({@link #glassVibrancyPercent}, {@link #glassFrameTint}): the
-     * source's.
-     */
+    /** The glass's colour now ({@link #glassVibrancyPercent}): the source's. */
     @NonNull private GlassColour mColour = GlassColour.NONE;
-    /** The frame tint the resident frames were baked with. */
-    private int mFrameTint = GlassFrameTint.NONE;
     /**
      * The orientation the cached frames were captured in. The frame rect alone was supposed to
      * carry this, but a rotation delivers {@code onConfigurationChanged} <em>before</em> the window
@@ -673,11 +658,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         return mVibrancy;
     }
 
-    /** The frame tint the resident frames were baked with: none while the program owns the colour. */
-    public int bakedFrameTint() {
-        return mFrameTint;
-    }
-
     /**
      * The Vibrancy the glass wears now, percent, baked into the frames or applied by the program
      * ({@link Source#glassColourOnDraw}); held while the bakes are held, so a slider drag
@@ -688,12 +668,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         return mColour.vibrancyPercent;
     }
 
-    /** The frame tint the glass wears now; see {@link #glassVibrancyPercent}. */
-    public int glassFrameTint() {
-        refreshColour();
-        return mColour.frameTint;
-    }
-
     /** True while the program applies the glass's colour and the frames stay the raw blur. */
     public boolean glassColourOnDraw() {
         return mSource.glassColourOnDraw();
@@ -701,8 +675,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
 
     private void refreshColour() {
         int vibrancy = mSource.glassVibrancyPercent();
-        int tint = mSource.glassFrameTint();
-        if (!mColour.is(vibrancy, tint)) mColour = GlassColour.of(vibrancy, tint);
+        if (!mColour.is(vibrancy)) mColour = GlassColour.of(vibrancy);
     }
 
     /**
@@ -1199,15 +1172,14 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         int systemWallpaperId = mSource.systemWallpaperId();
         long managedLastModified = managedSource ? mSource.managedWallpaperLastModified() : -1L;
         long managedLength = managedSource ? mSource.managedWallpaperLength() : -1L;
-        // A new Vibrancy or frame tint makes every resident frame wrong, as a new wallpaper does.
-        // While the program applies them the frames bake neither.
+        // A new Vibrancy makes every resident frame wrong, as a new wallpaper does. While the
+        // program applies it the frames bake none.
         refreshColour();
         final boolean onDraw = mSource.glassColourOnDraw();
         final int vibrancy = onDraw ? GlassVibrancy.NO_VIBRANCY : mColour.vibrancyPercent;
-        final int frameTint = onDraw ? GlassFrameTint.NONE : mColour.frameTint;
         boolean sameSource = sourceStillMatches(frameRect, managedSource, systemWallpaperId,
             managedLastModified, managedLength);
-        boolean sourceValid = sameSource && vibrancy == mVibrancy && frameTint == mFrameTint;
+        boolean sourceValid = sameSource && vibrancy == mVibrancy;
         if (sourceValid) {
             Bitmap cached = mByRadius.get(blurRadiusDp);
             if (cached != null && !cached.isRecycled()) {
@@ -1217,7 +1189,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
             // Only a cache holding frames of another source needs emptying. Right after a clear the
             // recorded source is blank and nothing is resident, and clearing again would throw
             // away the crossfade marks the wallpaper-change clear has just set. A re-bake (same
-            // picture, a new Vibrancy or tint) keeps the capture to blur again.
+            // picture, a new Vibrancy) keeps the capture to blur again.
             doClear(false, sameSource);
         }
         if (mWorker != null && mMainThread != null && mPending.contains(blurRadiusDp)) {
@@ -1231,10 +1203,9 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         }
         final Rect frameRectCopy = new Rect(frameRect);
         mVibrancy = vibrancy;
-        mFrameTint = frameTint;
         capture.users++;
         if (mWorker == null || mMainThread == null) {
-            Bitmap blurred = captureAndBlur(capture, blurRadiusDp, vibrancy, frameTint);
+            Bitmap blurred = captureAndBlur(capture, blurRadiusDp, vibrancy);
             capture.users--;
             if (blurred != null) {
                 store(capture, blurRadiusDp, blurred, frameRectCopy, orientation, managedSource,
@@ -1252,7 +1223,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         final int generation = mGeneration;
         final MainThread mainThread = mMainThread;
         final Runnable job = () -> {
-            final Bitmap blurred = captureAndBlur(capture, blurRadiusDp, vibrancy, frameTint);
+            final Bitmap blurred = captureAndBlur(capture, blurRadiusDp, vibrancy);
             mainThread.post(() -> {
                 capture.users--;
                 mPending.remove(blurRadiusDp);
@@ -1364,7 +1335,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         final SharedCapture capture = composedCaptureFor(key, wallpaperFrame);
         if (capture == null) return;
         final int vibrancy = mVibrancy;
-        final int frameTint = mFrameTint;
         final int composedGeneration = mComposedGeneration.get();
         final int generation = mGeneration;
         final Composer composer = mComposer;
@@ -1376,14 +1346,14 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         }
         if (mWorker == null || mMainThread == null) {
             Bitmap blurred = composeAndBake(capture, composer, key, blurRadiusDp, vibrancy,
-                frameTint, current, composedGeneration);
+                current, composedGeneration);
             landRecut(capture, blurRadiusDp, blurred, key, composedGeneration, generation);
             return;
         }
         final MainThread mainThread = mMainThread;
         final Runnable job = () -> {
             final Bitmap blurred = composeAndBake(capture, composer, key, blurRadiusDp, vibrancy,
-                frameTint, current, composedGeneration);
+                current, composedGeneration);
             mainThread.post(() -> landRecut(capture, blurRadiusDp, blurred, key,
                 composedGeneration, generation));
         };
@@ -1470,7 +1440,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
      */
     @Nullable
     private Bitmap composeAndBake(@NonNull SharedCapture capture, @NonNull Composer composer,
-                                  long key, int blurRadiusDp, int vibrancy, int frameTint,
+                                  long key, int blurRadiusDp, int vibrancy,
                                   @NonNull java.util.concurrent.atomic.AtomicInteger current,
                                   int generation) {
         if (current.get() != generation) return null;
@@ -1482,7 +1452,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
             FrameDrawing composed = capture.composed(composer, capture.frameRect, key);
             if (composed == null || current.get() != generation) return null;
             mBlursRun.incrementAndGet();
-            return mSource.bakeDrawing(composed, blurRadiusDp, vibrancy, frameTint,
+            return mSource.bakeDrawing(composed, blurRadiusDp, vibrancy,
                 mSource.publishesHardwareFrames());
         } catch (RuntimeException | OutOfMemoryError failed) {
             return null;
@@ -1654,12 +1624,11 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     }
 
     /**
-     * Decode (if still to do), blur and bake one frame at {@code vibrancy} with
-     * {@code frameTint}. Runs on the worker when there is one.
+     * Decode (if still to do), blur and bake one frame at {@code vibrancy}. Runs on the worker
+     * when there is one.
      */
     @Nullable
-    private Bitmap captureAndBlur(@NonNull SharedCapture capture, int blurRadiusDp, int vibrancy,
-                                 int frameTint) {
+    private Bitmap captureAndBlur(@NonNull SharedCapture capture, int blurRadiusDp, int vibrancy) {
         Trace.beginSection("Blur.miss");
         try {
             mBlursRun.incrementAndGet();
@@ -1669,8 +1638,8 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
             if (wallpaperBitmap == null || wallpaperBitmap.isRecycled()) {
                 return null;
             }
-            // Vibrancy and the frame tint are the glass's, baked with the blur in one pass.
-            return mSource.bakeFrame(wallpaperBitmap, blurRadiusDp, vibrancy, frameTint,
+            // Vibrancy is the glass's, baked with the blur in one pass.
+            return mSource.bakeFrame(wallpaperBitmap, blurRadiusDp, vibrancy,
                 mSource.publishesHardwareFrames());
         } finally {
             Trace.endSection();
@@ -1835,7 +1804,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     }
 
     /**
-     * @param keepCapture a re-bake: the same picture at a new Vibrancy or frame tint, so the
+     * @param keepCapture a re-bake: the same picture at a new Vibrancy, so the
      *                    unblurred capture still holds and is blurred again
      */
     private void doClear(boolean crossfade, boolean keepCapture) {

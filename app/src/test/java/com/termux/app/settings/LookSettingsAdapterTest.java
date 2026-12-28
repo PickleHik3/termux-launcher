@@ -62,9 +62,9 @@ public class LookSettingsAdapterTest {
 
     @Test
     public void withoutAnElementItIsGlobals() {
-        assertNotNull(registry.set("look.opacity", "30").change());
-        assertEquals(30, grid.value(LookGrid.Property.OPACITY, null));
-        assertEquals("30", registry.get("look.opacity"));
+        assertNotNull(registry.set("look.depth", "30").change());
+        assertEquals(30, grid.value(LookGrid.Property.DEPTH, null));
+        assertEquals("30", registry.get("look.depth"));
     }
 
     @Test
@@ -75,7 +75,7 @@ public class LookSettingsAdapterTest {
         assertEquals("look.status.opacity is 0–100", registry.check("look.status.opacity", "-1").reason);
         assertEquals("look.background.dim is 0–100",
             registry.set("look.background.dim", "101").refusal().reason);
-        assertEquals("look.opacity is 0–100", registry.set("look.opacity", "101").refusal().reason);
+        assertEquals("look.shine is 0–100", registry.set("look.shine", "101").refusal().reason);
         assertFalse(grid.has(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
         assertEquals(0, changed);
     }
@@ -91,7 +91,7 @@ public class LookSettingsAdapterTest {
     @Test
     public void anAppliedFileWithAnOutOfRangeLineIsRefusedWithItsLineNumber() {
         SettingsFile.Result result = SettingsFile.check(
-            "look.opacity = 30\n\nlook.status.opacity = 400\n", registry);
+            "look.depth = 30\n\nlook.status.opacity = 400\n", registry);
         assertEquals(java.util.Collections.singletonList("line 3: look.status.opacity is 0–100"),
             result.errors);
         assertEquals(0, changed);
@@ -108,16 +108,13 @@ public class LookSettingsAdapterTest {
 
     @Test
     public void aSurfaceOwnsOnlyOpacityAndBlur() {
-        SettingsRegistry.Refusal refusal = registry.set("look.status.grain", "10").refusal();
+        SettingsRegistry.Refusal refusal = registry.set("look.status.depth", "10").refusal();
         assertTrue(refusal.reason, refusal.reason.contains("Global's only"));
         assertNotNull(registry.set("look.status.blur", "2").change());
     }
 
     @Test
-    public void colourAndCornersTakeTheirOwnWords() {
-        assertEquals("tertiary", registry.set("look.colour", "tertiary").change().newValue);
-        assertEquals("colour takes primary, secondary or tertiary",
-            registry.set("look.colour", "teal").refusal().reason);
+    public void cornersTakeASize() {
         assertNotNull("auto is refused", registry.set("look.corners", "auto").refusal());
         assertEquals("12", registry.set("look.corners", "12").change().newValue);
     }
@@ -141,7 +138,7 @@ public class LookSettingsAdapterTest {
     public void checkRefusesAsSetDoesAndSavesNothing() {
         assertEquals("opacity takes a whole number",
             registry.check("look.status.opacity", "loud").reason);
-        assertTrue(registry.check("look.status.grain", "10").reason.contains("Global's only"));
+        assertTrue(registry.check("look.status.depth", "10").reason.contains("Global's only"));
         assertNull(registry.check("look.status.opacity", "60"));
         assertFalse(grid.has(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
         assertEquals(0, changed);
@@ -149,10 +146,10 @@ public class LookSettingsAdapterTest {
 
     @Test
     public void aSurfaceValueThatFollowsGlobalIsExportedAsFollowSoItStaysFollowingAfterAnApply() {
-        registry.set("look.opacity", "30");
+        registry.set("look.depth", "30");
         registry.set("look.status.opacity", "60");
         String file = SettingsFile.export(registry);
-        assertTrue(file, file.contains("\nlook.opacity = 30"));
+        assertTrue(file, file.contains("\nlook.depth = 30"));
         assertTrue(file, file.contains("\nlook.status.opacity = 60"));
         assertTrue(file, file.contains("\nlook.status.blur = follow"));
 
@@ -168,7 +165,7 @@ public class LookSettingsAdapterTest {
         assertTrue(fresh.has(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
         assertEquals(60, fresh.value(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
         assertFalse(fresh.has(LookGrid.Property.FROST, LookGrid.Element.STATUS));
-        assertEquals(30, fresh.value(LookGrid.Property.OPACITY, null));
+        assertEquals(30, fresh.value(LookGrid.Property.DEPTH, null));
     }
 
     @Test
@@ -188,7 +185,7 @@ public class LookSettingsAdapterTest {
             assertEquals(each.id, before + 1, changed);
             checked++;
         }
-        assertTrue(checked > 10);
+        assertTrue(checked > 8);
     }
 
     @Test
@@ -215,6 +212,7 @@ public class LookSettingsAdapterTest {
         assertNull(registry.declaration("look"));
         // What nothing draws from the grid any more is no setting here.
         for (String gone : new String[] {"look.blur", "look.grain", "look.rim", "look.edge",
+                "look.opacity", "look.tint", "look.colour",
                 "look.dock.opacity", "look.dock.blur", "look.keyboard.opacity"})
             assertNull(gone, registry.declaration(gone));
         assertNull(registry.declaration("look.a.b.c"));
@@ -224,15 +222,12 @@ public class LookSettingsAdapterTest {
     public void listHoldsTheLookIdsWithTheirRangesAndValues() {
         registry.set("look.status.opacity", "60");
         SettingsRegistry.Entry opacity = null;
-        SettingsRegistry.Entry colour = null;
         for (SettingsRegistry.Entry entry : registry.list()) {
             if (entry.declaration.id.equals("look.status.opacity")) opacity = entry;
-            if (entry.declaration.id.equals("look.colour")) colour = entry;
         }
         assertNotNull(opacity);
         assertEquals("60", opacity.value);
         assertEquals("0–100", opacity.declaration.allowed());
-        assertEquals("primary, secondary, tertiary", colour.declaration.allowed());
         assertNotNull(registry.declaration("look.background.blur"));
     }
 
@@ -250,7 +245,7 @@ public class LookSettingsAdapterTest {
     public void aSurfaceOnGlobalExportsFollowAndAFileCanPutItBack() {
         String onGlobal = SettingsFile.export(registry);
         assertTrue(onGlobal, onGlobal.contains("look.status.opacity = follow"));
-        assertFalse(onGlobal, onGlobal.contains("look.opacity = follow"));
+        assertFalse(onGlobal, onGlobal.contains("look.depth = follow"));
         assertNotNull(registry.set("look.status.opacity", "60").change());
         assertTrue(SettingsFile.export(registry).contains("look.status.opacity = 60"));
         SettingsFile.Applied applied = SettingsFile.apply("look.status.opacity = follow\n", registry);
@@ -258,8 +253,8 @@ public class LookSettingsAdapterTest {
         assertFalse(grid.has(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
         assertTrue(registry.follows("look.status.opacity"));
         // Global's own value and the Terminal's Background cannot follow
-        assertEquals("look.opacity has no Global to follow",
-            registry.set("look.opacity", "follow").refusal().reason);
+        assertEquals("look.depth has no Global to follow",
+            registry.set("look.depth", "follow").refusal().reason);
         assertEquals("look.background.blur has no Global to follow",
             registry.set("look.background.blur", "follow").refusal().reason);
     }
@@ -269,7 +264,7 @@ public class LookSettingsAdapterTest {
         int global = grid.value(LookGrid.Property.OPACITY, null);
         // own value equal to Global's: a number that does not move, an inheritance that does
         SettingsFile.Applied applied = SettingsFile.apply("look.status.opacity = " + global
-            + "\nlook.opacity = 400\n", registry);
+            + "\nlook.shine = 400\n", registry);
         assertFalse(applied.ok);
         assertFalse(grid.has(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
         assertTrue(registry.follows("look.status.opacity"));

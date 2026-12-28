@@ -28,7 +28,7 @@ import java.util.List;
  * session sees it as written from outside; the edge width is kept outside it and asks for the redraw.
  *
  * <p>It stands in front of the older look grid's adapter ({@link LookSettingsAdapter}), whose
- * {@code look.corners} and {@code look.tint} these ids shadow.
+ * {@code look.corners} this id shadows.
  */
 public final class TrmxLookSettingsAdapter implements SettingAdapter {
 

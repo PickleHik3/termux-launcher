@@ -164,8 +164,6 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Keyboard blur | `look.keyboard.blur` | 0 to 48 | 0 | The keyboard's own blur; until you set one it follows the Look. It keeps the nearest of its eight stops: 0, 5, 7, 12, 17, 25, 31, 36. |
 | Workspace opacity | `look.windows.opacity` | 0 to 100 | 60 | The workspace's own opacity; until you set one it follows the Look. |
 | Workspace blur | `look.windows.blur` | 0 to 48 | 0 | The workspace's own blur; until you set one it follows the Look. It keeps the nearest of its eight stops: 0, 5, 7, 12, 17, 25, 31, 36. |
-| Global opacity | `look.opacity` | 0 to 100 | 34 | How solid the glass is, in percent. |
-| Global tint colour | `look.colour` | primary, secondary, tertiary | primary | Which theme colour tints the glass. |
 | Global depth | `look.depth` | 0 to 45 | 9 | How strongly the glass bends the wallpaper at its edge, in dp. |
 | Global shine | `look.shine` | 0 to 100 | 50 | How much light catches the glass's rim and lens. |
 | Global vibrancy | `look.vibrancy` | 70 to 150 | 100 | How much the glass lifts the colours behind it. |

@@ -30,14 +30,16 @@ public final class SettingsFile {
      * and {@code bar.reading_kind}, which did nothing either, removed 2026-12-25; the Wall strip's
      * height, retired with the strip after pre.9. Removed 2026-12-28, as nothing on screen read them:
      * the older look's Global blur, grain, rim and edge and its Dock (the Dock wears {@code
-     * look.control-bar.*}, the grain is {@code look.film_grain}), Home's page transition, the Dock's
-     * height, the indicators' percentages and the extra keys row.
+     * look.control-bar.*}, the grain is {@code look.film_grain}), Global's opacity and tint colour
+     * (each surface wears its own opacity, the colour is {@code look.tint}), Home's page transition,
+     * the Dock's height, the indicators' percentages and the extra keys row.
      */
     static final List<String> RETIRED = Collections.unmodifiableList(
         Arrays.asList("text.size", "drawer.most_used_page", "bar.app_rows", "motion.live_windows",
             "bar.reading_kind", "layout.sizes.portrait.wall_strip_height",
             "layout.sizes.landscape.wall_strip_height",
             "look.blur", "look.grain", "look.rim", "look.edge", "look.dock.opacity", "look.dock.blur",
+            "look.opacity", "look.colour",
             "motion.page_transition", "bar.reading_detail", "terl.extra_keys",
             "layout.sizes.portrait.dock_height", "layout.sizes.landscape.dock_height"));
 
