@@ -5417,6 +5417,42 @@ public class TilingDesktopTest {
             bottom.dissolvingSides());
     }
 
+    /** A slide turned back mid-way: the handles go on from where they are, and new gaps show none until it lands. */
+    @Test public void theHandlesGoOnFromWhereTheyAreAsASlideIsTakenOver() {
+        host.motion = true;
+        TilingDesktop desktop = pushingRows();
+        landSlides();
+        pushTheBottomPaneDown(desktop);
+        desktop.focusPane(1);
+        landSlides();
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        float rest = page.handlesNow()[1];
+        desktop.focusPane(2);
+        holdAt(desktop, 0.5f);
+        float midway = page.handlesNow()[1];
+        assertTrue("on its way", rest - midway > 20f);
+
+        desktop.focusPane(1);
+        holdAt(desktop, 0f);
+        assertEquals("turned back from there", midway, page.handlesNow()[1], 1f);
+        landSlides();
+        idle();
+        assertEquals(rest, page.handlesNow()[1], 1f);
+
+        desktop.run(TilingInput.Command.NEW_PANE);
+        holdAt(desktop, 0.5f);
+        assertNull("other gaps: none on the way", page.handlesNow());
+        desktop.run(TilingInput.Command.CLOSE);
+        holdAt(desktop, 0.5f);
+        assertNull("nor as the new pane closes at once", page.handlesNow());
+        landSlides();
+        desktop.focusPane(1);
+        landSlides();
+        idle();
+        assertEquals(rest, page.handlesNow()[1], 1f);
+    }
+
     /** Pong, 12-28: tapping from pane to pane, the pushed ones turned sharp at the edges for as long as they slid. */
     @Test public void aPushedPaneDissolvesAllTheWayThroughASlide() {
         host.motion = true;

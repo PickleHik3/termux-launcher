@@ -4654,11 +4654,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // The same gaps in other places: their handles go there with the panes. A slide may take several
             // renders to begin (a drop, then the mode's end): each is held against what stood before the first.
             if (slide != null && slide.recording() && !slide.rides()) {
-                if (mGapsStood == null) {
-                    mGapsStood = mEdges;
-                    mHandlesStood = handlesNow();
+                if (slide.mGapsStood == null) {
+                    slide.mGapsStood = mEdges;
+                    slide.mHandlesStood = handlesNow();
+                    mHandlesGone = 0f;
                 }
-                mHandlesFrom = !edges.isEmpty() && sameGaps(mGapsStood, edges) ? mHandlesStood : null;
+                mHandlesFrom = !edges.isEmpty() && sameGaps(slide.mGapsStood, edges) ? slide.mHandlesStood : null;
             }
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
                 Windows.Box clip = clips.get(e.getKey());
@@ -4691,9 +4692,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mStrip.invalidate();
         }
 
-        /** The gaps, and their handles as {@link #handlesNow}, before the first render of a slide; null at rest. */
-        @Nullable private List<Windows.Edge> mGapsStood;
-        @Nullable private float[] mHandlesStood;
         /** Where the handles were as a slide between the same gaps began, as {@link #handlesNow}; null for none. */
         @Nullable private float[] mHandlesFrom;
         /** How far along that slide is, 0 to 1. */
@@ -4713,8 +4711,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The slide has landed: the handles stand on their gaps. */
         void landHandles() {
-            mGapsStood = null;
-            mHandlesStood = null;
             mHandlesFrom = null;
             mHandlesGone = 0f;
             setHandlesShown(true);

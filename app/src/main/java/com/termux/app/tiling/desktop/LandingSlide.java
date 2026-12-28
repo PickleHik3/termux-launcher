@@ -125,6 +125,9 @@ final class LandingSlide {
     @Nullable private Map<Long, Windows.Box> mClips;
     @Nullable private List<Windows.Edge> mEdges;
     private float mEdgeScaleY = 1f;
+    /** The gaps, and their handles ({@link TilingDesktopView.Page#handlesNow}), before the first render the slide holds. */
+    @Nullable List<Windows.Edge> mGapsStood;
+    @Nullable float[] mHandlesStood;
     @Nullable private ValueAnimator mAnimator;
     /** The carried pane's frame among {@link #mFrames}, once a render placed it. */
     @Nullable private TilingDesktopView.PaneFrame mCarriedFrame;
