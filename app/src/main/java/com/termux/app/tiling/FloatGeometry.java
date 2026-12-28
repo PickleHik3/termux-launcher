@@ -218,6 +218,27 @@ public final class FloatGeometry {
         return clamp(new Box(start.left, start.top, width, height), room);
     }
 
+    /** {@code box} moved {@code dx}, {@code dy} dp, into another room's coordinates; not clamped. */
+    @NonNull
+    public static Box shifted(@NonNull Box box, float dx, float dy) {
+        return new Box(box.left + dx, box.top + dy, box.width, box.height);
+    }
+
+    /**
+     * What a Float keeps after it was dragged or sized to {@code to} from {@code shown}, where its room
+     * then had its box {@code own} stand: a side the hand did not change stays its own, so a Float a
+     * keyboard made shorter is as tall as before once the keyboard is gone.
+     */
+    @NonNull
+    public static Box kept(@NonNull Box own, @NonNull Box shown, @NonNull Box to) {
+        return new Box(kept(own.left, shown.left, to.left), kept(own.top, shown.top, to.top),
+            kept(own.width, shown.width, to.width), kept(own.height, shown.height, to.height));
+    }
+
+    private static float kept(float own, float shown, float to) {
+        return Math.abs(to - shown) < SAME_SPOT_DP ? own : to;
+    }
+
     private static float clampSize(float size, float min, float room) {
         return Math.max(Math.min(min, room), Math.min(size, room));
     }

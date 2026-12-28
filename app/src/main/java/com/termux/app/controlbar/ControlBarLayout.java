@@ -603,11 +603,24 @@ public final class ControlBarLayout {
     private void ridePills() {
         boolean rail = mBar.form().isRail();
         float density = mHost.getResources().getDisplayMetrics().density;
-        // Riding the keyboard, the outline as drawn, as a wall page's foot reads it: Home's top row
-        // folds away over the reveal and the pills come down with it, not a row at once. Otherwise
-        // the room the bar is laid out for: its own morphs (the palette closing) report no frames.
-        int top = ridingKeyboard() ? Math.round(drawnOutlineTopAbovePx()) : drawnTopAbovePx();
-        mBar.ridePills(MinimisedPills.bottomAbovePx(top, rail ? 0 : mFoldRowPx, density));
+        mBar.ridePills(MinimisedPills.bottomAbovePx(standTopAbovePx(), rail ? 0 : mFoldRowPx, density));
+    }
+
+    /**
+     * How far above the host's bottom what stands on the bar stands on this frame. Riding the keyboard, the
+     * outline as drawn, as a wall page's foot reads it: Home's top row folds away over the reveal and the
+     * pills come down with it, not a row at once. Otherwise the room the bar is laid out for: its own
+     * morphs (the palette closing) report no frames.
+     */
+    private int standTopAbovePx() {
+        return ridingKeyboard() ? Math.round(drawnOutlineTopAbovePx()) : drawnTopAbovePx();
+    }
+
+    /** {@link #standTopAbovePx}, px down the window: what Home's Floats and terminal widgets stand over. */
+    public int standTopInWindowPx() {
+        int[] at = new int[2];
+        mHost.getLocationInWindow(at);
+        return at[1] + hostBottom() - standTopAbovePx();
     }
 
     /** The pills' view: a row as wide as the bar's room above it, a column beside a rail ({@link #syncFoldRowAnchor}). */
