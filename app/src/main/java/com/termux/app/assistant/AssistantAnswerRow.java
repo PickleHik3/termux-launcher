@@ -13,27 +13,34 @@ import androidx.annotation.NonNull;
 final class AssistantAnswerRow extends ViewGroup {
 
     private static final int GAP_DP = 8;
+    /** The least room beside a button's words: large ones take this before the buttons stand under each other. */
+    private static final int SIDE_DP = 8;
 
     private final int gap;
+    private final int side;
     private int first;
 
     AssistantAnswerRow(@NonNull Context context) {
         super(context);
         gap = AssistantUi.dp(context, GAP_DP);
+        side = AssistantUi.dp(context, SIDE_DP);
     }
 
     /** Buttons in the first row, by the widest of them. */
     private int inFirstRow(int width) {
-        int none = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         for (int count = getChildCount(); count > 1; count--) {
             boolean fits = true;
-            for (int i = 0; i < count && fits; i++) {
-                getChildAt(i).measure(none, none);
-                fits = getChildAt(i).getMeasuredWidth() <= widthOf(width, count);
-            }
+            for (int i = 0; i < count && fits; i++) fits = wordsOf(getChildAt(i)) + 2 * side <= widthOf(width, count);
             if (fits) return count;
         }
         return 1;
+    }
+
+    /** How wide a button is without the room beside its words. */
+    private static int wordsOf(View button) {
+        int none = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        button.measure(none, none);
+        return button.getMeasuredWidth() - button.getPaddingLeft() - button.getPaddingRight();
     }
 
     private int widthOf(int width, int count) {
