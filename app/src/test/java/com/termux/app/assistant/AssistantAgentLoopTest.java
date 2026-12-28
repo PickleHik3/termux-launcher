@@ -184,6 +184,9 @@ public class AssistantAgentLoopTest {
         assertEquals("sh hello.sh", job.steps.get(1).command);
         assertEquals(AssistantJob.State.DONE, job.steps.get(1).state);
         assertEquals("hi from script\n", job.steps.get(1).output);
+        // The words the steps stand after are the ones the model said them with.
+        assertEquals("I'll write it.".length(), job.steps.get(0).at);
+        assertEquals(job.steps.get(0).at, job.steps.get(1).at);
         assertTrue("nothing in the chat's folder asks in Auto", asked.isEmpty());
         // The model's own window, its plain tools, and a prompt that says where it is.
         assertEquals(4, bodies.get(0).getJSONArray("tools").length());

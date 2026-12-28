@@ -117,7 +117,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     /** Answers whose thinking is open; not saved, so a chat opens with every one closed. */
     private final Set<Long> expandedThinking = new HashSet<>();
     /** The same for what they ran in the terminal. */
-    private final Set<Long> expandedJobs = new HashSet<>();
+    private final Set<String> expandedJobs = new HashSet<>();
 
     AssistantThreadAdapter(@NonNull Actions actions, @NonNull AssistantUi.Palette palette) {
         this.actions = actions;
@@ -158,7 +158,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         if (isSummary(last)) return "summary " + last.messageId;
         if (last.job == null || !last.jobLive || last.job.last() == null
             || last.job.last().state != AssistantJob.State.ASKING) return null;
-        return last.messageId + " " + last.job.steps.size();
+        return last.messageId + " " + last.jobStep;
     }
 
     /** The row {@link #readAtEnd()} starts with: the last, or the sentence over a summary's card. */
@@ -232,13 +232,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         abstract void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p);
     }
 
-    /** Whether the row is the card of the sentence right above it. */
+    /** Whether the row is the card of the sentence right above it, or the same answer going on. */
     private static boolean belongsToAbove(@NonNull List<AssistantRows.Row> list, int position) {
-        return position > 0 && position < list.size() && list.get(position).type == AssistantRows.Type.MISSED
-            && list.get(position - 1).messageId == list.get(position).messageId;
+        if (position <= 0 || position >= list.size()) return false;
+        AssistantRows.Row row = list.get(position);
+        return row.goesOn || row.type == AssistantRows.Type.MISSED && list.get(position - 1).messageId == row.messageId;
     }
 
-    /** Spacing: 24 between messages, half of it between a sentence and its card. */
+    /** Spacing: 24 between messages, half of it within one: between a sentence and its card, words and the steps they led to. */
     static final class Gap extends RecyclerView.ItemDecoration {
         private final int gapPx;
         private final int groupedPx;
@@ -432,10 +433,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             ap.setMarginStart(-AssistantUi.dp(context, 2));
             root.addView(actionsRow, ap);
             copy.setOnClickListener(v -> {
-                if (row != null) actions.copy(row.text);
+                if (row != null) actions.copy(row.copies);
             });
             share.setOnClickListener(v -> {
-                if (row != null) actions.share(row.text);
+                if (row != null) actions.share(row.copies);
             });
             retry.setOnClickListener(v -> {
                 if (row != null) actions.retry(row.messageId);
@@ -1095,12 +1096,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final com.google.android.material.chip.ChipGroup working;
         private final MaterialButton open;
         private final MaterialButton hide;
-        private final Set<Long> expanded;
+        private final Set<String> expanded;
         private final Asked asked;
         private AssistantRows.Row row;
         private AssistantUi.Palette palette;
 
-        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded, @NonNull Asked asked) {
+        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<String> expanded, @NonNull Asked asked) {
             super(new FrameLayout(context));
             this.expanded = expanded;
             this.asked = asked;
@@ -1116,7 +1117,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             show = plain(context);
             show.setOnClickListener(v -> {
                 if (row == null) return;
-                if (!expanded.remove(row.messageId)) expanded.add(row.messageId);
+                if (!expanded.remove(row.key)) expanded.add(row.key);
                 bind(row, palette);
             });
             summary.addView(show, own());
@@ -1163,7 +1164,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         private void answer(@NonNull Actions actions, @NonNull AssistantApprovals.Answer answer) {
             if (row == null || row.job == null || android.os.SystemClock.uptimeMillis() - asked.since < Asked.READ_MS) return;
-            actions.answerCommand(row.messageId, row.job.steps.size(), answer);
+            actions.answerCommand(row.messageId, row.jobStep, answer);
         }
 
         private static LinearLayout.LayoutParams wide() {
@@ -1199,8 +1200,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantJob.Step last = job == null ? null : job.last();
             if (last == null) return;
             boolean asking = r.jobLive && last.state == AssistantJob.State.ASKING;
-            if (asking) asked.on(r, job.steps.size());
-            boolean whole = !r.jobLive && expanded.contains(r.messageId);
+            if (asking) asked.on(r, r.jobStep);
+            boolean whole = !r.jobLive && expanded.contains(r.key);
             boolean plainRow = r.jobLive && !asking;
             int side = plainRow ? 0 : AssistantUi.dp(context, 14);
             if (plainRow) {

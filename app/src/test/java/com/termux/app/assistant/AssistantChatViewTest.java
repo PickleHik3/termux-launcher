@@ -341,7 +341,7 @@ public class AssistantChatViewTest {
         for (int i = 0; i < 40; i++) said.append("\n\nLine ").append(i);
         AssistantRows.Context context = new AssistantRows.Context();
         context.generatingId = 2;
-        AssistantJob runs = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM);
+        AssistantJob runs = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, -1);
         for (String printed : new String[] {"", "one\ntwo\nthree\nfour"}) {
             context.job = runs.lastBecame(AssistantJob.State.RUNNING, null, printed);
             boolean follow = printed.isEmpty() || chat.followsEnd();

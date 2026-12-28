@@ -51,10 +51,13 @@ public final class AssistantJob {
         /** {@link #workspace} is a terminal of the user's: the question says so. Not kept. */
         public final boolean usersOwn;
         @NonNull public final Kind kind;
+        /** How long the answer's words were when it was taken: it stands after those. -1 where nobody said. */
+        final int at;
 
         Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
-             @Nullable String workspace, int pane, boolean usersOwn, @NonNull Kind kind) {
+             @Nullable String workspace, int pane, boolean usersOwn, @NonNull Kind kind, int at) {
             this.kind = kind;
+            this.at = at;
             this.command = command;
             this.state = state;
             this.exitCode = exitCode;
@@ -115,6 +118,23 @@ public final class AssistantJob {
         return null;
     }
 
+    /** Whether its steps stand among the answer's words; one that does not say where stands under them all. */
+    boolean isAmongWords() {
+        return !steps.isEmpty() && steps.get(0).at >= 0;
+    }
+
+    /** Where the steps that were taken after the same words as step {@code from} end. */
+    int groupEnd(int from) {
+        int to = from + 1;
+        while (to < steps.size() && steps.get(to).at == steps.get(from).at) to++;
+        return to;
+    }
+
+    @NonNull
+    AssistantJob part(int from, int to) {
+        return new AssistantJob(steps.subList(from, to));
+    }
+
     /** What the page shows of it, so that a change reads as one. */
     @NonNull
     String signature() {
@@ -124,14 +144,14 @@ public final class AssistantJob {
 
     @NonNull
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn) {
-        return with(command, state, workspace, pane, usersOwn, Kind.COMMAND);
+        return with(command, state, workspace, pane, usersOwn, Kind.COMMAND, -1);
     }
 
     @NonNull
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
-                      @NonNull Kind kind) {
+                      @NonNull Kind kind, int at) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, kind));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, kind, at));
         return new AssistantJob(next);
     }
 
@@ -149,7 +169,7 @@ public final class AssistantJob {
         Step step = next.remove(next.size() - 1);
         String kept = output.length() <= KEPT_OUTPUT_CHARS ? output
             : output.substring(output.length() - KEPT_OUTPUT_CHARS);
-        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, step.kind));
+        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, step.kind, step.at));
         return new AssistantJob(next);
     }
 
@@ -172,6 +192,7 @@ public final class AssistantJob {
                 if (step.exitCode != null) each.put("exit", step.exitCode.intValue());
                 if (step.workspace != null) each.put("workspace", step.workspace).put("pane", step.pane);
                 if (step.kind != Kind.COMMAND) each.put("kind", step.kind.name());
+                if (step.at >= 0) each.put("at", step.at);
                 out.put(each);
             }
             return new JSONObject().put("steps", out).toString();
@@ -192,7 +213,7 @@ public final class AssistantJob {
                 steps.add(new Step(each.getString("command"), State.valueOf(each.getString("state")),
                     each.has("exit") ? each.getInt("exit") : null, each.optString("output", ""),
                     each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false,
-                    each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND));
+                    each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND, each.optInt("at", -1)));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

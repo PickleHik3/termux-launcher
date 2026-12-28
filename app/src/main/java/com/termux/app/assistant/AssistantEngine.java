@@ -971,16 +971,23 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** An agent's step has said its words and begins its calls: they join what the answer said before. */
-    private static void stepSaid(Generation g) {
+    /**
+     * An agent's step has said its words and begins its calls: they join what the answer said before, and are
+     * kept, so that a process that ends during the calls leaves the words they stand after. Gives their length.
+     */
+    private int stepSaid(Generation g) {
+        String said;
         synchronized (g) {
             String words = g.text.toString().trim();
             if (!words.isEmpty()) {
                 if (g.said.length() > 0) g.said.append("\n\n");
                 g.said.append(words);
             }
+            said = g.said.toString();
         }
         resetRound(g);
+        store.updateMessage(g.messageId, said, AssistantMessage.STATE_STREAMING, null, clock.getAsLong());
+        return said.length();
     }
 
     /**
