@@ -24,8 +24,9 @@ _Avoid_: auto layout, dwindle (the retired layout), tiling mode
 
 **Fit panes** (ADR 0069):
 A **Workspace**'s switch, on by default and kept with it: on, dragging a border gives one side what the
-other loses and every pane stays in view; off, a **window**'s outermost border pushes the panes beyond it
-off the window at their own size. A border inside a grid trades space either way. The `pane.fit` action
+other loses and every pane stays in view; off, a **window**'s outermost border, and one between
+side-by-side panes that together are as wide as the window, pushes the panes beyond it off the window at
+their own size. Any other border trades space either way. The `pane.fit` action
 and the Workspace's menu flip it. Code: `Windows.Metrics.trades`, `TilingDesktop.setFitPanes`.
 _Avoid_: fit width, push mode
 
