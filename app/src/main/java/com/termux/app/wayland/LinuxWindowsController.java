@@ -1925,6 +1925,7 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
 
         @Override public boolean hasWindow() { return w.inPane && windows.get(w.id) == w; }
         @Override public boolean windowScales() { return w.scales(); }
+        @Override public boolean fillsSlot() { return !w.isFixed(); }
         @Override public void shownChanged(boolean shown) {
             if (!w.inPane || w.paneShown == shown || windows.get(w.id) != w) return;
             w.paneShown = shown;

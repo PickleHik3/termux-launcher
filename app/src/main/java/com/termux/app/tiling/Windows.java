@@ -102,14 +102,17 @@ public final class Windows {
         final float passing;
         /** The least width a pane's content can be shown in, in px, 0 for any ({@link #withLeast}); null when none says one. */
         @Nullable final LongToDoubleFunction least;
+        /** How far a window's frames go on past the room at its two sides, px ({@link #withSides}). */
+        final float sideLeft;
+        final float sideRight;
 
         public Metrics(float width, float height, float gap, float density, float minWidth, float minHeight) {
-            this(width, height, gap, density, minWidth, minHeight, null, null, false, false, 0f, null);
+            this(width, height, gap, density, minWidth, minHeight, null, null, false, false, 0f, null, 0f, 0f);
         }
 
         private Metrics(float width, float height, float gap, float density, float minWidth, float minHeight,
                         @Nullable float[] bleed, @Nullable LongPredicate framed, boolean linuxAlone, boolean fits,
-                        float passing, @Nullable LongToDoubleFunction least) {
+                        float passing, @Nullable LongToDoubleFunction least, float sideLeft, float sideRight) {
             this.width = Math.max(0f, width);
             this.height = Math.max(0f, height);
             this.gap = Math.max(0f, gap);
@@ -122,12 +125,27 @@ public final class Windows {
             this.fits = fits;
             this.passing = passing;
             this.least = least;
+            this.sideLeft = sideLeft;
+            this.sideRight = sideRight;
+        }
+
+        /**
+         * The same room beside a camera at the screen's side: a window's frames go on {@code left} and
+         * {@code right} px past it there, to the air the screen's other edges have, a bare one's to the
+         * screen's edge, and what they hold stays in the room. Only where one window shows at a time;
+         * windows then stand as much further apart, so none shows at the side of the one in front.
+         */
+        @NonNull
+        public Metrics withSides(float left, float right) {
+            if (shown() != 1 || left <= 0f && right <= 0f) return this;
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing,
+                least, Math.max(0f, left), Math.max(0f, right));
         }
 
         /** The same room for panes of which {@code least} knows the least width (px, 0 for any) a new one is placed at. */
         @NonNull
         public Metrics withLeast(@Nullable LongToDoubleFunction least) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least, sideLeft, sideRight);
         }
 
         /** The least width pane {@code id} is placed at: what its content needs, as far as a window can give it. */
@@ -138,24 +156,24 @@ public final class Windows {
         /** The same room, {@code px} of whose height is there for a moment only: it turns no window's panes. */
         @NonNull
         public Metrics withPassing(float px) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, px, least);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, px, least, sideLeft, sideRight);
         }
 
         @NonNull
         public Metrics withMinimum(float minWidth, float minHeight) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least, sideLeft, sideRight);
         }
 
         @NonNull
         public Metrics withLinuxAlone(boolean linuxAlone) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least, sideLeft, sideRight);
         }
 
         /** The same room for a Workspace whose Fit panes is {@code fits}. */
         @NonNull
         public Metrics withFits(boolean fits) {
             return fits == this.fits ? this
-                : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
+                : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least, sideLeft, sideRight);
         }
 
         /**
@@ -187,12 +205,12 @@ public final class Windows {
         public Metrics withBare(float left, float top, float right, float bottom, @Nullable LongPredicate framed) {
             if (windowsShown(width, density, gap) != 1) return this;
             return new Metrics(width, height, gap, density, minWidth, minHeight, new float[] {
-                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, framed, linuxAlone, fits, passing, least);
+                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, framed, linuxAlone, fits, passing, least, sideLeft, sideRight);
         }
 
-        /** The space between two windows side by side: the tiles' gap, or a bare window's reach both ways. */
+        /** The space between two windows side by side: the tiles' gap, or a bare window's reach both ways; and the frames' past the room. */
         float windowGap() {
-            return bleed == null ? gap : Math.max(gap, bleed[0] + bleed[2]);
+            return sideLeft + sideRight + (bleed == null ? gap : Math.max(gap, bleed[0] + bleed[2]));
         }
 
         /** Whether {@code window} goes bare here: one tile, in a room that bares single windows, whose pane keeps no frame. */
@@ -424,8 +442,16 @@ public final class Windows {
          * outside them. A pane pushed inside one part is cut at that part's edge.
          */
         @NonNull public final Box clip;
+        /** How far its frame goes on past it at that side ({@link Metrics#withSides}); {@link #clip} has room for it. */
+        public final float reachLeft;
+        public final float reachRight;
 
         Placed(long id, int window, float left, float top, float right, float bottom, @NonNull Box clip) {
+            this(id, window, left, top, right, bottom, clip, 0f, 0f);
+        }
+
+        private Placed(long id, int window, float left, float top, float right, float bottom, @NonNull Box clip,
+                       float reachLeft, float reachRight) {
             this.id = id;
             this.window = window;
             this.left = left;
@@ -433,6 +459,23 @@ public final class Windows {
             this.right = right;
             this.bottom = bottom;
             this.clip = clip;
+            this.reachLeft = reachLeft;
+            this.reachRight = reachRight;
+        }
+
+        /**
+         * This pane of a window from {@code from} to {@code to}, whose frames go on {@code left} and
+         * {@code right} px past it: its own where it stands at that side, as far as ever where a push has
+         * taken it past.
+         */
+        @NonNull
+        private Placed reaching(float from, float to, float left, float right) {
+            boolean first = clip.left <= from + PushedEdge.EPS;
+            boolean last = clip.right >= to - PushedEdge.EPS;
+            Box wide = new Box(first ? from - left : clip.left, clip.top, last ? to + right : clip.right, clip.bottom);
+            return new Placed(id, window, this.left, top, this.right, bottom, wide,
+                first && this.left <= from + PushedEdge.EPS ? left : 0f,
+                last && this.right >= to - PushedEdge.EPS ? right : 0f);
         }
     }
 
@@ -568,7 +611,8 @@ public final class Windows {
             int[] rows = new int[windows.size()];
             for (Placed p : placed) {
                 int row = p.window < rows.length ? rows[p.window]++ : 0;
-                out.add(new ScrollingLayoutPolicy.Placement(p.id, p.window, row, p.left, p.top, p.right, p.bottom));
+                out.add(new ScrollingLayoutPolicy.Placement(p.id, p.window, row, p.left, p.top, p.right, p.bottom,
+                    p.reachLeft, p.reachRight));
             }
             return new ScrollingLayoutPolicy.Layout(out, stripWidth);
         }
@@ -1220,8 +1264,15 @@ public final class Windows {
                 b += bleed[3];
             }
             Box box = new Box(l, t, r, b, left);
-            boxes.add(box);
+            int from = placed.size();
             lay(s.windows.get(i).root, i, new int[0], l, t, r, b, box, true, turned, false, metrics, placed, edges);
+            float sideLeft = metrics.sideLeft;
+            float sideRight = metrics.sideRight;
+            if (sideLeft + sideRight > 0f) {
+                for (int k = from; k < placed.size(); k++) placed.set(k, placed.get(k).reaching(l, r, sideLeft, sideRight));
+                box = new Box(l - sideLeft, t, r + sideRight, b, left);
+            }
+            boxes.add(box);
         }
         int n = s.windows.size();
         float strip = n == 0 ? 0f : n * windowWidth + (n - 1) * windowGap;
@@ -1255,8 +1306,8 @@ public final class Windows {
         boolean changed = false;
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             if (p.column >= 0 && metrics.baresAlone(p.paneId)) {
-                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left - bleed[0],
-                    p.top - bleed[1], p.right + bleed[2], p.bottom + Math.max(0f, below)));
+                placements.add(p.at(p.left - bleed[0], p.top - bleed[1], p.right + bleed[2],
+                    p.bottom + Math.max(0f, below)));
                 changed = true;
             } else {
                 placements.add(p);
@@ -1283,7 +1334,7 @@ public final class Windows {
         boolean changed = false;
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             if (p.column >= 0 && p.column < bare.length && bare[p.column]) {
-                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left,
+                placements.add(p.at(p.left,
                     p.top + bleed[1] * k - bleed[1], p.right,
                     p.bottom - bleed[3] * k + Math.min(bleed[3], Math.max(0f, below))));
                 changed = true;
@@ -1307,8 +1358,8 @@ public final class Windows {
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             boolean reaches = p.column >= 0 && p.column < bare.length && bare[p.column];
-            placements.add(!reaches ? p : new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left,
-                p.top, p.right, p.bottom + Math.min(bleed[3], below)));
+            placements.add(!reaches ? p : p.at(p.left, p.top, p.right,
+                p.bottom + Math.min(bleed[3], below)));
         }
         return new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth);
     }

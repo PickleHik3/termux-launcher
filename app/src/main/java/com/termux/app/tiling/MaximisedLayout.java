@@ -21,11 +21,18 @@ public final class MaximisedLayout {
     @NonNull
     public static ScrollingLayoutPolicy.Layout over(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
                                                     float scroll, float width, float height) {
+        return over(layout, paneId, scroll, width, height, 0f, 0f);
+    }
+
+    /** As above, its frame going on {@code sideLeft} and {@code sideRight} px past the room ({@link Windows.Metrics#withSides}). */
+    @NonNull
+    static ScrollingLayoutPolicy.Layout over(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
+                                             float scroll, float width, float height, float sideLeft, float sideRight) {
         ScrollingLayoutPolicy.Placement found = null;
         for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.paneId == paneId) found = p;
         if (found == null) return layout;
         return new ScrollingLayoutPolicy.Layout(Collections.singletonList(new ScrollingLayoutPolicy.Placement(
-            paneId, found.column, 0, scroll, 0f, scroll + width, height)), layout.stripWidth);
+            paneId, found.column, 0, scroll, 0f, scroll + width, height, sideLeft, sideRight)), layout.stripWidth);
     }
 
     /** {@link #fills(ScrollingLayoutPolicy.Layout, long, float, float, float, float)} within half a pixel. */

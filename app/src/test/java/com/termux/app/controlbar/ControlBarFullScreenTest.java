@@ -1803,6 +1803,81 @@ public class ControlBarFullScreenTest {
             ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
     }
 
+    /**
+     * The Workspaces go on under a camera at the screen's side, where the panes' frames run to its edge; not on the
+     * Dock's side, but there too once a pane is full screen, which is told ahead ({@link ControlBarLayout#fullScreenGrowth}).
+     */
+    @Config(qualifiers = "land")
+    @Test public void theWorkspacesGoOnUnderTheCameraButNotUnderTheDock() {
+        for (ControlBarPlacement.RailSide side : ControlBarPlacement.RailSide.values()) {
+            setUp();
+            fullScreen = false;
+            RelativeLayout host = new RelativeLayout(activity);
+            host.setPadding(30, 0, 50, 0);
+            View stack = new View(activity);
+            View workspaces = new View(activity);
+            host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+            host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+            ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost() {
+                @NonNull @Override public ControlBarPlacement.RailSide railSide() { return side; }
+            });
+            host.addView(bar.view(), layout.firstParams());
+            bar.onFrontChanged();
+            for (int i = 0; i < 2; i++) { layout.sync(); lay(host, 800, 360); }
+            assertTrue("a rail in landscape", bar.form().isRail());
+            boolean left = side == ControlBarPlacement.RailSide.LEFT;
+            int start = workspaces.getLeft();
+            int end = workspaces.getRight();
+            if (left) assertEquals("to the screen's edge", 800, end);
+            else assertEquals("to the screen's edge", 0, start);
+            assertTrue("clear of the Dock", left ? start >= bar.view().getRight() : end <= bar.view().getLeft());
+
+            android.graphics.Rect given = new android.graphics.Rect();
+            layout.fullScreenGrowth(given);
+            fullScreen = true;
+            bar.onFrontChanged();
+            layout.setFullScreen(true);
+            lay(host, 800, 360);
+            assertEquals(0, workspaces.getLeft());
+            assertEquals(800, workspaces.getRight());
+            assertEquals("told ahead", new android.graphics.Rect(start, 0, 800 - end, 0), given);
+
+            // Turned right over, the camera has changed sides.
+            fullScreen = false;
+            bar.onFrontChanged();
+            layout.setFullScreen(false);
+            host.setPadding(50, 0, 30, 0);
+            layout.sync();
+            lay(host, 800, 360);
+            assertEquals(left ? 800 : 0, left ? workspaces.getRight() : workspaces.getLeft());
+        }
+    }
+
+    /** Beside the camera a strip of bare wallpaper stood between the Docked Dock and the screen's edge. */
+    @Config(qualifiers = "land")
+    @Test public void aDockedRailsGlassRunsOnUnderTheCamera() {
+        for (boolean docked : new boolean[] {true, false}) {
+            setUp();
+            RelativeLayout host = new RelativeLayout(activity);
+            host.setPadding(0, 0, 136, 0);
+            View stack = new View(activity);
+            host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+            ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+                @Override public int marginDp() { return 0; }
+                @NonNull @Override public ControlBarLayout.Stack stack() {
+                    return new ControlBarLayout.Stack() {
+                        @Override public boolean docked() { return docked; }
+                    };
+                }
+            });
+            host.addView(bar.view(), layout.firstParams());
+            for (int i = 0; i < 2; i++) { layout.sync(); lay(host, 800, 360); }
+            assertTrue("a rail in landscape", bar.form().isRail());
+            assertEquals("its buttons stay clear", 800 - 136, bar.view().getRight());
+            assertEquals(docked ? 136 : 0, ((ControlBarView) bar.view()).footPx());
+        }
+    }
+
     /** Three buttons down the Dock's side: the host and the top bar's layer both stand clear of them already. */
     @Config(qualifiers = "land")
     @Test public void theTopBarEndsAtTheRailBesideAndroidsButtons() {

@@ -4218,6 +4218,110 @@ public class TilingDesktopTest {
         view.layout(view.getLeft(), view.getTop(), view.getRight(), view.getTop() + height);
     }
 
+    /** Where each pane's terminal stands in the window and how wide it is: what a camera at the side never moves. */
+    private List<String> texts(@NonNull TilingDesktop desktop) {
+        List<String> out = new ArrayList<>();
+        for (TilingPane pane : desktop.stack().workspace(1).panes()) {
+            View terminal = host.panes().getViewForSession(desktop.paneShell(pane.id()));
+            int[] at = inRoot(terminal);
+            out.add(pane.id() + ": " + at[0] + "," + at[1] + " " + terminal.getWidth() + "x" + terminal.getHeight());
+        }
+        return out;
+    }
+
+    /** The desktop's view goes on {@code left} and {@code right} px over its parent's padding, under a camera. */
+    private void goUnder(@NonNull TilingDesktop desktop, int left, int right) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) desktop.view().getLayoutParams();
+        params.leftMargin = -left;
+        params.rightMargin = -right;
+        params.width = 1000 + left + right;
+        desktop.view().setLayoutParams(params);
+        idle();
+        idle();
+    }
+
+    /**
+     * Turned on its side the panes stopped at the camera's strip, bare wallpaper beside them: the frames beside it go
+     * on under it to the screen's edge, and no text, title or terminal size moves.
+     */
+    @Test public void besideACameraTheFramesGoOnUnderItAndTheirTextStays() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        root.setPadding(100, 0, 100, 0);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        List<String> alone = texts(desktop);
+        assertEquals(100, inRoot(frame(desktop, 1))[0]);
+        goUnder(desktop, 100, 0);
+        assertEquals("a pane alone", alone, texts(desktop));
+        assertEquals("to the very edge", 0, inRoot(frame(desktop, 1))[0]);
+        assertEquals(1100, frame(desktop, 1).getWidth());
+
+        goUnder(desktop, 0, 0);
+        desktop.split();
+        idle();
+        List<String> split = texts(desktop);
+        int air = inRoot(frame(desktop, 1))[0] - 100;
+        int end = inRoot(frame(desktop, 2))[0] + frame(desktop, 2).getWidth();
+        int pill = Math.round(frame(desktop, 2).mTabBar.pillBox().right) + inRoot(frame(desktop, 2))[0];
+
+        goUnder(desktop, 100, 0);
+        assertEquals("no text moves", split, texts(desktop));
+        assertEquals("as near the screen's edge as the others", air, inRoot(frame(desktop, 1))[0]);
+        assertEquals(end, inRoot(frame(desktop, 2))[0] + frame(desktop, 2).getWidth());
+
+        // Turned right over: the view keeps its size, the camera is at the other side.
+        goUnder(desktop, 0, 100);
+        assertEquals("nor the other way up", split, texts(desktop));
+        assertEquals(100 + air, inRoot(frame(desktop, 1))[0]);
+        assertEquals(end + 100, inRoot(frame(desktop, 2))[0] + frame(desktop, 2).getWidth());
+        assertEquals("its pill clear of the camera", pill,
+            Math.round(frame(desktop, 2).mTabBar.pillBox().right) + inRoot(frame(desktop, 2))[0]);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        long full = desktop.stack().focusedPaneId();
+        assertEquals("full screen", 100, inRoot(frame(desktop, full))[0]);
+        assertEquals("to the very edge", 1100, frame(desktop, full).getWidth());
+        View text = host.panes().getViewForSession(desktop.paneShell(full));
+        assertTrue("its text clear of the camera", inRoot(text)[0] + text.getWidth() <= 1100);
+    }
+
+    /** Beside the camera a split Linux window's dark title bar stood over a strip of light glass. */
+    @Test public void besideACameraASplitLinuxWindowsColourGoesOnToItsFramesEdge() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        root.setPadding(100, 0, 100, 0);
+        desktop.run(TilingInput.Command.DOWN);
+        host.linux.views.put(70L, new DrawnApp());
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        goUnder(desktop, 0, 100);
+        TilingDesktopView.PaneFrame window = frame(desktop, desktop.paneOfLinux(70));
+        int end = inRoot(window)[0] + window.getWidth();
+        assertTrue("under the camera: " + end, end > 1100 && end < 1200);
+
+        View app = ((ViewGroup) window).getChildAt(0);
+        assertTrue("the app clear of it", inRoot(app)[0] + app.getWidth() <= 1100);
+        android.graphics.Bitmap drawn = drawnFrame(window);
+        assertEquals("the app's colour beside it", 0xFF445566,
+            drawn.getPixel(window.getWidth() - 40, window.getHeight() / 2));
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        drawn = drawnFrame(window);
+        assertNotEquals("the screen's glass beside a full-screen one", 0xFF445566,
+            drawn.getPixel(window.getWidth() - 40, window.getHeight() / 2));
+    }
+
+    @NonNull
+    private static android.graphics.Bitmap drawnFrame(@NonNull View frame) {
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+            frame.getWidth(), frame.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        frame.draw(new android.graphics.Canvas(drawn));
+        return drawn;
+    }
+
     /** The row slid in from its first window, over bare wallpaper, each time full screen was left. */
     @Test public void leavingFullScreenThePanesStandWhereTheyWere() {
         leaveFullScreen(false);

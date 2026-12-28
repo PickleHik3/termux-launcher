@@ -15,7 +15,7 @@ public class PushPreviewTest {
     @Test
     public void everyMoveShowsThePanesAndHandlesWhereTheLayoutWouldPutThem() {
         Windows.State state = WindowsTest.gridOverOne();
-        for (Windows.Metrics room : new Windows.Metrics[] {PHONE, PHONE.withFits(true)}) {
+        for (Windows.Metrics room : new Windows.Metrics[] {PHONE, PHONE.withFits(true), PHONE.withSides(30f, 12f)}) {
             for (long[] gap : new long[][] {{2, 4}, {4, 5}, {1, 2}}) {
                 for (int way : new int[] {1, -1}) {
                     Windows.Drag drag = Windows.beginDrag(state, Windows.edgeBetween(state, gap[0], gap[1], room), way, room);
@@ -51,7 +51,9 @@ public class PushPreviewTest {
         for (int i = 0; i < plan.count(); i++) {
             Windows.Placed p = WindowsTest.at(laid, plan.ids[i]);
             String pane = what + ", pane " + p.id;
-            assertEquals(pane + " left", p.left, plan.leftAt(i, d), 1f);
+            // The frame, where it goes on under a camera at the side.
+            assertEquals(pane + " left", p.left - p.reachLeft, plan.leftAt(i, d), 1f);
+            assertEquals(pane + " width", p.right + p.reachRight - p.left + p.reachLeft, plan.widthAt(i, d), 1f);
             assertEquals(pane + " top", p.top, plan.topAt(i, d), 1f);
             assertEquals(pane + " height", p.bottom - p.top, plan.heightAt(i, d), 1f);
             assertEquals(pane + " cut at the top", p.clip.top, plan.clipTopAt(i, d), 1f);

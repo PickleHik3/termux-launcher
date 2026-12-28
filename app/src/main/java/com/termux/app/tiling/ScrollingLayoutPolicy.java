@@ -41,8 +41,19 @@ public final class ScrollingLayoutPolicy {
         public final float top;
         public final float right;
         public final float bottom;
+        /**
+         * How far the pane's frame goes on past its place at that side, under a camera at the screen's
+         * side, px; what the frame holds stays in the place. 0 for none.
+         */
+        public final float reachLeft;
+        public final float reachRight;
 
         Placement(long paneId, int column, int row, float left, float top, float right, float bottom) {
+            this(paneId, column, row, left, top, right, bottom, 0f, 0f);
+        }
+
+        Placement(long paneId, int column, int row, float left, float top, float right, float bottom,
+                  float reachLeft, float reachRight) {
             this.paneId = paneId;
             this.column = column;
             this.row = row;
@@ -50,6 +61,19 @@ public final class ScrollingLayoutPolicy {
             this.top = top;
             this.right = right;
             this.bottom = bottom;
+            this.reachLeft = reachLeft;
+            this.reachRight = reachRight;
+        }
+
+        /** This pane in another place, its frame reaching as far past it. */
+        Placement at(float left, float top, float right, float bottom) {
+            return new Placement(paneId, column, row, left, top, right, bottom, reachLeft, reachRight);
+        }
+
+        /** This place, its frame reaching {@code left} and {@code right} px past it. */
+        Placement reaching(float left, float right) {
+            return left == reachLeft && right == reachRight ? this
+                : new Placement(paneId, column, row, this.left, top, this.right, bottom, left, right);
         }
 
         public float width() {
@@ -69,6 +93,20 @@ public final class ScrollingLayoutPolicy {
         Layout(List<Placement> placements, float stripWidth) {
             this.placements = Collections.unmodifiableList(placements);
             this.stripWidth = stripWidth;
+        }
+
+        /**
+         * Every pane's frame rather than its place: {@code left} and {@code right} are where the frame
+         * ends, and {@code reachLeft} and {@code reachRight} how far in from there what it holds
+         * stands. What the views lay out; the policies keep to the places.
+         */
+        public Layout frames() {
+            boolean reaches = false;
+            for (Placement p : placements) reaches |= p.reachLeft > 0f || p.reachRight > 0f;
+            if (!reaches) return this;
+            List<Placement> all = new ArrayList<>(placements.size());
+            for (Placement p : placements) all.add(p.at(p.left - p.reachLeft, p.top, p.right + p.reachRight, p.bottom));
+            return new Layout(all, stripWidth);
         }
 
         /** This one and pane {@code paneId} at a place of its own, in no window of the row. */
@@ -106,8 +144,13 @@ public final class ScrollingLayoutPolicy {
 
     /** One pane filling {@code width} by {@code height} (full screen, #426). */
     public static Layout single(long paneId, float width, float height) {
+        return single(paneId, width, height, 0f, 0f);
+    }
+
+    /** {@link #single(long, float, float)}, its frame reaching {@code reachLeft} and {@code reachRight} px past the sides. */
+    static Layout single(long paneId, float width, float height, float reachLeft, float reachRight) {
         List<Placement> out = new ArrayList<>();
-        out.add(new Placement(paneId, 0, 0, 0f, 0f, width, height));
+        out.add(new Placement(paneId, 0, 0, 0f, 0f, width, height, reachLeft, reachRight));
         return new Layout(out, width);
     }
 }

@@ -525,6 +525,24 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
 
     private boolean mTiled;
 
+    /** How much further in from this frame's left and right the terminal stands than its shape asks, px. */
+    private int mSideLeft;
+    private int mSideRight;
+
+    /**
+     * Holds the terminal {@code left} and {@code right} px further in from this frame's sides: a pane
+     * that runs under a camera at the screen's side. Its rows' edge colours fill the room there, as they
+     * do the corners' clearance, and a touch there is the terminal's.
+     */
+    public void setSideInsets(int left, int right) {
+        int l = Math.max(0, left);
+        int r = Math.max(0, right);
+        if (l == mSideLeft && r == mSideRight) return;
+        mSideLeft = l;
+        mSideRight = r;
+        requestLayout();
+    }
+
     /** The room the pane fills with no card round it, its ground going on past it; null for a card. */
     public void setBareRoom(@Nullable View room) {
         if (mBareRoom == room) return;
@@ -1003,15 +1021,16 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             int width = MeasureSpec.getSize(widthMeasureSpec);
             int height = MeasureSpec.getSize(heightMeasureSpec);
             clearance(mRequestedRadiusPx, width, height, mClearance);
-            int side = mClearance[0];
+            int left = mClearance[0] + mSideLeft;
             int top = mClearance[1];
+            int right = mClearance[0] + mSideRight;
             int bottom = mClearance[2];
             MarginLayoutParams params = (MarginLayoutParams) mContent.getLayoutParams();
-            if (params.leftMargin != side || params.topMargin != top
-                || params.rightMargin != side || params.bottomMargin != bottom) {
-                params.leftMargin = side;
+            if (params.leftMargin != left || params.topMargin != top
+                || params.rightMargin != right || params.bottomMargin != bottom) {
+                params.leftMargin = left;
                 params.topMargin = top;
-                params.rightMargin = side;
+                params.rightMargin = right;
                 params.bottomMargin = bottom;
             }
         }
@@ -1045,8 +1064,8 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         clearance(radiusPx, width, height, clear);
         TerminalView terminal = (TerminalView) mContent;
         int high = height - clear[1] - clear[2];
-        if (!terminal.gridAt(width - 2 * clear[0], high, out)) return false;
-        out[0] += clear[0];
+        if (!terminal.gridAt(width - 2 * clear[0] - mSideLeft - mSideRight, high, out)) return false;
+        out[0] += clear[0] + mSideLeft;
         out[1] += clear[1];
         out[2] = terminal.rowsMovePx(high);
         return true;

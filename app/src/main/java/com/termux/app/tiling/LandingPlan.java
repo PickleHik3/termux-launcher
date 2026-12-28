@@ -250,7 +250,7 @@ public final class LandingPlan {
         Map<Long, Windows.Box> clips = whole ? new java.util.HashMap<Long, Windows.Box>()
             : shown.covered == null ? arranged.clips() : shown.covered.clips(arranged.clips());
         List<Frame> out = new ArrayList<>(layout.placements.size());
-        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+        for (ScrollingLayoutPolicy.Placement p : layout.frames().placements) {
             if (!shown.shows(p.paneId)) continue;
             Windows.Box clip = clips.get(p.paneId);
             float left = clip == null ? p.left : Math.max(p.left, clip.left);

@@ -6483,8 +6483,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The Workspaces' own view ends where their windows do: on the Dock, or beside it.
             View workspaces = mTilingDesktop.view();
             workspaces.getLocationOnScreen(location);
-            left = location[0];
-            right = left + workspaces.getWidth();
+            // Clear of a camera at its side, which the view goes on under.
+            left = location[0] + mTilingDesktop.clearLeftPx();
+            right = location[0] + mTilingDesktop.clearRightPx();
             bottom = location[1] + workspaces.getHeight();
         }
         out.set(left + sideInset, top + verticalInset, right - sideInset, bottom - verticalInset);
@@ -8834,6 +8835,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || rootRelativeLayout.getPaddingRight() != cutoutRight)) {
             rootRelativeLayout.setPadding(cutoutLeft, rootRelativeLayout.getPaddingTop(),
                 cutoutRight, rootRelativeLayout.getPaddingBottom());
+            // The Workspaces go on under the camera, and a Docked keyboard's glass: laid out for the
+            // new padding in the same pass.
+            syncControlBarPlacement();
+            dressInAppKeyboardHost();
         }
 
         applyTerminalSurfaceAppearance();
