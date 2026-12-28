@@ -769,7 +769,7 @@ public class TilingDesktopTest {
         page.swipeBegin();
         page.swipeTo(500f);
         assertEquals("both on the way", 2, desktop.windowOutlinesOnScreen(outlines));
-        assertEquals("the one coming in starts where the room does", at[0] + 16,
+        assertEquals("the one coming in starts where the panes are cut", at[0] + ((TilingDesktopView) desktop.view()).cutLeftPx(1),
             Math.min(outlines[0], outlines[TilingDesktopView.OUTLINE_STRIDE]), 0.5f);
 
         page.swipeTo(0f);
@@ -5386,7 +5386,8 @@ public class TilingDesktopTest {
     /** Pong, 12-28: a pane pushed sideways dissolved short of the screen's side, a bare band beside it. */
     @Test public void aPanePushedSidewaysGoesOnUnderTheAirToTheScreensSide() {
         TilingDesktop desktop = pushingRows();
-        desktop.split();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.SPLIT_OTHER);
         idle();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         TilingInput.Zone edge = TilingInput.edge(0, true);
