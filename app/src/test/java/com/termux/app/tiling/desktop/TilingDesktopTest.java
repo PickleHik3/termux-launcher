@@ -5383,6 +5383,23 @@ public class TilingDesktopTest {
             bottom.dissolvingSides());
     }
 
+    /** Pong, 12-28: a pane pushed sideways dissolved short of the screen's side, a bare band beside it. */
+    @Test public void aPanePushedSidewaysGoesOnUnderTheAirToTheScreensSide() {
+        TilingDesktop desktop = pushingRows();
+        desktop.split();
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingInput.Zone edge = TilingInput.edge(0, true);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 200f, 0f);
+        desktop.onGapDragEnd();
+        idle();
+        TilingDesktopView.PaneFrame right = frame(desktop, 3);
+        assertEquals(com.termux.app.tiling.PushedEdge.RIGHT, right.dissolvingSides());
+        assertEquals("it shows out to the view's side, past the room's",
+            inRoot(view)[0] + view.getWidth(), inRoot(right)[0] + right.getClipBounds().right, 1);
+    }
+
     /** The same lift on a pane also pushed sideways: it drew over the window beside it. */
     @Test public void aLiftedPaneKeepsItsSidewaysCut() {
         org.robolectric.RuntimeEnvironment.setQualifiers("+land");

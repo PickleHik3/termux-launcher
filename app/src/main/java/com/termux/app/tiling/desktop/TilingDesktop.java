@@ -1695,13 +1695,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
             MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone())
             .withPassing(laidSearchGrowthPx()).withLeast(this::leastWidthOf);
+        if (!singlesFillScreen()) return metrics;
         boolean terminals = mLook.frameSinglePane();
         boolean displays = mLook.frameSingleDisplay();
-        if (terminals && displays) return metrics;
         // A window of one tile fills the screen: it reaches past the room to the bare room.
         return metrics.withBare(mRoom.left - mBareRoom.left, mRoom.top - mBareRoom.top,
             mBareRoom.right - mRoom.right, edgePx(),
             terminals == displays ? null : id -> showsDisplay(id) ? displays : terminals);
+    }
+
+    /** Whether any window of one tile fills the screen, terminal or Display. */
+    private boolean singlesFillScreen() {
+        return !mLook.frameSinglePane() || !mLook.frameSingleDisplay();
     }
 
     /** The least width, in px, a Linux host window's app can be shown in, by its id, 0 when it says none; null: not known. */
@@ -7000,10 +7005,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // layout policies keep the viewport above, so the columns and splits under it do not move; each
         // page picks its own room.
         mFullRoom.set(0f, top, width, Math.max(top, height - bottom));
-        // A pushed pane goes on into the air over and under the room, to the bar's edge and the Dock's.
+        // A pushed pane goes on into the air round the room: to the bar's edge, the Dock's and the view's
+        // sides, or to the window beside where that is nearer.
+        float windowGap = singlesFillScreen() && Windows.windowsShown(mRoom.width(), mDensity, viewport.gap) == 1
+            ? Math.max(viewport.gap, 2f * edge) : viewport.gap;
         mView.setRoom(mRoom, mFullRoom, mBareRoom, top, bottom,
             Math.round(mRoom.top - Math.min(airEnd, mRoom.top)),
-            Math.round(Math.max(0f, height - bottom - mRoom.bottom)));
+            Math.round(Math.max(0f, height - bottom - mRoom.bottom)), Math.round(Math.min(edge, windowGap)));
         return viewport;
     }
 }
