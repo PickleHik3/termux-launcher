@@ -5428,12 +5428,18 @@ public class TilingDesktopTest {
         idle();
         assertEquals(com.termux.app.tiling.PushedEdge.BOTTOM, frame(desktop, 2).dissolvingSides());
 
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        float stood = page.handlesNow()[1];
         desktop.focusPane(2);
         assertEquals("one motion", 1, slides(desktop).size());
+        float lands = page.mShownEdges.get(0).middleY();
+        assertTrue("the gap moves", stood - lands > 100f);
         for (float share : new float[] {0f, 0.2f, 0.5f, 0.8f}) {
             holdAt(desktop, share);
             assertEquals("the pane that comes in, " + share, com.termux.app.tiling.PushedEdge.BOTTOM,
                 frame(desktop, 2).dissolvingSides());
+            float gone = (float) fieldOf(slides(desktop).get(0), "mT");
+            assertEquals("the handle goes with them", stood + (lands - stood) * gone, page.handlesNow()[1], 1f);
             if (share > 0f) assertEquals("the pane that goes out, " + share, com.termux.app.tiling.PushedEdge.TOP,
                 frame(desktop, 1).dissolvingSides());
         }

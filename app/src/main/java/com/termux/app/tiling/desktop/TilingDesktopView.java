@@ -4651,6 +4651,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                         @NonNull List<Windows.Edge> edges, float edgeScaleY) {
             LandingSlide slide = slideOn(this);
             if (slide != null) slide.holdWindows(boxes, clips, edges, edgeScaleY);
+            // The same gaps in other places: their handles go there with the panes.
+            if (slide != null && slide.recording() && !slide.rides())
+                mHandlesFrom = !edges.isEmpty() && sameGaps(mEdges, edges) ? handlesNow() : null;
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
                 Windows.Box clip = clips.get(e.getKey());
                 Windows.Box window = clip == null ? null : windowHolding(boxes, clip);
@@ -4682,7 +4685,51 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mStrip.invalidate();
         }
 
-        /** Hides the handles while the panes slide to new places: their gaps are not there yet. */
+        /** Where the handles were as a slide between the same gaps began, as {@link #handlesNow}; null for none. */
+        @Nullable private float[] mHandlesFrom;
+        /** How far along that slide is, 0 to 1. */
+        private float mHandlesGone;
+
+        /** Whether the handles go along in the slide that begins: it moves the gaps there were. */
+        boolean handlesGoAlong() {
+            return mHandlesFrom != null;
+        }
+
+        /** The slide is {@code share} of its way: the handles too, where they go along. */
+        void moveHandles(float share) {
+            if (mHandlesFrom == null || mHandlesGone == share) return;
+            mHandlesGone = share;
+            mStrip.invalidate();
+        }
+
+        /** The slide has landed: the handles stand on their gaps. */
+        void landHandles() {
+            mHandlesFrom = null;
+            mHandlesGone = 0f;
+            setHandlesShown(true);
+        }
+
+        /** Each handle's middle (x, y) and the room it has, in the strip; null while they are hidden. */
+        @Nullable
+        float[] handlesNow() {
+            if (!mHandlesShown || mFullScreen) return null;
+            float[] now = new float[3 * mShownEdges.size()];
+            for (int i = 0; i < mShownEdges.size(); i++) {
+                Windows.Edge e = mShownEdges.get(i);
+                now[3 * i] = goneTo(3 * i, e.middleX());
+                now[3 * i + 1] = goneTo(3 * i + 1, e.middleY());
+                now[3 * i + 2] = goneTo(3 * i + 2, e.shownLength());
+            }
+            return now;
+        }
+
+        /** Number {@code at} of {@link #handlesNow}, {@code there} once the slide has landed. */
+        private float goneTo(int at, float there) {
+            float[] from = mHandlesFrom;
+            return from == null || at >= from.length ? there : from[at] + (there - from[at]) * mHandlesGone;
+        }
+
+        /** Hides the handles while the panes slide to other gaps than there were: those are not there yet. */
         void setHandlesShown(boolean shown) {
             if (mHandlesShown == shown) return;
             mHandlesShown = shown;
@@ -4752,7 +4799,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /**
          * The handles on the gaps, one on the middle of each, as all of a gap moves together: at rest a
          * thin pill, lit while a finger is on its gap ({@link GapHandles}). During a gap drag each stands
-         * where the drag has taken its gap.
+         * where the drag has taken its gap, and in a slide as far along as its panes.
          */
         private void drawHandles(@NonNull Canvas canvas) {
             if (!mHandlesShown || mShownEdges.isEmpty() || mFullScreen) return;
@@ -4761,7 +4808,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 Windows.Edge e = mShownEdges.get(i);
                 int gap = plan == null ? -1 : plan.gapOf(i);
                 if (gap < 0) {
-                    mHandles.draw(canvas, mStrip, i, e.middleX(), e.middleY(), e.horizontal, e.shownLength());
+                    mHandles.draw(canvas, mStrip, i, goneTo(3 * i, e.middleX()), goneTo(3 * i + 1, e.middleY()),
+                        e.horizontal, goneTo(3 * i + 2, e.shownLength()));
                     continue;
                 }
                 mHandles.draw(canvas, mStrip, i, plan.middleXAt(gap, mGapDelta), plan.middleYAt(gap, mGapDelta) * mGapScaleY,

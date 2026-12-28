@@ -1059,8 +1059,7 @@ final class LandingSlide {
         r[20] = r[22] = from == null ? room[0] : from[8];
         r[21] = r[23] = from == null ? room[1] : from[9];
         // Full screen's room may be known only behind this render (aimAgain): its pane waits for it.
-        if (!carried && !opens && !mFull && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f
-            && Math.abs(r[2] - r[6]) < 0.5f && Math.abs(r[3] - r[7]) < 0.5f) {
+        if (!carried && !opens && !mFull && standsAt(r)) {
             frame.place(target);
             if (from != null) frame.restContent();
             frame.landBar();
@@ -1075,6 +1074,13 @@ final class LandingSlide {
         startCut(frame, opens || carried ? null : shifted(cutFrom(frame), mStartX, mStartY));
         prepare(frame, r);
         step(frame, r, 0f);
+    }
+
+    /** Whether the way {@code r} ends where it starts, on the whole px its end is laid out on. */
+    private static boolean standsAt(@NonNull float[] r) {
+        return Math.abs(r[0] - Math.round(r[4])) < 0.5f && Math.abs(r[1] - Math.round(r[5])) < 0.5f
+            && Math.abs(r[0] + r[2] - Math.round(r[4] + r[6])) < 0.5f
+            && Math.abs(r[1] + r[3] - Math.round(r[5] + r[7])) < 0.5f;
     }
 
     /** The most {@code frame}'s box grows past its laid-out bounds on the way: how far its glass records. */
@@ -1159,7 +1165,7 @@ final class LandingSlide {
             step(carried, r, 0f);
         }
         for (int i = 0; i < mFrames.size(); i++) aimText(i);
-        page.setHandlesShown(false);
+        page.setHandlesShown(page.handlesGoAlong());
         ValueAnimator slide = ValueAnimator.ofFloat(0f, 1f);
         slide.setDuration(StackMotion.moveMs(page.getContext()));
         slide.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1], StackMotion.EASE[2],
@@ -1171,6 +1177,7 @@ final class LandingSlide {
                 mLeaving.get(i).fadeOffLine(a.getAnimatedFraction());
                 box(mLeaving.get(i), mLeavingRects.get(i), t);
             }
+            page.moveHandles(t);
             showFloats(t);
         });
         slide.addListener(new android.animation.AnimatorListenerAdapter() {
@@ -1313,7 +1320,7 @@ final class LandingSlide {
         showFloats(1f);
         if (mNarrowsAtEnd) page.setViewport(false, mBareAtLast);
         if (mRide) settleTexts();
-        else page.setHandlesShown(true);
+        else page.landHandles();
         List<Windows.Box> boxes = mBoxes;
         Map<Long, Windows.Box> clips = mClips;
         List<Windows.Edge> edges = mEdges;
