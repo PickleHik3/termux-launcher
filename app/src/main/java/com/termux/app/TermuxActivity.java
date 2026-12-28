@@ -22598,12 +22598,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int keyboardTop = homeKeyboardTopOnScreenPx(stackBottom);
         root.getLocationOnScreen(at);
         int roomTop = at[1];
-        // The Dock stands on that keyboard, and covers a terminal as much.
-        float floor = homeFloorAtRestPx();
-        if (keyboardTop >= 0 && !Float.isNaN(floor)) {
-            root.getLocationInWindow(mHomeImeTopScratch);
-            keyboardTop = Math.min(keyboardTop, Math.round(floor) + roomTop - mHomeImeTopScratch[1]);
-        }
         androidx.core.view.WindowInsetsCompat insets =
             androidx.core.view.ViewCompat.getRootWindowInsets(root);
         if (insets != null) {
@@ -22616,57 +22610,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             roomTop = Math.max(roomTop, Math.round(at[1] - column.getTranslationY()));
         }
         // The floats breathe the Margin inside all that, the same air as the widget grid's rim.
-        mPaneController.setHomeFloatObstructions(roomTop, roomBottom, keyboardTop,
+        mPaneController.setHomeFloatObstructions(roomTop, roomBottom,
+            com.termux.app.controlbar.HomeFloor.widgetsFloorPx(keyboardTop, mControlBarLayout, root),
             Math.round(dpToPx(chromeMarginDp())));
         syncHomeFloor();
     }
 
-    /**
-     * Where the Dock on a keyboard over Home stands at rest, px down the window; NaN with no keyboard up,
-     * and beside a Dock at the side, which rides none.
-     */
-    private float homeFloorAtRestPx() {
-        boolean up = mHomeFloatKeyboardShown || mHomeFloatImePushPx > 0;
-        return !up || mControlBarLayout == null || mControlBarLayout.isRail() ? Float.NaN
-            : mControlBarLayout.restTopInWindowPx();
-    }
-
-    /**
-     * Tells the desktop where the Dock on a keyboard over Home is drawn on this frame, or that there is
-     * none: Home's Floats stand over it ({@code TilingDesktop#setHomeFloor}). Beside a Dock at the side it
-     * is the keyboard's own top.
-     */
+    /** What stands under Home's Floats with a keyboard over Home, on each frame it moves; from elsewhere, once it is gone there. */
     private void syncHomeFloor() {
         if (mTilingDesktop == null || mPageSlide.running()) return;
-        if (mLastWallPage != com.termux.app.page.PageKind.HOME) {
-            // Home comes back as its own rest has it; a keyboard up there is told as it lands.
-            if (!sideRestKeyboardUp(com.termux.app.page.PageKind.HOME)) mTilingDesktop.setHomeFloor(Float.NaN, true);
-            return;
-        }
-        boolean up = mHomeFloatKeyboardShown || mHomeFloatImePushPx > 0;
-        if (mControlBarLayout == null || mControlBarLayout.isRail()) {
-            mTilingDesktop.setHomeFloor(homeKeyboardFloorPx(up), !mKeyboardMoving);
-            return;
-        }
-        boolean rides = mControlBarLayout.ridingKeyboard();
-        mTilingDesktop.setHomeFloor(rides ? mControlBarLayout.standTopInWindowPx() : homeFloorAtRestPx(), !rides);
-    }
-
-    /** The top of the keyboard over Home as it is drawn on this frame, px down the window; NaN with none. */
-    private float homeKeyboardFloorPx(boolean up) {
-        View column = findViewById(R.id.inapp_keyboard_container);
-        View root = mTermuxActivityRootView;
-        if (root == null || !up && !mKeyboardMoving) return Float.NaN;
-        if (mHomeFloatKeyboardShown || mKeyboardMoving) {
-            if (column == null || column.getHeight() <= 0) return Float.NaN;
-            column.getLocationInWindow(mHomeImeTopScratch);
-            return mHomeImeTopScratch[1];
-        }
-        int screenTop = systemImeTopOnScreenPx();
-        root.getLocationOnScreen(mHomeImeTopScratch);
-        int onScreen = mHomeImeTopScratch[1];
-        root.getLocationInWindow(mHomeImeTopScratch);
-        return screenTop - onScreen + mHomeImeTopScratch[1];
+        boolean home = mLastWallPage == com.termux.app.page.PageKind.HOME;
+        if (!home && sideRestKeyboardUp(com.termux.app.page.PageKind.HOME)) return;
+        com.termux.app.controlbar.HomeFloor.tell(mTilingDesktop, mControlBarLayout,
+            home && (mHomeFloatKeyboardShown || mHomeFloatImePushPx > 0), home && mKeyboardMoving, systemImeTopOnScreenPx(),
+            mHomeFloatKeyboardShown || mKeyboardMoving ? findViewById(R.id.inapp_keyboard_container) : null);
     }
 
     /** Linux apps tapped in the drawer run on the display; this is what runs them. */
@@ -26314,9 +26271,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void barRode() {
-            // Home's Floats stand over it on the same frame.
+            // Home's Floats and the Assistant's foot stand on the bar's drawn top on the same frame.
             syncHomeFloor();
-            // The Assistant's foot stands on the bar's drawn top on the same frame.
             mAssistantRide.apply();
             // The palette from the bar stands above it wherever it went (round 6).
             com.termux.app.terminal.TerminalCommandPaletteController palette =
