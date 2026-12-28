@@ -136,9 +136,14 @@ terminal and others only on Home), and each answer was wrong for someone.
   group up. The Dock shows all this while the finger carries, over the layout stored: nothing is saved
   until it lifts.
   A hold on a grouped button lifts that button. A tap selects its group, and a drag then moves the group.
-  On the live Dock a held button (its hint up) slid along the Dock lifts the same way; up is still the
-  hint card's, or Search's letters. Each such move offers Undo. With Button hints off a hold is the
-  key's own and nothing lifts. On a rail and in the top bar buttons are moved in Edit Dock alone.
+  On the live Dock a held button slid along the Dock lifts the same way; up is still the hint card's,
+  the second key's, or Search's letters. Each such move offers Undo. A key that repeats or locks when
+  held does not lift, nor does anything with Button hints off. On a rail and in the top bar buttons are moved in Edit Dock alone.
+- **Only the launcher's own buttons explain themselves (2026-12-28).** From 2026-12-22 every held button
+  raised its hint, and an arrow repeated or Ctrl stayed on only once the finger slid onto the card. A
+  tester found that holding an arrow no longer repeated. The hint is for glyphs people have not met
+  before (developer): keys, typed text and apps have none, and a held key acts at once, wherever the
+  finger drifts, until it lifts.
 - **A side Dock too short for its buttons scrolls (2026-12-25).** With the phone sideways and Android's
   keyboard up, eight buttons were drawn over each other. They close up a little first, to
   24 dp each at any Dock size; below that they stay full size and the Dock scrolls. (Until their icons

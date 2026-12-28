@@ -1675,7 +1675,7 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
         public static final boolean DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES = true;
 
-        /** Holding a Dock button says what it does; off, the hold holds the key itself. */
+        /** Holding one of the launcher's own Dock buttons says what it does. */
         public static final String KEY_TRMX_DOCK_HINTS = "terl_dock_hints";
         public static final boolean DEFAULT_VALUE_TRMX_DOCK_HINTS = true;
 

@@ -1,18 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The card a held Dock button shows: one line on what the button does, and the row at its foot. -->
+<!-- The card a held button of the launcher's own shows: one line on what it does, and the row at its foot. -->
 <resources>
-    <string name="dock_hint_modifier">Applies to the next key you tap.</string>
-    <string name="dock_hint_key">Sends this key to the window in front.</string>
-    <string name="dock_hint_keys">Sends these keys to the window in front, one after the other.</string>
-    <string name="dock_hint_text">Types this text.</string>
-    <string name="dock_hint_app">Opens this app.</string>
     <string name="dock_hint_no_target">Works while a terminal or a Linux app is in front.</string>
     <!-- %1$s names the button's second key. -->
     <string name="dock_hint_up">Swipe up for %1$s.</string>
-    <string name="dock_hint_lock">Slide here to keep it on</string>
-    <string name="dock_hint_keep_on">Keep it on</string>
     <string name="dock_hint_see">See what it does</string>
-    <string name="dock_hint_repeat">Slide here to repeat</string>
     <string name="dock_hint_edit">Edit Dock</string>
     <!-- Said over a modifier key that now stays on; %1$s is Ctrl, Alt, Shift or Fn. -->
     <string name="dock_hint_locked">%1$s stays on</string>

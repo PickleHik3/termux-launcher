@@ -2602,7 +2602,7 @@
     <string name="help_pad_two">Zwei Finger scrollen, zoomen oder machen einen Rechtsklick.</string>
     <string name="help_pad_three">Drei Finger machen einen Mittelklick oder wechseln das Fenster.</string>
     <string name="help_topic_dock_purpose">Das Dock ist die Leiste unten an jedem Ort, mit deinen Apps. Auf einem Workspace zeigt es die Workspace-Nummer, Fenstermarken und Statuselemente, dort oder in einer oberen Reihe unter der Android-Statusleiste.</string>
-    <string name="help_topic_dock_action">Tippe auf eine Taste oder App. Halte eine Taste gedrückt, um zu sehen, was sie tut.</string>
+    <string name="help_topic_dock_action">Tippe auf eine Taste oder App. Halte eine Taste wie „Bereiche einpassen“ gedrückt, um zu sehen, was sie tut.</string>
     <string name="help_topic_dock_reveal">Tippe im Bearbeitungsmodus auf das Dock und dann auf „Dock bearbeiten“, um etwas hinzuzufügen oder zu verschieben.</string>
     <string name="help_topic_az_purpose">Der A–Z-Index wählt eine App nach ihrem ersten Buchstaben.</string>
     <string name="help_topic_az_action">Wische über die Buchstaben und lass auf der gewünschten App los.</string>

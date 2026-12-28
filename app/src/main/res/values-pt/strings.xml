@@ -2637,7 +2637,7 @@
     <string name="help_pad_two">Dois dedos rolam, fazem pinça ou clicam com o botão direito.</string>
     <string name="help_pad_three">Três dedos clicam com o botão do meio ou trocam de janela.</string>
     <string name="help_topic_dock_purpose">O Dock é a barra na parte de baixo de cada lugar, com seus apps. Em um Workspace, ele mostra o número do Workspace, as marcas das janelas e os itens de status, ali ou em uma linha superior abaixo da barra de status do Android.</string>
-    <string name="help_topic_dock_action">Toque em um botão ou app. Segure um botão para ver o que ele faz.</string>
+    <string name="help_topic_dock_action">Toque em um botão ou app. Segure um botão como Ajustar painéis para ver o que ele faz.</string>
     <string name="help_topic_dock_reveal">No modo de edição, toque no Dock e em Editar Dock para adicionar ou mover itens.</string>
     <string name="help_topic_az_purpose">O índice A–Z escolhe um app pela primeira letra.</string>
     <string name="help_topic_az_action">Deslize pelas letras e solte no app que você quer.</string>
