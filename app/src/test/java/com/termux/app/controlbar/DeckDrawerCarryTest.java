@@ -66,8 +66,21 @@ public class DeckDrawerCarryTest {
             assertEquals(0xFF202124, drawn(kit, terminal, art).getPixel(100, 30));
             assertEquals(0xFFFF0000, drawn(kit, other, art).getPixel(100, 30));
         }
+        kit.ink = kit.ownInk;
+        assertEquals("on a rail too", 0xFF202124, onRail(kit, terminal).getPixel(30, 30));
+        assertEquals(0xFFFF0000, onRail(kit, other).getPixel(30, 30));
         assertEquals("the plain icon it was given keeps its colour", 0xFFFF0000,
             ((android.graphics.drawable.ColorDrawable) terminal.icon).getColor());
+    }
+
+    /** {@code app} alone on a rail, in a cell 60 px square. */
+    private static android.graphics.Bitmap onRail(BarDrawKit kit, ControlBarView.PinnedApp app) {
+        ToolDrawer rail = new ToolDrawer(kit, new java.util.EnumMap<>(ControlBarTool.class), new java.util.ArrayList<>(),
+            new java.util.ArrayList<>(), new java.util.ArrayList<>());
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(60, 60, android.graphics.Bitmap.Config.ARGB_8888);
+        rail.drawApps(new android.graphics.Canvas(out), java.util.Collections.singletonList(new android.graphics.RectF(0, 0, 60, 60)),
+            java.util.Collections.singletonList(app), 0, java.util.Collections.emptySet());
+        return out;
     }
 
     private static ControlBarView.PinnedApp tile(com.termux.app.launcher.model.AppRef ref) {

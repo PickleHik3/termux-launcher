@@ -6,8 +6,6 @@ import android.graphics.Canvas;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
 import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
 import android.graphics.RenderNode;
@@ -66,12 +64,9 @@ final class DeckDrawer {
     @NonNull private final Paint mBitmap = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mReflection = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mDot = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /**
-     * What the launcher's own entries are drawn with, icon and reflection: bare glyphs, so in the
-     * bar's ink ({@link LauncherEntries#wearsGlyph}), and the ink the two paints hold.
-     */
-    @NonNull private final Paint mGlyph = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    @NonNull private final Paint mGlyphReflection = new Paint(Paint.FILTER_BITMAP_FLAG);
+    @NonNull private final GlyphInk mGlyphs = new GlyphInk();
+    /** The deck holds a glyph as recorded, in {@link #mGlyphInk}: only then does an ink that moves record it again. */
+    private boolean mHoldsGlyph;
     private int mGlyphInk;
     @NonNull private final RectF mRect = new RectF();
     @NonNull private final Path mClip = new Path();
@@ -115,18 +110,11 @@ final class DeckDrawer {
     DeckDrawer(@NonNull BarDrawKit kit) {
         mKit = kit;
         mReflection.setAlpha(Math.round(255f * AppDeckGeometry.REFLECTION_ALPHA));
-        mGlyphReflection.setAlpha(mReflection.getAlpha());
     }
 
-    /** The glyphs' ink as it is now; the deck is recorded again when it moved. */
-    private void inkGlyphs() {
-        int ink = mKit.keptInk(mKit.ownInk);
-        if (ink == mGlyphInk) return;
-        mGlyphInk = ink;
-        PorterDuffColorFilter inked = new PorterDuffColorFilter(ink, PorterDuff.Mode.SRC_IN);
-        mGlyph.setColorFilter(inked);
-        mGlyphReflection.setColorFilter(inked);
-        mDirty = true;
+    /** The ink of the deck's glyphs as it is now. */
+    private int glyphInk() {
+        return mKit.keptInk(mKit.ownInk);
     }
 
     /**
@@ -264,7 +252,6 @@ final class DeckDrawer {
     void drawContent(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, @NonNull Source source,
                      float pagePos, int pressed, float pressScale) {
         if (g.deckWidth() <= 0f || g.deckHeight() <= 0f || g.perPage <= 0) return;
-        inkGlyphs();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canvas.isHardwareAccelerated()) {
             drawRecorded(canvas, g, source, pagePos, pressed, pressScale);
             return;
@@ -318,7 +305,7 @@ final class DeckDrawer {
             mStripNode = strip;
             mDirty = true;
         }
-        if (mDirty || !pane.hasDisplayList()) record(pane, strip, g, source);
+        if (mDirty || !pane.hasDisplayList() || mHoldsGlyph && mGlyphInk != glyphInk()) record(pane, strip, g, source);
         strip.setTranslationX(-pagePos * g.pageWidth());
         if (mScaledNode >= 0 && mScaledNode != pressed && mScaledNode < mIconNodes.length) {
             RenderNode was = (RenderNode) mIconNodes[mScaledNode];
@@ -398,6 +385,7 @@ final class DeckDrawer {
     private void record(@NonNull RenderNode pane, @NonNull RenderNode strip,
                         @NonNull AppDeckLayout.Geometry g, @NonNull Source source) {
         mDirty = false;
+        mHoldsGlyph = false;
         int deckW = Math.max(1, Math.round(g.deckWidth()));
         int deckH = Math.max(1, Math.round(g.deckHeight()));
         int left = Math.round(g.deckLeft);
@@ -490,6 +478,11 @@ final class DeckDrawer {
         boolean reflections = source.reflections() && g.rowsShown <= 1;
         ControlBarView.PinnedApp app = source.app(index);
         boolean glyph = LauncherEntries.wearsGlyph(app.entry);
+        if (glyph) {
+            mHoldsGlyph = true;
+            mGlyphInk = glyphInk();
+            mGlyphs.set(mGlyphInk);
+        }
         if (art != null) {
             Bitmap shadow = art.isCircle() ? source.shadow() : art.ownShadow;
             if (shadow != null) {
@@ -498,10 +491,10 @@ final class DeckDrawer {
                 mRect.set(ox - pad, oy - pad, ox + d + pad, oy + d + pad);
                 canvas.drawBitmap(shadow, null, mRect, mBitmap);
             }
-            canvas.drawBitmap(art.icon, ox, oy, glyph ? mGlyph : mBitmap);
+            canvas.drawBitmap(art.icon, ox, oy, glyph ? mGlyphs.icon : mBitmap);
             if (reflections) {
                 canvas.drawBitmap(art.reflection, ox, oy + d + AppDeckGeometry.reflectionGapPx(density),
-                    glyph ? mGlyphReflection : mReflection);
+                    glyph ? mGlyphs.reflection : mReflection);
             }
         } else {
             Drawable icon = app.icon;
@@ -511,9 +504,8 @@ final class DeckDrawer {
                 int l = Math.round(ox);
                 int t = Math.round(oy);
                 icon.setBounds(l + inset, t + inset, l + d - inset, t + d - inset);
-                int saved = glyph ? canvas.saveLayer(l, t, l + d, t + d, mGlyph) : canvas.save();
-                icon.draw(canvas);
-                canvas.restoreToCount(saved);
+                if (glyph) mGlyphs.draw(canvas, icon);
+                else icon.draw(canvas);
             }
         }
         if (!source.dot(index)) return;
