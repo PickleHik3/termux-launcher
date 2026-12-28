@@ -513,9 +513,15 @@ public final class EditModeController {
     @Nullable private EditGlyphButton mShowKeyboard;
     @Nullable private EditGlyphButton mShowPalette;
     @Nullable private View mHandle;
-    /** The sheet stands raised (the miniature smaller); carried over a rebuild. */
-    private boolean mSheetRaised;
-    /** The next placement glides the miniature (the sheet's height changed). */
+    /** How far the sheet stands raised (the miniature smaller); its height is carried over a rebuild. */
+    @NonNull private final SheetRise mRise;
+    /** The way between the sheet's two heights as last placed, px; 0 where it has one. */
+    private int mSheetTravel;
+    /** The card's part of it: less, or none, for a card held up over the system keyboard. */
+    private int mCardTravel;
+    /** The low pose while the sheet is between its heights, {@link #mPose} being the raised one; else null. */
+    @Nullable private MiniatureGeometry.Pose mLowPose;
+    /** The next placement glides the miniature (Edit Dock's board came or went). */
     private boolean mGlideNext;
     /** The screen as last placed; null before the first layout. */
     @Nullable private MiniatureGeometry.Pose mPose;
@@ -673,6 +679,7 @@ public final class EditModeController {
 
     public EditModeController(@NonNull Host host) {
         mHost = host;
+        mRise = new SheetRise(host.context(), mRiseListener);
         mThings.register(mBuiltIn);
     }
 
@@ -713,7 +720,7 @@ public final class EditModeController {
             selected == null ? EditModeDoor.AT_REST : selected,
             // The board's sheet is no card of its own: the Dock card's Layout tab is what stands.
             mArranging ? DOCK_LAYOUT_TAB : mOpenCard == null ? 0 : mCardTab[mOpenCard.ordinal()],
-            mStartPlace, mMovedTo, mSheetRaised,
+            mStartPlace, mMovedTo, mRise.raised(),
             mArranging))
             + "\n" + saved;
     }
@@ -733,7 +740,7 @@ public final class EditModeController {
         mStartPlace = header.startPlace;
         mMovedTo = header.movedTo;
         // The sheet's height as it stood: the rebuilt screen opens at it, without a glide.
-        mSheetRaised = header.raised;
+        mRise.set(header.raised);
         // The tab first, so a card built at selection (the Dock's section) stands on it; then the
         // cards already built switch to it.
         Card tabCard = EditModeDoor.cardOfThing(thing);
@@ -1258,8 +1265,11 @@ public final class EditModeController {
         mShowPalette = null;
         mHandle = null;
         mPose = null;
+        mLowPose = null;
+        mSheetTravel = 0;
+        mCardTravel = 0;
         mGlideNext = false;
-        mSheetRaised = false;
+        mRise.set(false);
         mOutlines = null;
         mOutlineLabels = null;
         mOutlinePanes.clear();
@@ -1386,6 +1396,8 @@ public final class EditModeController {
 
     /** The shell back at full size, read by accessibility and free to promote its panes again; safe from any state. */
     private void restoreMiniature() {
+        // Nothing may shrink the shell again: a sheet still on its way is at its height.
+        mRise.set(mRise.raised());
         Miniature miniature = mMiniature;
         if (miniature != null) miniature.restore();
         holdDesktop(false);
@@ -1479,7 +1491,7 @@ public final class EditModeController {
         SheetTouchFrame overlay = new SheetTouchFrame(context);
         // Takes no touch of its own: the touch owner inside it claims presses on things, and the
         // miniature under it hears a tap as its surface picked. A drag up or down that starts on the
-        // sheet's card raises or lowers the sheet, as a bottom sheet does (SheetDrag).
+        // sheet's card or its handle carries the sheet with it, as a bottom sheet does (SheetDrag).
         overlay.setSheet(mSheetDrags);
         overlay.setClickable(false);
         overlay.setFocusable(false);
@@ -3320,6 +3332,8 @@ public final class EditModeController {
         DockBoard board = board();
         if (mArranging || board == null || !isOpen()) return;
         mArranging = true;
+        // The board takes the miniature's place: a sheet still on its way is at its height.
+        mRise.set(mRise.raised());
         mGlideNext = true;
         mShelfFor = Integer.MIN_VALUE;
         if (mListShown) hideList();
@@ -4859,7 +4873,8 @@ public final class EditModeController {
      * Stands the screen as {@link MiniatureGeometry} says: the bar at the top, the miniature and its
      * column, the strip, the handle and the open card in the sheet (above the system keyboard).
      * Moves a view only when its place changed; the miniature's transform is the only thing that
-     * animates.
+     * animates. While the sheet is between its heights every view is laid out for the raised one and
+     * stands by translation, so a drag asks for one layout as it begins and one as it lands.
      */
     private void place() {
         FrameLayout overlay = mOverlay;
@@ -4868,11 +4883,6 @@ public final class EditModeController {
         followBars(overlay);
         MiniatureGeometry.Room room = room(overlay);
         MiniatureGeometry.Pose pose = mArranging ? boardPose(room) : null;
-        if (pose == null) pose = MiniatureGeometry.pose(room, mSheetRaised);
-        mPose = pose;
-        mRoom = room;
-        boolean glide = mGlideNext;
-        mGlideNext = false;
         int ime = 0;
         if (mImeBottomPx > 0) {
             overlay.getLocationInWindow(mAtWindow);
@@ -4881,6 +4891,23 @@ public final class EditModeController {
         }
         mIme = ime;
         mCardWholePx = ime > 0 ? focusedCardWholePx(overlay) : 0;
+        MiniatureGeometry.Pose low = null;
+        mSheetTravel = 0;
+        mCardTravel = 0;
+        if (pose == null) {
+            low = MiniatureGeometry.pose(room, false);
+            MiniatureGeometry.Pose raised = MiniatureGeometry.pose(room, true);
+            mSheetTravel = low.sheetTop - raised.sheetTop;
+            mCardTravel = low.cardTop(room, ime, mCardWholePx) - raised.cardTop(room, ime, mCardWholePx);
+            boolean between = mRise.moving() && mSheetTravel > 0;
+            pose = between || mRise.raised() ? raised : low;
+            if (!between) low = null;
+        }
+        mLowPose = low;
+        mPose = pose;
+        mRoom = room;
+        boolean glide = mGlideNext;
+        mGlideNext = false;
         // Every view stands where the pose comes to rest; a glide carries them there by translation
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
@@ -4919,6 +4946,12 @@ public final class EditModeController {
         View keyboard = mHost.isKeyboardShown() ? mHost.keyboardView() : null;
         mOutlineKeyboard = keyboard != null && keyboard.isShown() && keyboard.getWidth() > 0 ? keyboard : null;
         Miniature miniature = mMiniature;
+        if (low != null) {
+            if (miniature != null) miniature.hold(low, pose, mRise.at(), mShellAt[0], mShellAt[1]);
+            stand(low, pose, mRise.at());
+            refreshPreview();
+            return;
+        }
         if (miniature != null) miniature.show(pose, mShellAt[0], mShellAt[1], glide);
         // The pose the screen stands at now (mid-glide, where the glide has come): the shell's
         // show() above already stood it on a change; this covers the card's room and the keyboard.
@@ -5133,7 +5166,7 @@ public final class EditModeController {
         return mTabs[card.ordinal()];
     }
 
-    /** The sheet as {@link SheetTouchFrame} moves it: a drag on the card raises or lowers it. */
+    /** The sheet as {@link SheetTouchFrame} moves it: a drag on the card or the handle carries it along. */
     @NonNull private final SheetTouchFrame.Sheet mSheetDrags = new SheetTouchFrame.Sheet() {
         @Override public boolean isSheetCard(@NonNull View child) {
             for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mPanesCard,
@@ -5143,33 +5176,52 @@ public final class EditModeController {
             return mThingCardViews.containsValue(child);
         }
 
-        @Override public boolean twoHeights() {
-            MiniatureGeometry.Pose pose = mPose;
-            return !mArranging && pose != null && pose.handleHeight > 0;
+        @Override public boolean isHandle(@NonNull View child) {
+            return child == mHandle;
         }
 
-        @Override public boolean raised() {
-            return mSheetRaised;
+        @Override public float travel() {
+            return mArranging ? 0f : mCardTravel;
         }
 
-        @Override public void setRaised(boolean raised) {
-            setSheetRaised(raised);
+        @Override @NonNull public SheetRise rise() {
+            return mRise;
         }
     };
 
-    /** The sheet stands raised or at rest; the miniature glides to its size for it. */
+    /** The screen as the sheet's height moves it: laid out as it leaves a height and as it lands, drawn between. */
+    @NonNull private final SheetRise.Listener mRiseListener = new SheetRise.Listener() {
+        @Override public void lifted() {
+            place();
+        }
+
+        @Override public void moved() {
+            MiniatureGeometry.Pose low = mLowPose;
+            MiniatureGeometry.Pose raised = mPose;
+            Miniature miniature = mMiniature;
+            if (low == null || raised == null) return;
+            // The shell's transform stands the views too (stand()); without a shell they stand alone.
+            if (miniature == null || !miniature.hold(low, raised, mRise.at(), mShellAt[0], mShellAt[1])) {
+                stand(low, raised, mRise.at());
+            }
+        }
+
+        @Override public void landed() {
+            place();
+        }
+    };
+
+    /** The sheet goes to its raised or its low height; the miniature shrinks and grows with it. */
     @androidx.annotation.VisibleForTesting
     void setSheetRaised(boolean raised) {
-        if (mSheetRaised == raised) return;
-        mSheetRaised = raised;
-        mGlideNext = true;
-        place();
+        if (mRise.raised() == raised && !mRise.moving()) return;
+        mRise.settle(raised, 0f, mArranging ? 0f : mSheetTravel);
     }
 
     /** Whether the sheet stands raised, for a test. */
     @androidx.annotation.VisibleForTesting
     boolean sheetRaised() {
-        return mSheetRaised;
+        return mRise.raised();
     }
 
     /** The screen as last placed, for a test; null before the first layout. */
@@ -5247,26 +5299,11 @@ public final class EditModeController {
         FrameLayout handle = new FrameLayout(context);
         handle.setContentDescription(context.getString(R.string.edit_mode_sheet_handle));
         handle.setClickable(true);
-        handle.setOnClickListener(view -> setSheetRaised(!mSheetRaised));
+        handle.setOnClickListener(view -> setSheetRaised(!mRise.raised()));
         View pill = new View(context);
         pill.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(2)));
         pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         handle.addView(pill, new FrameLayout.LayoutParams(dp(36), dp(4), Gravity.CENTER));
-        float slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
-        handle.setOnTouchListener(new View.OnTouchListener() {
-            private float mDownY;
-            @Override public boolean onTouch(View view, android.view.MotionEvent event) {
-                int action = event.getActionMasked();
-                if (action == android.view.MotionEvent.ACTION_DOWN) mDownY = event.getRawY();
-                if (action != android.view.MotionEvent.ACTION_UP) return false;
-                float moved = event.getRawY() - mDownY;
-                if (Math.abs(moved) <= slop) return false;
-                // A drag: its direction sets the height, and it is no tap.
-                view.setPressed(false);
-                setSheetRaised(moved < 0);
-                return true;
-            }
-        });
         return handle;
     }
 
