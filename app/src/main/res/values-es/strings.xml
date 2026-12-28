@@ -2125,7 +2125,7 @@
     <string name="palette_contact_call_failed">No se pudo marcar este número</string>
     <string name="palette_argument_notice">ESCRIBE UN VALOR PARA %1$s, ⏎ PARA APLICAR</string>
     <string name="palette_meta_awaiting_value">valor</string>
-    <string name="palette_meta_idle">↓ explorar</string>
+    <string name="palette_meta_idle">↑ explorar</string>
     <plurals name="palette_meta_results">
         <item quantity="one">%1$d resultado</item>
         <item quantity="many">%1$d resultados</item>

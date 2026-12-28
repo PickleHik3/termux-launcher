@@ -3673,6 +3673,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
+    /** Adds the Frequent apps on show ({@code AppRef#stableId}) to {@code ids}. */
+    void addFrequentShown(@NonNull java.util.Set<String> ids) {
+        if (!mFrequent.placed()) return;
+        for (PinnedApp app : mFrequent.shown())
+            if (app.entry instanceof LauncherAppEntry) ids.add(((LauncherAppEntry) app.entry).appRef.stableId());
+    }
+
     /** Makes the Frequent apps' tiles, each with an icon of its own. */
     void setFrequentTiles(@NonNull FrequentDeck.Tiles tiles) {
         mFrequent.setTiles(tiles);

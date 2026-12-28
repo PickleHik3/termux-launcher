@@ -29,6 +29,15 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
     /** Opens {@code entry} as the desktop opens an app ({@link AppOpen}): its open window, if any. */
     default void open(@NonNull LauncherAppEntry entry) { }
 
+    /**
+     * The apps ({@code AppRef#stableId}) one tap away where the palette opens: in the Dock in front,
+     * and on Home's pages with Home in front. The most-used tiles offer the others first.
+     */
+    @NonNull
+    default java.util.Set<String> appsInReach() {
+        return java.util.Collections.emptySet();
+    }
+
     /** Opens edit mode (#442). */
     default void openEditMode() { }
 

@@ -10,6 +10,8 @@ import android.util.SizeF;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.model.AppRef;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -332,6 +334,15 @@ public final class LauncherWidgetRepository {
     @NonNull public synchronized List<LauncherWidgetRecord> records() {
         return Collections.unmodifiableList(new ArrayList<>(records.values()));
     }
+    /** Adds the apps ({@code AppRef#stableId}) with an icon on Home's pages, those in its folders too, to {@code ids}. */
+    public synchronized void addAppsOnHome(@NonNull java.util.Set<String> ids) {
+        for (LauncherWidgetRecord record : records.values()) {
+            AppRef app = record.appRef();
+            if (record.kind == LauncherWidgetRecord.Kind.APP && app != null) ids.add(app.stableId());
+            for (LauncherWidgetRecord.FolderApp member : record.folderApps()) ids.add(member.stableId());
+        }
+    }
+
     @Nullable public synchronized LauncherWidgetRecord get(int appWidgetId) {
         return records.get(appWidgetId);
     }

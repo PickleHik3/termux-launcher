@@ -2155,7 +2155,7 @@
     <string name="palette_contact_call_failed">Не удалось набрать номер</string>
     <string name="palette_argument_notice">ВВЕДИТЕ ЗНАЧЕНИЕ ДЛЯ %1$s, ⏎ ЧТОБЫ ПРИМЕНИТЬ</string>
     <string name="palette_meta_awaiting_value">значение</string>
-    <string name="palette_meta_idle">↓ обзор</string>
+    <string name="palette_meta_idle">↑ обзор</string>
     <plurals name="palette_meta_results">
         <item quantity="one">%1$d результат</item>
         <item quantity="few">%1$d результата</item>

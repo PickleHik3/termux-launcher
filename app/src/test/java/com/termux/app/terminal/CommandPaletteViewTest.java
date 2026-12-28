@@ -47,7 +47,7 @@ public class CommandPaletteViewTest {
         view.setRows(shortList(), 1);
         view.draw(new Canvas());
 
-        // Overflowing scrolls the row sideways under the frame's clip.
+        // Overflowing scrolls the lines under the frame's clip.
         view.setRows(overflowingList(), 40);
         view.draw(new Canvas());
     }
@@ -123,9 +123,9 @@ public class CommandPaletteViewTest {
         }
     }
 
-    /** The row starts on the best match, unscrolled, however many chips follow it. */
+    /** The results start on the best match, unscrolled, however many follow it. */
     @Test
-    public void theRowStartsOnTheBestMatch() {
+    public void theResultsStartOnTheBestMatch() {
         CommandPaletteView view = palette();
         view.setRows(overflowingList(), 0);
         view.draw(new Canvas());
@@ -134,35 +134,34 @@ public class CommandPaletteViewTest {
     }
 
     /**
-     * Selecting a chip past the card's edge scrolls the row just far enough to show it whole, and
-     * the results stay one row tall however many there are.
+     * Selecting a tile above the card's edge scrolls the lines just far enough to show it whole, and
+     * the results stay four lines tall however many there are.
      */
     @Test
-    public void aChipSelectedPastTheEdgeScrollsIntoView() {
+    public void aTileSelectedPastTheEdgeScrollsIntoView() {
         CommandPaletteView view = palette();
         view.setRows(overflowingList(), 59);
         view.draw(new Canvas());
 
         float density = view.getResources().getDisplayMetrics().density;
-        assertTrue("the row scrolled", view.scrollOffset() > FRAME.width());
-        assertEquals("one row for sixty results", CommandPaletteTiles.rowHeight(1) * density,
-            view.wantedResultsHeight(), 0.01f);
+        assertTrue("the lines scrolled", view.scrollOffset() > FRAME.height());
+        assertEquals("four lines for sixty results", 216f * density, view.wantedResultsHeight(), 0.01f);
     }
 
-    /** Walking back to a chip already in view keeps the row where it is (review P2). */
+    /** Walking back to a tile already in view keeps the lines where they are (review P2). */
     @Test
-    public void walkingBackToAChipInViewKeepsTheScroll() {
+    public void walkingBackToATileInViewKeepsTheScroll() {
         CommandPaletteView view = palette();
         java.util.List<CommandPaletteView.Row> rows = overflowingList();
         view.setRows(rows, 20);
         view.draw(new Canvas());
         float scrolled = view.scrollOffset();
-        assertTrue("the row scrolled", scrolled > 0f);
+        assertTrue("the lines scrolled", scrolled > 0f);
 
-        view.setRows(rows, 19);
+        view.setRows(rows, 18);
         view.draw(new Canvas());
 
-        assertEquals("the chip before was in view", scrolled, view.scrollOffset(), 0.01f);
+        assertEquals("the tile below was in view", scrolled, view.scrollOffset(), 0.01f);
     }
 
     /**
@@ -184,6 +183,35 @@ public class CommandPaletteViewTest {
         // above the baseline and 2dp below.
         assertTrue("caret " + caret + "px is shorter than the 16sp query",
             caret >= 16f * scaled * 0.78f + 2f * density);
+    }
+
+    /** A name too long for its tile goes on a second line, whole: German settings are one hyphenated word. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void aLongNameBreaksAtASpaceOrAfterAHyphen() {
+        assertEquals(Arrays.asList("Android-", "Einstellungen"), drawnWords("Android-Einstellungen"));
+        assertEquals(Arrays.asList("Terminal", "Workspace 1"), drawnWords("Terminal · Workspace 1"));
+        assertEquals(Collections.singletonList("Maps"), drawnWords("Maps"));
+    }
+
+    /** What the one tile named {@code name} writes, line by line, beside an icon and a call button. */
+    private static List<String> drawnWords(String name) {
+        CommandPaletteView view = palette();
+        view.setRows(Collections.singletonList(CommandPaletteView.Row.entry(name, null, "", true,
+            new android.graphics.drawable.ColorDrawable(0xFF000000),
+            new CommandPaletteView.Row.Action(new android.graphics.drawable.ColorDrawable(0xFF000000)))), 0);
+        List<String> words = new ArrayList<>();
+        view.draw(new Canvas(Bitmap.createBitmap(420, 920, Bitmap.Config.ARGB_8888)) {
+            @Override public void drawText(String text, int start, int end, float x, float y, Paint paint) {
+                words.add(text.substring(start, end));
+            }
+            @Override public void drawText(String text, float x, float y, Paint paint) {
+                words.add(text);
+            }
+        });
+        // The query line writes too: only the tile's words stay.
+        words.removeIf(word -> !name.contains(word) || word.isEmpty());
+        return words;
     }
 
     /** The one rectangle drawn only in the caret's on half. */
@@ -242,7 +270,32 @@ public class CommandPaletteViewTest {
             CommandPaletteView.Row.entry("mail", null, "", false));
     }
 
-    /** Enough rows that the row overflows the card's width. */
+    /**
+     * A pull down brings in the lines above: the finger's own distance, and no further than the last
+     * line.
+     */
+    @Test
+    public void pullingDownBringsInTheLinesAbove() {
+        CommandPaletteView view = palette();
+        view.setCallbacks(new CommandPaletteView.Callbacks() {
+            @Override public void onRowTapped(int index) { }
+            @Override public void onRowActionTapped(int index) { }
+            @Override public void onRowLongPressed(int index) { }
+            @Override public void onOutsideTapped() { }
+        });
+        view.setRows(overflowingList(), 0);
+        view.draw(new Canvas());
+        float y = view.filterBand().top - 60f;
+        long t = android.os.SystemClock.uptimeMillis();
+        view.onTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, 60f, y - 100f, 0));
+        view.onTouchEvent(android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE, 60f, y - 50f, 0));
+        view.onTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_MOVE, 60f, y, 0));
+        assertEquals(100f, view.scrollOffset(), 0.01f);
+        view.onTouchEvent(android.view.MotionEvent.obtain(t, t + 60, android.view.MotionEvent.ACTION_MOVE, 60f, y - 300f, 0));
+        assertEquals("the best match is the end", 0f, view.scrollOffset(), 0f);
+    }
+
+    /** Enough rows that the lines overflow the card's height. */
     private static List<CommandPaletteView.Row> overflowingList() {
         List<CommandPaletteView.Row> rows = new ArrayList<>();
         for (int i = 0; i < 60; i++)

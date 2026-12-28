@@ -58,7 +58,7 @@ public final class FrequentAppsSource {
         // Nothing else may have loaded it yet, or an icon pack emptied it since.
         if (!catalogue.hasLoadedApps()) catalogue.warmAsync(mChanged);
         Set<String> left = new HashSet<>(hidden().hiddenStableIds());
-        if (besidePins) left.addAll(pinnedIds());
+        if (besidePins) left.addAll(pinnedIds(mContext));
         LauncherUsageStatsStore usage = LauncherUsageStatsStore.getInstance(mContext);
         long now = System.currentTimeMillis();
         return FrequentApps.rank(all, show, left, id -> usage.use(id, now), FrequentApps.LIMIT);
@@ -66,9 +66,9 @@ public final class FrequentAppsSource {
 
     /** The stable ids of the pinned apps and of the apps in the pinned folders. */
     @NonNull
-    private Set<String> pinnedIds() {
+    static Set<String> pinnedIds(@NonNull Context context) {
         Set<String> ids = new HashSet<>();
-        for (PinnedItem item : LauncherConfigRepository.getInstance(mContext).loadPinnedItems()) {
+        for (PinnedItem item : LauncherConfigRepository.getInstance(context).loadPinnedItems()) {
             if (item instanceof PinnedAppItem) {
                 ids.add(((PinnedAppItem) item).appRef.stableId());
             } else if (item instanceof PinnedFolderItem) {
