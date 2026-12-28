@@ -326,7 +326,6 @@ com.termux.app.chrome.GlassSurfaceFactory.surface(float, float, float, boolean, 
 com.termux.app.chrome.GlassTouchLight.intensity()
 com.termux.app.chrome.GlassTouchLight.isHeld()
 com.termux.app.chrome.GradientRimDrawable.radiusPx()
-com.termux.app.chrome.GradientRimDrawable.startColor()
 com.termux.app.chrome.GroundStripView.chromeGroundUnder(Rect)
 com.termux.app.chrome.GroundStripView.drawUnder(Canvas, View, float, float, float, float, int)
 com.termux.app.chrome.GroundStripView.drawUnder(Canvas, View, float, float, float, float, int, boolean)

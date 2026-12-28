@@ -328,8 +328,7 @@ public final class GlassSurfaceFactory {
      */
     @NonNull
     public Drawable rimDrawable(float cornerRadiusPx) {
-        return new GradientRimDrawable(cornerRadiusPx, Math.max(1, Math.round(mSurfaces.dpToPx(1))),
-            GlassTokens.RIM_OVER_GLASS_START, GlassTokens.RIM_OVER_GLASS_END);
+        return GradientRimDrawable.overGlass(cornerRadiusPx, mSurfaces.dpToPx(1));
     }
 
     /**
