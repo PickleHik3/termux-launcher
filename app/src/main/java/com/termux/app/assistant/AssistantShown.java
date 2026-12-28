@@ -125,6 +125,11 @@ final class AssistantShown implements BashTool.Shown {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {
+            // It is remembered for as long as the chat, what it held is not.
+            synchronized (this) {
+                held.setLength(0);
+                held.trimToSize();
+            }
             done.countDown();
         }
     }

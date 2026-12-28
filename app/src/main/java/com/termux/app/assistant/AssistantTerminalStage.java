@@ -169,9 +169,9 @@ final class AssistantTerminalStage {
         return working && !elsewhere && messageId == answer && toldInView && job != null && isInTerminal(job.last(), false);
     }
 
-    /** Whether this answer's terminal can be hidden, or shown again: the word for it is the user's. */
+    /** Whether this answer's terminal is there to be hidden, or can be shown again: the word for it is the user's. */
     boolean canHide(long answer) {
-        return working && !elsewhere && messageId == answer && sheet.isWindowOpen();
+        return working && !elsewhere && messageId == answer && sheet.isWindowInView();
     }
 
     boolean canShow(long answer) {
