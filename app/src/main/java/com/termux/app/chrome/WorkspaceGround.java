@@ -33,6 +33,12 @@ public final class WorkspaceGround {
      */
     public static final int HOLE_STRIDE = 6;
 
+    /**
+     * Values per window for its dissolving sides ({@link com.termux.app.tiling.PushedEdge}): where the left, top,
+     * right and bottom fades end in clear, then the reach of each, 0 for a side that ends sharp; in screen px.
+     */
+    public static final int FADE_STRIDE = 8;
+
     private WorkspaceGround() {}
 
     /** Whether the screen point ({@code x}, {@code y}) stands in hole {@code index} of {@code holes}. */

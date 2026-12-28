@@ -5251,6 +5251,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWorkspaceHolesOf = desktop;
             mWorkspaceHoles = new com.termux.app.chrome.GroundStripView.Holes() {
                 @Override public int outlines(@NonNull float[] into) { return desktop.windowOutlinesOnScreen(into); }
+                @Override public void fades(@NonNull float[] into, int count) { desktop.windowFadesOnScreen(into, count); }
                 @Override public float loneBottom() { return desktop.loneBottomOnScreen(); }
             };
             strip.setStackHoles(mWorkspaceHoles);

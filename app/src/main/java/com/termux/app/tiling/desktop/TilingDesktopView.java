@@ -979,7 +979,34 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mShownRight = Float.POSITIVE_INFINITY;
         getLocationOnScreen(mOutlineAt);
         mShownBottom = getClipChildren() ? mOutlineAt[1] + getHeight() : Float.POSITIVE_INFINITY;
+        int room = into.length / OUTLINE_STRIDE * FADE_STRIDE;
+        if (mOutlineFades.length < room) mOutlineFades = new float[room];
         return outlinesUnder(this, into, 0);
+    }
+
+    /** Values {@link #windowFadesOnScreen} writes per window. */
+    static final int FADE_STRIDE = com.termux.app.chrome.WorkspaceGround.FADE_STRIDE;
+    /** How each window of the last walk dissolves at its sides; grown once to the asker's room. */
+    @NonNull private float[] mOutlineFades = new float[0];
+
+    /** How the first {@code count} windows of the last {@link #windowOutlinesOnScreen} dissolve at their sides. */
+    public void windowFadesOnScreen(@NonNull float[] into, int count) {
+        System.arraycopy(mOutlineFades, 0, into, 0, count * FADE_STRIDE);
+    }
+
+    /** Window {@code i}'s dissolving sides, from its outline {@code into} at {@code at} before its page cuts it. */
+    private void fadesOf(@NonNull View child, @NonNull float[] into, int at, int i) {
+        int to = i * FADE_STRIDE;
+        java.util.Arrays.fill(mOutlineFades, to, to + FADE_STRIDE, 0f);
+        if (!(child instanceof PaneFrame) || !((PaneFrame) child).fadesCut()) return;
+        PaneFrame frame = (PaneFrame) child;
+        // The fades end where the frame's clip does, scaled as the frame is.
+        float scaleX = (into[at + 2] - into[at]) / Math.max(1, frame.mClip.width());
+        float scaleY = (into[at + 3] - into[at + 1]) / Math.max(1, frame.mClip.height());
+        for (int side = 0; side < 4; side++) {
+            mOutlineFades[to + side] = into[at + side];
+            mOutlineFades[to + 4 + side] = frame.mCutReach[side] * (side % 2 == 0 ? scaleX : scaleY);
+        }
     }
 
     @NonNull private final float[] mRestOutline = new float[OUTLINE_STRIDE];
@@ -1064,7 +1091,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (ground >= 1f) continue;
             if (child instanceof PaneFrame || child instanceof FloatFrame) {
                 int at = count * OUTLINE_STRIDE;
-                if (outlineOnScreen(child, into, at) && cutToShown(into, at)) {
+                if (!outlineOnScreen(child, into, at)) continue;
+                fadesOf(child, into, at, count);
+                if (cutToShown(into, at)) {
                     into[at + 5] = ground;
                     count++;
                 }

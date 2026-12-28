@@ -101,9 +101,25 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         default float loneBottom() {
             return Float.NaN;
         }
+
+        /**
+         * Writes how the first {@code count} windows of the last {@link #outlines} dissolve at their
+         * sides ({@link WorkspaceGround#FADE_STRIDE} values each), so the tint comes in as they go:
+         * what is left at the edge is the margin's own ground. Allocates nothing.
+         */
+        default void fades(@NonNull float[] into, int count) {
+            java.util.Arrays.fill(into, 0, count * WorkspaceGround.FADE_STRIDE, 0f);
+        }
     }
 
     private static final int MAX_HOLES = 24;
+    @NonNull private final float[] mFadeScratch = new float[MAX_HOLES * WorkspaceGround.FADE_STRIDE];
+    /** The windows' dissolving sides, in the order of {@link #mHoleNow}. */
+    @NonNull private final float[] mFadeNow = new float[MAX_HOLES * WorkspaceGround.FADE_STRIDE];
+    @NonNull private final float[] mReachScratch = new float[4];
+    @NonNull private final com.termux.app.tiling.PushedEdgeFade mFade = new com.termux.app.tiling.PushedEdgeFade();
+    /** Takes what its layer holds away from what is under it. */
+    @NonNull private final Paint mTakePaint = takePaint();
     /** Base chrome cards that can stand as holes at once: the Dock, the top bar, the pills, the keyboard. */
     private static final int MAX_CHROME = 16;
     @Nullable private Holes mHoles;
@@ -784,7 +800,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         int values = count * WorkspaceGround.HOLE_STRIDE;
         boolean same = count == mHoleCount && windows == mWindowHoleCount;
         for (int i = 0; same && i < values; i++) same = mCutScratch[i] == mHoleNow[i];
+        int fades = windows * WorkspaceGround.FADE_STRIDE;
+        if (windows > 0) holes.fades(mFadeScratch, windows);
+        for (int i = 0; same && i < fades; i++) same = mFadeScratch[i] == mFadeNow[i];
         if (same) return;
+        System.arraycopy(mFadeScratch, 0, mFadeNow, 0, fades);
         System.arraycopy(mCutScratch, 0, mHoleNow, 0, values);
         mHoleCount = count;
         mWindowHoleCount = windows;
@@ -1187,9 +1207,87 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                 boolean jFades = !jCard && laidIn(j) > 0f, iFades = !iCard && laid > 0f;
                 if (jCard != iCard ? jCard : jFades != iFades ? iFades : j < i) canvas.clipOutPath(mHolePaths[j]);
             }
+            // Where a window dissolves the tint is in already, by as much as the window has gone.
+            boolean fades = dissolves(i);
+            if (fades) {
+                int at = i * WorkspaceGround.HOLE_STRIDE;
+                canvas.saveLayer(mHoleNow[at], mHoleNow[at + 1], mHoleNow[at + 2], mHoleNow[at + 3], null);
+            }
             canvas.translate(mOwn[0], mOwn[1]);
             drawTint(canvas, mOwn[0], mOwn[1], left, top, right, bottom, mStackColor, alpha, false, 0);
+            canvas.translate(-mOwn[0], -mOwn[1]);
+            if (fades) {
+                eraseSides(canvas, i);
+                canvas.restore();
+            }
             canvas.restore();
+        }
+    }
+
+    /** Whether hole {@code i} is a window with a side that dissolves ({@link Holes#fades}). */
+    private boolean dissolves(int i) {
+        if (i >= mWindowHoleCount) return false;
+        int at = i * WorkspaceGround.FADE_STRIDE + 4;
+        return mFadeNow[at] > 0f || mFadeNow[at + 1] > 0f || mFadeNow[at + 2] > 0f || mFadeNow[at + 3] > 0f;
+    }
+
+    /** Takes what {@code canvas} (in screen px) holds away as window {@code i} dissolves, on the window's own curve. */
+    private void eraseSides(@NonNull Canvas canvas, int i) {
+        int at = i * WorkspaceGround.FADE_STRIDE;
+        System.arraycopy(mFadeNow, at + 4, mReachScratch, 0, 4);
+        mFade.erase(canvas, mReachScratch, mFadeNow[at], mFadeNow[at + 1], mFadeNow[at + 2], mFadeNow[at + 3]);
+    }
+
+    /**
+     * The ground coming in where window {@code i} dissolves, by as much as the window has gone, so its
+     * edge ends in the same ground as the margin beside it. A band a side, each less those before it,
+     * so a corner two fades share is laid once; only a band's own size is drawn into a layer.
+     */
+    private void drawDissolving(@NonNull Canvas canvas, int i, float left, float top, float right, float bottom,
+                                int glassAlpha) {
+        float laid = laidIn(i);
+        if (laid >= 1f) return;
+        float tint = (mStackColor >>> 24) / 255f;
+        int alpha = Math.round(255f * (1f - laid) / (1f - tint * laid));
+        int hole = i * WorkspaceGround.HOLE_STRIDE;
+        int fade = i * WorkspaceGround.FADE_STRIDE;
+        // What no band has taken yet.
+        float l = mHoleNow[hole];
+        float t = mHoleNow[hole + 1];
+        float r = mHoleNow[hole + 2];
+        float b = mHoleNow[hole + 3];
+        for (int side = 0; side < 4 && l < r && t < b; side++) {
+            float reach = mFadeNow[fade + 4 + side];
+            if (reach <= 0f) continue;
+            float edge = mFadeNow[fade + side];
+            float bandLeft = l;
+            float bandTop = t;
+            float bandRight = r;
+            float bandBottom = b;
+            // On whole pixels, so two bands meet without a seam.
+            switch (side) {
+                case 0: l = bandRight = Math.min(r, Math.round(edge + reach)); break;
+                case 1: t = bandBottom = Math.min(b, Math.round(edge + reach)); break;
+                case 2: r = bandLeft = Math.max(l, Math.round(edge - reach)); break;
+                default: b = bandTop = Math.max(t, Math.round(edge - reach)); break;
+            }
+            if (bandLeft >= bandRight || bandTop >= bandBottom) continue;
+            int save = canvas.save();
+            canvas.translate(-mOwn[0], -mOwn[1]);
+            canvas.clipRect(bandLeft, bandTop, bandRight, bandBottom);
+            for (int j = 0; j < mHoleCount; j++) {
+                int at = j * WorkspaceGround.HOLE_STRIDE;
+                if (j != i && mHoleNow[at] < bandRight && mHoleNow[at + 2] > bandLeft
+                    && mHoleNow[at + 1] < bandBottom && mHoleNow[at + 3] > bandTop) canvas.clipOutPath(mHolePaths[j]);
+            }
+            canvas.saveLayer(bandLeft, bandTop, bandRight, bandBottom, null);
+            canvas.translate(mOwn[0], mOwn[1]);
+            drawTint(canvas, mOwn[0], mOwn[1], left, top, right, bottom, mStackColor, alpha, false, glassAlpha);
+            canvas.translate(-mOwn[0], -mOwn[1]);
+            canvas.saveLayer(bandLeft, bandTop, bandRight, bandBottom, mTakePaint);
+            canvas.drawColor(0xFF000000);
+            eraseSides(canvas, i);
+            canvas.restoreToCount(save);
         }
     }
 
@@ -1274,6 +1372,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                     bottom + mOwn[1], mStackColor, Math.round(255f * shown), false,
                     bareGlass ? Math.round(mBareGlassAlpha * shown) : 0);
                 canvas.restore();
+            }
+            for (int i = 0; i < mWindowHoleCount; i++) {
+                if (!dissolves(i)) continue;
+                tintPath();
+                drawDissolving(canvas, i, left + mOwn[0], top + mOwn[1], right + mOwn[0], bottom + mOwn[1],
+                    bareGlass ? mBareGlassAlpha : 0);
             }
             // The chrome cards are holes; part way from Home, or under a bare window's ground,
             // they still show the part their glass lays (chromeTintAlpha), as a stored one does.
@@ -1595,6 +1699,13 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     private static Paint erasePaint() {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+        return paint;
+    }
+
+    @NonNull
+    private static Paint takePaint() {
+        Paint paint = new Paint();
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
         return paint;
     }
 

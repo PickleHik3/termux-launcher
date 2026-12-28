@@ -5399,6 +5399,20 @@ public class TilingDesktopTest {
         assertEquals(com.termux.app.tiling.PushedEdge.RIGHT, right.dissolvingSides());
         assertEquals("it shows out to the view's side, past the room's",
             inRoot(view)[0] + view.getWidth(), inRoot(right)[0] + right.getClipBounds().right, 1);
+
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        float[] fades = new float[8 * TilingDesktopView.FADE_STRIDE];
+        int count = desktop.windowOutlinesOnScreen(outlines);
+        desktop.windowFadesOnScreen(fades, count);
+        int dissolving = 0;
+        for (int i = 0; i < count; i++) {
+            int at = i * TilingDesktopView.FADE_STRIDE;
+            if (fades[at + 6] <= 0f) continue;
+            dissolving++;
+            assertEquals("the tint comes in from where the pane ends", outlines[i * TilingDesktopView.OUTLINE_STRIDE + 2],
+                fades[at + 2], 1f);
+        }
+        assertEquals("the pushed pane alone", 1, dissolving);
     }
 
     /** The same lift on a pane also pushed sideways: it drew over the window beside it. */

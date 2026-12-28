@@ -627,6 +627,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mView.windowOutlinesOnScreen(into);
     }
 
+    /** How those windows dissolve at their sides, as {@link TilingDesktopView#windowFadesOnScreen} writes it. */
+    public void windowFadesOnScreen(@NonNull float[] into, int count) {
+        mView.windowFadesOnScreen(into, count);
+    }
+
     /** Where the bare window in front ends at rest, px on screen, however the Workspaces slide; NaN with none. */
     public float loneBottomOnScreen() {
         return mBareFront == TilingStack.NO_PANE ? Float.NaN
