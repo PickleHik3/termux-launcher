@@ -8177,6 +8177,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         super.onWindowVisibilityChanged(visibility);
         // Icons given back on a trim while the launcher was away are read again on its return.
         if (visibility == VISIBLE) mButtonArt.shown();
+        else mButtonArt.hidden();
     }
 
     @Override
