@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The user guide as files an agent reads and searches like any others (ADR 0077 §4): one file a
+ * The user guide as files an agent reads and searches like any others (ADR 0078 §4): one file a
  * page, written from the guide index packed into the app, into the Assistant's own folder. Written
  * again only when the app's guide is another than the one that lies there.
  */

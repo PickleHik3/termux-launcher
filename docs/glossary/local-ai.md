@@ -3,7 +3,7 @@
 Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
 **Agent**, **Guided**:
-The two ways the Assistant answers (ADR 0077). An agent is an online model that takes tools: it reads and
+The two ways the Assistant answers (ADR 0078). An agent is an online model that takes tools: it reads and
 changes files, runs commands and calls the launcher until it answers with words (`AgentLoop`). A guided
 model, every on-device one, gets one request with what the app picked for the question.
 _Avoid_: agent mode, tool turn
@@ -71,7 +71,7 @@ The user guide (`docs/en`) packed into the APK at build time for the Assistant's
 entry a heading, with the page, the heading's anchor, its text and its **asked as** lines, the ways a
 person would ask for that section, written as `<!-- asked: one | two -->` under the heading. Built
 every build, never committed (`bundleGuideIndex`, read by `GuideIndex`). A guided model gets the best
-sections with the question (`AssistantHelpTurn`); an agent reads the pages as files (ADR 0077).
+sections with the question (`AssistantHelpTurn`); an agent reads the pages as files (ADR 0078).
 _Avoid_: docs bundle, embeddings, knowledge base
 
 **Launcherctl**:

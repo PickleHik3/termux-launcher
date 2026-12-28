@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Assistant's terminal as an agent's tools (ADR 0077 §5): for what needs a terminal, where
+ * The Assistant's terminal as an agent's tools (ADR 0078 §5): for what needs a terminal, where
  * {@code bash} has none. A program that asks questions, one that keeps running, a Workspace of
  * panes, a terminal the user shares. Found with {@code tool_search}, and sent from the start while
  * the user shares a terminal. The page shows the terminal as it always did.

@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * Help answers from the user guide (the {@link GuideIndex} the APK carries) for a guided model: it
  * gets one request, with the best sections for the question added to it. An agent reads the guide
- * as files (ADR 0077).
+ * as files (ADR 0078).
  */
 final class AssistantHelpTurn {
     /** Sections a request carries, and the share of its window they may take. */

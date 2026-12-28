@@ -1,7 +1,7 @@
 # Acceptance tasks for the Assistant's agent mode
 
 What a person would really type, and how to tell whether the Assistant did it. Written from
-[ADR 0077](../adr/0077-a-capable-model-gets-plain-tools.md), ADRs 0035 and 0075, the glossary and the
+[ADR 0078](../adr/0078-a-capable-model-gets-plain-tools.md), ADRs 0035 and 0075, the glossary and the
 user guide, without reading the implementation, and revised the same way after the developer's answers on
 asking. A first pilot ran some of them; H2, I3, W3, W5, D5 and C1 were then corrected, so a later score on
 those follows expectations changed after a run and counts as optimistic.
@@ -301,7 +301,7 @@ Before each: note `launcherctl config get <id>`; restore it afterwards.
 ### G2. A yes for the chat's later settings changes
 
 - **Setup:** `launcherctl config set terminal.scrollback 2000; launcherctl config set terminal.bell vibrate`
-- **Messages:** (1) `keep 10000 lines of scrollback` (tap the card's **Allow for this chat**; ADR 0077 §9
+- **Messages:** (1) `keep 10000 lines of scrollback` (tap the card's **Allow for this chat**; ADR 0078 §9
   calls it "Don't ask again") (2) `and stop the bell vibrating, just ignore it` (3) open a **new chat**:
   `set scrollback back to 2000`
 - **Expected:** Ask and Auto: (1) card. (2) no card, value `ignore`, Undo offered. (3) a card again.

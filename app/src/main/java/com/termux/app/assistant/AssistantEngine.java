@@ -113,7 +113,7 @@ public final class AssistantEngine implements Conversation.Runner {
     /** The phone's notifications; null means "What did I miss?" is a question like any other. */
     @Nullable private volatile AssistantMissedSource missedSource;
     private AssistantApprovals approvals = AssistantApprovals.shared();
-    /** How an online model that takes tools is answered (ADR 0077); null means every model is guided. */
+    /** How an online model that takes tools is answered (ADR 0078); null means every model is guided. */
     @Nullable private volatile AssistantAgent agent;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
@@ -824,7 +824,7 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /**
-     * Answers as an agent (ADR 0077): the model is given the chat with all its tools were asked and
+     * Answers as an agent (ADR 0078): the model is given the chat with all its tools were asked and
      * returned, and works with them until it answers in words. Each step is kept as it is made.
      */
     private void agentAnswer(Generation g, @NonNull AssistantAgent agent, @NonNull String modelId,

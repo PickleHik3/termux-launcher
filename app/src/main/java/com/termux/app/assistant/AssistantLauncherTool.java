@@ -21,7 +21,7 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * The launcher as an agent's tool (ADR 0077 §4): its settings, found by words, read and changed.
+ * The launcher as an agent's tool (ADR 0078 §4): its settings, found by words, read and changed.
  * A change is written through the registry and the applier, as Settings and launcherctl write it,
  * so a value the setting does not allow is refused; what was changed stands on the answer's card,
  * where Undo puts it back. The rest of the launcher the model drives with launcherctl in bash.

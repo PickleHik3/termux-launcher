@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
-/** When the Assistant asks before a tool runs (ADR 0077 §8). */
+/** When the Assistant asks before a tool runs (ADR 0078 §8). */
 public enum ApprovalMode {
     /** Before anything that changes something. */
     ASK,
