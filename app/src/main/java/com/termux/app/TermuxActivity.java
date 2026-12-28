@@ -27535,6 +27535,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.terminal.inappkeyboard.ScreenColours screen = mKeyboardColours.worn();
         int ink = controlBarInk(), accent = resolveAzGestureAccentColor();
         if (mFloatingHandleArt != null) mFloatingHandleArt.wear(screen, ink, accent);
+        if (mFloatingKeyboardFrame instanceof FloatingKeyboardFrame)
+            ((FloatingKeyboardFrame) mFloatingKeyboardFrame).setScreenColours(screen);
         com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
         if (grip == null) return;
         // A floating keyboard wears its own handle in its card; the peek card still stands for it away.

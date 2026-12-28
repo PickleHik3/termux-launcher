@@ -93,6 +93,19 @@ public class FloatingKeyboardFrameTest {
 
     // ------------------------------------------------------------------- the card
 
+    /** On a card in a screen effect's colours the resize mark is in their ink; without one, the theme's again. */
+    @Test
+    public void theResizeMarkIsInTheInkOfTheColoursTheCardWears() {
+        FloatingKeyboardFrame frame = newHostedFrame();
+        int theme = frame.gripColor();
+        com.termux.app.chrome.RetroCase stone = com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, com.termux.app.chrome.RetroCase.Finish.STONE, 0);
+        frame.setScreenColours(ScreenColours.of(stone, 100));
+        assertEquals(stone.ink, frame.gripColor());
+        frame.setScreenColours(null);
+        assertEquals(theme, frame.gripColor());
+    }
+
     /** The handle stands in the card's top rim: the card is the keys and a 3dp rim, no row more. */
     @Test
     public void theHandleIsPartOfTheTopRimAndAddsNoHeight() {

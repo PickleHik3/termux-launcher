@@ -609,6 +609,18 @@ public class EditModeLooksCardsTest {
         assertTrue(find(layer, "CRT").isSelected());
     }
 
+    /** The CRT's own rows come in below the effects, so the low sheet rises for them; another effect leaves it. */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void theSheetRisesForTheCrtsRows() {
+        openLook("none");
+        find(layer, "TFT").performClick();
+        idle();
+        assertFalse(controller.sheetRaised());
+        find(layer, "CRT").performClick();
+        idle();
+        assertTrue(controller.sheetRaised());
+    }
+
     /** One tile stands for every CRT: it is ringed in each colour, and goes back to the one last worn. */
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
     @Test public void theCrtComesBackAsItWasAfterAnotherEffect() {
