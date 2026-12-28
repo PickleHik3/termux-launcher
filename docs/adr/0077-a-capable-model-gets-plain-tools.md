@@ -1,0 +1,70 @@
+---
+status: accepted
+date: 2026-12-29
+amends: 0035 (a capable model's settings change may apply without a tap, once the user said so for the chat), 0075 §2 and §4 (commands ask by risk, not each one; the everyday command is a program, not a terminal)
+---
+
+# A capable model gets plain tools, a small one stays guided
+
+Decided with the developer on 2026-12-29.
+
+The Assistant was built for a model on the phone: a window of 2048 to 4096 tokens, a shortlist of
+eight settings the app picks, guide parts sent with the question. Online models were then let in
+through the same engine with tools added beside it (ADR 0075). They inherited every limit made for
+the small one: the on-device model's window, a chat sent as text with no memory of what a tool
+printed, a shell as the only way to touch a file, and a card before each `ls`.
+
+## Decision
+
+1. **Two ways to answer, chosen by what the model can do.** *Guided* is the engine as it was, for a
+   model that takes no tools or has a small window: nothing in ADR 0035 or 0022 changes for it.
+   *Agent* is for a model that takes tools and has room for them. Where a model runs does not
+   decide; today every on-device model is guided and every online model that takes tools is an
+   agent.
+2. **The agent is a loop and a list of tools** (`assistant/agent`): the model answers or calls
+   tools, the app runs them and sends back what they returned, until the model answers with words.
+   The loop knows no tool by name. A tool is a name, a schema, a risk for the arguments it was given
+   and a run (`AgentTool`); adding one is adding a class.
+3. **The tools are the plain ones of a Linux machine**: `read`, `write`, `edit`, `ls`, `grep`,
+   `bash`, and `tool_search`, which brings in those not sent with every request. The file tools run
+   in the app; `bash` is a program started for that one command, so its output and exit code are
+   exact and nothing is guessed from a screen.
+4. **The launcher is one tool.** Settings, panes, Workspaces, apps and notifications are reached
+   through `launcher`, which calls what `launcherctl` calls, so the tool and the command cannot
+   differ. Help is the guide as files the model reads and searches like any others.
+5. **The Assistant's terminal stays, as the place for what needs a terminal**: a program that asks
+   questions, one that keeps running, a Workspace of panes. The page shows it as before. Its tools
+   come through `tool_search`. What `bash` runs shows on the page as it prints.
+6. **The system prompt is short and the user's to change** (Settings), with a reset. The app adds
+   what only it knows and the user need not write: the phone, the shell, the prefix, the date, where
+   the guide lies. It is the same for every request of a chat.
+7. **A chat keeps what its tools were asked and what they returned**, and sends it again with the
+   next question. When it no longer fits the model's window the oldest part is summed up, not
+   dropped. The window is the served model's own, never the on-device model's.
+8. **Asking goes by risk**, in one of three modes the user picks:
+
+   | Mode | Asks before |
+   |---|---|
+   | Ask | anything that changes something |
+   | Auto (the default) | what deletes, or overwrites outside the chat's folder |
+   | Full | nothing |
+
+   In every mode these ask: a root action, typing in a terminal the user shared, sending
+   notifications to a service. "Allow for this chat" holds as in ADR 0075 §2: for that chat, until
+   the process ends, never written down. Telling a harmful command from a harmless one is a guess
+   from its words (`BashRisk`): it is a seat belt for mistakes, not a wall.
+9. **A settings change asks with its card**, as in ADR 0035, and the card may be told "Don't ask
+   again": later changes of that chat then apply at once, each checked against the registry and each
+   with Undo. The registry's check is never skipped.
+10. **Each chat has a folder of its own** to work in; what it writes elsewhere is the user's files.
+    Nothing walls it off: it is the same user as every other program here.
+
+## Consequences
+
+- `AssistantEngine` loses its online branches once the agent answers for those models; the guide
+  tools and the settings shortlist are then the guided way's alone.
+- The limits of ADR 0075 (24 rounds, 6000 characters of one output) become a budget the loop keeps
+  and a cut the tools make of their own output, head and tail.
+- A model on the user's own server is an agent when it takes tools, however small it is. If such a
+  model does badly, whether the user may pick Guided for it is still to be decided; the app does not
+  guess from a name.
