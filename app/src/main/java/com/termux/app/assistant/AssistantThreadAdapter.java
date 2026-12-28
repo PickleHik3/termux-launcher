@@ -59,8 +59,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
         }
 
-        /** Goes to the chat whose answer waits for the user's word. */
-        default void openAskingChat() {
+        /** Goes to the chat a waiting question waits for. */
+        default void openChat(long chatId) {
+        }
+
+        /** Stops the answer a waiting question waits for. */
+        default void stopChat(long chatId) {
+        }
+
+        /** Shows the list of chats. */
+        default void openChats() {
         }
 
         /** Goes to pane {@code pane} the chat worked in, 0 for the newest it set up. */
@@ -521,9 +529,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------ status
 
-    /** The status line: a request queued behind another says so at the end, and leads to one that waits for the user. */
+    /** A question that is not answered yet says at the end what it waits for, and under it what can be done about that. */
     private static final class StatusHolder extends Holder {
         private final TextView text;
+        private final TextView action;
+        @Nullable private Conversation.Waits waits;
 
         /** The error's status row: the unsure mini alone; the error card under it says what went wrong. */
         static StatusHolder unsure(@NonNull Context context) {
@@ -536,21 +546,57 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         StatusHolder(@NonNull Context context, @Nullable Actions actions) {
             super(new LinearLayout(context));
             LinearLayout row = (LinearLayout) itemView;
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setGravity(Gravity.END);
             text = AssistantUi.text(context);
-            row.addView(text);
+            row.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             text.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-            if (actions != null) text.setOnClickListener(v -> actions.openAskingChat());
+            text.setMinHeight(AssistantUi.dp(context, 27));
+            action = AssistantUi.text(context);
+            row.addView(action, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            action.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            action.setMinHeight(AssistantUi.dp(context, 48));
+            AssistantUi.setVisible(action, false);
+            action.setOnClickListener(v -> {
+                Conversation.Waits now = waits;
+                if (actions == null || now == null) return;
+                switch (now.what) {
+                    case ANSWER:
+                        actions.stopChat(now.chatId);
+                        break;
+                    case USER:
+                        actions.openChat(now.chatId);
+                        break;
+                    default:
+                        actions.openChats();
+                }
+            });
         }
 
         @Override
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
-            boolean leads = AssistantRows.ASKS_ELSEWHERE.equals(row.text);
-            AssistantUi.bodySmall(text, leads ? p.primary : p.onSurfaceVariant);
-            text.setText(leads ? R.string.assistant_waiting_elsewhere : R.string.assistant_waiting);
-            text.setMinHeight(AssistantUi.dp(text.getContext(), leads ? 48 : 27));
-            text.setClickable(leads);
+            waits = row.waits;
+            Conversation.Waits.What what = waits == null ? Conversation.Waits.What.MODEL : waits.what;
+            AssistantUi.bodySmall(text, p.onSurfaceVariant);
+            AssistantUi.bodySmall(action, p.primary);
+            AssistantUi.setVisible(action, what != Conversation.Waits.What.MODEL);
+            switch (what) {
+                case ANSWER:
+                    text.setText(row.text.isEmpty() ? text.getContext().getString(R.string.assistant_waiting_chat)
+                        : text.getContext().getString(R.string.assistant_waiting_answer, row.text));
+                    action.setText(R.string.assistant_waiting_stop);
+                    break;
+                case USER:
+                    text.setText(R.string.assistant_waiting_elsewhere);
+                    action.setText(R.string.assistant_waiting_open);
+                    break;
+                case PLACE:
+                    text.setText(R.string.assistant_waiting_chat);
+                    action.setText(R.string.assistant_waiting_chats);
+                    break;
+                default:
+                    text.setText(R.string.assistant_waiting);
+            }
         }
     }
 

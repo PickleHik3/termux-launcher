@@ -70,6 +70,8 @@ public final class AssistantRows {
         @Nullable public AssistantMissed missed;
         /** A CARD row's card: the settings changes or links the answer is. */
         @Nullable public SettingsCard card;
+        /** What a WAITING row waits for; {@link #text} is the title of the chat it names. */
+        @Nullable public Conversation.Waits waits;
         /** What the card looked like when the row was built, so a later state change reads as a change. */
         @NonNull private String cardSignature = "";
 
@@ -148,6 +150,15 @@ public final class AssistantRows {
         }
 
         @NonNull
+        static Row ofWaiting(long messageId, @NonNull Context context) {
+            Conversation.Waits waits = context.waits == null ? Conversation.Waits.FOR_MODEL : context.waits;
+            Row row = new Row(Type.WAITING, messageId, context.waitsTitle, false, false, false, false, null, false, "q" + messageId);
+            row.waits = waits;
+            row.cardSignature = waits.what + " " + waits.chatId;
+            return row;
+        }
+
+        @NonNull
         static Row ofMissed(long messageId, @NonNull AssistantMissed missed, @NonNull String text, boolean live, boolean newest) {
             Row row = new Row(Type.MISSED, messageId, missed.kind == AssistantMissed.Kind.ASKS ? text : "", live, false, false,
                 newest, null, false, "m" + messageId);
@@ -199,8 +210,9 @@ public final class AssistantRows {
         public boolean terminalHides, terminalShows;
         /** Whether a pane the chat worked in is still there, by its number (0: the Workspace set up last) and name. */
         @NonNull public java.util.function.BiPredicate<Integer, String> stillThere = (pane, name) -> false;
-        /** Another chat's answer waits for the user's word, and this one's questions behind it. */
-        public boolean asksElsewhere;
+        /** What the chat's waiting questions wait for, null for the model; and the title of the chat it names. */
+        @Nullable Conversation.Waits waits;
+        @NonNull String waitsTitle = "";
         /** The model that reads what a command prints. */
         @NonNull public String modelName = "";
         /** The summary the running answer is, with the lines that have come; null for any other answer. */
@@ -208,9 +220,6 @@ public final class AssistantRows {
         /** The settings cards of this process's answers, by message; null for none. */
         @Nullable public java.util.Map<Long, SettingsCard> cards;
     }
-
-    /** A WAITING row's text when what it waits for is the user's word in another chat. */
-    static final String ASKS_ELSEWHERE = "asks";
 
     private AssistantRows() {
     }
@@ -271,7 +280,7 @@ public final class AssistantRows {
                         kind == ErrorKind.MEMORY && context.offerE2b, "e" + m.id));
                     break;
                 case AssistantMessage.STATE_WAITING:
-                    rows.add(new Row(Type.WAITING, m.id, context.asksElsewhere ? ASKS_ELSEWHERE : "", false, false, false, false, null, false, "q" + m.id));
+                    rows.add(Row.ofWaiting(m.id, context));
                     break;
                 default:
                     SettingsCard card = context.cards == null ? null : context.cards.get(m.id);

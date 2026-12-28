@@ -59,13 +59,16 @@ final class AssistantChatsView extends FrameLayout {
     static final class Data {
         @NonNull final List<AssistantChatGroups.Item> items;
         @NonNull final Map<Long, CharSequence> previews;
+        /** What a chat does now, in a word; none for a chat at rest. */
+        @NonNull final Map<Long, String> states;
         final boolean anyChats;
         @NonNull final String query;
 
         Data(@NonNull List<AssistantChatGroups.Item> items, @NonNull Map<Long, CharSequence> previews,
-             boolean anyChats, @NonNull String query) {
+             @NonNull Map<Long, String> states, boolean anyChats, @NonNull String query) {
             this.items = items;
             this.previews = previews;
+            this.states = states;
             this.anyChats = anyChats;
             this.query = query;
         }
@@ -390,6 +393,13 @@ final class AssistantChatsView extends FrameLayout {
             time.setText(AssistantChatGroups.timeLabel(c.updatedMs, System.currentTimeMillis(), TimeZone.getDefault(),
                 Locale.getDefault(), android.text.format.DateFormat.is24HourFormat(context)));
             CharSequence text = d == null ? null : d.previews.get(c.id);
+            String state = d == null ? null : d.states.get(c.id);
+            if (state != null) {
+                SpannableString said = new SpannableString(state);
+                if (!current) said.setSpan(new ForegroundColorSpan(palette.primary), 0, state.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                said.setSpan(new StyleSpan(Typeface.BOLD), 0, state.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text = text == null || text.length() == 0 ? said : TextUtils.concat(said, "  ·  ", text);
+            }
             preview.setText(text == null ? "" : text);
             String description = displayTitle(c) + ", " + time.getText() + (text == null ? "" : ", " + text);
             itemView.setContentDescription(current

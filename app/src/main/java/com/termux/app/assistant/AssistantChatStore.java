@@ -200,16 +200,18 @@ public final class AssistantChatStore implements Conversation.Store {
         return out;
     }
 
-    /** The oldest answer still waiting for the model, in any chat, or null. */
-    @Nullable
-    public synchronized AssistantMessage oldestWaiting() {
+    /** The answers that wait for a model or their turn, oldest first. */
+    @NonNull
+    public synchronized List<AssistantMessage> waiting() {
+        List<AssistantMessage> out = new ArrayList<>();
         SQLiteDatabase database = getDb();
-        if (database == null) return null;
+        if (database == null) return out;
         try (Cursor c = database.rawQuery(
             "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide, job FROM messages "
-                + "WHERE state = ? ORDER BY id LIMIT 1", new String[]{AssistantMessage.STATE_WAITING})) {
-            return c.moveToFirst() ? readMessage(c) : null;
+                + "WHERE state = ? ORDER BY id", new String[]{AssistantMessage.STATE_WAITING})) {
+            while (c.moveToNext()) out.add(readMessage(c));
         }
+        return out;
     }
 
     @Nullable

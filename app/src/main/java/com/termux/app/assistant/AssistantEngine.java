@@ -44,9 +44,10 @@ import java.util.function.Supplier;
  * Runs the Assistant's answers. It is process-scoped (it holds only the application context), so an
  * answer keeps streaming and is saved when the page is left.
  *
- * <p>One answer runs at a time: {@link #send} and {@link #retry} are refused while one is running
- * (the page shows Stop). The request carries no model, so the runtime serves the launcher's default
- * assistant model. The answer is saved at most every {@link #PERSIST_INTERVAL_MS} and once more at
+ * <p>A chat has one answer at a time: {@link #send} and {@link #retry} are refused while it has one
+ * (the page shows Stop). Chats answer side by side, up to {@link #MOST_ONLINE} with an online model and
+ * one on the phone, whose memory holds one model at work; a question past that waits and is answered in
+ * its turn ({@link #waits}). The answer is saved at most every {@link #PERSIST_INTERVAL_MS} and once more at
  * the end; {@link #liveText} has the text as it is right now. Listeners are called on the main
  * thread.
  */
@@ -57,6 +58,11 @@ public final class AssistantEngine implements Conversation.Runner {
     static final long NOTIFY_INTERVAL_MS = 50L;
     /** Used when the serving window cannot be read. */
     static final int FALLBACK_WINDOW_TOKENS = 4096;
+    /**
+     * How many chats an online model answers at once. Each may hold a shell, a program and a screen, and
+     * free services allow few requests a minute: more would mostly wait for each other out of sight.
+     */
+    static final int MOST_ONLINE = 4;
 
     public interface Listener {
         void onMessageChanged(long chatId, long messageId);
@@ -111,7 +117,12 @@ public final class AssistantEngine implements Conversation.Runner {
     @Nullable private volatile AssistantAgent agent;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
-    @Nullable private Generation current;
+    /** The answer each chat has now, the one that began first first. Guarded by {@link #lock}. */
+    private final java.util.Map<Long, Generation> running = new java.util.LinkedHashMap<>();
+    /** The answers of a chat that has a thread, which run one after another there: a stopped one ends before the next begins. */
+    private final java.util.Map<Long, java.util.ArrayDeque<Generation>> lines = new java.util.HashMap<>();
+    /** The waiting answers that found no place, and whether it was one on the phone. Guarded by {@link #lock}. */
+    private java.util.Map<Long, Boolean> placeless = java.util.Collections.emptyMap();
     private volatile boolean modelReady = true;
 
     /** Where the running answer is, from the request's events. */
@@ -133,6 +144,11 @@ public final class AssistantEngine implements Conversation.Runner {
         /** The answer to redo, for a retry; 0 for a send. */
         final long retryMessageId;
         volatile long messageId;
+        /** The model it is answered with, and whether that runs on the phone; set with {@link #placed}. */
+        @Nullable String modelId;
+        boolean onPhone;
+        /** It has one of the places there are. Guarded by the engine's lock. */
+        boolean placed;
         final StringBuilder text = new StringBuilder();
         /** What the answer said before each round of its work in the terminal; {@link #text} is the current round's. */
         final StringBuilder said = new StringBuilder();
@@ -236,7 +252,7 @@ public final class AssistantEngine implements Conversation.Runner {
     public static synchronized AssistantEngine getInstance(@NonNull Context context) {
         if (sInstance == null) {
             Context app = context.getApplicationContext();
-            ExecutorService stream = Executors.newSingleThreadExecutor(r -> daemon(r, "assistant-stream"));
+            ExecutorService stream = Executors.newCachedThreadPool(r -> daemon(r, "assistant-stream"));
             ExecutorService control = Executors.newSingleThreadExecutor(r -> daemon(r, "assistant-control"));
             Handler main = new Handler(Looper.getMainLooper());
             sInstance = new AssistantEngine(AssistantChatStore.getInstance(app), new TaiChatTransport(app),
@@ -306,11 +322,34 @@ public final class AssistantEngine implements Conversation.Runner {
         listeners.remove(listener);
     }
 
-    /** True while an answer is running and has not been stopped. */
+    /** The answer of the chat that runs and was not stopped; null for none. Called with the lock held. */
+    @Nullable
+    private Generation runningIn(long chatId) {
+        Generation g = running.get(chatId);
+        return g == null || g.stopped ? null : g;
+    }
+
+    /** The answer being written as message {@code messageId}; null when it is none. Called with the lock held. */
+    @Nullable
+    private Generation writing(long messageId) {
+        if (messageId != 0L) for (Generation g : running.values()) if (g.messageId == messageId) return g;
+        return null;
+    }
+
+    @NonNull
     @Override
-    public boolean isGenerating() {
+    public List<Long> generatingChats() {
+        List<Long> chats = new java.util.ArrayList<>();
         synchronized (lock) {
-            return current != null && !current.stopped;
+            for (Generation g : running.values()) if (!g.stopped) chats.add(g.chatId);
+        }
+        return chats;
+    }
+
+    @Override
+    public boolean isGenerating(long chatId) {
+        synchronized (lock) {
+            return runningIn(chatId) != null;
         }
     }
 
@@ -330,12 +369,17 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public AssistantJob liveJob(long messageId) {
         synchronized (lock) {
-            if (current == null || current.messageId != messageId) return null;
-            AssistantAgentTurn agent = current.agent;
-            if (agent != null) return agent.job();
-            AssistantTerminalTurn turn = current.terminal;
-            return turn == null ? null : turn.job();
+            return jobOf(writing(messageId));
         }
+    }
+
+    @Nullable
+    private static AssistantJob jobOf(@Nullable Generation g) {
+        if (g == null) return null;
+        AssistantAgentTurn agent = g.agent;
+        if (agent != null) return agent.job();
+        AssistantTerminalTurn turn = g.terminal;
+        return turn == null ? null : turn.job();
     }
 
     @Override
@@ -362,35 +406,29 @@ public final class AssistantEngine implements Conversation.Runner {
     public void deleteAllChats() {
         // The chats first: a question that waits behind the answer finds none to be asked in.
         store.deleteAllChats();
-        stop();
+        for (long chat : generatingChats()) stop(chat);
         approvals.forgetAllChats();
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endAllChats();
         notifyChats();
     }
 
-    /** The id of the answer being written, or 0. */
+    /** The id of the answer being written in the chat, or 0. */
     @Override
-    public long generatingMessageId() {
+    public long generatingMessageId(long chatId) {
         synchronized (lock) {
-            return current == null || current.stopped ? 0L : current.messageId;
+            Generation g = runningIn(chatId);
+            return g == null ? 0L : g.messageId;
         }
     }
 
-    /** The chat the answer being written belongs to, or -1. */
-    @Override
-    public long generatingChatId() {
-        synchronized (lock) {
-            return current == null || current.stopped ? -1L : current.chatId;
-        }
-    }
-
-    /** The phase of the answer being written; NONE when there is none. */
+    /** The phase of the answer being written in the chat; NONE when there is none. */
     @NonNull
     @Override
-    public AnswerPhase answerPhase() {
+    public AnswerPhase answerPhase(long chatId) {
         synchronized (lock) {
-            return current == null || current.stopped ? AnswerPhase.NONE : current.phase;
+            Generation g = runningIn(chatId);
+            return g == null ? AnswerPhase.NONE : g.phase;
         }
     }
 
@@ -399,8 +437,8 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public String liveText(long messageId) {
         synchronized (lock) {
-            Generation g = current;
-            if (g == null || g.messageId != messageId) return null;
+            Generation g = writing(messageId);
+            if (g == null) return null;
             synchronized (g) {
                 if (g.done) return null;
                 if (g.missed != null) return waits(AssistantMissed.read(textOf(g), g.missed.apps, false));
@@ -412,14 +450,14 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /**
      * Stores the user's message and starts the answer. Returns false, and does nothing, when an
-     * answer is already running or the text is empty.
+     * answer is already running in the chat or the text is empty. Where no place is free the answer waits.
      */
     @Override
     public boolean send(long chatId, @NonNull String text) {
         if (text.trim().isEmpty()) return false;
         Generation g = new Generation(chatId, text, 0L);
         if (!begin(g)) return false;
-        streamExecutor.execute(() -> run(g));
+        start(g);
         return true;
     }
 
@@ -456,21 +494,58 @@ public final class AssistantEngine implements Conversation.Runner {
         if (ready) drainWaiting();
     }
 
+    /** Starts what waits and finds a place, oldest first, one of each chat; and notes what is left waiting for one. */
     private void drainWaiting() {
         if (!modelReady) return;
         controlExecutor.execute(() -> {
-            if (!modelReady || isGenerating()) return;
-            AssistantMessage w = store.oldestWaiting();
-            if (w == null) return;
-            Generation g = new Generation(w.chatId, null, w.id);
-            if (!begin(g)) return;
-            streamExecutor.execute(() -> run(g));
+            if (!modelReady) return;
+            List<AssistantMessage> waiting = store.waiting();
+            String modelId = waiting.isEmpty() ? null : modelId();
+            java.util.Set<Long> chats = new java.util.HashSet<>();
+            java.util.Map<Long, Boolean> left = new java.util.HashMap<>();
+            List<Generation> begun = new java.util.ArrayList<>();
+            List<AssistantMessage> told = new java.util.ArrayList<>();
+            synchronized (lock) {
+                for (AssistantMessage w : waiting) {
+                    if (!chats.add(w.chatId) || runningIn(w.chatId) != null) continue;
+                    Generation g = new Generation(w.chatId, null, w.id);
+                    if (place(g, modelId)) {
+                        put(g);
+                        begun.add(g);
+                    } else {
+                        left.put(w.id, g.onPhone);
+                        if (!placeless.containsKey(w.id)) told.add(w);
+                    }
+                }
+                placeless = left;
+            }
+            for (Generation g : begun) start(g);
+            for (AssistantMessage w : told) notifyMessage(w.chatId, w.id);
         });
+    }
+
+    /** What the waiting answer {@code messageId} waits for, as things stand now. */
+    @NonNull
+    @Override
+    public Conversation.Waits waits(long messageId) {
+        synchronized (lock) {
+            Boolean onPhone = modelReady ? placeless.get(messageId) : null;
+            if (onPhone == null) return Conversation.Waits.FOR_MODEL;
+            long asking = -1L;
+            for (Generation g : running.values()) {
+                if (g.stopped || !g.placed || g.onPhone != onPhone) continue;
+                if (onPhone) return new Conversation.Waits(Conversation.Waits.What.ANSWER, g.chatId);
+                AssistantJob job = jobOf(g);
+                if (asking < 0L && job != null && job.asks()) asking = g.chatId;
+            }
+            return onPhone ? Conversation.Waits.FOR_MODEL : asking > 0L
+                ? new Conversation.Waits(Conversation.Waits.What.USER, asking) : new Conversation.Waits(Conversation.Waits.What.PLACE, -1L);
+        }
     }
 
     /**
      * Runs the answer again for the user message before it. Only the newest message of a chat can
-     * be retried, and only an answer. Returns false when that does not hold or one is running.
+     * be retried, and only an answer. Returns false when that does not hold or the chat has one running.
      */
     @Override
     public boolean retry(long messageId) {
@@ -482,28 +557,65 @@ public final class AssistantEngine implements Conversation.Runner {
             || AssistantMessage.STATE_STREAMING.equals(message.state)) return false;
         Generation g = new Generation(message.chatId, null, messageId);
         if (!begin(g)) return false;
-        streamExecutor.execute(() -> run(g));
+        start(g);
         return true;
     }
 
+    /** Makes it the chat's answer; false when the chat has one. Its place is found on its own thread. */
     private boolean begin(Generation g) {
         synchronized (lock) {
-            if (current != null && !current.stopped) return false;
-            current = g;
+            if (runningIn(g.chatId) != null) return false;
+            put(g);
             return true;
         }
     }
 
+    private void put(Generation g) {
+        running.remove(g.chatId);
+        running.put(g.chatId, g);
+    }
+
+    /** Gives it one of the places there are for its model; false when all are taken. Called with the lock held. */
+    private boolean place(Generation g, @Nullable String modelId) {
+        g.modelId = modelId;
+        g.onPhone = !TaiCallerRequests.isRemoteModel(modelId);
+        int taken = 0;
+        for (Generation each : running.values()) if (each != g && each.placed && !each.stopped && each.onPhone == g.onPhone) taken++;
+        g.placed = taken < (g.onPhone ? 1 : MOST_ONLINE);
+        return g.placed;
+    }
+
+    /** Runs the answer on a thread of its chat's, after the one before it there has ended. */
+    private void start(Generation g) {
+        synchronized (lock) {
+            java.util.ArrayDeque<Generation> line = lines.get(g.chatId);
+            if (line != null) {
+                line.add(g);
+                return;
+            }
+            lines.put(g.chatId, new java.util.ArrayDeque<>());
+        }
+        streamExecutor.execute(() -> {
+            for (Generation next = g; next != null; ) {
+                run(next);
+                synchronized (lock) {
+                    next = lines.get(g.chatId).poll();
+                    if (next == null) lines.remove(g.chatId);
+                }
+            }
+        });
+    }
+
     /**
-     * Stops the running answer. It is marked stopped at once, keeping the text it has; its own
-     * request is cancelled (a waiting one leaves the queue), no other.
+     * Stops the answer running in the chat, no other. It is marked stopped at once, keeping the text it
+     * has; its own request is cancelled (a waiting one leaves the queue).
      */
     @Override
-    public void stop() {
+    public void stop(long chatId) {
         final Generation g;
         synchronized (lock) {
-            g = current;
-            if (g == null || g.stopped) return;
+            g = runningIn(chatId);
+            if (g == null) return;
             g.stopped = true;
         }
         controlExecutor.execute(() -> {
@@ -528,11 +640,16 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private void run(Generation g) {
         long now = clock.getAsLong();
+        String modelId = g.placed ? null : modelId();
+        boolean placed;
+        synchronized (lock) {
+            placed = g.placed || g.stopped || place(g, modelId);
+        }
+        String state = placed ? AssistantMessage.STATE_STREAMING : AssistantMessage.STATE_WAITING;
         if (g.userText != null) {
             long userId = store.appendMessage(g.chatId, AssistantMessage.ROLE_USER, g.userText,
                 AssistantMessage.STATE_COMPLETE, now);
-            long answerId = userId < 0 ? -1L : store.appendMessage(g.chatId, AssistantMessage.ROLE_ASSISTANT, "",
-                AssistantMessage.STATE_STREAMING, now);
+            long answerId = userId < 0 ? -1L : store.appendMessage(g.chatId, AssistantMessage.ROLE_ASSISTANT, "", state, now);
             if (answerId < 0) {
                 clear(g);
                 // First: the chats' reload would otherwise drop the gone chat's page before the text came back.
@@ -545,7 +662,7 @@ public final class AssistantEngine implements Conversation.Runner {
         } else {
             g.messageId = g.retryMessageId;
             AssistantMessage before = store.message(g.messageId);
-            store.updateMessage(g.messageId, "", AssistantMessage.STATE_STREAMING, null, now);
+            store.updateMessage(g.messageId, "", state, null, now);
             if (before != null && AssistantMissed.isCard(before.card)) store.setCard(g.messageId, null);
             store.setThinking(g.messageId, null, null);
             store.setMoodTag(g.messageId, null);
@@ -553,8 +670,20 @@ public final class AssistantEngine implements Conversation.Runner {
             store.deleteAgentSteps(g.messageId);
             cards.remove(g.messageId);
         }
+        if (!placed) {
+            synchronized (lock) {
+                placeless = new java.util.HashMap<>(placeless);
+                placeless.put(g.messageId, g.onPhone);
+            }
+            clear(g);
+        }
         notifyChats();
         notifyMessage(g.chatId, g.messageId);
+        if (!placed) {
+            // One may have become free meanwhile.
+            drainWaiting();
+            return;
+        }
         if (g.stopped) {
             finish(g, AssistantMessage.STATE_STOPPED, null);
             return;
@@ -578,7 +707,7 @@ public final class AssistantEngine implements Conversation.Runner {
         if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
         String system = null;
         JSONArray tools = null;
-        String modelId = modelId();
+        String modelId = g.modelId;
         boolean remote = TaiCallerRequests.isRemoteModel(modelId);
         AssistantMissedSource notifications = missedSource;
         boolean tells = !remote || notifications != null && Boolean.TRUE.equals(notifications.sends());
@@ -934,8 +1063,8 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public AssistantMissed liveMissed(long messageId) {
         synchronized (lock) {
-            Generation g = current;
-            AssistantMissed missed = g == null || g.messageId != messageId ? null : g.missed;
+            Generation g = writing(messageId);
+            AssistantMissed missed = g == null ? null : g.missed;
             return missed == null ? null : missed.with(AssistantMissed.read(textOf(g), missed.apps, false), false);
         }
     }
@@ -1556,7 +1685,7 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private void clear(Generation g) {
         synchronized (lock) {
-            if (current == g) current = null;
+            running.remove(g.chatId, g);
         }
     }
 

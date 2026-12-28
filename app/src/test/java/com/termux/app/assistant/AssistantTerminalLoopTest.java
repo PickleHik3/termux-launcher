@@ -48,7 +48,7 @@ public class AssistantTerminalLoopTest {
     private AssistantTerminal.Result result = new AssistantTerminal.Result("ok", 0, false);
     private final AtomicLong clock = new AtomicLong(1000);
     private Runnable whileRunning = () -> { };
-    private Runnable whileAsked = () -> this.engine.stop();
+    private Runnable whileAsked = () -> ConversationFakes.stopAll(this.engine);
     private String model = "remote/openai/gpt-oss-120b";
     private File file;
     private AssistantChatStore store;
@@ -420,7 +420,7 @@ public class AssistantTerminalLoopTest {
     @Test
     public void stopWhileACommandRunsInterruptsIt() throws Exception {
         result = new AssistantTerminal.Result("serving", null, true);
-        whileRunning = engine::stop;
+        whileRunning = () -> ConversationFakes.stopAll(engine);
         AssistantMessage answer = ask("serve it", run("npm start"), "never sent");
         assertEquals(java.util.Arrays.asList("npm start", "interrupt"), typed);
         assertEquals(1, bodies.size());
@@ -431,7 +431,7 @@ public class AssistantTerminalLoopTest {
     @Test
     public void stopWhileTheModelThinksEndsWhatItLeftRunning() throws Exception {
         result = new AssistantTerminal.Result("compiling", null, true);
-        ask("build it", run("make"), (Runnable) engine::stop);
+        ask("build it", run("make"), (Runnable) () -> ConversationFakes.stopAll(engine));
         assertEquals(java.util.Arrays.asList("make", "interrupt"), typed);
     }
 
@@ -441,7 +441,7 @@ public class AssistantTerminalLoopTest {
         typed.clear();
         result = new AssistantTerminal.Result("serving", null, true);
         ask("serve it", run("npm start"), "It serves.");
-        ask("thanks", (Runnable) engine::stop);
+        ask("thanks", (Runnable) () -> ConversationFakes.stopAll(engine));
         assertFalse(typed.contains("interrupt"));
     }
 
@@ -481,7 +481,7 @@ public class AssistantTerminalLoopTest {
         whileAsked = engine::deleteAllChats;
         replies.addAll(java.util.Arrays.asList(run("rm -r notes"), "never sent"));
         assertTrue(engine.send(chat, "clean up"));
-        assertFalse(engine.isGenerating());
+        assertFalse(ConversationFakes.answers(engine));
         assertEquals(java.util.Collections.singletonList("end all"), typed);
         assertTrue(store.listChats(null).isEmpty());
     }

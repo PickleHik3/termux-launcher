@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_chats_button">Чаты</string>
+    <string name="assistant_chats_button_asks">Чаты. Один из них ждёт вашего ответа</string>
     <string name="assistant_new_chat">Новый чат</string>
     <string name="assistant_chat_title_new">Новый чат</string>
     <string name="assistant_title">Ассистент</string>
@@ -22,6 +23,14 @@
     <string name="assistant_status_responding">Отвечает</string>
     <string name="assistant_waiting">Ожидание модели</string>
     <string name="assistant_waiting_elsewhere">Другой чат ждёт вашего ответа</string>
+    <string name="assistant_waiting_chat">Ожидание завершения другого чата</string>
+    <string name="assistant_waiting_answer">Ожидание ответа в чате «%1$s»</string>
+    <string name="assistant_waiting_stop">Остановить тот ответ</string>
+    <string name="assistant_waiting_open">Открыть тот чат</string>
+    <string name="assistant_waiting_chats">Показать чаты</string>
+    <string name="assistant_chat_works">Работает</string>
+    <string name="assistant_chat_asks">Ждёт вашего ответа</string>
+    <string name="assistant_chat_waits">Ожидает</string>
     <string name="assistant_stopped">Остановлено</string>
     <string name="assistant_speed_tps">%1$s ток/с</string>
     <string name="assistant_speed_seconds">%1$s с</string>

@@ -65,6 +65,7 @@ final class AssistantChatView extends LinearLayout {
     }
 
     private final ImageButton chatsButton;
+    private boolean chatsAsk;
     private final TextView title;
     private final TextView chip;
     private final ImageButton newChat;
@@ -714,6 +715,7 @@ final class AssistantChatView extends LinearLayout {
     void applyPalette(@NonNull AssistantUi.Palette p) {
         palette = p;
         AssistantUi.tint(chatsButton, p.onSurface);
+        markChats();
         AssistantUi.tint(newChat, newChat.isEnabled() ? p.onSurface : AssistantUi.disabledInk(p));
         AssistantUi.typeWeight(title, 17f, 24f, 600, p.onSurface);
         AssistantUi.typeWeight(heading, 26f, 32f, 600, p.onSurface);
@@ -741,6 +743,29 @@ final class AssistantChatView extends LinearLayout {
         applyChip();
         setRecent(recent);
         fillMissed();
+    }
+
+    /** Another chat waits for the user's word: a dot on the button that leads there. */
+    void setChatsAsk(boolean ask) {
+        if (ask == chatsAsk) return;
+        chatsAsk = ask;
+        markChats();
+    }
+
+    private void markChats() {
+        Context context = getContext();
+        chatsButton.setContentDescription(context.getString(chatsAsk ? R.string.assistant_chats_button_asks : R.string.assistant_chats_button));
+        if (!chatsAsk) {
+            chatsButton.setForeground(null);
+            return;
+        }
+        int size = AssistantUi.dp(context, 8), in = AssistantUi.dp(context, 9);
+        android.graphics.drawable.LayerDrawable dot = new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[] {AssistantUi.fill(palette.primary, size / 2)});
+        dot.setLayerSize(0, size, size);
+        dot.setLayerGravity(0, Gravity.TOP | Gravity.END);
+        dot.setLayerInset(0, 0, in, in, 0);
+        chatsButton.setForeground(dot);
     }
 
     void setTitle(@NonNull String text) {

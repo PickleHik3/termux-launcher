@@ -2,6 +2,7 @@
 <resources>
     <!-- The Assistant page (ADR 0022). Plain copy from the wave 1 spec sheets. -->
     <string name="assistant_chats_button">Chats</string>
+    <string name="assistant_chats_button_asks">Chats. One is waiting for your answer</string>
     <string name="assistant_new_chat">New chat</string>
     <string name="assistant_chat_title_new">New chat</string>
     <string name="assistant_title">Assistant</string>
@@ -23,6 +24,14 @@
     <string name="assistant_status_responding">Responding</string>
     <string name="assistant_waiting">Waiting for the model</string>
     <string name="assistant_waiting_elsewhere">Another chat is waiting for your answer</string>
+    <string name="assistant_waiting_chat">Waiting for another chat to finish</string>
+    <string name="assistant_waiting_answer">Waiting for the answer in “%1$s”</string>
+    <string name="assistant_waiting_stop">Stop that answer</string>
+    <string name="assistant_waiting_open">Open that chat</string>
+    <string name="assistant_waiting_chats">See chats</string>
+    <string name="assistant_chat_works">Working</string>
+    <string name="assistant_chat_asks">Waits for your answer</string>
+    <string name="assistant_chat_waits">Waiting</string>
     <string name="assistant_stopped">Stopped</string>
     <string name="assistant_speed_tps">%1$s tok/s</string>
     <string name="assistant_speed_seconds">%1$s s</string>
