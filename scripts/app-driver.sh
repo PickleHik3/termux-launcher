@@ -299,13 +299,13 @@ as_it_was() { # [KEEP]
 }
 answers() { [ -n "$(front)" ]; }
 restart() { a stop "$PKG" >/dev/null 2>&1; start; within 30 answers; }
-# Setup shows the card only to someone who said yes to AI, and that answer is a preference: written while
-# the app is stopped, or the running app writes its own back.
+# Setup shows the card only to someone who said yes to AI, and that answer is a preference. Written before
+# the stop: Android brings a stopped home screen back at once, and it reads its preferences then.
 ai() {
     local f=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
-    a stop "$PKG" >/dev/null 2>&1
     tshell "grep -q 'name=\"setup_wants_ai\"' $f || sed -i 's|</map>|<boolean name=\"setup_wants_ai\" value=\"true\" /></map>|' $f
         sed -i 's|name=\"setup_wants_ai\" value=\"false\"|name=\"setup_wants_ai\" value=\"true\"|' $f" >/dev/null
+    a stop "$PKG" >/dev/null 2>&1
     a shell am start -W -n "$ACT" --ez com.termux.app.extra.SHOW_SETUP_CARDS true \
         --es com.termux.app.extra.SETUP_CARD_ID ai >/dev/null 2>&1
     within 30 sees "$(sed -n 's/.*<string name="tai_welcome_title">\(.*\)<\/string>.*/\1/p' "$ROOT"/app/src/main/res/values/*.xml | head -n 1)" || die "the list of models did not open; see $(shot stuck)"
