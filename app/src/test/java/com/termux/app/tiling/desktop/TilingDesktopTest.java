@@ -5634,12 +5634,14 @@ public class TilingDesktopTest {
         pushAcross(desktop, 0, 100f);
         assertEquals(com.termux.app.tiling.PushedEdge.RIGHT, frame(desktop, 3).dissolvingSides());
         assertEquals(inRoot(view)[0] + view.getWidth(), shownAcross(frame(desktop, 3))[1], 1f);
+        assertEquals("nor does the page cut it short", 0f, view.cutLeftPx(1), 1f);
 
         desktop.run(TilingInput.Command.NEW_WINDOW);
         desktop.focusPane(1);
         idle();
         assertTrue("but not under a third window's own half", shownAcross(frame(desktop, 3))[1]
             < inRoot(view)[0] + view.getWidth());
+        assertTrue("where the page keeps that window out", view.cutLeftPx(1) > 1f);
     }
 
     /** Two panes pushed towards each other from windows side by side took the tint away between them. */
