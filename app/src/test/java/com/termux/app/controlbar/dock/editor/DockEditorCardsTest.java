@@ -76,6 +76,69 @@ public class DockEditorCardsTest {
             com.termux.app.controlbar.ControlBar.actionValueName(context, button, "docked")), chosen);
     }
 
+    /**
+     * The hub, 2026-12-28: the app list under "App…" could not be scrolled. The card was 65 px taller
+     * than the sheet it stands in, and the sheet took every drag, so apps past the eighth were out of reach.
+     */
+    @Test
+    public void theAppListScrollsInACardTallerThanItsSheet() {
+        Context context = new android.view.ContextThemeWrapper(mContext,
+            com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        java.util.List<DockEditorApps.App> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 60; i++) {
+            many.add(new DockEditorApps.App(new com.termux.app.launcher.model.LauncherAppEntry(
+                new com.termux.app.launcher.model.AppRef("app" + i, "Main"), "App " + i, null)));
+        }
+        DockEditorApps apps = new DockEditorApps() {
+            @Override public android.graphics.drawable.Drawable iconOf(App app) { return null; }
+            @Override public java.util.List<App> allApps() { return many; }
+            @Override public void fieldFocus(android.view.View field, boolean focused) { }
+        };
+        android.widget.ScrollView sheet = new android.widget.ScrollView(context);
+        android.widget.FrameLayout holder = new android.widget.FrameLayout(context);
+        sheet.addView(holder);
+        DockEditorController controller = new DockEditorController((DockEditorController.Host)
+            java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {DockEditorController.Host.class}, (proxy, method, args) -> null));
+        DockEditorCards.build(DockEditorController.Card.APP, holder, controller, apps);
+        int width = 400;
+        holder.measure(android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.UNSPECIFIED);
+        int height = holder.getMeasuredHeight() - 60;
+        sheet.measure(android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY));
+        sheet.layout(0, 0, width, height);
+        org.junit.Assert.assertTrue("the sheet itself can scroll", sheet.canScrollVertically(1));
+
+        float from = height - 20f;
+        long down = android.os.SystemClock.uptimeMillis();
+        touch(sheet, down, 0, android.view.MotionEvent.ACTION_DOWN, from);
+        for (int step = 1; step <= 10; step++)
+            touch(sheet, down, step * 16L, android.view.MotionEvent.ACTION_MOVE, from - step * 15f);
+        touch(sheet, down, 300, android.view.MotionEvent.ACTION_CANCEL, from - 150f);
+
+        org.junit.Assert.assertTrue("the drag scrolls the list",
+            list(holder).computeVerticalScrollOffset() > 0);
+    }
+
+    private static void touch(android.view.View view, long down, long after, int action, float y) {
+        android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + after, action, 200f, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    private static androidx.recyclerview.widget.RecyclerView list(android.view.ViewGroup root) {
+        for (int i = 0; i < root.getChildCount(); i++) {
+            android.view.View child = root.getChildAt(i);
+            if (child instanceof androidx.recyclerview.widget.RecyclerView)
+                return (androidx.recyclerview.widget.RecyclerView) child;
+            androidx.recyclerview.widget.RecyclerView found = child instanceof android.view.ViewGroup
+                ? list((android.view.ViewGroup) child) : null;
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     private static void collectChosen(android.view.View root, java.util.List<String> chosen) {
         if (root instanceof android.widget.TextView && root.isSelected())
             chosen.add(String.valueOf(((android.widget.TextView) root).getText()));
@@ -104,6 +167,18 @@ public class DockEditorCardsTest {
         String summary = DockEditorCards.describe(mContext, DockAct.action("window.new"));
         assertEquals(mContext.getString(R.string.dock_editor_act,
             mContext.getString(R.string.dock_editor_act_action), title), summary);
+    }
+
+    /** The hub, 2026-12-28: a Terminal button's card was titled "launcher:entry/terminal". */
+    @Test
+    public void anAppButtonIsNamedByItsApp() {
+        com.termux.app.launcher.data.LauncherAppDataProvider.resetForTest();
+        DockAct terminal = DockAct.app(com.termux.app.launcher.LauncherEntries.PACKAGE,
+            com.termux.app.launcher.LauncherEntries.TERMINAL);
+        String name = mContext.getString(R.string.launcher_entry_terminal);
+        assertEquals(name, DockEditorCards.buttonName(mContext, DockButton.of(terminal)));
+        assertEquals(mContext.getString(R.string.dock_editor_act,
+            mContext.getString(R.string.dock_editor_act_app), name), DockEditorCards.describe(mContext, terminal));
     }
 
     @Test
