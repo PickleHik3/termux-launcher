@@ -73,7 +73,8 @@ What you send to a feature that uses the online model goes to that service. Thes
 
 - the **Assistant**, and with it any program that uses the launcher's AI without naming a model. **Dawn** is
   one: it sends the note you have open when you open its chat, and can send it by itself while you write,
-  to read it and to give it a title;
+  to read it and to give it a title. To keep your notes on the phone, pick a model
+  on the phone in Dawn's own chat;
 - **Tidy dictation**, which sends the text, never the sound;
 - **App categories**, which sends your app list.
 

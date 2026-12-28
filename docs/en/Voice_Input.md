@@ -36,9 +36,8 @@ launcher asks which one you want.
   Terminal and Display, with the keyboard up, down, or not the launcher's at all. It is not on the
   row out of the box; add a **Dictation** button to the Dock in edit mode.
 - **The Android recognizer.** With **Speech engine** set to **Android system**, both keys open the
-  phone's recognizer and its result is typed directly, without the card. The on-device engine also
-  falls back to it, with a one-line notice, when it cannot start: the microphone refused, or the
-  runtime refusing the model.
+  phone's recognizer and its result is typed directly, without the card. It also takes over when
+  the on-device engine cannot start; see [Cleanup](#cleanup) for what that means for your words.
 
 Leaving the app stops listening. The text heard so far stays in the card.
 
@@ -141,8 +140,8 @@ online. You use it:
 
 - with **Android system**, **Use Google's** or **Use the phone's**;
 - when you swipe up on Enter and hold;
-- when the on-device engine cannot start: you refused the microphone, the model did not load, or the phone
-  cannot run one.
+- when the on-device engine cannot start: the microphone was refused or would not open, the phone cannot
+  run a speech model, or, with the voice key, the model did not load.
 
 A Polished
 result's line breaks are pasted only into programs that accept bracketed paste; elsewhere they are
