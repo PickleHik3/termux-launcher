@@ -133,14 +133,12 @@ public class RetroEffectBinderTest {
             shown[3] = 300f + 5f * i;
             binder.refresh();
             assertEquals("as large as it is shown", 300f + 12f * i, binder.mOnScreen.height, 0f);
-            assertEquals("not held", 0f, binder.mOnScreen.moving, 0f);
             assertEquals("on its rows", RetroUniforms.phase(-7f * i, period), binder.mOnScreen.phaseY, 0.01f);
         }
         on[0] = false;
         pane.layout(0, -71, 200, 279);
         binder.refresh();
-        assertEquals("landed", 0f, binder.mOnScreen.moving, 0f);
-        assertEquals(350f, binder.mOnScreen.height, 0f);
+        assertEquals("landed", 350f, binder.mOnScreen.height, 0f);
         assertEquals(RetroUniforms.phase(-71f, period), binder.mOnScreen.phaseY, 0.01f);
     }
 
@@ -201,53 +199,6 @@ public class RetroEffectBinderTest {
         dock.setVisibility(View.GONE);
         binder.refresh();
         assertEquals("no Dock", 1f, binder.mOnScreen.openBottom, 0f);
-    }
-
-    /**
-     * On its way to Home a pane keeps one picture for many frames, its shader run a few times and
-     * not once a frame; standing still again it has its rows exactly, whatever it passed.
-     */
-    @Test
-    public void aMovingPaneMakesFewEffectsAndEndsOnItsExactRows() {
-        RetroVeilView veil = veil();
-        veil.setLook(PaneRetroStyle.CRT, 1f);
-        veil.setShare(1f);
-        RetroEffectBinder binder = new RetroEffectBinder(pane, whole);
-        binder.setStyle(PaneRetroStyle.CRT);
-        int before = binder.mWraps;
-        for (int i = 1; i <= 30; i++) {
-            pane.setTranslationY(7 * i);
-            veil.setShare(1f - i / 60f);
-            binder.refresh();
-        }
-        assertTrue("made " + (binder.mWraps - before), binder.mWraps - before <= 6);
-
-        settle();
-        RetroUniforms still = new RetroUniforms();
-        still.copyFrom(binder.mOnScreen);
-        assertEquals(0.5f, still.veil, 0f);
-        assertEquals(RetroUniforms.phase(210f, still.period), still.phaseY, 0.001f);
-        binder.refresh();
-        assertTrue("nothing more at rest", still.equals(binder.mOnScreen));
-    }
-
-    /**
-     * The pane takes out of its picture exactly what the veil over it lays: all of it on the
-     * Workspace, part on the way Home, none on Home, where a Float draws its own lines.
-     */
-    @Test
-    public void thePaneFollowsTheVeilOverIt() {
-        RetroVeilView veil = veil();
-        veil.setLook(PaneRetroStyle.CRT, 1f);
-        RetroEffectBinder binder = new RetroEffectBinder(pane, whole);
-        binder.setStyle(PaneRetroStyle.CRT);
-        for (float share : new float[] {1f, 0.4f, 0f}) {
-            veil.setShare(share);
-            binder.refresh();
-            settle();
-            assertEquals(share, binder.mOnScreen.veil, 0f);
-            assertEquals("drawn only where some of it shows", share > 0f, veil.getVisibility() == View.VISIBLE);
-        }
     }
 
     /** Starfield is the panes' alone: no veil over the Dock and the top row. */
@@ -334,64 +285,6 @@ public class RetroEffectBinderTest {
             android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
     }
 
-    /**
-     * Pong 12-23: a terminal sliding in from under Home was drawn twice in its first frames, for
-     * no veil and then for a whole one, and one still out of sight was drawn as well.
-     */
-    @Test
-    public void aPaneComingIntoSightIsDrawnOnceAndNotBeforeItShows() {
-        RetroVeilView veil = veil();
-        veil.setLook(PaneRetroStyle.CRT, 1f);
-        veil.setShare(0f);
-        boolean[] held = {false};
-        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
-            @Override public float card(@NonNull View view, @NonNull float[] rect) {
-                return whole.card(view, rect);
-            }
-
-            @Override public boolean tiled() {
-                return true;
-            }
-
-            @Override public boolean carries() {
-                return true;
-            }
-
-            @Override public void carry(boolean on, @NonNull float[] by) {
-                held[0] = on;
-            }
-        });
-        int below = root.getHeight();
-        assertTrue("laid out", below > 100);
-        pane.setTranslationY(below + 50f);
-        binder.setStyle(PaneRetroStyle.CRT);
-        int rest = binder.mWraps;
-
-        pane.setTranslationY(below + 10f);
-        veil.setShare(0.02f);
-        binder.refresh();
-        assertFalse("nothing held out of sight", held[0]);
-        pane.setTranslationY(below - 20f);
-        veil.setShare(0.05f);
-        binder.refresh();
-        assertTrue("held from the first frame it shows", held[0]);
-        pane.setTranslationY(0f);
-        veil.setShare(1f);
-        binder.refresh();
-        assertEquals("the picture it waited in is the one it comes in with", rest, binder.mWraps);
-        settle();
-        assertEquals("its exact rows once it stands", rest + 1, binder.mWraps);
-
-        pane.setTranslationY(40f);
-        binder.refresh();
-        assertEquals("one as it sets off", rest + 2, binder.mWraps);
-        pane.setTranslationY(below + 50f);
-        veil.setShare(0f);
-        binder.refresh();
-        settle();
-        assertEquals("and none for landing out of sight", rest + 2, binder.mWraps);
-    }
-
     /** A touch tips a pane and shrinks it by a hair, over fifty frames; its picture is not made for each. */
     @Test
     public void aHairOfScaleMakesNoNewPicture() {
@@ -414,135 +307,109 @@ public class RetroEffectBinderTest {
         assertEquals("and its own size exactly", rest + 2, binder.mWraps);
     }
 
-    /** A Float on Home keeps its own lines while there is hardly a veil over it. */
-    @Test
-    public void aFloatOnHomeKeepsItsLinesThroughASmallDrag() {
-        RetroVeilView veil = veil();
-        veil.setLook(PaneRetroStyle.CRT, 1f);
-        veil.setShare(0f);
-        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+    /** What a pane says of its card and its layer; {@code held} is told whether its picture is held in one. */
+    @NonNull
+    private RetroEffectBinder.Shape holding(@NonNull boolean[] held, boolean tiled) {
+        return new RetroEffectBinder.Shape() {
             @Override public float card(@NonNull View view, @NonNull float[] rect) {
                 return whole.card(view, rect);
+            }
+
+            @Override public boolean tiled() {
+                return tiled;
             }
 
             @Override public boolean carries() {
                 return true;
             }
-        });
-        binder.setStyle(PaneRetroStyle.CRT);
-        int rest = binder.mWraps;
-        for (int px = 1; px <= 4; px++) {
-            pane.setTranslationY(-4f * px);
-            veil.setShare(0.01f * px);
-            binder.refresh();
-        }
-        assertEquals("no other picture", rest, binder.mWraps);
+
+            @Override public void carry(boolean on) {
+                held[0] = on;
+            }
+        };
     }
 
-    /**
-     * A pane that can hold its picture is drawn once as it sets off and once as it stands: the
-     * move and the veil's fade between them only scale the layer.
-     */
+    /** A pane on the move wears the picture it has, held as a layer; standing still it has its rows exactly. */
     @Test
-    public void aCarriedPaneIsDrawnOnceForTheWholeMove() {
-        RetroVeilView veil = veil();
-        veil.setLook(PaneRetroStyle.CRT, 1f);
-        veil.setShare(1f);
+    public void aMovingPaneKeepsItsPictureAndLandsOnItsExactRows() {
         boolean[] held = {false};
-        float[] scale = {1f, 1f, 1f};
-        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
-            @Override public float card(@NonNull View view, @NonNull float[] rect) {
-                return whole.card(view, rect);
-            }
-
-            @Override public boolean carries() {
-                return true;
-            }
-
-            @Override public void carry(boolean on, @NonNull float[] by) {
-                held[0] = on;
-                System.arraycopy(by, 0, scale, 0, 3);
-            }
-        });
+        RetroEffectBinder binder = new RetroEffectBinder(pane, holding(held, false));
         binder.setStyle(PaneRetroStyle.CRT);
         assertFalse("at rest it holds nothing", held[0]);
         int rest = binder.mWraps;
-        float last = 2f;
-        for (int step = 1; step <= 10; step++) {
-            pane.setTranslationY(40f * step);
-            veil.setShare(1f - step / 10f);
+        for (int i = 1; i <= 30; i++) {
+            pane.setTranslationY(7 * i);
             binder.refresh();
             assertTrue("held on the move", held[0]);
-            assertTrue("dimmer as the veil leaves it", scale[0] < last);
-            last = scale[0];
         }
-        assertTrue("the glass under it wears the lines it left out", (binder.glassTint() & 0xFF) < 0xFF);
-        assertEquals("a title bar round it wears none, as at rest", 0xFFFFFFFF, binder.groundTint());
-        assertEquals("one picture for the move", rest + 1, binder.mWraps);
+        assertEquals("no other picture for the move", rest, binder.mWraps);
         settle();
         assertFalse("let go at rest", held[0]);
-        assertEquals("and its own lines on Home", rest + 2, binder.mWraps);
-        assertEquals("nothing left for the glass", 0xFFFFFFFF, binder.glassTint());
+        assertEquals(rest + 1, binder.mWraps);
+        assertEquals(RetroUniforms.phase(210f, binder.mOnScreen.period), binder.mOnScreen.phaseY, 0.001f);
     }
 
     /**
-     * A pane riding the keyboard keeps its one picture through a frame, or a finger, that stands
-     * still on the way, and has its own again once it has landed.
+     * Pong 12-23: a terminal sliding in from under Home was drawn twice in its first frames, and one
+     * still out of sight was drawn as well.
      */
     @Test
-    public void aTravellingPaneHoldsItsPictureThroughAStop() {
-        RetroVeilView veil = veil();
-        veil.setLook(PaneRetroStyle.CRT, 1f);
-        veil.setShare(1f);
+    public void aPaneComesIntoSightInThePictureItWaitedIn() {
         boolean[] held = {false};
-        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
-            @Override public float card(@NonNull View view, @NonNull float[] rect) {
-                return whole.card(view, rect);
-            }
+        RetroEffectBinder binder = new RetroEffectBinder(pane, holding(held, true));
+        int below = root.getHeight();
+        assertTrue("laid out", below > 100);
+        pane.setTranslationY(below + 50f);
+        binder.setStyle(PaneRetroStyle.CRT);
+        int rest = binder.mWraps;
 
-            @Override public boolean carries() {
-                return true;
-            }
+        pane.setTranslationY(below + 11f);
+        binder.refresh();
+        assertFalse("nothing held out of sight", held[0]);
+        pane.setTranslationY(below - 20f);
+        binder.refresh();
+        assertTrue("held from the first frame it shows", held[0]);
+        pane.setTranslationY(1f);
+        binder.refresh();
+        assertEquals("the picture it waited in is the one it comes in with", rest, binder.mWraps);
+        settle();
+        assertEquals("its exact rows once it stands", rest + 1, binder.mWraps);
 
-            @Override public void carry(boolean on, @NonNull float[] by) {
-                held[0] = on;
-            }
-        });
+        pane.setTranslationY(40f);
+        binder.refresh();
+        pane.setTranslationY(below + 50f);
+        binder.refresh();
+        settle();
+        assertEquals("and none for going out of sight", rest + 1, binder.mWraps);
+    }
+
+    /** A pane riding the keyboard keeps its picture through a frame, or a finger, that stands still on the way. */
+    @Test
+    public void aTravellingPaneHoldsItsPictureThroughAStop() {
+        boolean[] held = {false};
+        RetroEffectBinder binder = new RetroEffectBinder(pane, holding(held, false));
         binder.setStyle(PaneRetroStyle.CRT);
         int rest = binder.mWraps;
         binder.setTravels(true);
         assertTrue("held before it has moved", held[0]);
-        pane.setTranslationY(40f);
+        pane.setTranslationY(41f);
         binder.refresh();
         settle();
         binder.refresh();
         assertTrue("held through the stop", held[0]);
-        assertEquals("one picture", rest + 1, binder.mWraps);
-        pane.setTranslationY(0f);
+        assertEquals("the same picture", rest, binder.mWraps);
         binder.setTravels(false);
         binder.refresh();
         settle();
         assertFalse(held[0]);
-        assertEquals(rest + 2, binder.mWraps);
+        assertEquals("its own rows once it has landed", rest + 1, binder.mWraps);
     }
 
     /** Under Overview the pane's program ran again in the sheet's glass on each of its frames (pong, 12-24). */
     @Test
     public void aPaneUnderASheetOfGlassHoldsThePictureItHasUntilTheSheetIsGone() {
         boolean[] held = {false};
-        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
-            @Override public float card(@NonNull View view, @NonNull float[] rect) {
-                return whole.card(view, rect);
-            }
-
-            @Override public boolean carries() {
-                return true;
-            }
-
-            @Override public void carry(boolean on, @NonNull float[] by) {
-                held[0] = on;
-            }
-        });
+        RetroEffectBinder binder = new RetroEffectBinder(pane, holding(held, false));
         binder.setStyle(PaneRetroStyle.CRT);
         binder.refresh();
         int rest = binder.mWraps;

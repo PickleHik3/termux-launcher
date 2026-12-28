@@ -145,8 +145,8 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             }
 
             @Override
-            public void carry(boolean on, @NonNull float[] scale) {
-                setCarried(on, scale);
+            public void carry(boolean on) {
+                setCarried(on);
             }
 
             @Override
@@ -167,16 +167,15 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     public interface GlassListener {
         /**
          * The picture is bent by {@code bend} over {@code rect}, in this frame's own px and reused,
-         * and the glass under it is multiplied by {@code tint}, the ground round it by
-         * {@code groundTint} (RGB, white for nothing).
+         * and the glass under it and the ground round it are multiplied by {@code tint} (RGB, white
+         * for nothing).
          */
-        void onGlass(float bend, @NonNull float[] rect, int tint, int groundTint);
+        void onGlass(float bend, @NonNull float[] rect, int tint);
     }
 
     @androidx.annotation.Nullable private GlassListener mGlassListener;
     private float mToldBend;
     private int mToldTint;
-    private int mToldGroundTint;
     private final float[] mToldRect = new float[4];
 
     /** Who hears it from now on, told at once; null for nobody. */
@@ -192,14 +191,11 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         if (listener == null) return;
         float bend = retroBend(mBendRect);
         int tint = mRetroEffect.glassTint();
-        int groundTint = mRetroEffect.groundTint();
-        if (bend == mToldBend && tint == mToldTint && groundTint == mToldGroundTint
-            && java.util.Arrays.equals(mBendRect, mToldRect)) return;
+        if (bend == mToldBend && tint == mToldTint && java.util.Arrays.equals(mBendRect, mToldRect)) return;
         mToldBend = bend;
         mToldTint = tint;
-        mToldGroundTint = groundTint;
         System.arraycopy(mBendRect, 0, mToldRect, 0, 4);
-        listener.onGlass(bend, mToldRect, tint, groundTint);
+        listener.onGlass(bend, mToldRect, tint);
     }
 
     /** Scratch for {@link #retroBend} and the points mapped through it. */
@@ -691,7 +687,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     private void syncLayer() {
         boolean layered = mTiltLayered || mCarried;
         if (layered && getLayerType() == LAYER_TYPE_NONE) {
-            setLayerType(LAYER_TYPE_HARDWARE, mCarryPaint);
+            setLayerType(LAYER_TYPE_HARDWARE, null);
             mOwnsLayer = true;
         } else if (!layered && mOwnsLayer) {
             setLayerType(LAYER_TYPE_NONE, null);
@@ -744,30 +740,12 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         canvas.drawRenderNode(picture);
     }
 
-    /** Multiplies the carried layer ({@link #setCarried}); no filter while it is white. */
-    @NonNull private final Paint mCarryPaint = new Paint();
-    @NonNull private final float[] mCarryScale = {1f, 1f, 1f};
-
-    /**
-     * Holds the frame, effect and all, as one layer while the pane moves, multiplied by
-     * {@code scale}, RGB. A layer the size of the pane, for as long as the move lasts.
-     */
+    /** Holds the frame, effect and all, as one layer the size of the pane, for as long as a move lasts. */
     @androidx.annotation.VisibleForTesting
-    void setCarried(boolean on, @NonNull float[] scale) {
-        boolean scaled = on && !java.util.Arrays.equals(scale, mCarryScale);
-        if (on == mCarried && !scaled) return;
+    void setCarried(boolean on) {
+        if (on == mCarried) return;
         mCarried = on;
-        if (on) System.arraycopy(scale, 0, mCarryScale, 0, 3);
-        else java.util.Arrays.fill(mCarryScale, 1f);
-        boolean white = mCarryScale[0] == 1f && mCarryScale[1] == 1f && mCarryScale[2] == 1f;
-        mCarryPaint.setColorFilter(white ? null : new android.graphics.ColorMatrixColorFilter(
-            new float[] {
-                mCarryScale[0], 0f, 0f, 0f, 0f,
-                0f, mCarryScale[1], 0f, 0f, 0f,
-                0f, 0f, mCarryScale[2], 0f, 0f,
-                0f, 0f, 0f, 1f, 0f}));
         syncLayer();
-        if (mOwnsLayer) setLayerPaint(mCarryPaint);
         if (mContent instanceof TerminalView) ((TerminalView) mContent).holdBlink(on);
     }
 

@@ -14,8 +14,8 @@ import com.termux.app.terminal.inappkeyboard.ScreenColours;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
- * The terminal effect across the whole window (ADR 0077): the lines over a Workspace, the lines on
- * the ground round a bare window, and the equipment the chrome is dressed as ({@link RetroCaseSkin}),
+ * The terminal effect across the whole window (ADR 0077): the lines a pane that is no terminal
+ * takes, the lines on the ground round a bare window, and the equipment the chrome is dressed as ({@link RetroCaseSkin}),
  * moved together as the stack leaves Home. One per window; the window tells it when the stack moves
  * ({@link #sync}) and when the setting or the theme may have changed ({@link #wear}).
  */
@@ -58,13 +58,10 @@ public final class RetroStage {
         return mSkin;
     }
 
-    /** The lines over the Workspace, which Linux apps' panes draw for themselves; null before the window has its views. */
+    /** The lines Linux apps' panes lay over themselves, on rows the terminals count theirs in too; null before the window has its views. */
     @Nullable
     public RetroVeilView lines() {
-        if (mLines == null) {
-            mLines = mActivity.findViewById(R.id.retro_veil);
-            if (mLines != null) mLines.setBehind(mHost);
-        }
+        if (mLines == null) mLines = mActivity.findViewById(R.id.retro_veil);
         return mLines;
     }
 
@@ -105,11 +102,9 @@ public final class RetroStage {
 
     /** The effect comes in with the Workspace as the stack leaves Home; per frame of a move. */
     public void sync() {
-        if (lines() == null) return;
+        if (ground() == null) return;
         RetroCaseSkin skin = skin();
         float share = mHost.workspaceShare();
-        // The lines are the screens' own: over the case there are none.
-        mLines.setShare(skin.worn() != null ? 0f : share);
         RetroCase before = skin.inFront();
         skin.setShare(share);
         if (skin.inFront() != before) mHost.onCaseTurned();
@@ -140,12 +135,11 @@ public final class RetroStage {
 
     /** Whether any lines follow what moves behind them ({@link RetroVeilView#followsBehind}). */
     public boolean followsBehind() {
-        return (mLines != null && mLines.followsBehind()) || (mGround != null && mGround.followsBehind());
+        return mGround != null && mGround.followsBehind();
     }
 
     /** What is behind the lines moved or changed ({@link RetroVeilView#followBehind}). */
     public void followBehind() {
-        if (mLines != null) mLines.followBehind();
         if (mGround != null) mGround.followBehind();
     }
 }

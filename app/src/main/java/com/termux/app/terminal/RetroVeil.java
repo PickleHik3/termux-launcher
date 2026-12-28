@@ -3,12 +3,11 @@ package com.termux.app.terminal;
 import androidx.annotation.NonNull;
 
 /**
- * The part of a terminal effect that belongs to the whole screen rather than to one pane: its
- * scanlines (or the TFT's grid), its phosphor stripes and its tint. One view lays it over the
- * Workspace, the top row, the pills, the Dock and the keyboard in one draw
- * ({@link com.termux.app.chrome.RetroVeilView}), so a line runs unbroken across all of them, and
- * the shader of each pane under it ({@link PaneRetroEffect}) runs the same function to know what
- * the veil will take from every pixel it puts out.
+ * A terminal effect's scanlines (or the TFT's grid), its phosphor stripes and its tint. Each pane
+ * draws them in its own picture ({@link PaneRetroEffect}); where there is no such picture, on the
+ * ground round a bare window and over a pane that is no terminal, a layer lays them instead
+ * ({@link com.termux.app.chrome.RetroVeilView}), and over an effect's sample tile as well. All use
+ * the same function on the same rows, so a line runs on from one to the other.
  *
  * <p>Pure arithmetic and shader text.
  */
@@ -48,59 +47,18 @@ public final class RetroVeil {
         return style.keepsColour() ? TINT_KEEPING : TINT;
     }
 
-    /**
-     * What a pane's own glass is multiplied by, RGB, for the part of the tint the veil does not
-     * lay: all of it on Home, where there is no veil ({@code share} 0), and none under a whole one.
-     * White is nothing to do.
-     */
-    public static int glassTint(@NonNull PaneRetroStyle style, float share) {
-        return glassTint(style, share, 0f);
-    }
-
-    /**
-     * {@link #glassTint(PaneRetroStyle, float)} for a pane carried as a finished picture
-     * ({@link #carryScale}): its program lays none of the lines the veil leaves on the glass, so
-     * their average goes with the tint. {@code amount} is the look's, 0 for no lines.
-     */
-    static int glassTint(@NonNull PaneRetroStyle style, float share, float amount) {
-        float left = 1f - Math.max(0f, Math.min(1f, share));
-        float tinted = tintAmount(style) * left;
-        float lines = 1f - gapDepth(amount) * flatGap(style) * left;
-        if (tinted <= 0f && lines >= 1f) return 0xFFFFFFFF;
+    /** What a pane's glass is multiplied by, RGB, for the tint its picture has; white is nothing to do. */
+    public static int glassTint(@NonNull PaneRetroStyle style) {
+        float tinted = tintAmount(style);
+        if (tinted <= 0f) return 0xFFFFFFFF;
         float[] tint = style.tint();
         int out = 0xFF;
-        for (int i = 0; i < 3; i++) {
-            out = out << 8 | Math.round(255f * (1f + (tint[i] - 1f) * tinted) * lines);
-        }
+        for (int i = 0; i < 3; i++) out = out << 8 | Math.round(255f * (1f + (tint[i] - 1f) * tinted));
         return out;
     }
 
     private static float gapDepth(float amount) {
         return Math.min(GAP * amount, MOST_GAP);
-    }
-
-    /** The average of {@code gapAt} over a period: what {@code uFlat} lays in the lines' place. */
-    private static float flatGap(@NonNull PaneRetroStyle style) {
-        return style == PaneRetroStyle.TFT ? FLAT_GRID : FLAT_LINES;
-    }
-
-    /**
-     * What a picture drawn for a whole veil is multiplied by, RGB, to be right under
-     * {@code share} of one. A pane on the move is drawn once, its lines averaged, already divided
-     * by what a whole veil takes; the veil then only takes {@code share} of that, so the picture
-     * gives up the rest: {@code veil / mix(1, veil, share)}, never above 1.
-     */
-    static void carryScale(@NonNull PaneRetroStyle style, float amount, float share,
-                           @NonNull float[] out) {
-        float s = Math.max(0f, Math.min(1f, share));
-        float gap = 1f - gapDepth(amount) * flatGap(style);
-        float stripe = 1f - STRIPE * stripes(style) * amount * 0.5f;
-        float[] tint = style.tint();
-        float tinted = tintAmount(style);
-        for (int i = 0; i < 3; i++) {
-            float veil = gap * stripe * (1f + (tint[i] - 1f) * tinted);
-            out[i] = veil / (1f + (veil - 1f) * s);
-        }
     }
 
     /**
@@ -138,9 +96,6 @@ public final class RetroVeil {
     }
 
     private static final double TAU = 2.0 * Math.PI;
-    /** {@link #flatGap} for the scanlines and for the TFT's grid. */
-    private static final float FLAT_LINES = 0.5f;
-    private static final float FLAT_GRID = 0.4536f;
 
     /** 1 where the tube has stripes of three phosphors, 0 for a one-colour tube, which has none. */
     public static float stripes(@NonNull PaneRetroStyle style) {
@@ -161,18 +116,14 @@ public final class RetroVeil {
         + "uniform float uStripes;\n"
         // The phosphor's colour, and how far it tints the screen (RetroVeil#tintAmount).
         + "uniform float4 uScreenTint;\n"
-        // 1 lays every line's average in its place: a pane on the move (RetroEffectBinder).
-        + "uniform float uFlat;\n"
         + "const float TAU = 6.2831853;\n"
         + "float gapAt(float2 q) {\n"
-        + "    if (uFlat > 0.5) return mix(" + FLAT_LINES + ", " + FLAT_GRID + ", uGrid);\n"
         + "    float2 g = 0.5 - 0.5 * cos(TAU * q / uPeriod);\n"
         + "    float2 thin = g * g * g * g;\n"
         + "    return mix(g.y, max(thin.x, thin.y), uGrid);\n"
         + "}\n"
         // Three smooth stripes a third of a period apart, each 1 in its own middle.
         + "float3 stripesAt(float x) {\n"
-        + "    if (uFlat > 0.5) return float3(0.5);\n"
         + "    return 0.5 + 0.5 * cos(TAU * (x / uPeriod - float3(1.0, 3.0, 5.0) / 6.0));\n"
         + "}\n"
         + "float3 veilAt(float2 q) {\n"
