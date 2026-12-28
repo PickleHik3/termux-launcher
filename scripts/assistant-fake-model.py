@@ -29,6 +29,10 @@ SCRIPTS = {
         call("bash", command="mkdir -p sub; echo cat > a.txt; ls; grep -n a a.txt; for i in 1 2 3; do printf '\\033[32mok\\033[0m %s\\n' $i; sleep 1; done; ls | cat"),
         "Seen.",
     ],
+    "long": [
+        call("bash", command="for i in $(seq 600); do echo part %d, line $i of an output that fills the chat up; done" % part)
+        for part in range(1, 13)
+    ] + ["The chat is long now."],
     "spawn": [
         call("bash", command="sleep 600 & sleep 601 & echo started; sleep 602"),
         "Done waiting.",
@@ -80,9 +84,9 @@ class Handler(BaseHTTPRequestHandler):
         script = SCRIPTS.get(words[0].lower().strip(".,!?") if words else "", None)
         step = sum(1 for m in messages[last_user + 1:] if m.get("role") == "tool")
         if not body.get("tools"):
-            reply = "I have no tools in this request." if script else "Hello. Say check, slow, colour, spawn, delete, setting or terminal."
+            reply = "I have no tools in this request." if script else "Hello. Say check, slow, colour, long, spawn, delete, setting or terminal."
         elif script is None:
-            reply = "Hello. Say check, slow, colour, spawn, delete, setting or terminal."
+            reply = "Hello. Say check, slow, colour, long, spawn, delete, setting or terminal."
         else:
             reply = script[min(step, len(script) - 1)]
         chunks = []
