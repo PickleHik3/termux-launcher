@@ -98,15 +98,14 @@ public final class PlaceLayoutStore {
 
     /**
      * How a Home page ({@code home}) or any other page is laid out in {@code orientation}.
-     * {@code letters} is the side Home's letters stand on, null when they stand on none;
-     * {@code lettersInTab}, that a tab there brings them out.
+     * {@code letters} is the side Home's letters stand on, null when they stand on none.
      */
     @NonNull
     public PlaceLayout layout(@NonNull PlaceOrientation orientation, boolean home,
-                              @Nullable Edge letters, boolean lettersInTab) {
+                              @Nullable Edge letters) {
         return new PlaceLayout(orientation, home,
             mPreferences.getLayoutStyle() == LayoutStyle.FLOATING,
-            home ? letters : null, lettersInTab,
+            home ? letters : null,
             placeKeyboardForm(orientation),
             !home && isKeyboardShown());
     }

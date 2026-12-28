@@ -82,13 +82,8 @@ public final class PlaceLayout {
     public final boolean home;
     /** The Floating Style: each piece a rounded card with air around it. */
     public final boolean floating;
-    /** The side Home's letters stand on, as a column or a pull tab; null when on none. */
+    /** The side Home's letters stand on, as a column; null when on none. */
     @Nullable public final Edge azEdge;
-    /**
-     * Whether they stand as a tab on the screen's edge that brings them out over the widgets while
-     * it is held, taking no room.
-     */
-    public final boolean azTab;
     @NonNull public final KeyboardForm keyboardForm;
     /**
      * Whether the keyboard is part of the page: the palette's Keyboard on/off away from Home,
@@ -97,20 +92,19 @@ public final class PlaceLayout {
     public final boolean keyboardShown;
 
     public PlaceLayout(@NonNull PlaceOrientation orientation, boolean home, boolean floating,
-                       @Nullable Edge azEdge, boolean azTab,
+                       @Nullable Edge azEdge,
                        @NonNull KeyboardForm keyboardForm, boolean keyboardShown) {
         this.orientation = orientation;
         this.home = home;
         this.floating = floating;
         this.azEdge = azEdge;
-        this.azTab = azEdge != null && azTab;
         this.keyboardForm = keyboardForm;
         this.keyboardShown = keyboardShown;
     }
 
     /** Whether Home's letters stand as a column that takes its room from the page. */
     public boolean azColumnShown() {
-        return azEdge != null && !azTab;
+        return azEdge != null;
     }
 
     @Override
@@ -119,20 +113,20 @@ public final class PlaceLayout {
         if (!(other instanceof PlaceLayout)) return false;
         PlaceLayout that = (PlaceLayout) other;
         return orientation == that.orientation && home == that.home && floating == that.floating && azEdge == that.azEdge
-            && azTab == that.azTab && keyboardForm == that.keyboardForm
+            && keyboardForm == that.keyboardForm
             && keyboardShown == that.keyboardShown;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(orientation, home, floating, azEdge, azTab, keyboardForm, keyboardShown);
+        return Objects.hash(orientation, home, floating, azEdge, keyboardForm, keyboardShown);
     }
 
     @NonNull
     @Override
     public String toString() {
         return "PlaceLayout{" + orientation + (home ? ", home" : ", page") + (floating ? ", floating" : ", docked")
-            + ", az=" + azEdge + (azTab ? "(tab)" : "") + ", keyboard=" + keyboardForm
+            + ", az=" + azEdge + ", keyboard=" + keyboardForm
             + (keyboardShown ? "" : "(off)") + "}";
     }
 }

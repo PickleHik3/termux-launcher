@@ -954,10 +954,6 @@ com.termux.app.launcher.az.AzShowMode.glassOf(SharedPreferences)
 com.termux.app.launcher.az.AzShowMode.lettersAlpha(boolean)
 com.termux.app.launcher.az.AzStripMatches.Pick.paged
 com.termux.app.launcher.az.AzStripMatches.Pick.slot
-com.termux.app.launcher.az.AzTabPolicy.Placement.edge
-com.termux.app.launcher.az.AzTabPolicy.placeOnScreen(Edge, boolean, Box, float, float)
-com.termux.app.launcher.az.AzTabReveal.isHeld()
-com.termux.app.launcher.az.AzTabReveal.phase()
 com.termux.app.launcher.data.IconPack.drawableItem(String)
 com.termux.app.launcher.data.IconPackChoices.apply(Context, TermuxAppSharedPreferences, String, String)
 com.termux.app.launcher.data.IconPackResourcesCache.size()

@@ -65,7 +65,6 @@
     <string name="settings_search_hint">Поиск в настройках</string>
     <string name="settings_layout_keyboard_form_docked">Закреплённая</string>
     <string name="settings_layout_keyboard_form_floating">Плавающая</string>
-    <string name="az_pull_tab_description">Указатель A–Z. Проведите по нему, чтобы найти и открыть приложение.</string>
     <string name="settings_destination_terminal">Терминал</string>
     <string name="settings_destination_status_bar">Строка состояния</string>
     <string name="settings_destination_notifications">Уведомления</string>

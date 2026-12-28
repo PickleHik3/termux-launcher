@@ -64,7 +64,6 @@
     <string name="settings_search_hint">Rechercher dans les paramètres</string>
     <string name="settings_layout_keyboard_form_docked">Ancré</string>
     <string name="settings_layout_keyboard_form_floating">Flottant</string>
-    <string name="az_pull_tab_description">Index A–Z. Faites glisser le long pour trouver et ouvrir des applis.</string>
     <string name="settings_destination_terminal">Terminal</string>
     <string name="settings_destination_status_bar">Barre d’état</string>
     <string name="settings_destination_notifications">Notifications</string>
