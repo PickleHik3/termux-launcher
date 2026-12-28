@@ -209,7 +209,6 @@
         <item quantity="one">%1$d ausgewählt</item>
         <item quantity="other">%1$d ausgewählt</item>
     </plurals>
-    <string name="assistant_undo">Rückgängig</string>
     <string name="assistant_no_chats_title">Noch keine Chats</string>
     <string name="assistant_no_chats_body">Chats bleiben auf diesem Handy, bis du sie löschst.</string>
     <string name="assistant_no_results_title">Keine Chats passen zu „%1$s“</string>

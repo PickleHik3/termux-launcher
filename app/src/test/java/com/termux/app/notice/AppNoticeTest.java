@@ -24,6 +24,7 @@ import org.robolectric.annotation.LooperMode;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import android.app.Application;
@@ -76,6 +77,24 @@ public class AppNoticeTest {
         assertEquals(View.GONE, host.getVisibility());
         host.enqueue(item(AppNoticeItem.Kind.INFO, null));
         assertEquals(View.VISIBLE, host.getVisibility());
+    }
+
+    @Test
+    public void anUndoThatIsOverIsTakenDownWhetherItShowsOrWaits() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppNoticeHostView host = AppNotice.hostFor(activity);
+        assertNotNull(host);
+        Runnable first = () -> { }, second = () -> { };
+        host.enqueue(item(AppNoticeItem.Kind.INFO, null));
+        AppNotice.undoable(activity, "one", "Tap to undo", first);
+        AppNotice.undoable(activity, "two", "Tap to undo", second);
+        AppNotice.withdraw(activity, first);
+        assertEquals("another notice stays", "title", host.activeItem().title);
+        host.performClick();
+        Robolectric.flushForegroundThreadScheduler();
+        assertEquals("the one that waited is gone", "two", host.activeItem().title);
+        AppNotice.withdraw(activity, second);
+        assertNull(host.activeItem());
     }
 
     /**

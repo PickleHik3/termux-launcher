@@ -303,6 +303,13 @@ public final class AppNoticeHostView extends LinearLayout {
         leaveAndAdvance();
     }
 
+    /** Takes down the notice whose tap is {@code undo}, showing or waiting: what it offers is no longer possible. */
+    void withdraw(@NonNull Runnable undo) {
+        mQueue.removeIf(item -> item.onActivate == undo);
+        if (mActive != null && mActive.onActivate == undo) leaveAndAdvance();
+        else if (mActive != null) updateCount();
+    }
+
     /** Puts the pill back where it rests, cancelling whatever it was in the middle of. */
     private void settleAtRest() {
         animate().cancel();

@@ -221,7 +221,6 @@
         <item quantity="many">Выбрано %1$d</item>
         <item quantity="other">Выбрано %1$d</item>
     </plurals>
-    <string name="assistant_undo">Отменить</string>
     <string name="assistant_no_chats_title">Чатов пока нет</string>
     <string name="assistant_no_chats_body">Чаты хранятся на телефоне, пока вы их не удалите.</string>
     <string name="assistant_no_results_title">Нет чатов по запросу «%1$s»</string>
