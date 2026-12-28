@@ -16182,15 +16182,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean solveCardInk(@NonNull Rect cardOnScreen) {
-            com.termux.app.launcher.AppShelf shelf = mAppShelf;
-            if (shelf == null || mChrome == null || mPreferences == null) return false;
-            com.termux.app.look.TrmxGlass.Worn worn =
-                trmxLooks().wear(com.termux.app.look.Wearer.DRAWER);
-            int face = mChrome.ink().drawerFace(cardOnScreen, worn.opacityPercent / 100f,
-                raisedTintBase(worn));
-            return shelf.setDrawerCardInk(face, Color.alpha(face) == 0 ? Color.TRANSPARENT
-                : GlassInk.faceInk(face, shelf.getLauncherTextColor(),
-                    mChrome.ink().target(OnGlass.TARGET_BODY_TEXT)));
+            return mAppShelf != null && drawerCardGlassStyle().solveInk(mAppShelf, cardOnScreen);
         }
 
         @Override public int drawerSearchGlassBlurDp() {

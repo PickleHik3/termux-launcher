@@ -1051,6 +1051,7 @@ public final class AppDrawerContentView extends FrameLayout
         bindNoResultsText();
         mCategoryView.applyInk();
         mPageIndicator.setInk(resultsChromeColor(0xFF));
+        dressResults();
         mColumn.invalidate();
     }
 
@@ -4452,16 +4453,27 @@ public final class AppDrawerContentView extends FrameLayout
         mPill.setGlassShown(shown);
         mSearchGlassShown = shown;
         mSearchInkLook = look;
-        // The results' rows read over any wallpaper: under a see-through sheet each wears what the
-        // sheet lacks of the legible floor, in the sheet's own colour (AppDrawerResultVeil).
-        int veilAlpha = Math.round(255f * AppDrawerResultVeil.alphaFor(look.sheetOpacity()));
-        mAdapter.setResultVeil(veilAlpha == 0 ? 0
-            : androidx.core.graphics.ColorUtils.setAlphaComponent(look.sheetColor(), veilAlpha));
+        dressResults();
         mSearchInkSolved.setEmpty();
         solveSearchInk();
         if (shown) glass.requestLayout();
         syncSearchGlassLive();
         applySearchGlassMorph();
+    }
+
+    /**
+     * The results' rows read over any wallpaper: under a see-through sheet each wears what the sheet
+     * lacks of the legible floor, in the sheet's own colour ({@link AppDrawerResultVeil}), and the
+     * ink that reads on the two together.
+     */
+    private void dressResults() {
+        com.termux.app.chrome.DrawerCardGlassStyle look = mSearchInkLook;
+        AppShelf shelf = mShelf;
+        if (look == null) return;
+        int alpha = Math.round(255f * AppDrawerResultVeil.alphaFor(look.sheetOpacity()));
+        int veil = alpha == 0 ? 0 : ColorUtils.setAlphaComponent(look.sheetColor(), alpha);
+        mAdapter.setResultVeil(veil,
+            veil == 0 || shelf == null ? Color.TRANSPARENT : look.inkOver(shelf, veil));
     }
 
     /**
