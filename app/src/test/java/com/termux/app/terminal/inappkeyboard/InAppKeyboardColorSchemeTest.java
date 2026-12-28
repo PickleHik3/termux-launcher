@@ -50,6 +50,29 @@ public class InAppKeyboardColorSchemeTest {
     }
 
     @Test
+    public void aFewPaintedKeysDoNotColourTheWholeKeyboard() {
+        InAppKeyboardColorScheme scheme = InAppKeyboardColorScheme.fromJson(new int[] {0xFF202020}, "");
+        scheme.pinSwatch(3, 0xFFFFE08A);
+        scheme.paint("1:4", InAppKeyboardColorScheme.Role.KEY_BACKGROUND, 0);
+        scheme.paint("1:5", InAppKeyboardColorScheme.Role.KEY_BACKGROUND, 3);
+
+        assertFalse(scheme.coloursWholeKeyboard("system"));
+        // Among an effect's keys, white on black: the theme's colour goes with them, the picked one stays.
+        Map<String, Keyboard2View.KeyColorOverride> worn = scheme.pickedOverrides(0xFFFFFFFF, 0xFFDDDDDD);
+        assertEquals(java.util.Collections.singleton("1:5"), worn.keySet());
+        assertEquals(Integer.valueOf(0xFFFFE08A), worn.get("1:5").keyBackground);
+        assertTrue("its letter reads on it", androidx.core.graphics.ColorUtils.calculateContrast(
+            worn.get("1:5").primaryLabel, 0xFFFFE08A) >= 4.5);
+
+        scheme.setKeyboardBackgroundSwatch(0);
+        assertFalse("the theme's own background", scheme.coloursWholeKeyboard("system"));
+        scheme.setKeyboardBackgroundSwatch(3);
+        assertTrue(scheme.coloursWholeKeyboard("system"));
+        scheme.clearKeyboardBackgroundSwatch();
+        assertTrue("an imported palette", scheme.coloursWholeKeyboard("custom"));
+    }
+
+    @Test
     public void malformedJsonFallsBackToMaterialDefaults() {
         Context context = ApplicationProvider.getApplicationContext();
         InAppKeyboardColorScheme scheme = InAppKeyboardColorScheme.fromJson(

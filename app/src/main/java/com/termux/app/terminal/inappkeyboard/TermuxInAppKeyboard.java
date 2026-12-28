@@ -2047,6 +2047,7 @@ public final class TermuxInAppKeyboard {
         endGlassBlend();
         if (mDestroyed || mKeyboardView == null) return;
         mKeyboardView.setPaletteColors(recordedPalette());
+        applyCustomColorScheme();
         applyKeyDress();
         if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
     }
@@ -2068,15 +2069,14 @@ public final class TermuxInAppKeyboard {
     }
 
     /**
-     * Whether the user coloured the keyboard themselves (an imported palette, a background or
-     * keys of their own): then no window's colours take their place.
+     * Whether the user coloured the keyboard themselves
+     * ({@link InAppKeyboardColorScheme#coloursWholeKeyboard}): then no effect's or window's colours
+     * take their place.
      */
     public boolean hasOwnColours() {
         if (mPreferences == null || mHost.getKeyboardContainer() == null) return false;
-        InAppKeyboardColorScheme scheme = parsedColorScheme(requireContainer().getContext(),
-            mPreferences.getInAppKeyboardColorScheme());
-        return scheme.shouldApplyImportedPalette(mPreferences.getInAppKeyboardTheme())
-            || scheme.resolvedKeyboardBackground() != null || !scheme.resolvedOverrides().isEmpty();
+        return parsedColorScheme(requireContainer().getContext(), mPreferences.getInAppKeyboardColorScheme())
+            .coloursWholeKeyboard(mPreferences.getInAppKeyboardTheme());
     }
 
     /** The last palette handed to the view. */
@@ -2378,10 +2378,11 @@ public final class TermuxInAppKeyboard {
     private void applyCustomColorScheme() {
         if (mKeyboardView == null)
             return;
-        Context context = requireContainer().getContext();
-        InAppKeyboardColorScheme scheme = InAppKeyboardColorScheme.fromJson(context,
+        InAppKeyboardColorScheme scheme = parsedColorScheme(requireContainer().getContext(),
             mPreferences.getInAppKeyboardColorScheme());
-        mKeyboardView.setKeyColorOverrides(scheme.resolvedOverrides());
+        juloo.keyboard2.Theme.Palette worn = mScreenColours == null ? null : createPalette();
+        mKeyboardView.setKeyColorOverrides(worn == null ? scheme.resolvedOverrides()
+            : scheme.pickedOverrides(worn.labelColor, worn.subLabelColor));
     }
 
     /**

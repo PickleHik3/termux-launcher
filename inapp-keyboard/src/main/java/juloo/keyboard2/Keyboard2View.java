@@ -2575,9 +2575,9 @@ public class Keyboard2View extends View
     canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
   }
 
-  /** One cap as the host's [KeyDress] makes it. */
+  /** One cap as the host's [KeyDress] makes it; a [picked] fill, the user's own, is laid on in full. */
   private void drawDressedKey(Canvas canvas, float x, float y, float keyW, float keyH, float r,
-      int fill, boolean down, boolean enter)
+      int fill, boolean picked, boolean down, boolean enter)
   {
     KeyDress dress = _keyDress;
     if (dress.cut == KeyDress.Cut.RAISED)
@@ -2586,12 +2586,12 @@ public class Keyboard2View extends View
       return;
     }
     _tmpRect.set(x, y, x + keyW, y + keyH);
-    _raisedPaint.setColor(down || enter ? fill : dress.laid(fill));
+    _raisedPaint.setColor(down || enter || picked ? fill : dress.laid(fill));
     switch (dress.cut)
     {
       case RULED:
-        // The bed is the key; only what is down or is Enter has a face of its own.
-        if (!down && !enter)
+        // The bed is the key; only what is down, picked or Enter has a face of its own.
+        if (!down && !enter && !picked)
           return;
         canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
         if (enter)
@@ -2657,7 +2657,7 @@ public class Keyboard2View extends View
     if (_keyDress != null)
     {
       drawDressedKey(canvas, x, y, keyW, keyH, capCorner(tc),
-          hasBackgroundOverride ? backgroundOverride : tc.bg_paint.getColor(),
+          hasBackgroundOverride ? backgroundOverride : tc.bg_paint.getColor(), hasBackgroundOverride,
           tc == _tc.key_activated, tc == _tc.key_action);
       return;
     }
