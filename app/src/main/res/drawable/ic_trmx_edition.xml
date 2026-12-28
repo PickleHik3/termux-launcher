@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Trmx edition's launcher icon as it looks in a drawer, for the card that introduces it
-     (TrmxEditionCard): the mark of ic_foreground on the icon's ground, with that edition's x. -->
+     (TrmxEditionCard): ic_foreground on the icon's ground, without the Nix edition's badge. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp"

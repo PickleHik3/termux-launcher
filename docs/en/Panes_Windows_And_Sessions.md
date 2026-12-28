@@ -82,8 +82,8 @@ Display and floating panes keep their own swipes.
   make it narrower or wider (`Shift` for height).
 - **Fit panes** is a switch on each Workspace, on by default: what one pane gains the other gives up,
   so every pane stays in view. Turn it off to make a pane bigger while the one beside it keeps its
-  size and slides off the screen's edge; focus that pane to bring it back. Borders inside a grid of
-  panes always trade space. Find it in the Workspace's menu, or as the **Fit panes** action.
+  size and slides off the screen's edge, up, down or to either side; focus that pane to bring it
+  back. Between panes stacked in one column of a grid, one always gives up what the other gains. Find it in the Workspace's menu, or as the **Fit panes** action.
 
 Text size is separate from pane size: pinch inside a terminal to change its text.
 

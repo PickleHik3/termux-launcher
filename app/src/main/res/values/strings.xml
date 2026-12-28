@@ -2779,7 +2779,7 @@
     <string name="voice_input_mic_unavailable">Microphone unavailable</string>
     <string name="voice_input_permission_denied">Microphone access denied</string>
     <string name="voice_input_permission_title">Microphone for dictation</string>
-    <string name="voice_input_permission_message">Dictation on this phone listens through the microphone only from the moment you start it until it stops. Nothing leaves the phone.</string>
+    <string name="voice_input_permission_message">Dictation on this phone listens through the microphone only from the moment you start it until it stops. Your voice stays on the phone.</string>
     <string name="voice_input_permission_allow">Allow</string>
     <string name="voice_input_permission_dismiss">Not now</string>
     <string name="voice_input_language_fallback">No speech language known for this keyboard layout — using English</string>
@@ -3415,13 +3415,13 @@
     <string name="setup_card_shizuku_description">Connect Shizuku or root to see CPU use in the Dock and to lock the screen with a double tap.</string>
     <string name="setup_card_shizuku_step">Install and start Shizuku, or allow root</string>
     <string name="setup_card_accessibility_name">Accessibility service</string>
-    <string name="setup_card_accessibility_description">Optional: another way to lock the screen with a double-tap on the A–Z strip.</string>
+    <string name="setup_card_accessibility_description">Optional: another way to lock the screen or open notifications with a gesture on Home.</string>
     <string name="setup_card_accessibility_step">Enable the lock-screen service</string>
     <string name="setup_card_notifications_name">Notification permission</string>
     <string name="setup_card_notifications_description">Allow Trmx Launcher to show its own notifications, including terminal session controls.</string>
     <string name="setup_card_notifications_step">Allow app notifications</string>
     <string name="setup_card_access_name">Notification access</string>
-    <string name="setup_card_access_description">Read notifications from other apps for pinned notification cards and app notification dots.</string>
+    <string name="setup_card_access_description">Read notifications from other apps for notification dots, the Dock and the notification widgets.</string>
     <string name="setup_card_access_step">Allow notification access</string>
     <string name="setup_card_pinned_name">Pinned notifications</string>
     <string name="setup_card_pinned_description">Choose essential notifications to keep in the top pane. Match an app, keywords, or both.</string>

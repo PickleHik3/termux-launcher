@@ -216,7 +216,7 @@ Requests/min: open 30, focus 120, close 60.
 
 ## Agent status
 
-Tells the window chips and sessions browser what you're doing: **Working**, **Needs you**, or
+Tells the window titles and Overview what you're doing: **Working**, **Needs you**, or
 **Idle**. See `docs/Agent_Status.md` for the full picture (screen-rule fallback, hook wiring).
 
 ```sh
@@ -262,9 +262,9 @@ to the current pane. They only need the launcher *running*, not on screen — ex
   every app. `copy` works whether or not the launcher is on screen, as Termux:API's
   `termux-clipboard-set` always has. `paste` refuses with 409 `launcher_not_visible` when the
   launcher isn't on screen (Android only lets the app in front read the clipboard), and is 403
-  `clipboard_read_disabled` when **Settings → Workspace → Clipboard → Let programs read the
-  clipboard** is off — the same two rules OSC 52 follows. 60/min each. A `copy` that lands also appears in
-  the in-app keyboard's clipboard history (the clipboard corner of the Ctrl key), so the user can
+  `clipboard_read_disabled` when **Settings → Workspace → Clipboard & compatibility → Let programs read
+  the clipboard** is off — the same two rules OSC 52 follows. 60/min each. A `copy` that lands also appears in
+  the in-app keyboard's clipboard history (swipe up-right on Alt), so the user can
   paste it again later; `paste` reads the Android clipboard, never that history.
 
 Both `notify` and `progress` answer 409 `no_session` when there is no shell at all, and 404

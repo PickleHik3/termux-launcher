@@ -2548,9 +2548,9 @@ public class LauncherCtlApiServer {
             "next result \"warm start\". --native runs LiteRT-LM's own benchmark() instead (256 prefill/256\n" +
             "decode tokens, 3 runs; LiteRT-LM models only), the call Google AI Edge Gallery's Benchmark\n" +
             "screen uses, for comparing numbers with it.\n" +
-            "tai transcribe runs the speech model Dictation uses (Keyboard settings > Dictation > Speech\n" +
-            "model) on a WAV file (16 kHz mono PCM16 preferred; other rates are resampled) or raw PCM16\n" +
-            "16 kHz mono, on the CPU in :tai_runtime, never queued behind a chat generation. --prompt\n" +
+            "tai transcribe runs the speech model Dictation uses (Settings > Keyboard & input > Dictation >\n" +
+            "Speech model) on a WAV file (16 kHz mono PCM16 preferred; other rates are resampled) or raw\n" +
+            "PCM16 16 kHz mono, in :tai_runtime, never queued behind a chat generation. --prompt\n" +
             "gives Whisper a vocabulary line to bias towards (Parakeet has no prompt); --language forces\n" +
             "an ISO 639-1 code on multilingual Whisper models (the -en models always decode English,\n" +
             "Parakeet detects the language itself).\n" +

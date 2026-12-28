@@ -5245,20 +5245,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
         strip.setStack(desktop == null ? null : desktop.view());
         strip.setDockCover(desktop == null ? Float.NaN : desktop.dockCoverPx());
-        if (desktop == null) {
-            strip.setStackHoles(null);
-        } else if (mWorkspaceHoles == null || mWorkspaceHolesOf != desktop) {
-            mWorkspaceHolesOf = desktop;
-            mWorkspaceHoles = new com.termux.app.chrome.GroundStripView.Holes() {
-                @Override public int outlines(@NonNull float[] into) { return desktop.windowOutlinesOnScreen(into); }
-                @Override public float loneBottom() { return desktop.loneBottomOnScreen(); }
-            };
-            strip.setStackHoles(mWorkspaceHoles);
-        }
+        strip.setStackHoles(desktop == null ? null : desktop.windowHoles());
     }
-
-    @Nullable private com.termux.app.chrome.GroundStripView.Holes mWorkspaceHoles;
-    @Nullable private com.termux.app.tiling.desktop.TilingDesktop mWorkspaceHolesOf;
 
     /**
      * Drops the ink's memoised answers when what it stands on at rest changed: the page in front's

@@ -57,6 +57,14 @@ selects; widgets are still moved and sized, which is edit mode's own touch. Page
 buttons beside the miniature, where a tap on the lit one steps to the next page. A tap on the Dock selects it like any surface, where
 it opened Edit Dock at once: that is a row of its card.
 
+Amended 2026-12-28 (developer: "it just feels like it does not follow the finger"; picked from a page of
+three to try): §1's two heights are where the sheet rests, not the only places it stands. A drag on the card
+or its handle used to set off a fixed glide and spend the rest of the drag. Now the sheet goes by the
+finger's own travel, the miniature with it, and the same drag scrolls the rows once the sheet stands raised;
+down, the rows come back first. Let go, it settles at the nearer height or the way it was thrown, and a hard
+flick up runs on into the rows. Not picked: a sheet that stays at any height, and one only its handle resizes.
+`editmode/SheetRise` alone owns the height, `SheetDrag` holds the rules.
+
 ## Consequences
 
 - Geometry is pure in `editmode/MiniatureGeometry` (rest, raised, side by side in landscape, and

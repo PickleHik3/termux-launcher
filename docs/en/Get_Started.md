@@ -40,38 +40,99 @@ with any edition.
 - To update, install a newer APK of the same edition over the old one. Your home directory,
   packages, settings and saved Workspaces stay.
 
-An update stops the app, so save work in running shells first. Never uninstall as an update step
-unless you have a backup: Android deletes the app's private data on uninstall.
+An update stops the app, so save work in running shells first. Never uninstall as an update step:
+Android then deletes your home folder and everything you installed.
+
+## Back up your home folder and packages
+<!-- asked: how do I back up my home folder | does termux-backup save my files | back up everything in Termux | termux backup restore | I want to uninstall without losing my files -->
+
+Uninstalling the app, or clearing its storage in Android's settings, deletes your home folder and
+everything you installed. **`termux-backup` alone does not save your files**: it saves the installed
+packages (`$PREFIX`) and leaves your home folder out. The Nix edition has no `termux-backup`; there,
+[take your files along](Moving_To_Trmx.md#3-take-your-files-along) shows how to save your own files. In the
+other editions a full backup is two files:
+
+```sh
+termux-setup-storage
+```
+
+Allow the access Android asks for, then:
+
+```sh
+termux-backup /sdcard/termux-packages.tar.gz
+tar -czf /sdcard/termux-home.tar.gz -C ~ .
+```
+
+Before you uninstall anything, check that both files can be read to the end. Each line must print
+`good`:
+
+```sh
+tar -tzf /sdcard/termux-packages.tar.gz > /dev/null && echo good
+tar -tzf /sdcard/termux-home.tar.gz > /dev/null && echo good
+```
+
+- If `tar` named a file in an error while saving, that file is not in the backup.
+- Copy both files to a computer or another safe place as well.
+- `termux-backup` refuses to write over a file that is already there. For a newer backup, use a new name.
+- The home file can hold SSH keys and passwords, and apps with access to your files can read it. Delete
+  both files from the phone once you no longer need them.
+- Your shared files, the ones under `~/storage`, are not in the backup. They stay on the phone.
+
+**To restore**, on the same phone or one with the same kind of processor, in the same edition:
+
+```sh
+termux-setup-storage
+```
+
+```sh
+termux-restore /sdcard/termux-packages.tar.gz
+tar -xzf /sdcard/termux-home.tar.gz -C ~
+```
+
+- `termux-restore` replaces everything installed: a package you added after the backup is gone. It does
+  not touch your home folder; the `tar` line does, and writes over files of the same name.
+- Then stop the app and open it again: hold its icon, tap **App info**, then **Force stop**. Until you do,
+  `launcherctl`, `tai`, `tlstore` and `termux-x11` can be missing or refuse to work. **Restart launcher** in
+  Settings is not enough.
+
+The launcher's own settings are not in these files. **Export settings** saves those; see
+[Backup & restore](Launcher_Settings.md#backup--restore). To move to the Trmx edition, follow
+[Moving to the Trmx edition](Moving_To_Trmx.md) instead: packages of one edition do not run in another.
 
 ## Coming from Termux
-<!-- asked: how do I switch from official Termux | Android blocked install over Google Play Termux | termux backup restore -->
+<!-- asked: how do I switch from official Termux | Android blocked install over Google Play Termux | go back to official Termux | version downgrade error -->
 
-The Termux edition can take over an existing Termux install, depending on where that install came
-from:
+**Back up first, whichever way you go:** make the
+[two backup files](#back-up-your-home-folder-and-packages) in your current Termux, and check them. What
+comes next depends on where that Termux came from:
 
-- **Termux from GitHub** (the `termux/termux-app` releases page): install the Termux edition APK
-  over it. Your home directory and packages stay.
-- **Termux from F-Droid or Google Play**: Android refuses the install, because those builds are
-  signed with a different key. Move over with a backup instead:
+- **From GitHub** (the `termux/termux-app` releases page), **0.118.3**: install the Termux edition APK
+  over it. Your home folder and packages stay.
+- **From GitHub, 0.119.0 beta 3**: Android refuses, because its version number is higher than the
+  launcher's. Move over with the backup, below.
+- **From F-Droid**: Android refuses, because that build is signed with a different key. Move over with the
+  backup, below.
+- **From Google Play**: Android refuses for the same reason, and its packages are made differently from
+  the ones here. Bring over your home folder only, and install your programs again with `pkg install`.
+  This way has not been tried.
 
-  ```sh
-  termux-setup-storage
-  termux-backup /sdcard/termux-backup.tar.gz
-  ```
+**Moving over with the backup:**
 
-  Uninstall Termux, install the Termux edition, then in the launcher's terminal:
+1. Check that both backup files are good and that you have a copy off the phone. The next step deletes
+   your home folder and packages.
+2. Uninstall Termux and its add-ons (Termux:API, Termux:Styling and the others).
+3. Install the Termux edition, open it and wait until the terminal is ready.
+4. [Restore both files](#back-up-your-home-folder-and-packages), then force-stop the app and open it again.
 
-  ```sh
-  termux-setup-storage
-  termux-restore /sdcard/termux-backup.tar.gz
-  ```
+Whichever way you came, replace your add-ons with the matching builds from this project's forks.
 
-Either way, replace your add-ons with the matching builds from this project's forks.
+**Going back to official Termux.** Android will not install an official build with a lower version number,
+such as 0.118.3, over the launcher. Make the two backup files in the launcher, check them, uninstall it,
+install Termux and restore both there. The launcher's own settings do not carry over.
 
-The switch is one way. Trmx Launcher carries a higher version number than official Termux, so
-Android will not install official Termux over it, even the GitHub build. To go back, take a backup
-the same way, uninstall the launcher, install Termux and restore. The launcher's own settings do
-not carry over.
+**Keep official updates away from the launcher.** An official GitHub build with a higher version number,
+such as 0.119.0 beta 3, does install over the launcher and takes its place. If an updater app such as
+Obtainium follows `termux/termux-app`, remove that entry.
 
 ## First launch
 <!-- asked: how do I finish the first launch setup | do I need termux-setup-storage | first launch setup -->

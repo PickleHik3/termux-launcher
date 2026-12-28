@@ -706,6 +706,9 @@ public final class EditSession {
     @Nullable private String mCarriedJournal;
     /** Drags in progress: where each started. */
     private final Map<Setting, Object> mDragStart = new HashMap<>();
+    /** The step that put Custom on for the first move of {@link #mCustomBy}, until that drag ends. */
+    @Nullable private Step mCustomStep;
+    @Nullable private Setting mCustomBy;
     private boolean mEnded;
     /** A write of the session's own is landing in a store. */
     private boolean mWriting;
@@ -780,9 +783,11 @@ public final class EditSession {
         if (!editable(setting) || !setting.isNumber()) return;
         if (makesCustom(setting)) {
             // Opacity, Blur and Tint show under every Look: the first move from a shipped Look
-            // makes Custom of what is worn, then moves it. A touch that changes nothing switches nothing.
+            // makes Custom of what is worn, then moves it, all one step. A touch that changes nothing
+            // switches nothing.
             if (Integer.valueOf(value).equals(worn(setting))) return;
-            adoptCustom();
+            mCustomStep = adoptCustom();
+            mCustomBy = setting;
             if (mDragStart.containsKey(setting)) mDragStart.put(setting, read(setting));
         }
         boolean alone = !mDragStart.containsKey(setting);
@@ -806,10 +811,11 @@ public final class EditSession {
     }
 
     /**
-     * Custom takes the worn Look's Opacity, Blur and Tint and is worn, as one step; own values,
-     * Depth and Edge brightness stay as they are, so nothing on screen moves.
+     * Custom takes the worn Look's Opacity, Blur and Tint and is worn, as one step, which it returns;
+     * own values, Depth and Edge brightness stay as they are, so nothing on screen moves.
      */
-    private void adoptCustom() {
+    @NonNull
+    private Step adoptCustom() {
         reconcile();
         Map<Setting, Object[]> moves = new LinkedHashMap<>();
         List<Setting> customs = new ArrayList<>();
@@ -835,10 +841,20 @@ public final class EditSession {
             step.rows.put(move.getKey(), new Object[] {move.getValue()[0], to});
         }
         pushStep(step);
+        return step;
     }
 
-    /** The finger lifted: the drag becomes one Undo step, unless it ended where it started. */
+    /**
+     * The finger lifted: the drag becomes one Undo step, unless it ended where it started. One that
+     * put Custom on joins that step, so one Undo brings the Look back.
+     */
     public void dragEnded(@NonNull Setting setting) {
+        Step custom = null;
+        if (setting.equals(mCustomBy)) {
+            custom = mCustomStep;
+            mCustomStep = null;
+            mCustomBy = null;
+        }
         if (!editable(setting)) return;
         reconcile();
         if (!mDragStart.containsKey(setting)) return;
@@ -846,6 +862,12 @@ public final class EditSession {
         if (!mLastWritten.containsKey(setting)) return;
         Object to = read(setting);
         if (Objects.equals(to, from)) return;
+        if (custom != null && custom == mUndo.peek()
+            && (mJournal == null || mJournal.isNewest(mDomain, custom.token))) {
+            Object[] adopted = custom.rows.get(setting);
+            custom.rows.put(setting, new Object[] {adopted == null ? from : adopted[0], to});
+            return;
+        }
         push(setting, from, to);
     }
 
@@ -1227,6 +1249,8 @@ public final class EditSession {
         mLastWritten.clear();
         mKeptElsewhere.clear();
         mDragStart.clear();
+        mCustomStep = null;
+        mCustomBy = null;
     }
 
     // ---------------------------------------------------------------- surviving a recreate

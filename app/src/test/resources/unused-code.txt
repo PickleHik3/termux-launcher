@@ -1722,8 +1722,6 @@ com.termux.app.tiling.PlaceMap.shareLine(Place, Place)
 com.termux.app.tiling.PushPreview.dragged()
 com.termux.app.tiling.PushPreview.mDragged
 com.termux.app.tiling.PushPreview.window
-com.termux.app.tiling.PushedEdge.cuts(float, float, float, float, float, float, float, float, float[])
-com.termux.app.tiling.PushedEdge.reaches(float[], float, float, float, float[])
 com.termux.app.tiling.RowSwipePolicy.follow(float, float, float)
 com.termux.app.tiling.RowSwipePolicy.follow(float, float, float, float)
 com.termux.app.tiling.RowSwipePolicy.followFolded(float, float, float)

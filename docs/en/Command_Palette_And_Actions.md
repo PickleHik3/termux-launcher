@@ -180,6 +180,7 @@ and the session actions are gone; a key naming one does nothing.
 | `terminal.toggle_soft_keyboard` | Toggle keyboard |  |  |
 | `terminal.font_size_increase` | Increase font size |  |  |
 | `terminal.font_size_decrease` | Decrease font size |  |  |
+| `terminal.font_size_toggle_compact` | Switch text size |  |  |
 | `terminal.select_url` | Select URL |  |  |
 | `terminal.select_at_cursor` | Select at cursor |  |  |
 | `terminal.select_all` | Select all |  |  |
@@ -251,13 +252,18 @@ The old id `appearance.glass_lab` still runs **Appearance**.
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
 | `app.command_palette` | Command palette |  | `leader+Shift+P` |
+| `bar.search` | Search |  | `leader+Space` |
+| `edit_mode.open` | Edit mode |  | `leader+,` |
 | `app.open_settings` | Trmx settings |  |  |
 | `app.open_help` | Help |  |  |
-| `app.open_look_and_feel` | Look and feel settings (the theme, wallpaper and icon settings as a list) |  |  |
+| `app.open_look_and_feel` | Look and feel settings (opens edit mode on the **Global** card) |  |  |
 | `app.open_apps_bar` | Apps bar settings |  |  |
 | `app.key_inspector` | Key inspector |  |  |
 | `app.open_app_drawer` | App drawer |  |  |
 | `app.launch` | Launch app | `query`: a package name, app label or stable id (required) |  |
+| `device.restart` | Restart phone (needs root) |  |  |
+| `device.restart_recovery` | Restart to recovery (needs root) |  |  |
+| `device.restart_bootloader` | Restart to bootloader (needs root) |  |  |
 
 ### Not in the palette
 <!-- asked: how do I save my current workspace | contact open is missing from the list | save workspace -->

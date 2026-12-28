@@ -25,8 +25,8 @@ Open **Settings → AI features**. The page asks two questions, and keeps the re
   answers when both can.
 - **What uses it**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
   and **Dawn notes**, each with where it runs now. See [What uses it](#what-uses-it).
-- **More**: **Benchmark**, **Local API** (**OpenAI endpoint**, **Require API token**, **LAN access**,
-  **Model autoload**), **Advanced** (**Parameters**, the global overrides such as **Idle unload**,
+- **More**: **Benchmark**, **Local API** (**API base URL**, **Load models automatically**, **Require API
+  token**, **LAN access**), **Advanced** (**Parameters**, the global overrides such as **Idle unload**,
   10 minutes by default, **Memory limits**, **Runtime logs** and **Share diagnostics log**; see
   [Memory](On_Device_AI_Models.md#memory)) and **Delete all chats**.
 
@@ -40,15 +40,9 @@ nothing more is sent anywhere than the chat's own request.
 Setup asks how the Assistant should run. Dictation, Read aloud, Depth effects and sorting apps each ask
 for their own model the first time you use them.
 
-The **Models for this phone** row opens a card that shows what fits this phone and downloads it in
-one go.
-
-- The header names the phone: "Tier 2 · 12 GB · chip · Android 15" (see
-  [Device tiers](#device-tiers-and-what-automatic-picks)).
-- Each row is a feature with a tick: **Dictation**, **Read aloud**, **Assistant and tidy
-  dictation** and **Dawn notes**, as far as they fit.
-- **Download selected** starts the ticked downloads. **Wi-Fi only** holds them until you are on
-  Wi-Fi. **Later** closes the card.
+To get models yourself, open **Settings → AI features → Local model → Get models**. The line at the top
+of that page names the phone, such as "Tier 2 · 12 GB · chip · Android 15"; the tier decides what the
+launcher picks for each feature ([Device tiers](#device-tiers-and-what-automatic-picks)).
 
 ## Online model
 <!-- asked: how do i use a remote ai model | my remote model will not connect | how do i get a free ai key | use claude or chatgpt with my own key -->
@@ -75,7 +69,28 @@ own, with your own key. The app never ships a key.
 - **Notification summaries** lets the Assistant send your notifications there when you ask
   [what you missed](#ask-what-you-missed).
 
-What you send to a feature that uses the online model goes to that service.
+What you send to a feature that uses the online model goes to that service. These can use it:
+
+- the **Assistant**, and with it any program that uses the launcher's AI without naming a model. **Dawn** is
+  one: it sends the note you have open when you open its chat, and can send it by itself while you write,
+  to read it and to give it a title. To keep your notes on the phone, pick a model
+  on the phone in Dawn's own chat;
+- **Tidy dictation**, which sends the text, never the sound;
+- **App categories**, which sends your app list.
+
+**Read aloud**, the **On-device** speech engine and Dawn's search through your notes always run on the
+phone. With **Speech engine** on **Android system**, your voice goes to the phone's own recognizer, and its
+maker decides whether that sends it online.
+
+**Use first: Local does not keep everything on the phone.** Once an online model is set up:
+
+- a feature with no local model to run uses the online one, on a phone too small for a local model too;
+- **Tidy dictation** also sends the text there when its local model has no room in memory, even one you
+  picked yourself.
+
+To keep what you dictate on the phone, use the **On-device** speech engine and set Tidy dictation to **Raw
+text** or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
+[Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
 ## Local model
 <!-- asked: how do i import a model from hugging face | deleting a model broke voice typing | how do i unload a model -->
@@ -153,7 +168,7 @@ EmbeddingGemma 300M.
 ## Connect an AI app
 <!-- asked: how do i connect another app to local ai | my ai client cannot connect to the endpoint | openai endpoint -->
 
-**Settings → AI features → Local API → OpenAI endpoint** opens the **Endpoint & access** dialog: the
+**Settings → AI features → Local API → API base URL** opens the **Endpoint & access** dialog: the
 **OpenAI base URL**, the **Bearer token** with **Copy** and **Reveal**, **Recreate token** and
 **Randomize port**. The same two values are written to files every time the launcher starts:
 
@@ -172,7 +187,7 @@ export OPENAI_API_KEY="$(cat ~/.launcherctl/token)"
 ```
 
 Use `/v1/responses` for Codex-style clients and `/v1/chat/completions` for other OpenAI clients.
-With **Model autoload** on (the default), the first request for an installed model loads it after a
+With **Load models automatically** on (the default), the first request for an installed model loads it after a
 clean safety check. The full route list is in [LauncherCtl API](LauncherCtl_API.md).
 
 ## Using with aichat
@@ -272,7 +287,7 @@ model unloads, the unloaded icon disappears after a short timeout.
 - **LAN access** opens the endpoint to your local network over unencrypted HTTP. It always requires
   the token, whatever **Require API token** says, and turns itself off after 12 hours, rotating the
   token as it does.
-- Treat the token like a password. If it leaks, open **OpenAI endpoint** and tap **Recreate
+- Treat the token like a password. If it leaks, open **API base URL** and tap **Recreate
   token**, then update any tool that stored the old one.
 
 ## Useful `tai` commands

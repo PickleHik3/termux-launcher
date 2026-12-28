@@ -2515,7 +2515,7 @@
     <string name="voice_input_mic_unavailable">Mikrofon nicht verfügbar</string>
     <string name="voice_input_permission_denied">Mikrofonzugriff verweigert</string>
     <string name="voice_input_permission_title">Mikrofon für das Diktat</string>
-    <string name="voice_input_permission_message">Das Diktat auf diesem Handy hört nur vom Start bis zum Ende zu. Nichts verlässt das Handy.</string>
+    <string name="voice_input_permission_message">Das Diktat auf diesem Handy hört nur vom Start bis zum Ende zu. Deine Stimme bleibt auf dem Handy.</string>
     <string name="voice_input_permission_allow">Erlauben</string>
     <string name="voice_input_permission_dismiss">Nicht jetzt</string>
     <string name="voice_input_language_fallback">Zu diesem Tastaturlayout ist keine Sprache bekannt – Englisch wird verwendet</string>
@@ -3084,13 +3084,13 @@
     <string name="setup_card_shizuku_description">Verbinde Shizuku oder Root, um die CPU-Auslastung im Dock zu sehen und den Bildschirm per Doppeltippen zu sperren.</string>
     <string name="setup_card_shizuku_step">Shizuku installieren und starten oder Root erlauben</string>
     <string name="setup_card_accessibility_name">Bedienungshilfe</string>
-    <string name="setup_card_accessibility_description">Optional: ein anderer Weg, den Bildschirm per Doppeltippen auf die A–Z-Reihe zu sperren.</string>
+    <string name="setup_card_accessibility_description">Optional: ein anderer Weg, mit einer Geste auf Home den Bildschirm zu sperren oder Benachrichtigungen zu öffnen.</string>
     <string name="setup_card_accessibility_step">Dienst zum Sperren des Bildschirms einschalten</string>
     <string name="setup_card_notifications_name">Benachrichtigungsberechtigung</string>
     <string name="setup_card_notifications_description">Erlaube Trmx Launcher eigene Benachrichtigungen, etwa die Steuerung der Terminalsitzungen.</string>
     <string name="setup_card_notifications_step">App-Benachrichtigungen erlauben</string>
     <string name="setup_card_access_name">Benachrichtigungszugriff</string>
-    <string name="setup_card_access_description">Liest Benachrichtigungen anderer Apps für angeheftete Karten und Benachrichtigungspunkte.</string>
+    <string name="setup_card_access_description">Liest Benachrichtigungen anderer Apps für Benachrichtigungspunkte, das Dock und die Benachrichtigungs-Widgets.</string>
     <string name="setup_card_access_step">Benachrichtigungszugriff erlauben</string>
     <string name="setup_card_pinned_name">Angeheftete Benachrichtigungen</string>
     <string name="setup_card_pinned_description">Wähle wichtige Benachrichtigungen, die oben bleiben. Nach App, Stichwörtern oder beidem.</string>

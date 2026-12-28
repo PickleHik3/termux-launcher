@@ -17,8 +17,8 @@ Android's setting.
 ## Notification dots
 <!-- asked: how do i show dots on apps with notifications? | i do not see any dots on my app icons | show notification dots -->
 
-**Settings → Home → Notification dots** ("Show a dot on apps with
-active notifications.") is off by default. A pinned app with a dot also answers the quick-reply
+**Settings → Home → Notification dots** ("Marks app icons that have notifications.") is off by
+default. A pinned app with a dot also answers the quick-reply
 swipe; see [The Dock](Dock.md#apps).
 
 ## Notification widgets

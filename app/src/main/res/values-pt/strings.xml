@@ -2550,7 +2550,7 @@
     <string name="voice_input_mic_unavailable">Microfone indisponível</string>
     <string name="voice_input_permission_denied">Acesso ao microfone negado</string>
     <string name="voice_input_permission_title">Microfone para o ditado</string>
-    <string name="voice_input_permission_message">O ditado neste celular só usa o microfone do momento em que você o inicia até ele parar. Nada sai do celular.</string>
+    <string name="voice_input_permission_message">O ditado neste celular só usa o microfone do momento em que você o inicia até ele parar. Sua voz não sai do celular.</string>
     <string name="voice_input_permission_allow">Permitir</string>
     <string name="voice_input_permission_dismiss">Agora não</string>
     <string name="voice_input_language_fallback">Nenhum idioma de fala conhecido para este layout — usando inglês</string>
@@ -3129,13 +3129,13 @@
     <string name="setup_card_shizuku_description">Conecte o Shizuku ou root para ver o uso da CPU no Dock e bloquear a tela com um toque duplo.</string>
     <string name="setup_card_shizuku_step">Instale e inicie o Shizuku, ou permita root</string>
     <string name="setup_card_accessibility_name">Serviço de acessibilidade</string>
-    <string name="setup_card_accessibility_description">Opcional: outra forma de bloquear a tela com um toque duplo na faixa A–Z.</string>
+    <string name="setup_card_accessibility_description">Opcional: outra forma de bloquear a tela ou abrir notificações com um gesto no Início.</string>
     <string name="setup_card_accessibility_step">Ligar o serviço de bloqueio de tela</string>
     <string name="setup_card_notifications_name">Permissão de notificação</string>
     <string name="setup_card_notifications_description">Permita que o Trmx Launcher mostre as próprias notificações, incluindo os controles das sessões do terminal.</string>
     <string name="setup_card_notifications_step">Permitir notificações do app</string>
     <string name="setup_card_access_name">Acesso às notificações</string>
-    <string name="setup_card_access_description">Lê notificações de outros apps para os cartões fixados e os pontos de notificação.</string>
+    <string name="setup_card_access_description">Lê notificações de outros apps para os pontos de notificação, o Dock e os widgets de notificações.</string>
     <string name="setup_card_access_step">Permitir acesso às notificações</string>
     <string name="setup_card_pinned_name">Notificações fixadas</string>
     <string name="setup_card_pinned_description">Escolha notificações essenciais para manter no painel superior. Filtre por app, palavras-chave ou os dois.</string>
