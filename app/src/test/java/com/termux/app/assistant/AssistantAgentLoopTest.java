@@ -237,7 +237,7 @@ public class AssistantAgentLoopTest {
         replies.add(new String[] {"", "bash", "{\"command\":\"rm ~/a.txt\"}"});
         replies.add("Gone.");
         assertTrue(engine.send(chat, "now delete it"));
-        assertEquals(List.of("write ~/a.txt\n+ b", "rm ~/a.txt"), asked);
+        assertEquals(List.of("write ~/a.txt\n- all 1 line of the file as it is\n+ b", "rm ~/a.txt"), asked);
     }
 
     @Test
@@ -271,7 +271,7 @@ public class AssistantAgentLoopTest {
         assertTrue(found, found.contains("now: " + before));
         // Asked about as Settings names it, and only the change the registry allows is written.
         assertEquals(1, asked.size());
-        assertEquals("Label size: Default → Large\nhome.label_size: huge\nno.such: 1", asked.get(0));
+        assertEquals("Label size: Default → Large", asked.get(0));
         String after = registry.get("home.label_size");
         assertFalse(before.equals(after));
         String told = bodies.get(2).getJSONArray("messages").getJSONObject(5).getString("content");
@@ -293,7 +293,7 @@ public class AssistantAgentLoopTest {
         asked.clear();
         assertTrue(engine.send(chat, "twice more, and change my file"));
         assertEquals(2, asked.size());
-        assertEquals("write ~/mine.txt\n+ y", asked.get(1));
+        assertEquals("write ~/mine.txt\n- all 1 line of the file as it is\n+ y", asked.get(1));
     }
 
     @Test

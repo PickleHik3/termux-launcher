@@ -26,7 +26,7 @@ public interface AgentTool {
     @NonNull ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception;
 
     /** One line on this call for the user to read: what it would run or touch. Never sent to the model. */
-    @NonNull default String summary(@NonNull JSONObject args) {
+    @NonNull default String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");
         return path instanceof String ? name() + " " + path : name();
     }

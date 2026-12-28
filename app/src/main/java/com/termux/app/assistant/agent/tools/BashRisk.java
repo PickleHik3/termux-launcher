@@ -56,6 +56,9 @@ public final class BashRisk {
          */
         boolean exists(@NonNull String path);
 
+        /** Whether a file named with its whole path lies in the chat's own folder. */
+        boolean own(@NonNull String path);
+
         /**
          * The text of the shell script {@code path} names, or null when it is none that can be read.
          * {@code byShell}: it was handed to a shell ({@code bash x}), so it is one whatever its name.
@@ -69,10 +72,18 @@ public final class BashRisk {
             return true;
         }
 
+        @Override public boolean own(@NonNull String path) {
+            return false;
+        }
+
         @Nullable @Override public String script(@NonNull String path, boolean byShell) {
             return null;
         }
     };
+
+    /** A command with any of these may name a place outside the folder it runs in through a variable. */
+    private static final java.util.regex.Pattern REACHES_OUT = java.util.regex.Pattern.compile(
+        "~|\\.\\.|\\$\\(|`|(^|[\\s=\"':])/|\\$\\{?[A-Z_]|\\bread\\b");
 
     /** A script that runs a script that runs a script: this deep and no further. */
     private static final int SCRIPTS_DEEP = 3;
@@ -85,17 +96,19 @@ public final class BashRisk {
     private static Risk of(String command, boolean inChatFolder, Look look, int depth) {
         // A command that goes elsewhere first writes elsewhere: no path of it counts as the chat's folder.
         boolean stays = inChatFolder && !command.matches("(?s).*(^|[\\s;&|(])(cd|pushd)\\s.*");
+        // A variable can only hold a place below the folder when nothing in the command names another.
+        boolean closed = stays && !REACHES_OUT.matcher(command).find();
         Risk worst = Risk.READ;
         // 2>&1 writes no file, and &>file is >file: neither may be split at its &.
         command = command.replaceAll("[0-9]*>&[0-9-]+", " ").replaceAll("&>", ">");
         for (String part : command.split("\\|\\||&&|[;|&\\n(){}`]|\\$\\(")) {
-            Risk risk = part(part.trim(), stays, look, depth);
+            Risk risk = part(part.trim(), stays, closed, look, depth);
             if (risk.compareTo(worst) > 0) worst = risk;
         }
         return worst;
     }
 
-    private static Risk part(String part, boolean stays, Look look, int depth) {
+    private static Risk part(String part, boolean stays, boolean closed, Look look, int depth) {
         if (part.isEmpty()) return Risk.READ;
         String[] words = part.split("\\s+");
         Risk worst = Risk.READ;
@@ -111,7 +124,8 @@ public final class BashRisk {
             if (target.isEmpty() || target.equals("/dev/null") || target.equals("/dev/stderr") || target.equals("/dev/stdout")) continue;
             boolean makes = (target.startsWith("/") || target.startsWith("~/")) && !target.contains("$") && !target.contains("*")
                 && !look.exists(target);
-            worst = max(worst, appends || makes || (stays && inside(target)) ? Risk.CHANGE : Risk.OVERWRITE);
+            // Adding to a file of the user's changes it as writing over it does.
+            worst = max(worst, makes || own(target, stays, closed, look) ? Risk.CHANGE : Risk.OVERWRITE);
         }
         int first = 0;
         boolean fed = false;
@@ -133,10 +147,10 @@ public final class BashRisk {
         if (script != null) worst = max(worst, of(script, stays, look, depth + 1));
         String command = name(bare(words[first]));
         String[] rest = Arrays.copyOfRange(words, first + 1, words.length);
-        return max(worst, command(command, rest, stays && !fed));
+        return max(worst, command(command, rest, stays && !fed, closed && !fed, look));
     }
 
-    private static Risk command(String command, String[] rest, boolean stays) {
+    private static Risk command(String command, String[] rest, boolean stays, boolean closed, Look look) {
         if (ROOT.contains(command)) return Risk.ALWAYS;
         if (command.equals("launcherctl") && has(rest, "root", "reboot", "bootloader", "recovery")) return Risk.ALWAYS;
         // The launcher's settings are the user's own, like their files; the launcher tool changes them with Undo.
@@ -147,22 +161,31 @@ public final class BashRisk {
         if (command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
         if (DELETES.contains(command)) {
             // dd names its file as of=path.
+            boolean named = false;
             for (String word : rest) {
                 String path = bare(word);
                 if (path.startsWith("of=")) path = path.substring(3);
                 else if (path.isEmpty() || path.startsWith("-") || path.contains("=")) continue;
-                if (!stays || !inside(path)) return Risk.DESTRUCTIVE;
+                named = true;
+                if (!own(path, stays, closed, look)) return Risk.DESTRUCTIVE;
             }
-            return stays ? Risk.CHANGE : Risk.DESTRUCTIVE;
+            return named || stays ? Risk.CHANGE : Risk.DESTRUCTIVE;
         }
         switch (command) {
             case "git":
                 return git(rest);
             case "find":
-                return has(rest, "-delete") || has(rest, "-exec", "-execdir", "-ok") ? execs(rest, stays) : Risk.READ;
+                return has(rest, "-delete") || has(rest, "-exec", "-execdir", "-ok") ? execs(rest, stays, look) : Risk.READ;
             case "sed":
-                for (String word : rest) if (word.startsWith("-i") || word.equals("--in-place")) return Risk.OVERWRITE;
-                return Risk.READ;
+                if (!has(rest, "-i", "--in-place") && !hasStart(rest, "-i")) return Risk.READ;
+                // In place: a file of the chat's own is its to change. Which word is the file is not told, so all must be.
+                for (String word : rest) {
+                    String path = bare(word);
+                    if (path.isEmpty() || path.startsWith("-")) continue;
+                    boolean place = path.startsWith("/") || path.startsWith("~") || path.contains("..") || path.contains("$");
+                    if (place ? !own(path, stays, closed, look) : !stays) return Risk.OVERWRITE;
+                }
+                return Risk.CHANGE;
             case "pkg":
             case "apt":
             case "apt-get":
@@ -187,7 +210,7 @@ public final class BashRisk {
                 for (String word : rest) {
                     String path = bare(word);
                     if (path.startsWith("-") || path.isEmpty()) continue;
-                    if (!has(rest, "-a", "--append") && (!stays || !inside(path))) return Risk.OVERWRITE;
+                    if (!own(path, stays, closed, look)) return Risk.OVERWRITE;
                 }
                 return Risk.CHANGE;
             default:
@@ -213,14 +236,14 @@ public final class BashRisk {
     }
 
     /** {@code find … -exec cmd}: what the command it runs would do; {@code -delete} deletes. */
-    private static Risk execs(String[] rest, boolean stays) {
+    private static Risk execs(String[] rest, boolean stays, Look look) {
         if (has(rest, "-delete")) return Risk.DESTRUCTIVE;
         for (int i = 0; i + 1 < rest.length; i++) {
             if (!rest[i].equals("-exec") && !rest[i].equals("-execdir") && !rest[i].equals("-ok")) continue;
             String command = name(bare(rest[i + 1]));
             // What find hands it are found paths, not the chat's folder for sure.
             if (DELETES.contains(command)) return Risk.DESTRUCTIVE;
-            return max(Risk.CHANGE, command(command, Arrays.copyOfRange(rest, i + 2, rest.length), stays));
+            return max(Risk.CHANGE, command(command, Arrays.copyOfRange(rest, i + 2, rest.length), stays, false, look));
         }
         return Risk.CHANGE;
     }
@@ -233,11 +256,20 @@ public final class BashRisk {
         return false;
     }
 
-    /** A path that cannot leave the folder the command starts in. */
-    private static boolean inside(String path) {
-        return !path.isEmpty() && !path.startsWith("/") && !path.startsWith("~") && !path.contains("$")
-            && !path.equals("..") && !path.startsWith("../") && !path.contains("/../") && !path.endsWith("/..")
-            && !path.equals(".");
+    /**
+     * Whether {@code path} is the chat's own: below the folder the command starts in, or named whole
+     * and lying in the chat's folder. One held in a variable counts only in a {@code closed} command.
+     */
+    private static boolean own(String path, boolean stays, boolean closed, Look look) {
+        if (path.isEmpty() || path.equals(".") || path.equals("..") || path.startsWith("../") || path.contains("/../")
+            || path.endsWith("/..")) return false;
+        if (path.startsWith("/") || path.startsWith("~")) return !path.contains("$") && !path.contains("*") && look.own(path);
+        return path.contains("$") ? closed : stays;
+    }
+
+    private static boolean hasStart(String[] words, String start) {
+        for (String word : words) if (bare(word).startsWith(start) && !bare(word).startsWith("--")) return true;
+        return false;
     }
 
     private static String bare(String word) {

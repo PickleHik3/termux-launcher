@@ -835,6 +835,11 @@ public final class AssistantEngine implements Conversation.Runner {
                 // fall through
             default:
                 MoodTag mood = flushMoodTag(g);
+                synchronized (g) {
+                    String clean = STRAY_MOOD.matcher(g.text.toString()).replaceAll("").trim();
+                    g.text.setLength(0);
+                    g.text.append(clean);
+                }
                 deliverMood(g, mood);
                 store.setMoodTag(g.messageId, g.moodFilter.rawTag());
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
@@ -844,7 +849,8 @@ public final class AssistantEngine implements Conversation.Runner {
     /** An agent's step has said its words and begins its calls: they join what the answer said before. */
     private static void stepSaid(Generation g) {
         synchronized (g) {
-            String words = g.text.toString().trim();
+            // A tag written before the answer's end is no mood of the answer: it goes unseen.
+            String words = STRAY_MOOD.matcher(g.text.toString()).replaceAll("").trim();
             if (!words.isEmpty()) {
                 if (g.said.length() > 0) g.said.append("\n\n");
                 g.said.append(words);
@@ -852,6 +858,8 @@ public final class AssistantEngine implements Conversation.Runner {
         }
         resetRound(g);
     }
+
+    private static final java.util.regex.Pattern STRAY_MOOD = java.util.regex.Pattern.compile("\\[\\[\\s*mood\\s*:[^\\]]*\\]\\]?");
 
     /**
      * "What did I miss?": the app picks the notifications and the model writes a line on what waits for the user

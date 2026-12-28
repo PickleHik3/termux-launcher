@@ -52,7 +52,7 @@ public final class GrepTool implements AgentTool {
             .integer("limit", "The most matches to return (" + MATCHES + " when left out)").build();
     }
 
-    @NonNull @Override public String summary(@NonNull JSONObject args) {
+    @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         return name() + " " + args.optString("pattern") + (args.has("path") ? " " + args.optString("path") : "");
     }
 

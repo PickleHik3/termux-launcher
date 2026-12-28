@@ -20,14 +20,14 @@ public class BashRiskTest {
 
     @Test
     public void makingAndInstallingIsAChange() {
-        is(Risk.CHANGE, "mkdir -p build", "pkg install -y ripgrep", "echo hi > out.txt", "echo hi >> ~/.bashrc",
+        is(Risk.CHANGE, "mkdir -p build", "pkg install -y ripgrep", "echo hi > out.txt", "echo hi >> log.txt", "sed -i s/a/b/ file", "for f in *.txt; do mv \"$f\" \"old-$f\"; done",
             "python script.py", "git commit -m 'x'", "touch a", "curl -LO https://example.com/x", "some-unknown-program",
             "rm -rf build", "mv a.txt b.txt", "rm *.o", "ls | tee log.txt", "cp a b");
     }
 
     @Test
     public void writingOverTheUsersOwnFilesIsAnOverwrite() {
-        is(Risk.OVERWRITE, "echo x > ~/.bashrc", "echo x >/sdcard/file", "cat a &> /sdcard/log", "sed -i s/a/b/ file",
+        is(Risk.OVERWRITE, "echo x > ~/.bashrc", "echo x >/sdcard/file", "cat a &> /sdcard/log", "sed -i s/a/b/ ~/file", "echo hi >> ~/.bashrc", "f=~/diary.txt; echo x >> \"$f\"",
             "chmod -R 777 ~", "ls | tee ~/log.txt", "cd ~ && echo x > notes.txt", "kill -9 123", "pkill -f server.py");
     }
 

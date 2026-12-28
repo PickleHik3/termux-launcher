@@ -45,6 +45,7 @@ public final class BashTool implements AgentTool {
     static final int TIMEOUT_S = 120;
     static final int TIMEOUT_MOST_S = 3600;
     private static final long SCRIPT_MOST_BYTES = 64 * 1024;
+    private static final int SCRIPT_LINES_SHOWN = 4;
     /** What is kept of the output while it runs: the start and, of the rest, the end. */
     private static final int HEAD_CHARS = ToolOutput.MOST_CHARS / 5;
     private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS;
@@ -71,22 +72,53 @@ public final class BashTool implements AgentTool {
     }
 
     /** The command itself: it is what the user is asked about. */
-    @NonNull @Override public String summary(@NonNull JSONObject args) {
-        return args.optString("command", name());
+    @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
+        String command = args.optString("command", name());
+        // A script that deletes says so on the card: the command alone would name no harm.
+        StringBuilder out = new StringBuilder(command);
+        String before = "";
+        int shown = 0;
+        for (String word : command.split("[\\s;&|()]+")) {
+            String path = word.replace("\"", "").replace("'", "");
+            boolean byShell = before.equals("bash") || before.equals("sh") || before.equals("zsh") || before.equals("source") || before.equals(".");
+            before = path;
+            if (path.isEmpty() || path.startsWith("-")) continue;
+            File file = context.resolve(path);
+            String script = scriptText(file, byShell);
+            if (script == null) continue;
+            for (String line : script.split("\n")) {
+                if (shown >= SCRIPT_LINES_SHOWN) break;
+                String trimmed = line.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+                if (BashRisk.of(trimmed, true, look(context)).compareTo(Risk.OVERWRITE) < 0) continue;
+                out.append("\n# in ").append(file.getName()).append(": ").append(ToolOutput.line(trimmed, 120));
+                shown++;
+            }
+        }
+        return out.toString();
     }
 
-    @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
-        Object command = args.opt("command");
-        if (!(command instanceof String)) return Risk.CHANGE;
-        return BashRisk.of((String) command, true, new BashRisk.Look() {
+    @NonNull
+    private static BashRisk.Look look(@NonNull ToolContext context) {
+        return new BashRisk.Look() {
             @Override public boolean exists(@NonNull String path) {
                 return context.resolve(path).exists();
+            }
+
+            @Override public boolean own(@NonNull String path) {
+                return context.inWorkDir(context.resolve(path));
             }
 
             @Nullable @Override public String script(@NonNull String path, boolean byShell) {
                 return scriptText(context.resolve(path), byShell);
             }
-        });
+        };
+    }
+
+    @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
+        Object command = args.opt("command");
+        if (!(command instanceof String)) return Risk.CHANGE;
+        return BashRisk.of((String) command, true, look(context));
     }
 
     /** The text of {@code file} when it is a shell script small enough to read through; null otherwise. */

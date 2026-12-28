@@ -37,7 +37,7 @@ public final class EditTool implements AgentTool {
     }
 
     /** The file, and under it what goes and what comes in its place, so the user is asked about the change itself. */
-    @NonNull @Override public String summary(@NonNull JSONObject args) {
+    @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         StringBuilder out = new StringBuilder(name()).append(' ').append(args.optString("path"));
         JSONArray edits = args.optJSONArray("edits");
         for (int i = 0; edits != null && i < edits.length() && out.length() < Preview.MOST_CHARS; i++) {

@@ -30,9 +30,23 @@ public final class WriteTool implements AgentTool {
     }
 
     /** The file, and under it the start of what it will hold. */
-    @NonNull @Override public String summary(@NonNull JSONObject args) {
+    @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         String content = args.optString("content");
-        return Preview.cut(name() + " " + args.optString("path") + (content.isEmpty() ? "" : "\n" + Preview.lines("+ ", content)));
+        String path = args.optString("path");
+        // Over a file that is there, all of it goes: the card says so, not only what comes.
+        File old = path.isEmpty() ? null : context.resolve(path);
+        String replaces = "";
+        if (old != null && old.isFile()) {
+            int lines = 0;
+            try {
+                String text = Files.text(old, Files.MOST_EDIT_BYTES);
+                lines = text.isEmpty() ? 0 : text.split("\n", -1).length - (text.endsWith("\n") ? 1 : 0);
+            } catch (java.io.IOException | RuntimeException e) {
+                lines = -1;
+            }
+            replaces = "\n- " + (lines < 0 ? "all of the file as it is" : "all " + lines + (lines == 1 ? " line" : " lines") + " of the file as it is");
+        }
+        return Preview.cut(name() + " " + path + replaces + (content.isEmpty() ? "" : "\n" + Preview.lines("+ ", content)));
     }
 
     /** A new file is a change wherever it lies; replacing one outside the chat's folder changes the user's own. */

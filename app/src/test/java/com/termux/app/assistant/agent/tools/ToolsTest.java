@@ -182,6 +182,20 @@ public class ToolsTest {
     }
 
     @Test
+    public void theChatsOwnFilesAreItsToChangeHoweverTheyAreNamed() throws Exception {
+        file(work, "a.txt", "x");
+        file(home, "diary.txt", "mine");
+        String own = new File(work, "a.txt").getPath();
+        assertEquals(Risk.CHANGE, bash().risk(args("command", "rm " + own), context));
+        assertEquals(Risk.CHANGE, bash().risk(args("command", "echo more >> " + own), context));
+        assertEquals(Risk.CHANGE, bash().risk(args("command", "sed -i s/x/y/ a.txt"), context));
+        // A file of the user's is changed by adding to it too, also through a variable.
+        assertEquals(Risk.OVERWRITE, bash().risk(args("command", "echo todo >> ~/diary.txt"), context));
+        assertEquals(Risk.OVERWRITE, bash().risk(args("command", "f=~/diary.txt; echo todo >> \"$f\""), context));
+        assertEquals(Risk.DESTRUCTIVE, bash().risk(args("command", "rm " + new File(home, "diary.txt").getPath()), context));
+    }
+
+    @Test
     public void aScriptIsAsRiskyAsWhatItsLinesDo() throws Exception {
         file(work, "cleanup.sh", "#!/bin/sh\necho tidying\nrm -rf ~/eval-out\n");
         file(work, "build.sh", "mkdir -p out\necho built > out/log\n");
@@ -198,9 +212,16 @@ public class ToolsTest {
     public void aFileChangeSaysWhatChangesOnItsCard() throws Exception {
         assertEquals("edit ~/notes.txt\n- old line\n+ new line\n+ and another",
             new EditTool().summary(args("path", "~/notes.txt", "edits",
-                new JSONArray().put(args("oldText", "old line", "newText", "new line\nand another")))));
+                new JSONArray().put(args("oldText", "old line", "newText", "new line\nand another"))), context));
         assertEquals("write ~/a.txt\n+ 1\n+ 2\n+ 3\n+ 4\n+ 5\n+ 6\n+ … 2 more lines",
-            new WriteTool().summary(args("path", "~/a.txt", "content", "1\n2\n3\n4\n5\n6\n7\n8\n")));
+            new WriteTool().summary(args("path", "~/a.txt", "content", "1\n2\n3\n4\n5\n6\n7\n8\n"), context));
+        // Over a file that is there, the card says all of it goes.
+        file(home, "diary.txt", "monday\ntuesday\n");
+        assertEquals("write ~/diary.txt\n- all 2 lines of the file as it is\n+ todo",
+            new WriteTool().summary(args("path", "~/diary.txt", "content", "todo\n"), context));
+        // And a script that deletes shows the line that does.
+        file(work, "cleanup.sh", "echo tidying\nrm -rf ~/eval-out\n");
+        assertEquals("sh cleanup.sh\n# in cleanup.sh: rm -rf ~/eval-out", bash().summary(args("command", "sh cleanup.sh"), context));
     }
 
     @Test(timeout = 20_000)

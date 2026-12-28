@@ -146,7 +146,7 @@ final class AssistantTerminalTools {
                 return schema("command", "string", "the command line", true);
             }
 
-            @NonNull @Override public String summary(@NonNull JSONObject args) {
+            @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
                 return args.optString("command", RUN);
             }
 
@@ -178,7 +178,7 @@ final class AssistantTerminalTools {
                 return schema("text", "string", "what to type, or one key", true);
             }
 
-            @NonNull @Override public String summary(@NonNull JSONObject args) {
+            @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
                 return args.optString("text", TYPE);
             }
 
@@ -209,7 +209,7 @@ final class AssistantTerminalTools {
                 return schema("lines", "integer", "how many lines, " + AssistantTerminalTurn.READ_LINES + " when left out", false);
             }
 
-            @NonNull @Override public String summary(@NonNull JSONObject args) {
+            @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
                 return READ + (pane(args) == 0 ? "" : " pane " + pane(args));
             }
 
@@ -246,7 +246,7 @@ final class AssistantTerminalTools {
             }
 
             /** A line for each pane: the card shows them all. */
-            @NonNull @Override public String summary(@NonNull JSONObject args) {
+            @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
                 return String.join("\n", commands(args));
             }
 

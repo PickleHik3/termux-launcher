@@ -76,11 +76,15 @@ final class AssistantLauncherTool implements AgentTool {
 
     /** A setting is the user's own, as a file of theirs is: changing it asks in Ask and Auto. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
-        return SET.equals(args.optString("action")) ? Risk.OVERWRITE : Risk.READ;
+        if (!SET.equals(args.optString("action"))) return Risk.READ;
+        // A change the setting refuses is told to the model, not asked of the user.
+        SettingsRegistry settings = registry.get();
+        for (Asked asked : asked(args)) if (plan(settings, asked).change != null) return Risk.OVERWRITE;
+        return Risk.READ;
     }
 
     /** What the user is asked about: each change as Settings names it, never an id. */
-    @NonNull @Override public String summary(@NonNull JSONObject args) {
+    @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         String action = args.optString("action");
         if (!SET.equals(action)) {
             String about = SEARCH.equals(action) ? args.optString("query") : args.optString("id");
@@ -90,9 +94,10 @@ final class AssistantLauncherTool implements AgentTool {
         StringBuilder out = new StringBuilder();
         for (Asked asked : asked(args)) {
             Planned planned = plan(settings, asked);
+            // Only what would be changed, named as Settings names it.
+            if (planned.change == null) continue;
             if (out.length() > 0) out.append('\n');
-            out.append(planned.change == null ? asked.id + ": " + asked.value
-                : item(planned.change).line());
+            out.append(item(planned.change).line());
         }
         return out.length() == 0 ? NAME + " " + action : out.toString();
     }
