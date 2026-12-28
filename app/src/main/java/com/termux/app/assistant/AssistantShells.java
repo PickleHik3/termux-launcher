@@ -420,6 +420,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     /** The user took {@code shell} to a Workspace. Main thread. */
     public void onMovedOut(@NonNull TerminalSession shell) {
         for (Shell each : shells.values()) if (each.session == shell) each.moved = true;
+        // They may type in it from now on, at its new width.
+        shell.setShellWaits(false);
     }
 
     @Override
@@ -553,7 +555,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             shell = at;
             return Boolean.TRUE.equals(onMain(() -> {
                 typedMs = at.session.getLastTypedUptimeMs();
-                return !of.isDropped();
+                if (of.isDropped()) return false;
+                at.session.setShellWaits(true);
+                return true;
             }));
         }
 
@@ -561,7 +565,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         public boolean print(@NonNull String text) {
             byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             return Boolean.TRUE.equals(onMain(() -> {
-                if (!untouched()) return false;
+                if (!untouched()) return left();
                 shell.session.printToScreen(bytes, bytes.length);
                 return true;
             }));
@@ -570,7 +574,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         @Override
         public void close() {
             boolean next = Boolean.TRUE.equals(onMain(() -> {
-                if (!untouched()) return false;
+                if (!untouched()) return left();
                 TerminalEmulator emulator = shell.session.getEmulator();
                 // The shell begins a new line itself: after a whole one it would leave an empty line.
                 boolean whole = emulator.getCursorCol() == 0 && emulator.getCursorRow() > 0;
@@ -579,7 +583,16 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 shell.session.write("\r");
                 return true;
             }));
-            if (next && sleep(LOOK_MS)) settle(shell);
+            if (!next || !sleep(LOOK_MS)) return;
+            // At its next prompt it may draw that again.
+            onMain(this::left);
+            settle(shell);
+        }
+
+        /** False, for whoever asks whether the shell is still this program's to print on. */
+        private boolean left() {
+            shell.session.setShellWaits(false);
+            return false;
         }
 
         /** The user may have taken it to a Workspace meanwhile; once they type there it is left alone. */
@@ -833,7 +846,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         long until = now() + READY_MS;
         Shell shell = there;
         while (shell == null) {
-            shell = onMain(() -> openNow(chatId));
+            shell = onMain(() -> cancelled.getAsBoolean() ? null : openNow(chatId));
             if (shell == null && (full || cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS))) return null;
         }
         return waitReady(shell, until, cancelled) ? shell : null;

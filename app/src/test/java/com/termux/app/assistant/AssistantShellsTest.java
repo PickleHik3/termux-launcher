@@ -135,6 +135,19 @@ public class AssistantShellsTest {
 
         @Override public void printToScreen(byte[] data, int count) { emulator.append(data, count); }
 
+        private boolean waits, sizeKept;
+
+        /** A shell at its prompt that hears of another size draws the prompt again where it stands. */
+        @Override public void updateSize(int columns, int rows, int width, int height) {
+            sizeKept = waits;
+            if (!waits) print("\r\033[K" + prompt);
+        }
+
+        @Override public void setShellWaits(boolean waits) {
+            this.waits = waits;
+            if (!waits && sizeKept) updateSize(0, 0, 0, 0);
+        }
+
         String shows() { return AssistantShellText.tail(emulator, 20); }
 
         @Override public void onColorsChanged() { }
@@ -302,11 +315,30 @@ public class AssistantShellsTest {
         assertTrue(first.killed);
     }
 
+    /** Seen on an emulator: with the keyboard put away the window grew, and a prompt stood amid what the command printed. */
+    @Test
+    public void aNewSizePutsNoPromptAmongWhatAProgramPrints() {
+        open(true);
+        AssistantShown program = (AssistantShown) shells.screen().show(1, "make");
+        program.print("one\n");
+        until(() -> bash.shows().contains("one"));
+        bash.updateSize(80, 12, 10, 20);
+        program.print("two\n");
+        program.end(false);
+        until(program::isDone);
+        assertEquals("~ $ make\none\ntwo\n~ $", bash.shows().trim());
+        assertFalse("the shell hears of it afterwards", bash.waits || bash.sizeKept);
+    }
+
     @Test
     public void aDeletedChatsProgramOpensNoShell() {
         open(true);
         shells.detach(host);
         AssistantShown program = (AssistantShown) shells.screen().show(1, "make");
+        // It is past its own look at whether the chat is there, and waits for the main thread.
+        for (long end = System.nanoTime() + 10_000_000_000L; org.robolectric.shadows.ShadowLooper.shadowMainLooper().isIdle(); Thread.yield()) {
+            assertTrue("in time", System.nanoTime() < end);
+        }
         shells.endAllChats();
         shells.attach(host);
         until(program::isDone);
