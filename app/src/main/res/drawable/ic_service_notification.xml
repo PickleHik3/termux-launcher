@@ -25,7 +25,7 @@
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M70.2,88.2 L70.2,75.9" />
-    <!-- the Trmx edition's x, as in ic_foreground -->
+    <!-- the x over the roof, as in ic_foreground -->
     <path
         android:strokeColor="@color/icon_accent"
         android:strokeWidth="7.5"

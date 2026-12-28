@@ -38,7 +38,11 @@ difference is on our side.
 ## What does not carry over
 <!-- asked: Termux:API does not work | can I restore my Termux backup | can I use Termux and this app together -->
 
-- **Termux:API, Termux:Boot and Termux:Widget** belong to the Termux app and cannot talk to this one.
+- **Add-ons made for the Termux app** cannot talk to this one. It has its own
+  [Termux:API](https://github.com/PickleHik3/termux-api/releases?q=trmx&expanded=true),
+  [Termux:Styling](https://github.com/PickleHik3/termux-styling/releases?q=trmx&expanded=true) and
+  [Termux:Boot](https://github.com/PickleHik3/termux-boot/releases?q=trmx&expanded=true): take the newest
+  release whose tag starts with `trmx-`. There is no Termux:Widget for it.
 - **A backup made in the Termux app** has its folder written into thousands of files. Install the
   packages again and copy over your own files instead.
 - **`pacman`** is not supported. Use `pkg` or `apt`.
