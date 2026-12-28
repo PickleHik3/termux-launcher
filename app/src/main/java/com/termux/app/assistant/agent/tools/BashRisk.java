@@ -41,15 +41,17 @@ public final class BashRisk {
     private static final Pattern SETS_LAUNCHER = Pattern.compile("\\blauncherctl\\s+(config|look|layout|wallpaper)\\s+(set|reset|apply)\\b");
     /** What may name a place outside the folder a command runs in, for a variable to hold. */
     private static final Pattern REACHES_OUT = Pattern.compile("~|\\.\\.|(^|[\\s=\"':])/");
-    private static final Pattern OUTER_NAME = Pattern.compile("\\$\\{?([A-Z_][A-Za-z0-9_]*)");
+    private static final Pattern NAME = Pattern.compile("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)");
     /** What a script was handed when it was run. */
     private static final Pattern HANDED = Pattern.compile("\\$\\{?[0-9@*]");
     /** What is no such place though it looks like one: an address, a range, a whole path that may be the chat's own. */
     private static final Pattern ADDRESS = Pattern.compile("\\b[a-z]++://[^\\s\"']*|\\{\\w+\\.\\.\\w+\\}");
     private static final Pattern WHOLE_PATH = Pattern.compile("(?<![\\w.*])~?/[^\\s\"';|&()<>]*");
     /** What these print names no place that their own words do not name. */
-    private static final Set<String> PRINTS = set("ls", "seq", "basename", "date", "echo", "printf", "find", "sort", "mktemp", "pwd", "wc", "expr",
-        "head", "tail", "uniq", "grep", "tr", "nproc", "uname", "whoami", "id");
+    private static final Set<String> PRINTS = set("ls", "seq", "basename", "date", "echo", "printf", "find", "mktemp", "pwd", "wc", "expr",
+        "nproc", "uname", "whoami", "id");
+    /** The same for these while they pass on what a pipe gives them. Out of a file they print what stands in it. */
+    private static final Set<String> PASSES = set("head", "tail", "uniq", "grep", "sort", "tr");
     /** To the folder the script lies in. */
     private static final Pattern GOES_HOME = Pattern.compile(
         "\\bcd[ \\t]+(--[ \\t]+)?\"?\\$\\([ \\t]*dirname[ \\t]+(--[ \\t]+)?\"?\\$\\{?(0|BASH_SOURCE)(\\[0\\])?\\}?\"?[ \\t]*\\)\"?");
@@ -178,6 +180,8 @@ public final class BashRisk {
                     String text = here.text(file);
                     if (text == null) return null;
                     all.append(text).append('\n');
+                    // No more of it is kept.
+                    if (all.length() > BashTool.SCRIPT_MOST_BYTES) break;
                 }
                 return all.toString();
             default:
@@ -235,7 +239,12 @@ public final class BashRisk {
     private static Ground gone(List<ShellLine.Command> commands, int which, Ground here) {
         ShellLine.Command command = commands.get(which);
         int at = 0;
-        while (at < command.words.size() && LEADS.contains(command.words.get(at))) at++;
+        while (at < command.words.size() && (LEADS.contains(command.words.get(at)) || ASSIGNS.matcher(command.words.get(at)).matches())) at++;
+        if (at < command.words.size() && command.words.get(at).equals("eval")) {
+            List<ShellLine.Command> told = ShellLine.read(String.join(" ", command.words.subList(at + 1, command.words.size()))).commands;
+            for (int i = 0; i < told.size(); i++) here = gone(told, i, here);
+            return here;
+        }
         if (at >= command.words.size() || !command.words.get(at).matches("cd|pushd|popd|chdir")) return here;
         List<String> named = new ArrayList<>();
         for (String word : command.words.subList(at + 1, command.words.size())) if (!word.startsWith("-") || word.equals("-")) named.add(word);
@@ -269,7 +278,10 @@ public final class BashRisk {
         Set<String> given = new HashSet<>();
         StringBuilder words = new StringBuilder();
         if (!gathers(commands, from, words, given)) return false;
-        for (Matcher name = OUTER_NAME.matcher(words); name.find(); ) if (!given.contains(name.group(1))) return false;
+        // A name in capitals comes from outside; any other may, where this is run by something that names such a place.
+        for (Matcher name = NAME.matcher(words); name.find(); ) {
+            if (!given.contains(name.group(1)) && (!from.closed || !Character.isLowerCase(name.group(1).charAt(0)))) return false;
+        }
         Matcher paths = WHOLE_PATH.matcher(ADDRESS.matcher(words).replaceAll(""));
         StringBuffer rest = new StringBuffer();
         while (paths.find()) {
@@ -292,6 +304,8 @@ public final class BashRisk {
                 else if (leads && !LEADS.contains(word)) {
                     leads = false;
                     if (word.matches("read|mapfile|readarray") && !new Input(commands, i, from).own()) return false;
+                    String sets = word.matches("source|\\.") && at + 1 < command.words.size() ? from.text(command.words.get(at + 1)) : null;
+                    if (sets != null) assigned(ShellLine.read(sets).commands, words, given);
                     // What these are told to do is no path, whatever its signs.
                     code = word.matches("sed|awk|gawk") || PYTHON.matcher(word).matches();
                     if (word.equals("for") && at + 1 < command.words.size()) given.add(command.words.get(at + 1));
@@ -305,11 +319,37 @@ public final class BashRisk {
             for (String word : command.values) words.append(word).append(' ');
             if (command.group != null && !gathers(command.group, from, words, given)) return false;
             for (List<ShellLine.Command> inner : command.inner) {
-                for (ShellLine.Command each : inner) if (!each.words.isEmpty() && !PRINTS.contains(each.first())) return false;
-                if (!gathers(inner, from, words, given)) return false;
+                if (!telling(inner) || !gathers(inner, from, words, given)) return false;
             }
         }
         return true;
+    }
+
+    /** Gathers the values that a script gives names, for the commands after it. */
+    private static void assigned(List<ShellLine.Command> commands, StringBuilder words, Set<String> given) {
+        for (ShellLine.Command command : commands) {
+            for (String word : command.words) {
+                Matcher assigns = ASSIGNS.matcher(word);
+                if (!assigns.matches()) continue;
+                given.add(assigns.group(1));
+                words.append(word).append(' ');
+            }
+            if (command.group != null) assigned(command.group, words, given);
+        }
+    }
+
+    /** Whether the commands print no place that their own words do not name. */
+    private static boolean telling(List<ShellLine.Command> commands) {
+        for (ShellLine.Command each : commands) {
+            if (each.group != null ? !telling(each.group) : each.words.isEmpty() ? each.reads != null : !PRINTS.contains(each.first())
+                && !(PASSES.contains(each.first()) && each.reads == null && (each.piped || namesFiles(each)))) return false;
+        }
+        return true;
+    }
+
+    /** {@code grep -l}: it prints where it found something, not what stands there. */
+    private static boolean namesFiles(ShellLine.Command command) {
+        return command.first().equals("grep") && CommandRisk.hasLike(command.words.toArray(new String[0]), "-[a-zA-Z]*[lL]|--files.*");
     }
 
     // --- Which program it is
@@ -324,7 +364,11 @@ public final class BashRisk {
             String name = name(words[i]);
             if (LEADS.contains(name)) {
                 int options = options(name, words, i + 1);
+                // Only asks what the name stands for.
+                if (name.equals("command") && i + 1 < words.length && words[i + 1].matches("-[pvV]*[vV]")) return Risk.READ;
                 if (name.equals("env")) {
+                    String told = CommandRisk.value(Arrays.copyOfRange(words, i + 1, options), 'S', "--split-string");
+                    if (told != null) return of(told + " " + String.join(" ", from(words, options)), here.within());
                     String folder = CommandRisk.value(Arrays.copyOfRange(words, i + 1, options), 'C', "--chdir");
                     if (folder != null) here = here.in(folder);
                 }

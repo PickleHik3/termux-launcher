@@ -107,10 +107,33 @@ public class BashRiskTest {
             "tmux new -d 'cd ~/x && rm y'", "ssh host <<EOF\nrm x\nEOF", "d=~/x; rm -rf \"$d\"", "files=(~/a ~/b); rm \"${files[@]}\"", "gh release delete v1", "gh api -X DELETE repos/me/x");
         is(Risk.OVERWRITE,
             "sed -i -E \"s/(foo|bar)/baz/\" ~/.bashrc", "sed -i \"s/version(1)/version(2)/\" ~/project/x.c", "perl -i -pe 's/(a)/b/' ~/diary.txt",
-            "awk -i inplace '{print $1; print $2}' ~/diary.txt", "awk '{print > \"/sdcard/x\"}' a", "xxd a.txt ~/diary.txt", "xxd -r -p a.txt ~/diary.txt",
+            "awk -i inplace '{print $1; print $2}' ~/diary.txt", "awk '{print > \"/sdcard/x\"}' a", "awk '{print $1 | \"sh\"}' a", "xxd a.txt ~/diary.txt", "xxd -r -p a.txt ~/diary.txt",
             "grep -rl foo ~/project | xargs sed -i 's/foo/bar/g'", "grep -rl foo ~/project | xargs perl -pi -e 's/a/b/'", "ls ~/x | xargs gzip", "ls ~/x | xargs tee",
             "ls ~/x | xargs cp -t ~/photos", "cp a.txt \\\n  ~/project/", "tar xzf a.tgz \\\n  -C ~/project", "echo a \\\n  > ~/x", "echo hi 1> ~/x", "{ echo a; } > ~/x", "(echo a) >> ~/x");
         is(Risk.ALWAYS, "bash -c 'sudo ls'", "echo x | bash -c \"tsu\"", "adb shell su -c ls");
+    }
+
+    /** A path may come in a variable set outside the text another shell runs, or out of a file. */
+    @Test
+    public void aLossIsSeenThoughThePathCameFromElsewhere() {
+        is(Risk.DESTRUCTIVE,
+            "dir=~/photos; timeout 60 bash -c \"rm -rf $dir/*\"", "for f in ~/photos/*; do sh -c \"rm '$f'\"; done", "dir=~/photos; bash <<EOF\nrm -rf $dir\nEOF",
+            "dir=~/photos; cat > clean.sh <<EOF\nrm -rf $dir/*.tmp\nEOF\nbash clean.sh", "dir=~/photos; eval \"rm -rf $dir\"", "bash -c \"rm -rf $(cat list.txt)\"",
+            "find ~/x | while read -r f; do bash -c \"rm '$f'\"; done", "dir=~/photos; python3 -c \"import shutil; shutil.rmtree('$dir')\"",
+            "dir=~/photos; python3 - <<EOF\nimport os\nos.remove('$dir/a')\nEOF", "echo 'dir=~/photos' > env.sh; source env.sh && rm -rf \"$dir\"/*",
+            "rm $(grep '\\.bak$' list.txt)", "for f in $(head -50 list.txt); do rm \"$f\"; done", "rm -f $(tail -n +2 dupes.txt)", "mv $(grep -i jpg list.txt) pics/",
+            "rm $(<list.txt)", "rm $(sort < list.txt)", "rm $( (cat list.txt) )", "eval \"cd ~/project\"; rm -rf build", "A=1 cd ~/project && rm -rf build",
+            "rm -rf {src,~/photos}", "env -S 'rm ~/diary.txt'", "ssh host -- rm -rf /srv/app");
+        is(Risk.OVERWRITE, "f=~/diary.txt; bash -c \"echo x > $f\"", "scp host:x ~/diary.txt", "curl --output=~/diary.txt https://x", "pandoc a.md -o ~/diary.txt", "sort a | sponge ~/diary.txt");
+    }
+
+    /** Text that grows with each line must not fill the memory of the user's home screen. */
+    @Test
+    public void whatACommandWritesIsKeptOnlySoFar() {
+        StringBuilder doubles = new StringBuilder("echo 'rm ~/diary.txt' > a\n");
+        for (int i = 0; i < 40; i++) doubles.append("cat a a > b\ncat b b > a\n");
+        is(Risk.DESTRUCTIVE, doubles + "bash a");
+        is(Risk.CHANGE, doubles.toString());
     }
 
     /** What changes the look has no Undo from here, and a user's terminal is theirs. */
@@ -133,11 +156,13 @@ public class BashRiskTest {
     public void everydayWorkStaysUnasked() {
         is(Risk.READ, "git -C ~/project status", "git -C ~/p log --oneline", "find ~ -name x -exec grep -l y {} +", "tar tf ~/a.tar", "unzip -l ~/a.zip", "sort ~/a.txt",
             "sed -n 's/i/j/p' ~/x", "sed -E 's/i/j/' ~/x", "git config user.name", "fd -e jpg . ~/photos", "crontab -l", "ls | xargs -n 1 cat", "git remote -v", "bash -c 'ls ~'", "for f in *.txt; do wc -l \"$f\"; done", "while read -r l; do echo \"$l\"; done < a.txt",
-            "xxd -l 16 ~/a.bin", "awk '{print $1}' ~/a.txt", "awk '$3 > 5' ~/a.txt", "echo 'rm ~/x'", "ls \\\n  ~", "[ -f ~/x ] && echo \"yes; rm\"", "echo $((1 + 2))", "case $x in a) echo b ;; *) echo c ;; esac");
+            "xxd -l 16 ~/a.bin", "awk '{print $1}' ~/a.txt", "awk '$3 > 5' ~/a.txt", "awk '$3 > \"2024-01-01\"' ~/a.txt", "awk '{print ($1 == \"a|b\" || $2)}' ~/a.txt", "command -v rm", "if command -v su >/dev/null; then echo yes; fi", "echo 'rm ~/x'", "ls \\\n  ~", "[ -f ~/x ] && echo \"yes; rm\"", "echo $((1 + 2))", "case $x in a) echo b ;; *) echo c ;; esac");
         is(Risk.CHANGE, "git checkout main", "git checkout -b feature/x", "git switch main", "git push origin main", "git stash", "tar xzf a.tgz", "tar czf a.tgz .",
             "unzip a.zip", "gzip a.txt", "ln -s a b", "patch -p1 < a.patch", "rsync -a a/ b/", "perl -pi -e s/a/b/ x.txt", "pip install -q requests",
             "pip install -e .", "ls | xargs rm", "find . -name '*.pyc' -delete", "find . -name '*.o' | grep -v keep | xargs rm -f", "find . -name '*.o' -exec rm {} +",
             "grep -rl foo . | xargs sed -i 's/foo/bar/g'", "find . -name '*.o' | while read -r f; do rm \"$f\"; done", "rm -rf \"$PWD/build\"", "rm -rf $(pwd)/build",
+            "rm \"$(ls -t | head -1)\"", "for f in $(grep -rl TODO .); do sed -i s/a/b/ \"$f\"; done", "dir=build; bash -c \"rm -rf $dir\"", "bash -c 'for f in *.o; do rm \"$f\"; done'", "bash b.sh ~/a.txt; bash -c 'd=out; rm -rf \"$d\"'",
+            "python3 -m venv .venv && source .venv/bin/activate && rm -rf \"$tmp/x\"", "scp a.txt host:", "scp host:x y.txt",
             "tmp=$(mktemp -d); cp ~/a.txt \"$tmp\"; rm -rf \"$tmp\"", "OUT=build; rm -rf $OUT/tmp", "python3 server.py & sleep 1; kill $!", "python3 server.py & PID=$!; sleep 1; kill $PID",
             "cat > README.md <<'EOF'\nssh user@host\nrm -rf ~/x\n> ~/y\nEOF", "echo \"how to ssh in; rm ~/x\" > notes.txt", "git commit -m \"add ssh support; rm ~/x\" && rm -f x.o",
             "# rm ~/x\ntouch a", "gh pr create -t x -b \"delete this; rm ~/x\"", "gh search repos delete", "echo 'rm ~/x' > a.sh", "bash -c 'touch a; rm a'", "echo 'touch a' | sh",

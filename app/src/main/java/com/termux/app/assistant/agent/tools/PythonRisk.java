@@ -42,6 +42,8 @@ final class PythonRisk {
     private static final Pattern MODE = Pattern.compile("[rwaxbtU+]+(:\\w*)?");
     private static final Pattern OUTSIDE = Pattern.compile("\\b(environ|getenv|expandvars|input|home|gettempdir|parents)\\b");
     private static final Pattern HANDED = Pattern.compile("\\b(argv|argparse|stdin)\\b");
+    /** A name of the shell's in whose text the program stands, or of the program that wrote it. */
+    private static final Pattern SHELL_NAME = Pattern.compile("\\$\\{?[A-Za-z_]");
     private static final int DEEP = 6;
 
     private final String code;
@@ -68,7 +70,8 @@ final class PythonRisk {
         pair();
         names();
         here = from;
-        boolean closed = !OUTSIDE.matcher(shape).find() && (from.closed || !HANDED.matcher(shape).find()) && !namesAPlace(from);
+        boolean closed = !OUTSIDE.matcher(shape).find() && (from.closed || !HANDED.matcher(shape).find() && !SHELL_NAME.matcher(code).find())
+            && !namesAPlace(from);
         here = from.at(from.at, from.sure, from.stays, closed);
         goes();
     }
