@@ -542,12 +542,12 @@ pub struct Toplevel {
     /// the map request (X11).
     class: WindowClass,
     /// The launcher shows it full screen (its SetFullscreen).
-    fullscreen: bool,
+    pub fullscreen: bool,
     /// Since when it has had its first buffer and waits for its xdg parent's announce
     /// (`announce_or_wait`); None when it does not wait.
     parent_wait: Option<Instant>,
     /// It asked for full screen before it was announced; the launcher hears it at announce.
-    asked_fullscreen: bool,
+    pub asked_fullscreen: bool,
     /// The scale the launcher shows this toplevel at: its app's own, else the screen's density.
     scale: f64,
     /// A Wayland desktop's window (`pixel_clients`), decided at the first configure: a pane

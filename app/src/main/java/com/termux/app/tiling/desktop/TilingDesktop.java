@@ -2541,6 +2541,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return true;
     }
 
+    /**
+     * The app of Linux host window {@code linuxId} asks for the whole screen, or to give it back.
+     * Only the pane in use gets it, so an app out of sight or beside takes nothing from the user.
+     */
+    public boolean setLinuxFullScreen(long linuxId, boolean on) {
+        long id = paneOfLinux(linuxId);
+        if (mDestroyed || id == TilingStack.NO_PANE) return false;
+        if (on) return id == frontFocusedPaneId() && setFrontFullScreen(true);
+        if (id == frontFocusedPaneId()) return setFrontFullScreen(false);
+        if (!mStack.setFullScreen(id, false)) return false;
+        focusChanged();
+        return true;
+    }
+
+    /** Whether the pane of Linux host window {@code linuxId} is full screen. */
+    public boolean isLinuxFullScreen(long linuxId) {
+        TilingPane pane = mStack.pane(paneOfLinux(linuxId));
+        return pane != null && pane.isFullScreen();
+    }
+
     /** Whether a Linux window is open whose host window id {@code hostIds} accepts, in any place. */
     public boolean hasLinuxApp(@NonNull java.util.function.LongPredicate hostIds) {
         return linuxAppPane(hostIds) != TilingStack.NO_PANE;
@@ -5239,6 +5259,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.os.Trace.endSection();
         android.os.Trace.beginSection("Render.focus");
         applyFocus();
+        TilingPaneContent linux = mLinux.isEmpty() ? null : mHost.content(PaneKind.LINUX_APP);
+        if (linux != null) linux.panesLaidOut();
         android.os.Trace.endSection();
         MarkSource markSource = mMarkSource;
         android.os.Trace.beginSection("Render.marks");

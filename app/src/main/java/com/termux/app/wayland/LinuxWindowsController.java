@@ -85,6 +85,13 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         void removeAllWindows();
         /** Goes to window {@code id}'s tile. */
         void goToWindow(long id);
+        /**
+         * Window {@code id}'s tile takes the whole screen ({@code on}: only the one in use may) or
+         * gives it back. False when it can't.
+         */
+        default boolean setFullScreen(long id, boolean on) { return false; }
+        /** Whether window {@code id}'s tile has the whole screen. */
+        default boolean isFullScreen(long id) { return false; }
         void notice(@NonNull String text);
         /** A window opened or went, or one's app or icon changed. */
         void windowsChanged();
@@ -189,6 +196,14 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         boolean inRow;
         /** A tile shows it, in {@link #paneFrame}. */
         boolean inPane;
+        /** It asked for the whole screen and has it: told so, and told when that ends. */
+        boolean fullScreen;
+        /** Its tile had the whole screen before it asked, and keeps it when it asks no more. */
+        boolean fullScreenBefore;
+        /** It asked for the whole screen as it opened, before its tile was the one in use. */
+        boolean wantsFullScreen;
+        /** When the user took the whole screen back from it (uptime ms); 0 for never. */
+        long fullScreenEndedAt;
         /** Its tile's frame is on screen. */
         boolean paneShown;
         @Nullable LinuxWindowPageView paneFrame;
@@ -617,11 +632,12 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         @Override
         public void onXDisplay(String display) {}
 
-        // Full screen, moving and the window's menu are the desktop's own: an app's request for
-        // one is not taken.
         @Override
-        public void onFullscreenRequest(long id, boolean fullscreen) {}
+        public void onFullscreenRequest(long id, boolean fullscreen) {
+            main.post(() -> fullScreenAsked(id, fullscreen, SystemClock.uptimeMillis()));
+        }
 
+        // Moving and the window's menu are the desktop's own: an app's request for one is not taken.
         @Override
         public void onMoveRequest(long id) {}
 
@@ -921,6 +937,70 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         showWindow(id);
     }
 
+    // ---- full screen: what an app asks (a video's own button, a game as it starts) --------------
+
+    /** How long after the user ends an app's full screen another ask of it is not taken, ms. */
+    static final long FULL_SCREEN_AGAIN_MS = 1000L;
+
+    /**
+     * Window {@code id}'s app asks for the whole screen, or to give it back. The window in use gets
+     * it; one that is just opening gets it once it is ({@link #setPaneFocus}); any other keeps its
+     * tile. A window without a tile of its own and a desktop (which draws its own windows) never do.
+     */
+    private void fullScreenAsked(long id, boolean on, long nowMs) {
+        Win w = windows.get(id);
+        if (w == null) return;
+        if (!on) {
+            w.wantsFullScreen = false;
+            if (!w.fullScreen) return;
+            boolean back = !w.fullScreenBefore;
+            endFullScreen(w);
+            if (back) host.setFullScreen(id, false);
+            return;
+        }
+        if (w.fullScreen) return;
+        // An app that asks again as it hears its full screen ended would never let the user out.
+        boolean again = w.fullScreenEndedAt > 0L && nowMs - w.fullScreenEndedAt < FULL_SCREEN_AGAIN_MS;
+        boolean may = !again && !w.floating && !w.overParent() && !w.isWaylandDesktop()
+            && !WaylandDesktopServer.isRootfulTitle(w.title);
+        boolean before = may && host.isFullScreen(id);
+        if (!before && !(may && host.setFullScreen(id, true))) {
+            w.wantsFullScreen = may && w.openedAt > 0L && LinuxOpenings.isOpening(w.openedAt, nowMs);
+            // An X window that opened full screen takes itself for it until it hears otherwise.
+            if (!w.wantsFullScreen) tellFullScreen(w);
+            return;
+        }
+        w.wantsFullScreen = false;
+        w.fullScreen = true;
+        w.fullScreenBefore = before;
+        tellFullScreen(w);
+    }
+
+    /** The desktop laid its tiles out again: an app whose tile gave the whole screen back hears it. */
+    public void onTilesLaidOut() {
+        for (int i = 0; i < windows.size(); i++) {
+            Win w = windows.valueAt(i);
+            if (!w.fullScreen || host.isFullScreen(w.id)) continue;
+            w.fullScreenEndedAt = SystemClock.uptimeMillis();
+            endFullScreen(w);
+        }
+    }
+
+    private void endFullScreen(@NonNull Win w) {
+        w.fullScreen = false;
+        w.fullScreenBefore = false;
+        tellFullScreen(w);
+    }
+
+    private void tellFullScreen(@NonNull Win w) {
+        if (service == null) return;
+        try {
+            service.setFullscreen(w.id, w.fullScreen);
+        } catch (RemoteException e) {
+            Log.w(LOG_TAG, "Linux window " + w.id + " did not hear of its full screen", e);
+        }
+    }
+
     /** Opening an app that is already open goes to its window; false when it has none here. */
     @Override public boolean showWindow(long id) {
         Win w = windows.get(id);
@@ -1107,8 +1187,13 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         w.inRow = true;
         windowsChanged();
         Log.i(LOG_TAG, "Linux window " + id + " (" + w.appId + ") opens" + (replayed ? ", replayed" : ""));
-        if (replayed) addWindow(w.id, false);
-        else openWindow(w, false);
+        if (replayed) {
+            // The launcher that gave it the whole screen is gone, and so is what its tile had.
+            tellFullScreen(w);
+            addWindow(w.id, false);
+        } else {
+            openWindow(w, false);
+        }
     }
 
     /** {@link Host#addWindow}, saying which app it is. */
@@ -1990,6 +2075,12 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
     public boolean setPaneFocus(long id) {
         if (id != 0) {
             Win w = windows.get(id);
+            if (w != null && w.wantsFullScreen) {
+                // Not from inside the pass that moves the focus: the whole screen lays the tiles out again.
+                main.post(() -> {
+                    if (w.wantsFullScreen) fullScreenAsked(id, true, SystemClock.uptimeMillis());
+                });
+            }
             if (w == null || !w.inPane || focusedId == focusTarget(id)) return false;
         } else if (!focusedIsPane()) {
             return false;
