@@ -662,23 +662,26 @@ public final class AssistantEngine implements Conversation.Runner {
             g.messageId = answerId;
             notifyMessage(g.chatId, userId);
         } else {
-            g.messageId = g.retryMessageId;
-            AssistantMessage before = store.message(g.messageId);
-            store.updateMessage(g.messageId, "", state, null, now);
-            if (before != null && AssistantMissed.isCard(before.card)) store.setCard(g.messageId, null);
-            store.setThinking(g.messageId, null, null);
-            store.setMoodTag(g.messageId, null);
-            store.setJob(g.messageId, null);
-            store.deleteAgentSteps(g.messageId);
-            cards.remove(g.messageId);
+            long id = g.retryMessageId;
+            AssistantMessage before = store.message(id);
+            store.updateMessage(id, "", state, null, now);
+            if (before != null && AssistantMissed.isCard(before.card)) store.setCard(id, null);
+            store.setThinking(id, null, null);
+            store.setMoodTag(id, null);
+            store.setJob(id, null);
+            store.deleteAgentSteps(id);
+            cards.remove(id);
+            // Last: from here on a Stop ends it as it stands, and nothing is written over that.
+            g.messageId = id;
         }
         if (!placed) {
             synchronized (lock) {
                 placeless = new java.util.HashMap<>(placeless);
                 placeless.put(g.messageId, g.onPhone);
-                running.remove(g.chatId, g);
-                // A Stop that came while the question was stored found nothing to end yet.
+                // A Stop that came while the question was stored found nothing to end yet; until it is, no other
+                // answer begins it again.
                 placed = g.stopped;
+                if (!placed) running.remove(g.chatId, g);
             }
         }
         notifyChats();
