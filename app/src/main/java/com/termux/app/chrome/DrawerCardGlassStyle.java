@@ -218,8 +218,10 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
     public boolean solveInk(@NonNull AppShelf shelf, @NonNull Rect cardOnScreen) {
         if (mHost.preferences() == null) return false;
         int face = mChrome.ink().drawerFace(cardOnScreen, sheetOpacity(), sheetColor());
-        return shelf.setDrawerCardInk(face,
-            Color.alpha(face) == 0 ? Color.TRANSPARENT : inkOn(face, shelf));
+        if (Color.alpha(face) == 0)
+            return shelf.setDrawerCardInk(face, Color.TRANSPARENT, Color.TRANSPARENT);
+        return shelf.setDrawerCardInk(face, inkOn(face, shelf), inkOn(
+            ColorUtils.compositeColors(ChromeShade.fill(GlassTokens.TILE_FILL), face), shelf));
     }
 
     /**

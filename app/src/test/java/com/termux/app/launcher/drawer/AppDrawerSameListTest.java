@@ -142,7 +142,7 @@ public class AppDrawerSameListTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         AppShelf shelf = new AppShelf(new android.view.View(activity));
         AppDrawerAppsAdapter adapter = new AppDrawerAppsAdapter(null);
-        shelf.setDrawerCardInk(Color.WHITE, Color.BLACK);
+        shelf.setDrawerCardInk(Color.WHITE, Color.BLACK, Color.BLACK);
         adapter.setShelf(shelf);
         adapter.submit(apps(4));
         android.widget.FrameLayout parent = new android.widget.FrameLayout(activity);
@@ -151,7 +151,7 @@ public class AppDrawerSameListTest {
         assertEquals(Color.BLACK, nameColour(cell));
 
         Changes changes = Changes.of(adapter);
-        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE);
+        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE, Color.WHITE);
         adapter.setShelf(shelf);
         assertEquals(1, changes.all);
         bind(adapter, cell);
@@ -162,7 +162,7 @@ public class AppDrawerSameListTest {
     @Test public void aSearchResultWearsTheInkOfItsVeilAndTheCardsAgainWithoutOne() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         AppShelf shelf = new AppShelf(new android.view.View(activity));
-        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE);
+        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE, Color.WHITE);
         AppDrawerAppsAdapter adapter = new AppDrawerAppsAdapter(null);
         adapter.setSearchRowPresentation(true, app -> "Utilities");
         adapter.setShelf(shelf);

@@ -112,7 +112,7 @@ public class DrawerClearGlassTest {
     @Test
     public void theInkOnAVeilIsSolvedWithTheVeilOverTheCard() {
         AppShelf shelf = new AppShelf(root);
-        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE);
+        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE, Color.WHITE);
         DrawerCardGlassStyle style = cardStyle(true);
         assertTrue(ColorUtils.calculateLuminance(style.inkOver(shelf, 0x99FFFFFF)) < 0.1);
         assertTrue(ColorUtils.calculateLuminance(style.inkOver(shelf, 0x99000000)) > 0.5);
