@@ -25,7 +25,7 @@ import java.util.List;
  * own value of each surface that may hold one ({@code look.control-bar.opacity}, {@code
  * look.keyboard.blur}, {@code look.windows.*}), which can {@code follow} Global. A write lands in the store, whose
  * listeners the screen and an edit mode session already watch, so it shows at once and an open
- * session sees it as written from outside.
+ * session sees it as written from outside; the edge width is kept outside it and asks for the redraw.
  *
  * <p>It stands in front of the older look grid's adapter ({@link LookSettingsAdapter}), whose
  * {@code look.corners} and {@code look.tint} these ids shadow.
@@ -33,9 +33,12 @@ import java.util.List;
 public final class TrmxLookSettingsAdapter implements SettingAdapter {
 
     @NonNull private final TrmxLookStore mStore;
+    @NonNull private final Runnable mRedress;
 
-    public TrmxLookSettingsAdapter(@NonNull TrmxLookStore store) {
+    /** @param redress draws the surfaces again, for the one value kept where no look store watches */
+    public TrmxLookSettingsAdapter(@NonNull TrmxLookStore store, @NonNull Runnable redress) {
         mStore = store;
+        mRedress = redress;
     }
 
     /** Whether {@code id} is one this adapter answers for (a shape check, no I/O). */
@@ -56,7 +59,9 @@ public final class TrmxLookSettingsAdapter implements SettingAdapter {
             String first = looks.contains(TrmxLooks.FROSTED) ? TrmxLooks.FROSTED : looks.get(0);
             return SettingDeclaration.choice(id, SettingDeclaration.Store.APP_PREFERENCES, id, looks,
                 looks, first, false, SettingRefresh.LISTENER).described("Look",
-                "The Look every surface wears unless it holds its own value. Wearing one clears the own values.");
+                "The Look every surface wears unless it holds its own value. Wearing one clears the own values.")
+                // The Assistant's Undo writes one id back, not the own values this clears.
+                .notOffered();
         }
         if (TrmxLookIds.CORNERS.equals(id)) {
             return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id, 0,
@@ -75,7 +80,8 @@ public final class TrmxLookSettingsAdapter implements SettingAdapter {
             return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id, 0,
                 TrmxLookStore.MAX_CUSTOM_TINT, SettingDeclaration.visibleStep(0, TrmxLookStore.MAX_CUSTOM_TINT), 0,
                 SettingRefresh.LISTENER).described("Custom tint",
-                "How much of the tint colour every surface mixes in while Custom is the Look, in percent.");
+                "How much of the tint colour every surface mixes in while Custom is the Look, in percent.")
+                .notOffered();
         }
         if (TrmxLookIds.FILM_GRAIN.equals(id)) {
             int last = com.termux.app.look.TrmxBlurStops.COUNT - 1;
@@ -94,7 +100,7 @@ public final class TrmxLookSettingsAdapter implements SettingAdapter {
         if (custom != null) {
             return range(id, custom).described("Custom " + custom.slug,
                 "The " + custom.slug + " Custom gives every surface while it is the Look."
-                    + stopsNote(custom));
+                    + stopsNote(custom)).notOffered();
         }
         TrmxLookStore.OwnValue own = TrmxLookIds.parseOwn(id);
         if (own == null) return null;
@@ -273,6 +279,7 @@ public final class TrmxLookSettingsAdapter implements SettingAdapter {
             mStore.setGrainStop(Integer.parseInt(text));
         } else if (TrmxLookIds.EDGE_WIDTH.equals(id)) {
             mStore.setEdgeWidth(Integer.parseInt(text));
+            mRedress.run();
         } else {
             TrmxProperty custom = TrmxLookIds.parseCustom(id);
             if (custom != null) {

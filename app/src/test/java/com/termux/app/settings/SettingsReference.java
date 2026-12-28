@@ -46,7 +46,7 @@ final class SettingsReference {
         List<SettingAdapter> adapters = new ArrayList<>();
         // As LauncherSettingsAdapters.forDevice: the look first, then what still reads the older grid.
         adapters.add(new TrmxLookSettingsAdapter(new com.termux.app.look.StoredTrmxLookStore(
-            new com.termux.app.look.MemoryLookStore())));
+            new com.termux.app.look.MemoryLookStore()), () -> { }));
         adapters.add(new LookSettingsAdapter(new LookGrid(new LookGrid.MemoryStore()),
             new LookCommand.TerminalBackground() {
                 @Override public int get(@NonNull LookCommand.Setting setting) {
