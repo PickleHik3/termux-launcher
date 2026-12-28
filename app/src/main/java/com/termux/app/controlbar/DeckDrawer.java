@@ -476,6 +476,7 @@ final class DeckDrawer {
                         @NonNull AppDeckLayout.Geometry g, @NonNull Source source) {
         mDirty = false;
         mHoldsGlyph = false;
+        mGlyphInk = glyphInk();
         int deckW = Math.max(1, Math.round(g.deckWidth()));
         int deckH = Math.max(1, Math.round(g.deckHeight()));
         int left = Math.round(g.deckLeft);
@@ -570,8 +571,7 @@ final class DeckDrawer {
         boolean glyph = LauncherEntries.wearsGlyph(app.entry);
         if (glyph) {
             mHoldsGlyph = true;
-            mGlyphInk = glyphInk();
-            mGlyphs.set(mGlyphInk);
+            mGlyphs.set(glyphInk());
         }
         if (art != null) {
             Bitmap shadow = art.isCircle() ? source.shadow() : art.ownShadow;
