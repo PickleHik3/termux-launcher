@@ -44,13 +44,10 @@ final class AssistantMarkdownViews {
         return Typeface.MONOSPACE;
     }
 
-    /** Shows {@code blocks} in {@code column}, reusing its children where the kinds line up. */
-    static void bind(@NonNull LinearLayout column, @NonNull List<AssistantMarkdown.Block> blocks,
-                     @NonNull AssistantUi.Palette palette, @NonNull CodeCopy copy) {
-        bind(column, blocks, palette, false, copy);
-    }
-
-    /** The same; {@code quiet} is for words that are not the answer, smaller and in the second colour. */
+    /**
+     * Shows {@code blocks} in {@code column}, reusing its children where the kinds line up; {@code quiet} is
+     * for words that are not the answer, smaller and in the second colour.
+     */
     static void bind(@NonNull LinearLayout column, @NonNull List<AssistantMarkdown.Block> blocks,
                      @NonNull AssistantUi.Palette palette, boolean quiet, @NonNull CodeCopy copy) {
         Context context = column.getContext();

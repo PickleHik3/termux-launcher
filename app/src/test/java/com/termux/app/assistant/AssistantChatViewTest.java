@@ -104,7 +104,7 @@ public class AssistantChatViewTest {
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro\n\n- one\n- two\n```sh\nls -l\n```"),
-            palette, code -> { });
+            palette, false, code -> { });
         assertEquals(4, column.getChildCount());
         View code = column.getChildAt(3);
         TextView copy = AssistantMarkdownViews.copyLabel(code);
@@ -112,7 +112,7 @@ public class AssistantChatViewTest {
         // Streaming more text reuses the same views.
         View first = column.getChildAt(0);
         AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro more\n\n- one\n- two\n```sh\nls -l\ncd .."),
-            palette, c -> { });
+            palette, false, c -> { });
         assertTrue(first == column.getChildAt(0));
         assertEquals(4, column.getChildCount());
     }
