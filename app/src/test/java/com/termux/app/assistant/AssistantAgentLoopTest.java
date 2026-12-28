@@ -26,7 +26,16 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import androidx.annotation.NonNull;
+
+import com.termux.shared.termux.settings.registry.InMemorySettingStore;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
+import com.termux.shared.termux.settings.registry.SettingRefresh;
+import com.termux.shared.termux.settings.registry.SettingsApplier;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
+
 import java.io.File;
+import java.util.function.BooleanSupplier;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +53,43 @@ public class AssistantAgentLoopTest {
     private AssistantApprovals.Answer word = AssistantApprovals.Answer.RUN;
     private final AtomicLong clock = new AtomicLong(1000);
     private boolean agentOn = true;
+    private final AssistantCards cards = new AssistantCards();
+    private final InMemorySettingStore memory = new InMemorySettingStore();
+    private final SettingsRegistry registry = new SettingsRegistry(which -> memory, SettingDeclarations.ALL);
+    private final List<String> refreshed = new ArrayList<>();
+    private final SettingsApplier applier = new SettingsApplier(new SettingsApplier.Host() {
+        @Override public boolean isLauncherResumed() { return true; }
+        @Override public void run(@NonNull SettingRefresh refresh) { refreshed.add(refresh.name()); }
+    });
+    /** What was typed in the Assistant's terminal, and the terminals the user shares. */
+    private final List<String> typed = new ArrayList<>();
+    private final List<AssistantTerminal.Shared> shares = new ArrayList<>();
+    private final AssistantTerminal terminal = new AssistantTerminal() {
+        @NonNull @Override public Result run(long id, int pane, @NonNull String command, long ms, @NonNull BooleanSupplier cancelled) {
+            typed.add((pane == 0 ? "" : pane + ": ") + command);
+            return new Result("ran", 0, false);
+        }
+        @NonNull @Override public String shellName() { return "bash"; }
+        @NonNull @Override public Result type(long id, int pane, @NonNull String keys, @NonNull BooleanSupplier cancelled) {
+            typed.add("keys " + keys);
+            return new Result("typed", null, true);
+        }
+        @NonNull @Override public Result read(long id, int pane, int lines, long waitMs, @NonNull BooleanSupplier cancelled) {
+            return new Result("screen", null, true);
+        }
+        @NonNull @Override public Result build(long id, @NonNull String name, @NonNull List<String> commands, @NonNull BooleanSupplier cancelled) {
+            typed.add(name + ": " + commands);
+            return new Result("two panes", null, true);
+        }
+        @Override public String workspaceOf(long id, int pane) { return pane == 2 && !shares.isEmpty() ? "~/site" : null; }
+        @Override public boolean isShared(long id, int pane) { return pane == 2 && !shares.isEmpty(); }
+        @Override public boolean callsUpHistory(long id, int pane) { return false; }
+        @NonNull @Override public List<Shared> shared(long id) { return shares; }
+        @Override public void interrupt(long id) { }
+        @Override public void endChat(long id) { }
+        @Override public void beginChat(long id) { }
+        @Override public void endAllChats() { }
+    };
     private File home;
     private File db;
     private AssistantChatStore store;
@@ -78,10 +124,12 @@ public class AssistantAgentLoopTest {
             };
         };
         engine = new AssistantEngine(store, transport, () -> 4096, Runnable::run, Runnable::run, Runnable::run,
-            clock::get, null, new AssistantCards(), () -> "remote/claude-sonnet");
-        engine.setTerminal(null, approvals);
+            clock::get, null, cards, () -> "remote/claude-sonnet");
+        engine.setTerminal(terminal, approvals);
         ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new WriteTool()).add(new BashTool((command, directory) ->
-            new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start()));
+            new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true).start()))
+            .add(new AssistantLauncherTool(() -> registry, () -> applier, cards));
+        AssistantTerminalTools.addTo(tools, terminal);
         engine.setAgent(new AssistantAgent(tools, home, () -> agentOn, () -> ApprovalMode.AUTO, () -> null,
             (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model),
             model -> 100_000));
@@ -138,7 +186,7 @@ public class AssistantAgentLoopTest {
         assertEquals("hi from script\n", job.steps.get(1).output);
         assertTrue("nothing in the chat's folder asks in Auto", asked.isEmpty());
         // The model's own window, its plain tools, and a prompt that says where it is.
-        assertEquals(3, bodies.get(0).getJSONArray("tools").length());
+        assertEquals(4, bodies.get(0).getJSONArray("tools").length());
         String system = bodies.get(0).getJSONArray("messages").getJSONObject(0).getString("content");
         assertTrue(system.contains(".assistant/chats/" + chat));
         assertTrue(system.contains("claude-sonnet"));
@@ -208,11 +256,88 @@ public class AssistantAgentLoopTest {
     }
 
     @Test
+    public void aSettingIsFoundChangedOnTheUsersYesAndStandsOnACardThatUndoes() throws Exception {
+        String before = registry.get("home.label_size");
+        replies.add(new String[] {"", "launcher", "{\"action\":\"settings_search\",\"query\":\"label size\"}"});
+        replies.add(new String[] {"", "launcher", "{\"action\":\"settings_set\",\"changes\":[{\"id\":\"home.label_size\",\"value\":\"up\"},"
+            + "{\"id\":\"home.label_size\",\"value\":\"huge\"},{\"id\":\"no.such\",\"value\":\"1\"}]}"});
+        replies.add("Bigger now.");
+
+        assertTrue(engine.send(chat, "make the text bigger"));
+
+        // Found by words, with what it holds and takes.
+        String found = bodies.get(1).getJSONArray("messages").getJSONObject(3).getString("content");
+        assertTrue(found, found.contains("home.label_size | "));
+        assertTrue(found, found.contains("now: " + before));
+        // Asked about as Settings names it, and only the change the registry allows is written.
+        assertEquals(1, asked.size());
+        assertEquals("Label size: Default → Large\nhome.label_size: huge\nno.such: 1", asked.get(0));
+        String after = registry.get("home.label_size");
+        assertFalse(before.equals(after));
+        String told = bodies.get(2).getJSONArray("messages").getJSONObject(5).getString("content");
+        assertTrue(told, told.contains("no.such: not changed"));
+        assertFalse(refreshed.isEmpty());
+        // The answer's card puts it back.
+        SettingsCard card = cards.get(answer().id);
+        assertEquals(SettingsCard.State.APPLIED, card.state());
+        assertTrue(cards.undo(answer().id, registry, applier));
+        assertEquals(before, registry.get("home.label_size"));
+
+        // "Allow for this chat" on a setting is "don't ask again" for settings, not for the user's files.
+        word = AssistantApprovals.Answer.ALLOW_CHAT;
+        java.nio.file.Files.write(new File(home, "mine.txt").toPath(), "x".getBytes(StandardCharsets.UTF_8));
+        replies.add(new String[] {"", "launcher", "{\"action\":\"settings_set\",\"id\":\"home.label_size\",\"value\":\"up\"}"});
+        replies.add(new String[] {"", "launcher", "{\"action\":\"settings_set\",\"id\":\"home.label_size\",\"value\":\"small\"}"});
+        replies.add(new String[] {"", "write", "{\"path\":\"~/mine.txt\",\"content\":\"y\"}"});
+        replies.add("Done.");
+        asked.clear();
+        assertTrue(engine.send(chat, "twice more, and change my file"));
+        assertEquals(2, asked.size());
+        assertEquals("write ~/mine.txt", asked.get(1));
+    }
+
+    @Test
+    public void theTerminalIsFoundWhenNeededAndASharedOneIsInReachAndAlwaysAsks() throws Exception {
+        replies.add(new String[] {"", "terminal_run", "{\"command\":\"top\"}"});
+        replies.add(new String[] {"", "tool_search", "{\"query\":\"interactive terminal\"}"});
+        replies.add("Stuck.");
+        assertTrue(engine.send(chat, "watch top"));
+        // Not offered until it is looked for.
+        assertTrue(bodies.get(1).getJSONArray("messages").getJSONObject(3).getString("content").contains("no tool named terminal_run"));
+        assertTrue(typed.isEmpty());
+
+        shares.add(new AssistantTerminal.Shared(2, "~/site", "$ npm run build\nERROR in app.js", false));
+        word = AssistantApprovals.Answer.ALLOW_CHAT;
+        replies.add(new String[] {"", "terminal_run", "{\"command\":\"ls\",\"pane\":2}"});
+        replies.add(new String[] {"", "terminal_run", "{\"command\":\"ls\",\"pane\":2}"});
+        replies.add("Listed.");
+        asked.clear();
+        assertTrue(engine.send(chat, "what went wrong there?"));
+
+        JSONObject first = bodies.get(3);
+        JSONArray sent = first.getJSONArray("messages");
+        String question = sent.getJSONObject(sent.length() - 1).getString("content");
+        assertTrue(question.startsWith("what went wrong there?"));
+        assertTrue(question.contains("ERROR in app.js"));
+        assertTrue(first.getJSONArray("tools").toString().contains("terminal_read"));
+        // A harmless command, but in a terminal of the user's: asked each time, whatever was said before.
+        assertEquals(2, asked.size());
+        assertEquals(List.of("2: ls", "2: ls"), typed);
+        AssistantJob.Step step = AssistantJob.fromJson(answer().job).steps.get(0);
+        assertEquals("~/site", step.workspace);
+        // And the chat keeps no copy of their screen.
+        replies.add("Yes.");
+        shares.clear();
+        assertTrue(engine.send(chat, "thanks"));
+        assertFalse(bodies.get(bodies.size() - 1).toString().contains("ERROR in app.js"));
+    }
+
+    @Test
     public void switchedOffAnOnlineModelIsAnsweredAsBefore() throws Exception {
         agentOn = false;
         replies.add("Hello.");
         assertTrue(engine.send(chat, "hi"));
-        assertFalse(bodies.get(0).has("tools"));
+        assertTrue(bodies.get(0).getJSONArray("tools").toString().contains("run_command"));
         assertEquals("Hello.", answer().text);
     }
 }

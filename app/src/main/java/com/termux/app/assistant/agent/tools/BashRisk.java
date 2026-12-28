@@ -38,8 +38,14 @@ public final class BashRisk {
     /** The risk of running {@code command} with the chat's folder as its own. */
     @NonNull
     public static Risk of(@NonNull String command) {
+        return of(command, true);
+    }
+
+    /** {@code inChatFolder}: false for a command that starts somewhere nobody knows, as in a terminal. */
+    @NonNull
+    public static Risk of(@NonNull String command, boolean inChatFolder) {
         // A command that goes elsewhere first writes elsewhere: no path of it counts as the chat's folder.
-        boolean stays = !command.matches("(?s).*(^|[\\s;&|(])(cd|pushd)\\s.*");
+        boolean stays = inChatFolder && !command.matches("(?s).*(^|[\\s;&|(])(cd|pushd)\\s.*");
         Risk worst = Risk.READ;
         // 2>&1 writes no file, and &>file is >file: neither may be split at its &.
         command = command.replaceAll("[0-9]*>&[0-9-]+", " ").replaceAll("&>", ">");
@@ -87,6 +93,11 @@ public final class BashRisk {
     private static Risk command(String command, String[] rest, boolean stays) {
         if (ROOT.contains(command)) return Risk.ALWAYS;
         if (command.equals("launcherctl") && has(rest, "root", "reboot", "bootloader", "recovery")) return Risk.ALWAYS;
+        // The launcher's settings are the user's own, like their files; the launcher tool changes them with Undo.
+        // What it prints goes to the model's service: the user's notifications are asked about each time.
+        if (command.equals("launcherctl") && has(rest, "notifications")) return Risk.ALWAYS;
+        if (command.equals("launcherctl")) return has(rest, "config") && has(rest, "set", "apply") ? Risk.OVERWRITE
+            : has(rest, "get", "list", "export", "battery") ? Risk.READ : Risk.CHANGE;
         if (command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
         if (DELETES.contains(command)) {
             // dd names its file as of=path.

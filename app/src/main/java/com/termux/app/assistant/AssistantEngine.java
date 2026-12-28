@@ -250,7 +250,8 @@ public final class AssistantEngine implements Conversation.Runner {
             com.termux.ai.TaiRemoteSettings online = new com.termux.ai.TaiRemoteSettings(app);
             sInstance.serverAddress = online::baseUrl;
             sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
-            sInstance.setAgent(AssistantAgent.forApp(app));
+            sInstance.setAgent(AssistantAgent.forApp(app, () -> deviceRegistry(app), AssistantCards.shared(),
+                AssistantShells.shared()));
             sInstance.setMissed(new AssistantMissedSource(app));
         }
         return sInstance;
@@ -592,8 +593,8 @@ public final class AssistantEngine implements Conversation.Runner {
         boolean toolless = remote && toolless(modelId);
         boolean cloud = remote && !toolless;
         AssistantAgent agent = this.agent;
-        if (cloud && agent != null && agent.enabled() && !history.isEmpty()) {
-            agentAnswer(g, agent, modelId, history);
+        if (cloud && agent != null && agent.enabled() && !stored.isEmpty()) {
+            agentAnswer(g, agent, modelId, stored, tells);
             return;
         }
         AssistantHelpTurn help = request.isEmpty() ? null : help();
@@ -749,16 +750,33 @@ public final class AssistantEngine implements Conversation.Runner {
      * returned, and works with them until it answers in words. Each step is kept as it is made.
      */
     private void agentAnswer(Generation g, @NonNull AssistantAgent agent, @NonNull String modelId,
-                             @NonNull List<AssistantMessage> history) {
-        AgentTranscript transcript = AssistantAgentTurn.transcript(history, store.agentSteps(g.chatId));
-        transcript.keepWith(message -> store.appendAgentStep(g.chatId, g.messageId, message.toString()));
-        AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
-            job -> onJob(g, job), () -> stepSaid(g));
-        g.agent = turn;
-        ToolContext context = new ToolContext(agent.folder(g.chatId), agent.home, () -> g.stopped, turn::onProgress,
-            agent.activated(g.chatId));
+                             @NonNull List<AssistantMessage> stored, boolean tells) {
+        agent.prepare();
         String name = modelId.startsWith(TaiRemoteProvider.MODEL_PREFIX)
             ? modelId.substring(TaiRemoteProvider.MODEL_PREFIX.length()) : modelId;
+        java.util.Map<Long, List<String>> steps = store.agentSteps(g.chatId);
+        // An agent's answer is sent as what it did, whatever became of its card; any other card as before.
+        List<AssistantMessage> plain = new java.util.ArrayList<>(stored.size());
+        for (AssistantMessage m : stored) {
+            plain.add(m.card != null && steps.containsKey(m.id)
+                ? new AssistantMessage(m.id, m.chatId, m.role, m.text, m.state, m.errorCode, m.createdMs) : m);
+        }
+        AgentTranscript transcript = AssistantAgentTurn.transcript(withoutCards(plain, tells), steps);
+        AssistantTerminal shell = terminal;
+        String shown = shell == null ? null : AssistantTerminalTurn.shown(shell.shared(g.chatId), agent.window(name));
+        if (shown != null) {
+            // With this request only: the chat keeps no copy of the user's screen. Their terminal is in reach from the start.
+            transcript.addUser(AssistantTerminalTools.SHARED + "\n\n" + shown);
+            agent.activated(g.chatId).addAll(AssistantTerminalTools.NAMES);
+        }
+        transcript.keepWith(message -> store.appendAgentStep(g.chatId, g.messageId, message.toString()));
+        ToolContext[] made = new ToolContext[1];
+        AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
+            job -> onJob(g, job), () -> stepSaid(g), () -> made[0]);
+        g.agent = turn;
+        ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.home, () -> g.stopped,
+            turn::onProgress, agent.activated(g.chatId));
+        made[0] = context;
         String system = agent.system(g.chatId, name, MoodTagGate.asks(modelId) ? MoodTagPrompt.TEXT : null);
         // Every request of the loop is this answer's: its events are read here as any answer's are.
         ChatTransport watched = (body, sink) -> {

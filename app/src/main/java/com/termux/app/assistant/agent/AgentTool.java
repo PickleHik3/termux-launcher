@@ -31,6 +31,14 @@ public interface AgentTool {
         return path instanceof String ? name() + " " + path : name();
     }
 
+    /**
+     * What a yes "for this chat" to one of its calls covers, by name: a yes to changing files is
+     * none to changing settings.
+     */
+    @NonNull default String consent() {
+        return "files";
+    }
+
     /** True for a tool that is not sent with every request: {@code tool_search} brings it in. */
     default boolean deferred() {
         return false;

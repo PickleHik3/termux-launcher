@@ -60,7 +60,7 @@ public final class BashTool implements AgentTool {
     @NonNull @Override public String description() {
         return "Run a shell command in the chat's folder and get what it printed (stdout and stderr together) and its exit code. "
             + "It has no terminal and no input: give non-interactive commands (-y), and start what keeps running in the "
-            + "background (nohup … &) or in the terminal tool. Stops after timeout seconds (" + TIMEOUT_S + " when left out).";
+            + "background (nohup … &) or in a terminal (tool_search finds it). Stops after timeout seconds (" + TIMEOUT_S + " when left out).";
     }
 
     @NonNull @Override public JSONObject parameters() throws JSONException {

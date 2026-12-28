@@ -18,7 +18,9 @@ import com.termux.app.assistant.agent.tools.LsTool;
 import com.termux.app.assistant.agent.tools.ReadTool;
 import com.termux.app.assistant.agent.tools.ToolSearchTool;
 import com.termux.app.assistant.agent.tools.WriteTool;
+import com.termux.app.settings.LauncherSettings;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -52,6 +54,10 @@ final class AssistantAgent {
     @NonNull private final Function<String, Integer> window;
     /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
     private final Map<Long, Set<String>> activated = new ConcurrentHashMap<>();
+    /** What the prompt says besides the place: where the guide lies and how the launcher is driven. Null for nothing. */
+    @Nullable private Supplier<String> docs;
+    /** Done before each answer, off the main thread: what the tools count on being there. */
+    @Nullable private Runnable prepare;
 
     interface PlaceSource {
         @NonNull AgentPrompt.Place place(@NonNull File chatFolder, @Nullable String model);
@@ -74,10 +80,15 @@ final class AssistantAgent {
 
     /** The agent of this phone: the plain tools, in Termux. */
     @NonNull
-    static AssistantAgent forApp(@NonNull Context app) {
+    static AssistantAgent forApp(@NonNull Context app, @NonNull Supplier<SettingsRegistry> registry,
+                                 @NonNull AssistantCards cards, @Nullable AssistantTerminal terminal) {
         ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new BashTool(new AssistantBash(app)))
-            .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool());
+            .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool())
+            .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
         tools.add(new ToolSearchTool(tools));
+        if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
+        File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");
+        String build = String.valueOf(app.getApplicationInfo().sourceDir) + " " + new File(app.getApplicationInfo().sourceDir).lastModified();
         SharedPreferences prefs = app.getSharedPreferences(AssistantPageController.PREFS, Context.MODE_PRIVATE);
         String appName = String.valueOf(app.getApplicationInfo().loadLabel(app.getPackageManager()));
         String system = "Android " + Build.VERSION.RELEASE + ", " + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
@@ -86,7 +97,39 @@ final class AssistantAgent {
             (folder, model) -> new AgentPrompt.Place(appName, system, new File(AssistantBash.shell()).getName(),
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
-            AgentWindow::of);
+            AgentWindow::of)
+            .with(() -> docs(guide), () -> {
+                try {
+                    AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
+                } catch (java.io.IOException | org.json.JSONException e) {
+                    // Without the guide the model still has its tools.
+                }
+            });
+    }
+
+    /** What the prompt says of the launcher itself; as pi tells where its own documentation lies. */
+    @NonNull
+    static String docs(@NonNull File guide) {
+        return "<launcher>\n"
+            + "The launcher's user guide, one file a topic (read it when the user asks about the launcher itself or how to do "
+            + "something in it, and before you drive it): " + guide.getPath() + "\n"
+            + "- Its settings: the launcher tool. Search first, then set.\n"
+            + "- Apps, panes, Workspaces, the clipboard and the rest: the launcherctl command in bash (LauncherCtl.md there).\n"
+            + "- When you tell the user how to do something, name keys, buttons and menus as the guide does.\n"
+            + "</launcher>";
+    }
+
+    /** {@code docs}: what the prompt says of the guide. {@code prepare}: run before each answer. */
+    @NonNull
+    AssistantAgent with(@Nullable Supplier<String> docs, @Nullable Runnable prepare) {
+        this.docs = docs;
+        this.prepare = prepare;
+        return this;
+    }
+
+    void prepare() {
+        Runnable run = prepare;
+        if (run != null) run.run();
     }
 
     boolean enabled() {
@@ -115,7 +158,10 @@ final class AssistantAgent {
 
     @NonNull
     String system(long chatId, @Nullable String model, @Nullable String more) {
-        return AgentPrompt.build(ownPrompt.get(), place.place(folder(chatId), model), more);
+        Supplier<String> docs = this.docs;
+        String said = docs == null ? null : docs.get();
+        return AgentPrompt.build(ownPrompt.get(), place.place(folder(chatId), model),
+            said == null ? more : more == null ? said : said + "\n\n" + more);
     }
 
     void chatDeleted(long chatId) {

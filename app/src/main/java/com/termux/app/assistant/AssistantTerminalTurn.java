@@ -26,7 +26,7 @@ final class AssistantTerminalTurn {
     /** How long a call waits for a command; one still running then is reported as running. */
     static final long COMMAND_WAIT_MS = 60_000L;
     /** The same in a pane of a Workspace: what is started there is there to stay. */
-    private static final long PANE_WAIT_MS = 5_000L;
+    static final long PANE_WAIT_MS = 5_000L;
     /** The same for a look at a program that still runs, so a long one takes few of the answer's rounds. */
     static final long READ_WAIT_MS = 30_000L;
     /** The most of one output the model is sent: the end, where the error is. */
@@ -292,7 +292,7 @@ final class AssistantTerminalTurn {
     }
 
     @NonNull
-    private static String told(@NonNull AssistantTerminal.Result result) {
+    static String told(@NonNull AssistantTerminal.Result result) {
         if (result.problem != null) return result.problem;
         String output = result.output;
         if (output.length() > SENT_OUTPUT_CHARS) {

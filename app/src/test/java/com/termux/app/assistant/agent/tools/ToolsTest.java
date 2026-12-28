@@ -38,7 +38,7 @@ public class ToolsTest {
         home = folder.newFolder("home").getCanonicalFile();
         work = new File(home, "chat");
         assertTrue(work.mkdirs());
-        context = new ToolContext(work, home, stopped::get, progress::append, activated);
+        context = new ToolContext(1, 2, work, home, stopped::get, progress::append, activated);
     }
 
     private ToolResult run(AgentTool tool, Object... keysAndValues) throws Exception {

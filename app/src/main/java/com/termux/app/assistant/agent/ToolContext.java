@@ -10,6 +10,9 @@ import java.util.function.Consumer;
 
 /** What a tool is given for one answer: where the chat works, whether it was stopped, where progress goes. */
 public final class ToolContext {
+    /** Which chat this is, and which answer of it, for a tool that keeps something with them. */
+    public final long chatId;
+    public final long answerId;
     /** The chat's own folder: relative paths start here, and so does every command. */
     @NonNull public final File workDir;
     /** The user's home, for {@code ~}. */
@@ -21,8 +24,10 @@ public final class ToolContext {
     /** Names of the deferred tools this chat has brought in. The caller keeps it for the chat. */
     @NonNull public final Set<String> activated;
 
-    public ToolContext(@NonNull File workDir, @NonNull File home, @NonNull BooleanSupplier cancelled,
+    public ToolContext(long chatId, long answerId, @NonNull File workDir, @NonNull File home, @NonNull BooleanSupplier cancelled,
                        @NonNull Consumer<String> progress, @NonNull Set<String> activated) {
+        this.chatId = chatId;
+        this.answerId = answerId;
         this.workDir = workDir;
         this.home = home;
         this.cancelled = cancelled;

@@ -6,6 +6,7 @@ import com.termux.app.assistant.agent.AgentLoop;
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.AgentTranscript;
 import com.termux.app.assistant.agent.Risk;
+import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
 
 import org.json.JSONException;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * One agent answer as the page sees it: each call is a step of the answer's job, a call that asks
@@ -22,12 +24,10 @@ import java.util.function.Consumer;
  * It stands between the loop, which knows no page, and the job and approvals the page already draws.
  */
 final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
-    /** Where {@link AssistantApprovals} keeps "Allow for this chat" for changing the user's own files. */
-    private static final int OWN = 0;
-    /** And for what loses something of theirs: a yes to changing files is no yes to deleting them. */
-    private static final int LOSES = -2;
     /** A place nothing is ever looked up under: a yes to what asks in every mode is for that once. */
     private static final int NEVER_KEPT = -1;
+    /** Under a tool's own place: what loses something of the user's. A yes to changing files is no yes to deleting them. */
+    private static final int LOSES = 100;
     /** How often a running step's output reaches the page. */
     private static final long PROGRESS_MS = 150L;
     private static final int PROGRESS_CHARS = 2 * AssistantJob.KEPT_OUTPUT_CHARS;
@@ -39,12 +39,16 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @NonNull private final Consumer<AssistantJob> onChange;
     /** The step's words are whole: what was streamed so far is no longer the newest. */
     @NonNull private final Runnable onStep;
+    /** What the tools of this answer are given; asked for when a call needs it. */
+    @NonNull private final Supplier<ToolContext> context;
     @NonNull private volatile AssistantJob job = AssistantJob.NONE;
     private final StringBuilder printed = new StringBuilder();
     private long lastProgressMs;
 
     AssistantAgentTurn(@NonNull AssistantApprovals approvals, long chatId, long messageId, @NonNull BooleanSupplier stopped,
-                       @NonNull Consumer<AssistantJob> onChange, @NonNull Runnable onStep) {
+                       @NonNull Consumer<AssistantJob> onChange, @NonNull Runnable onStep,
+                       @NonNull Supplier<ToolContext> context) {
+        this.context = context;
         this.approvals = approvals;
         this.chatId = chatId;
         this.messageId = messageId;
@@ -97,12 +101,15 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         synchronized (printed) {
             printed.setLength(0);
         }
-        become(job.with(tool.summary(args), AssistantJob.State.RUNNING, null, 0, false));
+        AssistantTerminalTools.Place place = tool instanceof AssistantTerminalTools.Tool
+            ? ((AssistantTerminalTools.Tool) tool).place(args, context.get()) : null;
+        become(job.with(tool.summary(args), AssistantJob.State.RUNNING, place == null ? null : place.workspace,
+            place == null ? 0 : place.pane, place != null && place.usersOwn));
     }
 
     @Override
     public boolean allows(@NonNull AgentTool tool, @NonNull JSONObject args, @NonNull Risk risk) {
-        int kept = risk == Risk.ALWAYS ? NEVER_KEPT : risk == Risk.DESTRUCTIVE ? LOSES : OWN;
+        int kept = risk == Risk.ALWAYS ? NEVER_KEPT : place(tool.consent()) - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
         if (kept != NEVER_KEPT && approvals.isAllowed(chatId, kept)) return true;
         // Opened before the card shows, so a quick tap finds it.
         approvals.open(messageId, job.steps.size());
@@ -110,6 +117,23 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         boolean yes = approvals.await(chatId, kept, messageId, stopped);
         become(job.lastBecame(yes ? AssistantJob.State.RUNNING : AssistantJob.State.REFUSED, null, ""));
         return yes;
+    }
+
+    /**
+     * Where {@link AssistantApprovals} keeps "Allow for this chat" for a kind of call. Below zero, where
+     * no pane is: the old engine keeps its own under 0 and the shared panes' numbers.
+     */
+    private static int place(@NonNull String consent) {
+        switch (consent) {
+            case "files":
+                return -2;
+            case "settings":
+                return -3;
+            case "terminal":
+                return -4;
+            default:
+                return -5;
+        }
     }
 
     /** What the running tool printed, as it comes. Any thread. */

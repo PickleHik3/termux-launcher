@@ -62,7 +62,7 @@ public class AgentLoopTest {
         };
         loop = new AgentLoop(transport, tools);
         File dir = new File(System.getProperty("java.io.tmpdir"));
-        context = new ToolContext(dir, dir, stopped::get, piece -> { }, activated);
+        context = new ToolContext(1, 2, dir, dir, stopped::get, piece -> { }, activated);
     }
 
     private AgentTool tool(String name, Risk risk, boolean deferred) {
