@@ -16,7 +16,7 @@ import com.termux.R;
 public enum WindowLayer {
     /** Wallpaper, the ground strip and the glass sheets drawn behind the shell's content. */
     GROUND(R.id.window_layer_ground),
-    /** The wall, and the chrome still laid out against it (top and bottom stacks, A-Z tab, find bar). */
+    /** The wall, and the chrome still laid out against it (top and bottom stacks, find bar). */
     PAGES(R.id.activity_termux_root_relative_layout),
     /** The page switch panel. */
     CHROME(R.id.window_layer_chrome),

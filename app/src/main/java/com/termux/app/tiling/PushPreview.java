@@ -153,9 +153,10 @@ public final class PushPreview {
             for (int i = 0; i < ids.length; i++) {
                 if (ids[i] != p.id) continue;
                 int at = i * PANE;
-                row[at] = p.left;
+                // The frame, which may go on past the pane's place under a camera at a side.
+                row[at] = p.left - p.reachLeft;
                 row[at + 1] = p.top;
-                row[at + 2] = p.right - p.left;
+                row[at + 2] = p.right + p.reachRight - row[at];
                 row[at + 3] = p.bottom - p.top;
                 row[at + 4] = p.clip.left;
                 row[at + 5] = p.clip.top;

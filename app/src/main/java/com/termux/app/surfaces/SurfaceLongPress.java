@@ -73,7 +73,7 @@ public final class SurfaceLongPress {
 
         /**
          * Whether a press at this screen point is someone else's before any target is asked: the
-         * editor is open, the drawer covers the dock, the finger is on the A–Z pull tab.
+         * editor is open, the drawer covers the dock.
          */
         boolean pressBlocked(float rawX, float rawY);
 

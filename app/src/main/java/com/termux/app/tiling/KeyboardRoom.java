@@ -202,7 +202,7 @@ public final class KeyboardRoom {
             Shown s = shown.get(i);
             ScrollingLayoutPolicy.Placement p = layout.placements.get(i);
             placements.add(s.id == focused
-                ? new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, s.left, s.top, s.right, s.bottom) : p);
+                ? p.at(s.left, s.top, s.right, s.bottom) : p);
             if (s.covered()) covers.put(s.id, s);
         }
         return new Covered(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth), covers);

@@ -1154,6 +1154,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 // Docked on the bottom edge, the card runs on under Android's navigation to the
                 // screen's edge wherever nothing else is drawn there (ControlBarPlacement#footPx).
                 if (mFlush == ControlBarPlacement.FlushEdge.BOTTOM) mOutlineRect[3] += mFootPx;
+                // A rail's runs on under the camera beside it, its buttons clear (sideFootPx).
+                else if (mFlush == ControlBarPlacement.FlushEdge.LEFT) mOutlineRect[0] -= mFootPx;
+                else if (mFlush == ControlBarPlacement.FlushEdge.RIGHT) mOutlineRect[2] += mFootPx;
                 if (twoShapes) {
                     // A top row that holds something wears the top bar's capsule, the card its own
                     // corners; the room between them is clear.
@@ -5349,14 +5352,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * How far the card runs on below the bar's bottom, px ({@link ControlBarPlacement#footPx}):
-     * only the outline moves, over glass already laid that far ({@link FlushGlass}).
+     * How far the card runs on past the bar's flush edge, px ({@link ControlBarPlacement#footPx},
+     * {@link ControlBarPlacement#sideFootPx}): only the outline moves, over glass already laid that far ({@link FlushGlass}).
      */
     public void setFootPx(int footPx) {
         int foot = Math.max(0, footPx);
         if (mFootPx == foot) return;
         mFootPx = foot;
         invalidateOutline();
+    }
+
+    int footPx() {
+        return mFootPx;
     }
 
     /** How much of what the card runs on below the bar the launcher's keyboard covers, 0 to 1. */
@@ -5369,14 +5376,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         com.termux.app.chrome.GlassFoot.apply(getBackground(), 0, covered);
     }
 
-    /** The most the card runs on below the bar ({@link #setFootPx}), set once per reach. */
+    /** The most the card runs on past the bar ({@link #setFootPx}), set once per reach. */
     public void setFootReachPx(int reachPx) {
         mFootReachPx = Math.max(0, reachPx);
     }
 
-    /** The card reaches past no side but its bottom ({@link #liveReachBottomPx}). */
+    /** A row's card reaches past no side but its bottom ({@link #liveReachBottomPx}); a rail's past its own. */
     @Override public int liveReachPx() {
-        return 0;
+        return flushAtSide() ? mFootReachPx : 0;
+    }
+
+    private boolean flushAtSide() {
+        return mFlush == ControlBarPlacement.FlushEdge.LEFT || mFlush == ControlBarPlacement.FlushEdge.RIGHT;
     }
 
     /**
@@ -5384,7 +5395,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * that far past its bottom (to the screen's edge where it is the sheet behind the keyboard).
      */
     @Override public int liveReachBottomPx() {
-        return mFootReachPx;
+        return flushAtSide() ? 0 : mFootReachPx;
     }
 
     /** The screen edge the bar stands flush against (Docked): its corners there are square. */

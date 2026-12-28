@@ -1052,11 +1052,32 @@ public class WindowsTest {
         assertEquals(stride, a.scroll, EPS);
     }
 
+    /** The phone turned, its camera 30 px of the screen's left: the frames beside it go on under it. */
+    @Test
+    public void aSplitsFramesGoOnUnderACameraAtTheSideAndNoTileMoves() {
+        Windows.State state = Windows.newWindow(Windows.split(open(1), 1, 2, true, PHONE), 3);
+        Windows.Metrics beside = BARE.withSides(30f, 0f);
+        Windows.Arranged plain = Windows.arrange(state, BARE);
+        Windows.Arranged a = Windows.arrange(state, beside);
+        for (long id : new long[] {1, 2}) {
+            assertRect(at(a, id), at(plain, id).left, at(plain, id).top, at(plain, id).right, at(plain, id).bottom);
+        }
+        List<ScrollingLayoutPolicy.Placement> frames = a.layout().frames().placements;
+        assertEquals(-30f, frames.get(0).left, EPS);
+        assertEquals("its own side of the split", at(plain, 1).right, frames.get(0).right, EPS);
+        assertEquals("not cut there", -30f, at(a, 1).clip.left, EPS);
+        assertEquals("the pane beside it", at(plain, 2).left, frames.get(1).left, EPS);
+        // The bare window next to it goes on under it too, and stays out of sight beside this one.
+        assertEquals(at(plain, 3).right - at(plain, 3).left, at(a, 3).right - at(a, 3).left, EPS);
+        assertEquals(30f, at(a, 3).reachLeft, EPS);
+        assertTrue(frames.get(2).left >= at(a, 2).right + 8f - EPS);
+    }
+
     @Test
     public void aWideViewShowingTwoWindowsKeepsThemFramed() {
         Windows.Metrics wide = new Windows.Metrics(2000f, 800f, GAP, 1f, 0f, 0f);
         assertTrue(Windows.windowsShown(2000f, 1f, GAP) > 1);
-        Windows.Metrics bare = wide.withBare(8f, 40f, 8f, 8f);
+        Windows.Metrics bare = wide.withBare(8f, 40f, 8f, 8f).withSides(30f, 0f);
         Windows.State state = Windows.sync(tiles(1), null, 1, wide);
         assertFalse(Windows.bareWindows(state, bare)[0]);
     }

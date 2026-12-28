@@ -84,7 +84,7 @@ _Avoid_: performance mode, low-memory mode, quality level
 
 **Element on glass**:
 A flat fill that stands on another glass and carries text: the rename chip, the scrollback find
-strip, the A–Z tab, the drawer's result veil, a popup's fill. Never glass on glass: a fill of at
+strip, the drawer's result veil, a popup's fill. Never glass on glass: a fill of at
 least 85% (`TrmxGlass.ELEMENT_FILL_PERCENT`).
 _Avoid_: inner glass, nested glass
 

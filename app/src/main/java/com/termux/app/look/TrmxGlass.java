@@ -24,7 +24,7 @@ import androidx.annotation.Nullable;
  * wears at least {@link #RAISED_BLUR_DP} in every Look ({@link Stand#OVER},
  * {@link #raisedBlurDp}), so what is beneath reads as colour, never as text under its own.</li>
  * <li><b>Element on glass</b>: a flat element over text on a glass (the rename chip, the find
- * strip, the A-Z tab) is a fill, not more glass ({@link Worn#elementFillPercent}).</li>
+ * strip) is a fill, not more glass ({@link Worn#elementFillPercent}).</li>
  * </ul>
  *
  * <p>Thicker glass behind text ({@link TrmxLookStore#readableGlass}) moves only Opacity: it lifts
@@ -79,8 +79,7 @@ public final class TrmxGlass {
     /**
      * The least fill a flat element wears, percent: one with no picture of its own that stands over
      * text (the rename chip over a pane, the scrollback find strip over the transcript). Elements
-     * on glass are fills, not more glass, so what is beneath never reads into their text; this is
-     * the A-Z tab's floor.
+     * on glass are fills, not more glass, so what is beneath never reads into their text.
      */
     public static final int ELEMENT_FILL_PERCENT = 85;
 
@@ -206,7 +205,7 @@ public final class TrmxGlass {
 
         /**
          * The fill of a flat element standing on this glass over text (the rename chip, the find
-         * strip, the A-Z tab), percent: at least {@link #ELEMENT_FILL_PERCENT}.
+         * strip), percent: at least {@link #ELEMENT_FILL_PERCENT}.
          */
         public float elementFillPercent() {
             return TrmxGlass.elementFillPercent(opacityPercent);

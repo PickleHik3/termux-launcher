@@ -59,6 +59,20 @@ public interface HostedFloatSlot {
     }
 
     /**
+     * How far in from the slot's left the terminal stands, in px, more than its corner asks
+     * ({@link PaneContentFrame#setSideInsets}): a Workspace pane beside a camera at the screen's side
+     * runs under it and keeps its grid clear. 0 elsewhere.
+     */
+    default int textLeftInsetPx() {
+        return 0;
+    }
+
+    /** {@link #textLeftInsetPx} for the slot's right. */
+    default int textRightInsetPx() {
+        return 0;
+    }
+
+    /**
      * Whether the lines that scrolled away show in that inset
      * ({@link com.termux.view.TerminalView#setHistoryBand}); false elsewhere.
      */

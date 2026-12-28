@@ -190,6 +190,31 @@
     <string name="assistant_delete_title">¿Eliminar este chat?</string>
     <string name="assistant_delete_body">“%1$s” se quita de este teléfono.</string>
     <string name="assistant_chat_deleted">Chat eliminado</string>
+    <plurals name="assistant_chats_deleted">
+        <item quantity="one">%1$d chat eliminado</item>
+        <item quantity="many">%1$d chats eliminados</item>
+        <item quantity="other">%1$d chats eliminados</item>
+    </plurals>
+    <plurals name="assistant_delete_chats_title">
+        <item quantity="one">¿Eliminar %1$d chat?</item>
+        <item quantity="many">¿Eliminar %1$d chats?</item>
+        <item quantity="other">¿Eliminar %1$d chats?</item>
+    </plurals>
+    <string name="assistant_delete_chats_body">Se quitan de este teléfono.</string>
+    <string name="assistant_history">Historial</string>
+    <plurals name="assistant_history_older">
+        <item quantity="one">%1$d chat anterior</item>
+        <item quantity="many">%1$d chats anteriores</item>
+        <item quantity="other">%1$d chats anteriores</item>
+    </plurals>
+    <string name="assistant_history_clear">Eliminar todos los chats anteriores</string>
+    <string name="assistant_select">Seleccionar</string>
+    <string name="assistant_select_stop">Dejar de seleccionar</string>
+    <plurals name="assistant_chats_selected">
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="many">%1$d seleccionados</item>
+        <item quantity="other">%1$d seleccionados</item>
+    </plurals>
     <string name="assistant_undo">Deshacer</string>
     <string name="assistant_no_chats_title">Aún no hay chats</string>
     <string name="assistant_no_chats_body">Los chats se quedan en este teléfono hasta que los elimines.</string>

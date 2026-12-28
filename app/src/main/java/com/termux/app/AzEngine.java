@@ -45,13 +45,8 @@ public final class AzEngine {
         /** Whether the launcher's app catalogue is on at all. */
         boolean catalogEnabled();
 
-        /** The letters' view in use: the Dock's, a side column's or the pull tab's; null for none. */
+        /** The letters' view in use: the Dock's or a side column's; null for none. */
         @Nullable AzScrubRowView row();
-
-        /** How far the pull tab's slide has carried the row from where it rests, px (0 for any other). */
-        float rowSlideX();
-
-        float rowSlideY();
 
         /** The screen edge the letters are docked against; the fan opens away from it. */
         @NonNull PlaceLayout.Edge barEdge();
@@ -614,9 +609,8 @@ public final class AzEngine {
     private AzScrubGesture.Bounds azBarScreenBounds() {
         if (row() == null) return AzScrubGesture.Bounds.EMPTY;
         row().getLocationOnScreen(mAzViewLocation);
-        // Where the bar rests, not where the pull tab's slide has carried it this frame.
-        float left = mAzViewLocation[0] - azRowSlideX();
-        float top = mAzViewLocation[1] - azRowSlideY();
+        float left = mAzViewLocation[0];
+        float top = mAzViewLocation[1];
         return new AzScrubGesture.Bounds(left, top, left + row().getWidth(),
             top + row().getHeight());
     }
@@ -932,21 +926,9 @@ public final class AzEngine {
             labelOverlay().clearDrag();
         }
     }
-    /**
-     * The letters' rectangle as the scrub measures it: where the view stands on the screen, less
-     * whatever part of the pull tab's slide is still in flight, so a finger that took the tab is
-     * judged against the bar where it is about to stand rather than where the spring has it now.
-     */
+    /** The letters' rectangle as the scrub measures it: where the view stands on the screen. */
     private void populateAzRowRawBounds() {
         populateRawBounds(row(), mAzRowRawBounds);
-        if (mAzRowRawBounds.isEmpty()) return;
-        mAzRowRawBounds.offset(-azRowSlideX(), -azRowSlideY());
-    }
-    private float azRowSlideX() {
-        return mHost.rowSlideX();
-    }
-    private float azRowSlideY() {
-        return mHost.rowSlideY();
     }
     /**
      * The map between the canonical bottom-bar frame the whole scrub is written in and the screen

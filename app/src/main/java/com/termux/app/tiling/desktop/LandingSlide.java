@@ -70,12 +70,13 @@ final class LandingSlide {
      * from and to (18), the room its terminal has short of its top and bottom, from (20) and to (22),
      * how much of itself it was shown at last ({@link #solid}, less 1, at 24), and the size under which
      * it is see-through, from and to (25), 0 for one that neither opens nor closes; then how much of
-     * its title bar shows, from and to (27), and how much of itself is still out of sight, from and to (29).
+     * its title bar shows, from and to (27), and how much of itself is still out of sight, from and to (29);
+     * and how far in from their places its title bar's name and pill stand, from (32) and to (34).
      */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
     /** How many numbers {@link #mRects} holds for a frame. */
-    private static final int WAY = 32;
+    private static final int WAY = 36;
 
     /**
      * Below this a pane opening from nothing or closing to it is see-through, the more the thinner:
@@ -1059,6 +1060,8 @@ final class LandingSlide {
         // Split again as it opens, a pane may end smaller than it was to be: whole there all the same.
         r[26] = Math.min(r[25], solidFrom(r[6], r[7]));
         r[18] = r[19] = from == null ? frame.edgeOut() : from[7];
+        r[32] = frame.barInLeft();
+        r[33] = frame.barInRight();
         float[] room = new float[2];
         frame.roomNow(room);
         r[20] = r[22] = from == null ? room[0] : from[8];
@@ -1247,11 +1250,15 @@ final class LandingSlide {
         float[] now = new float[3];
         float[] end = new float[3];
         frame.textAt(laid.width, laid.height, now);
-        int width = Math.round(r[6]);
+        // It may land going on under a camera at a side it was clear of, or clear of one it was under.
+        ScrollingLayoutPolicy.Placement target = mTargets.get(at);
+        r[34] = target == null ? 0f : Math.round(target.reachLeft) - frame.sideLeft();
+        r[35] = target == null ? 0f : Math.round(target.reachRight) - frame.sideRight();
+        int width = Math.round(r[6] - r[34] - r[35]);
         int height = Math.round(r[7]);
         if (look != null) look.textAt(width, height, end);
         else frame.textAt(width, height, end);
-        r[15] = end[0] - now[0];
+        r[15] = end[0] + r[34] - now[0];
         // A drop's new look may size the shell as it begins: only what is left from there.
         float rows = end[2] - now[2];
         r[12] = end[1] - now[1] + rows;
@@ -1411,6 +1418,7 @@ final class LandingSlide {
         // will have it.
         if (mRide || mOpening.contains(frame)) return;
         frame.setContentShift(Math.round(r[10] + (r[15] - r[10]) * t), Math.round(r[11] + (r[12] - r[11]) * t));
+        frame.setBarIn(r[32] + (r[34] - r[32]) * t, r[33] + (r[35] - r[33]) * t);
         if (mSplit) {
             if (frame.setNearLine(r[13] + (r[14] - r[13]) * t)) page.barMoved();
             // Set as the slide starts: a render before it says whether the bar stays.

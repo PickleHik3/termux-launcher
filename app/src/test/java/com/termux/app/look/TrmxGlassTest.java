@@ -426,13 +426,6 @@ public class TrmxGlassTest {
         assertEquals(true, store.wear(Wearer.DRAWER).coversWithoutLive(false, true));
     }
 
-    /** The A-Z pull tab and its letters' sheet stand over text: their floor is the element fill. */
-    @Test
-    public void theAzTabsFloorIsTheElementFill() {
-        assertEquals(TrmxGlass.ELEMENT_FILL_PERCENT,
-            Math.round(com.termux.app.launcher.az.AzTabPolicy.MIN_GLASS_OPACITY * 100f));
-    }
-
     @Test
     public void aFlatElementOverTextIsAFill() {
         store.setCustomValue(TrmxProperty.OPACITY, 4);

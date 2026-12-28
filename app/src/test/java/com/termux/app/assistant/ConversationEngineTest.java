@@ -21,6 +21,8 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** The conversation over the real store and engine (a scripted transport): the rules as the app meets them. */
@@ -104,11 +106,37 @@ public class ConversationEngineTest {
         c.open(a);
         c.send("question");
         assertTrue(ConversationFakes.answers(engine));
-        c.delete(a);
+        c.delete(Collections.singleton(a));
         assertFalse("the answer was stopped at once", ConversationFakes.answers(engine));
         c.commitDelete();
         stream.runAll();
         assertTrue(store.chat(a) == null);
+    }
+
+    @Test public void aDeletedChatThatWaitsForItsTurnGetsItOnlyAfterUndo() {
+        c.attach();
+        for (boolean undone : new boolean[] {true, false}) {
+            long a = store.createChat(1), b = store.createChat(2), other = store.createChat(3);
+            c.setModelReady(false);
+            for (long chat : new long[] {a, b}) {
+                c.open(chat);
+                c.send("question");
+            }
+            bodies.clear();
+            c.setModelReady(true);
+            assertEquals("the phone's model answers one chat", Collections.singletonList(a), engine.generatingChats());
+            c.delete(Arrays.asList(a, b));
+            stream.runAll();
+            assertEquals("the place it left went to no deleted chat", 0, bodies.size());
+            if (undone) c.undoDelete(a);
+            else c.commitDelete();
+            stream.runAll();
+            assertEquals(undone ? 1 : 0, bodies.size());
+            c.open(other);
+            c.send("another");
+            stream.runAll();
+            assertEquals("the next question finds the place free", AssistantMessage.STATE_COMPLETE, store.messages(other).get(1).state);
+        }
     }
 
     @Test public void aQuestionForAGoneChatIsHandedBack() {

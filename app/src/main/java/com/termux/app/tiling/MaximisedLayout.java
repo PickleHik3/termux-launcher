@@ -16,16 +16,17 @@ public final class MaximisedLayout {
     /**
      * A Scrolling layout with pane {@code paneId} filling the screen, which starts
      * {@code scroll} along the strip and is {@code width}×{@code height}; {@code layout} itself
-     * when the pane is not in it.
+     * when the pane is not in it. Its frame goes on {@code sideLeft} and {@code sideRight} px past
+     * that room ({@link Windows.Metrics#withSides}).
      */
     @NonNull
-    public static ScrollingLayoutPolicy.Layout over(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
-                                                    float scroll, float width, float height) {
+    static ScrollingLayoutPolicy.Layout over(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
+                                             float scroll, float width, float height, float sideLeft, float sideRight) {
         ScrollingLayoutPolicy.Placement found = null;
         for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.paneId == paneId) found = p;
         if (found == null) return layout;
         return new ScrollingLayoutPolicy.Layout(Collections.singletonList(new ScrollingLayoutPolicy.Placement(
-            paneId, found.column, 0, scroll, 0f, scroll + width, height)), layout.stripWidth);
+            paneId, found.column, 0, scroll, 0f, scroll + width, height, sideLeft, sideRight)), layout.stripWidth);
     }
 
     /** {@link #fills(ScrollingLayoutPolicy.Layout, long, float, float, float, float)} within half a pixel. */

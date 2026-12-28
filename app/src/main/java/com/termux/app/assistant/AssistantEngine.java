@@ -121,6 +121,8 @@ public final class AssistantEngine implements Conversation.Runner {
     private final java.util.Map<Long, java.util.ArrayDeque<Generation>> lines = new java.util.HashMap<>();
     /** The waiting answers that found no place, and whether it was one on the phone. Guarded by {@link #lock}. */
     private java.util.Map<Long, Boolean> placeless = java.util.Collections.emptyMap();
+    /** The chats whose waiting questions take no turn, under {@link #lock}. */
+    private final java.util.Set<Long> aside = new java.util.HashSet<>();
     private volatile boolean modelReady = true;
 
     /** Where the running answer is, from the request's events. */
@@ -483,6 +485,15 @@ public final class AssistantEngine implements Conversation.Runner {
         if (ready) drainWaiting();
     }
 
+    @Override
+    public void setAside(@NonNull java.util.Collection<Long> chats, boolean aside) {
+        synchronized (lock) {
+            if (aside) this.aside.addAll(chats);
+            else this.aside.removeAll(chats);
+        }
+        if (!aside) drainWaiting();
+    }
+
     /** Starts what waits and finds a place, oldest first, one of each chat; and notes what is left waiting for one. */
     private void drainWaiting() {
         if (!modelReady) return;
@@ -496,6 +507,7 @@ public final class AssistantEngine implements Conversation.Runner {
             List<AssistantMessage> told = new java.util.ArrayList<>();
             synchronized (lock) {
                 for (AssistantMessage w : waiting) {
+                    if (aside.contains(w.chatId)) continue;
                     // One that was stopped before it ran still ends this very question.
                     if (!chats.add(w.chatId) || running.containsKey(w.chatId)) continue;
                     Generation g = new Generation(w.chatId, null, w.id);

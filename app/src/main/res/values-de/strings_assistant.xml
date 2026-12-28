@@ -188,6 +188,27 @@
     <string name="assistant_delete_title">Diesen Chat löschen?</string>
     <string name="assistant_delete_body">„%1$s“ wird von diesem Handy entfernt.</string>
     <string name="assistant_chat_deleted">Chat gelöscht</string>
+    <plurals name="assistant_chats_deleted">
+        <item quantity="one">%1$d Chat gelöscht</item>
+        <item quantity="other">%1$d Chats gelöscht</item>
+    </plurals>
+    <plurals name="assistant_delete_chats_title">
+        <item quantity="one">%1$d Chat löschen?</item>
+        <item quantity="other">%1$d Chats löschen?</item>
+    </plurals>
+    <string name="assistant_delete_chats_body">Sie werden von diesem Handy entfernt.</string>
+    <string name="assistant_history">Verlauf</string>
+    <plurals name="assistant_history_older">
+        <item quantity="one">%1$d älterer Chat</item>
+        <item quantity="other">%1$d ältere Chats</item>
+    </plurals>
+    <string name="assistant_history_clear">Alle älteren Chats löschen</string>
+    <string name="assistant_select">Auswählen</string>
+    <string name="assistant_select_stop">Auswahl beenden</string>
+    <plurals name="assistant_chats_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
     <string name="assistant_undo">Rückgängig</string>
     <string name="assistant_no_chats_title">Noch keine Chats</string>
     <string name="assistant_no_chats_body">Chats bleiben auf diesem Handy, bis du sie löschst.</string>

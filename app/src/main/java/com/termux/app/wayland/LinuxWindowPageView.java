@@ -38,6 +38,8 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Typin
         /** Whether the shown window takes a scale of its own (an X window shares the server's). */
         boolean windowScales();
         @NonNull TerminalKeyEventHandler.KeyValueInterceptor keys();
+        /** Whether the window fills its slot; one of a fixed size stands in the middle of it. */
+        default boolean fillsSlot() { return true; }
         /** The frame came on screen or left it. */
         default void shownChanged(boolean shown) {}
         /**
@@ -127,6 +129,10 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Typin
 
     @Override public int appGround() {
         return bottomRow;
+    }
+
+    @Override public boolean fillsPane() {
+        return host.fillsSlot();
     }
 
     /** The app drew at a new size: its picture is up in a moment. */

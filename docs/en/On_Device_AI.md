@@ -285,6 +285,19 @@ Assistant works on up to four chats at the same time. Each has its own answer, t
 - **A local model answers one chat at a time.** The waiting question names the chat that is being answered,
   and **Stop that answer** ends that one so yours comes next.
 
+## Find and delete chats
+<!-- asked: where are my old chats | how do I delete a chat | delete several chats at once | clear the assistant's history | find something I asked before -->
+
+The **Chats** button at the top left of the Assistant shows your 15 newest chats. **History** at the end of
+the list opens the older ones.
+
+- **Find a chat**: **Search chats** looks in the titles and the messages of all your chats.
+- **Delete some**: hold a chat to select it, tap others to add them, then tap the trash can.
+- **Delete the older ones**: tap the trash can on the **History** page. The 15 newest stay.
+- **Undo** shows for a few seconds after a delete.
+
+To delete every chat, use **Delete all chats** at the end of **Settings › AI features**.
+
 ## Share a terminal with the Assistant
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal -->
 

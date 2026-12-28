@@ -192,6 +192,35 @@
     <string name="assistant_delete_title">Удалить этот чат?</string>
     <string name="assistant_delete_body">«%1$s» удалится с телефона.</string>
     <string name="assistant_chat_deleted">Чат удалён</string>
+    <plurals name="assistant_chats_deleted">
+        <item quantity="one">%1$d чат удалён</item>
+        <item quantity="few">%1$d чата удалено</item>
+        <item quantity="many">%1$d чатов удалено</item>
+        <item quantity="other">%1$d чата удалено</item>
+    </plurals>
+    <plurals name="assistant_delete_chats_title">
+        <item quantity="one">Удалить %1$d чат?</item>
+        <item quantity="few">Удалить %1$d чата?</item>
+        <item quantity="many">Удалить %1$d чатов?</item>
+        <item quantity="other">Удалить %1$d чата?</item>
+    </plurals>
+    <string name="assistant_delete_chats_body">Они удалятся с телефона.</string>
+    <string name="assistant_history">История</string>
+    <plurals name="assistant_history_older">
+        <item quantity="one">%1$d более старый чат</item>
+        <item quantity="few">%1$d более старых чата</item>
+        <item quantity="many">%1$d более старых чатов</item>
+        <item quantity="other">%1$d более старых чата</item>
+    </plurals>
+    <string name="assistant_history_clear">Удалить все более старые чаты</string>
+    <string name="assistant_select">Выбрать</string>
+    <string name="assistant_select_stop">Отменить выбор</string>
+    <plurals name="assistant_chats_selected">
+        <item quantity="one">Выбран %1$d</item>
+        <item quantity="few">Выбрано %1$d</item>
+        <item quantity="many">Выбрано %1$d</item>
+        <item quantity="other">Выбрано %1$d</item>
+    </plurals>
     <string name="assistant_undo">Отменить</string>
     <string name="assistant_no_chats_title">Чатов пока нет</string>
     <string name="assistant_no_chats_body">Чаты хранятся на телефоне, пока вы их не удалите.</string>

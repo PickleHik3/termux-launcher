@@ -34,14 +34,27 @@ public final class AssistantChatGroups {
         }
     }
 
-    /** A header or a chat of the list. */
+    /** As many of the newest chats stand in the Chats list; the older ones are on its History page. */
+    static final int NEWEST = 15;
+
+    /** A header or a chat of the list, or the way to the older chats at its end. */
     public static final class Item {
         @Nullable public final Group header;
         @Nullable public final AssistantChat chat;
+        /** How many chats the History page holds, for the row that leads there; 0 for any other. */
+        final int older;
 
         Item(@Nullable Group header, @Nullable AssistantChat chat) {
             this.header = header;
             this.chat = chat;
+            this.older = 0;
+        }
+
+        /** The row that leads to the {@code older} chats. */
+        Item(int older) {
+            this.header = null;
+            this.chat = null;
+            this.older = older;
         }
     }
 

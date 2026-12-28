@@ -39,6 +39,9 @@ public final class ShownLayout {
         @NonNull public final KeyboardFold.Reserve foldReserve;
         /** How far past the keyboard's room a title bar at the bottom ends, px ({@link KeyboardFold.Arranged#bareBelow}). */
         public final float lineBelow;
+        /** How far a pane over the whole room goes on past it at that side ({@link Windows.Metrics#withSides}). */
+        final float sideLeft;
+        final float sideRight;
 
         public Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
                     float visibleBottom, float gap, float density, boolean barAtBottom, float fullWidth,
@@ -50,6 +53,16 @@ public final class ShownLayout {
         public Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
                     float visibleBottom, float gap, float density, boolean barAtBottom, float fullWidth,
                     float fullHeight, @NonNull KeyboardFold.Reserve foldReserve, float lineBelow) {
+            this(keyboardMode, viewWidth, viewportWidth, viewportHeight, visibleBottom, gap, density, barAtBottom,
+                fullWidth, fullHeight, foldReserve, lineBelow, 0f, 0f);
+        }
+
+        private Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
+                     float visibleBottom, float gap, float density, boolean barAtBottom, float fullWidth,
+                     float fullHeight, @NonNull KeyboardFold.Reserve foldReserve, float lineBelow, float sideLeft,
+                     float sideRight) {
+            this.sideLeft = sideLeft;
+            this.sideRight = sideRight;
             this.foldReserve = foldReserve;
             this.lineBelow = lineBelow;
             this.keyboardMode = keyboardMode;
@@ -62,6 +75,13 @@ public final class ShownLayout {
             this.barAtBottom = barAtBottom;
             this.fullWidth = fullWidth;
             this.fullHeight = fullHeight;
+        }
+
+        /** This room, a pane over all of it going on {@code left} and {@code right} px past its sides. */
+        @NonNull
+        public Room withSides(float left, float right) {
+            return new Room(keyboardMode, viewWidth, viewportWidth, viewportHeight, visibleBottom, gap, density,
+                barAtBottom, fullWidth, fullHeight, foldReserve, lineBelow, left, right);
         }
 
         /**
@@ -77,7 +97,8 @@ public final class ShownLayout {
         @NonNull
         public static Room down(@NonNull Windows.Metrics metrics) {
             return new Room(KeyboardFold.Mode.SHORTEN, metrics.width, metrics.width, metrics.height, metrics.height,
-                metrics.gap, metrics.density, false, metrics.width, metrics.height);
+                metrics.gap, metrics.density, false, metrics.width, metrics.height)
+                .withSides(metrics.sideLeft, metrics.sideRight);
         }
     }
 
@@ -163,17 +184,20 @@ public final class ShownLayout {
                            long maximised, long fullScreen, @NonNull Room room) {
         boolean full = fullScreen != TilingStack.NO_PANE;
         ScrollingLayoutPolicy.Layout row = full
-            ? ScrollingLayoutPolicy.single(fullScreen, room.fullWidth, room.fullHeight)
+            ? ScrollingLayoutPolicy.single(fullScreen, room.fullWidth, room.fullHeight, room.sideLeft, room.sideRight)
             : arranged.layout();
         long max = full ? TilingStack.NO_PANE : maximised;
         ScrollingLayoutPolicy.Layout maxed = max == TilingStack.NO_PANE ? row
-            : MaximisedLayout.over(row, max, scroll, room.viewportWidth, room.viewportHeight);
+            : MaximisedLayout.over(row, max, scroll, room.viewportWidth, room.viewportHeight,
+                room.sideLeft, room.sideRight);
         boolean folds = room.keyboardMode == KeyboardFold.Mode.FOLD && maxed.placements.size() > 1;
         KeyboardFold.Arranged covered = full ? null
             : KeyboardFold.arrange(room.keyboardMode, maxed, folds ? front : focused, scroll, room.viewWidth,
                 room.viewportHeight, room.visibleBottom, room.gap, room.density, room.barAtBottom,
                 room.foldReserve);
-        if (covered != null) covered = covered.reaching(room.lineBelow);
+        // Not at a side the capsules stand on.
+        if (covered != null) covered = covered.reaching(room.lineBelow).withSides(
+            room.foldReserve.left > 0f ? 0f : room.sideLeft, room.foldReserve.right > 0f ? 0f : room.sideRight);
         return new Shown(row, maxed, covered, room.bareBelow());
     }
 

@@ -6,12 +6,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.Executor;
 import java.util.function.IntSupplier;
@@ -65,6 +69,9 @@ final class Conversation {
 
         /** Stops the answer running in this chat, no other. */
         void stop(long chatId);
+
+        /** While chats are set aside, their waiting questions take no turn; let back in, they wait as before. */
+        void setAside(@NonNull Collection<Long> chats, boolean aside);
 
         void setModelReady(boolean ready);
 
@@ -253,15 +260,18 @@ final class Conversation {
         }
     }
 
-    /** The Chats list: grouped chats, a preview each, whether any chat exists at all, and the query. */
+    /** The Chats list or its History page: grouped chats, a preview each, whether any chat exists at all, and the query. */
     static final class ChatList {
         @NonNull final List<AssistantChatGroups.Item> items;
         @NonNull final Map<Long, Preview> previews;
         final boolean anyChats;
         @NonNull final String query;
+        /** The older chats, not the newest. */
+        final boolean history;
 
         ChatList(@NonNull List<AssistantChatGroups.Item> items, @NonNull Map<Long, Preview> previews,
-                 boolean anyChats, @NonNull String query) {
+                 boolean anyChats, @NonNull String query, boolean history) {
+            this.history = history;
             this.items = items;
             this.previews = previews;
             this.anyChats = anyChats;
@@ -310,8 +320,10 @@ final class Conversation {
     private boolean awaitingModel;
     private long stoppedId;
     private long failedId;
-    private long deletedId = -1L;
-    private boolean deletedWasOpen;
+    /** The chats deleted together that can still come back. */
+    private Set<Long> deleted = Collections.emptySet();
+    /** The one of them that was open, or -1. */
+    private long deletedOpen = -1L;
 
     Conversation(@NonNull Store store, @NonNull Runner runner, @NonNull Memory memory,
                  @NonNull IntSupplier windowTokens, @NonNull Executor io, @NonNull Executor main,
@@ -674,26 +686,29 @@ final class Conversation {
 
     // ------------------------------------------------------------------------ delete, undo
 
-    /** The chat leaves the open page and the lists at once; the store keeps it until {@link #commitDelete()}. */
-    void delete(long id) {
+    /** The chats leave the open page and the lists at once; the store keeps them until {@link #commitDelete()}. */
+    void delete(@NonNull Collection<Long> ids) {
         commitDelete();
-        deletedId = id;
-        deletedWasOpen = id == chatId;
-        // Its answer goes with it: nothing keeps writing into a chat that is gone.
-        if (runner.isGenerating(id)) stop(id);
-        if (deletedWasOpen) switchTo(-1L);
+        deleted = new LinkedHashSet<>(ids);
+        boolean open = deleted.contains(chatId);
+        deletedOpen = open ? chatId : -1L;
+        // Their answers go with them: nothing keeps writing into a chat that is gone, nor starts to in one
+        // whose question waits for the place this frees.
+        runner.setAside(deleted, true);
+        for (long id : deleted) if (runner.isGenerating(id)) stop(id);
+        if (open) switchTo(-1L);
         loadRecent();
         changed(Change.LISTS);
-        if (deletedWasOpen) changed(Change.THREAD);
+        if (open) changed(Change.THREAD);
     }
 
-    /** Brings the deleted chat back; false when it is not the one waiting to be removed. */
+    /** Brings back {@code id} and the chats deleted with it; false when it is not waiting to be removed. */
     boolean undoDelete(long id) {
-        if (deletedId != id) return false;
-        if (deletedWasOpen && (chatId != -1L || !pending.isEmpty())) return false;
-        deletedId = -1L;
-        if (deletedWasOpen) {
-            switchTo(id);
+        if (!isDeleted(id)) return false;
+        runner.setAside(deleted, false);
+        deleted = Collections.emptySet();
+        if (deletedOpen > 0) {
+            switchTo(deletedOpen);
             reload();
         }
         loadRecent();
@@ -702,40 +717,42 @@ final class Conversation {
     }
 
     /**
-     * Something new began (a new chat, another chat, a first question): a deleted open chat can
-     * no longer come back over it, so it is removed for good and the page withdraws its Undo.
+     * Something new began (a new chat, another chat, a first question): Undo still brings the deleted
+     * chats back to the lists, but not the one that was open over what the page shows now.
      */
     private void startedNew() {
-        if (deletedWasOpen) commitDelete();
+        deletedOpen = -1L;
     }
 
-    /** Removes the chat waiting to be deleted from storage, for good. */
+    /** Removes the chats waiting to be deleted from storage, for good. */
     void commitDelete() {
-        final long id = deletedId;
-        if (id <= 0) return;
-        deletedId = -1L;
+        final Set<Long> gone = deleted;
+        if (gone.isEmpty()) return;
+        deleted = Collections.emptySet();
         io.execute(() -> {
-            AssistantCards.shared().forget(store.messages(id));
-            store.deleteChat(id);
+            for (long id : gone) {
+                AssistantCards.shared().forget(store.messages(id));
+                store.deleteChat(id);
+            }
+            runner.setAside(gone, false);
         });
-        runner.chatDeleted(id);
+        for (long id : gone) runner.chatDeleted(id);
         loadRecent();
         changed(Change.LISTS);
     }
 
-    /** True while {@code id} is the chat waiting to be removed. */
+    /** True while {@code id} waits to be removed. */
     boolean isDeleted(long id) {
-        return deletedId == id;
+        return deleted.contains(id);
     }
 
     // ----------------------------------------------------------------------------- lists
 
     /** The newest chats, to the observer's {@code onRecent}. */
     void loadRecent() {
-        final long exclude = deletedId;
+        final Set<Long> gone = deleted;
         io.execute(() -> {
-            List<AssistantChat> latest = new ArrayList<>(store.latestChats(RECENT));
-            for (int i = latest.size() - 1; i >= 0; i--) if (latest.get(i).id == exclude) latest.remove(i);
+            List<AssistantChat> latest = newest(RECENT, gone);
             main.execute(() -> {
                 Observer o = observer;
                 if (o != null) o.onRecent(latest);
@@ -743,13 +760,40 @@ final class Conversation {
         });
     }
 
-    /** Every chat (or those holding {@code query}), grouped, with a preview each, to the observer's {@code onChatList}. */
-    void loadChats(@NonNull String query) {
-        final long exclude = deletedId;
+    /** The newest {@code n} chats but for those {@code gone}. */
+    @NonNull
+    private List<AssistantChat> newest(int n, @NonNull Set<Long> gone) {
+        List<AssistantChat> newest = without(gone, store.latestChats(n + gone.size()));
+        return newest.size() <= n ? newest : new ArrayList<>(newest.subList(0, n));
+    }
+
+    @NonNull
+    private static List<AssistantChat> without(@NonNull Set<Long> gone, @NonNull List<AssistantChat> chats) {
+        List<AssistantChat> left = new ArrayList<>(chats.size());
+        for (AssistantChat chat : chats) if (!gone.contains(chat.id)) left.add(chat);
+        return left;
+    }
+
+    /**
+     * The newest {@link AssistantChatGroups#NEWEST} chats with the way to the older ones, or with {@code history} those
+     * older ones, grouped, with a preview each, to the observer's {@code onChatList}. A {@code query} looks
+     * in every chat from the list, and in the older ones from their page.
+     */
+    void loadChats(@NonNull String query, boolean history) {
+        final Set<Long> gone = deleted;
         io.execute(() -> {
-            List<AssistantChat> chats = new ArrayList<>(store.listChats(query.isEmpty() ? null : query));
-            for (int i = chats.size() - 1; i >= 0; i--) if (chats.get(i).id == exclude) chats.remove(i);
-            boolean any = query.isEmpty() ? !chats.isEmpty() : !store.latestChats(1).isEmpty();
+            List<AssistantChat> chats = without(gone, store.listChats(query.isEmpty() ? null : query));
+            List<AssistantChat> newest = newest(AssistantChatGroups.NEWEST, gone);
+            boolean any = !newest.isEmpty();
+            int older = 0;
+            if (history) {
+                Set<Long> listed = new HashSet<>();
+                for (AssistantChat chat : newest) listed.add(chat.id);
+                chats = without(listed, chats);
+            } else if (query.isEmpty() && chats.size() > newest.size()) {
+                older = chats.size() - newest.size();
+                chats = newest;
+            }
             Map<Long, Preview> previews = new HashMap<>();
             int limit = Math.min(chats.size(), PREVIEW_LIMIT);
             for (int i = 0; i < limit; i++) previews.put(chats.get(i).id, previewOf(chats.get(i).id, query));
@@ -760,7 +804,8 @@ final class Conversation {
                 items = new ArrayList<>();
                 for (AssistantChat chat : chats) items.add(new AssistantChatGroups.Item(null, chat));
             }
-            ChatList list = new ChatList(items, previews, any, query);
+            if (older > 0) items.add(new AssistantChatGroups.Item(older));
+            ChatList list = new ChatList(items, previews, any, query, history);
             main.execute(() -> {
                 Observer o = observer;
                 if (o != null) o.onChatList(list);

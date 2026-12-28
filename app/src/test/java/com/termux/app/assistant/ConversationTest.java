@@ -13,8 +13,11 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.Random;
 
 /** The conversation's rules, over in-memory ports: no SQLite, no model, no views. */
 @RunWith(RobolectricTestRunner.class)
@@ -136,7 +139,7 @@ public class ConversationTest {
 
     @Test public void deletingTheOpenChatLeavesNothingOfIt() {
         withOpenChatAndAQuestionJustSent(chatWith("one", "two"));
-        c.delete(c.openChatId());
+        c.delete(Collections.singleton(c.openChatId()));
         assertNothingLeftOver();
         assertEquals(-1L, memory.saved);
     }
@@ -294,7 +297,7 @@ public class ConversationTest {
         long a = chatWith("one", "two");
         c.open(a);
         settle();
-        c.delete(a);
+        c.delete(Collections.singleton(a));
         assertEquals(-1L, c.openChatId());
         assertTrue(c.undoDelete(a));
         settle();
@@ -308,7 +311,7 @@ public class ConversationTest {
         long b = chatWith("x", "y");
         c.open(b);
         settle();
-        c.delete(a);
+        c.delete(Collections.singleton(a));
         settle();
         assertTrue(store.chats.containsKey(a));
         c.commitDelete();
@@ -320,8 +323,8 @@ public class ConversationTest {
     @Test public void theListsLeaveOutTheChatWaitingToBeDeleted() {
         long a = chatWith("one", "two");
         long b = chatWith("x", "y");
-        c.delete(a);
-        c.loadChats("");
+        c.delete(Collections.singleton(a));
+        c.loadChats("", false);
         c.loadRecent();
         settle();
         assertEquals(1, observer.recent.size());
@@ -335,13 +338,137 @@ public class ConversationTest {
     @Test public void aListPreviewIsTheLatestAnswerOrTheQuestion() {
         long a = chatWith("what is up", "the sky");
         long b = chatWith("only a question");
-        c.loadChats("");
+        c.loadChats("", false);
         settle();
         assertEquals("the sky", observer.list.previews.get(a).text);
         assertEquals("only a question", observer.list.previews.get(b).text);
-        c.loadChats("sky");
+        c.loadChats("sky", false);
         settle();
         assertTrue(observer.list.previews.get(a).match);
+    }
+
+    // ------------------------------------------------------ the older chats, on a page of their own
+
+    private List<Long> listed() {
+        List<Long> ids = new ArrayList<>();
+        for (AssistantChatGroups.Item item : observer.list.items) if (item.chat != null) ids.add(item.chat.id);
+        return ids;
+    }
+
+    private int older() {
+        List<AssistantChatGroups.Item> items = observer.list.items;
+        return items.isEmpty() ? 0 : items.get(items.size() - 1).older;
+    }
+
+    /** The newest first, as the list has them. */
+    private List<Long> chats(int n) {
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < n; i++) ids.add(0, chatWith("question " + i, "answer"));
+        return ids;
+    }
+
+    private void load(String query, boolean history) {
+        c.loadChats(query, history);
+        settle();
+    }
+
+    @Test public void theListHoldsTheNewestFifteenAndHistoryTheOthers() {
+        List<Long> all = chats(15);
+        load("", false);
+        assertEquals(all, listed());
+        assertEquals("nothing older, no way to it", 0, older());
+        all.addAll(0, chats(2));
+        load("", false);
+        assertEquals(all.subList(0, 15), listed());
+        assertEquals(2, older());
+        load("", true);
+        assertEquals(all.subList(15, 17), listed());
+    }
+
+    @Test public void aSearchFromTheListLooksInEveryChatAndFromHistoryInTheOlderOnes() {
+        List<Long> all = chats(17);
+        load("question", false);
+        assertEquals(all, listed());
+        assertEquals(0, older());
+        load("question", true);
+        assertEquals(all.subList(15, 17), listed());
+    }
+
+    @Test public void clearingHistoryLeavesTheListAndUndoBringsAllOfItBack() {
+        List<Long> all = chats(18), past = all.subList(15, 18);
+        c.open(past.get(1));
+        settle();
+        runner.answering(past.get(2), 55);
+        c.delete(past);
+        assertEquals("the open chat was one of them", -1L, c.openChatId());
+        assertTrue("and one was being answered", runner.calls.contains("stop " + past.get(2)));
+        load("", false);
+        assertEquals(all.subList(0, 15), listed());
+        assertEquals(0, older());
+        load("", true);
+        assertTrue(listed().isEmpty());
+        assertTrue(c.undoDelete(past.get(0)));
+        settle();
+        assertEquals((long) past.get(1), c.openChatId());
+        load("", true);
+        assertEquals(past, listed());
+        c.delete(past);
+        c.commitDelete();
+        settle();
+        assertEquals(15, store.chats.size());
+    }
+
+    /** What the two pages show together, as they are read one after the other. */
+    private List<Long> bothPages() {
+        load("", false);
+        List<Long> ids = listed();
+        int older = older();
+        assertTrue(ids.size() <= 15 && (older == 0 || ids.size() == 15));
+        load("", true);
+        assertEquals("the History row counts what its page lists", older, listed().size());
+        ids.addAll(listed());
+        return ids;
+    }
+
+    @Test public void anyMixOfDeletesUndosAndOpensLosesNothingElse() {
+        for (int seed = 0; seed < 40; seed++) {
+            setUp();
+            Random random = new Random(seed);
+            List<Long> left = chats(22), waiting = new ArrayList<>(), before = left;
+            long open = -1L, openBefore = -1L;
+            for (int step = 0; step < 25; step++) {
+                String at = "seed " + seed + " step " + step;
+                int kind = random.nextInt(6);
+                if (kind <= 1 && !left.isEmpty()) {
+                    before = left;
+                    openBefore = open;
+                    waiting = new ArrayList<>();
+                    for (long id : left) if (random.nextInt(5) == 0) waiting.add(id);
+                    if (waiting.isEmpty()) waiting.add(left.get(0));
+                    left = new ArrayList<>(before);
+                    left.removeAll(waiting);
+                    c.delete(waiting);
+                    if (waiting.contains(open)) open = -1L;
+                } else if (kind <= 3 && !waiting.isEmpty()) {
+                    assertTrue(at, c.undoDelete(waiting.get(0)));
+                    left = before;
+                    if (waiting.contains(openBefore)) open = openBefore;
+                    waiting = new ArrayList<>();
+                } else if (kind == 4 && !left.isEmpty()) {
+                    // Undo does not open the deleted one over this one.
+                    openBefore = -1L;
+                    open = left.get(random.nextInt(left.size()));
+                    c.open(open);
+                } else if (kind == 5) {
+                    waiting = new ArrayList<>();
+                    c.commitDelete();
+                }
+                settle();
+                assertEquals(at, left, bothPages());
+                assertEquals(at, open, c.openChatId());
+                assertEquals(at, left.size() + waiting.size(), store.chats.size());
+            }
+        }
     }
 
     // ------------------------------------------------- deleting the chat that is answering
@@ -351,7 +478,7 @@ public class ConversationTest {
         c.open(a);
         settle();
         runner.answering(a, 55);
-        c.delete(a);
+        c.delete(Collections.singleton(a));
         assertTrue(runner.calls.contains("stop " + a));
         assertTrue("a tag racing the stop is dropped", c.wasStopped(55));
     }
@@ -362,52 +489,30 @@ public class ConversationTest {
         c.open(a);
         settle();
         runner.answering(a, 55);
-        c.delete(b);
+        c.delete(Collections.singleton(b));
         assertFalse(runner.calls.toString().contains("stop"));
     }
 
-    // ------------------------------------------------------ undo only while nothing new started
+    // ------------------------------------------------------ undo once something new started
 
-    @Test public void undoDoesNothingOnceANewChatWasStartedWithASend() {
+    @Test public void undoAfterSomethingNewBeganLeavesThePageToIt() {
         c.setModelReady(true);
-        long a = chatWith("one", "two");
-        c.open(a);
-        settle();
-        c.delete(a);
-        c.send("hi");
-        settle();
-        long b = c.openChatId();
-        assertTrue(b > 0 && b != a);
-        assertFalse(c.undoDelete(a));
-        assertEquals("the newer chat stays open", b, c.openChatId());
-        assertEquals(b, memory.saved);
-        assertFalse(c.isDeleted(a));
-        settle();
-        assertNull("and the old one is final", store.chats.get(a));
-    }
-
-    @Test public void undoDoesNothingOnceANewChatWasStarted() {
-        long a = chatWith("one", "two");
-        c.open(a);
-        settle();
-        c.delete(a);
-        c.newChat();
-        settle();
-        assertFalse(c.undoDelete(a));
-        assertEquals(-1L, c.openChatId());
-        assertNull(store.chats.get(a));
-    }
-
-    @Test public void undoDoesNothingOnceAnotherChatWasOpened() {
-        long a = chatWith("one", "two");
         long b = chatWith("x", "y");
-        c.open(a);
-        settle();
-        c.delete(a);
-        c.open(b);
-        settle();
-        assertFalse(c.undoDelete(a));
-        assertEquals(b, c.openChatId());
+        for (Runnable begins : new Runnable[] {() -> c.send("hi"), () -> c.newChat(), () -> c.open(b)}) {
+            long a = chatWith("one", "two");
+            c.open(a);
+            settle();
+            c.delete(Collections.singleton(a));
+            begins.run();
+            settle();
+            long now = c.openChatId();
+            assertTrue(now != a);
+            assertTrue(c.undoDelete(a));
+            settle();
+            assertEquals("the newer chat stays open", now, c.openChatId());
+            assertEquals(now, memory.saved);
+            assertTrue("and the old one is back in the list", bothPages().contains(a));
+        }
     }
 
     @Test public void undoOfAChatThatWasNotOpenStillWorksAfterASend() {
@@ -416,7 +521,7 @@ public class ConversationTest {
         long b = chatWith("x", "y");
         c.open(b);
         settle();
-        c.delete(a);
+        c.delete(Collections.singleton(a));
         c.send("more");
         assertTrue(c.undoDelete(a));
         assertEquals(b, c.openChatId());
