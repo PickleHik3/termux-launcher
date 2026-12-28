@@ -71,6 +71,7 @@ tar -tzf /sdcard/termux-packages.tar.gz > /dev/null && echo good
 tar -tzf /sdcard/termux-home.tar.gz > /dev/null && echo good
 ```
 
+- If `tar` named a file in an error while saving, that file is not in the backup.
 - Copy both files to a computer or another safe place as well.
 - `termux-backup` refuses to write over a file that is already there. For a newer backup, use a new name.
 - The home file can hold SSH keys and passwords, and apps with access to your files can read it. Delete

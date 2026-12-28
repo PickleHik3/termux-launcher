@@ -69,8 +69,16 @@ own, with your own key. The app never ships a key.
 - **Notification summaries** lets the Assistant send your notifications there when you ask
   [what you missed](#ask-what-you-missed).
 
-What you send to a feature that uses the online model goes to that service. The **Assistant**, **Tidy
-dictation** and **App categories** can use it; Dictation itself, Read aloud and Dawn notes always run on the phone.
+What you send to a feature that uses the online model goes to that service. These can use it:
+
+- the **Assistant**, and with it Dawn chat (the note you ask about goes along) and any program that uses
+  the launcher's AI without naming a model;
+- **Tidy dictation**, which sends the text, never the sound;
+- **App categories**, which sends your app list.
+
+**Read aloud**, the **On-device** speech engine and Dawn's search through your notes always run on the
+phone. With **Speech engine** on **Android system**, your voice goes to the phone's own recognizer, and its
+maker decides whether that sends it online.
 
 **Use first: Local does not keep everything on the phone.** Once an online model is set up:
 
@@ -78,8 +86,8 @@ dictation** and **App categories** can use it; Dictation itself, Read aloud and 
 - **Tidy dictation** also sends the text there when its local model has no room in memory, even one you
   picked yourself.
 
-To keep what you dictate on the phone, set Tidy dictation to **Raw text** or turn it off. To send
-nothing from any feature, **Remove** the online model.
+To keep what you dictate on the phone, use the **On-device** speech engine and set Tidy dictation to **Raw
+text** or turn it off. To send nothing to an online model, **Remove** it.
 
 ## Local model
 <!-- asked: how do i import a model from hugging face | deleting a model broke voice typing | how do i unload a model -->

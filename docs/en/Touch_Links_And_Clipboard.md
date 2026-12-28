@@ -121,8 +121,8 @@ needs the launcher on screen. A picture a program copies pastes into other apps 
 picture. Reading it back needs
 the launcher on screen and **Settings → Workspace → Clipboard & compatibility → Let programs read the clipboard**
 ("Programs in the terminal can paste what you copied."), on by default. With it on, and the terminal
-core on **Termux** (the default), any program in the pane you are looking at can read what you copied
-without asking, a program on another computer you reached over `ssh` included. Turn it off if you
+core on **Termux** (the default), any program in any of your terminals can read what you copied without
+asking while the launcher is on screen, a program on another computer you reached over `ssh` included. Turn it off if you
 copy passwords or other secrets. With the core on **libghostty** the launcher asks first: **Deny**,
 **Allow once**, **Allow for this session** or **Always allow**; **Reset clipboard permissions**, on the
 same page, makes the ones you always allowed ask again. `launcherctl clipboard copy` writes even while the

@@ -13,8 +13,8 @@ skills picks them up on its own.
 ## Install them
 <!-- asked: how do I install the agent skills for the launcher? | I ran the install command but my agent still does not know them | install agent skills -->
 
-Install Claude Code or OpenCode from tlstore and both skills come along; there is no separate item for
-them:
+In the Termux and VAJ editions, install Claude Code or OpenCode from tlstore and both skills come along;
+there is no separate item for them. The Trmx and Nix editions do not have them in tlstore yet.
 
 ```sh
 tlstore install claude-code     # or: tlstore install opencode

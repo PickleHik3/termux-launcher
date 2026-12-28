@@ -130,10 +130,17 @@ natural pauses while you talk, so your cleaned text is ready a moment after you 
 shows what you said until then.
 Both levels use the cleanup model.
 
-**When your words go online.** Without an [online model](On_Device_AI.md#online-model) they never do.
-With one, the text of a dictation (not the audio) is sent to its service when you pick it here, when
-**Use first** is **Online**, when no local cleanup model is installed, and when the local one has no
-room in memory. **Raw text**, or **Tidy dictation** off, keeps the text on the phone. A Polished
+**When your words go online.** With the **On-device** engine the sound never leaves the phone, and without
+an [online model](On_Device_AI.md#online-model) the text does not either. With an online model, the text is
+sent to its service when you pick it here, when **Model** is **Automatic** and **Use first** is **Online**,
+when no local cleanup model is installed, and when the local one has no room in memory. **Raw text**, or
+**Tidy dictation** off, keeps the text on the phone.
+
+The phone's own recognizer is different: it gets the sound itself, and its maker decides whether that goes
+online. You use it with **Android system**, **Use Google's** or **Use the phone's**, and when the on-device
+engine cannot start, which the launcher tells you.
+
+A Polished
 result's line breaks are pasted only into programs that accept bracketed paste; elsewhere they are
 joined with spaces.
 

@@ -77,11 +77,11 @@ The feature list must contain `imagemagick7` and `zlib`. The patch coalesces GIF
 as Kitty animation frames, preserves their delays, and asks Trmx Launcher to keep looping the
 animation after Fastfetch exits.
 
-Copy the supplied example and change the image path:
+Get the example and change the image path in it. This replaces a `config.jsonc` you already have:
 
 ```sh
 mkdir -p ~/.config/fastfetch
-cp docs/en/examples/fastfetch.jsonc ~/.config/fastfetch/config.jsonc
+curl -fL -o ~/.config/fastfetch/config.jsonc https://raw.githubusercontent.com/PickleHik3/termux-launcher/4b598870df5cb44947e9fc475d8b245a59324cf6/docs/en/examples/fastfetch.jsonc
 fastfetch
 ```
 
