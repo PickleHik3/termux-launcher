@@ -331,11 +331,34 @@ final class FrequentDeck {
         mDrawer.invalidateContent();
     }
 
-    /** The plane and the icons on the grid, app {@code pressed} (or -1) scaled by {@code pressScale}. */
-    void draw(@NonNull Canvas canvas, boolean outline, int pressed, float pressScale) {
+    /** The plane ({@code plane}) and the icons on the grid, app {@code pressed} (or -1) scaled by {@code pressScale}. */
+    void draw(@NonNull Canvas canvas, boolean plane, boolean outline, int pressed, float pressScale) {
         if (!mDeck || mShown.isEmpty()) return;
-        mDrawer.drawPlanes(canvas, geometry, outline);
+        if (plane) mDrawer.drawPlanes(canvas, geometry, outline);
         mDrawer.drawContent(canvas, geometry, mSource, 0f, pressed, pressScale);
+    }
+
+    @NonNull private final DeckMove mMove = new DeckMove();
+
+    /** Its room is about to change: remembers where the icons are ({@link DeckMove}). */
+    void takeMove() {
+        if (mDeck) mMove.take(geometry, 0f, shownKeys(), mKit.density);
+    }
+
+    void beginMove() {
+        if (mDeck) mMove.begin(shownKeys());
+    }
+
+    void moveAt(float f) {
+        if (f >= 1f) mMove.end();
+        else mMove.at(f);
+    }
+
+    /** As {@link #draw}, on the way {@link #moveAt} says; {@code leaving} is the bar as it stood. */
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
+    void drawMoving(@NonNull android.graphics.RecordingCanvas canvas, boolean outline,
+                    @NonNull android.graphics.RenderNode leaving) {
+        if (mDeck) mDrawer.drawMoving(canvas, geometry, mSource, 0f, outline, 0f, mMove, leaving);
     }
 
     /** Whether the item stands down a rail, where the tools' drawer draws its icons. */

@@ -2129,7 +2129,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         sDockPages[mDockKind.ordinal()] = page;
         if (!rows.equals(mView.buttonRows())) {
             // The App buttons' icons follow what the view places (DockButtonArt).
-            if (mPlayerMoves) mView.fadeButtonRows(rows);
+            if (mPlayerMoves) mView.moveButtonRows(rows);
             else mView.setButtonRows(rows, mLandsItem);
             syncAzRow();
         }
@@ -2576,7 +2576,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         new PlayerPresence(this::onPlayerCameOrWent, () -> this.mMediaCardShown);
     /** The status card is open on what plays: its item stays until it closes. */
     private boolean mMediaCardShown;
-    /** The next rows differ by a player that came or went ({@link ControlBarView#fadeButtonRows}). */
+    /** The next rows differ by a player that came or went ({@link ControlBarView#moveButtonRows}). */
     private boolean mPlayerMoves;
 
     /**
@@ -2603,12 +2603,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private void onPlayerCameOrWent() {
         mPlayerMoves = true;
-        mFeed.topFades = true;
+        mFeed.topMoves = true;
         try {
             syncButtonRows();
         } finally {
             mPlayerMoves = false;
-            mFeed.topFades = false;
+            mFeed.topMoves = false;
         }
     }
 

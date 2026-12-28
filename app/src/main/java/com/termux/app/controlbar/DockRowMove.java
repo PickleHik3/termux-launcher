@@ -16,7 +16,7 @@ import java.util.List;
  * The Dock while an item comes or goes on its own and one row grows or shrinks with it, to nothing
  * when the item stood there alone. The rows above that one ride on the Dock's top edge and those below
  * stand on its bottom, each drawn once; only the row between them fades from what stood in it to what
- * stands there now. For Android 10 on, as {@link DockItemsFade}.
+ * stands there now. For Android 10 on, as {@link DockRoomMove}.
  */
 final class DockRowMove {
 
@@ -31,7 +31,7 @@ final class DockRowMove {
         return mLeaving != null;
     }
 
-    /** Sets out from {@code leaving}, as {@link DockItemsFade#keep} kept it, in a room {@code oldRoom} high. */
+    /** Sets out from {@code leaving}, as {@link DockRoomMove#keep} kept it, in a room {@code oldRoom} high. */
     void begin(@NonNull Object leaving, int oldRoom, float above, float below) {
         mLeaving = leaving;
         mOldRoom = oldRoom;
@@ -60,7 +60,7 @@ final class DockRowMove {
 
     /** Draws the Dock {@code f} of the way; {@code canvas} stands at the top of the new {@code room}. */
     @RequiresApi(Build.VERSION_CODES.Q)
-    void draw(@NonNull RecordingCanvas canvas, int width, int room, float f, @NonNull DockItemsFade.Items now) {
+    void draw(@NonNull RecordingCanvas canvas, int width, int room, float f, @NonNull DockRoomMove.Items now) {
         RenderNode leaving = (RenderNode) mLeaving;
         if (leaving == null) return;
         // Where the old room's top is, and the Dock's on this frame, from the new room's.
@@ -80,7 +80,7 @@ final class DockRowMove {
     }
 
     private static void part(@NonNull Canvas canvas, int width, float top, float bottom, float down,
-                             @NonNull DockItemsFade.Items items) {
+                             @NonNull DockRoomMove.Items items) {
         if (bottom <= top) return;
         int saved = canvas.save();
         canvas.clipRect(0f, top, width, bottom);
