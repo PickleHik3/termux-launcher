@@ -1397,6 +1397,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Where the activity hears of full screen and asks about motion. */
     public void setFullScreenHost(@Nullable FullScreenHost host) {
         mFullScreenHost = host;
+        // A bar built over a pane that is full screen already (a switch to dark) read so before this.
+        if (host != null && mFull.fullScreen()) host.onFullScreenChanged(true);
     }
 
     // ---- what the activity tells it --------------------------------------------------------------

@@ -64,6 +64,22 @@ public class ControlBarFullScreenTest {
         });
     }
 
+    /** The activity built again (a switch to dark): the pane was full screen before the bar's layout listened. */
+    @Test public void aBarBuiltOverAFullScreenPaneTellsItsLayoutSo() {
+        fullScreen = true;
+        ControlBar again = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        DockTestRows.installShipped(again);
+        again.onFrontChanged();
+        List<Boolean> told = new java.util.ArrayList<>();
+        again.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { told.add(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return false; }
+        });
+        again.onFrontChanged();
+        assertEquals(Collections.singletonList(true), told);
+    }
+
     /** A move takes its time: without this the clock runs a whole one in its first frame. */
     private static void frameByFrame() {
         org.robolectric.shadows.ShadowChoreographer.setPaused(true);
