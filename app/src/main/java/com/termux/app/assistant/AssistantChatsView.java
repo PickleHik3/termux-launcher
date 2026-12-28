@@ -36,11 +36,10 @@ import com.termux.R;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.TimeZone;
 
 /**
@@ -116,8 +115,8 @@ final class AssistantChatsView extends FrameLayout {
     @Nullable private Listener listener;
     @Nullable private Data data;
     private long currentChatId = -1;
-    /** The selected chats, always ones the list shows; empty while none are being selected. */
-    private final Set<Long> selected = new LinkedHashSet<>();
+    /** The selected chats and their titles; a search may leave some of them out of sight. Empty while none are being selected. */
+    private final Map<Long, String> selected = new LinkedHashMap<>();
     /** Where the list stood when the History page took its place. */
     @Nullable private Parcelable leftAt;
     private boolean suppressQuery;
@@ -223,8 +222,8 @@ final class AssistantChatsView extends FrameLayout {
             if (listener != null) listener.onNewChat();
         });
         trash.setOnClickListener(v -> {
-            List<Long> ids = isSelecting() ? new ArrayList<>(selected) : listed();
-            if (listener != null && !ids.isEmpty()) listener.onDelete(ids, titleOf(ids.get(0)));
+            Map<Long, String> chats = isSelecting() ? selected : listed();
+            if (listener != null && !chats.isEmpty()) listener.onDelete(new ArrayList<>(chats.keySet()), chats.values().iterator().next());
         });
         clear.setOnClickListener(v -> search.setText(""));
         search.addTextChangedListener(new TextWatcher() {
@@ -313,9 +312,9 @@ final class AssistantChatsView extends FrameLayout {
     }
 
     /** A chat is selected, or no longer; with the last one let go the selecting ends. */
-    private void toggle(long chatId) {
+    private void toggle(@NonNull AssistantChat chat) {
         boolean before = isSelecting();
-        if (!selected.remove(chatId)) selected.add(chatId);
+        if (selected.remove(chat.id) == null) selected.put(chat.id, displayTitle(chat));
         marksChanged(before != isSelecting());
     }
 
@@ -342,18 +341,12 @@ final class AssistantChatsView extends FrameLayout {
         trash.setContentDescription(context.getString(selecting ? R.string.assistant_delete : R.string.assistant_history_clear));
     }
 
-    /** The chats the list shows, in its order. */
+    /** The chats the list shows and their titles, in its order. */
     @NonNull
-    private List<Long> listed() {
-        List<Long> ids = new ArrayList<>();
-        for (AssistantChatGroups.Item item : adapter.items) if (item.chat != null) ids.add(item.chat.id);
-        return ids;
-    }
-
-    @NonNull
-    private String titleOf(long chatId) {
-        for (AssistantChatGroups.Item item : adapter.items) if (item.chat != null && item.chat.id == chatId) return displayTitle(item.chat);
-        return "";
+    private Map<Long, String> listed() {
+        Map<Long, String> chats = new LinkedHashMap<>();
+        for (AssistantChatGroups.Item item : adapter.items) if (item.chat != null) chats.put(item.chat.id, displayTitle(item.chat));
+        return chats;
     }
 
     void bind(@NonNull Data next, long currentChat) {
@@ -365,7 +358,7 @@ final class AssistantChatsView extends FrameLayout {
         data = next;
         currentChatId = currentChat;
         adapter.items = next.items;
-        selected.retainAll(listed());
+        if (!next.anyChats) selected.clear();
         dressBar();
         adapter.notifyDataSetChanged();
         if (turned) turnTo(rows, next.history);
@@ -567,12 +560,12 @@ final class AssistantChatsView extends FrameLayout {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             row.setOnClickListener(v1 -> {
                 if (chat == null) return;
-                if (isSelecting()) toggle(chat.id);
+                if (isSelecting()) toggle(chat);
                 else if (listener != null) listener.onOpen(chat.id);
             });
             row.setOnLongClickListener(v1 -> {
                 if (chat == null) return false;
-                toggle(chat.id);
+                toggle(chat);
                 return true;
             });
             ViewCompat.replaceAccessibilityAction(row, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
@@ -597,7 +590,7 @@ final class AssistantChatsView extends FrameLayout {
         void bind(@NonNull AssistantChat c) {
             chat = c;
             Data d = data;
-            boolean chosen = selected.contains(c.id);
+            boolean chosen = selected.containsKey(c.id);
             // While chats are selected the filled rows are those, not the one that is open.
             boolean current = isSelecting() ? chosen : c.id == currentChatId;
             Context context = itemView.getContext();

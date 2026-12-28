@@ -418,15 +418,6 @@ public class ConversationTest {
         assertEquals(15, store.chats.size());
     }
 
-    @Test public void deletedFromTheListTheNextOlderChatsMoveUp() {
-        List<Long> all = chats(17);
-        c.delete(Arrays.asList(all.get(0), all.get(4)));
-        load("", false);
-        assertEquals(15, listed().size());
-        assertEquals(all.get(16), listed().get(14));
-        assertEquals(0, older());
-    }
-
     /** What the two pages show together, as they are read one after the other. */
     private List<Long> bothPages() {
         load("", false);
@@ -464,8 +455,8 @@ public class ConversationTest {
                     if (waiting.contains(openBefore)) open = openBefore;
                     waiting = new ArrayList<>();
                 } else if (kind == 4 && !left.isEmpty()) {
-                    // Another chat takes the page of one that was deleted: that one cannot come back.
-                    if (waiting.contains(openBefore)) waiting = new ArrayList<>();
+                    // Undo does not open the deleted one over this one.
+                    openBefore = -1L;
                     open = left.get(random.nextInt(left.size()));
                     c.open(open);
                 } else if (kind == 5) {
@@ -502,48 +493,26 @@ public class ConversationTest {
         assertFalse(runner.calls.toString().contains("stop"));
     }
 
-    // ------------------------------------------------------ undo only while nothing new started
+    // ------------------------------------------------------ undo once something new started
 
-    @Test public void undoDoesNothingOnceANewChatWasStartedWithASend() {
+    @Test public void undoAfterSomethingNewBeganLeavesThePageToIt() {
         c.setModelReady(true);
-        long a = chatWith("one", "two");
-        c.open(a);
-        settle();
-        c.delete(Collections.singleton(a));
-        c.send("hi");
-        settle();
-        long b = c.openChatId();
-        assertTrue(b > 0 && b != a);
-        assertFalse(c.undoDelete(a));
-        assertEquals("the newer chat stays open", b, c.openChatId());
-        assertEquals(b, memory.saved);
-        assertFalse(c.isDeleted(a));
-        settle();
-        assertNull("and the old one is final", store.chats.get(a));
-    }
-
-    @Test public void undoDoesNothingOnceANewChatWasStarted() {
-        long a = chatWith("one", "two");
-        c.open(a);
-        settle();
-        c.delete(Collections.singleton(a));
-        c.newChat();
-        settle();
-        assertFalse(c.undoDelete(a));
-        assertEquals(-1L, c.openChatId());
-        assertNull(store.chats.get(a));
-    }
-
-    @Test public void undoDoesNothingOnceAnotherChatWasOpened() {
-        long a = chatWith("one", "two");
         long b = chatWith("x", "y");
-        c.open(a);
-        settle();
-        c.delete(Collections.singleton(a));
-        c.open(b);
-        settle();
-        assertFalse(c.undoDelete(a));
-        assertEquals(b, c.openChatId());
+        for (Runnable begins : new Runnable[] {() -> c.send("hi"), () -> c.newChat(), () -> c.open(b)}) {
+            long a = chatWith("one", "two");
+            c.open(a);
+            settle();
+            c.delete(Collections.singleton(a));
+            begins.run();
+            settle();
+            long now = c.openChatId();
+            assertTrue(now != a);
+            assertTrue(c.undoDelete(a));
+            settle();
+            assertEquals("the newer chat stays open", now, c.openChatId());
+            assertEquals(now, memory.saved);
+            assertTrue("and the old one is back in the list", bothPages().contains(a));
+        }
     }
 
     @Test public void undoOfAChatThatWasNotOpenStillWorksAfterASend() {

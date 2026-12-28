@@ -108,13 +108,14 @@ public class AssistantChatsViewTest {
         assertEquals(Arrays.asList("open 9"), heard);
     }
 
-    @Test public void onlyAChatTheListStillShowsStaysSelected() {
-        show(false, "", 0, 9, 8, 7);
+    @Test public void aSearchAddsToWhatIsSelected() {
+        show(false, "", 0, 9, 8);
         press("Chat 9", true);
-        press("Chat 7", false);
-        show(false, "8", 0, 8, 7);
+        show(false, "3", 0, 3);
+        press("Chat 3", false);
+        show(false, "", 0, 9, 8);
         press(said(R.string.assistant_delete), false);
-        assertEquals(Arrays.asList("delete [7] Chat 7"), heard);
+        assertEquals(Arrays.asList("delete [9, 3] Chat 9"), heard);
     }
 
     @Test public void historysTrashCanAsksForAllItListsAndIsNotThereForASearch() {

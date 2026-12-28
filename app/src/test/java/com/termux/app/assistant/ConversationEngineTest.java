@@ -21,6 +21,7 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -110,6 +111,28 @@ public class ConversationEngineTest {
         c.commitDelete();
         stream.runAll();
         assertTrue(store.chat(a) == null);
+    }
+
+    @Test public void aDeletedChatThatWaitsForItsTurnGetsItOnlyAfterUndo() {
+        long a = store.createChat(1), b = store.createChat(2), other = store.createChat(3);
+        c.setModelReady(true);
+        c.attach();
+        for (long chat : new long[] {a, b}) {
+            c.open(chat);
+            c.send("question");
+        }
+        assertTrue("the phone's model answers one chat", engine.isGenerating(a) && !engine.isGenerating(b));
+        c.delete(Arrays.asList(a, b));
+        assertFalse(ConversationFakes.answers(engine));
+        c.undoDelete(a);
+        assertTrue(engine.isGenerating(b));
+        c.delete(Arrays.asList(a, b));
+        c.commitDelete();
+        c.open(other);
+        c.send("another");
+        assertEquals("the place is free for the next question", Collections.singletonList(other), engine.generatingChats());
+        stream.runAll();
+        assertEquals(AssistantMessage.STATE_COMPLETE, store.messages(other).get(1).state);
     }
 
     @Test public void aQuestionForAGoneChatIsHandedBack() {

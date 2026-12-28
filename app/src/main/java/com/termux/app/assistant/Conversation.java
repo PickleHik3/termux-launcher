@@ -70,6 +70,9 @@ final class Conversation {
         /** Stops the answer running in this chat, no other. */
         void stop(long chatId);
 
+        /** While chats are set aside, their waiting questions take no turn; let back in, they wait as before. */
+        void setAside(@NonNull Collection<Long> chats, boolean aside);
+
         void setModelReady(boolean ready);
 
         void addListener(@NonNull AssistantEngine.Listener listener);
@@ -681,7 +684,9 @@ final class Conversation {
         deleted = new LinkedHashSet<>(ids);
         boolean open = deleted.contains(chatId);
         deletedOpen = open ? chatId : -1L;
-        // Their answers go with them: nothing keeps writing into a chat that is gone.
+        // Their answers go with them: nothing keeps writing into a chat that is gone, nor starts to in one
+        // whose question waits for the place this frees.
+        runner.setAside(deleted, true);
         for (long id : deleted) if (runner.isGenerating(id)) stop(id);
         if (open) switchTo(-1L);
         loadRecent();
@@ -692,7 +697,7 @@ final class Conversation {
     /** Brings back {@code id} and the chats deleted with it; false when it is not waiting to be removed. */
     boolean undoDelete(long id) {
         if (!isDeleted(id)) return false;
-        if (deletedOpen > 0 && (chatId != -1L || !pending.isEmpty())) return false;
+        runner.setAside(deleted, false);
         deleted = Collections.emptySet();
         if (deletedOpen > 0) {
             switchTo(deletedOpen);
@@ -704,11 +709,11 @@ final class Conversation {
     }
 
     /**
-     * Something new began (a new chat, another chat, a first question): a deleted open chat can
-     * no longer come back over it, so it is removed for good and the page withdraws its Undo.
+     * Something new began (a new chat, another chat, a first question): Undo still brings the deleted
+     * chats back to the lists, but not the one that was open over what the page shows now.
      */
     private void startedNew() {
-        if (deletedOpen > 0) commitDelete();
+        deletedOpen = -1L;
     }
 
     /** Removes the chats waiting to be deleted from storage, for good. */
@@ -721,6 +726,7 @@ final class Conversation {
                 AssistantCards.shared().forget(store.messages(id));
                 store.deleteChat(id);
             }
+            runner.setAside(gone, false);
         });
         for (long id : gone) runner.chatDeleted(id);
         loadRecent();
