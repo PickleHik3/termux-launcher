@@ -1608,6 +1608,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mPlaceStartMs = -1L;
             snapshotForMorph();
         }
+        endRoomMove();
         mForm = form;
         mKit.form = placed;
         scaleKit();
@@ -2710,6 +2711,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (typing == mTyping) return;
         // The other state's rows swap in: every gesture on the old ones ends with nothing run.
         cancelGestures();
+        endRoomMove();
         stopTurn();
         mTyping = typing;
         // The rows that show change with the state, and with them the pages: the one in front
@@ -3808,7 +3810,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * pins and not search matches, and there is an app to show (Edit Dock shows it empty too).
      */
     private boolean showsFrequentPage() {
-        return (mFrequentPageAsked || mFrequentPageLeaves && !mPicturing) && !mDeck.oneLine && !mSearchShown
+        return (mFrequentPageAsked || mFrequentPageLeaves && !mPicturing) && mTopSpot == null && !mPlacingTopRow
+            && !mSearchShown
             && (mStaged || mFrequent.ranked());
     }
 
@@ -8558,7 +8561,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * {@code folder} arms no pin, since a folder never goes into a folder.
      */
     private boolean deckHover(float rawX, float rawY, boolean folder) {
-        if (!overDeck(rawX, rawY)) {
+        // A frequent app still over its own place on their page has gone nowhere: let go there, it goes back.
+        if (!overDeck(rawX, rawY) || onFrequentPage()
+                && mFrequent.overCarried(rawX - mDropAt[0], rawY - mDropAt[1] - contentTopPx())) {
             deckLeave();
             return false;
         }

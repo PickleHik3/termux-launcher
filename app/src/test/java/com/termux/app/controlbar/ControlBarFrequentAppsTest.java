@@ -278,6 +278,22 @@ public class ControlBarFrequentAppsTest {
         view.endDeckCarry();
     }
 
+    /** Held for its menu and drifting a little, an icon is let go where it stood: nothing is pinned, no page turns. */
+    @Test public void anIconStillOverItsOwnPlaceIsNotOverTheDeck() {
+        asPage();
+        view.setAppPage(1, false);
+        RectF own = new RectF(icon(1));
+        view.beginFrequentLift(1);
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        float top = at[1] + view.contentTopPx();
+        assertTrue(!view.hoverLiftedApp(at[0] + own.centerX() + own.width() / 3f, top + own.centerY()));
+        assertEquals("theirs stays in front", 1, view.appPage());
+        assertTrue("past it the pins take it", view.hoverLiftedApp(at[0] + own.right + own.width() / 2f, top + own.centerY()));
+        assertEquals(0, view.appPage());
+        view.endDeckCarry();
+    }
+
     private static ControlBarView.PinnedApp tileOf(LauncherAppEntry entry) {
         return new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), entry.label, entry.appRef.packageName, entry);
     }

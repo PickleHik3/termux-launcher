@@ -49,6 +49,7 @@ public final class DockPickerCatalogue {
         List<String> out = new ArrayList<>(kind == DockLayoutKind.HOME ? SUGGESTED_HOME : SUGGESTED_WORKSPACE);
         if (editing == null) return out;
         for (DockRow row : editing.rows()) {
+            if (row.frequentPage()) out.remove("block:" + DockBlock.FREQUENT_APPS.id());
             for (List<DockItem> page : row.pages()) {
                 for (DockItem item : page) {
                     if (item.isBlock()) {

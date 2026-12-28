@@ -485,6 +485,11 @@ final class FrequentDeck {
         mDrawer.setCarry(null, 0, -1);
     }
 
+    /** Whether ({@code x}, {@code y}) is still on the place the carried app left empty. */
+    boolean overCarried(float x, float y) {
+        return mCarried >= 0 && mCarried < cells.size() && cells.get(mCarried).contains(x, y);
+    }
+
     /** Where the carried app's icon stands in the bar, into {@code out}: false when it left the item. */
     boolean carriedPlace(@NonNull Rect out) {
         if (mCarried < 0 || !mDeck || mCarried >= cells.size()) return false;
