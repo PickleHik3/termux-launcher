@@ -28,8 +28,8 @@ public final class AppDrawerPageIndicatorView extends View {
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float mPreferredRadiusPx;
     private final float mPreferredGapPx;
-    private final int mActiveColor;
-    private final int mInactiveColor;
+    private int mActiveColor;
+    private int mInactiveColor;
     private int mPageCount;
     private int mSelectedPage;
 
@@ -38,13 +38,19 @@ public final class AppDrawerPageIndicatorView extends View {
         float density = getResources().getDisplayMetrics().density;
         mPreferredRadiusPx = DOT_RADIUS_DP * density;
         mPreferredGapPx = DOT_GAP_DP * density;
-        mActiveColor = MaterialColors.getColor(this,
+        setInk(MaterialColors.getColor(this,
             com.google.android.material.R.attr.colorOnSurface,
-            ContextCompat.getColor(context, R.color.termux_primary));
-        mInactiveColor = Color.argb(92, Color.red(mActiveColor), Color.green(mActiveColor),
-            Color.blue(mActiveColor));
+            ContextCompat.getColor(context, R.color.termux_primary)));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         setVisibility(GONE);
+    }
+
+    /** The dots' colour, the current page's whole and the others' faint. */
+    void setInk(int color) {
+        if (mActiveColor == color) return;
+        mActiveColor = color;
+        mInactiveColor = Color.argb(92, Color.red(color), Color.green(color), Color.blue(color));
+        invalidate();
     }
 
     public void setPageCount(int pageCount) {

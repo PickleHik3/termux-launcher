@@ -17,7 +17,7 @@ public final class OverviewLook {
      */
     static final int CARD_FACE_ALPHA = 0x33;
 
-    /** The sheet's material (Global's glass at the sheets' floor, ADR 0031). */
+    /** The sheet's material: the sheets' glass at its opacity floor ({@code Wearer.SHEET}). */
     @NonNull public final Drawable ground;
     public final int onSurface;
     public final int onSurfaceVariant;

@@ -190,7 +190,7 @@ public class AppDrawerAppCellView extends LinearLayout
         icon.setContentDescription(described);
 
         label.setText(entry.label);
-        label.setTextColor(shelf != null ? shelf.getLauncherTextColor() : Color.WHITE);
+        label.setTextColor(shelf != null ? shelf.drawerTextColor() : Color.WHITE);
         setContentDescription(described);
         setOnClickListener(view -> {
             // Editing: an app does not launch on a tap (it is picked up instead).

@@ -107,6 +107,15 @@ public class AppDrawerCategoryTileViewTest {
         assertEquals(metrics.smallIconPx, tile.icons[3].getWidth());
     }
 
+    /** The name stands on the tile's own fill, not on the bare card: it wears the ink solved there. */
+    @Test public void theNameWearsTheInkThatReadsOnTheTile() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
+        shelf.setDrawerCardInk(0xFFE0D8C8, 0xFF544E43, Color.BLACK);
+        AppDrawerCategoryTileView tile = tile(shelf, bucket(7), metrics(), new int[1]);
+        assertEquals(Color.BLACK, 0xFF000000 | tile.heading.getCurrentTextColor());
+    }
+
     @Test public void largeIconsLaunchWhileTheClusterCardAndHeadingExpand() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         AppShelf shelf = new AppShelf(new android.view.View(activity));

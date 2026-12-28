@@ -85,8 +85,8 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
     }
 
     /**
-     * Global's look as a sheet wears it (ADR 0031 section 2): the tint's colour and alpha at the
-     * sheets' floor, the blur of what is beneath it, and Global's Corners.
+     * The look a sheet wears, the Dock's own values, else Global's (ADR 0031 section 2): the tint's
+     * colour and alpha at the sheets' floor, the blur of what is beneath it, and Global's Corners.
      */
     final class Material {
         @ColorInt public final int tintColor;

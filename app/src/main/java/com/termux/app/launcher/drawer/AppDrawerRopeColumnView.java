@@ -172,7 +172,7 @@ public final class AppDrawerRopeColumnView extends View {
     }
 
     private int baseInkSeed() {
-        return mShelf != null ? mShelf.getLauncherTextColor() : 0xFFFFFFFF;
+        return mShelf != null ? mShelf.drawerTextColor() : 0xFFFFFFFF;
     }
 
     /**
@@ -188,7 +188,13 @@ public final class AppDrawerRopeColumnView extends View {
 
     /** The opaque colour the letters were last resolved against; {@code 0} until measured. */
     public int glassBackdrop() {
-        return mShelf != null ? mShelf.glassBackdrop() : mGlassBackdrop;
+        if (mShelf == null) return mGlassBackdrop;
+        return onCard() ? mShelf.drawerCardFace() : mShelf.glassBackdrop();
+    }
+
+    /** Whether the card the letters stand on is measured; the Dock's glass answers until it is. */
+    private boolean onCard() {
+        return mShelf != null && Color.alpha(mShelf.drawerCardFace()) != 0;
     }
 
     /**
@@ -212,7 +218,9 @@ public final class AppDrawerRopeColumnView extends View {
         // The dock hands over the ink the chrome settled on, not just the surface: seeded from
         // colorOnSurface alone the rope would resolve a near-black letter on the very band the
         // dock's own rail is drawing a pale one on, and the two rails would face opposite ways.
-        int settled = mShelf != null ? mShelf.glassInk() : Color.TRANSPARENT;
+        // On a measured card that is the ink the app names wear.
+        int settled = onCard() ? mShelf.drawerTextColor()
+            : mShelf != null ? mShelf.glassInk() : Color.TRANSPARENT;
         boolean pale = GlassInk.isPaleSide(
             Color.alpha(settled) == 0 ? baseColor : settled, backdrop);
         mLetterInk = Color.alpha(settled) != 0 ? settled

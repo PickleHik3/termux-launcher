@@ -74,8 +74,8 @@ on. Any other starts on **Balanced**. Pick another here at any time; an update n
 
 The Dock, the keyboard and windows may each hold their own **Opacity** and **Blur** instead of
 following Global; set them on that thing's card in edit mode. A link by the row means it follows
-Global, a broken link that the value is its own; tap the broken link for **Follow Global**. Sheets,
-menus and Home widgets always wear the Look.
+Global, a broken link that the value is its own; tap the broken link for **Follow Global**. The app
+drawer, search and menus match the Dock. Home widgets always wear the Look.
 
 **Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only.
 Home has its own **Wallpaper tint** on the Home card, for a dimmer wallpaper behind Home and the

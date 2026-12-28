@@ -7494,8 +7494,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The sheet's glass at the keyboard's place: Global's, at the sheets' opacity floor; under Trmx
-     * the drawer's own glass ({@link com.termux.app.chrome.SheetLook#drawer}), so the keyboard's
-     * card and the drawer opening over it are one material.
+     * the drawer's glass ({@link com.termux.app.chrome.SheetLook#drawer}: the Dock's values, else
+     * Global's), so the keyboard's card and the drawer opening over it are one material.
      */
     @Nullable
     private Drawable buildKeyboardSheetGlass(@Nullable View host, float radiusPx) {
@@ -16181,6 +16181,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             dropDrawerSearchGlass(slab);
         }
 
+        @Override public boolean solveCardInk(@NonNull Rect cardOnScreen) {
+            return mAppShelf != null && drawerCardGlassStyle().solveInk(mAppShelf, cardOnScreen);
+        }
+
         @Override public int drawerSearchGlassBlurDp() {
             return drawerBlurDp();
         }
@@ -23921,7 +23925,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mOverview;
     }
 
-    /** What Overview wears: a sheet, Global's glass at the sheets' opacity floor (ADR 0031). */
+    /** What Overview wears: a sheet's glass, at the sheets' opacity floor ({@code Wearer.SHEET}). */
     @NonNull
     private com.termux.app.overview.OverviewLook overviewLook() {
         // The ground until the sheet's glass is cut is the Look's own sheet fill, so its first
@@ -23939,7 +23943,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurfaceVariant,
                 R.color.termux_on_surface_variant),
             getTermuxThemeColor(com.termux.shared.R.attr.termuxColorPrimary, R.color.termux_primary),
-            // Under Trmx the sheet wears the sheets' glass (the Look's), as the Workspace list does.
+            // Under Trmx the sheet wears the sheets' glass (the Dock's values, else the Look's), as
+            // the Workspace list does.
             mControlBar == null ? null
                 : (radiusPx, anchor) -> trmxGlass(com.termux.app.look.Wearer.SHEET, radiusPx, anchor),
             // Under Trmx the sheet is cut at the Look's Corners, as the Switcher and quick reply are.
