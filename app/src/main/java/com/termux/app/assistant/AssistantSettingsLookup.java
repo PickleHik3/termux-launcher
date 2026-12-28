@@ -107,7 +107,7 @@ final class AssistantSettingsLookup {
         for (int i = 0; i < docs.length; i++) score.put(c.ids.get(i), dot(query, docs[i]));
         List<SettingsRegistry.Entry> entries = new ArrayList<>();
         for (SettingsRegistry.Entry entry : registry.list()) {
-            if (score.containsKey(entry.declaration.id)) entries.add(entry);
+            if (score.containsKey(entry.declaration.id) && !AssistantSettingsTurn.isItsOwn(entry.declaration)) entries.add(entry);
         }
         if (entries.isEmpty()) return null;
         entries.sort((a, b) -> Float.compare(score.get(b.declaration.id), score.get(a.declaration.id)));

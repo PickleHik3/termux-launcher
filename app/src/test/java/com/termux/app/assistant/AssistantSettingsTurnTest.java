@@ -330,6 +330,14 @@ public class AssistantSettingsTurnTest {
         assertTrue(smaller.summary(), smaller.summary().startsWith("Room around the camera: 4 → 3"));
     }
 
+    /** Its own leash is no answer of the Assistant's. */
+    @Test
+    public void whatIsSetForTheAssistantItselfIsNeitherOfferedNorLinked() {
+        AssistantSettingsTurn.Shortlist list = AssistantSettingsTurn.lookup(registry, "ask me before the assistant changes anything");
+        for (AssistantSettingsTurn.Candidate each : list.offered) assertFalse(each.declaration.id.startsWith("assistant."));
+        for (SettingDeclaration each : list.linked) assertFalse(each.id.startsWith("assistant."));
+    }
+
     /** Until the reply ends there is no card yet, and the line would stand in the answer. */
     @Test
     public void aCallWrittenOnALineIsKnownFromItsFirstLetters() {
