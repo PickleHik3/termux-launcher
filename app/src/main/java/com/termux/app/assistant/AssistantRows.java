@@ -268,8 +268,16 @@ public final class AssistantRows {
                 default:
                     SettingsCard card = context.cards == null ? null : context.cards.get(m.id);
                     if (card != null) {
-                        rows.add(new Row(Type.CARD, m.id, text, false, false, false, false, null, false, key)
-                            .withCard(card));
+                        // An agent's answer has words of its own beside what it changed; a guided one is its card.
+                        if (!text.isEmpty() && !job.isEmpty()) {
+                            rows.add(new Row(Type.ANSWER, m.id, text, false, false, true, newest, null, false, key,
+                                speedDuration(m, text), speedTtft(m, text), speedTokens(m)));
+                            rows.add(new Row(Type.CARD, m.id, text, false, false, false, false, null, false, "c" + m.id)
+                                .withCard(card));
+                        } else {
+                            rows.add(new Row(Type.CARD, m.id, text, false, false, false, false, null, false, key)
+                                .withCard(card));
+                        }
                         break;
                     }
                     if (missed != null) {

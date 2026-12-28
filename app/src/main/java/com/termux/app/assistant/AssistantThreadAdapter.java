@@ -1027,6 +1027,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
      */
     private static final class JobHolder extends Holder {
         private static final int OUTPUT_LINES = 12;
+        /** Of a program that still runs. */
+        private static final int LIVE_LINES = 4;
 
         private final LinearLayout card;
         private final TextView heading;
@@ -1159,7 +1161,15 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantUi.setVisible(answers, asking);
             if (asking) {
                 AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
-                heading.setText(last.workspace == null ? context.getString(R.string.assistant_job_ask)
+                boolean changes = last.kind == AssistantJob.Kind.FILE || last.kind == AssistantJob.Kind.SETTING;
+                run.setText(changes ? R.string.assistant_job_change : R.string.assistant_job_run);
+                refuse.setText(changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
+                // A change sends nothing new: the model wrote it.
+                if (changes) AssistantUi.setVisible(note, false);
+                heading.setText(last.kind == AssistantJob.Kind.SETTING ? context.getString(R.string.assistant_job_ask_setting)
+                    : last.kind == AssistantJob.Kind.FILE ? context.getString(R.string.assistant_job_ask_file)
+                    : last.kind == AssistantJob.Kind.PROGRAM ? context.getString(R.string.assistant_job_ask_command)
+                    : last.workspace == null ? context.getString(R.string.assistant_job_ask)
                     : context.getString(last.builds() ? R.string.assistant_job_ask_build
                         : last.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, last.workspace));
                 AssistantUi.bodySmall(note, p.onSurfaceVariant);
@@ -1177,7 +1187,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 int count = job.ran();
                 AssistantUi.type(ran, 15f, 20f, false, p.onSurface);
                 ran.setText(count == 0 ? context.getString(R.string.assistant_job_refused)
-                    : context.getResources().getQuantityString(R.plurals.assistant_job_ran, count, count));
+                    : context.getResources().getQuantityString(job.commandsOnly() ? R.plurals.assistant_job_ran
+                        : R.plurals.assistant_job_steps, count, count));
                 show.setText(whole ? R.string.assistant_job_hide : R.string.assistant_job_show);
                 show.setTextColor(p.primary);
             }
@@ -1187,6 +1198,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 addCommand(context, p, last, false);
             } else if (plainRow && !r.jobInView) {
                 addCommand(context, p, last, true);
+                // A program has no terminal to be watched in: the end of what it prints stands under it.
+                if (last.kind == AssistantJob.Kind.PROGRAM) addPrinted(context, p, last.output);
             } else if (whole) {
                 for (AssistantJob.Step step : job.steps) addStep(context, p, step);
             }
@@ -1226,6 +1239,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 return;
             }
             TextView line = mono(context, 14f, p.onSurface);
+            // A setting is named as Settings names it, not as something typed.
+            if (step.kind == AssistantJob.Kind.SETTING) line.setTypeface(android.graphics.Typeface.DEFAULT);
             show(step, line);
             if (brief) {
                 line.setMaxLines(2);
@@ -1239,6 +1254,22 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             LinearLayout.LayoutParams lp = wide();
             lp.topMargin = brief ? 0 : AssistantUi.dp(context, 10);
             steps.addView(line, lp);
+        }
+
+        /** The last lines a running program printed. */
+        private void addPrinted(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull String output) {
+            String trimmed = output.trim();
+            if (trimmed.isEmpty()) return;
+            String[] lines = trimmed.split("\n");
+            int from = Math.max(0, lines.length - LIVE_LINES);
+            TextView printed = mono(context, 12f, p.onSurfaceVariant);
+            printed.setText(String.join("\n", java.util.Arrays.asList(lines).subList(from, lines.length)));
+            printed.setMaxLines(LIVE_LINES);
+            printed.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            printed.setPadding(AssistantUi.dp(context, ANSWER_INSET_DP), 0, 0, 0);
+            LinearLayout.LayoutParams lp = wide();
+            lp.topMargin = AssistantUi.dp(context, 4);
+            steps.addView(printed, lp);
         }
 
         /** One pane's command while its Workspace is set up. */

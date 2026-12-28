@@ -174,6 +174,13 @@ public class ToolsTest {
         assertEquals("got:\n", run(bash(), "command", "read answer; echo got:$answer").text);
     }
 
+    @Test
+    public void bashWritingToAFileOfTheUsersAsksOnlyWhenItIsThere() throws Exception {
+        assertEquals(Risk.CHANGE, bash().risk(args("command", "echo x > ~/new.txt"), context));
+        file(home, "old.txt", "mine");
+        assertEquals(Risk.OVERWRITE, bash().risk(args("command", "echo x > ~/old.txt"), context));
+    }
+
     @Test(timeout = 20_000)
     public void bashEndsAProgramThatRunsTooLongOrIsStopped() throws Exception {
         ToolResult late = run(bash(), "command", "echo started; exec sleep 30", "timeout", 1);

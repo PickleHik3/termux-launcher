@@ -8,7 +8,7 @@ import org.junit.Test;
 
 public class BashRiskTest {
     private static void is(Risk risk, String... commands) {
-        for (String command : commands) assertEquals(command, risk, BashRisk.of(command));
+        for (String command : commands) assertEquals(command, risk, BashRisk.of(command, true));
     }
 
     @Test

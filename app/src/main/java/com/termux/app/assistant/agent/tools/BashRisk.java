@@ -7,6 +7,7 @@ import com.termux.app.assistant.agent.Risk;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Guesses from a command's words what it would do. A seat belt for a model's mistakes, never a wall:
@@ -35,28 +36,34 @@ public final class BashRisk {
         return new HashSet<>(Arrays.asList(words));
     }
 
-    /** The risk of running {@code command} with the chat's folder as its own. */
-    @NonNull
-    public static Risk of(@NonNull String command) {
-        return of(command, true);
-    }
-
-    /** {@code inChatFolder}: false for a command that starts somewhere nobody knows, as in a terminal. */
+    /**
+     * The risk of running {@code command}. {@code inChatFolder}: true when it starts in the chat's
+     * folder, false for one that starts somewhere nobody knows, as in a terminal.
+     */
     @NonNull
     public static Risk of(@NonNull String command, boolean inChatFolder) {
+        return of(command, inChatFolder, path -> true);
+    }
+
+    /**
+     * {@code exists}: whether a file named with its whole path ({@code /…} or {@code ~/…}) is there. Writing
+     * to one that is not makes a file and overwrites nothing.
+     */
+    @NonNull
+    public static Risk of(@NonNull String command, boolean inChatFolder, @NonNull Predicate<String> exists) {
         // A command that goes elsewhere first writes elsewhere: no path of it counts as the chat's folder.
         boolean stays = inChatFolder && !command.matches("(?s).*(^|[\\s;&|(])(cd|pushd)\\s.*");
         Risk worst = Risk.READ;
         // 2>&1 writes no file, and &>file is >file: neither may be split at its &.
         command = command.replaceAll("[0-9]*>&[0-9-]+", " ").replaceAll("&>", ">");
         for (String part : command.split("\\|\\||&&|[;|&\\n(){}`]|\\$\\(")) {
-            Risk risk = part(part.trim(), stays);
+            Risk risk = part(part.trim(), stays, exists);
             if (risk.compareTo(worst) > 0) worst = risk;
         }
         return worst;
     }
 
-    private static Risk part(String part, boolean stays) {
+    private static Risk part(String part, boolean stays, Predicate<String> exists) {
         if (part.isEmpty()) return Risk.READ;
         String[] words = part.split("\\s+");
         Risk worst = Risk.READ;
@@ -70,7 +77,9 @@ public final class BashRisk {
             if (target.isEmpty() && i + 1 < words.length) target = words[i + 1];
             target = bare(target);
             if (target.isEmpty() || target.equals("/dev/null") || target.equals("/dev/stderr") || target.equals("/dev/stdout")) continue;
-            worst = max(worst, appends || (stays && inside(target)) ? Risk.CHANGE : Risk.OVERWRITE);
+            boolean makes = (target.startsWith("/") || target.startsWith("~/")) && !target.contains("$") && !target.contains("*")
+                && !exists.test(target);
+            worst = max(worst, appends || makes || (stays && inside(target)) ? Risk.CHANGE : Risk.OVERWRITE);
         }
         int first = 0;
         boolean fed = false;

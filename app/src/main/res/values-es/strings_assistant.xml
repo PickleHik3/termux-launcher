@@ -58,6 +58,11 @@
     <string name="assistant_job_ask_build">¿Preparar el Workspace «%1$s»?</string>
     <string name="assistant_job_ask_in">¿Ejecutar esto en «%1$s»?</string>
     <string name="assistant_job_ask_yours">¿Ejecutar esto en tu terminal «%1$s»?</string>
+    <string name="assistant_job_ask_command">¿Ejecutar este comando?</string>
+    <string name="assistant_job_ask_file">¿Cambiar este archivo?</string>
+    <string name="assistant_job_ask_setting">¿Cambiar este ajuste?</string>
+    <string name="assistant_job_change">Cambiar</string>
+    <string name="assistant_job_refuse_change">No cambiar</string>
     <string name="assistant_job_sent">Lo que muestre se envía a %1$s.</string>
     <string name="assistant_job_run">Ejecutar</string>
     <string name="assistant_job_refuse">No ejecutar</string>
@@ -72,6 +77,11 @@
         <item quantity="one">%1$d comando ejecutado</item>
         <item quantity="many">%1$d comandos ejecutados</item>
         <item quantity="other">%1$d comandos ejecutados</item>
+    </plurals>
+    <plurals name="assistant_job_steps">
+        <item quantity="one">%1$d paso completado</item>
+        <item quantity="many">%1$d pasos completados</item>
+        <item quantity="other">%1$d pasos completados</item>
     </plurals>
     <string name="assistant_status_asking">Esperando tu respuesta</string>
     <string name="assistant_status_working">Trabajando en la terminal</string>

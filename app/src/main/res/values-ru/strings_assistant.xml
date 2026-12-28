@@ -58,6 +58,11 @@
     <string name="assistant_job_ask_build">Собрать Workspace «%1$s»?</string>
     <string name="assistant_job_ask_in">Выполнить это в «%1$s»?</string>
     <string name="assistant_job_ask_yours">Выполнить это в вашем терминале «%1$s»?</string>
+    <string name="assistant_job_ask_command">Выполнить эту команду?</string>
+    <string name="assistant_job_ask_file">Изменить этот файл?</string>
+    <string name="assistant_job_ask_setting">Изменить эту настройку?</string>
+    <string name="assistant_job_change">Изменить</string>
+    <string name="assistant_job_refuse_change">Не изменять</string>
     <string name="assistant_job_sent">Вывод команды отправляется в %1$s.</string>
     <string name="assistant_job_run">Выполнить</string>
     <string name="assistant_job_refuse">Не выполнять</string>
@@ -73,6 +78,12 @@
         <item quantity="few">Выполнено %1$d команды</item>
         <item quantity="many">Выполнено %1$d команд</item>
         <item quantity="other">Выполнено %1$d команды</item>
+    </plurals>
+    <plurals name="assistant_job_steps">
+        <item quantity="one">Выполнен %1$d шаг</item>
+        <item quantity="few">Выполнено %1$d шага</item>
+        <item quantity="many">Выполнено %1$d шагов</item>
+        <item quantity="other">Выполнено %1$d шага</item>
     </plurals>
     <string name="assistant_status_asking">Ждёт вашего ответа</string>
     <string name="assistant_status_working">Работает в терминале</string>

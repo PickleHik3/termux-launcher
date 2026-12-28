@@ -58,6 +58,11 @@
     <string name="assistant_job_ask_build">Workspace „%1$s“ einrichten?</string>
     <string name="assistant_job_ask_in">Das in „%1$s“ ausführen?</string>
     <string name="assistant_job_ask_yours">Das in deinem Terminal „%1$s“ ausführen?</string>
+    <string name="assistant_job_ask_command">Diesen Befehl ausführen?</string>
+    <string name="assistant_job_ask_file">Diese Datei ändern?</string>
+    <string name="assistant_job_ask_setting">Diese Einstellung ändern?</string>
+    <string name="assistant_job_change">Ändern</string>
+    <string name="assistant_job_refuse_change">Nicht ändern</string>
     <string name="assistant_job_sent">Die Ausgabe wird an %1$s gesendet.</string>
     <string name="assistant_job_run">Ausführen</string>
     <string name="assistant_job_refuse">Nicht ausführen</string>
@@ -71,6 +76,10 @@
     <plurals name="assistant_job_ran">
         <item quantity="one">%1$d Befehl ausgeführt</item>
         <item quantity="other">%1$d Befehle ausgeführt</item>
+    </plurals>
+    <plurals name="assistant_job_steps">
+        <item quantity="one">%1$d Schritt erledigt</item>
+        <item quantity="other">%1$d Schritte erledigt</item>
     </plurals>
     <string name="assistant_status_asking">Wartet auf deine Antwort</string>
     <string name="assistant_status_working">Arbeitet im Terminal</string>

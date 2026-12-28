@@ -698,6 +698,7 @@ final class AssistantChatView extends LinearLayout {
             case THINKING: line = c.getString(R.string.assistant_status_thinking); break;
             case ASKING: line = c.getString(R.string.assistant_status_asking); break;
             case WORKING: line = c.getString(R.string.assistant_status_working); break;
+            case DOING: line = c.getString(R.string.assistant_away_working); break;
             default: line = c.getString(R.string.assistant_status_responding); break;
         }
         AssistantUi.setText(answerStatusText, line);

@@ -8,6 +8,7 @@ import com.termux.app.assistant.agent.AgentTranscript;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
+import com.termux.app.assistant.agent.tools.BashTool;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -103,8 +104,11 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         }
         AssistantTerminalTools.Place place = tool instanceof AssistantTerminalTools.Tool
             ? ((AssistantTerminalTools.Tool) tool).place(args, context.get()) : null;
+        AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
+            : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
+            : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
         become(job.with(tool.summary(args), AssistantJob.State.RUNNING, place == null ? null : place.workspace,
-            place == null ? 0 : place.pane, place != null && place.usersOwn));
+            place == null ? 0 : place.pane, place != null && place.usersOwn, kind));
     }
 
     @Override
@@ -156,8 +160,10 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.Step last = job.last();
         // A call that was refused, or never begun, has no step that runs.
         if (last == null || last.state != AssistantJob.State.RUNNING) return;
+        // What a program printed is the user's to read; what a file or a search returned is the model's. Why it failed is both's.
+        boolean shown = last.kind == AssistantJob.Kind.COMMAND || last.kind == AssistantJob.Kind.PROGRAM || result.error;
         become(job.lastBecame(stopped.getAsBoolean() ? AssistantJob.State.STOPPED : AssistantJob.State.DONE,
-            result.exitCode != null ? result.exitCode : result.error ? Integer.valueOf(1) : null, result.text));
+            result.exitCode != null ? result.exitCode : result.error ? Integer.valueOf(1) : null, shown ? result.text : ""));
     }
 
     /** The answer ended, however: nothing of it still asks or runs. */
