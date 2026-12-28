@@ -2550,7 +2550,7 @@
     <string name="voice_input_mic_unavailable">Micrófono no disponible</string>
     <string name="voice_input_permission_denied">Acceso al micrófono denegado</string>
     <string name="voice_input_permission_title">Micrófono para el dictado</string>
-    <string name="voice_input_permission_message">El dictado en este teléfono solo escucha desde que lo inicias hasta que termina. Nada sale del teléfono.</string>
+    <string name="voice_input_permission_message">El dictado en este teléfono solo escucha desde que lo inicias hasta que termina. Tu voz no sale del teléfono.</string>
     <string name="voice_input_permission_allow">Permitir</string>
     <string name="voice_input_permission_dismiss">Ahora no</string>
     <string name="voice_input_language_fallback">No se conoce un idioma de voz para esta distribución del teclado; se usa inglés</string>

@@ -2585,7 +2585,7 @@
     <string name="voice_input_mic_unavailable">Микрофон недоступен</string>
     <string name="voice_input_permission_denied">Нет доступа к микрофону</string>
     <string name="voice_input_permission_title">Микрофон для диктовки</string>
-    <string name="voice_input_permission_message">Диктовка на этом телефоне слушает микрофон только от запуска до остановки. Данные не покидают телефон.</string>
+    <string name="voice_input_permission_message">Диктовка на этом телефоне слушает микрофон только от запуска до остановки. Ваш голос не покидает телефон.</string>
     <string name="voice_input_permission_allow">Разрешить</string>
     <string name="voice_input_permission_dismiss">Не сейчас</string>
     <string name="voice_input_language_fallback">Для этой раскладки язык речи неизвестен — используется английский</string>

@@ -2550,7 +2550,7 @@
     <string name="voice_input_mic_unavailable">Micro indisponible</string>
     <string name="voice_input_permission_denied">Accès au micro refusé</string>
     <string name="voice_input_permission_title">Micro pour la dictée</string>
-    <string name="voice_input_permission_message">La dictée sur ce téléphone n’écoute le micro que du moment où vous la lancez jusqu’à son arrêt. Rien ne quitte le téléphone.</string>
+    <string name="voice_input_permission_message">La dictée sur ce téléphone n’écoute le micro que du moment où vous la lancez jusqu’à son arrêt. Votre voix ne quitte pas le téléphone.</string>
     <string name="voice_input_permission_allow">Autoriser</string>
     <string name="voice_input_permission_dismiss">Pas maintenant</string>
     <string name="voice_input_language_fallback">Aucune langue connue pour cette disposition — anglais utilisé</string>

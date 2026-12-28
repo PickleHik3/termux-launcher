@@ -2550,7 +2550,7 @@
     <string name="voice_input_mic_unavailable">Microfone indisponível</string>
     <string name="voice_input_permission_denied">Acesso ao microfone negado</string>
     <string name="voice_input_permission_title">Microfone para o ditado</string>
-    <string name="voice_input_permission_message">O ditado neste celular só usa o microfone do momento em que você o inicia até ele parar. Nada sai do celular.</string>
+    <string name="voice_input_permission_message">O ditado neste celular só usa o microfone do momento em que você o inicia até ele parar. Sua voz não sai do celular.</string>
     <string name="voice_input_permission_allow">Permitir</string>
     <string name="voice_input_permission_dismiss">Agora não</string>
     <string name="voice_input_language_fallback">Nenhum idioma de fala conhecido para este layout — usando inglês</string>
