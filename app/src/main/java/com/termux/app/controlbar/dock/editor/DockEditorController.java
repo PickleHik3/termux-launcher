@@ -782,6 +782,7 @@ public final class DockEditorController {
     public DockEdit.Result trialMove(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
         DockItem item = itemAt(spot);
         if (item == null) return DockEdit.Result.refused(DockRefusal.NO_ITEM);
+        if (drop.into) return DockEdit.frequentInto(layouts(), mKind, spot, drop.spot());
         if (drop.row == DockEditorGestures.Drop.NEW_ROW) {
             return DockEdit.moveToNewRow(layouts(), mKind, spot, false, drop.line, drop.first);
         }
@@ -794,16 +795,42 @@ public final class DockEditorController {
      * for a new one from the table); {@code group} for a whole group.
      */
     public void previewCarry(@Nullable DockEdit.Spot from, @Nullable DockEdit.Result trial, boolean group) {
+        previewCarry(from, trial, group, false);
+    }
+
+    /** As above; {@code into} for a drop into an item ({@link DockEditorGestures.Drop#into}). */
+    void previewCarry(@Nullable DockEdit.Spot from, @Nullable DockEdit.Result trial, boolean group, boolean into) {
         if (!isOpen()) return;
         DockLayout stored = layout();
         DockLayout shown = null;
-        if (trial != null && trial.isOk() && trial.spot() != null) {
+        if (into) {
+            // Let go into an item, it leaves no place to hold open: the Dock shows what it would be.
+            shown = trial != null && trial.isOk() ? trial.layouts().of(mKind) : null;
+        } else if (trial != null && trial.isOk() && trial.spot() != null) {
             DockLayout tried = trial.layouts().of(mKind);
             if (sameRows(stored, tried)) shown = DockEdit.lifted(tried, trial.spot(), group);
         }
         mPreviewing = true;
         mPreviewed = shown != null ? shown : from == null ? stored : DockEdit.lifted(stored, from, group);
         mStage.preview(mPreviewed);
+    }
+
+    /**
+     * The drop that puts the carried {@code block} into the item under ({@code x}, {@code y}): the Frequent
+     * apps over the middle of an Apps item become its last page. Null for anything else, and anywhere else.
+     */
+    @Nullable
+    DockEditorGestures.Drop dropInto(@Nullable DockBlock block, float x, float y) {
+        if (block != DockBlock.FREQUENT_APPS || !isOpen()) return null;
+        for (DockEditorStage.Row row : geometry().rows) {
+            if (row.index < 0 || row.index >= layout().rows().size() || layout().rows().get(row.index).isTop()) continue;
+            for (DockEditorStage.Item item : row.items) {
+                DockItem on = itemAt(item.spot);
+                if (on == null || on.block() != DockBlock.PINNED_APPS || on.frequentPage()) continue;
+                if (DockEditorGestures.overMiddle(item, x, y)) return DockEditorGestures.Drop.into(item.spot);
+            }
+        }
+        return null;
     }
 
     /** What {@link #previewCarry} shows now: the Dock less what is carried; null with no carry. */
@@ -1172,15 +1199,18 @@ public final class DockEditorController {
         public final int first;
         /** The cells the held thing covers. */
         public final int width;
+        /** The lines it covers: more than one only for a thing let go into a tall item. */
+        public final int height;
         public final boolean valid;
         /** The model's refusal when not {@link #valid}. */
         @Nullable public final DockEdit.Result why;
 
-        Placement(@NonNull DockEditorGestures.Drop drop, int first, int width, boolean valid,
+        Placement(@NonNull DockEditorGestures.Drop drop, int first, int width, int height, boolean valid,
                   @Nullable DockEdit.Result why) {
             this.drop = drop;
             this.first = first;
             this.width = width;
+            this.height = height;
             this.valid = valid;
             this.why = why;
         }
@@ -1220,8 +1250,8 @@ public final class DockEditorController {
     public Placement holdAt(float x, float y) {
         if (!holding()) return null;
         int width = mHeldBlock != null ? mHeldBlock.addWidth() : DockEdit.DEFAULT_BUTTON_WIDTH;
-        DockEditorGestures.Drop drop = offersNewRow()
-            ? DockEditorGestures.newRowDrop(geometry(), mPage, width, width / 2, x, y) : null;
+        DockEditorGestures.Drop drop = dropInto(mHeldBlock, x, y);
+        if (drop == null && offersNewRow()) drop = DockEditorGestures.newRowDrop(geometry(), mPage, width, width / 2, x, y);
         if (drop == null) drop = DockEditorGestures.place(geometry(), width, x, y);
         if (drop == null) {
             holdAway();
@@ -1233,8 +1263,9 @@ public final class DockEditorController {
         DockItem landed = !result.isOk() || result.spot() == null ? null
             : DockEdit.itemAt(result.layouts().of(mKind), result.spot());
         mHeldPlace = new Placement(drop, landed == null ? drop.first : landed.first(),
-            landed == null ? width : landed.width(), result.isOk(), result.isOk() ? null : result);
-        previewCarry(null, result, false);
+            landed == null ? width : landed.width(), landed == null ? 1 : landed.height(), result.isOk(),
+            result.isOk() ? null : result);
+        previewCarry(null, result, false, drop.into);
         mHeldPlaceFor = layouts();
         return mHeldPlace;
     }
@@ -1262,7 +1293,7 @@ public final class DockEditorController {
         // The step first (it lays the rows out again, which drops a slide set before it), then where it slides
         // from, then the preview's end: the Dock goes from what it showed straight to what it holds.
         boolean placed = step(result, result.spot());
-        if (placed) slideIn(result, x, y);
+        if (placed && !place.drop.into) slideIn(result, x, y);
         endPreview();
         if (placed) closeSheet();
         return placed;
@@ -1298,6 +1329,7 @@ public final class DockEditorController {
     private DockEdit.Result tryPlace(@NonNull DockEditorGestures.Drop drop) {
         // The same path as tapping an entry: a shorter turning row gets the page in front made as part of the
         // same step, and the model refuses what it cannot show.
+        if (drop.into) return DockEdit.frequentInto(layouts(), mKind, null, drop.spot());
         if (drop.row == DockEditorGestures.Drop.NEW_ROW) {
             return newRowFor(mHeldButton, mHeldBlock, drop.page, drop.first, drop.line);
         }
@@ -1756,6 +1788,15 @@ public final class DockEditorController {
         com.termux.app.controlbar.dock.DockItem item = isOpen() ? DockEdit.itemAt(layout(), spot) : null;
         if (item == null || item.media().equals(look)) return;
         step(DockEdit.setMediaLook(layouts(), mKind, spot, look), spot);
+    }
+
+    /** Gives the Apps item at {@code spot} its page of the frequent apps, or takes it away: one step of the visit. */
+    public void setFrequentPage(@NonNull DockEdit.Spot spot, boolean on) {
+        DockItem item = itemAt(spot);
+        if (item == null || item.frequentPage() == on) return;
+        DockEdit.Result result = DockEdit.setFrequentPage(layouts(), mKind, spot, on);
+        if (mBoard) result = DockEdit.withoutEmptied(result, layouts(), mKind);
+        step(result, result.spot());
     }
 
     /** Which apps the Frequent apps item of the layout edited shows. */

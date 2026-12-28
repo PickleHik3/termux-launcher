@@ -143,14 +143,17 @@ Background off it stands on a thin line where that border would be. Nothing is d
 _Avoid_: page dots, rail, page indicator
 
 **Frequent apps** (decided 2026-12-22):
-A **Dock layout** item of its own that shows the apps opened most, as many as fit, with no pages. Its
-card's Show is All apps but Terminal (the usual on Home) or Linux apps (the usual on Terminal and Display: the
+The apps opened most, as many as fit on one page: a **Dock layout** item of its own, or, dropped into the
+**Apps** item on Edit Dock (or with its card's Frequent apps page on), that item's last page (2026-12-28).
+A Dock shows them once: turned into the page, the item goes. The top row's Apps, one line on one page, take
+none. Its card's Show is All apps but Terminal (the usual on Home) or Linux apps (the usual on Terminal and Display: the
 Linux apps and desktops of the drawer, never Terminal, Display or Assistant). A launch counts one and
 fades by half in two weeks; going back to an open Linux window is a launch too. The icons keep their
 places: a newcomer takes the place of the app that dropped out. Beside the **Apps** item it leaves out
 the pinned apps. An icon dragged onto the pins is pinned; "Hide from here" in its menu leaves it out
-until its card shows it again. Size, spacing and look follow the **Apps** item. It replaced the
-frequent apps page of the Apps item. Stored as the block `frequent` and
+until its card shows it again. Size, spacing and look follow the **Apps** item. An app
+carried over their page brings the pins in front, to be dropped among them. Stored as the block `frequent`,
+or as the page in the Apps item's name, `apps:frequent`, and
 `bar.<home|terminal|linux_apps>.frequent = all|linux`, written only when it is not the usual. Code:
 `FrequentApps`, `FrequentDeck`, `FrequentAppsSource`.
 _Avoid_: recent apps, most used row, suggestions
