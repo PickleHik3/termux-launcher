@@ -159,7 +159,7 @@ on Tier 2 phones and `gemma-4-e4b-it-litert-lm` on Tier 3.
 ## How loading works
 <!-- asked: how do I load an AI model myself | my AI model turns off by itself | load model -->
 
-You rarely need to load a model by hand. With **Model autoload** on, a request for a model:
+You rarely need to load a model by hand. With **Load models automatically** on, a request for a model:
 
 - uses it if it is already loaded;
 - loads it if it is installed and its safety check (the preflight) is clean;

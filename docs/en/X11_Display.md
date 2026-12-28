@@ -405,9 +405,8 @@ Two things make this work:
   kitty, `window.padding` in alacritty).
 
 When an app is started from the drawer, the launcher exports the GPU settings from the table
-above for the profile you picked, or on **Automatic** for the best profile whose packages are
-installed (other than `software`, except on a chip known to freeze), so a GPU app is accelerated
-without any setup. A profile that needs a helper (virgl's `virgl_test_server_android`) gets it
+above for the profile you picked, or on **Automatic** for the best one that passed the graphics
+benchmark on this phone. Until the benchmark has run, that is `software`. A profile that needs a helper (virgl's `virgl_test_server_android`) gets it
 started before the app, once, unless one is already running. A picked profile that is not
 installed draws in software, and you are told. After `termux-x11-gpu-setup`, only the winner's packages remain. The first time the display is used, the text size and touch mode are set to values
 that suit a phone; both can be changed afterwards.

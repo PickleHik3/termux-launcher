@@ -1,9 +1,9 @@
 # Agent skills
 <!-- asked: how do I get my coding assistant to answer launcher questions? | my terminal agent only knows Termux and ignores the launcher | launcher agent skills -->
 
-A coding agent in the terminal knows Termux, not Trmx Launcher. Two skills from
-[tlstore](Tlstore.md) teach it the rest, and Claude Code, Codex, OpenCode, pi or any agent that
-reads skills picks them up on its own.
+A coding agent in the terminal knows Termux, not Trmx Launcher. Two skills teach it the rest. They come
+with the agents in [tlstore](Tlstore.md), and Claude Code, Codex, OpenCode, pi or any agent that reads
+skills picks them up on its own.
 
 | Skill | What your agent can do with it |
 | --- | --- |
@@ -13,13 +13,16 @@ reads skills picks them up on its own.
 ## Install them
 <!-- asked: how do I install the agent skills for the launcher? | I ran the install command but my agent still does not know them | install agent skills -->
 
+Install Claude Code or OpenCode from tlstore and both skills come along; there is no separate item for
+them:
+
 ```sh
-tlstore install termux-launcher-skill
-tlstore install termux-launcher-speak
+tlstore install claude-code     # or: tlstore install opencode
 ```
 
-Both go to `~/.agents/skills/`, where Codex, OpenCode and pi look, and are linked from
-`~/.claude/skills/` for Claude Code. Start a new agent session afterwards.
+They go to `~/.agents/skills/`, where OpenCode and pi look, and are linked from `~/.claude/skills/` for
+Claude Code and, if you have run Codex before (`~/.codex` is there), from `~/.codex/skills/`. tlstore's `codex` does not bring them
+by itself. `tlstore upgrade` keeps them up to date. Start a new agent session afterwards.
 
 ## Ask for them
 <!-- asked: how do I ask my assistant to change the terminal font? | the agent keeps asking which skill to use instead of just doing it | read answers aloud -->

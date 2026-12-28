@@ -250,7 +250,11 @@ The tokens are `surface`, `surface_dim`, `surface_bright`, `surface_container_lo
 <!-- asked: how do I save battery when idle | animations keep running when i am away -->
 
 **Settings → System → Reduce idle activity** ("Lets the launcher do less in the background while
-you are not using it.") is off by default. With it on, the clock swaps its digits instead of folding
-them, a working window's rim holds lit instead of breathing, the readings sample less often, and
-the weather icon rests on its last frame. Nothing repaints until something changes, which saves
-battery.
+you are not using it.") is off by default. With it on:
+
+- **Glass refraction** and **Live blur** are off, so the glass keeps still and Video and Shader
+  wallpapers do not play;
+- clocks change their digits in place instead of turning them;
+- a long title in Now playing does not scroll, and its **Sound bars** move less often;
+- the CPU and memory readings are taken a third as often;
+- the CRT screen effect's **Idle animations** do not play.

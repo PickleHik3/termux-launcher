@@ -12,7 +12,7 @@ App icons share the same grid; see [Home screen and apps](Home_Screen_And_Apps.m
 1. **Hold an empty cell** on the page. The menu offers **Edit**, **Widgets**, **Wallpaper**,
    **Float terminal** and **Settings**. If it offers **Unlock Home** in place of **Widgets**, Home is
    [locked](Home_Screen_And_Apps.md#lock-home): tap it, then hold again.
-2. Tap **Widgets**. The picker lists the launcher's own widgets first, under **Termux
+2. Tap **Widgets**. The picker lists the launcher's own widgets first, under **Trmx
    Launcher**, then the widgets of your other apps. Each card shows its sizes in cells and, for the launcher's own, what the widget is for.
 3. **Tap** a card to place the widget on the page you are on, at the size shown.
 

@@ -85,9 +85,10 @@ Only Default has the Apps and Categories switch.
   **Settings → Home → Drawer → Hidden apps** lists the ones you hid; **Show** brings one back.
 
 **Settings → Home → Drawer** holds **Grid** (**Default**, **Vertical**, **Pages** or
-**Categories**), **Icon size**, **Columns**, **Rows**, **A–Z column**, **Open keyboard
-automatically**, **Use system keyboard**, **Bottom search bar**, **Sort apps into categories**,
-**Re-sort apps** and **Hidden apps**. **Settings → Home → Reset usage ranking** clears the learned
+**Categories**), **Icon size**, **Columns**, **Rows** (with **Pages** only), **A–Z column**,
+**Use system keyboard**, **Bottom search bar**, **Sort apps into categories**,
+**Re-sort apps** and **Hidden apps**. **Settings → Home → Auto-open keyboard** brings the keyboard up
+with the drawer, and **Reset usage ranking** below it clears the learned
 app order without changing your pinned apps.
 
 ### Categories
