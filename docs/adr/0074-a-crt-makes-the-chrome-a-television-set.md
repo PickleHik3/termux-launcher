@@ -42,7 +42,8 @@ for the CRT effects. TFT grid and Starfield keep 0070 whole.
    there is no seam at the Dock or the status bar.
 5. **A cabinet takes no room from a terminal.** It is drawn in the edge the text already keeps
    clear, so turning an effect on still never resizes one. A bare pane, a Linux window and the
-   Display have none.
+   Display have none. A Terminal widget with a CRT of its own has one while its **Outline** is on
+   (2026-12-28), nearly square whatever the Look's corners; with Outline off it stays a plain card.
 6. **The keyboard is plastic before it is anything else**, except where the user chose its colours:
    those stay, as they do over a window's colours. It is solid until the person sets the Opacity its
    card in edit mode shows (its own, or the Dock's in the Docked style); then its bed and keys let

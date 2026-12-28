@@ -78,7 +78,9 @@ Every widget's settings have a **Glass** row:
 - **Bare** draws no card at all, only the content on the wallpaper. Glance is always Bare. A Bare Terminal keeps a thin outline so you can still see where it is.
 
 The Terminal's card in [edit mode](Edit_Mode.md) has an **Outline** switch. It starts on for a Bare
-Terminal and off for one with a card, and draws the thin line round either.
+Terminal and off for one with a card, and draws a thin line round either. With a CRT chosen as the
+widget's **Screen effect**, the outline is an old television's case instead, like the one round a
+Workspace's panes. Turn **Outline** off to keep the screen alone.
 
 Widgets wear the Look's glass and corners, never the Dock's or keyboard's own values.
 

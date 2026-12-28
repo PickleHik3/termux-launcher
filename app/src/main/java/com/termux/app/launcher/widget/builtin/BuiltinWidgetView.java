@@ -348,6 +348,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * shapes the layout cut from it all read it, so a Corners change re-dresses them in place.
      */
     private final BuiltinWidgetCorner corner;
+    /** The Look's corner itself, which {@link #mostCornerPx} may hold {@link #corner} under. */
+    private float lookCornerPx;
 
     protected BuiltinWidgetView(@NonNull Context context, @NonNull BuiltinWidgetKind kind,
                                 @NonNull BuiltinWidgetServices services,
@@ -358,6 +360,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
         this.hostStyle = style;
         this.style = style;
         skin.setGround(style.card);
+        lookCornerPx = style.cornerRadiusPx;
         corner = new BuiltinWidgetCorner(style.cornerRadiusPx, style.density);
         background = new View(context);
         background.setId(android.R.id.background);
@@ -413,6 +416,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
             // The re-dress settles the style; the rebuild below builds in it.
             syncGlassRegistration();
         }
+        // The settings may hold the corner tighter, or let it go: the slab is cut at it too.
+        if (wearCorner(lookCornerPx)) dressSlab();
         rebuild();
     }
 
@@ -647,7 +652,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
         hostStyle = next;
         resolveStyle();
         // Freshly resolved, so the Look's corner as stored now; the rebuild cuts its shapes at it.
-        corner.set(next.cornerRadiusPx);
+        lookCornerPx = next.cornerRadiusPx;
+        corner.set(Math.min(lookCornerPx, mostCornerPx()));
         applyChrome();
         // Built below whatever the dress settles, so its own restyle is not built twice.
         dressSlab();
@@ -711,22 +717,32 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * the slab take it where they stand. Redraws only.
      */
     private void takeCorner(@NonNull com.termux.app.terminal.PaneSurfaceStyle source) {
-        if (!corner.set(com.termux.app.terminal.PaneGlass.radiusPx(source,
-                getResources().getDisplayMetrics().density))) {
-            return;
-        }
+        wearCorner(com.termux.app.terminal.PaneGlass.radiusPx(source, getResources().getDisplayMetrics().density));
+    }
+
+    /** Wears {@code look}, the Look's corner, as far as {@link #mostCornerPx} lets it; whether the corner moved. */
+    private boolean wearCorner(float look) {
+        lookCornerPx = look;
+        if (!corner.set(Math.min(look, mostCornerPx()))) return false;
         if (background.getBackground() instanceof GradientDrawable)
             ((GradientDrawable) background.getBackground()).setCornerRadius(groundRadiusPx());
         background.invalidateOutline();
         content.invalidateOutline();
         onCornerChanged();
+        return true;
     }
+
+    /** The widest corner the widget wears with its settings, whatever the Look's is; no limit but for a card with a shape of its own. */
+    protected float mostCornerPx() { return Float.MAX_VALUE; }
 
     /** The Look's corner moved under the widget, already re-dressed in place; see {@link #lookCornerRadiusPx}. */
     protected void onCornerChanged() { }
 
     /** The Look's corner as this widget wears it now, before the card holds it to its size. */
     protected final float lookCornerRadiusPx() { return corner.radiusPx(); }
+
+    /** The Look's corner itself, though the widget wears a tighter one ({@link #mostCornerPx}). */
+    protected final float ownLookCornerPx() { return lookCornerPx; }
 
     /**
      * The card's corner at its size now: the Look's, never more than a third of the card's
