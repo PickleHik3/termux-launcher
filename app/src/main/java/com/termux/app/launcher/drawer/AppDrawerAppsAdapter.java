@@ -22,7 +22,7 @@ import java.util.List;
  * The artwork comes from {@link AppShelf#bindRenderedIcon} — the same rendered, byte-budgeted
  * cache the dock draws from, so a drawer cell and a dock icon of the same pixel size are literally
  * one drawable, rendered on the worker and faded in when it is not held yet — the label colour
- * from {@link AppShelf#getLauncherTextColor()}, the tap from
+ * from {@link AppShelf#drawerTextColor()}, the tap from
  * {@link AppShelf#launchEntryFromDrawer} and the long press from
  * {@link AppShelf#bindDrawerAppContextLongPress}. A cell that owned any of those would be
  * the second copy that drifts: the dock's launch ladder alone carries the clone-profile branch, the

@@ -137,6 +137,36 @@ public class AppDrawerSameListTest {
         assertEquals(3, changes.all);
     }
 
+    /** The page behind the card changed, and with it the ink that reads there: the names follow. */
+    @Test public void anotherInkOnTheCardRecoloursTheNames() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
+        AppDrawerAppsAdapter adapter = new AppDrawerAppsAdapter(null);
+        shelf.setDrawerCardInk(Color.WHITE, Color.BLACK);
+        adapter.setShelf(shelf);
+        adapter.submit(apps(4));
+        android.widget.FrameLayout parent = new android.widget.FrameLayout(activity);
+        RecyclerView.ViewHolder cell = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0));
+        bind(adapter, cell);
+        assertEquals(Color.BLACK, nameColour(cell));
+
+        Changes changes = Changes.of(adapter);
+        shelf.setDrawerCardInk(Color.BLACK, Color.WHITE);
+        adapter.setShelf(shelf);
+        assertEquals(1, changes.all);
+        bind(adapter, cell);
+        assertEquals(Color.WHITE, nameColour(cell));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bind(RecyclerView.Adapter<?> adapter, RecyclerView.ViewHolder cell) {
+        ((RecyclerView.Adapter<RecyclerView.ViewHolder>) adapter).bindViewHolder(cell, 0);
+    }
+
+    private static int nameColour(RecyclerView.ViewHolder cell) {
+        return ((AppDrawerAppCellView) cell.itemView).label.getCurrentTextColor();
+    }
+
     @Test public void equalMetricsRebindNothing() {
         AppDrawerAppsAdapter adapter = new AppDrawerAppsAdapter(null);
         adapter.setMetrics(AppDrawerGridMetrics.resolve(1080f, 2.75f, 40f, 0, 0));

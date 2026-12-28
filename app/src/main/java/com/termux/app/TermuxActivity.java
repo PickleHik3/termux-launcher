@@ -16181,6 +16181,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             dropDrawerSearchGlass(slab);
         }
 
+        @Override public boolean solveCardInk(@NonNull Rect cardOnScreen) {
+            com.termux.app.launcher.AppShelf shelf = mAppShelf;
+            if (shelf == null || mChrome == null || mPreferences == null) return false;
+            com.termux.app.look.TrmxGlass.Worn worn =
+                trmxLooks().wear(com.termux.app.look.Wearer.DRAWER);
+            int face = mChrome.ink().drawerFace(cardOnScreen, worn.opacityPercent / 100f,
+                raisedTintBase(worn));
+            return shelf.setDrawerCardInk(face, Color.alpha(face) == 0 ? Color.TRANSPARENT
+                : GlassInk.faceInk(face, shelf.getLauncherTextColor(),
+                    mChrome.ink().target(OnGlass.TARGET_BODY_TEXT)));
+        }
+
         @Override public int drawerSearchGlassBlurDp() {
             return drawerBlurDp();
         }
@@ -23921,7 +23933,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mOverview;
     }
 
-    /** What Overview wears: a sheet, Global's glass at the sheets' opacity floor (ADR 0031). */
+    /** What Overview wears: a sheet's glass, at the sheets' opacity floor ({@code Wearer.SHEET}). */
     @NonNull
     private com.termux.app.overview.OverviewLook overviewLook() {
         // The ground until the sheet's glass is cut is the Look's own sheet fill, so its first

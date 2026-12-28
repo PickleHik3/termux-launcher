@@ -4308,6 +4308,34 @@ public final class AppShelf {
     private int glassBackdrop = android.graphics.Color.TRANSPARENT;
     private int glassInk = android.graphics.Color.TRANSPARENT;
 
+    /**
+     * What the app drawer's card shows under its text and the ink that reads on it, measured by
+     * the activity as {@link #setGlassInk} is; both transparent while nothing can be read there.
+     *
+     * @return whether either moved, so an open drawer's text is to be coloured again
+     */
+    public boolean setDrawerCardInk(int face, int ink) {
+        if (drawerCardFace == face && drawerCardInk == ink) return false;
+        drawerCardFace = face;
+        // The bound cells wear the old ink: their lists bind again when next handed over.
+        if (drawerCardInk != ink) cellLookRevision++;
+        drawerCardInk = ink;
+        return true;
+    }
+
+    /** The opaque face of the drawer's card; transparent until measured. */
+    public int drawerCardFace() {
+        return drawerCardFace;
+    }
+
+    /** The colour of text on the drawer's card: the measured ink, else the launcher's own. */
+    public int drawerTextColor() {
+        return android.graphics.Color.alpha(drawerCardInk) == 0 ? getLauncherTextColor() : drawerCardInk;
+    }
+
+    private int drawerCardFace = android.graphics.Color.TRANSPARENT;
+    private int drawerCardInk = android.graphics.Color.TRANSPARENT;
+
     private View createPopupEntryButton(@NonNull LauncherAppEntry entry, int sizePx,
                                         @NonNull String sourceFolderId) {
         ImageButton button = new ImageButton(getContext());

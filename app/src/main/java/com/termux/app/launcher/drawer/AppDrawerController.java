@@ -113,6 +113,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         @Nullable AppShelf appShelf();
 
         /**
+         * Solves the ink of the text on the card open at {@code cardOnScreen} and hands it to the
+         * {@link #appShelf} its cells read ({@link AppShelf#setDrawerCardInk}). At rest, never per
+         * frame.
+         *
+         * @return whether it moved
+         */
+        default boolean solveCardInk(@NonNull android.graphics.Rect cardOnScreen) { return false; }
+
+        /**
          * The plane has settled open, or has finished closing and been torn down.
          *
          * @param userDriven whether the finger did it. A close the launcher performed on its own —
@@ -798,7 +807,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mReveal.reset(mReveal.target);
         mContentRect = null;
         applyContentInsets();
-        if (mContent != null) mContent.rebindCurrentResults();
+        if (mContent != null) {
+            if (solveCardInk()) mContent.applyInk();
+            mContent.rebindCurrentResults();
+        }
         applyBackdropMaterial();
         applyFrame(1f);
         // The first draw comes right after this: without a layout here it shows the content in its
@@ -993,6 +1005,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     public void onGlassChanged() {
         AppDrawerContentView content = mContent;
         if (content != null) content.refreshSwitchGlass();
+        if (content != null && mEngaged && !mTurning && solveCardInk()) content.onCardInkChanged();
         if (!mFrostOwed || !mEngaged || mTurning) return;
         // The content is up already and stays so: only the picture under it is new.
         dressBackdrop();
@@ -2262,6 +2275,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerContentView content = mContent;
         Frame contentRect = resolveContentBaseRect(mOpenRect);
         if (content == null || contentRect == null) return;
+        // Before the shelf is handed over and the cells are bound: they take their colour from it.
+        solveCardInk();
         content.setShelf(mHost.appShelf());
         plane.setContentInsets(contentRect);
         mContentRect = contentRect;
@@ -2584,6 +2599,18 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             blur.setVisibility(View.GONE);
         }
         return !pictured || mBackdrop.pictureUp();
+    }
+
+    /** Solves the text's ink where the card stands open ({@link Host#solveCardInk}); true when it moved. */
+    private boolean solveCardInk() {
+        Frame open = mOpenRect;
+        View host = mHostLayout;
+        if (open == null || host == null) return false;
+        int[] at = new int[2];
+        host.getLocationOnScreen(at);
+        return mHost.solveCardInk(new android.graphics.Rect(at[0] + Math.round(open.left),
+            at[1] + Math.round(open.top), at[0] + Math.round(open.right),
+            at[1] + Math.round(open.bottom)));
     }
 
     /** The content's share of the material: see {@link AppDrawerContentGate}. */
