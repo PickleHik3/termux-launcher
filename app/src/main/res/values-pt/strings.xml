@@ -64,7 +64,6 @@
     <string name="settings_search_hint">Buscar configurações</string>
     <string name="settings_layout_keyboard_form_docked">Encaixado</string>
     <string name="settings_layout_keyboard_form_floating">Flutuante</string>
-    <string name="az_pull_tab_description">Índice A–Z. Deslize por ele para encontrar e abrir apps.</string>
     <string name="settings_destination_terminal">Terminal</string>
     <string name="settings_destination_status_bar">Barra de status</string>
     <string name="settings_destination_notifications">Notificações</string>

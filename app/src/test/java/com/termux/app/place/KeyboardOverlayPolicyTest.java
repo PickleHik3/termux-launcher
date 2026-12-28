@@ -16,7 +16,7 @@ import org.junit.Test;
 public class KeyboardOverlayPolicyTest {
 
     private static PlaceLayout layout(KeyboardForm form) {
-        return new PlaceLayout(PlaceOrientation.PORTRAIT, false, false, null, false, form, true);
+        return new PlaceLayout(PlaceOrientation.PORTRAIT, false, false, null, form, true);
     }
 
     // ------------------------------------------------------------------ when it applies

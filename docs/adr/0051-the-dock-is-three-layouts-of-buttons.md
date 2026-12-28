@@ -105,7 +105,7 @@ terminal and others only on Home), and each answer was wrong for someone.
   may stand on a side, and one side holds one. The strip is added from the Layout tab's table, may
   hold no group or divider, is refused on the top row by name, and takes no row of the Dock's limit
   (`DockBlock.countsAsRow`). The fan is always the floating strip. The letters, the scrub and the fan
-  are one engine (`AzStripMatches` holds the fan's state) whose ways in are the strip, the pull tab
+  are one engine (`AzStripMatches` holds the fan's state) whose ways in are the strip
   and Search's slide up (`project-docs/active/az-engine-2026-12-10.md`).
 - **The A-Z letters are an item, not a row (2026-12-11).** The letters are an ordinary Dock item:
   placed in any row among other items, given a width in cells (three at the least, where the letters

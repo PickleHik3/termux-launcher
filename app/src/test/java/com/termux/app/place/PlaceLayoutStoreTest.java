@@ -65,13 +65,13 @@ public class PlaceLayoutStoreTest {
     public void onlyHomeStandsItsLetters() {
         PlaceLayoutStore store = store();
         launcher.setLayoutStyle(LayoutStyle.FLOATING);
-        PlaceLayout home = store.layout(LANDSCAPE, true, Edge.RIGHT, false);
+        PlaceLayout home = store.layout(LANDSCAPE, true, Edge.RIGHT);
         assertEquals(Edge.RIGHT, home.azEdge);
         assertTrue(home.azColumnShown());
         assertTrue(home.floating);
-        assertFalse(store.layout(LANDSCAPE, true, null, false).azColumnShown());
+        assertFalse(store.layout(LANDSCAPE, true, null).azColumnShown());
         assertFalse("a Workspace has no letters of its own",
-            store.layout(LANDSCAPE, false, Edge.RIGHT, false).azColumnShown());
+            store.layout(LANDSCAPE, false, Edge.RIGHT).azColumnShown());
     }
 
     /** 1.x kept Home's keyboard always on: one saved so has it down like any other. */
@@ -81,12 +81,12 @@ public class PlaceLayoutStoreTest {
         prefs.edit().putBoolean("layout.home.keyboard_shown", true)
             .putInt("layout.home.keyboard_rows", 2).commit();
         PlaceLayoutStore store = store();
-        assertFalse(store.layout(PORTRAIT, true, null, false).keyboardShown);
-        assertTrue(store.layout(PORTRAIT, false, null, false).keyboardShown);
+        assertFalse(store.layout(PORTRAIT, true, null).keyboardShown);
+        assertTrue(store.layout(PORTRAIT, false, null).keyboardShown);
 
         store.setKeyboardShown(false);
         assertTrue(launcher.isKeyboardTurnedOff());
-        assertFalse(store.layout(PORTRAIT, false, null, false).keyboardShown);
+        assertFalse(store.layout(PORTRAIT, false, null).keyboardShown);
     }
 
     // ------------------------------------------------------------------ writes from elsewhere

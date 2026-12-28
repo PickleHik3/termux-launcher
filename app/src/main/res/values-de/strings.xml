@@ -63,7 +63,6 @@
     <string name="settings_search_hint">Einstellungen durchsuchen</string>
     <string name="settings_layout_keyboard_form_docked">Angedockt</string>
     <string name="settings_layout_keyboard_form_floating">Schwebend</string>
-    <string name="az_pull_tab_description">A–Z-Index. Wische darüber, um Apps zu finden und zu öffnen.</string>
     <string name="settings_destination_terminal">Terminal</string>
     <string name="settings_destination_status_bar">Statusleiste</string>
     <string name="settings_destination_notifications">Benachrichtigungen</string>

@@ -91,7 +91,6 @@ import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.SettingsRefreshScreen;
 import com.termux.app.launcher.animation.LauncherTransitionController;
 import com.termux.app.launcher.az.AzBarHostGeometry;
-import com.termux.app.launcher.az.AzTabPolicy;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.folder.FolderRenameTitleView;
@@ -1028,13 +1027,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the bar.
      */
     @Nullable private AzScrubRowView mAzJoinedRowView;
-    /** The minimised index's pull tab over the canvas, and the letters it slides out. */
-    @Nullable private AzPullTabLayer mAzTabLayer;
-    @Nullable private AzScrubRowView mAzTabRowView;
-    /** Whether the index stood minimised on the last host pass. */
-    private boolean mAzTabShown;
-    /** Whether the touch stream in progress began on the pull tab, which is the letters' alone. */
-    private boolean mAzTabTouch;
     LauncherAzGestureFxView mLauncherAzGestureFxUnderlayView;
     LauncherAzGestureFxView mLauncherAzGestureFxOverlayView;
     LauncherAzGestureFxView mLauncherAzGestureFxLabelOverlayView;
@@ -2810,11 +2802,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Every touch nothing above took, to the window's views and the feeds beside them. */
     private boolean dispatchTouchToViews(@NonNull MotionEvent ev) {
-        // A finger on the A-Z pull tab is the letters' and nothing else's: the pane under the
-        // tab neither tilts for it nor reads it as a tap on the terminal.
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            mAzTabTouch = mAzTabLayer != null
-                && mAzTabLayer.isOnTab(ev.getRawX(), ev.getRawY());
             // The Home folder popup lives in the Home pane: a press outside the pane closes it.
             if (mWidgetPaneController != null)
                 mWidgetPaneController.onWindowTouchDown(ev.getRawX(), ev.getRawY());
@@ -2823,7 +2811,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mVoiceCardEdit != null)
             mVoiceCardEdit.onWindowTouch(ev.getActionMasked(), ev.getRawX(), ev.getRawY());
         if (mScene != null) mScene.onWindowTouch(ev);
-        if (!mAzTabTouch) feedTerminalPlank(ev);
+        feedTerminalPlank(ev);
         return super.dispatchTouchEvent(ev);
     }
 
@@ -3842,9 +3830,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 paneHost.setLayoutParams(params);
             }
         }
-        Trace.beginSection("Border.azInsets");
-        refreshAzTabTextInsets();
-        Trace.endSection();
         Trace.beginSection("Border.frost");
         updateTerminalGlassFrost();
         Trace.endSection();
@@ -8543,7 +8528,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // its ink from the face under it, not from the theme it was built in.
         Trace.beginSection("Chrome.offDock");
         syncAzBarHosts();
-        refreshAzTabGlass();
         Trace.endSection();
         Trace.beginSection("Chrome.dockInks");
         syncDockGlassInks(state.barAlpha);
@@ -9030,14 +9014,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 container.setPadding(container.getPaddingLeft(), container.getPaddingTop(),
                     container.getPaddingRight(), kept);
         }
-        for (int id : new int[] {R.id.place_az_tab_layer, R.id.floating_keyboard_host}) {
-            View layer = findViewById(id);
-            if (layer == null || !(layer.getLayoutParams() instanceof ViewGroup.MarginLayoutParams))
-                continue;
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) layer.getLayoutParams();
-            if (params.bottomMargin == kept) continue;
-            params.bottomMargin = kept;
-            layer.setLayoutParams(params);
+        View floatingKeyboard = findViewById(R.id.floating_keyboard_host);
+        if (floatingKeyboard != null
+            && floatingKeyboard.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams params =
+                (ViewGroup.MarginLayoutParams) floatingKeyboard.getLayoutParams();
+            if (params.bottomMargin != kept) {
+                params.bottomMargin = kept;
+                floatingKeyboard.setLayoutParams(params);
+            }
         }
         // The stack's margin and the dock's foot are written from this number by the stack pass.
         if (changed && mTermuxActivityRootView != null) mTermuxActivityRootView.requestLayout();
@@ -10455,17 +10440,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mAzEngine;
     }
 
-    /** How far the pull tab's slide has carried the letters' row from where it rests, px. */
-    private float azEngineHostRowSlideX() {
-        return mAzTabLayer != null && mAzScrubRowView != null
-            && mAzScrubRowView == mAzTabRowView ? mAzTabLayer.slideOffsetX() : 0f;
-    }
-
-    private float azEngineHostRowSlideY() {
-        return mAzTabLayer != null && mAzScrubRowView != null
-            && mAzScrubRowView == mAzTabRowView ? mAzTabLayer.slideOffsetY() : 0f;
-    }
-
     /** What the A-Z engine borrows from the window: the views in use and the place they stand in. */
     private final class AzEngineHost implements AzEngine.Host {
         @Override public boolean indexEnabled() {
@@ -10478,14 +10452,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public AzScrubRowView row() {
             return mAzScrubRowView;
-        }
-
-        @Override public float rowSlideX() {
-            return azEngineHostRowSlideX();
-        }
-
-        @Override public float rowSlideY() {
-            return azEngineHostRowSlideY();
         }
 
         @NonNull @Override public PlaceLayout.Edge barEdge() {
@@ -10521,8 +10487,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Nullable @Override public com.termux.app.launcher.az.AzPinnedRow pinnedRow() {
-            // The letters ride the Pinned apps row only as the Dock's own row; a side column or the
-            // pull tab stands alone.
+            // The letters ride the Pinned apps row only as the Dock's own row; a side column
+            // stands alone.
             if (mControlBar == null || !azJoinedRowServes()) return null;
             return mControlBar.azPinnedRow(TermuxActivity.this::azDeckTile, entry -> {
                 if (mAppShelf != null && !mEditMode.isOpen()) mAppShelf.launchAzStripEntry(entry);
@@ -10677,8 +10643,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether the A–Z letters are on screen for the page in front: on a side of Home, as a column
-     * or its pull tab, or as a row of the bar's card. All of them scrub the same way.
+     * Whether the A–Z letters are on screen for the page in front: on a side of Home, as a column,
+     * or as a row of the bar's card. Both scrub the same way.
      */
     private boolean isAzIndexEnabled() {
         return mPreferences != null && (pageLayout().azEdge != null || azJoinedRowServes());
@@ -10707,9 +10673,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Stands Home's letters on the side they are set to, or hands them to the bar's card.
      *
      * <p>On a side they get a host of their own, the innermost column there, on glass of its own
-     * and with its own air. As their pull tab they take no room: the host goes, and the letters
-     * live in the pull tab's layer over the canvas ({@link AzPullTabLayer}), which is where the one
-     * scrub callback moves to. Faint keeps the column at a third of its opacity, and the glass
+     * and with its own air. Faint keeps the column at a third of its opacity, and the glass
      * switch takes its capsule away, leaving the letters on the wallpaper.
      *
      * @return whether a host appeared or went, which the content's edge padding is derived from
@@ -10718,7 +10682,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         FrameLayout host = findViewById(R.id.place_az_bar_host);
         if (host == null) return false;
         PlaceLayout layout = pageLayout();
-        boolean tabShown = layout.azTab;
         boolean wantHost = layout.azColumnShown();
         PlaceLayout.Edge edge = layout.azEdge == null ? PlaceLayout.Edge.BOTTOM : layout.azEdge;
         // At the bottom the letters are a row of the bar's card (its own view).
@@ -10733,24 +10696,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT
                 ? PlaceLayout.Edge.LEFT : PlaceLayout.Edge.RIGHT;
         // The edge counts while something stands on it: letters joined to a rail take no room there.
-        boolean stands = wantHost || tabShown;
-        boolean changed = stands && mAzBarEdge != edge
-            || (host.getVisibility() == View.VISIBLE) != wantHost
-            || mAzTabShown != tabShown;
+        boolean changed = wantHost && mAzBarEdge != edge
+            || (host.getVisibility() == View.VISIBLE) != wantHost;
         mAzBarEdge = edge;
-        mAzTabShown = tabShown;
 
         if (wantHost) {
             mAzBarHostRowView = installAzBarRow(host, mAzBarHostRowView);
             layoutAzBarHost(host, edge);
         }
         host.setVisibility(wantHost ? View.VISIBLE : View.GONE);
-        syncAzTabLayer(tabShown, edge);
 
         com.termux.app.launcher.az.AzRowInUse row =
-            com.termux.app.launcher.az.AzRowInUse.of(joined, tabShown, wantHost);
+            com.termux.app.launcher.az.AzRowInUse.of(joined, wantHost);
         AzScrubRowView next = row == com.termux.app.launcher.az.AzRowInUse.DOCK ? mAzJoinedRowView
-            : row == com.termux.app.launcher.az.AzRowInUse.PULL_TAB ? mAzTabRowView
             : row == com.termux.app.launcher.az.AzRowInUse.SIDE_COLUMN ? mAzBarHostRowView : null;
         mAzScrubEdge = row == com.termux.app.launcher.az.AzRowInUse.DOCK ? joinedEdge : edge;
         if (next != null) {
@@ -10774,11 +10732,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Which face of the bar the matches are on, so the drag that picks one of them is
             // measured towards the band it is picking from.
             next.setPreviewTrackOutward(false);
-            next.setRestingAlpha(next == mAzTabRowView ? 1f : azShowMode().restingAlpha());
+            next.setRestingAlpha(azShowMode().restingAlpha());
         }
-        // A host that has just appeared needs its material now; one that was already up gets it
-        // on the render pass, so an insets dispatch does not build a fresh drawable for nothing.
-        if (changed) refreshAzTabGlass();
         // The content's edge padding is decided from the column, so the insets pass reruns.
         if (changed && mTermuxActivityRootView != null)
             ViewCompat.requestApplyInsets(mTermuxActivityRootView);
@@ -10798,74 +10753,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean azLettersOnWallpaper() {
         return mAzScrubRowView != null && mAzScrubRowView == mAzBarHostRowView;
-    }
-
-    /**
-     * The minimised index's pull tab: shown flush against the screen's side, with the letters'
-     * own view installed in the frame they slide out of over the canvas, or taken away with the
-     * letters tucked. The letters are sized like a bar off the dock — the same thickness, the
-     * same air, a row inset like the dock — so what comes out is the bar every other edge has.
-     */
-    private void syncAzTabLayer(boolean shown, @NonNull PlaceLayout.Edge edge) {
-        if (mAzTabLayer == null) mAzTabLayer = findViewById(R.id.place_az_tab_layer);
-        AzPullTabLayer layer = mAzTabLayer;
-        if (layer == null) return;
-        if (shown) {
-            int thicknessPx = azBarThicknessPx();
-            layer.setCanvas(findViewById(R.id.terminal_surface_host));
-            mAzTabRowView = installAzBarRow(layer.revealHost(), mAzTabRowView);
-            layer.setRow(mAzTabRowView);
-            layer.configure(edge, thicknessPx, azBarHostMarginPx(),
-                edge.isOnSide() ? 0 : cardSideInsetPx(),
-                resolveDockCapsuleCornerRadiusPx(thicknessPx));
-            layer.setReducedMotion(isReducedMotionEnabled());
-            refreshAzTabTextInsets();
-        }
-        layer.setTabShown(shown);
-    }
-
-    /**
-     * Tells the pull tab where the terminal's text begins inside the canvas, so it rests beside
-     * the text rather than over it, and at the same height whichever way the canvas reaches
-     * (AzTabPolicy#placeOnScreen): the wall's Terminal top inset (which grows with the canvas's
-     * reach under the bar, so the pane stays put), the pane host's frame margins, and its corners'
-     * padding. Off a Terminal page there is no pane of text and the tab keeps the
-     * canvas's placement.
-     */
-    private void refreshAzTabTextInsets() {
-        AzPullTabLayer layer = mAzTabLayer;
-        if (layer == null) return;
-        View paneHost = findViewById(R.id.terminal_pane_host);
-        if (mLastWallPage != com.termux.app.page.PageKind.TERMINAL || paneHost == null
-            || !(paneHost.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) {
-            layer.setTextInsets(null);
-            return;
-        }
-        ViewGroup.MarginLayoutParams margins =
-            (ViewGroup.MarginLayoutParams) paneHost.getLayoutParams();
-        layer.setTextInsets(new int[] {
-            margins.leftMargin + paneHost.getPaddingLeft(),
-            margins.topMargin + paneHost.getPaddingTop(),
-            margins.rightMargin + paneHost.getPaddingRight(),
-            margins.bottomMargin + paneHost.getPaddingBottom()});
-    }
-
-    /**
-     * The tab and the letters' sheet wear the dock's glass as a flat tint: they stand over live
-     * content rather than over the wallpaper the dock's opacity is tuned against.
-     */
-    private void refreshAzTabGlass() {
-        AzPullTabLayer layer = mAzTabLayer;
-        if (layer == null || layer.getVisibility() != View.VISIBLE) return;
-        int base = resolveAccessoryGlassBaseColor();
-        if (mPreferences == null) return;
-        // The tab and its letters' sheet are the Dock's glass as the worn Look dresses
-        // the control bar, a tint with no backdrop: flat elements over terminal and widget
-        // text, so fills in every Look (TrmxGlass.Worn#elementFillPercent, the tab's own floor).
-        com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.DOCK);
-        int percent = Math.round(worn.elementFillPercent());
-        layer.setGlass(trmxTintSurface(worn, percent, 0f), trmxTintSurface(worn, percent, 0f),
-            AzTabPolicy.tabFill(true, base), base);
     }
 
     /** The bar's own view inside a host, filling whatever box the host's padding leaves it. */
@@ -11324,8 +11211,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mAzScrubRowView.getCurrentTextColor() != letterInk) {
             mAzScrubRowView.setTextColor(letterInk);
         }
-        // The pull tab's A and grip are the same letters' ink.
-        if (mAzTabLayer != null && mAzScrubRowView == mAzTabRowView) mAzTabLayer.setInk(letterInk);
         mAzScrubRowView.setGlassBackdrop(glass == null ? Color.TRANSPARENT : glass.surface);
         mAzScrubRowView.setInteractionAccentColor(base);
         mAzScrubRowView.setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
@@ -11405,8 +11290,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean azStripRect(@NonNull Rect out) {
         View row = mAzScrubRowView;
         if (row == null || row.getWidth() <= 0 || row.getHeight() <= 0) return false;
-        // Where they stand laid out: the pull tab's when out, not tucked past the edge, and a side
-        // column's at rest, not where a swipe has carried it.
+        // Where they stand laid out: a side column's at rest, not where a swipe has carried it.
         com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(row, out, mAzGlassLocation,
             mAzGlassRootLocation);
         return true;
@@ -11429,12 +11313,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Notes the glass the letters in use stand on; whether it moved, so their ink is to be read again. */
     private boolean noteAzGlassUnder() {
         if (mChrome == null) return false;
-        // The pull tab keeps a floor under the dock's opacity (refreshAzTabGlass); letters in the
-        // Dock wear the Dock's own. Beside Home there is no glass under the letters: the wallpaper
-        // is the face.
-        float opacity = azLettersOnWallpaper() ? 0f
-            : mAzScrubRowView != null && mAzScrubRowView == mAzTabRowView
-            ? Math.max(mAzDockOpacity, AzTabPolicy.MIN_GLASS_OPACITY) : mAzDockOpacity;
+        // Letters in the Dock wear the Dock's own. Beside Home there is no glass under the letters:
+        // the wallpaper is the face.
+        float opacity = azLettersOnWallpaper() ? 0f : mAzDockOpacity;
         return mChrome.glass().noteDockGlassUnder(GlassBackdropCache.Band.AZ_STRIP, opacity);
     }
 
@@ -13514,7 +13395,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean pressBlocked(float rawX, float rawY) {
             com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
             return mPicker.isOpen() || isAppDrawerOpen()
-                || (mAzTabLayer != null && mAzTabLayer.isOnTab(rawX, rawY))
                 || (popups != null && popups.blocksPress(rawX, rawY));
         }
 
@@ -14411,7 +14291,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** How a page is laid out before there are preferences to say: Docked, with nothing on. */
     private static final PlaceLayout NO_PREFERENCES_PLACE_LAYOUT = new PlaceLayout(
-        PlaceOrientation.PORTRAIT, false, false, null, false,
+        PlaceOrientation.PORTRAIT, false, false, null,
         PlaceLayout.KeyboardForm.DOCKED, true);
 
     @Nullable
@@ -14517,7 +14397,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPageLayoutsRevision = revision;
         // The letters in the bar's card are the bar's; only those on a side are the page's.
         PlaceLayout read = store.layout(orientation, home,
-            home && !homeAzJoinsBar() ? azSideEdge(azPlace()) : null, !azShowMode().claimsBand());
+            home && !homeAzJoinsBar() ? azSideEdge(azPlace()) : null);
         if (home) mHomePageLayout = read;
         else mOtherPageLayout = read;
         return read;
