@@ -447,6 +447,22 @@ public class TaiRemoteClientTest {
     }
 
     @Test
+    public void retry_givesAnAnswerWithoutAThoughtAnEmptyOneWhereTheServiceMissesIt() throws Exception {
+        JSONObject sent = new JSONObject().put("model", "deepseek-reasoner").put("reasoning_effort", "high").put("messages", new JSONArray()
+            .put(new JSONObject().put("role", "user").put("content", "go"))
+            .put(new JSONObject().put("role", "assistant").put("content", "").put("reasoning_content", "Hm."))
+            .put(new JSONObject().put("role", "assistant").put("content", "Done.")));
+        String error = "{\"error\":{\"message\":\"The `reasoning_content` in the thinking mode must be passed back to the API.\"}}";
+        JSONObject retry = TaiRemoteClient.retryBody(sent, 400, error);
+        assertNotNull(retry);
+        assertEquals("high", retry.getString("reasoning_effort"));
+        JSONArray messages = retry.getJSONArray("messages");
+        assertFalse(messages.getJSONObject(0).has("reasoning_content"));
+        assertEquals("Hm.", messages.getJSONObject(1).getString("reasoning_content"));
+        assertEquals("", messages.getJSONObject(2).getString("reasoning_content"));
+    }
+
+    @Test
     public void retry_isNotOfferedForOtherFailures() throws Exception {
         JSONObject sent = new JSONObject().put("model", "m").put("max_tokens", 64);
         assertNull(TaiRemoteClient.retryBody(sent, 401, "max_tokens"));

@@ -645,7 +645,7 @@ public final class TaiRemoteClient {
      * The one retry a refused body may earn, or {@code null}: a server that names {@code max_tokens}
      * gets the same value as {@code max_completion_tokens} (OpenAI's reasoning models); one that
      * objects to {@code response_format}, {@code temperature} or {@code reasoning_effort} gets the
-     * body without it. Some servers answer a field they do not know with 422.
+     * body without it; one that misses {@code reasoning_content} gets it ({@link #withThoughts}). Some servers answer a field they do not know with 422.
      */
     @Nullable
     private static JSONObject retryBody(@NonNull TaiRemoteFormat format, @NonNull JSONObject sent, int status,
@@ -667,10 +667,32 @@ public final class TaiRemoteClient {
             && (error.contains("response_format") || error.contains("json_object") || error.contains("json mode"))) {
             return without(sent, "response_format");
         }
+        if (error.contains("reasoning_content")) {
+            JSONObject retry = withThoughts(sent);
+            if (retry != null) return retry;
+        }
         if (sent.has("temperature") && error.contains("temperature")) return without(sent, "temperature");
         if (sent.has("reasoning_effort") && (error.contains("reasoning_effort") || error.contains("reasoning effort")
             || error.contains("reasoning.effort") || error.contains("thinking"))) return without(sent, "reasoning_effort");
         return null;
+    }
+
+    /**
+     * {@code sent} with an empty thought where an answer in it has none, as pi sends it, or {@code null}
+     * when none is missing: DeepSeek and Kimi want one in each, also in those another model gave.
+     */
+    @Nullable
+    private static JSONObject withThoughts(@NonNull JSONObject sent) throws JSONException {
+        JSONObject retry = new JSONObject(sent.toString());
+        JSONArray messages = retry.optJSONArray("messages");
+        boolean added = false;
+        for (int i = 0; messages != null && i < messages.length(); i++) {
+            JSONObject message = messages.optJSONObject(i);
+            if (message == null || !"assistant".equals(message.optString("role")) || message.has("reasoning_content")) continue;
+            message.put("reasoning_content", "");
+            added = true;
+        }
+        return added ? retry : null;
     }
 
     /** What an answer goes on without when a service does not take it. */

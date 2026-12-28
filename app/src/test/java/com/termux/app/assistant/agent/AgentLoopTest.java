@@ -181,6 +181,44 @@ public class AgentLoopTest {
     }
 
     @Test
+    public void whatTheModelThoughtGoesBackToItAndToNoOther() throws Exception {
+        transcript.addUser("go");
+        JSONObject signature = new JSONObject().put("google", new JSONObject().put("thought_signature", "SIGN"));
+        JSONObject[] call = calls("look", "{}");
+        call[0].getJSONArray("tool_calls").getJSONObject(0).put("extra_content", signature);
+        replies.add(new JSONObject[] {new JSONObject().put("reasoning_content", "Let me ").put("reasoning", "Let me "),
+            new JSONObject().put("content", JSONObject.NULL).put("reasoning_content", "look."), call[0], call[1]});
+        replies.add(new JSONObject[] {
+            new JSONObject().put("reasoning", "So").put("reasoning_details", new JSONArray().put(
+                new JSONObject().put("type", "reasoning.text").put("index", 0).put("text", "So"))),
+            new JSONObject().put("reasoning", " it is.").put("reasoning_details", new JSONArray().put(
+                new JSONObject().put("type", "reasoning.text").put("index", 0).put("text", " it is.").put("signature", "S"))
+                .put(new JSONObject().put("type", "reasoning.encrypted").put("index", 1).put("data", "D"))),
+            new JSONObject().put("content", "All clear.")});
+        run(ApprovalMode.AUTO, 10);
+
+        JSONObject asked = sent(1).getJSONObject(2);
+        assertEquals("Let me look.", asked.getString("reasoning_content"));
+        assertFalse("one name, not both", asked.has("reasoning"));
+        assertEquals(signature.toString(), asked.getJSONArray("tool_calls").getJSONObject(0).getJSONObject("extra_content").toString());
+
+        transcript.addUser("and now?");
+        replies.add("Still clear.");
+        run(ApprovalMode.AUTO, 10);
+        JSONObject answered = sent(2).getJSONObject(4);
+        assertFalse("the details say it all", answered.has("reasoning"));
+        JSONArray details = answered.getJSONArray("reasoning_details");
+        assertEquals("pieces of one are joined", 2, details.length());
+        assertEquals("So it is.", details.getJSONObject(0).getString("text"));
+        assertEquals("S", details.getJSONObject(0).getString("signature"));
+        assertEquals("D", details.getJSONObject(1).getString("data"));
+
+        String other = transcript.fit(100_000, 0, "another").messages.toString();
+        assertTrue(other, other.contains("All clear."));
+        for (String thought : new String[] {"reasoning", "SIGN", "So it is"}) assertFalse(other, other.contains(thought));
+    }
+
+    @Test
     public void theModeDecidesWhatIsAskedAndANoIsToldToTheModel() throws Exception {
         String[] all = {"look", "{}", "make", "{}", "over", "{}", "wipe", "{}", "root", "{}"};
         Object[][] modes = {{ApprovalMode.ASK, List.of("make", "over", "wipe", "root")},
@@ -239,7 +277,7 @@ public class AgentLoopTest {
         assertEquals(AgentLoop.End.STOPPED, run(ApprovalMode.FULL, 10).end);
 
         assertEquals(1, ran.size());
-        JSONArray kept = transcript.fit(100_000, 0).messages;
+        JSONArray kept = transcript.fit(100_000, 0, "m").messages;
         assertEquals(4, kept.length());
         assertEquals(AgentLoop.STOPPED, kept.getJSONObject(3).getString("content"));
     }
@@ -288,7 +326,7 @@ public class AgentLoopTest {
         AgentTranscript again = new AgentTranscript();
         for (JSONObject each : kept) again.addKept(each);
         again.keepWith(null);
-        assertEquals(transcript.fit(100_000, 0).messages.toString(), again.fit(100_000, 0).messages.toString());
+        assertEquals(transcript.fit(100_000, 0, "m").messages.toString(), again.fit(100_000, 0, "m").messages.toString());
     }
 
     @Test
@@ -342,7 +380,7 @@ public class AgentLoopTest {
         AgentLoop.Outcome outcome = run(ApprovalMode.AUTO, 10);
 
         assertEquals(AgentLoop.End.FAILED, outcome.end);
-        assertEquals(3, transcript.fit(100_000, 0).messages.length());
+        assertEquals(3, transcript.fit(100_000, 0, "m").messages.length());
     }
 
     @Test

@@ -201,12 +201,12 @@ public final class AgentLoop {
             String said = reply.text.toString();
             List<StreamReply.Call> calls = reply.calls();
             if (calls.isEmpty() || last) {
-                if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList());
+                if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(request.model));
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
                 return new Outcome(said.trim().isEmpty() ? End.EMPTY : End.ANSWERED, worked);
             }
             for (int i = 0; i < calls.size(); i++) if (calls.get(i).id.isEmpty()) calls.get(i).id = "call_" + step + "_" + i;
-            transcript.addAssistant(said, calls);
+            transcript.addAssistant(said, calls, reply.thought(request.model));
             listener.onStep(said);
             boolean stopped = false;
             for (StreamReply.Call made : calls) {
@@ -257,7 +257,7 @@ public final class AgentLoop {
             ToolResult result = tool.run(args, context);
             return result.text.length() <= ToolOutput.MOST_CHARS ? result
                 : result.withText(ToolOutput.headAndTail(result.text, ToolOutput.MOST_CHARS));
-        } catch (Exception e) {
+        } catch (Exception | OutOfMemoryError e) {
             String message = e.getMessage();
             return ToolResult.error(message == null || message.isEmpty() ? e.getClass().getSimpleName() : message);
         }
@@ -347,7 +347,7 @@ public final class AgentLoop {
     /** Stopped while it wrote: what it had said stays in the chat, its unfinished calls do not. */
     private static void keepWords(AgentTranscript transcript, StreamReply reply) {
         String said = reply.text.toString();
-        if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList());
+        if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), null);
     }
 
     @NonNull
@@ -356,7 +356,7 @@ public final class AgentLoop {
         String system = last ? request.system + "\n\nYou have used all the steps of this answer. Call nothing more: "
             + "say in a few sentences what is done and what is left." : request.system;
         int fixed = ContextFitter.estimateTokens(system) + ContextFitter.estimateTokens(schemas.toString());
-        AgentTranscript.Fit fit = transcript.fit(request.windowTokens, fixed);
+        AgentTranscript.Fit fit = transcript.fit(request.windowTokens, fixed, request.model);
         JSONArray messages = new JSONArray();
         messages.put(new JSONObject().put("role", "system").put("content",
             fit.turnsLeftOut ? system + "\n\n(The start of this chat no longer fits and was left out.)" : system));

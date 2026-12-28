@@ -8,6 +8,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -28,6 +29,8 @@ public final class AgentTranscript {
     static final String OLD_ARGUMENTS = "{\"note\":\"(older arguments left out)\"}";
     /** A result or arguments shorter than this are never worth replacing. */
     private static final int WORTH_CUTTING = 400;
+    /** What a service wants back with a call. */
+    private static final String EXTRA = "extra_content";
     /** The most of the window kept free for the answer. */
     private static final int ANSWER_RESERVE_TOKENS = 8192;
 
@@ -114,14 +117,22 @@ public final class AgentTranscript {
         if (onAppend != null) onAppend.accept(message);
     }
 
-    /** The model's answer; {@code calls} as {@code {id, name, arguments}}, empty for words alone. */
-    void addAssistant(@NonNull String text, @NonNull List<StreamReply.Call> calls) {
+    /**
+     * The model's answer; {@code calls} as {@code {id, name, arguments}}, empty for words alone.
+     * {@code thought}: what {@link StreamReply#thought} gave, null for nothing.
+     */
+    void addAssistant(@NonNull String text, @NonNull List<StreamReply.Call> calls, @Nullable JSONObject thought) {
         JSONObject message = message("assistant", text);
+        if (thought != null) for (Iterator<String> keys = thought.keys(); keys.hasNext(); ) {
+            String key = keys.next();
+            put(message, key, thought.opt(key));
+        }
         if (!calls.isEmpty()) {
             JSONArray list = new JSONArray();
             for (StreamReply.Call call : calls) {
-                list.put(put(put(put(new JSONObject(), "id", call.id), "type", "function"), "function",
-                    put(put(new JSONObject(), "name", call.name), "arguments", call.arguments.toString())));
+                // A null extra is not put at all.
+                list.put(put(put(put(put(new JSONObject(), "id", call.id), "type", "function"), "function",
+                    put(put(new JSONObject(), "name", call.name), "arguments", call.arguments.toString())), EXTRA, call.extra));
             }
             put(message, "tool_calls", list);
         }
@@ -164,14 +175,15 @@ public final class AgentTranscript {
      * of them on the system prompt and the tools. While it does not fit: first the long results and
      * arguments of earlier turns give way to a line, oldest first; then earlier turns go whole;
      * last, the long results of this turn but those of its newest step. The newest question is
-     * always sent.
+     * always sent. What another model than {@code model} thought is left out.
      */
     @NonNull
-    public Fit fit(int windowTokens, int fixedTokens) {
+    public Fit fit(int windowTokens, int fixedTokens, @NonNull String model) {
         int budget = windowTokens - fixedTokens - Math.min(ANSWER_RESERVE_TOKENS, windowTokens / 4);
         List<JSONObject> sent = new ArrayList<>(messages.size());
         int total = 0;
-        for (JSONObject message : messages) {
+        for (JSONObject each : messages) {
+            JSONObject message = each.has(StreamReply.MODEL) && !model.equals(each.optString(StreamReply.MODEL)) ? unthought(each) : each;
             sent.add(message);
             total += tokens(message);
         }
@@ -199,6 +211,20 @@ public final class AgentTranscript {
             sent.set(i, cut);
         }
         return new Fit(new JSONArray(sent), leftOut);
+    }
+
+    /** {@code message} without what its model thought: only that model can read it. */
+    @NonNull
+    private static JSONObject unthought(@NonNull JSONObject message) {
+        try {
+            JSONObject copy = new JSONObject(message.toString());
+            for (String key : StreamReply.THOUGHT_KEYS) copy.remove(key);
+            JSONArray calls = copy.optJSONArray("tool_calls");
+            for (int i = 0; calls != null && i < calls.length(); i++) calls.getJSONObject(i).remove(EXTRA);
+            return copy;
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** {@code message} with its long result or arguments replaced, or null when it has none. */

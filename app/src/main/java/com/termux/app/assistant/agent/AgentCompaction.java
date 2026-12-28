@@ -125,6 +125,7 @@ public final class AgentCompaction {
         int tokens = ContextFitter.estimateTokens(message.optString("content"));
         JSONArray calls = message.optJSONArray("tool_calls");
         if (calls != null) tokens += ContextFitter.estimateTokens(calls.toString());
+        for (String key : StreamReply.THOUGHT_KEYS) if (message.has(key)) tokens += ContextFitter.estimateTokens(message.optString(key));
         return tokens;
     }
 }
