@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""A scripted OpenAI-compatible model for driving the Assistant's agent on an emulator.
+
+The newest user message picks a script (its first word); each request plays the script's next step,
+counted by the tool results since that message. Every request body is appended to requests.jsonl.
+"""
+import json, sys, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+def call(name, **args):
+    return {"call": (name, args)}
+
+SCRIPTS = {
+    "check": [
+        call("bash", command="echo hello from bash; pwd; command -v launcherctl; ls ~/.assistant; echo $PREFIX"),
+        call("write", path="notes/plan.md", content="# Plan\n\n- one\n- two\n"),
+        call("edit", path="notes/plan.md", edits=[{"oldText": "- two", "newText": "- two\n- three"}]),
+        call("grep", pattern="three", path="."),
+        call("ls", path="~/.assistant/guide"),
+        call("grep", pattern="config set", path="~/.assistant/guide", limit=3),
+        call("launcher", action="settings_search", query="dock style"),
+        "All seven steps ran. The plan has three items now.",
+    ],
+    "slow": [
+        call("bash", command="for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo tick $i; sleep 1; done"),
+        "The count finished.",
+    ],
+    "spawn": [
+        call("bash", command="sleep 600 & sleep 601 & echo started; sleep 602"),
+        "Done waiting.",
+    ],
+    "delete": [
+        call("bash", command="echo mine > ~/agent-test-mine.txt"),
+        call("bash", command="rm ~/agent-test-mine.txt"),
+        "I tried to delete it.",
+    ],
+    "setting": [
+        call("launcher", action="settings_search", query="label size"),
+        call("launcher", action="settings_set", changes=[{"id": "home.label_size", "value": "up"}]),
+        "The labels are larger now.",
+    ],
+    "terminal": [
+        call("tool_search", query="interactive terminal"),
+        call("terminal_run", command="echo in the terminal; uname -o"),
+        "That ran in the terminal.",
+    ],
+}
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        data = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self._json({"object": "list", "data": [{"id": "fake-agent", "object": "model"}]})
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
+        with open(sys.argv[2], "a") as f:
+            f.write(json.dumps(body) + "\n")
+        messages = body.get("messages", [])
+        last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
+        text = messages[last_user].get("content", "") if last_user >= 0 else ""
+        if isinstance(text, list):
+            text = " ".join(p.get("text", "") for p in text if isinstance(p, dict))
+        words = text.strip().split()
+        script = SCRIPTS.get(words[0].lower().strip(".,!?") if words else "", None)
+        step = sum(1 for m in messages[last_user + 1:] if m.get("role") == "tool")
+        if not body.get("tools"):
+            reply = "I have no tools in this request." if script else "Hello. Say check, slow, spawn, delete, setting or terminal."
+        elif script is None:
+            reply = "Hello. Say check, slow, spawn, delete, setting or terminal."
+        else:
+            reply = script[min(step, len(script) - 1)]
+        chunks = []
+        if isinstance(reply, str):
+            for piece in reply.split(" "):
+                chunks.append({"content": piece + " "})
+        else:
+            name, args = reply["call"]
+            chunks.append({"content": "Step %d. " % (step + 1)})
+            raw = json.dumps(args)
+            half = len(raw) // 2
+            chunks.append({"tool_calls": [{"index": 0, "id": "call_%d_%d" % (last_user, step), "type": "function",
+                                           "function": {"name": name, "arguments": raw[:half]}}]})
+            chunks.append({"tool_calls": [{"index": 0, "function": {"arguments": raw[half:]}}]})
+        if not body.get("stream"):
+            message = {"role": "assistant", "content": "".join(c.get("content", "") for c in chunks)}
+            return self._json({"id": "x", "object": "chat.completion", "model": "fake-agent",
+                               "choices": [{"index": 0, "message": message, "finish_reason": "stop"}]})
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        for delta in chunks:
+            payload = {"id": "x", "object": "chat.completion.chunk", "model": "fake-agent",
+                       "choices": [{"index": 0, "delta": delta, "finish_reason": None}]}
+            self.wfile.write(("data: " + json.dumps(payload) + "\n\n").encode())
+            self.wfile.flush()
+            time.sleep(0.03)
+        end = {"id": "x", "object": "chat.completion.chunk", "model": "fake-agent",
+               "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+               "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}}
+        self.wfile.write(("data: " + json.dumps(end) + "\n\ndata: [DONE]\n\n").encode())
+        self.wfile.flush()
+        self.close_connection = True
+
+ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1])), Handler).serve_forever()
