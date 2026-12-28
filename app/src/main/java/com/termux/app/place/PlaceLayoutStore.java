@@ -108,7 +108,7 @@ public final class PlaceLayoutStore {
             mPreferences.getLayoutStyle() == LayoutStyle.FLOATING,
             home ? letters : null, lettersInTab,
             placeKeyboardForm(orientation),
-            home ? isHomeKeyboardAlwaysOn() : isKeyboardShown());
+            !home && isKeyboardShown());
     }
 
     // ---------------------------------------------------------------- the keyboard
@@ -140,27 +140,6 @@ public final class PlaceLayoutStore {
         if (isKeyboardShown() == shown) return;
         mPreferences.setKeyboardTurnedOff(!shown);
         mRevision.incrementAndGet();
-    }
-
-    /** Whether the keyboard stays up on every Home page and takes rows of the widget grid. */
-    public boolean isHomeKeyboardAlwaysOn() {
-        return mStore != null && mStore.getBoolean(
-            layoutWideKey(LayoutVariant.HOME, LayoutsJson.KEYBOARD_SHOWN), false);
-    }
-
-    public void setHomeKeyboardAlwaysOn(boolean on) {
-        if (isHomeKeyboardAlwaysOn() != on)
-            writeBoolean(layoutWideKey(LayoutVariant.HOME, LayoutsJson.KEYBOARD_SHOWN), on);
-    }
-
-    /** The rows always on took from the grid when it was turned on; 0 while it is off. */
-    public int homeKeyboardRows() {
-        return mStore == null ? 0 : Math.max(0, mStore.getInt(
-            layoutWideKey(LayoutVariant.HOME, LayoutsJson.KEYBOARD_ROWS), 0));
-    }
-
-    public void setHomeKeyboardRows(int rows) {
-        writeInt(layoutWideKey(LayoutVariant.HOME, LayoutsJson.KEYBOARD_ROWS), Math.max(0, rows));
     }
 
     /** Whether pages of this kind were left with the keyboard up, which they come back with. */

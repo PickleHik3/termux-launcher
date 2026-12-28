@@ -437,7 +437,6 @@ public class SheetsControllerTest {
             };
         }
         @Override public boolean isWallpaperPickerOpen() { return false; }
-        @Override public void showToast(String text, boolean longDuration) { }
         @Nullable @Override public LauncherConfigRepository launcherConfigRepository() { return null; }
         @Override public void restoreInAppKeyboardTypingClaim() { typingClaimRestores++; }
         @Nullable TermuxInAppKeyboard keyboard;

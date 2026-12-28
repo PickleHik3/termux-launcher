@@ -3273,14 +3273,6 @@
 
     <!-- The shelf under the phone in the Layout editor, when nothing is put away. -->
 
-    <!-- Always on (the Home keyboard): the notice when the grid gives the keyboard its rows. Keep
-         each short enough for one line of the notice on a 360dp phone. -->
-    <string name="home_always_on_nothing_moved">Keyboard always on. Nothing moved.</string>
-    <string name="home_always_on_no_rows">Keyboard always on. No room on Home.</string>
-    <plurals name="home_always_on_moved">
-        <item quantity="one">Keyboard always on. %1$d widget moved.</item>
-        <item quantity="other">Keyboard always on. %1$d widgets moved.</item>
-    </plurals>
 
     <!-- On-device AI: the diagnostics share row. -->
     <string name="termux_ai_share_diagnostics_title">Share diagnostics log</string>

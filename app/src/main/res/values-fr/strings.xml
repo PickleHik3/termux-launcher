@@ -2991,13 +2991,6 @@
     <string name="help_explore_back">Retour à l’aide</string>
     <string name="help_explore_read">Lire le sujet</string>
     <string name="help_overview_guide_action">Ouvrir le guide</string>
-    <string name="home_always_on_nothing_moved">Clavier toujours affiché. Rien n’a bougé.</string>
-    <string name="home_always_on_no_rows">Clavier toujours affiché. Pas de place sur l’accueil.</string>
-    <plurals name="home_always_on_moved">
-        <item quantity="one">Clavier toujours affiché. %1$d widget déplacé.</item>
-        <item quantity="many">Clavier toujours affiché. %1$d widgets déplacés.</item>
-        <item quantity="other">Clavier toujours affiché. %1$d widgets déplacés.</item>
-    </plurals>
     <string name="termux_ai_share_diagnostics_title">Partager le journal de diagnostic</string>
     <string name="termux_ai_share_diagnostics_summary">Chargements, déchargements et échecs, historique de l’exécution et dernier plantage, dans un fichier texte. Aucun prompt ni réponse.</string>
     <string name="termux_ai_share_diagnostics_chooser">Partager le diagnostic de l’IA</string>

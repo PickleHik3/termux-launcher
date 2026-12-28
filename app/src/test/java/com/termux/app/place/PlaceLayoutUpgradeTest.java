@@ -289,9 +289,7 @@ public class PlaceLayoutUpgradeTest {
         version8WithHomeAsTheTerminal()
             .putBoolean("layout.home.keyboard_shown", true)
             .putString("layout.home.landscape.keyboard_form", "floating").commit();
-        PlaceLayoutStore store = start();
-        assertEquals(KeyboardForm.FLOATING, store.placeKeyboardForm(LANDSCAPE));
-        assertTrue(store.isHomeKeyboardAlwaysOn());
+        assertEquals(KeyboardForm.FLOATING, start().placeKeyboardForm(LANDSCAPE));
     }
 
     /** Sizes, Style, Corners and Margin are linked (#84): Home's own go. */

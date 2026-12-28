@@ -91,8 +91,8 @@ public final class PlaceLayout {
     public final boolean azTab;
     @NonNull public final KeyboardForm keyboardForm;
     /**
-     * Whether the keyboard is part of the page: Home's always on, elsewhere the palette's Keyboard
-     * on/off. Off, nothing but the user's own call raises it away from Home.
+     * Whether the keyboard is part of the page: the palette's Keyboard on/off away from Home,
+     * never on Home. Off, nothing but the user's own call raises it away from Home.
      */
     public final boolean keyboardShown;
 

@@ -468,7 +468,7 @@ public class LauncherToolRegistryTest {
 
         LauncherToolRegistry.ToolMetadata set = registry.getTool("keyboard.set_form");
         assertEquals("form", set.schema.optJSONArray("required").optString(0));
-        assertEquals(3, set.schema.optJSONObject("properties")
+        assertEquals(2, set.schema.optJSONObject("properties")
             .optJSONObject("form").optJSONArray("enum").length());
 
         for (String name : new String[]{"keyboard.show", "keyboard.hide"}) {

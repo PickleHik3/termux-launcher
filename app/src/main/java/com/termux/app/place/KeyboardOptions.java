@@ -34,14 +34,11 @@ public final class KeyboardOptions {
     }
 
     /**
-     * Turns the keyboard off: Home's always-on switch on a Home page, the layout's own switch,
-     * which every window reads, anywhere else.
+     * Turns the keyboard off with the layout's own switch, which every window reads. Home has no
+     * switch: its keyboard only goes down.
      */
     public void turnOff() {
-        if (mPage == PageKind.HOME) {
-            if (mStore.isHomeKeyboardAlwaysOn()) mStore.setHomeKeyboardAlwaysOn(false);
-            return;
-        }
+        if (mPage == PageKind.HOME) return;
         if (mStore.isKeyboardShown()) mStore.setKeyboardShown(false);
     }
 }

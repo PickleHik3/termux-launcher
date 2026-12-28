@@ -43,17 +43,13 @@ public class KeyboardOptionsTest {
     }
 
     @Test
-    public void theKeyboardGoesOffWhereItsMenuWasOpened() {
-        store.setHomeKeyboardAlwaysOn(true);
+    public void hideInTheKeyboardsMenuSwitchesItOffForWindowsAndNotFromHome() {
         store.setKeyboardShown(true);
 
         on(PageKind.HOME).turnOff();
-        assertFalse("Home's always-on switch", store.isHomeKeyboardAlwaysOn());
-        assertTrue("a Workspace keeps its own", store.isKeyboardShown());
+        assertTrue("Home only puts its keyboard down", store.isKeyboardShown());
 
-        store.setHomeKeyboardAlwaysOn(true);
         on(PageKind.TERMINAL).turnOff();
         assertFalse("every window's switch", store.isKeyboardShown());
-        assertTrue("and Home keeps its own", store.isHomeKeyboardAlwaysOn());
     }
 }

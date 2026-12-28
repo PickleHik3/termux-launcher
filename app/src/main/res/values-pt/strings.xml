@@ -2991,13 +2991,6 @@
     <string name="help_explore_back">Voltar à ajuda</string>
     <string name="help_explore_read">Ler tópico</string>
     <string name="help_overview_guide_action">Abrir o guia</string>
-    <string name="home_always_on_nothing_moved">Teclado sempre visível. Nada mudou de lugar.</string>
-    <string name="home_always_on_no_rows">Teclado sempre visível. Sem espaço no Início.</string>
-    <plurals name="home_always_on_moved">
-        <item quantity="one">Teclado sempre visível. %1$d widget mudou de lugar.</item>
-        <item quantity="many">Teclado sempre visível. %1$d widgets mudaram de lugar.</item>
-        <item quantity="other">Teclado sempre visível. %1$d widgets mudaram de lugar.</item>
-    </plurals>
     <string name="termux_ai_share_diagnostics_title">Compartilhar registro de diagnóstico</string>
     <string name="termux_ai_share_diagnostics_summary">Carregamentos, descargas e falhas, o histórico da execução e a última falha grave, em um arquivo de texto. Sem prompts nem respostas.</string>
     <string name="termux_ai_share_diagnostics_chooser">Compartilhar diagnóstico da IA</string>

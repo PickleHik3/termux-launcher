@@ -41,11 +41,12 @@ public class PlaceLayoutStoreTest {
 
     private Application app;
     private TermuxAppSharedPreferences launcher;
+    private SharedPreferences prefs;
 
     @Before
     public void setUp() {
         app = RuntimeEnvironment.getApplication();
-        SharedPreferences prefs =
+        prefs =
             app.getSharedPreferences("place-layout-store-test", Context.MODE_PRIVATE);
         prefs.edit().clear().commit();
         LayoutStore.prefs(app).edit().clear().commit();
@@ -73,25 +74,19 @@ public class PlaceLayoutStoreTest {
             store.layout(LANDSCAPE, false, Edge.RIGHT, false).azColumnShown());
     }
 
-    /** Home's always-on keyboard is Home's; the palette's Keyboard on/off is every other page's. */
+    /** 1.x kept Home's keyboard always on: one saved so has it down like any other. */
     @Test
-    public void homesAlwaysOnAndTheKeyboardSwitchAreTwoThings() {
+    public void aHomeKeyboardSavedAlwaysOnIsNoPartOfHome() {
+        store();
+        prefs.edit().putBoolean("layout.home.keyboard_shown", true)
+            .putInt("layout.home.keyboard_rows", 2).commit();
         PlaceLayoutStore store = store();
         assertFalse(store.layout(PORTRAIT, true, null, false).keyboardShown);
         assertTrue(store.layout(PORTRAIT, false, null, false).keyboardShown);
 
-        store.setHomeKeyboardAlwaysOn(true);
-        store.setHomeKeyboardRows(2);
-        assertTrue(store().layout(PORTRAIT, true, null, false).keyboardShown);
-        assertTrue("one value for both orientations",
-            store().layout(LANDSCAPE, true, null, false).keyboardShown);
-        assertEquals(2, store().homeKeyboardRows());
-        assertFalse("the keyboard switch is not touched", launcher.isKeyboardTurnedOff());
-
         store.setKeyboardShown(false);
         assertTrue(launcher.isKeyboardTurnedOff());
         assertFalse(store.layout(PORTRAIT, false, null, false).keyboardShown);
-        assertTrue(store.layout(PORTRAIT, true, null, false).keyboardShown);
     }
 
     // ------------------------------------------------------------------ writes from elsewhere

@@ -76,20 +76,18 @@ public class KeyboardRoomTest {
         }
     }
 
-    @Test public void theSystemKeyboardLiftsAWindowsKeyboardAndAnAlwaysOnHomesButNotHomes() {
+    @Test public void theSystemKeyboardLiftsAWindowsKeyboardButNotHomes() {
         int window = f.settle(WINDOW, true, true).bottomMarginPx;
-        assertEquals(window + LIFT, lifted(WINDOW, false).bottomMarginPx);
+        assertEquals(window + LIFT, lifted(WINDOW).bottomMarginPx);
         int home = f.settle(HOME, true, true).bottomMarginPx;
-        assertEquals(home, lifted(HOME, false).bottomMarginPx);
-        assertEquals(home + LIFT, lifted(HOME, true).bottomMarginPx);
+        assertEquals(home, lifted(HOME).bottomMarginPx);
         assertEquals("Home's floats still read the push", LIFT,
-            lifted(HOME, false).homeFloatImePushPx);
+            lifted(HOME).homeFloatImePushPx);
     }
 
-    private KeyboardRoom.Result lifted(PageKind page, boolean homeAlwaysOn) {
+    private KeyboardRoom.Result lifted(PageKind page) {
         KeyboardRoom.Input in = f.pass(page, true, true);
         in.imeLiftPx = LIFT;
-        in.homeKeyboardAlwaysOn = homeAlwaysOn;
         return KeyboardRoom.layout(in);
     }
 

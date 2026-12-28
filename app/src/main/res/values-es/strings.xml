@@ -2991,13 +2991,6 @@
     <string name="help_explore_back">Volver a la ayuda</string>
     <string name="help_explore_read">Leer tema</string>
     <string name="help_overview_guide_action">Abrir la guía</string>
-    <string name="home_always_on_nothing_moved">Teclado siempre visible. No se movió nada.</string>
-    <string name="home_always_on_no_rows">Teclado siempre visible. No hay sitio en Inicio.</string>
-    <plurals name="home_always_on_moved">
-        <item quantity="one">Teclado siempre visible. Se movió %1$d widget.</item>
-        <item quantity="many">Teclado siempre visible. Se movieron %1$d widgets.</item>
-        <item quantity="other">Teclado siempre visible. Se movieron %1$d widgets.</item>
-    </plurals>
     <string name="termux_ai_share_diagnostics_title">Compartir registro de diagnóstico</string>
     <string name="termux_ai_share_diagnostics_summary">Cargas, descargas de memoria y fallos, el historial del motor y el último cierre, en un archivo de texto. Sin peticiones ni respuestas.</string>
     <string name="termux_ai_share_diagnostics_chooser">Compartir diagnóstico de IA</string>

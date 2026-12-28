@@ -111,7 +111,7 @@ final class PlaceLayoutUpgrade {
     private static final String KEY_KEYBOARD_FLOAT_Y = "keyboard_float_y";
     /** The order of the Dock card's old Bars list: {@code layout.<orientation>.bar_order}. */
     private static final String KEY_BAR_ORDER = "bar_order";
-    /** {@code layout.home.keyboard_shown}: Home's keyboard is always on. */
+    /** {@code layout.home.keyboard_shown}: 1.x's Home keyboard was always on. */
     private static final String KEY_HOME_KEYBOARD = "keyboard_shown";
 
     /** Home's dock style before version 9: {@code layout.home.dock_style}. */
