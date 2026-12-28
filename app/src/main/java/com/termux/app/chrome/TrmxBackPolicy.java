@@ -1,7 +1,6 @@
 package com.termux.app.chrome;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.VisibleForTesting;
 
 import java.util.Set;
 
@@ -12,7 +11,6 @@ import java.util.Set;
  * {@link #ORDER} is that list, and {@code TermuxActivity.createOverlayRegistry} registers the
  * surfaces in it. {@code TrmxBackOrderSourceTest} keeps the three from drifting.
  */
-@VisibleForTesting
 public final class TrmxBackPolicy {
 
     private TrmxBackPolicy() {}
