@@ -993,6 +993,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     public void onGlassChanged() {
         AppDrawerContentView content = mContent;
         if (content != null) content.refreshSwitchGlass();
+        if (!mFrostOwed || !mEngaged || mTurning) return;
+        // The content is up already and stays so: only the picture under it is new.
+        dressBackdrop();
+        kick();
     }
 
     /** Applies a launcher preference reload without rebuilding the activity or drawer tree. */
@@ -2533,6 +2537,18 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * (dock blur off, a live wallpaper) the plane is simply tinted glass.
      */
     private void applyBackdropMaterial() {
+        // The content waits for the picture under it (AppDrawerContentGate).
+        startContentGate(dressBackdrop());
+    }
+
+    /**
+     * The wallpaper at the card's Blur was not made yet when the card was dressed (the first open
+     * after a start): it is dressed again as the frame lands ({@link #onGlassChanged}).
+     */
+    private boolean mFrostOwed;
+
+    /** Lays the card's glass; true when no picture under it is still to come. */
+    private boolean dressBackdrop() {
         ImageView frost = mHost.findView(R.id.app_drawer_wallpaper_backdrop);
         View blur = mHost.findView(R.id.app_drawer_blur);
         // An opaque plane (Trmx's sheets) shows nothing under it: no frost or picture is taken or
@@ -2543,7 +2559,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             if (frost.getVisibility() != View.GONE) frost.setVisibility(View.GONE);
         }
         boolean frosted = !opaque && frost != null && mHost.applyWallpaperFrost(frost);
-        if (!(blur instanceof ImageView)) return;
+        TermuxAppSharedPreferences preferences = mHost.preferences();
+        boolean wallpaperMode = preferences != null && preferences.isUseSystemWallpaperEnabled();
+        mFrostOwed = wallpaperMode && !opaque && !frosted;
+        if (!(blur instanceof ImageView)) return true;
         if (mBackdrop == null) {
             mBackdrop = new com.termux.app.chrome.PanelBackdrop((ImageView) blur, blur);
             mBackdrop.setScene(mSettledScene);
@@ -2552,8 +2571,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mBackdrop.setVeil(com.termux.app.GlassBackdropTint.colorFor(1f));
             mBackdrop.setKindListener(kind -> mHost.onDrawerGlassKindChanged());
         }
-        TermuxAppSharedPreferences preferences = mHost.preferences();
-        boolean wallpaperMode = preferences != null && preferences.isUseSystemWallpaperEnabled();
         boolean wanted = !opaque && (frosted || !wallpaperMode);
         if (wanted) blur.setVisibility(View.VISIBLE);
         // Not Live: the entry stays, so a policy event that grants Live puts the layers up; the
@@ -2566,8 +2583,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mBackdrop.close();
             blur.setVisibility(View.GONE);
         }
-        // The content waits for the picture under it (AppDrawerContentGate).
-        startContentGate(!pictured || mBackdrop.pictureUp());
+        return !pictured || mBackdrop.pictureUp();
     }
 
     /** The content's share of the material: see {@link AppDrawerContentGate}. */
