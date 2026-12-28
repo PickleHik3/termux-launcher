@@ -659,7 +659,9 @@ public final class AssistantEngine implements Conversation.Runner {
             store.setMoodTag(id, null);
             store.setJob(id, null);
             store.deleteAgentSteps(id);
-            cards.remove(id);
+            // What an agent has changed stays changed, and its Undo with it.
+            SettingsCard card = cards.get(id);
+            if (g.onPhone || card == null || !card.isApplied()) cards.remove(id);
             // Last: from here on a Stop ends it as it stands, and nothing is written over that.
             g.messageId = id;
         }

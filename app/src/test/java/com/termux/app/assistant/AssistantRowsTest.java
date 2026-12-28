@@ -42,6 +42,27 @@ public class AssistantRowsTest {
         assertEquals(before.get(1).key, after.get(1).key);
     }
 
+    @Test
+    public void whatWasChangedBeforeAStopOrAnErrorKeepsItsUndo() {
+        SettingsCard card = SettingsCard.changes(Collections.singletonList(
+            new SettingsCard.Item("text.size", "Text size", "100", "105", "100", "105")), Collections.emptyList());
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.cards = Collections.singletonMap(2L, card);
+        for (String state : new String[] {AssistantMessage.STATE_STOPPED, AssistantMessage.STATE_ERROR}) {
+            List<AssistantMessage> messages = Arrays.asList(user(1, "bigger text"), answer(2, "I made it", state, null));
+            card.setState(SettingsCard.State.PROPOSED);
+            assertTrue("nothing was changed", build(messages, -1, context).stream().noneMatch(row -> row.type == AssistantRows.Type.CARD));
+            card.setState(SettingsCard.State.APPLIED);
+            assertTrue(state, build(messages, -1, context).stream().anyMatch(row -> row.type == AssistantRows.Type.CARD && row.card == card));
+        }
+        // Made again, an agent's answer has the card of the first time and words of its own.
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "bigger text"),
+            answer(2, "It is as you wanted.", AssistantMessage.STATE_COMPLETE, null)), -1, context);
+        assertEquals("It is as you wanted.", rows.get(1).text);
+        assertEquals(AssistantRows.Type.ANSWER, rows.get(1).type);
+        assertEquals(AssistantRows.Type.CARD, rows.get(2).type);
+    }
+
     private static AssistantMessage worked(String text, String state, AssistantJob job) {
         return new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, text, state, null, 2,
             null, null, null, null, null, null, null, null, job.toJson());

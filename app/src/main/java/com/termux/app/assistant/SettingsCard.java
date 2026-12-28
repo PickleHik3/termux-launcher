@@ -186,6 +186,11 @@ public final class SettingsCard {
         return any ? out.toString() : null;
     }
 
+    /** Its changes were made, whatever has become of them since. */
+    boolean isApplied() {
+        return kind == Kind.CHANGES && state != State.PROPOSED && state != State.NOT_APPLIED;
+    }
+
     @NonNull
     public State state() {
         return state;

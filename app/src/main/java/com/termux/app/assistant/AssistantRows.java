@@ -130,9 +130,9 @@ public final class AssistantRows {
                 && cardSignature.equals(r.cardSignature);
         }
 
-        /** The same row as a card. */
+        /** What an answer changed, or offers to change. */
         @NonNull
-        Row withCard(@NonNull SettingsCard card) {
+        static Row ofCard(long messageId, @NonNull String text, @NonNull SettingsCard card, @NonNull String key) {
             Row row = new Row(Type.CARD, messageId, text, false, false, false, false, null, false, key);
             row.card = card;
             row.cardSignature = card.signature();
@@ -305,6 +305,9 @@ public final class AssistantRows {
             int before = rows.size();
             AssistantMissed missed = live ? context.missed : m.missed();
             AssistantJob job = live && context.job != null ? context.job : live ? m.job() : m.job().ended();
+            SettingsCard card = context.cards == null ? null : context.cards.get(m.id);
+            // What was changed before a Stop or an error stays changed, and is undone here.
+            boolean changed = card != null && card.isApplied();
             switch (state) {
                 case AssistantMessage.STATE_STREAMING:
                     // Before its first word an answer is the line above the composer and the face, no row.
@@ -315,11 +318,13 @@ public final class AssistantRows {
                 case AssistantMessage.STATE_STOPPED:
                     rows.add(new Row(Type.ANSWER, m.id, text, false, true, !text.isEmpty(), newest, null, false, key,
                         speedDuration(m, text), speedTtft(m, text), speedTokens(m)));
+                    if (changed) rows.add(Row.ofCard(m.id, text, card, "c" + m.id));
                     break;
                 case AssistantMessage.STATE_ERROR:
                     if (!text.isEmpty() || !thinking.isEmpty()) {
                         rows.add(new Row(Type.ANSWER, m.id, text, false, false, false, false, null, false, key));
                     }
+                    if (changed) rows.add(Row.ofCard(m.id, text, card, "c" + m.id));
                     if (m.id == context.unsureRowId) {
                         rows.add(new Row(Type.UNSURE, m.id, "", false, false, false, false, null, false, "u" + m.id));
                     }
@@ -333,17 +338,14 @@ public final class AssistantRows {
                     rows.add(Row.ofWaiting(m.id, context));
                     break;
                 default:
-                    SettingsCard card = context.cards == null ? null : context.cards.get(m.id);
                     if (card != null) {
                         // An agent's answer has words of its own beside what it changed; a guided one is its card.
-                        if (!text.isEmpty() && !job.isEmpty()) {
+                        if (!text.isEmpty() && (!job.isEmpty() || !text.equals(card.summary()))) {
                             rows.add(new Row(Type.ANSWER, m.id, text, false, false, true, newest, null, false, key,
                                 speedDuration(m, text), speedTtft(m, text), speedTokens(m)));
-                            rows.add(new Row(Type.CARD, m.id, text, false, false, false, false, null, false, "c" + m.id)
-                                .withCard(card));
+                            rows.add(Row.ofCard(m.id, text, card, "c" + m.id));
                         } else {
-                            rows.add(new Row(Type.CARD, m.id, text, false, false, false, false, null, false, key)
-                                .withCard(card));
+                            rows.add(Row.ofCard(m.id, text, card, key));
                         }
                         break;
                     }
