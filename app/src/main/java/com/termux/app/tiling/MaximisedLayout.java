@@ -16,15 +16,9 @@ public final class MaximisedLayout {
     /**
      * A Scrolling layout with pane {@code paneId} filling the screen, which starts
      * {@code scroll} along the strip and is {@code width}×{@code height}; {@code layout} itself
-     * when the pane is not in it.
+     * when the pane is not in it. Its frame goes on {@code sideLeft} and {@code sideRight} px past
+     * that room ({@link Windows.Metrics#withSides}).
      */
-    @NonNull
-    public static ScrollingLayoutPolicy.Layout over(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
-                                                    float scroll, float width, float height) {
-        return over(layout, paneId, scroll, width, height, 0f, 0f);
-    }
-
-    /** As above, its frame going on {@code sideLeft} and {@code sideRight} px past the room ({@link Windows.Metrics#withSides}). */
     @NonNull
     static ScrollingLayoutPolicy.Layout over(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
                                              float scroll, float width, float height, float sideLeft, float sideRight) {

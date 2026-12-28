@@ -142,12 +142,10 @@ public final class ScrollingLayoutPolicy {
         }
     }
 
-    /** One pane filling {@code width} by {@code height} (full screen, #426). */
-    public static Layout single(long paneId, float width, float height) {
-        return single(paneId, width, height, 0f, 0f);
-    }
-
-    /** {@link #single(long, float, float)}, its frame reaching {@code reachLeft} and {@code reachRight} px past the sides. */
+    /**
+     * One pane filling {@code width} by {@code height} (full screen, #426), its frame reaching
+     * {@code reachLeft} and {@code reachRight} px past the sides.
+     */
     static Layout single(long paneId, float width, float height, float reachLeft, float reachRight) {
         List<Placement> out = new ArrayList<>();
         out.add(new Placement(paneId, 0, 0, 0f, 0f, width, height, reachLeft, reachRight));
