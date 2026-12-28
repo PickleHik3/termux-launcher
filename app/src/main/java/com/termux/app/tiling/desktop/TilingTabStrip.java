@@ -1201,7 +1201,7 @@ final class TilingTabStrip {
                            float dy, boolean lit, boolean ground, @Nullable String text, float textWidth,
                            float reserve, float rowAt) {
         if (ground) {
-            mFill.setColor(mCase != null ? mCase.key : restingGlass(mFocused, mAccent, mInk));
+            mFill.setColor(mCase != null ? mCase.frontTab() : restingGlass(mFocused, mAccent, mInk));
             canvas.drawRoundRect(l, top + dy, r, bottom + dy, radius, radius, mFill);
         }
         Drawable icon = mIcons.get(i);

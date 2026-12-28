@@ -129,6 +129,8 @@ final class CardExpectations {
         ws.put("Cursor animation", new String[] {"keyedView.cursor_blink"});
         ws.put("Cursor trail", keyed("cursor_trail"));
         ws.put("Screen effect", keyed("effect"));
+        ws.put("CRT colour", keyed("effect"));
+        ws.put("Control style", keyed("control_style"));
         ws.put("Effect strength", keyed("effect_strength"));
         ws.put("Screen curve", keyed("effect_curve"));
         ws.put("Screen events", keyed("screen_events"));

@@ -349,6 +349,8 @@ public final class EditSession {
         String CURSOR_TRAIL = "cursor_trail";
         /** The terminal's screen effect (choice). */
         String EFFECT = "effect";
+        /** What a CRT makes the controls of: "graphite", "ink" or "stone" (choice). */
+        String CONTROL_STYLE = "control_style";
         /** How strong the screen effect is, 0 to 100 (number). */
         String EFFECT_STRENGTH = "effect_strength";
         /** How far a CRT's picture bends, 0 to 100 (number). */

@@ -131,6 +131,7 @@ public class EditModeLooksCardsTest {
         keyed.put(EditSession.Keyed.RIM_COLOUR, "accent");
         keyed.put(EditSession.Keyed.CONTRAST, "default");
         keyed.put(EditSession.Keyed.EFFECT, "none");
+        keyed.put(EditSession.Keyed.CONTROL_STYLE, "graphite");
         keyed.put(EditSession.Keyed.FONT, "");
         keyed.put(EditSession.Keyed.CURSOR_TRAIL, "off:comet");
         keyed.put(EditSession.Keyed.ICON_SIZE, "m");
@@ -597,18 +598,100 @@ public class EditModeLooksCardsTest {
     /** Every effect is a tile that shows it, and a tap wears it: the one worn is the one ringed. */
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
     @Test public void anEffectsTileWearsIt() {
-        keyed.put(EditSession.Keyed.EFFECT, "starfield");
-        controller.open(Card.WINDOWS);
-        idle();
-        tab(R.string.edit_mode_tab_look);
+        openLook("starfield");
         View starfield = find(layer, "Starfield");
         assertNotNull(starfield);
         assertTrue(starfield.isSelected());
         find(layer, "CRT").performClick();
         idle();
-        assertEquals("crt", keyed.get(EditSession.Keyed.EFFECT));
+        assertEquals("amber, until another colour was picked", "crt_amber", keyed.get(EditSession.Keyed.EFFECT));
         assertFalse(starfield.isSelected());
         assertTrue(find(layer, "CRT").isSelected());
+    }
+
+    /** The CRT's own rows come in below the effects, so the low sheet rises for them; another effect leaves it. */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void theSheetRisesForTheCrtsRows() {
+        openLook("none");
+        find(layer, "TFT").performClick();
+        idle();
+        assertFalse(controller.sheetRaised());
+        find(layer, "CRT").performClick();
+        idle();
+        assertTrue(controller.sheetRaised());
+    }
+
+    /** One tile stands for every CRT: it is ringed in each colour, and goes back to the one last worn. */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void theCrtComesBackAsItWasAfterAnotherEffect() {
+        openLook("crt");
+        assertTrue(find(layer, "CRT").isSelected());
+        find(layer, "Green").performClick();
+        find(layer, "Stone").performClick();
+        idle();
+        assertEquals("crt_green", keyed.get(EditSession.Keyed.EFFECT));
+        assertTrue("still the CRT", find(layer, "CRT").isSelected());
+        find(layer, "TFT").performClick();
+        find(layer, "CRT").performClick();
+        idle();
+        assertEquals("crt_green", keyed.get(EditSession.Keyed.EFFECT));
+        assertEquals("stone", keyed.get(EditSession.Keyed.CONTROL_STYLE));
+        assertTrue(find(layer, "Stone").isSelected());
+    }
+
+    /** Its colour and control style stand only with the CRT; the others have none to pick. */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void onlyTheCrtHasAColourAndAControlStyle() {
+        openLook("crt_material");
+        assertTrue(find(layer, "Material").isShown());
+        assertTrue(find(layer, "Graphite").isShown());
+        for (String other : new String[] {"None", "TFT", "Starfield"}) {
+            openLook("crt_material");
+            find(layer, other).performClick();
+            idle();
+            assertNull(other, find(layer, "Material"));
+            assertNull(other, find(layer, "Graphite"));
+        }
+    }
+
+    /** Effects, colours and control styles in any order, with Undo between: each Undo is the pick before it, no more. */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void undoWalksBackThroughAnyMixOfPicks() {
+        java.util.Random random = new java.util.Random(77);
+        String[] picks = {"None", "CRT", "TFT", "Starfield", "Material", "Green", "Amber", "Graphite", "Ink", "Stone", "CRT"};
+        openLook("none");
+        java.util.ArrayDeque<String> before = new java.util.ArrayDeque<>();
+        String trail = "";
+        for (int step = 0; step < 120; step++) {
+            String was = keyed.get(EditSession.Keyed.EFFECT) + " " + keyed.get(EditSession.Keyed.CONTROL_STYLE);
+            boolean undo = !before.isEmpty() && random.nextInt(3) == 0;
+            String pick = undo ? "Undo" : picks[random.nextInt(picks.length)];
+            View control = undo ? findByDescription(layer, View.class, label(com.termux.R.string.edit_mode_undo_label))
+                : find(layer, pick);
+            if (control == null) {
+                assertFalse(trail + pick + " is missing", undo || was.startsWith("crt"));
+                continue;
+            }
+            trail += pick + ", ";
+            control.performClick();
+            idle();
+            String now = keyed.get(EditSession.Keyed.EFFECT) + " " + keyed.get(EditSession.Keyed.CONTROL_STYLE);
+            if (undo) assertEquals(trail, before.pop(), now);
+            else if (!now.equals(was)) before.push(was);
+            assertEquals(trail + "the CRT's tile", now.startsWith("crt"), find(layer, "CRT").isSelected());
+            assertEquals(trail + "the CRT's rows", now.startsWith("crt"), find(layer, "Stone") != null);
+        }
+        assertTrue("it undid something", trail.contains("Undo"));
+    }
+
+    /** The Workspace card's Look tab, opened with {@code effect} on. */
+    private void openLook(String effect) {
+        keyed.put(EditSession.Keyed.EFFECT, effect);
+        controller.open(Card.WINDOWS);
+        idle();
+        tab(R.string.edit_mode_tab_look);
+        controller.refreshFromOutside();
+        idle();
     }
 
     /** Strength stands with any effect, Curve only with the tube it bends; neither with none. */
@@ -620,7 +703,7 @@ public class EditModeLooksCardsTest {
         tab(R.string.edit_mode_tab_look);
         assertNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_strength)));
         assertNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_curve)));
-        find(layer, "TFT grid").performClick();
+        find(layer, "TFT").performClick();
         idle();
         assertNotNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_strength)));
         assertNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_curve)));

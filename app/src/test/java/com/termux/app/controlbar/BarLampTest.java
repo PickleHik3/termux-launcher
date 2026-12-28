@@ -26,7 +26,7 @@ public class BarLampTest {
 
     @Test
     public void theInksTurnWithTheSlideFromHomeToAWorkspace() {
-        RetroCase light = RetroCase.of(PaneRetroStyle.CRT, 0xFFE8E8EA, THEME);
+        RetroCase light = RetroCase.of(PaneRetroStyle.CRT, RetroCase.Finish.STONE, THEME);
         RetroCaseSkin skin = new RetroCaseSkin(1f);
         BarDrawKit kit = new BarDrawKit(1f);
         kit.setSkin(skin);

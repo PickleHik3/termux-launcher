@@ -1775,6 +1775,17 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT, value, false);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_CONTROLS}. */
+    public String getTerminalRetroControls() {
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS, TERMUX_APP.DEFAULT_TERMINAL_RETRO_CONTROLS, true);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_CONTROLS}. */
+    public void setTerminalRetroControls(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS, value, false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_STRENGTH}. */
     public int getTerminalRetroStrength() {
         return Math.max(0, Math.min(100, SharedPreferenceUtils.getInt(mSharedPreferences,

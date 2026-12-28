@@ -169,6 +169,8 @@ public final class EditModeControls {
             "terminal.cursor_blink", R.string.edit_mode_cursor_animation));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.EFFECT), win,
             "terminal.effect", R.string.edit_mode_effect));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTROL_STYLE), win,
+            "terminal.control_style", R.string.edit_mode_control_style));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EFFECT_STRENGTH), win,
             "terminal.effect_strength", R.string.edit_mode_effect_strength));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EFFECT_CURVE), win,

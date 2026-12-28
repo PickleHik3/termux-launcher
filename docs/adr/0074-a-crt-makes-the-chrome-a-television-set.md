@@ -5,6 +5,9 @@ date: 2026-12-26
 
 # A CRT makes the chrome a television set, and only the panes are screens
 
+_The colours of point 1 and what TFT and Starfield wear are replaced by
+[ADR 0077](0077-every-screen-effect-dresses-the-controls.md)._
+
 [ADR 0070](0070-a-screen-effect-is-one-layer-over-the-screen.md) laid a CRT's lines over the whole
 Workspace and left the Dock, bars and keyboard in their glass. The developer missed what the old
 deck look gave: a stack of equipment, a television over a recorder. Lines over a glass Dock do not

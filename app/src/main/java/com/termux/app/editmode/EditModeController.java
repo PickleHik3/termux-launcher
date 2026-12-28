@@ -468,13 +468,24 @@ public final class EditModeController {
         final String value;
         final View cell;
         final TerminalSampleTile tile;
-        final TextView label;
 
-        SampleChoice(String value, View cell, TerminalSampleTile tile, TextView label) {
+        SampleChoice(String value, View cell, TerminalSampleTile tile) {
             this.value = value;
             this.cell = cell;
             this.tile = tile;
-            this.label = label;
+        }
+    }
+
+    /** One of a CRT's control styles on the Workspace card. */
+    private static final class StyleChoice {
+        final com.termux.app.chrome.RetroCase.Finish finish;
+        final View cell;
+        final ControlStyleTile tile;
+
+        StyleChoice(com.termux.app.chrome.RetroCase.Finish finish, View cell, ControlStyleTile tile) {
+            this.finish = finish;
+            this.cell = cell;
+            this.tile = tile;
         }
     }
 
@@ -563,6 +574,17 @@ public final class EditModeController {
     @NonNull private final List<SampleChoice> mTrailTiles = new ArrayList<>();
     @NonNull private final List<SampleChoice> mAnimationTiles = new ArrayList<>();
     @NonNull private final List<SampleChoice> mEffectTiles = new ArrayList<>();
+    /** The CRT's own rows, there while the effect is one: its colour and what the controls are made of. */
+    @NonNull private final List<Chip> mCrtColourChips = new ArrayList<>();
+    @NonNull private final List<StyleChoice> mControlTiles = new ArrayList<>();
+    @Nullable private View mCrtColourRow;
+    @Nullable private View mControlStyleRow;
+    /** The CRT last worn, which its tile puts on again after another effect was tried. */
+    @NonNull private String mLastCrt = FIRST_CRT;
+    /** The CRT its tile puts on when none was worn before: amber. */
+    private static final String FIRST_CRT = "crt_amber";
+    /** The tile that stands for every CRT. */
+    private static final String ANY_CRT = "crt";
     /** The effect tiles' programs, while the card stands. */
     @Nullable private TerminalSampleTile.Painter mSamplePainter;
     /** The effect's sliders: Strength while there is an effect, Curve while it is a CRT. */
@@ -1310,6 +1332,10 @@ public final class EditModeController {
         for (SampleChoice choice : mAnimationTiles) choice.tile.stop();
         mAnimationTiles.clear();
         mEffectTiles.clear();
+        mCrtColourChips.clear();
+        mControlTiles.clear();
+        mCrtColourRow = null;
+        mControlStyleRow = null;
         mSamplePainter = null;
         mStrengthRow = null;
         mCurveRow = null;
@@ -2189,6 +2215,15 @@ public final class EditModeController {
         return new android.graphics.drawable.InsetDrawable(face, dp(TOUCH_DP) - dp(sizeDp) - end, above, end, above);
     }
 
+    /** A round of {@code colour}: what a swatch shows is its colour. */
+    @NonNull
+    private static GradientDrawable dotOf(int colour) {
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(colour);
+        return dot;
+    }
+
     /** A dot's face: its colour, ringed in the accent while it is the one in force. */
     private void showDot(@NonNull TextView dot, int colour, boolean chosen, int accent) {
         Object shown = dot.getTag();
@@ -2196,9 +2231,7 @@ public final class EditModeController {
         if (shown instanceof Integer && (Integer) shown == key && dot.getBackground() != null) return;
         dot.setTag(key);
         dot.setSelected(chosen);
-        GradientDrawable face = new GradientDrawable();
-        face.setShape(GradientDrawable.OVAL);
-        face.setColor(colour);
+        GradientDrawable face = dotOf(colour);
         if (chosen) face.setStroke(dp(2), accent);
         else face.setStroke(dp(1), withAlpha(MaterialColors.getColor(dot.getContext(),
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF), 0x40));
@@ -5208,6 +5241,7 @@ public final class EditModeController {
 
         @Override public void landed() {
             place();
+            if (mCrtRowsDue) revealCrtRows();
         }
     };
 
@@ -5771,9 +5805,9 @@ public final class EditModeController {
 
     /**
      * The Workspace card (#451, the Windows card until #482), one card for every pane kind, its tabs
-     * named as the Global card's are. Look: Opacity and Blur (the panes' own, with Follow Global),
-     * Rim colour, Wallpaper tint, Unfocused dim, and the Screen effect, which lies over every pane
-     * and the bars. Shape: Corner radius (the panes' own, with Follow Global), Padding between panes
+     * named as the Global card's are. Look: the Screen effect, which lies over every pane and dresses
+     * the bars, then Opacity and Blur (the panes' own, with Follow Global), Rim colour, Wallpaper tint
+     * and Unfocused dim. Shape: Corner radius (the panes' own, with Follow Global), Padding between panes
      * (Global's Margin is the air at the screen's edges), the Title bar's side, whether a terminal or a
      * Display alone in its window keeps its frame, and where the Workspaces stand. Terminal: the terminals' text size, font and cursor, written where Settings
      * writes them, so every terminal wears them as the card changes. Display: the Display's scale,
@@ -5793,6 +5827,7 @@ public final class EditModeController {
 
         // Look and Shape, as the Global card has them: the panes' glass first, their geometry beside it.
         LinearLayout look = tabGroup(context);
+        if (com.termux.app.terminal.PaneRetroEffect.available()) addEffectRows(context, look, keyed);
         mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.OPACITY,
             R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
@@ -5806,7 +5841,6 @@ public final class EditModeController {
             R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
             () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
         framedOnlyNote(context, look);
-        if (com.termux.app.terminal.PaneRetroEffect.available()) addEffectRows(context, look, keyed);
 
         // A terminal alone in its window goes bare unless its switch is on (2026-12-16), a Linux app
         // or the Display likewise: both stand over the rows only a framed window wears.
@@ -6316,6 +6350,9 @@ public final class EditModeController {
     static final int SAMPLE_WIDTH_DP = 96;
     static final int SAMPLE_HEIGHT_DP = 68;
     static final int SAMPLE_GAP_DP = 8;
+    /** An effect's tile and a control style's: all of them stand in the row, so they are less tall. */
+    static final int EFFECT_HEIGHT_DP = 42;
+    static final int CONTROL_STYLE_HEIGHT_DP = 50;
 
     /**
      * One of the Workspace card's two strips: its label, and under it one tile per choice, each drawn as the
@@ -6335,39 +6372,18 @@ public final class EditModeController {
         for (int i = 0; i < values.length; i++) {
             String value = values[i];
             String name = i < names.length ? names[i] : value;
-            LinearLayout cell = new LinearLayout(context);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setContentDescription(name);
             TerminalSampleTile tile = new TerminalSampleTile(context);
-            cell.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(SAMPLE_HEIGHT_DP)));
-            TextView label = new TextView(context);
-            label.setText(name);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            label.setTextColor(MaterialColors.getColor(context,
-                com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
-            label.setGravity(Gravity.CENTER);
-            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            // A long name takes more lines (three in large text), so every name keeps one size, and a
-            // word wider than the tile is parted at a syllable.
-            label.setMaxLines(3);
-            label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
-            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            labelParams.topMargin = dp(4);
-            cell.addView(label, labelParams);
-            cell.setOnClickListener(view -> {
+            View cell = pictureCell(context, tile, SAMPLE_HEIGHT_DP, name, view -> {
                 if (mSession == null) return;
                 mSession.setKeyedChoice(key, value);
                 refresh();
-                if (choices != mEffectTiles) playTiles(choices, value);
+                playTiles(choices, value);
             });
             LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(dp(SAMPLE_WIDTH_DP),
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) cellParams.setMarginStart(dp(SAMPLE_GAP_DP));
             row.addView(cell, cellParams);
-            choices.add(new SampleChoice(value, cell, tile, label));
+            choices.add(new SampleChoice(value, cell, tile));
         }
         HorizontalScrollView scroll = scrolling(context, row);
         scroll.setHorizontalFadingEdgeEnabled(true);
@@ -6380,13 +6396,75 @@ public final class EditModeController {
         return box;
     }
 
+    /** A choice shown as it looks: its picture, {@code heightDp} tall, with its name below. */
+    @NonNull
+    private View pictureCell(@NonNull Context context, @NonNull View picture, int heightDp,
+                             @NonNull String name, @NonNull View.OnClickListener click) {
+        LinearLayout cell = new LinearLayout(context);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setContentDescription(name);
+        cell.addView(picture, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(heightDp)));
+        TextView label = new TextView(context);
+        label.setText(name);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        label.setTextColor(MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
+        label.setGravity(Gravity.CENTER);
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // A long name takes more lines (three in large text), so every name keeps one size, and a
+        // word wider than the tile is parted at a syllable.
+        label.setMaxLines(3);
+        label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        labelParams.topMargin = dp(4);
+        cell.addView(label, labelParams);
+        cell.setOnClickListener(click);
+        return cell;
+    }
+
+    /** A label over a row of choices that share its width equally, as one capsule. */
+    @NonNull
+    private LinearLayout pictureRow(@NonNull Context context, @NonNull LinearLayout tab, int labelRes) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        RowCapsules.single(box);
+        box.addView(pictureLabel(context, labelRes));
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBaselineAligned(false);
+        box.addView(row);
+        tab.addView(box);
+        return row;
+    }
+
+    /** The label over such a row, as far from its capsule's top as the names are from its foot: three stand in one sheet. */
+    @NonNull
+    private TextView pictureLabel(@NonNull Context context, int labelRes) {
+        TextView label = rowLabel(context, labelRes);
+        label.setPadding(0, dp(2), 0, dp(4));
+        return label;
+    }
+
+    private void addPicture(@NonNull LinearLayout row, @NonNull View cell) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (row.getChildCount() > 0) params.setMarginStart(dp(SAMPLE_GAP_DP));
+        row.addView(cell, params);
+    }
+
     private static void revealWorn(@NonNull HorizontalScrollView scroll,
                                    @NonNull List<SampleChoice> choices) {
         for (SampleChoice choice : choices) {
             if (!choice.cell.isSelected()) continue;
-            scroll.scrollTo(choice.cell.getLeft() - (scroll.getWidth() - choice.cell.getWidth()) / 2, 0);
+            revealIn(scroll, choice.cell);
             return;
         }
+    }
+
+    private static void revealIn(@NonNull HorizontalScrollView scroll, @NonNull View choice) {
+        scroll.scrollTo(choice.getLeft() - (scroll.getWidth() - choice.getWidth()) / 2, 0);
     }
 
     /** Plays the cursor's tile named {@code value} of one strip, or every one for null. */
@@ -6410,16 +6488,25 @@ public final class EditModeController {
     }
 
     /**
-     * The screen effects: their strip, their sliders and what moves in them. Only a phone that can
-     * draw them has them.
+     * The screen effects: a tile for each, a CRT's colour and control style, their sliders and what
+     * moves in them. Only a phone that can draw them has them.
      */
     private void addEffectRows(@NonNull Context context, @NonNull LinearLayout look,
                                @NonNull EditSession.Keyed keyed) {
         mSamplePainter = new TerminalSampleTile.Painter();
-        look.addView(sampleStrip(context, R.string.edit_mode_effect, mEffectTiles,
-            EditSession.Keyed.EFFECT,
-            context.getResources().getStringArray(R.array.settings_terminal_retro_effect_values),
-            context.getResources().getStringArray(R.array.settings_terminal_retro_effect_entries)));
+        LinearLayout effectTiles = pictureRow(context, look, R.string.edit_mode_effect);
+        String[] effectIds = {"none", ANY_CRT, "tft", "starfield"};
+        int[] effectNames = {R.string.edit_mode_effect_none, R.string.edit_mode_effect_crt,
+            R.string.edit_mode_effect_tft, R.string.edit_mode_effect_starfield};
+        for (int i = 0; i < effectIds.length; i++) {
+            String id = effectIds[i];
+            TerminalSampleTile tile = new TerminalSampleTile(context);
+            View cell = pictureCell(context, tile, EFFECT_HEIGHT_DP, context.getString(effectNames[i]),
+                view -> pickEffect(id));
+            addPicture(effectTiles, cell);
+            mEffectTiles.add(new SampleChoice(id, cell, tile));
+        }
+        addCrtRows(context, look);
         mStrengthRow = effectSlider(context, look, keyed, EditSession.Keyed.EFFECT_STRENGTH,
             R.string.edit_mode_effect_strength);
         mCurveRow = effectSlider(context, look, keyed, EditSession.Keyed.EFFECT_CURVE,
@@ -6442,6 +6529,147 @@ public final class EditModeController {
         setVisible(effects, false);
     }
 
+    /** What only a CRT has: the colour of its phosphor, and what the Dock, the keyboard and the search are made of. */
+    private void addCrtRows(@NonNull Context context, @NonNull LinearLayout look) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        RowCapsules.single(box);
+        box.addView(pictureLabel(context, R.string.edit_mode_crt_colour));
+        LinearLayout chips = new LinearLayout(context);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        String[] ids = {"crt", "crt_material", "crt_green", "crt_amber"};
+        int[] names = {R.string.edit_mode_crt_colour_none, R.string.edit_mode_crt_colour_material,
+            R.string.edit_mode_crt_colour_green, R.string.edit_mode_crt_colour_amber};
+        for (int i = 0; i < ids.length; i++) {
+            String id = ids[i];
+            TextView chip = addChip(context, chips, context.getString(names[i]), view -> {
+                if (mSession == null) return;
+                mSession.setKeyedChoice(EditSession.Keyed.EFFECT, id);
+                refresh();
+            });
+            chip.setPadding(dp(8), 0, dp(10), 0);
+            chip.setCompoundDrawablePadding(dp(6));
+            // As wide as its words, and the four fill the row; wider than it they scroll at their size.
+            LinearLayout.LayoutParams share = (LinearLayout.LayoutParams) chip.getLayoutParams();
+            share.weight = 1f;
+            if (i > 0) share.setMarginStart(dp(6));
+            mCrtColourChips.add(new Chip(id, chip));
+        }
+        HorizontalScrollView scroll = scrolling(context, chips);
+        scroll.setFillViewport(true);
+        scroll.setHorizontalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(24));
+        // Opened on the colour worn, which may stand past the row's edge.
+        scroll.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l > 0 && or - ol == 0) view.post(() -> {
+                for (Chip chip : mCrtColourChips) if (chip.view.isSelected()) revealIn(scroll, chip.view);
+            });
+        });
+        box.addView(scroll);
+        look.addView(box);
+        mCrtColourRow = box;
+        setVisible(box, false);
+
+        LinearLayout styles = pictureRow(context, look, R.string.edit_mode_control_style);
+        com.termux.app.chrome.RetroCase.Finish[] finishes = {com.termux.app.chrome.RetroCase.Finish.GRAPHITE,
+            com.termux.app.chrome.RetroCase.Finish.INK, com.termux.app.chrome.RetroCase.Finish.STONE};
+        int[] finishNames = {R.string.edit_mode_control_style_graphite, R.string.edit_mode_control_style_ink,
+            R.string.edit_mode_control_style_stone};
+        for (int i = 0; i < finishes.length; i++) {
+            com.termux.app.chrome.RetroCase.Finish finish = finishes[i];
+            ControlStyleTile tile = new ControlStyleTile(context);
+            View cell = pictureCell(context, tile, CONTROL_STYLE_HEIGHT_DP, context.getString(finishNames[i]),
+                view -> {
+                    if (mSession == null) return;
+                    mSession.setKeyedChoice(EditSession.Keyed.CONTROL_STYLE, finish.id);
+                    refresh();
+                });
+            addPicture(styles, cell);
+            mControlTiles.add(new StyleChoice(finish, cell, tile));
+        }
+        mControlStyleRow = (View) styles.getParent();
+        mCrtRowsDue = false;
+        setVisible(mControlStyleRow, false);
+    }
+
+    /** An effect's tile was tapped. The CRT comes back in the colour it last had, with the sheet up for its rows. */
+    private void pickEffect(@NonNull String id) {
+        EditSession.Keyed keyed = paneSettings();
+        if (mSession == null || keyed == null) return;
+        boolean crt = ANY_CRT.equals(id);
+        boolean was = com.termux.app.terminal.PaneRetroStyle.fromId(
+            String.valueOf(keyed.get(EditSession.Keyed.EFFECT))).usesCrt();
+        if (crt && was) return;
+        mSession.setKeyedChoice(EditSession.Keyed.EFFECT, crt ? mLastCrt : id);
+        refresh();
+        if (!crt) return;
+        mCrtRowsDue = true;
+        if (mSheetTravel > 0) setSheetRaised(true);
+        if (mCrtRowsDue && !mRise.moving()) revealCrtRows();
+    }
+
+    /** The CRT's rows came in and are to be scrolled into view once the sheet stands. */
+    private boolean mCrtRowsDue;
+
+    /** The CRT's rows come in below the effects: where the sheet is too low for all of them, up to the last. */
+    private void revealCrtRows() {
+        mCrtRowsDue = false;
+        View last = mControlStyleRow;
+        if (last == null) return;
+        // Laid out first: they may have come in on this very frame.
+        androidx.core.view.OneShotPreDrawListener.add(last, () -> {
+            if (last != mControlStyleRow || !last.isShown()) return;
+            // Clear of the system's bar, which the sheet runs on under.
+            androidx.core.view.WindowInsetsCompat insets = androidx.core.view.ViewCompat.getRootWindowInsets(last);
+            int bar = insets == null ? 0
+                : insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom;
+            last.requestRectangleOnScreen(new android.graphics.Rect(0, 0, last.getWidth(), last.getHeight() + bar));
+        });
+        last.invalidate();
+    }
+
+    /** The CRT's rows as the settings are, gone while the effect is none of them. */
+    private void refreshCrt(@NonNull EditSession.Keyed keyed,
+                            @NonNull com.termux.app.terminal.PaneRetroStyle effect, int accent, int hairline) {
+        if (mCrtColourRow == null || mControlStyleRow == null) return;
+        setVisible(mCrtColourRow, effect.usesCrt());
+        setVisible(mControlStyleRow, effect.usesCrt());
+        if (!effect.usesCrt()) return;
+        int primary = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary, accent);
+        for (Chip chip : mCrtColourChips) {
+            com.termux.app.terminal.PaneRetroStyle style = com.termux.app.terminal.PaneRetroStyle.fromId(chip.value);
+            showSwatch(chip.view, style == com.termux.app.terminal.PaneRetroStyle.CRT ? 0
+                : com.termux.app.chrome.RetroCase.lightOf(style, primary));
+            showChip(chip.view, style == effect, accent);
+        }
+        com.termux.app.chrome.RetroCase.Finish controls = com.termux.app.chrome.RetroCase.Finish.ofControls(
+            String.valueOf(keyed.get(EditSession.Keyed.CONTROL_STYLE)));
+        for (StyleChoice choice : mControlTiles) {
+            choice.cell.setSelected(choice.finish == controls);
+            choice.tile.show(java.util.Objects.requireNonNull(
+                com.termux.app.chrome.RetroCase.of(effect, choice.finish, primary)),
+                choice.finish == controls, accent, hairline);
+        }
+    }
+
+    /** A dot of {@code colour} before the chip's name, or the sign for none at 0. */
+    private void showSwatch(@NonNull TextView chip, int colour) {
+        Object shown = chip.getTag();
+        if (shown instanceof Integer && (Integer) shown == colour) return;
+        chip.setTag(colour);
+        android.graphics.drawable.Drawable swatch;
+        if (colour == 0) {
+            swatch = androidx.appcompat.content.res.AppCompatResources.getDrawable(chip.getContext(),
+                R.drawable.ic_ms_block);
+            if (swatch != null) swatch = swatch.mutate();
+        } else {
+            swatch = dotOf(colour);
+        }
+        int size = dp(colour == 0 ? 16 : 12);
+        if (swatch != null) swatch.setBounds(0, 0, size, size);
+        chip.setCompoundDrawablesRelative(swatch, null, null, null);
+    }
+
     /** The two strips as the settings are: the choice in force ringed, the effects at their sliders. */
     private void refreshSamples(@NonNull EditSession.Keyed keyed, int accent) {
         if (mTrailTiles.isEmpty()) return;
@@ -6458,10 +6686,13 @@ public final class EditModeController {
         }
         com.termux.app.terminal.PaneRetroStyle effect = com.termux.app.terminal.PaneRetroStyle.fromId(
             String.valueOf(keyed.get(EditSession.Keyed.EFFECT)));
+        if (effect.usesCrt()) mLastCrt = effect.id();
+        refreshCrt(keyed, effect, accent, hairline);
         for (SampleChoice choice : mEffectTiles) {
+            boolean crt = ANY_CRT.equals(choice.value);
             com.termux.app.terminal.PaneRetroStyle style =
-                com.termux.app.terminal.PaneRetroStyle.fromId(choice.value);
-            wear(choice, style == effect, accent, hairline);
+                com.termux.app.terminal.PaneRetroStyle.fromId(crt ? mLastCrt : choice.value);
+            wear(choice, crt ? effect.usesCrt() : style == effect, accent, hairline);
             if (mSamplePainter != null) {
                 choice.tile.wear(style, mSamplePainter,
                     keyedNumber(keyed, EditSession.Keyed.EFFECT_STRENGTH),

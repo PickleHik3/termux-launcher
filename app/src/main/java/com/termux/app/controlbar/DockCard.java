@@ -29,6 +29,13 @@ final class DockCard {
         mDensity = density;
     }
 
+    /** Whether the plates pass the corners as they scroll. */
+    private boolean mPassing;
+
+    void setPassing(boolean passing) {
+        mPassing = passing;
+    }
+
     void setDensity(float density) {
         mDensity = density;
     }
@@ -49,9 +56,14 @@ final class DockCard {
     /**
      * {@code rect}'s corners into the radii {@link #draw} and {@link #path} use, {@code ownPx} away
      * from the card's corners; returns whether any corner is not {@code ownPx}, so a caller can keep
-     * its plain round rect.
+     * its plain round rect. While the plates scroll past the corners each keeps its own.
      */
     boolean corners(@NonNull RectF rect, float ownPx) {
+        return !mPassing && cornersAtRest(rect, ownPx);
+    }
+
+    /** {@link #corners} for a piece that is cut to nothing else: the first and the last of a scroll run with the arc too. */
+    boolean cornersAtRest(@NonNull RectF rect, float ownPx) {
         if (mWidthPx <= 0f || mHeightPx <= 0f) return false;
         return ConcentricCorner.facingPx(rect.left, rect.top, rect.right, rect.bottom, mWidthPx, mHeightPx,
             mCard[0], mCard[1], mCard[2], mCard[3], ownPx, mDensity, mRadii);

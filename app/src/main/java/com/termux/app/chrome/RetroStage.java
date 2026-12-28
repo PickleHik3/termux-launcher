@@ -2,7 +2,6 @@ package com.termux.app.chrome;
 
 import android.app.Activity;
 
-import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -15,7 +14,7 @@ import com.termux.app.terminal.inappkeyboard.ScreenColours;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
- * The terminal effect across the whole window (ADR 0074): the lines over a Workspace, the lines on
+ * The terminal effect across the whole window (ADR 0077): the lines over a Workspace, the lines on
  * the ground round a bare window, and the equipment the chrome is dressed as ({@link RetroCaseSkin}),
  * moved together as the stack leaves Home. One per window; the window tells it when the stack moves
  * ({@link #sync}) and when the setting or the theme may have changed ({@link #wear}).
@@ -88,17 +87,18 @@ public final class RetroStage {
         return mStyle;
     }
 
-    /** Wears the effect of {@code settings}, its case made of {@code panel} and lit in {@code accent}. */
-    public void wear(@NonNull TermuxAppSharedPreferences settings, @ColorInt int panel, @ColorInt int accent) {
+    /** Wears the effect of {@code settings}, and a CRT's case in their control style. */
+    public void wear(@NonNull TermuxAppSharedPreferences settings) {
         // The Material CRT glows in the theme's primary: read before any screen is built with it.
-        PaneRetroStyle.setMaterialPrimary(
-            MaterialColors.getColor(mActivity, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4));
+        int primary = MaterialColors.getColor(mActivity, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
+        PaneRetroStyle.setMaterialPrimary(primary);
         // Before Android 13 no effect is drawn, so nothing is dressed for one either.
         mStyle = PaneRetroEffect.available() ? PaneRetroStyle.fromId(settings.getTerminalRetroEffect()) : PaneRetroStyle.NONE;
         float amount = RetroTuning.amount(settings.getTerminalRetroStrength());
         if (lines() != null) mLines.setLook(mStyle, amount);
         if (ground() != null) mGround.setLook(mStyle, amount);
-        boolean changed = skin().setCase(RetroCase.of(mStyle, panel, accent));
+        boolean changed = skin().setCase(RetroCase.of(mStyle,
+            RetroCase.Finish.ofControls(settings.getTerminalRetroControls()), primary));
         sync();
         mHost.onWorn(changed);
     }
@@ -108,7 +108,7 @@ public final class RetroStage {
         if (lines() == null) return;
         RetroCaseSkin skin = skin();
         float share = mHost.workspaceShare();
-        // A set's lines are its screens' own: over plastic there are none.
+        // The lines are the screens' own: over the case there are none.
         mLines.setShare(skin.worn() != null ? 0f : share);
         RetroCase before = skin.inFront();
         skin.setShare(share);
@@ -131,6 +131,11 @@ public final class RetroStage {
     public ScreenColours keyboardColours(int opacityPercent) {
         RetroCase worn = skin().worn();
         return worn == null ? null : ScreenColours.of(worn, opacityPercent);
+    }
+
+    /** The case's texture on the keyboard's bed under {@code colours}; glass (null) keeps it until its fade has taken it down. */
+    public void dress(@NonNull KeyboardBed bed, @Nullable ScreenColours colours) {
+        if (colours != null) bed.setFinish(colours.isCase() ? skin() : null);
     }
 
     /** Whether any lines follow what moves behind them ({@link RetroVeilView#followsBehind}). */

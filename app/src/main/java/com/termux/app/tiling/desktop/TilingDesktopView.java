@@ -537,10 +537,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (mHomeFloats != null) for (FloatFrame floating : mHomeFloats.mFrames.values()) floating.restyle();
     }
 
-    /** The equipment the Workspaces' panes are the screens of while a screen effect is on. */
+    /** What the Workspaces' panes stand in cabinets of while a CRT is on; null where they keep their glass. */
     @Nullable private com.termux.app.chrome.RetroCase mRetroCase;
 
     @Nullable private com.termux.app.chrome.RetroCaseSkin mRetroSkin;
+    /** What the skin wore when the panes last took it. */
+    @Nullable private com.termux.app.chrome.RetroCase mRetroWorn;
 
     /** Under a CRT a shell is the screen of a set: draws the cabinet round it, into {@code kept} when there is one. */
     @Nullable
@@ -593,8 +595,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The panes stand in cabinets of what {@code skin} wears, their title bars a strip of it; their own glass while it wears none. */
     void setRetroCase(@NonNull com.termux.app.chrome.RetroCaseSkin skin) {
         mRetroSkin = skin;
-        if (java.util.Objects.equals(skin.worn(), mRetroCase)) return;
-        mRetroCase = skin.worn();
+        com.termux.app.chrome.RetroCase worn = skin.worn();
+        com.termux.app.chrome.RetroCase frame = worn == null ? null : worn.frame;
+        // Another control style leaves the cabinets as they are, but not a title line on the slab.
+        if (java.util.Objects.equals(worn, mRetroWorn)) return;
+        mRetroWorn = worn;
+        mRetroCase = frame;
         setLook(mLook);
     }
 
@@ -5623,8 +5629,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 : beside ? mClear.barTopPx : mBareReachPx);
             boolean gap = beside && !mTabBar.atBottom();
             changed |= mTabBar.setCameraGap(gap ? mClear.gapFromPx : 0f, gap ? mClear.gapToPx : 0f);
-            changed |= mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this)) | mTabBar.setCase(mRetroCase);
+            changed |= mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this)) | mTabBar.setCase(barCase());
             return changed;
+        }
+
+        /** What the bar is a piece of: its pane's cabinet, or, as a title line, the slab the chrome draws it on. */
+        @Nullable
+        private com.termux.app.chrome.RetroCase barCase() {
+            return !lineWanted() ? mRetroCase : mRetroWorn;
         }
 
         /** The corner the bar lays its parts in from: the line's own while it is one, else the pane's. */
@@ -5879,7 +5891,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 return;
             }
             mRadiusPx = radius;
-            if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity(), paneTint(this)) | mTabBar.setCase(mRetroCase)) invalidate();
+            if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity(), paneTint(this)) | mTabBar.setCase(barCase())) invalidate();
             if (mTabBar != null && mTabBar.setGround(dragGroundColour())) invalidate();
             if (mTabBar != null) mTabBar.prepare();
             mRim.setCornerRadius(radius);
@@ -6144,7 +6156,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             wearGround();
             if (mTabBar != null) {
                 mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this));
-                mTabBar.setCase(mRetroCase);
+                mTabBar.setCase(barCase());
                 mTabBar.setGround(dragGroundColour());
                 mTabBar.prepare();
             }
@@ -6612,7 +6624,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mVeil.setStyle(Paint.Style.FILL);
             }
             // A terminal draws its lines with its text.
-            if (mRetroCase != null && mRetroLines != null && mGround != GROUND_SHELL && linedBox(mCovered)) {
+            if (mRetroSkin != null && mRetroSkin.worn() != null && mRetroLines != null && mGround != GROUND_SHELL && linedBox(mCovered)) {
                 mRetroLines.drawOver(canvas, this, mCovered);
             }
             drawCabinet(canvas);

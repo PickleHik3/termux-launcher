@@ -16,7 +16,6 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.chrome.RetroCase;
 import com.termux.app.chrome.RetroCaseSkin;
-import com.termux.app.material.M3;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.PaneRetroEffect;
 import com.termux.app.terminal.PaneRetroStyle;
@@ -161,10 +160,8 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
      */
     @Nullable private RetroCase caseWorn() {
         if (!isCased()) return null;
-        Context context = getContext();
-        return RetroCase.of(ownScreenEffect(),
-            M3.color(context, com.termux.shared.R.attr.termuxColorSurfacePanelHigh, R.color.termux_surface_panel_high),
-            style().primary);
+        // Only its cabinet is drawn, which is the same in every control style.
+        return RetroCase.of(ownScreenEffect(), RetroCase.Finish.GRAPHITE, style().primary);
     }
 
     boolean isCased() {
