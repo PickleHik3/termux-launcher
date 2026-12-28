@@ -668,6 +668,7 @@ final class AssistantChatView extends LinearLayout {
 
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
 
+    @androidx.annotation.VisibleForTesting
     @NonNull RecyclerView thread() { return thread; }
 
     @NonNull AssistantComposer composer() { return composer; }
