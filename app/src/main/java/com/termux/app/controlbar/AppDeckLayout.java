@@ -223,6 +223,11 @@ public final class AppDeckLayout {
          */
         public boolean oneLine;
         /**
+         * Whether one page more, not of its own apps, follows them: the frequent apps', which
+         * {@link FrequentDeck} fills. With no app of its own it is the only page. Set before {@link #place}.
+         */
+        public boolean extraPage;
+        /**
          * Whether the container is drawn round the icons, and whether they are reflected, as the
          * user switched them: what is off leaves its room to the icons. Set before {@link #place}.
          */
@@ -335,6 +340,8 @@ public final class AppDeckLayout {
             perRow = wanted <= 0 ? fit : Math.min(wanted, fit);
             perPage = perRow * rows;
             pages = oneLine ? 1 : pageCount(this.apps, perPage);
+            if (oneLine) extraPage = false;
+            else if (extraPage && this.apps > 0) pages++;
             rowsTop = deckTop;
             rowsPx = Math.max(0f, deckBottom - deckTop);
             iconCentreY = centreY(iconDp * density / 2f, airDp * density, density);
@@ -397,9 +404,14 @@ public final class AppDeckLayout {
             return shownScale;
         }
 
-        /** Whether the deck holds nothing: no app, no cell before the apps. */
+        /** Whether the deck holds nothing: no app, no cell before the apps, no {@link #extraPage}. */
         public boolean isEmpty() {
-            return apps + leading == 0;
+            return apps + leading == 0 && !extraPage;
+        }
+
+        /** The pages of its own apps, before the {@link #extraPage}: none when that is all it has. */
+        public int ownPages() {
+            return extraPage ? pages - 1 : pages;
         }
 
         /** The page app {@code index} stands on. */
@@ -438,9 +450,9 @@ public final class AppDeckLayout {
          * page). A carried app opens one more cell while it is over a short deck.
          */
         public void spread(int shown) {
-            cells = perRow <= 0 ? 0 : pages > 1 ? perRow : Math.max(1, Math.min(perRow, shown));
+            cells = perRow <= 0 ? 0 : ownPages() > 1 ? perRow : Math.max(1, Math.min(perRow, shown));
             // A page not yet full fills its rows in order: the rows in use share the height.
-            rowsShown = perRow <= 0 || pages > 1 ? rows
+            rowsShown = perRow <= 0 || ownPages() > 1 ? rows
                 : Math.max(1, Math.min(rows, (Math.max(1, shown) + perRow - 1) / perRow));
             rowPx = rowsPx / rowsShown;
             if (iconGapPx >= 0f) {
@@ -513,6 +525,7 @@ public final class AppDeckLayout {
             container = other.container;
             reflection = other.reflection;
             fullPage = other.fullPage;
+            extraPage = other.extraPage;
             largestIconScale = other.largestIconScale;
             iconGapPx = other.iconGapPx;
             slotsLeft = other.slotsLeft;

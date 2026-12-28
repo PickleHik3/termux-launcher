@@ -19,8 +19,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 /**
  * The status bar's own page: the Appearance row (which indicators the bar shows, its clock and
  * the temperature unit are the editor's Status bar card), the place the weather follows when it
- * should not follow the device, and the gap the row leaves for the camera. Pinned notifications, and the rules that decide which ones stay pinned, live on the Notifications page;
- * the last row here links to it.
+ * should not follow the device, and the gap the row leaves for the camera.
  *
  * <p>Splits the status half out of the old combined Terminal &amp; status page; the terminal half
  * is now {@link TerminalPreferencesFragment}. The clock's face and position, and the status bar's

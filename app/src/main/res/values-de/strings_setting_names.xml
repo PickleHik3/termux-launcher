@@ -13,7 +13,7 @@
     <string name="setting_wallpaper_parallax_name">Parallaxe des Hintergrundbilds</string>
     <string name="setting_wallpaper_parallax_line">Bewegt das Hintergrundbild leicht, wenn Seiten und Fenster gleiten.</string>
     <string name="setting_dock_hints_name">Hinweise zu Dock-Tasten</string>
-    <string name="setting_dock_hints_line">Halte eine Dock-Taste, um zu sehen, was sie tut. Schalte es aus, um die Taste selbst zu halten, wie in Termux.</string>
+    <string name="setting_dock_hints_line">Halte eine Dock-Taste wie „Bereiche einpassen“, um zu sehen, was sie tut. Tasten wie Ctrl und Apps haben keinen Hinweis.</string>
     <string name="setting_dock_swipe_name">Auf dem Dock wischen, um zu wechseln</string>
     <string name="setting_dock_swipe_line">Wische auf dem Dock oder der Titelleiste eines Fensters, um zum nächsten Fenster oder Workspace zu gehen.</string>
     <string name="setting_dock_swipe_direction_name">Wischrichtung</string>

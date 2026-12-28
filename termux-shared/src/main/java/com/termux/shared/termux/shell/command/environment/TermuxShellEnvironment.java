@@ -42,6 +42,9 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
      */
     public static final String ENV_LAUNCHER_PANE = "TERMUX_LAUNCHER_PANE";
 
+    /** Set for a shell whose welcome ({@code motd.sh}) shows its logo arriving; elsewhere it stands still. */
+    public static final String ENV_LAUNCHER_WELCOME = "TERMUX_LAUNCHER_WELCOME";
+
     /** Where {@code tlstore} and other tools put the programs the user adds in their home folder. */
     private static final String USER_BIN_DIR_PATH = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin";
 

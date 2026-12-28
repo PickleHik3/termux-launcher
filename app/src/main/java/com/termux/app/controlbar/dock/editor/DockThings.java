@@ -1386,13 +1386,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                                                               @NonNull com.termux.app.controlbar.dock.DockAct act) {
         com.termux.app.launcher.data.LauncherAppDataProvider provider =
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context);
-        String activity = act.activity();
-        com.termux.app.launcher.model.LauncherAppEntry entry = activity == null ? null
-            : provider.findByRef(new com.termux.app.launcher.model.AppRef(act.packageName(), activity));
-        if (entry == null) entry = provider.findDefaultByPackage(act.packageName());
+        com.termux.app.launcher.model.LauncherAppEntry entry = DockEditorCards.appOf(context, act);
         android.graphics.drawable.Drawable icon = entry == null ? null : provider.icons().peek(entry);
         android.graphics.drawable.Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
-        return state == null ? null : state.newDrawable().mutate();
+        if (state == null) return null;
+        icon = state.newDrawable().mutate();
+        if (com.termux.app.launcher.LauncherEntries.wearsGlyph(entry)) icon.setTint(DockEditorLook.ink(context));
+        return icon;
     }
 
     /** The glyph the carry falls back to, dp. */

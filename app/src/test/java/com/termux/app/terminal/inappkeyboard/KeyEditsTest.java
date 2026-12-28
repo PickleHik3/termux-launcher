@@ -76,17 +76,6 @@ public class KeyEditsTest {
     }
 
     @Test
-    public void aKeyWithAnEditedTapIsStillFoundInTheSplitKeyboard() {
-        KeyboardData shipped = layout("qwerty", KeyEdits.NONE);
-        String q = identity(shipped, "q");
-        String r = identity(shipped, "r");
-        KeyEdits edits = KeyEdits.NONE.with(q, 0, "esc").with(r, 0, KeyEdits.NOTHING);
-        KeyboardData split = juloo.keyboard2.LayoutModifier.split(layout("qwerty", edits), 2f);
-        assertEquals(KeyValue.getKeyByName("esc"), keyNamed(split, q).keys[0]);
-        assertNull(keyNamed(split, r).keys[0]);
-    }
-
-    @Test
     public void aClearedSlotIsEmptyAndAResetKeyIsAsShipped() {
         KeyboardData shipped = layout("qwerty", KeyEdits.NONE);
         String q = identity(shipped, "q");
@@ -109,23 +98,23 @@ public class KeyEditsTest {
         KeyEdits edits = KeyEdits.NONE
             .with("Char:a", 0, "esc")
             .with("Char:a", 3, KeyEdits.NOTHING)
-            .with("Keyevent:Esc", 8, KeyEdits.toolKey("keyboard.set_form:form=split"));
+            .with("Keyevent:Esc", 8, KeyEdits.toolKey("keyboard.set_form:form=floating"));
         assertEquals(edits, KeyEdits.parse(edits.stored()));
         assertEquals(KeyEdits.NONE, KeyEdits.parse("garbage line\n1 2"));
     }
 
     @Test
     public void anActionsArgumentsRideOnItsToolKey() {
-        String key = KeyEdits.toolKey("keyboard.set_form:form=split");
+        String key = KeyEdits.toolKey("keyboard.set_form:form=floating");
         KeyValue value = KeyValue.getKeyByName(key);
         assertEquals(KeyValue.Kind.Launcher_tool, value.getKind());
-        assertEquals("keyboard.set_form:form=split",
+        assertEquals("keyboard.set_form:form=floating",
             KeyEdits.dockAction(value.getLauncherTool().toolId));
         assertEquals("pane.split", KeyEdits.dockAction(
             KeyValue.getKeyByName(KeyEdits.toolKey("pane.split")).getLauncherTool().toolId));
         // What the tool itself is handed when the key runs.
         String toolId = value.getLauncherTool().toolId;
         assertEquals("keyboard.set_form", KeyEdits.toolIdOf(toolId));
-        assertEquals(java.util.Collections.singletonMap("form", "split"), KeyEdits.toolArguments(toolId));
+        assertEquals(java.util.Collections.singletonMap("form", "floating"), KeyEdits.toolArguments(toolId));
     }
 }

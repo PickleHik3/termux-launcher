@@ -97,9 +97,9 @@ icon or folder on a Home page for its own card.
 
 The windows, in tabs:
 
-- **Look**: the panes' **Opacity** and **Blur**, **Border colour**, **Wallpaper tint** (shades the
-  wallpaper between and around windows), **Dim other panes** and the **Screen effect**, such as
-  CRT. See [Look and themes](Look_And_Themes.md).
+- **Look**: the **Screen effect**, such as CRT, then the panes' **Opacity** and **Blur**, **Border
+  colour**, **Wallpaper tint** (shades the wallpaper between and around windows) and **Dim other
+  panes**. See [Look and themes](Look_And_Themes.md).
 - **Shape**: **Frame a single terminal** and **Frame a single Display** (a pane alone on the screen
   keeps its border), **Corner radius**, **Gap between panes**, **Title bar position**, where the
   **Workspaces** stand and **Fold panes into tabs**.
@@ -135,7 +135,8 @@ miniature rings both. See [Keyboard](Keyboard.md).
 
 The Dock, the keyboard and windows can hold their own Opacity and Blur instead of following Global.
 The mark beside the slider shows which: a link follows Global, a broken link is the surface's own.
-Tap the broken link for **Follow Global**. Sheets, menus and Home widgets always wear the Look.
+Tap the broken link for **Follow Global**. The app drawer, search and menus match the Dock. Home
+widgets always wear the Look.
 
 While you drag Opacity or Blur, a meter beside the slider shows how readable text will be on
 screen. Below readable it turns amber and offers **Dim wallpaper** in one tap. Nothing is blocked.

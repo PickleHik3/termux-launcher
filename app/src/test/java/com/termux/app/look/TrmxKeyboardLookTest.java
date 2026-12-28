@@ -91,7 +91,9 @@ public class TrmxKeyboardLookTest {
     @Test
     public void theKeyboardWearsGlobalsTint() {
         store.setTint(TrmxLookStore.TINT_TERTIARY);
-        assertEquals(TrmxLookStore.TINT_TERTIARY, look.tintHue("secondary"));
+        assertEquals(TrmxLookStore.TINT_TERTIARY, look.tintHue());
+        store.setTint(TrmxLookStore.TINT_AUTO);
+        assertEquals("primary", look.tintHue());
     }
 
     @Test

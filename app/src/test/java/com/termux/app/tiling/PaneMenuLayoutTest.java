@@ -57,7 +57,7 @@ public class PaneMenuLayoutTest {
         TilingStack stack = withShells(3);
         ScrollingLayoutPolicy.Layout layout = layoutOf(stack);
 
-        ScrollingLayoutPolicy.Layout max = MaximisedLayout.over(layout, 2, 640f, W, H);
+        ScrollingLayoutPolicy.Layout max = MaximisedLayout.over(layout, 2, 640f, W, H, 0f, 0f);
 
         assertEquals(1, max.placements.size());
         ScrollingLayoutPolicy.Placement p = max.placements.get(0);
@@ -74,7 +74,7 @@ public class PaneMenuLayoutTest {
         TilingStack stack = withShells(2);
         ScrollingLayoutPolicy.Layout layout = layoutOf(stack);
 
-        assertSame(layout, MaximisedLayout.over(layout, 99, 0f, W, H));
+        assertSame(layout, MaximisedLayout.over(layout, 99, 0f, W, H, 0f, 0f));
     }
 
 }

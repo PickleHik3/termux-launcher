@@ -1268,7 +1268,7 @@ public final class ChromeInk {
     @ColorInt
     public int popupInk(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase,
                         @ColorInt int themeInk) {
-        int face = face(screenRect, opacity, tintBase, true);
+        int face = face(screenRect, opacity, tintBase, Ground.AS_DRAWN);
         if (Color.alpha(face) == 0) return themeInk;
         return GlassInk.faceInk(face, themeInk, mLevel.target(OnGlass.TARGET_BODY_TEXT));
     }
@@ -1280,20 +1280,41 @@ public final class ChromeInk {
      */
     @ColorInt
     public int raisedFace(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase) {
-        return face(screenRect, opacity, tintBase, false);
+        return face(screenRect, opacity, tintBase, Ground.NONE);
     }
 
-    /** The face at {@code screenRect}: the wallpaper, under the ground drawn there if {@code ground}, under the glass's tint. */
+    /**
+     * The face the app drawer's card shows at {@code screenRect}, opaque: as {@link #raisedFace},
+     * with the page's tint laid whole over the stored frame, windows included, as its frost lays
+     * it ({@link GroundUnderGlass}). {@link Color#TRANSPARENT} while nothing can be read there.
+     */
     @ColorInt
-    private int face(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase, boolean ground) {
+    public int drawerFace(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase) {
+        return face(screenRect, opacity, tintBase, Ground.WHOLE);
+    }
+
+    /** What of the page's tint lies between the wallpaper and a glass. */
+    private enum Ground {
+        NONE,
+        /** As the page draws it: a window is a hole in it. */
+        AS_DRAWN,
+        /** Whole, windows included. */
+        WHOLE
+    }
+
+    /** The face at {@code screenRect}: the wallpaper, under {@code ground}, under the glass's tint. */
+    @ColorInt
+    private int face(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase,
+                     @NonNull Ground ground) {
         readMode();
         Rect root = new Rect();
         toRootSpace(screenRect, root);
         WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, root);
         if (!answer.sampled) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
-        return WallpaperInk.faceOf(answer.wallpaper, ground ? windowDimUnder(root) : Color.TRANSPARENT,
-            tintBase, clamped);
+        int tint = ground == Ground.NONE ? Color.TRANSPARENT
+            : ground == Ground.WHOLE ? mSurfaces.groundUnder(root) : windowDimUnder(root);
+        return WallpaperInk.faceOf(answer.wallpaper, tint, tintBase, clamped);
     }
 
     /**
@@ -3246,14 +3267,13 @@ public final class ChromeInk {
     @NonNull private GlassColour mColour = GlassColour.NONE;
 
     /**
-     * {@code color} through the colour the glass program applies (Vibrancy, the frame tint),
-     * as the frame used to carry it baked. The matrix is rebuilt only when the colour moves.
+     * {@code color} through the colour the glass program applies (Vibrancy), as the
+     * frame used to carry it baked. The matrix is rebuilt only when the colour moves.
      */
     @ColorInt
     private int glassColour(@ColorInt int color) {
         int vibrancy = mBlurCache.glassVibrancyPercent();
-        int tint = mBlurCache.glassFrameTint();
-        if (!mColour.is(vibrancy, tint)) mColour = GlassColour.of(vibrancy, tint);
+        if (!mColour.is(vibrancy)) mColour = GlassColour.of(vibrancy);
         return GlassVibrancy.apply(mColour.matrix(), color);
     }
 

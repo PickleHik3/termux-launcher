@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import com.termux.R;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -19,14 +20,16 @@ final class MotdScript {
     // Keep the entire graphics payload of each chunk under Kitty's 4096-byte limit.
     private static final int CHUNK = 4000;
 
+    /** The script, looking for the logo's animation ({@code TlstoreInstaller#MOTION_ASSETS}) in {@code motionDir}. */
     @NonNull
-    static InputStream open(@NonNull Context context) throws IOException {
+    static InputStream open(@NonNull Context context, @NonNull File motionDir) throws IOException {
         String template = new String(asset(context, "motd.sh"), StandardCharsets.UTF_8);
-        String labels = assignment("tools", context.getString(R.string.motd_tools))
-            + assignment("editors", context.getString(R.string.motd_editors))
-            + assignment("guide", context.getString(R.string.motd_guide))
-            + assignment("support", context.getString(R.string.motd_support))
-            + assignment("termux_guides", context.getString(R.string.motd_termux_guides));
+        String labels = assignment("tools", context.getString(R.string.motd_tools, "<tlstore>"))
+            + assignment("links", context.getString(R.string.motd_links,
+                "<" + context.getString(R.string.motd_guide) + ">",
+                "<" + context.getString(R.string.motd_report) + ">"))
+            + assignment("termux_guides", "<" + context.getString(R.string.motd_termux_guides) + ">")
+            + assignment("motion", motionDir.getPath());
         String script = template.replace(": # @dark@", header(asset(context, "motd/dark.png")))
             .replace(": # @light@", header(asset(context, "motd/light.png")))
             .replace("# @labels@", labels);

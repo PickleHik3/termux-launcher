@@ -70,7 +70,6 @@ public class TrmxSettingsTreeTest {
     @Test
     public void theOldExtraKeysStripIsGone() {
         // The old strip's switch and editor are gone: one action arranges the Dock instead.
-        assertNull(TrmxSettingsTree.setting(SettingDeclarations.TRMX_EXTRA_KEYS.id));
         assertNull(TrmxSettingsTree.linkTo(PAGES + "ExtraKeysEditorFragment"));
         assertTrue(keys(TrmxSettingsTree.Group.KEYBOARD).contains(
             TrmxSettingsTree.ACTION_KEY_PREFIX + TrmxSettingsTree.ACTION_ARRANGE_DOCK));
@@ -174,26 +173,25 @@ public class TrmxSettingsTreeTest {
         assertEquals(1, clipboard.pages.size());
         // v1's pages Trmx does not open are not reached.
         assertNull(TrmxSettingsTree.routeTo(PAGES + "StatusBarPreferencesFragment"));
-        assertNull(TrmxSettingsTree.routeTo(PAGES + "EssentialNotificationRulesFragment"));
     }
 
     /** Declarations of rows that retire with v1's surfaces. */
     private static final Set<String> RETIRED_IDS = new HashSet<>(Arrays.asList(
-        SettingDeclarations.PAGE_TRANSITION.id, SettingDeclarations.DOCK_STYLE.id,
+        SettingDeclarations.DOCK_STYLE.id,
         SettingDeclarations.STATUS_BATTERY.id, SettingDeclarations.STATUS_MEDIA.id,
         SettingDeclarations.STATUS_WEATHER.id, SettingDeclarations.STATUS_CLOCK_AM_PM.id,
         SettingDeclarations.NOTIFICATION_BADGE_STYLE.id));
 
     /**
      * v1's pages holding retired rows: Shell and Start in (General), Empty Workspace and the Layout
-     * editor rows (Home, Windows), Autocorrect (Typing), pinned notifications, Minimal mode and
+     * editor rows (Home, Windows), Autocorrect (Typing), Minimal mode and
      * page transition (General), dock styles (Dock), status bar rows, the floating and split
      * keyboard (Keyboard), and looks (Performance, Appearance).
      */
     private static final Set<String> RETIRED_PAGES = new HashSet<>(Arrays.asList(
         PAGES + "GeneralPreferencesFragment", PAGES + "HomePreferencesFragment",
         PAGES + "TerminalWindowsPreferencesFragment", PAGES + "TerminalPreferencesFragment",
-        PAGES + "KeyboardTypingPreferencesFragment", PAGES + "EssentialNotificationRulesFragment",
+        PAGES + "KeyboardTypingPreferencesFragment",
         PAGES + "LauncherPreferencesFragment", PAGES + "StatusBarPreferencesFragment",
         PAGES + "KeyboardPreferencesFragment",
         PAGES + "TermuxStylePreferencesFragment", PAGES + "NotificationsPreferencesFragment"));

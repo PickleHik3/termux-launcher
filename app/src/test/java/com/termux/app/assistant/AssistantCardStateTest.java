@@ -14,6 +14,11 @@ import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.app.assistant.agent.ToolContext;
+import com.termux.app.look.MemoryLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.settings.TrmxLookSettingsAdapter;
 import com.termux.shared.termux.settings.registry.InMemorySettingStore;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingRefresh;
@@ -33,6 +38,8 @@ import org.robolectric.annotation.GraphicsMode;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -145,6 +152,43 @@ public class AssistantCardStateTest {
         assertEquals("6", registry.get("cutout.inset"));
         assertTrue(cards.undo(answer, registry, applier));
         assertEquals("10", registry.get("cutout.inset"));
+    }
+
+    /** The Dock's Opacity shows the Look's number until it is set: after Undo it follows the Look again. */
+    @Test
+    public void undoHasAValueThatFollowedFollowAgain() {
+        TrmxLookStore look = new StoredTrmxLookStore(new MemoryLookStore());
+        SettingsRegistry looks = new SettingsRegistry(which -> new InMemorySettingStore(), Collections.emptyList(),
+            Collections.singletonList(new TrmxLookSettingsAdapter(look, () -> { })));
+        String id = "look.control-bar.opacity", shown = looks.get(id);
+        long answer = askBigger(store.createChat(1));
+        cards.put(answer, SettingsCard.changes(Collections.singletonList(
+            new SettingsCard.Item(id, "Dock opacity", shown, "35", shown, "35")), Collections.emptyList()));
+        assertTrue(cards.apply(answer, looks, applier));
+        assertEquals("35", looks.get(id));
+        assertTrue(cards.undo(answer, looks, applier));
+        assertTrue("it holds no value of its own", looks.follows(id));
+        assertEquals(shown, looks.get(id));
+    }
+
+    /** The same for a value an online model set itself: twice in one answer, then one Undo. */
+    @Test
+    public void undoOfAnAgentsChangeHasTheValueFollowAgain() throws Exception {
+        TrmxLookStore look = new StoredTrmxLookStore(new MemoryLookStore());
+        SettingsRegistry looks = new SettingsRegistry(which -> new InMemorySettingStore(), Collections.emptyList(),
+            Collections.singletonList(new TrmxLookSettingsAdapter(look, () -> { })));
+        String id = "look.control-bar.opacity", shown = looks.get(id);
+        long answer = askBigger(store.createChat(1));
+        AssistantLauncherTool tool = new AssistantLauncherTool(() -> looks, () -> applier, cards);
+        File here = ApplicationProvider.getApplicationContext().getCacheDir();
+        ToolContext context = new ToolContext(1, answer, here, here, () -> false, piece -> { }, new HashSet<>());
+        for (String value : new String[] {"35", "40"}) {
+            tool.run(new JSONObject().put("action", "settings_set").put("id", id).put("value", value), context);
+            assertEquals(value, looks.get(id));
+        }
+        assertTrue(cards.undo(answer, looks, applier));
+        assertTrue("it holds no value of its own", looks.follows(id));
+        assertEquals(shown, looks.get(id));
     }
 
     @Test

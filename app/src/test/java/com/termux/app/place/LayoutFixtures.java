@@ -32,7 +32,7 @@ public final class LayoutFixtures {
     public static final PlaceLayout HOME = layout(true, KeyboardForm.DOCKED);
 
     private static PlaceLayout layout(boolean home, @NonNull KeyboardForm form) {
-        return new PlaceLayout(PlaceOrientation.PORTRAIT, home, false, null, false, form, true);
+        return new PlaceLayout(PlaceOrientation.PORTRAIT, home, false, null, form, true);
     }
 
     /** One real layout and the screen it stands on. */

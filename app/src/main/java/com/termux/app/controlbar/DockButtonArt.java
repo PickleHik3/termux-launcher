@@ -121,6 +121,8 @@ final class DockButtonArt {
     @NonNull private final List<String> mLoading = new ArrayList<>();
     /** The icons were given back on a trim; nothing is read until the Dock is shown. */
     private boolean mReleased;
+    /** The Dock's window is in front ({@link #shown}, {@link #hidden}). */
+    private boolean mInFront;
     /** The catalogue was asked to tell its load for the entries wanted now. */
     private boolean mCatalogueAsked;
     /** Bumped by every new set, source, refresh or release: a load for an older one is dropped. */
@@ -338,7 +340,9 @@ final class DockButtonArt {
      * here is on screen) and read again when the Dock is shown ({@link #shown}).
      */
     void trim(int level) {
-        if (!releasesAt(level)) return;
+        // These are the levels of a hidden launcher. One heard with the Dock back in front came late,
+        // and nothing after it would read the icons again: they stay.
+        if (mInFront || !releasesAt(level)) return;
         release();
     }
 
@@ -359,10 +363,16 @@ final class DockButtonArt {
 
     /** The Dock is shown again: icons given back are read again. Whether there was anything to do. */
     boolean shown() {
+        mInFront = true;
         if (!mReleased) return false;
         mReleased = false;
         resolve();
         return true;
+    }
+
+    /** The Dock's window went out of sight: a trim may give the icons back. */
+    void hidden() {
+        mInFront = false;
     }
 
     /**

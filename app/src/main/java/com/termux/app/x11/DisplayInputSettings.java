@@ -7,16 +7,12 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.editmode.EditSession;
 import com.termux.app.fragments.settings.termux.X11DisplayPreferencesFragment;
-import com.termux.app.place.PlaceLayoutStore;
-import com.termux.app.place.PlaceOrientation;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
  * The Display's settings as edit mode's Display tab reads and writes them (its scale, {@link
  * EditSession.Keyed#TOUCH_MODE} and the keyboard rows): through the same store Settings › Linux
- * apps › Display writes, so a running Display hears each change, and the keyboard's mode through
- * the layout store, which holds it per orientation.
+ * apps › Display writes, so a running Display hears each change.
  */
 public final class DisplayInputSettings {
 
@@ -26,17 +22,7 @@ public final class DisplayInputSettings {
     static final String KEY_RESOLUTION_MODE = "displayResolutionMode";
     static final String KEY_SCALE = "displayScale";
 
-    /** {@link EditSession.Keyed#DISPLAY_KEYBOARD_MODE}'s two choices. */
-    public static final String MODE_OVERLAY = KeyboardMode.OVERLAY.storageValue();
-    public static final String MODE_RESIZE = KeyboardMode.RESIZE.storageValue();
-
-    /** What only the activity has. */
-    public interface Places {
-        @Nullable PlaceLayoutStore places();
-    }
-
     @NonNull private final Context mContext;
-    @NonNull private final Places mPlaces;
     @Nullable private X11DisplayPreferencesFragment.X11DisplayPreferencesDataStore mStore;
 
     /**
@@ -49,9 +35,8 @@ public final class DisplayInputSettings {
     private final android.os.Handler mMain = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable mWriteScale = this::writePendingScale;
 
-    public DisplayInputSettings(@NonNull Context context, @NonNull Places places) {
+    public DisplayInputSettings(@NonNull Context context) {
         mContext = context.getApplicationContext();
-        mPlaces = places;
     }
 
     /** Whether {@code key} is one of the Display tab's. */
@@ -61,7 +46,6 @@ public final class DisplayInputSettings {
             case EditSession.Keyed.TOUCH_MODE:
             case EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD:
             case EditSession.Keyed.DISPLAY_AUTO_KEYBOARD:
-            case EditSession.Keyed.DISPLAY_KEYBOARD_MODE:
                 return true;
             default:
                 return false;
@@ -70,8 +54,8 @@ public final class DisplayInputSettings {
 
     /**
      * The value of {@code key}, or null where there is none to show: the Display's store did not
-     * open, scale under a fixed or custom size, Auto keyboard before Linux apps are set up (it needs
-     * their input method), or no layout.
+     * open, scale under a fixed or custom size, or Auto keyboard before Linux apps are set up (it needs
+     * their input method).
      */
     @Nullable
     public Object get(@NonNull String key) {
@@ -91,12 +75,6 @@ public final class DisplayInputSettings {
             case EditSession.Keyed.DISPLAY_AUTO_KEYBOARD:
                 if (!GuiAppsSetupGuide.isSetUp(mContext)) return null;
                 return store().getBoolean(TERMUX_APP.KEY_X11_KEYBOARD_FOLLOWS_TEXT, true) ? 1 : 0;
-            case EditSession.Keyed.DISPLAY_KEYBOARD_MODE: {
-                PlaceLayoutStore places = mPlaces.places();
-                if (places == null) return null;
-                return modeValue(places.keyboardMode(PlaceOrientation.PORTRAIT),
-                    places.keyboardMode(PlaceOrientation.LANDSCAPE));
-            }
             default:
                 return null;
         }
@@ -120,14 +98,6 @@ public final class DisplayInputSettings {
             case EditSession.Keyed.DISPLAY_AUTO_KEYBOARD:
                 store().putBoolean(TERMUX_APP.KEY_X11_KEYBOARD_FOLLOWS_TEXT, (Integer) value != 0);
                 return true;
-            case EditSession.Keyed.DISPLAY_KEYBOARD_MODE: {
-                PlaceLayoutStore places = mPlaces.places();
-                if (places == null) return true;
-                KeyboardMode[] modes = modesOf((String) value);
-                places.setKeyboardMode(PlaceOrientation.PORTRAIT, modes[0]);
-                places.setKeyboardMode(PlaceOrientation.LANDSCAPE, modes[1]);
-                return true;
-            }
             default:
                 return false;
         }
@@ -141,25 +111,6 @@ public final class DisplayInputSettings {
         String mode = DisplayScaleSteps.modeForScale(percent);
         if (DisplayScaleSteps.MODE_SCALED.equals(mode)) store().putInt(KEY_SCALE, percent);
         store().putString(KEY_RESOLUTION_MODE, mode);
-    }
-
-    /** One value for both orientations while they agree, else {@code portrait,landscape}. */
-    @NonNull
-    static String modeValue(@NonNull KeyboardMode portrait, @NonNull KeyboardMode landscape) {
-        String common = DisplayKeyboardModeChoice.commonValue(portrait, landscape);
-        return common != null ? common : portrait.storageValue() + "," + landscape.storageValue();
-    }
-
-    /** The portrait and landscape modes {@code value} ({@link #modeValue}'s form) stands for. */
-    @NonNull
-    static KeyboardMode[] modesOf(@NonNull String value) {
-        int comma = value.indexOf(',');
-        if (comma < 0) {
-            KeyboardMode both = DisplayKeyboardModeChoice.modeOf(value);
-            return new KeyboardMode[] {both, both};
-        }
-        return new KeyboardMode[] {DisplayKeyboardModeChoice.modeOf(value.substring(0, comma)),
-            DisplayKeyboardModeChoice.modeOf(value.substring(comma + 1))};
     }
 
     @NonNull

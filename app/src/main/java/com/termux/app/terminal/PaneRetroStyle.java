@@ -82,8 +82,7 @@ public enum PaneRetroStyle {
     }
 
     /**
-     * True for a look the whole screen wears (the CRT family and the TFT), panes and chrome under
-     * one veil ({@link RetroVeil}); Starfield is the panes' alone.
+     * True for a look with lines ({@link RetroVeil}): the CRT family and the TFT. Starfield has none.
      */
     public boolean wearsVeil() {
         return this != NONE && this != STARFIELD;

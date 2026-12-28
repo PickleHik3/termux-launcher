@@ -161,6 +161,7 @@
     <string name="dock_things_form">Form</string>
     <string name="dock_quick_drawer">App-Drawer</string>
     <string name="dock_apps_az">A–Z-Reihe</string>
+    <string name="dock_apps_frequent">Seite mit häufigen Apps</string>
     <string name="dock_frequent_show">Zeigen</string>
     <string name="dock_frequent_show_all">Alle Apps</string>
     <string name="dock_frequent_show_linux">Linux-Apps</string>

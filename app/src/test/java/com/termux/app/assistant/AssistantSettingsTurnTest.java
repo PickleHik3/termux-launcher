@@ -201,16 +201,6 @@ public class AssistantSettingsTurnTest {
         assertEquals("4", stored("cutout.inset"));
     }
 
-    /** Slide only (#513): asking for a retired page effect changes nothing, so no card offers it. */
-    @Test
-    public void aRetiredPageEffectIsNotOfferedAsAChange() throws Exception {
-        transport.script = (body, sink) ->
-            sink.onEvent(toolCall("set_setting", "{\"id\":\"motion.page_transition\",\"value\":\"stack\"}"));
-        SettingsCard card = ask("change the page animation");
-        assertNotEquals(SettingsCard.Kind.CHANGES, card.kind);
-        assertEquals("slide", stored("motion.page_transition"));
-    }
-
     @Test
     public void noCallsAndNoTextIsNoMatchingSettingNotAnError() throws Exception {
         transport.script = (body, sink) -> { };
@@ -328,6 +318,14 @@ public class AssistantSettingsTurnTest {
         assertTrue(off.summary(), off.summary().startsWith("Animation speed: Normal → Off"));
         SettingsCard smaller = askWithText("set_setting cutout.inset 3", "about the camera a bit less");
         assertTrue(smaller.summary(), smaller.summary().startsWith("Room around the camera: 4 → 3"));
+    }
+
+    /** Its own leash is no answer of the Assistant's. */
+    @Test
+    public void whatIsSetForTheAssistantItselfIsNeitherOfferedNorLinked() {
+        AssistantSettingsTurn.Shortlist list = AssistantSettingsTurn.lookup(registry, "ask me before the assistant changes anything");
+        for (AssistantSettingsTurn.Candidate each : list.offered) assertFalse(each.declaration.id.startsWith("assistant."));
+        for (SettingDeclaration each : list.linked) assertFalse(each.id.startsWith("assistant."));
     }
 
     /** Until the reply ends there is no card yet, and the line would stand in the answer. */

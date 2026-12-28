@@ -177,11 +177,12 @@ final class PlaceDrawer {
         com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
         if (plastic == null || !plastic.hides()) {
             mKit.capsule.drawFill(canvas, mBadge, corner, placeBacking);
-            mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
+            mFill.setColor(mKit.onGlass(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA)));
             canvas.drawRoundRect(mBadge, corner, corner, mFill);
             mKit.capsule.drawFinish(canvas, mBadge, corner, mKit.ink, CapsuleLook.Role.PLACE);
         }
-        if (plastic != null) plastic.drawKey(canvas, mBadge, false, false, mKeyShape);
+        if (plastic != null) plastic.drawPiece(canvas, mBadge, com.termux.app.chrome.RetroCaseSkin.Piece.BADGE, false, false,
+            mKeyShape);
         float iconSize = dp(BADGE_ICON_DP);
         float x = mBadge.left + dp(8f);
         Drawable icon = rows.home ? mHomeIcon : rows.badgeKind == null ? null : mKindIcons.get(rows.badgeKind);

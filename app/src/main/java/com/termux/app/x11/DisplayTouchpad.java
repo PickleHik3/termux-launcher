@@ -1,7 +1,6 @@
 package com.termux.app.x11;
 
 import android.content.Context;
-import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -36,7 +35,6 @@ public final class DisplayTouchpad {
         float dpToPx(float dp);
     }
 
-    @NonNull private final Context mContext;
     @NonNull private final Host mHost;
     @NonNull private final DisplayServer mDisplayServer;
     @NonNull private final DisplayKeys mDisplayKeys;
@@ -56,10 +54,9 @@ public final class DisplayTouchpad {
     /** Set while the frame the touchpad stands in is being raised or lowered for the pad's sake. */
     private boolean mRaisingDisplayFrameKeyboard;
 
-    public DisplayTouchpad(@NonNull android.content.Context context, @NonNull Host host,
+    public DisplayTouchpad(@NonNull Host host,
                            @NonNull DisplayServer displayServer, @NonNull DisplayKeys displayKeys,
                            @NonNull DisplayTouchpadSeat seat) {
-        mContext = context;
         mHost = host;
         mDisplayServer = displayServer;
         mDisplayKeys = displayKeys;
@@ -225,13 +222,6 @@ public final class DisplayTouchpad {
         }
         boolean wanted = ours
             && mHost.frameContent().content() == DisplayFrameContentPolicy.Content.PAD;
-        float density = mContext.getResources().getDisplayMetrics().density;
-        // The pad stands in a split keyboard's parting, so while it is wanted the keyboard parts
-        // wide enough to point in and both halves shrink toward the edges; mouse mode off gives
-        // the user's own parting back. A parting that moved is a relayout the pad has to wait
-        // for before it can be sized to it.
-        boolean parting = mHost.inAppKeyboard() != null && mHost.inAppKeyboard().setMinimumSplitGapPx(
-            wanted ? DisplayTouchpadPlacement.minimumGapPx(density) : 0);
         DisplayTouchpadView pad = mSeat.touchpad();
         long duration = com.termux.app.terminal.Motion.FLOAT_DEPTH_MS;
         android.view.animation.Interpolator settle = com.termux.app.terminal.Motion.settle();
@@ -269,7 +259,7 @@ public final class DisplayTouchpad {
             return;
         }
         if (pad != null && pad.getParent() == host) {
-            // The keyboard's type may have moved under a pad that is already up.
+            // The keyboard may have changed height under a pad that is already up.
             mSeat.applyDisplayTouchpadFrame(pad, mHost.attachedKeyboardView());
             return;
         }
@@ -285,18 +275,13 @@ public final class DisplayTouchpad {
             pad.setTapListener(() -> {
                 if (mDisplayServer.controller() != null) mDisplayServer.controller().onDisplayTap();
             });
-            pad.setModeSwitchListener(mSeat::switchDisplayKeyboardMode);
             mSeat.setTouchpad(pad);
         }
         // The keyboard's frame is the pad's: the host wraps its content, so a match-parent pad
-        // would take every pixel above the keyboard instead of the keyboard's own room. Over a
-        // split keyboard it is a key's seat in the parting between the two key runs.
+        // would take every pixel above the keyboard instead of the keyboard's own room.
         View keyboardView = mHost.attachedKeyboardView();
-        // A keyboard that has not been laid out has no parting to report, and one that has just
-        // been asked to part wider has not reported the new one yet. Wait that layout out rather
-        // than standing the pad over the whole frame, and putting the keys out, for a frame.
-        if (keyboardView != null && (parting || !keyboardView.isLaidOut())
-            && !mDisplayTouchpadWaited) {
+        // A keyboard that has not been laid out has no height to give the pad: wait that layout out.
+        if (keyboardView != null && !keyboardView.isLaidOut() && !mDisplayTouchpadWaited) {
             // One layout, once, with a 160 ms backstop: a layout that never comes must not
             // swallow the pad.
             if (mDisplayTouchpadWait == null) {
@@ -311,8 +296,7 @@ public final class DisplayTouchpad {
         }
         releaseDisplayTouchpadWait();
         if (pad.getParent() instanceof ViewGroup) ((ViewGroup) pad.getParent()).removeView(pad);
-        Rect gap = mSeat.splitKeyboardTouchpadGap(keyboardView);
-        host.addView(pad, mSeat.seatDisplayTouchpad(pad, keyboardView, gap));
+        host.addView(pad, mSeat.frameOver(keyboardView));
         if (keyboardView != null) {
             final DisplayTouchpadView following = pad;
             if (mDisplayTouchpadFollower != null)
@@ -324,9 +308,7 @@ public final class DisplayTouchpad {
             keyboardView.addOnLayoutChangeListener(mDisplayTouchpadFollower);
         }
         View keys = mHost.attachedKeyboardView();
-        // A pad standing in the parting leaves both halves typing, so the keys stay lit. Only a
-        // measured keyboard that has no parting to stand in is put out under a whole-frame pad.
-        if (keys != null && gap == null && keys.getHeight() > 0) {
+        if (keys != null && keys.getHeight() > 0) {
             keys.animate().cancel();
             if (reduced) keys.setAlpha(0f);
             else keys.animate().alpha(0f).setDuration(duration).setInterpolator(settle).start();

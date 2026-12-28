@@ -1,0 +1,247 @@
+package com.termux.app.assistant.agent.tools;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.assistant.agent.AgentTool;
+import com.termux.app.assistant.agent.Risk;
+import com.termux.app.assistant.agent.ToolContext;
+import com.termux.app.assistant.agent.ToolOutput;
+import com.termux.app.assistant.agent.ToolResult;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Runs one command as a program of its own and returns what it printed and how it ended. Nothing can
+ * be typed at it, so a program that asks a question gets an empty answer and ends. The user watches
+ * it in the chat's terminal ({@link Screen}), which only shows it: what the model is told comes from
+ * the program itself. What needs a terminal goes to the Assistant's terminal, which is another tool.
+ */
+public final class BashTool implements AgentTool {
+    /** How the command is started: the user's shell and environment on the phone, {@code sh} in a test. */
+    public interface Starter {
+        @NonNull Process start(@NonNull String command, @NonNull File directory) throws IOException;
+
+        /** Ends the program and what it started. */
+        default void end(@NonNull Process process) {
+            process.destroy();
+            try {
+                if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly();
+            } catch (InterruptedException e) {
+                process.destroyForcibly();
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /** Where the user watches the commands of a chat. */
+    public interface Screen {
+        /** A command starts. Returns at once, whatever becomes of it there. */
+        @NonNull Shown show(long chatId, @NonNull String command);
+    }
+
+    /** One command there. */
+    public interface Shown {
+        /** What it prints, as it comes, colours included. Never waits. */
+        void print(@NonNull String piece);
+
+        /** It has ended; {@code cut}: by the user or its time. */
+        void end(boolean cut);
+    }
+
+    private static final Shown NOWHERE = new Shown() {
+        @Override public void print(@NonNull String piece) {
+        }
+
+        @Override public void end(boolean cut) {
+        }
+    };
+
+    static final long SCRIPT_MOST_BYTES = 64 * 1024;
+    private static final int SCRIPT_LINES_SHOWN = 40;
+    /** What is kept of the output while it runs: the start and, of the rest, the end. */
+    private static final int HEAD_CHARS = ToolOutput.MOST_CHARS / 5;
+    private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS;
+
+    @NonNull private final Starter starter;
+    @NonNull private final Screen screen;
+
+    /** {@code screen}: null for nobody watching. */
+    public BashTool(@NonNull Starter starter, @Nullable Screen screen) {
+        this.starter = starter;
+        this.screen = screen != null ? screen : (chatId, command) -> NOWHERE;
+    }
+
+    @NonNull @Override public String name() {
+        return "bash";
+    }
+
+    @NonNull @Override public String description() {
+        return "Run a shell command in the chat's folder and get what it printed (stdout and stderr together) and its exit code. "
+            + "It has no terminal and no input: give non-interactive commands (-y), and start what keeps running in the "
+            + "background (nohup … &) or in a terminal (tool_search finds it).";
+    }
+
+    @NonNull @Override public JSONObject parameters() throws JSONException {
+        return new Schema().string("command", "The command line", true)
+            .integer("timeout", "Timeout in seconds (optional, no default timeout)").build();
+    }
+
+    /** The command itself: it is what the user is asked about. */
+    @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return shown(args.optString("command", name()), true, context);
+    }
+
+    /** {@code command} for its card, and under it the lines of the scripts it runs that make it ask: alone it would name no harm. */
+    @NonNull
+    public static String shown(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        List<String> why = BashRisk.why(command, inChatFolder, context);
+        StringBuilder out = new StringBuilder(command);
+        String script = "";
+        for (int i = 0; i < Math.min(SCRIPT_LINES_SHOWN, why.size()); i++) {
+            // The script is named once, over its lines.
+            String named = why.get(i).substring(0, why.get(i).indexOf('\n') + 1);
+            out.append('\n').append(named.equals(script) ? why.get(i).substring(named.length()) : why.get(i));
+            script = named;
+        }
+        int more = why.size() - SCRIPT_LINES_SHOWN;
+        if (more > 0) out.append("\n# … and ").append(more).append(more == 1 ? " more line" : " more lines");
+        return out.toString();
+    }
+
+    @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
+        Object command = args.opt("command");
+        return command instanceof String ? BashRisk.of((String) command, true, context) : Risk.CHANGE;
+    }
+
+    /** A setting changed from here has no Undo, and a yes to files is none to it. */
+    @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return BashRisk.setsLauncher(args.optString("command"));
+    }
+
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        String hidden = hiddenCharacter(args.optString("command"));
+        return hidden == null ? null : "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out, or write it as an escape.";
+    }
+
+    /**
+     * The first character of {@code text} the card would not show for what it is (a control character,
+     * one that turns the text's direction), by name; null for none. What the user reads is what runs.
+     */
+    @Nullable
+    public static String hiddenCharacter(@NonNull String text) {
+        for (int i = 0; i < text.length(); ) {
+            int c = text.codePointAt(i);
+            i += Character.charCount(c);
+            int type = Character.getType(c);
+            boolean hidden = type == Character.CONTROL ? c != '\n' && c != '\t'
+                // Joiners stand inside emoji and words of several scripts, and move nothing.
+                : type == Character.FORMAT ? c != 0x200C && c != 0x200D
+                : type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR || type == Character.SURROGATE;
+            if (hidden) return String.format(java.util.Locale.ROOT, "the character U+%04X", c);
+        }
+        return null;
+    }
+
+    @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
+        String command = Schema.need(args, "command");
+        int timeout = Schema.integer(args, "timeout", 0);
+        if (!context.workDir.isDirectory() && !context.workDir.mkdirs() && !context.workDir.isDirectory()) {
+            return ToolResult.error("Cannot make the chat's folder " + context.workDir);
+        }
+        Process process = starter.start(command, context.workDir);
+        // Nothing is ever typed: a program that reads finds the end at once.
+        process.getOutputStream().close();
+        Kept kept = new Kept();
+        Shown shown = screen.show(context.chatId, command);
+        Thread reader = new Thread(() -> read(process.getInputStream(), kept, shown, context), "assistant-bash-output");
+        reader.setDaemon(true);
+        reader.start();
+        long started = System.nanoTime();
+        String ended = null;
+        while (!waitFor(process, shown)) {
+            if (context.cancelled.getAsBoolean()) ended = "[stopped by the user]";
+            else if (timeout > 0 && System.nanoTime() - started >= TimeUnit.SECONDS.toNanos(timeout)) ended = "[stopped: still running after " + timeout + " s]";
+            if (ended != null) {
+                starter.end(process);
+                break;
+            }
+        }
+        // What it started in the background may hold the pipe open: its output is not waited for.
+        try {
+            reader.join(ended == null ? 2000 : 500);
+        } finally {
+            shown.end(ended != null);
+        }
+        String printed = kept.text();
+        if (ended != null) return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + ended);
+        int code = process.exitValue();
+        if (code == 0) return ToolResult.ok(printed.isEmpty() ? "(no output)" : printed).exited(0).ran(ToolResult.Ran.YES, printed);
+        return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + "[exit code " + code + "]")
+            .exited(code).ran(ToolResult.Ran.YES, printed);
+    }
+
+    private static boolean waitFor(Process process, Shown shown) throws InterruptedException {
+        try {
+            return process.waitFor(100, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            shown.end(true);
+            throw e;
+        }
+    }
+
+    private static void read(InputStream in, Kept kept, Shown shown, ToolContext context) {
+        char[] buffer = new char[8192];
+        PrintedText plain = PrintedText.forModel();
+        try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+            for (int n; (n = reader.read(buffer)) > 0; ) {
+                String piece = new String(buffer, 0, n);
+                shown.print(piece);
+                String words = plain.take(piece);
+                if (words.isEmpty()) continue;
+                kept.add(words);
+                context.progress.accept(words);
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // The program ended or was ended: what came is what there is.
+        }
+    }
+
+    /** The start of the output and its end, however much came between. */
+    private static final class Kept {
+        private final StringBuilder head = new StringBuilder();
+        private final StringBuilder tail = new StringBuilder();
+        private long dropped;
+
+        synchronized void add(String piece) {
+            int room = HEAD_CHARS - head.length();
+            if (room > 0) {
+                int take = Math.min(room, piece.length());
+                head.append(piece, 0, take);
+                piece = piece.substring(take);
+            }
+            if (piece.isEmpty()) return;
+            tail.append(piece);
+            int over = tail.length() - TAIL_CHARS;
+            if (over > 0) {
+                tail.delete(0, over);
+                dropped += over;
+            }
+        }
+
+        synchronized String text() {
+            if (dropped == 0) return head.toString() + tail;
+            return head + "\n[... " + dropped + " characters left out ...]\n" + tail;
+        }
+    }
+}

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="first_use_dictation_title">¿Dictar en este teléfono?</string>
-    <string name="first_use_dictation_body">Una descarga de %1$s, una sola vez. Después, lo que dices se queda en este teléfono.</string>
+    <string name="first_use_dictation_body">Una descarga de %1$s, una sola vez. Después, tu voz se queda en este teléfono.</string>
     <string name="first_use_dictation_google">Usar el de Google</string>
     <string name="first_use_dictation_other">Usar el del teléfono</string>
     <string name="first_use_dictation_never">El dictado no funciona en este teléfono.</string>

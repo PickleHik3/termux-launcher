@@ -163,6 +163,7 @@
     <string name="dock_things_form">Forma</string>
     <string name="dock_quick_drawer">Gaveta de apps</string>
     <string name="dock_apps_az">Linha A–Z</string>
+    <string name="dock_apps_frequent">Página de apps frequentes</string>
     <string name="dock_frequent_show">Mostrar</string>
     <string name="dock_frequent_show_all">Todos</string>
     <string name="dock_frequent_show_linux">Apps Linux</string>

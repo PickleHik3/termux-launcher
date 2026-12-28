@@ -25,7 +25,7 @@ finds it.
    the user's. When the wall already holds an Assistant page (ADR 0022) the AI page is that page.
 2. **Off by default for now.** A one-time tip on Home invited the user to turn it on; a tap did.
    Since 2026-12-13 nothing offers it by itself (the developer): the page comes on only from a
-   door the user takes (the drawer's Assistant entry, Overview's AI glyph, Settings).
+   door the user takes (an Assistant button on the Dock, the command palette, Overview's AI glyph, Settings).
    The welcome pages will offer it with the choice of an offline model or a free online key.
 3. **Workspaces hold terminals and Linux apps only.** The Assistant is no window kind of a Workspace
    or a Home page: nothing opens one, and a saved Workspace or desktop from before this decision

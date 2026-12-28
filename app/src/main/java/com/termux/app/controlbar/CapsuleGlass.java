@@ -45,6 +45,11 @@ final class CapsuleGlass {
         mSkin = skin;
     }
 
+    /** How much of the glass is left as the equipment comes in: all of it with none worn, none under the whole of it. */
+    float glassLeft() {
+        return mSkin == null ? 1f : 1f - mSkin.share();
+    }
+
     /** Whether the sheen is drawn (off under battery saver and the system's contrast ask). */
     void setSheen(boolean on) {
         mSheenOn = on;
@@ -54,21 +59,40 @@ final class CapsuleGlass {
         return mSheenOn;
     }
 
-    /** The capsule whole: {@code backing} (already carrying its tint), the sheen and the border. */
+    /** What a case shows round the display that stands where a reading's capsule does, dp: the capsule reaches the bar's end. */
+    private static final float DISPLAY_IN_X_DP = 2f;
+    private static final float DISPLAY_IN_Y_DP = 3f;
+    /** The same over and under a reading that fills its line: a number over its meter, a ring. */
+    private static final float DISPLAY_FULL_IN_Y_DP = 1f;
+
+    /**
+     * The capsule whole: {@code backing} (already carrying its tint), the sheen and the border; under a
+     * case, a reading's display, higher where what it shows fills its line ({@code fullLine}).
+     */
     void draw(@NonNull Canvas canvas, @NonNull RectF rect, float radius, @ColorInt int backing,
-              @ColorInt int ink, @NonNull CapsuleLook.Role role) {
-        if (mSkin == null || !mSkin.hides()) {
+              @ColorInt int ink, @NonNull CapsuleLook.Role role, boolean fullLine) {
+        if (glassLeft() > 0f) {
             drawFill(canvas, rect, radius, backing);
             drawFinish(canvas, rect, radius, ink, role);
         }
-        if (mSkin == null) return;
-        if (role == CapsuleLook.Role.STATUS) mSkin.drawDisplay(canvas, rect, radius);
-        else mSkin.drawWell(canvas, rect, radius);
+        // Tools and places stand on the case's slab itself; a reading glows on its display.
+        if (mSkin == null || role != CapsuleLook.Role.STATUS) return;
+        mInner.set(rect);
+        float inY = (fullLine ? DISPLAY_FULL_IN_Y_DP : DISPLAY_IN_Y_DP) * mDensity;
+        mInner.inset(DISPLAY_IN_X_DP * mDensity, inY);
+        mSkin.drawDisplay(canvas, mInner, Math.max(0f, radius - inY));
+    }
+
+    /** {@link #draw(Canvas, RectF, float, int, int, CapsuleLook.Role, boolean)} for what stands on one line. */
+    void draw(@NonNull Canvas canvas, @NonNull RectF rect, float radius, @ColorInt int backing,
+              @ColorInt int ink, @NonNull CapsuleLook.Role role) {
+        draw(canvas, rect, radius, backing, ink, role, false);
     }
 
     /** The tint alone, for a caller that lays its own colour over it before {@link #drawFinish}. */
     void drawFill(@NonNull Canvas canvas, @NonNull RectF rect, float radius, @ColorInt int backing) {
         mFill.setColor(backing);
+        mFill.setAlpha(Math.round((backing >>> 24) * glassLeft()));
         canvas.drawRoundRect(rect, radius, radius, mFill);
     }
 
@@ -86,7 +110,7 @@ final class CapsuleGlass {
     void drawFinish(@NonNull Canvas canvas, @NonNull RectF rect, float radius, @ColorInt int ink,
                     @NonNull CapsuleLook.Role role) {
         float stroke = mBorder.getStrokeWidth();
-        int alpha = CapsuleLook.sheenAlpha(role, mSheenOn);
+        int alpha = Math.round(CapsuleLook.sheenAlpha(role, mSheenOn) * glassLeft());
         float band = CapsuleLook.sheenBandPx(rect.height(), mDensity);
         if (alpha > 0 && band > 0f) {
             sheenShader(band);
@@ -101,7 +125,7 @@ final class CapsuleGlass {
             canvas.drawRect(0f, 0f, mInner.width(), band, mSheen);
             canvas.restoreToCount(saved);
         }
-        mBorder.setColor(ColorUtils.setAlphaComponent(ink, CapsuleLook.borderAlpha()));
+        mBorder.setColor(ColorUtils.setAlphaComponent(ink, Math.round(CapsuleLook.borderAlpha() * glassLeft())));
         mInner.set(rect.left + stroke / 2f, rect.top + stroke / 2f, rect.right - stroke / 2f,
             rect.bottom - stroke / 2f);
         float edge = Math.max(0f, radius - stroke / 2f);

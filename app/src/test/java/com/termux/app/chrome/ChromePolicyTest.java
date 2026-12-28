@@ -52,6 +52,13 @@ public class ChromePolicyTest {
     }
 
     @Test
+    public void aDockedKeyboardsGlassRunsOnUnderACameraAtItsSide() {
+        Assert.assertEquals(136, ChromePolicy.keyboardCameraReachPx(false, 136, 0));
+        Assert.assertEquals("a card stands beside the camera", 0, ChromePolicy.keyboardCameraReachPx(true, 136, 0));
+        Assert.assertEquals("Android's buttons have that side", 0, ChromePolicy.keyboardCameraReachPx(false, 136, 126));
+    }
+
+    @Test
     public void testOneBottomEdgeGapForWhateverStandsOnTheEdge() {
         // Floating keeps its card's gap under the dock, the keyboard and the pane alike.
         // The minimal layout keeps the same gap: it is a layout, not a style.

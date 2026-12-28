@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="first_use_dictation_title">Auf diesem Handy diktieren?</string>
-    <string name="first_use_dictation_body">Ein Download von %1$s, einmalig. Danach bleibt, was du sagst, auf diesem Handy.</string>
+    <string name="first_use_dictation_body">Ein Download von %1$s, einmalig. Danach bleibt deine Stimme auf diesem Handy.</string>
     <string name="first_use_dictation_google">Das von Google</string>
     <string name="first_use_dictation_other">Das vom Handy</string>
     <string name="first_use_dictation_never">Das Diktat läuft nicht auf diesem Handy.</string>

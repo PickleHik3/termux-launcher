@@ -1,0 +1,200 @@
+package com.termux.app.assistant;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.assistant.agent.AgentLoop;
+import com.termux.app.assistant.agent.AgentTool;
+import com.termux.app.assistant.agent.AgentTranscript;
+import com.termux.app.assistant.agent.Risk;
+import com.termux.app.assistant.agent.ToolContext;
+import com.termux.app.assistant.agent.ToolResult;
+import com.termux.app.assistant.agent.tools.BashTool;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
+
+/**
+ * One agent answer as the page sees it: each call is a step of the answer's job, a call that asks
+ * waits on the step's card for the user's word, and what a running tool prints shows on its step.
+ * It stands between the loop, which knows no page, and the job and approvals the page already draws.
+ */
+final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
+    /** A place nothing is ever looked up under: a yes to what asks in every mode is for that once. */
+    private static final int NEVER_KEPT = -1;
+    /** Under a tool's own place: what loses something of the user's. A yes to changing files is no yes to deleting them. */
+    private static final int LOSES = 100;
+    /** How often a running step's output reaches the page. */
+    private static final long PROGRESS_MS = 150L;
+    private static final int PROGRESS_CHARS = 2 * AssistantJob.KEPT_OUTPUT_CHARS;
+
+    @NonNull private final AssistantApprovals approvals;
+    private final long chatId;
+    private final long messageId;
+    @NonNull private final BooleanSupplier stopped;
+    @NonNull private final Consumer<AssistantJob> onChange;
+    /** The step's words are whole: what was streamed so far is no longer the newest. Says how long the answer is with them. */
+    @NonNull private final IntSupplier onStep;
+    /** What the tools of this answer are given; asked for when a call needs it. */
+    @NonNull private final Supplier<ToolContext> context;
+    @NonNull private volatile AssistantJob job = AssistantJob.NONE;
+    private final StringBuilder printed = new StringBuilder();
+    private long lastProgressMs;
+    /** Where the calls of the step at hand stand in the answer's words. */
+    private int saidChars;
+    /** The call at hand works in a terminal, and does not only look. */
+    private boolean types;
+    private volatile boolean leftRunning;
+
+    AssistantAgentTurn(@NonNull AssistantApprovals approvals, long chatId, long messageId, @NonNull BooleanSupplier stopped,
+                       @NonNull Consumer<AssistantJob> onChange, @NonNull IntSupplier onStep,
+                       @NonNull Supplier<ToolContext> context) {
+        this.context = context;
+        this.approvals = approvals;
+        this.chatId = chatId;
+        this.messageId = messageId;
+        this.stopped = stopped;
+        this.onChange = onChange;
+        this.onStep = onStep;
+    }
+
+    /**
+     * The chat as the model is sent it: the questions, and for each answer what an agent kept of it
+     * ({@code steps}, by answer), or its words when it was made another way.
+     */
+    @NonNull
+    static AgentTranscript transcript(@NonNull List<AssistantMessage> history, @NonNull Map<Long, List<String>> steps) {
+        AgentTranscript transcript = new AgentTranscript();
+        for (AssistantMessage message : history) {
+            if (message.isUser()) {
+                transcript.addUser(message.text);
+                continue;
+            }
+            List<String> kept = steps.get(message.id);
+            if (kept != null && !kept.isEmpty()) {
+                for (String json : kept) {
+                    try {
+                        transcript.addKept(new JSONObject(json));
+                    } catch (JSONException ignored) {
+                        // A step that cannot be read is left out; the chat is mended below.
+                    }
+                }
+            } else if (!message.text.trim().isEmpty() && (AssistantMessage.STATE_COMPLETE.equals(message.state)
+                || AssistantMessage.STATE_STOPPED.equals(message.state))) {
+                transcript.addAnswer(message.text);
+            }
+        }
+        return transcript;
+    }
+
+    @NonNull
+    AssistantJob job() {
+        return job;
+    }
+
+    @Override
+    public void onStep(@NonNull String said) {
+        saidChars = onStep.getAsInt();
+    }
+
+    @Override
+    public void onCall(@NonNull String callId, @NonNull AgentTool tool, @NonNull JSONObject args, @NonNull Risk risk) {
+        synchronized (printed) {
+            printed.setLength(0);
+        }
+        AssistantTerminalTools.Place place = tool instanceof AssistantTerminalTools.Tool
+            ? ((AssistantTerminalTools.Tool) tool).place(args, context.get()) : null;
+        types = place != null && !AssistantTerminalTools.READ.equals(tool.name());
+        AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
+            : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
+            : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
+        become(job.with(tool.summary(args, context.get()), AssistantJob.State.RUNNING, place == null ? null : place.workspace,
+            place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars));
+    }
+
+    @Override
+    public boolean allows(@NonNull AgentTool tool, @NonNull JSONObject args, @NonNull Risk risk) {
+        // A terminal the user shares asks in every mode, and a yes for the chat holds for that terminal (ADR 0075 §9),
+        // but not for what asks each time.
+        AssistantTerminalTools.Place where = tool instanceof AssistantTerminalTools.Tool
+            ? ((AssistantTerminalTools.Tool) tool).place(args, context.get()) : null;
+        int kept = tool.asksEachTime(args, context.get()) ? NEVER_KEPT : where != null && where.usersOwn ? where.pane
+            : risk == Risk.ALWAYS ? NEVER_KEPT : place(tool.consent()) - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
+        if (kept != NEVER_KEPT && approvals.isAllowed(chatId, kept)) return true;
+        // Opened before the card shows, so a quick tap finds it.
+        approvals.open(messageId, job.steps.size());
+        become(job.lastAsks(kept == NEVER_KEPT));
+        boolean yes = approvals.await(chatId, kept, messageId, stopped);
+        become(job.lastBecame(yes ? AssistantJob.State.RUNNING : AssistantJob.State.REFUSED, null, ""));
+        return yes;
+    }
+
+    /**
+     * Where {@link AssistantApprovals} keeps "Allow for this chat" for a kind of call. Below zero, where
+     * no pane is: a terminal the user shares keeps its own under the pane's number.
+     */
+    private static int place(@NonNull String consent) {
+        switch (consent) {
+            case "files":
+                return -2;
+            case "settings":
+                return -3;
+            case "terminal":
+                return -4;
+            default:
+                return -5;
+        }
+    }
+
+    /** What the running tool printed, as it comes. Any thread. */
+    void onProgress(@NonNull String piece) {
+        String shown;
+        synchronized (printed) {
+            printed.append(piece);
+            if (printed.length() > PROGRESS_CHARS) printed.delete(0, printed.length() - AssistantJob.KEPT_OUTPUT_CHARS);
+            long now = System.currentTimeMillis();
+            if (now - lastProgressMs < PROGRESS_MS) return;
+            lastProgressMs = now;
+            shown = printed.toString();
+        }
+        AssistantJob.Step last = job.last();
+        if (last != null && last.state == AssistantJob.State.RUNNING) become(job.lastBecame(AssistantJob.State.RUNNING, null, shown));
+    }
+
+    @Override
+    public void onResult(@NonNull String callId, @NonNull ToolResult result) {
+        AssistantJob.Step last = job.last();
+        // A call that was refused, or never begun, has no step that runs.
+        if (last == null || last.state != AssistantJob.State.RUNNING) return;
+        leftRunning |= types && result.ran == ToolResult.Ran.YES;
+        // What a program printed is the user's to read; what a file or a search returned is the model's. Why it failed is both's.
+        boolean shown = last.kind == AssistantJob.Kind.COMMAND || last.kind == AssistantJob.Kind.PROGRAM || result.error;
+        AssistantJob.State state = stopped.getAsBoolean() || result.ran == ToolResult.Ran.UNSEEN ? AssistantJob.State.STOPPED
+            : result.ran == ToolResult.Ran.NO ? AssistantJob.State.REFUSED : AssistantJob.State.DONE;
+        boolean failed = result.error && result.ran == ToolResult.Ran.YES;
+        become(job.lastBecame(state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
+            !shown ? "" : result.printed != null ? result.printed : result.text));
+    }
+
+    /** Whether this answer ran or typed something in a terminal, which may still go on there. */
+    boolean leftRunning() {
+        return leftRunning;
+    }
+
+    /** The answer ended, however: nothing of it still asks or runs. */
+    void end() {
+        AssistantJob ended = job.ended();
+        if (ended != job) become(ended);
+    }
+
+    private synchronized void become(@NonNull AssistantJob next) {
+        job = next;
+        onChange.accept(next);
+    }
+}

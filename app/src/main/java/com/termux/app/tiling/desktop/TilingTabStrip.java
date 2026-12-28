@@ -476,17 +476,20 @@ final class TilingTabStrip {
     private boolean mLine;
     /** The line's ink ({@link #setLineInk}); 0 until the line first draws. */
     private int mLineInk;
-    /** How far in from the frame's sides the line's card stands (Floating), px. */
+    /**
+     * How far in from the frame's sides the names and the pill stand, px: where a title line's card does
+     * (Floating), and clear of a camera the frame's own bar runs under.
+     */
     private float mSpanLeft;
     private float mSpanRight;
 
     /**
      * The bar is a title line or not; {@code left} and {@code right} are how far in from the
-     * frame's sides its card stands. True when it changed.
+     * frame's sides its names and its pill stand. True when it changed.
      */
     boolean setLine(boolean line, float left, float right) {
-        float l = line ? Math.max(0f, left) : 0f;
-        float r = line ? Math.max(0f, right) : 0f;
+        float l = Math.max(0f, left);
+        float r = Math.max(0f, right);
         if (line == mLine && l == mSpanLeft && r == mSpanRight) return false;
         boolean was = mLine;
         mLine = line;
@@ -793,6 +796,11 @@ final class TilingTabStrip {
         }
     }
 
+    /** The colour this bar wears off the content row facing it, 0 while it stands on glass or plastic. */
+    int rowColour() {
+        return mTopRow == 0 || mLine || mCase != null ? 0 : mBarColour;
+    }
+
     /** The bar's colour now (its tint at a step more than the pane's), for tests. */
     int barColour() {
         return mBarColour;
@@ -875,7 +883,8 @@ final class TilingTabStrip {
         mLaidHeight = height;
         mBar = TitleBar.bar(width, height, heightPx(), mAtBottom, mTopOffset);
         layOutSeam();
-        // A title line's card may stand in from the frame's sides (Floating): its parts stand in it.
+        // A title line's card may stand in from the frame's sides (Floating), and a camera beside the pane
+        // is under one: the parts stand clear.
         // A camera at an end of the bar takes that end from them.
         boolean camera = mGapTo > mGapFrom;
         float start = camera && mGapFrom <= 0f ? Math.max(mSpanLeft, mGapTo) : mSpanLeft;
@@ -1201,7 +1210,7 @@ final class TilingTabStrip {
                            float dy, boolean lit, boolean ground, @Nullable String text, float textWidth,
                            float reserve, float rowAt) {
         if (ground) {
-            mFill.setColor(mCase != null ? mCase.key : restingGlass(mFocused, mAccent, mInk));
+            mFill.setColor(mCase != null ? mCase.frontTab() : restingGlass(mFocused, mAccent, mInk));
             canvas.drawRoundRect(l, top + dy, r, bottom + dy, radius, radius, mFill);
         }
         Drawable icon = mIcons.get(i);

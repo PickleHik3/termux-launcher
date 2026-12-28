@@ -3,6 +3,8 @@ package com.termux.app.assistant;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.ai.TaiRemoteClient;
+
 import java.util.Locale;
 
 /** One message of a chat, as stored. */
@@ -41,6 +43,8 @@ public final class AssistantMessage {
     public static final String ERROR_MODEL_GONE = "model_gone";
     /** The online server refused the key. */
     public static final String ERROR_KEY_REFUSED = "key_refused";
+    /** Anything else the online server refused, written {@code said@<its own words>}; {@link #serverWords} reads them back. */
+    public static final String ERROR_SAID = "said";
     /** The online server could not be reached. */
     public static final String ERROR_OFFLINE = "offline";
 
@@ -94,22 +98,6 @@ public final class AssistantMessage {
     }
 
     /**
-     * The mood tag the model ended this answer with, raw with the whitespace before it. No page
-     * reads it: it is only appended to the answer in the history sent back, so a runtime that
-     * fingerprints its own reply sees the text it produced. Null for none.
-     */
-    @Nullable public final String moodTag;
-
-    public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
-                            @NonNull String state, @Nullable String errorCode, long createdMs,
-                            @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
-                            @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
-                            @Nullable String moodTag) {
-        this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
-            thinkingMs, card, moodTag, null);
-    }
-
-    /**
      * The guide sections a question was sent with, to an on-device model ({@link AssistantHelpTurn}).
      * No page shows them: they are sent again after the question each time the chat is, so the
      * runtime sees the conversation it holds and does not prefill it all again. Null for none.
@@ -124,19 +112,18 @@ public final class AssistantMessage {
                             @NonNull String state, @Nullable String errorCode, long createdMs,
                             @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
                             @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
-                            @Nullable String moodTag, @Nullable String guide) {
+                            @Nullable String guide) {
         this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
-            thinkingMs, card, moodTag, guide, null);
+            thinkingMs, card, guide, null);
     }
 
     public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
                             @NonNull String state, @Nullable String errorCode, long createdMs,
                             @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
                             @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
-                            @Nullable String moodTag, @Nullable String guide, @Nullable String job) {
+                            @Nullable String guide, @Nullable String job) {
         this.job = job;
         this.guide = guide;
-        this.moodTag = moodTag;
         this.card = card;
         this.thinking = thinking;
         this.thinkingMs = thinkingMs;
@@ -171,7 +158,7 @@ public final class AssistantMessage {
     @NonNull
     AssistantMessage withGuide(@Nullable String guide) {
         return new AssistantMessage(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs,
-            outputTokens, thinking, thinkingMs, card, moodTag, guide, job);
+            outputTokens, thinking, thinkingMs, card, guide, job);
     }
 
     public boolean isUser() {
@@ -180,14 +167,18 @@ public final class AssistantMessage {
 
     /**
      * Maps an online server's error to the code the page words: its code as the client read it,
-     * the HTTP status, and when a refused 429 lifts (epoch ms, 0 when the server named no wait).
-     * Never null.
+     * the HTTP status, when a refused 429 lifts (epoch ms, 0 when the server named no wait), and
+     * what the server said, kept when no code here words it. Never null.
      */
     @NonNull
-    public static String remoteErrorFor(@Nullable String raw, int status, long liftsAtMs) {
+    public static String remoteErrorFor(@Nullable String raw, int status, long liftsAtMs, @Nullable String words) {
         String code = raw == null ? "" : raw.toLowerCase(Locale.ROOT);
         // The client's own refusals name no server's state, whatever status they carry.
         if (code.equals("remote_not_configured") || code.equals("remote_url_refused")) return ERROR_OTHER;
+        // An account with nothing left, or a model outside its plan, does not come back on its own.
+        if (status == 402 || (status == 429 && liftsAtMs <= 0 && TaiRemoteClient.aboutTheAccount(code + " " + words))) {
+            return said(words);
+        }
         // A 413 rate_limit (one request over the per-minute cap) never lifts by waiting.
         if (status == 429 || (status != 413 && code.contains("rate_limit"))) {
             return liftsAtMs > 0 ? ERROR_FREE_LIMIT + "@" + liftsAtMs : ERROR_FREE_LIMIT;
@@ -200,7 +191,20 @@ public final class AssistantMessage {
         if (status == 401 || status == 403 || code.equals("invalid_api_key")) return ERROR_KEY_REFUSED;
         if (code.equals("remote_unreachable")) return ERROR_OFFLINE;
         if (code.equals("remote_timeout")) return ERROR_TIMEOUT;
-        return ERROR_OTHER;
+        return said(words);
+    }
+
+    /** The server's words as a code; {@link #ERROR_OTHER} when it sent none, or a web page in their place. */
+    @NonNull
+    private static String said(@Nullable String words) {
+        String said = words == null ? "" : words.trim();
+        return said.isEmpty() || said.startsWith("<") ? ERROR_OTHER : ERROR_SAID + "@" + said;
+    }
+
+    /** What the server said, from its code; empty for any other code. */
+    @NonNull
+    public static String serverWords(@Nullable String code) {
+        return code != null && code.startsWith(ERROR_SAID + "@") ? code.substring(ERROR_SAID.length() + 1) : "";
     }
 
     /** When a free limit lifts, in epoch ms, from its code; 0 when the code names no time. */

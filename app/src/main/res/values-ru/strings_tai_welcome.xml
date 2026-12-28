@@ -13,8 +13,8 @@
     <string name="tai_welcome_row_tidy_line">Исправляет пунктуацию после диктовки.</string>
     <string name="tai_welcome_row_e4b_assistant_title">Ассистент</string>
     <string name="tai_welcome_row_e4b_assistant_line">Лучше отвечает на вопросы и распределяет приложения.</string>
-    <string name="tai_welcome_row_dawn_title">Связь с заметками Dawn</string>
-    <string name="tai_welcome_row_dawn_line">Позволяет Dawn находить заметки по смыслу, а не только по словам.</string>
+    <string name="tai_welcome_row_search_title">Поиск по смыслу</string>
+    <string name="tai_welcome_row_search_line">Помогает Ассистенту находить настройки по смыслу.</string>
     <string name="tai_welcome_installed">Установлено</string>
     <string name="tai_welcome_footer">Выбрано: %1$s · свободно %2$s</string>
     <string name="tai_welcome_wifi_only">Только Wi-Fi</string>

@@ -41,7 +41,7 @@ hardware keyboard; see [Keyboard shortcuts](Keyboard_Shortcuts.md).
 
 A new pane splits the focused one along its longer side, until the window holds three panes (four
 in a window wider than tall). The next one opens a full-screen window to the right. Tap
-**Terminal** in the app drawer to go to the pane you left, or to open one if there is none.
+**Terminal** in the command palette to go to the pane you left, or to open one if there is none.
 
 **Auto tile.** Each Workspace has an **Auto tile** switch, on by default and kept with it. Off,
 every new pane opens as a full-screen window to the right and you arrange them by hand. Change it
@@ -82,8 +82,8 @@ Display and floating panes keep their own swipes.
   make it narrower or wider (`Shift` for height).
 - **Fit panes** is a switch on each Workspace, on by default: what one pane gains the other gives up,
   so every pane stays in view. Turn it off to make a pane bigger while the one beside it keeps its
-  size and slides off the screen's edge; focus that pane to bring it back. Borders inside a grid of
-  panes always trade space. Find it in the Workspace's menu, or as the **Fit panes** action.
+  size and slides off the screen's edge, up, down or to either side; focus that pane to bring it
+  back. Between panes stacked in one column of a grid, one always gives up what the other gains. Find it in the Workspace's menu, or as the **Fit panes** action.
 
 Text size is separate from pane size: pinch inside a terminal to change its text.
 
@@ -137,16 +137,18 @@ neighbour's group.
   under the shown tab.
 
 ## Floating panes
-<!-- asked: how do I float a terminal over the home screen | my floating pane got hidden behind the dock | floating pane -->
+<!-- asked: how do I float a terminal over the home screen | my floating pane got hidden behind the dock | how do I bring a covered floating terminal to the front | floating pane -->
 
 Any pane can float above its Workspace or above a Home page: **Floating** on its card, the pill's
 float button, or leader+`V`.
 
 - Drag its titlebar to move it; resize it from its corner.
+- Tap one that lies behind another to bring it to the front.
+- On Home it moves up while the keyboard is open, so you see what you type, and back when it closes.
 - **Pin to all** keeps it showing on every Workspace. Leader+`O` (**Pop out pane**) floats the
   focused pane and pins it in one go.
 - **Float terminal** in Home's hold menu opens a new terminal floating on that Home page. A hold on
-  **Terminal** in the drawer does the same on the page you are on.
+  **Terminal** on the Dock or Home does the same on the page you are on.
 - A floating pane minimised on Home waits as a coloured pill above the Dock; tap it, or pull it up,
   to bring it back.
 
@@ -156,6 +158,8 @@ float button, or leader+`V`.
 - **Maximised** (leader+`Shift+F`) fills the window with the pane; the others wait behind it.
 - **Full screen** (leader+`F`) also hides the Dock for that pane, leaving a small handle. A floating
   pane in full screen hides the other floating panes until you leave it.
+- A Linux app fills the screen when it asks to, with a video's own full screen button for example.
+  Only the app you are using can. **Back** ends it.
 
 ## Fold panes into tabs
 <!-- asked: how do I stop panes turning into tabs when the keyboard opens | my panes disappear into tabs | show one pane at a time -->

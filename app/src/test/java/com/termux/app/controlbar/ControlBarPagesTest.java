@@ -184,6 +184,22 @@ public class ControlBarPagesTest {
     }
 
     @Test
+    public void aHeldArrowRepeatsAndTurnsNoPageHoweverTheFingerDrifts() {
+        DockRow row = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("left", 0)));
+        show(Arrays.asList(stays(), row.withPage(1, Collections.singletonList(key("f1", 0)))));
+        RectF left = cellOf("left");
+        event(MotionEvent.ACTION_DOWN, left.centerX(), left.centerY(), 0);
+        long held = android.view.ViewConfiguration.getLongPressTimeout();
+        ShadowLooper.idleMainLooper(held, TimeUnit.MILLISECONDS);
+        event(MotionEvent.ACTION_MOVE, left.centerX() - 60f, left.centerY(), held);
+        assertFalse(view.dockTurning());
+        ShadowLooper.idleMainLooper(80L * 2, TimeUnit.MILLISECONDS);
+        event(MotionEvent.ACTION_UP, left.centerX() - 60f, left.centerY(), held + 160);
+        assertEquals(0, view.dockPage());
+        assertEquals(Arrays.asList("key LEFT", "key LEFT", "key LEFT"), sent);
+    }
+
+    @Test
     public void aShortSlowDragSettlesBack() {
         show(Arrays.asList(stays(), turning(2)));
         RectF tab = cellOf("tab");

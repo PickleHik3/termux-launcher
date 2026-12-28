@@ -112,19 +112,6 @@ public final class KeyboardOverlayPolicy {
     }
 
     /**
-     * The top of the stack while a keyboard is up, the dock riding on it.
-     *
-     * @deprecated The dock no longer rides the keyboard on Home (#309): slice 4 moves the caller
-     * to the five-argument form, which gives the keyboard's true top.
-     */
-    @Deprecated
-    public static int homeKeyboardTopPx(boolean inAppKeyboardShown, int imePushPx,
-                                        int stackBottomPx, int stackPx) {
-        if (!inAppKeyboardShown && imePushPx <= 0) return -1;
-        return Math.max(0, stackBottomPx - Math.max(0, stackPx));
-    }
-
-    /**
      * The room the chrome takes from the content: the keyboard's container and the margin below it, less
      * whatever the overlay hands back. This is what the content root is measured from, so a pass
      * that leaves it where it was is a pass the terminal and the display never have to hear about.

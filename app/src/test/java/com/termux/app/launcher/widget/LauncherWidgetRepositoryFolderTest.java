@@ -59,8 +59,14 @@ public class LauncherWidgetRepositoryFolderTest {
         assertTrue(maps.isApp() && clock.isApp());
         long before = repository.revision();
 
+        java.util.Set<String> apps = new java.util.HashSet<>();
+        repository.addAppsOnHome(apps);
         LauncherWidgetRecord folder = repository.mergeIntoFolder(-1, -2, "Folder");
         assertNotNull(folder);
+        java.util.Set<String> inFolder = new java.util.HashSet<>();
+        repository.addAppsOnHome(inFolder);
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList(MAPS.stableId(), CLOCK.stableId())), apps);
+        assertEquals("an app in a folder is on Home too", apps, inFolder);
         assertEquals("the target's key", -2, folder.appWidgetId);
         assertTrue(folder.isFolder());
         assertEquals(clock.cell, folder.cell);

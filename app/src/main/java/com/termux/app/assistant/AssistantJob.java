@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -21,6 +22,20 @@ public final class AssistantJob {
     /** Where a step is. {@link #ASKING} waits for the user's word. */
     public enum State { ASKING, RUNNING, DONE, REFUSED, STOPPED }
 
+    /** What a step is, for the words it is asked about and the icon it stands with. */
+    public enum Kind {
+        /** A command line in a terminal. */
+        COMMAND,
+        /** A command line run as a program, with no terminal. */
+        PROGRAM,
+        /** A change to a file of the user's. */
+        FILE,
+        /** A change to a launcher setting. */
+        SETTING,
+        /** Something read or searched: it changes nothing and shows no output. */
+        LOOK
+    }
+
     /** The most of a step's output kept with the answer. */
     static final int KEPT_OUTPUT_CHARS = 2000;
 
@@ -36,9 +51,17 @@ public final class AssistantJob {
         public final int pane;
         /** {@link #workspace} is a terminal of the user's: the question says so. Not kept. */
         public final boolean usersOwn;
+        @NonNull public final Kind kind;
+        /** Asked about each time: a yes for the whole chat is not offered. Not kept. */
+        final boolean once;
+        /** How long the answer's words were when it was taken: it stands after those. -1 where nobody said. */
+        final int at;
 
         Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
-             @Nullable String workspace, int pane, boolean usersOwn) {
+             @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, int at) {
+            this.once = once;
+            this.kind = kind;
+            this.at = at;
             this.command = command;
             this.state = state;
             this.exitCode = exitCode;
@@ -84,7 +107,7 @@ public final class AssistantJob {
     }
 
     /** The commands that ran, so not the ones refused or still asked about. */
-    public int ran() {
+    int ran() {
         int n = 0;
         for (Step step : steps) {
             if (step.state != State.REFUSED && step.state != State.ASKING) n += step.builds() ? step.command.split("\n").length : 1;
@@ -99,6 +122,23 @@ public final class AssistantJob {
         return null;
     }
 
+    /** Whether its steps stand among the answer's words; one that does not say where stands under them all. */
+    boolean isAmongWords() {
+        return !steps.isEmpty() && steps.get(0).at >= 0;
+    }
+
+    /** Where the steps that were taken after the same words as step {@code from} end. */
+    int groupEnd(int from) {
+        int to = from + 1;
+        while (to < steps.size() && steps.get(to).at == steps.get(from).at) to++;
+        return to;
+    }
+
+    @NonNull
+    AssistantJob part(int from, int to) {
+        return new AssistantJob(steps.subList(from, to));
+    }
+
     /** What the page shows of it, so that a change reads as one. */
     @NonNull
     String signature() {
@@ -106,22 +146,39 @@ public final class AssistantJob {
         return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode + " " + last.output.length();
     }
 
+    @VisibleForTesting
     @NonNull
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn) {
+        return with(command, state, workspace, pane, usersOwn, Kind.COMMAND, -1);
+    }
+
+    @NonNull
+    AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
+                      @NonNull Kind kind, int at) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, at));
         return new AssistantJob(next);
+    }
+
+    /** The newest step waits for the user's word; {@code once}: for this step alone. */
+    @NonNull
+    AssistantJob lastAsks(boolean once) {
+        return lastBecame(State.ASKING, null, "", once);
     }
 
     /** The newest step moved on. */
     @NonNull
     AssistantJob lastBecame(@NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
+        return lastBecame(state, exitCode, output, false);
+    }
+
+    private AssistantJob lastBecame(State state, Integer exitCode, String output, boolean once) {
         if (steps.isEmpty()) return this;
         List<Step> next = new ArrayList<>(steps);
         Step step = next.remove(next.size() - 1);
         String kept = output.length() <= KEPT_OUTPUT_CHARS ? output
             : output.substring(output.length() - KEPT_OUTPUT_CHARS);
-        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn));
+        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at));
         return new AssistantJob(next);
     }
 
@@ -143,6 +200,8 @@ public final class AssistantJob {
                     .put("state", step.state.name()).put("output", step.output);
                 if (step.exitCode != null) each.put("exit", step.exitCode.intValue());
                 if (step.workspace != null) each.put("workspace", step.workspace).put("pane", step.pane);
+                if (step.kind != Kind.COMMAND) each.put("kind", step.kind.name());
+                if (step.at >= 0) each.put("at", step.at);
                 out.put(each);
             }
             return new JSONObject().put("steps", out).toString();
@@ -162,7 +221,8 @@ public final class AssistantJob {
                 JSONObject each = stored.getJSONObject(i);
                 steps.add(new Step(each.getString("command"), State.valueOf(each.getString("state")),
                     each.has("exit") ? each.getInt("exit") : null, each.optString("output", ""),
-                    each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false));
+                    each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, false,
+                    each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND, each.optInt("at", -1)));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

@@ -60,33 +60,13 @@ public class TermuxInAppKeyboardShapePreferencesTest {
     }
 
     @Test
-    public void eachOrientationKeepsItsOwnSplitGap() {
-        preferences.setInAppKeyboardSplitGapFraction(0.1f);
-        landscape();
-        assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION_LANDSCAPE,
-            preferences.getInAppKeyboardSplitGapFraction(), 1e-4f);
-
-        preferences.setInAppKeyboardSplitGapFraction(0.3f);
-        assertEquals(0.3f, preferences.getInAppKeyboardSplitGapFraction(), 1e-4f);
-        assertEquals(0.1f, store.getFloat(
-            TERMUX_APP.KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION, 0f), 1e-4f);
-    }
-
-    @Test
-    public void bothValuesAreClampedOnTheWayInAndTheWayOut() {
+    public void theWidthIsClampedOnTheWayInAndTheWayOut() {
         preferences.setInAppKeyboardFloatingWidthScale(4f);
         assertEquals(TERMUX_APP.MAX_IN_APP_KEYBOARD_FLOATING_WIDTH_SCALE,
             preferences.getInAppKeyboardFloatingWidthScale(), 1e-4f);
         preferences.setInAppKeyboardFloatingWidthScale(0.01f);
         assertEquals(TERMUX_APP.MIN_IN_APP_KEYBOARD_FLOATING_WIDTH_SCALE,
             preferences.getInAppKeyboardFloatingWidthScale(), 1e-4f);
-
-        preferences.setInAppKeyboardSplitGapFraction(0.9f);
-        assertEquals(TERMUX_APP.MAX_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION,
-            preferences.getInAppKeyboardSplitGapFraction(), 1e-4f);
-        preferences.setInAppKeyboardSplitGapFraction(-1f);
-        assertEquals(TERMUX_APP.MIN_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION,
-            preferences.getInAppKeyboardSplitGapFraction(), 1e-4f);
     }
 
     /** A hand-edited or corrupted value is a value nobody can type; the default stands. */
@@ -96,11 +76,6 @@ public class TermuxInAppKeyboardShapePreferencesTest {
             Float.NaN).commit();
         assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_FLOATING_WIDTH_SCALE,
             preferences.getInAppKeyboardFloatingWidthScale(), 1e-4f);
-
-        store.edit().putFloat(TERMUX_APP.KEY_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION,
-            Float.POSITIVE_INFINITY).commit();
-        assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION,
-            preferences.getInAppKeyboardSplitGapFraction(), 1e-4f);
 
         store.edit().putFloat(TERMUX_APP.KEY_IN_APP_KEYBOARD_FLOATING_WIDTH_SCALE, -3f).commit();
         assertEquals(TERMUX_APP.MIN_IN_APP_KEYBOARD_FLOATING_WIDTH_SCALE,
@@ -153,11 +128,6 @@ public class TermuxInAppKeyboardShapePreferencesTest {
             preferences.setInAppKeyboardFloatingHeightScale(percent / 100f);
             assertEquals(percent,
                 Math.round(preferences.getInAppKeyboardFloatingHeightScale() * 100f));
-        }
-        for (int percent : new int[] {0, 12, 25, 45}) {
-            preferences.setInAppKeyboardSplitGapFraction(percent / 100f);
-            assertEquals(percent,
-                Math.round(preferences.getInAppKeyboardSplitGapFraction() * 100f));
         }
     }
 }

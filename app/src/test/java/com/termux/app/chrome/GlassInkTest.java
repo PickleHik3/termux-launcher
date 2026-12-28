@@ -214,10 +214,10 @@ public class GlassInkTest {
      */
     @Test
     public void aPaleBandMovesTheInkDownwardsNotUpwards() {
-        int onPale = GlassInk.legible(PALE_GLASS, LIGHT_INK, OnGlass.TARGET_LARGE_TEXT);
+        int onPale = GlassInk.legible(PALE_GLASS, LIGHT_INK, OnGlass.TARGET_LARGE_TEXT, 255);
         assertTrue("a pale band darkens the ink",
             SchemeTone.tone(onPale) < SchemeTone.tone(PALE_GLASS));
-        int onDark = GlassInk.legible(NIGHT_GLASS, NIGHT_INK, OnGlass.TARGET_LARGE_TEXT);
+        int onDark = GlassInk.legible(NIGHT_GLASS, NIGHT_INK, OnGlass.TARGET_LARGE_TEXT, 255);
         assertTrue("and a dark one still lightens it",
             SchemeTone.tone(onDark) > SchemeTone.tone(NIGHT_GLASS));
     }
@@ -225,7 +225,7 @@ public class GlassInkTest {
     /** The hue of a branded colour survives the move; only its tone is anyone's business here. */
     @Test
     public void theAccentStaysTheAccent() {
-        int resolved = GlassInk.legible(AZ_GLASS, LIGHT_INK, OnGlass.TARGET_LARGE_TEXT);
+        int resolved = GlassInk.legible(AZ_GLASS, LIGHT_INK, OnGlass.TARGET_LARGE_TEXT, 255);
         assertTrue("a blue stays a blue: " + SchemeTone.hueDistance(resolved, LIGHT_INK),
             SchemeTone.hueDistance(resolved, LIGHT_INK) < 15d);
     }

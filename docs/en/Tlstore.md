@@ -15,7 +15,7 @@ tlstore install fish-shell
 
 installs the whole fish setup in one go and makes fish the shell new sessions start in
 (`tlstore remove fish-shell` puts the default shell back). The prompt follows your wallpaper once
-Oh My Posh is ticked under Tools that follow the terminal colours (search Settings for it).
+Oh My Posh is ticked under **Settings → Workspace → TUI app themes**.
 Then:
 
 ```sh
@@ -26,32 +26,40 @@ opens a picker over every item you do not have yet. Inside the launcher, plain `
 nothing after it opens the store in a window of its own.
 
 ## What's in the store
-<!-- asked: how do I see what an item does | dawn does not respond to ctrl slash | tlstore info dawn -->
+<!-- asked: how do I see what an item does | which programs does tlstore have | tlstore info kitten -->
 
-Ten items; each brings whatever it needs along with it. Ask about any of them first with
-`tlstore info <name>`.
+Each item brings whatever it needs along with it. This is not the whole store: `tlstore list` shows
+everything your edition has, and `tlstore info <name>` says more about one.
 
 | Item | What you get |
 | --- | --- |
 | `btop` | A resource monitor that sees the whole phone, run as the shell user through [Shizuku](Shizuku.md#the-privileged-lane). Launcher only. |
 | `claude-code` | Claude Code, Anthropic's coding agent for the terminal. About 200 MB. Sign in by running `claude`. |
 | `codex` | Codex, OpenAI's coding agent, from Termux's own package, about 400 MB (in the io.vaj.tl edition, the last codex-termux build, about 275 MB). Sign in by running `codex`. |
-| `dawn` | A writing pad for the terminal: your markdown takes shape as you type. |
 | `fastfetch` | System information beside an animated logo. Launcher only. |
 | `fish-shell` | The fish shell with the launcher's setup: a prompt that follows your wallpaper colours, `eza`, `zoxide` and two plugins. |
-| `kitten` | Kitty's companion tool, for showing images and sending files from the terminal. |
+| `herdr` | Herdr, a workspace for coding agents: they keep working after you close the terminal, and it shows which one needs you. |
+| `herdr-gui` | Herdr's desktop app, on the [Linux display](X11_Display.md): your terminals and agents in one window. |
+| `herdr-nightglass` | A glass look for `herdr-gui`. |
+| `kitten` | Kitty's companion tool, for images and files in the terminal. |
+| `launcher-skill` | Teaches your coding agent this launcher, and to read its answers aloud when you ask. See [Agent skills](Agent_Skills.md). Launcher only. |
+| `mesa-wayland-egl` | Lets Linux apps use the graphics chip under [Wayland Display](X11_Display.md). Launcher only. |
 | `opencode` | opencode, an open source coding agent for the terminal. About 200 MB. |
+| `pulse-aaudio-sink` | Keeps Linux apps' sound playing after a pause. Launcher only. |
 | `sigye` | A clock for the terminal. |
+| `terminal-browser` | A real web browser in the terminal. It needs Termux's Electron, about 1 GB installed. Launcher only. |
 | `termux-api-shims` | The Termux:API commands, working without the Termux:API app. See [Termux API commands](#termux-api-commands). Launcher only. |
+| `tuios` | A window manager for the terminal that shows what your coding agents are doing. |
+
+**Not every edition has every item.** `mesa-wayland-egl`, `pulse-aaudio-sink` and `terminal-browser` are for
+the Termux edition only. `claude-code`, `codex`, `fastfetch` and `opencode` are for the Termux and
+VAJ editions, and `herdr-gui` and `herdr-nightglass` cannot be installed on Trmx or Nix. The rest are for
+all.
 
 The coding agents' own updaters are switched off; `tlstore upgrade` is how they get new versions.
-**dawn** asks the launcher's AI with `Ctrl+/`, using the model picked for **Assistant and
-endpoint** in the [AI features](On_Device_AI.md#what-uses-it), and finds notes by meaning through the
-**Dawn notes** feature.
 
 The wallpaper-matching prompt theme and the Neovim colour scheme are not tlstore items: they are
-set up from **Settings → Workspace → TUI app themes** (or run
-**Look and feel settings** from the command palette). See
+set up from **Settings → Workspace → TUI app themes**. See
 [Look and themes](Look_And_Themes.md).
 
 ## Commands

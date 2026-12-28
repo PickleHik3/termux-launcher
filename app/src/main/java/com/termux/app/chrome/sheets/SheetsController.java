@@ -42,10 +42,8 @@ public final class SheetsController {
 
         /** What the terminal is wearing, which the notice pill reads through. */
         @NonNull TerminalDress.Source terminalDressSource();
-        /** The wallpaper picker, whose being open holds Always on's notice back. */
+        /** Whether the wallpaper picker is open. */
         boolean isWallpaperPickerOpen();
-        /** Raises a transient notice on the pill (quiet while notices are suppressed). */
-        void showToast(String text, boolean longDuration);
 
         // -------------------------------------------------------------- folder rename
 
@@ -164,22 +162,6 @@ public final class SheetsController {
         host.setOccupancyListener(height -> {
             mAppNoticeOccupancyPx = height;
         });
-    }
-
-    /** The one line always on says about the grid: what moved, or that nothing could. */
-    public void showAlwaysOnNotice(
-            @Nullable com.termux.app.launcher.widget.WidgetReflowReport report) {
-        Activity activity = mHost.activity();
-        String text;
-        if (report == null) {
-            text = activity.getString(R.string.home_always_on_no_rows);
-        } else if (report.isEmpty()) {
-            text = activity.getString(R.string.home_always_on_nothing_moved);
-        } else {
-            text = activity.getResources().getQuantityString(R.plurals.home_always_on_moved,
-                report.movedCount(), report.movedCount());
-        }
-        mHost.showToast(text, false);
     }
 
     /**

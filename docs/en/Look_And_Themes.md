@@ -66,16 +66,16 @@ A preset moves the switches on the page and locks none of them. Change any one y
 **Effects** shows the preset that matches, or none for your own mix. Leaving **Low memory** brings
 back the look and effects it replaced, except what you changed in the meantime.
 
-A phone with 8 GB of memory or more and a strong graphics chip starts on **Full**. Any other starts
-on **Balanced**, and the last page of setup lets you pick another. An update never changes your choice.
+On a first install, a phone with 8 GB of memory or more and a strong graphics chip keeps every effect
+on. Any other starts on **Balanced**. Pick another here at any time; an update never changes your choice.
 
 ## A surface's own look
 <!-- asked: how do I give the dock its own blur | my dock keeps following the global look | set dock blur only -->
 
 The Dock, the keyboard and windows may each hold their own **Opacity** and **Blur** instead of
 following Global; set them on that thing's card in edit mode. A link by the row means it follows
-Global, a broken link that the value is its own; tap the broken link for **Follow Global**. Sheets,
-menus and Home widgets always wear the Look.
+Global, a broken link that the value is its own; tap the broken link for **Follow Global**. The app
+drawer, search and menus match the Dock. Home widgets always wear the Look.
 
 **Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only.
 Home has its own **Wallpaper tint** on the Home card, for a dimmer wallpaper behind Home and the
@@ -133,18 +133,19 @@ source ~/.termux/shell-integration/termux-launcher.zsh
 Fonts are on [Terminal fonts](Terminal_Fonts.md).
 
 ## The screen effect
-<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go | make the CRT keyboard see-through -->
+<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go | make the CRT keyboard see-through | change the CRT to green or amber | make the Dock match the CRT -->
 
-On the Workspace card's **Look** tab, under the panes' own glass (**Opacity**, **Blur**,
-**Border colour**, **Wallpaper tint** and **Dim other panes**). Each effect is shown on a small
-terminal; tap one to use it.
+First on the Workspace card's **Look** tab. Each effect is shown on a small terminal; tap one to use
+it.
 
-- **Screen effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **CRT (Material colours)**,
-  **TFT grid** and **Starfield**. A CRT makes each pane the screen of an old television and turns the
-  Dock, bars, keyboard and command palette into its solid case, with buttons to press and small
-  displays for the clock, the readings and what you search for; their own opacity, blur and tint come
-  back when you choose another effect. To let some of the wallpaper through the keyboard, set
-  **Opacity** on edit mode's Keyboard card. The TFT grid runs over the whole Workspace. Both fade out as you go Home. Needs Android 13 or newer.
+- **Screen effect**: **None**, **CRT**, **TFT** or **Starfield**. The Dock, bars, keyboard and command
+  palette change to match it on a Workspace; their own opacity, blur and tint come back with
+  **None**, and on Home. To let some of the wallpaper through the keyboard, set **Opacity** on edit
+  mode's Keyboard card. Needs Android 13 or newer.
+- **CRT colour** (CRT only): **None** keeps your terminal's colours; **Material**, **Green** and
+  **Amber** make the whole picture one colour.
+- **Control style** (CRT only): what the Dock, bars, keyboard and command palette are made of.
+  **Graphite** is dark, **Ink** is black with thin lines, **Stone** is pale with raised buttons.
 - **Effect strength**: how much of the effect you see.
 - **Screen curve** (CRT only): how far the picture bends, from flat to deeply curved.
 - **Composite signal** (CRT only, off by default): blends neighbouring pixels sideways so dithering
@@ -250,7 +251,11 @@ The tokens are `surface`, `surface_dim`, `surface_bright`, `surface_container_lo
 <!-- asked: how do I save battery when idle | animations keep running when i am away -->
 
 **Settings → System → Reduce idle activity** ("Lets the launcher do less in the background while
-you are not using it.") is off by default. With it on, the clock swaps its digits instead of folding
-them, a working window's rim holds lit instead of breathing, the readings sample less often, and
-the weather icon rests on its last frame. Nothing repaints until something changes, which saves
-battery.
+you are not using it.") is off by default. With it on:
+
+- **Glass refraction** and **Live blur** are off, so the glass keeps still and Video and Shader
+  wallpapers do not play;
+- clocks change their digits in place instead of turning them;
+- a long title in Now playing does not scroll, and its **Sound bars** move less often;
+- the CPU and memory readings are taken a third as often;
+- the CRT screen effect's **Idle animations** do not play.

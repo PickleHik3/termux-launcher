@@ -60,7 +60,8 @@ public enum EditorCard {
      * The card a door or a deep link names, or null for none (the editor opens at rest). The old
      * section names are kept: {@code canvas}, {@code other}, {@code workspace} and
      * {@code display} are the Terminal's, {@code sessions} the status bar's, {@code widgets}
-     * Home's (Glass widgets), and {@code sheets} Global's (menus wear Global).
+     * Home's (Glass widgets), and {@code sheets} Global's (menus wear the Dock's values, else
+     * Global's).
      */
     @Nullable
     public static EditorCard forKey(@Nullable String key) {

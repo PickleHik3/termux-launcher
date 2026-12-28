@@ -656,8 +656,8 @@ public final class FloatingKeyboardFrame extends FrameLayout {
 
     /**
      * The handle in the grip: two diagonals across the corner, at full strength so it reads as
-     * something to take hold of rather than a smudge, in the colour the grab pill already uses —
-     * and in the accent for as long as a finger is on it.
+     * something to take hold of rather than a smudge, in the colour the grab pill already uses,
+     * or the ink of the colours the card wears, and in the accent for as long as a finger is on it.
      */
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
@@ -679,8 +679,21 @@ public final class FloatingKeyboardFrame extends FrameLayout {
             getResources().getDisplayMetrics().density, CornerBracket.color(getContext()));
     }
 
+    /** The colours the card wears (a window's, or a screen effect's case); null for the theme's. */
+    @Nullable private ScreenColours mScreenColours;
+
+    /** The resize mark follows the colours the card wears, or the theme's for null. */
+    public void setScreenColours(@Nullable ScreenColours screen) {
+        int was = gripColor();
+        mScreenColours = screen;
+        if (gripColor() != was) invalidate();
+    }
+
     /** The handle's colour at rest, the accent under a finger. */
-    private int gripColor() {
+    @androidx.annotation.VisibleForTesting
+    int gripColor() {
+        ScreenColours screen = mScreenColours;
+        if (screen != null) return mResizing ? screen.accent : screen.ink;
         if (mResizing)
             return MaterialColors.getColor(getContext(),
                 com.termux.shared.R.attr.termuxColorPrimary,

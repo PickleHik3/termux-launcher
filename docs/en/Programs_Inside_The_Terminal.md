@@ -3,7 +3,8 @@
 
 You are running inside **Trmx Launcher**, a fork of Termux that is also the Android home screen.
 Everything you know about Termux holds: same `$PREFIX`, same `pkg`, same package `com.termux`
-(`com.termux.launcher.nix` on the Nix edition, `io.vaj.tl` on the VAJ demo edition). This page is
+(`io.trmx.tl` on the Trmx edition, `com.termux.launcher.nix` on the Nix edition, `io.vaj.tl` on the VAJ edition).
+On the Nix edition packages come from `nix`, not `pkg`. This page is
 the difference: what this terminal can do that stock Termux cannot, and the two things that bite.
 
 ## Know where you are

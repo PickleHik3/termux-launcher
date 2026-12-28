@@ -109,7 +109,7 @@ final class WallpaperGpuBlur {
                 effect = RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP);
             }
             if (colour != null) {
-                // The glass's Vibrancy and frame tint, after the blur, as the CPU bake applied them.
+                // The glass's Vibrancy, after the blur, as the CPU bake applied it.
                 ColorMatrixColorFilter filter = new ColorMatrixColorFilter(colour);
                 effect = effect == null ? RenderEffect.createColorFilterEffect(filter)
                     : RenderEffect.createColorFilterEffect(filter, effect);

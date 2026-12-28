@@ -113,6 +113,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         @Nullable AppShelf appShelf();
 
         /**
+         * Solves the ink of the text on the card open at {@code cardOnScreen} and hands it to the
+         * {@link #appShelf} its cells read ({@link AppShelf#setDrawerCardInk}). At rest, never per
+         * frame.
+         *
+         * @return whether it moved
+         */
+        default boolean solveCardInk(@NonNull android.graphics.Rect cardOnScreen) { return false; }
+
+        /**
          * The plane has settled open, or has finished closing and been torn down.
          *
          * @param userDriven whether the finger did it. A close the launcher performed on its own —
@@ -798,7 +807,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mReveal.reset(mReveal.target);
         mContentRect = null;
         applyContentInsets();
-        if (mContent != null) mContent.rebindCurrentResults();
+        if (mContent != null) {
+            if (solveCardInk()) mContent.applyInk();
+            mContent.rebindCurrentResults();
+        }
         applyBackdropMaterial();
         applyFrame(1f);
         // The first draw comes right after this: without a layout here it shows the content in its
@@ -993,6 +1005,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     public void onGlassChanged() {
         AppDrawerContentView content = mContent;
         if (content != null) content.refreshSwitchGlass();
+        if (content != null && mEngaged && !mTurning && solveCardInk()) content.onCardInkChanged();
+        if (!mFrostOwed || !mEngaged || mTurning) return;
+        // The content is up already and stays so: only the picture under it is new.
+        dressBackdrop();
+        kick();
     }
 
     /** Applies a launcher preference reload without rebuilding the activity or drawer tree. */
@@ -2206,8 +2223,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /** Raises the overlay and picks its backdrop material for this open. */
     /**
-     * The drawer's tint opacity, 0..1: the sheets' glass (Global's at the sheets' floor, ADR 0031
-     * section 2), floored with a frost as well
+     * The drawer's tint opacity, 0..1: the sheets' glass (the Dock's own Opacity, else Global's, at
+     * the sheets' floor, ADR 0031 section 2), floored with a frost as well
      * ({@link com.termux.app.chrome.SheetLook#drawer}), so a notice behind never reads through.
      * What {@link #prepareOverlay} paints the plane with.
      */
@@ -2222,7 +2239,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerPlaneView plane = mPlane;
         if (host == null || glass == null || plane == null) return;
         TermuxAppSharedPreferences preferences = mHost.preferences();
-        // Global's glass at the sheets' opacity floor (ADR 0031), Trmx's drawer too.
+        // The Dock's own values, else Global's, at the sheets' opacity floor (ADR 0031).
         com.termux.app.look.TrmxGlass.Worn sheets = com.termux.app.chrome.SheetLook.drawer(preferences);
         float opacity = overlayOpacity(preferences);
         int grain = preferences == null
@@ -2258,6 +2275,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerContentView content = mContent;
         Frame contentRect = resolveContentBaseRect(mOpenRect);
         if (content == null || contentRect == null) return;
+        // Before the shelf is handed over and the cells are bound: they take their colour from it.
+        solveCardInk();
         content.setShelf(mHost.appShelf());
         plane.setContentInsets(contentRect);
         mContentRect = contentRect;
@@ -2533,6 +2552,18 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * (dock blur off, a live wallpaper) the plane is simply tinted glass.
      */
     private void applyBackdropMaterial() {
+        // The content waits for the picture under it (AppDrawerContentGate).
+        startContentGate(dressBackdrop());
+    }
+
+    /**
+     * The wallpaper at the card's Blur was not made yet when the card was dressed (the first open
+     * after a start): it is dressed again as the frame lands ({@link #onGlassChanged}).
+     */
+    private boolean mFrostOwed;
+
+    /** Lays the card's glass; true when no picture under it is still to come. */
+    private boolean dressBackdrop() {
         ImageView frost = mHost.findView(R.id.app_drawer_wallpaper_backdrop);
         View blur = mHost.findView(R.id.app_drawer_blur);
         // An opaque plane (Trmx's sheets) shows nothing under it: no frost or picture is taken or
@@ -2543,7 +2574,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             if (frost.getVisibility() != View.GONE) frost.setVisibility(View.GONE);
         }
         boolean frosted = !opaque && frost != null && mHost.applyWallpaperFrost(frost);
-        if (!(blur instanceof ImageView)) return;
+        TermuxAppSharedPreferences preferences = mHost.preferences();
+        boolean wallpaperMode = preferences != null && preferences.isUseSystemWallpaperEnabled();
+        mFrostOwed = wallpaperMode && !opaque && !frosted;
+        if (!(blur instanceof ImageView)) return true;
         if (mBackdrop == null) {
             mBackdrop = new com.termux.app.chrome.PanelBackdrop((ImageView) blur, blur);
             mBackdrop.setScene(mSettledScene);
@@ -2552,8 +2586,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mBackdrop.setVeil(com.termux.app.GlassBackdropTint.colorFor(1f));
             mBackdrop.setKindListener(kind -> mHost.onDrawerGlassKindChanged());
         }
-        TermuxAppSharedPreferences preferences = mHost.preferences();
-        boolean wallpaperMode = preferences != null && preferences.isUseSystemWallpaperEnabled();
         boolean wanted = !opaque && (frosted || !wallpaperMode);
         if (wanted) blur.setVisibility(View.VISIBLE);
         // Not Live: the entry stays, so a policy event that grants Live puts the layers up; the
@@ -2566,8 +2598,19 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mBackdrop.close();
             blur.setVisibility(View.GONE);
         }
-        // The content waits for the picture under it (AppDrawerContentGate).
-        startContentGate(!pictured || mBackdrop.pictureUp());
+        return !pictured || mBackdrop.pictureUp();
+    }
+
+    /** Solves the text's ink where the card stands open ({@link Host#solveCardInk}); true when it moved. */
+    private boolean solveCardInk() {
+        Frame open = mOpenRect;
+        View host = mHostLayout;
+        if (open == null || host == null) return false;
+        int[] at = new int[2];
+        host.getLocationOnScreen(at);
+        return mHost.solveCardInk(new android.graphics.Rect(at[0] + Math.round(open.left),
+            at[1] + Math.round(open.top), at[0] + Math.round(open.right),
+            at[1] + Math.round(open.bottom)));
     }
 
     /** The content's share of the material: see {@link AppDrawerContentGate}. */

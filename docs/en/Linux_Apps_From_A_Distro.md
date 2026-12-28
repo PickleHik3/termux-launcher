@@ -8,7 +8,7 @@ A whole desktop environment (XFCE, LXQt, MATE) is listed the same way, under its
 group in the drawer rather than mixed in with single apps. See [Desktops](Desktops.md) to install
 or remove one.
 
-All of this needs [the Linux display](X11_Display.md) switched on. Everything here was checked on a
+The apps open on [the Linux display](X11_Display.md), which starts by itself with the first one. Everything here was checked on a
 phone, against a Debian 13 container and `proot-distro` 5.8.0.
 
 **On the Nix edition** none of this applies: there is no `proot-distro` and no apt repository, and

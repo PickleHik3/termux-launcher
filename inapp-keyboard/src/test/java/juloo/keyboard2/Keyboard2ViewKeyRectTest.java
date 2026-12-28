@@ -175,4 +175,20 @@ public class Keyboard2ViewKeyRectTest
     @Override public void mods_changed(Pointers.Modifiers modifiers) {}
     @Override public void suggestion_entered(String text) {}
   }
+
+  /** Whatever corners the card and the keys are set to, the recess never cuts a key's corner. */
+  @Test
+  public void aRecessRunsWithTheCardAndLeavesItsKeysWhole()
+  {
+    assertEquals("the card's corner less the gap", 14f, Keyboard2View.wellCorner(20f, 6f, 4f, 6f, 1f), 1e-4f);
+    for (float card = -1f; card <= 60f; card += 3f)
+      for (float key = 0f; key <= 20f; key += 2f)
+      {
+        float r = Keyboard2View.wellCorner(card, 6f, 4f, key, 1f);
+        assertTrue(r >= key);
+        // From the recess's corner's centre to the far side of the key's.
+        double far = Math.max(0f, r - 4f - key) * Math.sqrt(2d) + key;
+        assertTrue("card " + card + ", key " + key + ": " + far + " in " + r, far <= r - 1f + 1e-3f || r <= 4f + key);
+      }
+  }
 }

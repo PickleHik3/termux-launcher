@@ -22,14 +22,21 @@ import java.util.Random;
 
 /**
  * Keeps one pane drawn through the terminal effect. Before every frame the pane's window draws it
- * re-reads the pane's size, its card and where it stands under the screen's veil, and wraps a new
- * effect only when one of those has moved: a pane at rest costs a comparison, and one that slides
- * keeps its scanlines on the screen's rows instead of carrying them along.
+ * re-reads the pane's size, its card and where it stands on the screen, and wraps a new effect only
+ * when one of those has changed: a pane at rest costs a comparison, and one that slides carries its
+ * scanlines along and lays them on the screen's rows once it stands.
  *
  * <p>Nothing else may set a render effect on the view this binds; NONE, or a phone below API 33,
  * takes off only the effect this binder put on.
  */
 public final class RetroEffectBinder {
+
+    /** A {@link Shape#bareRoom} that is wider than the room a bare pane fills: from where to where that is in it, px. */
+    public interface BareRoom {
+        int roomLeftPx();
+
+        int roomRightPx();
+    }
 
     /** The card a pane's effect is cut to, and what it is drawn over. */
     public interface Shape {
@@ -71,18 +78,17 @@ public final class RetroEffectBinder {
             return false;
         }
 
-        /** Whether the view is a Workspace's tile, never seen without the veil; false for one on Home. */
+        /** Whether the view is a Workspace's tile, which has places out of sight; false for one on Home. */
         default boolean tiled() {
             return false;
         }
 
         /**
          * Holds the view's finished picture, effect and all, as one layer while it moves
-         * ({@code on}), multiplied by {@code scale} (RGB, white for nothing). A render effect is
-         * worked out again whenever another part of its view shows, so without this a pane sliding
-         * on or off the screen runs its whole program every frame.
+         * ({@code on}). A render effect is worked out again whenever another part of its view shows,
+         * so without this a pane sliding on or off the screen runs its whole program every frame.
          */
-        default void carry(boolean on, @NonNull float[] scale) {}
+        default void carry(boolean on) {}
 
         /** The effect was read again, before a frame or at a change: what follows the bend is told. */
         default void onRefreshed() {}
@@ -96,7 +102,7 @@ public final class RetroEffectBinder {
     /** What the sliders ask for ({@link #setTuning}): how much of every part, and the CRT's bend. */
     private float mAmount = 1f;
     private float mBend;
-    /** The veil over the pane's window, found once for each root the pane stands under. */
+    /** What the lines' rows are counted in, found once for each root the pane stands under. */
     @Nullable private RetroVeilView mVeil;
     @Nullable private View mVeilRoot;
     @NonNull private final PaneRetroEffect mEffect = new PaneRetroEffect();
@@ -126,10 +132,9 @@ public final class RetroEffectBinder {
     /** The box the view is shown in ({@link Shape#shownBox}), and whether it had one when last read. */
     @NonNull private final float[] mBox = new float[4];
     private boolean mBoxed;
-    /** Where the pane stood in the veil and how much of it, at the last frame; NaN before one. */
+    /** Where the pane stood in the veil at the last frame; NaN before one. */
     private float mSeenX = Float.NaN;
     private float mSeenY = Float.NaN;
-    private float mSeenVeil;
     /** The edges the pane's ground goes on past, as last read ({@link #readOpenEdges}). */
     private boolean mOpenLeft;
     private boolean mOpenTop;
@@ -140,14 +145,11 @@ public final class RetroEffectBinder {
     @NonNull private final float[] mGaps = new float[4];
     private boolean mDockBelow;
     @Nullable private View mDock;
-    /** The pane has moved within {@link #SETTLE_MS}: it wears {@link RetroUniforms#moving}. */
+    /** The pane has moved within {@link #SETTLE_MS}: it keeps its rows ({@link RetroUniforms#keepRows}). */
     private boolean mMoving;
     /** Its owner carries it for as long as a travel lasts ({@link #setTravels}). */
     private boolean mTravels;
-    /** The moving pane's picture is the one drawn for a whole veil, scaled to the share of it. */
-    private boolean mCarried;
     @NonNull private final android.graphics.Rect mSight = new android.graphics.Rect();
-    @NonNull private final float[] mCarryScale = {1f, 1f, 1f};
     /** How long a pane stands still before its lines are laid on their exact rows again. */
     private static final long SETTLE_MS = 80L;
     @NonNull private final Runnable mSettle = () -> {
@@ -266,21 +268,9 @@ public final class RetroEffectBinder {
         return mUndrawn ? 0f : styleBend();
     }
 
-    /**
-     * What the glass under the picture is multiplied by, RGB ({@link RetroVeil#glassTint}): with
-     * the lines the picture does not lay itself while it is carried.
-     */
+    /** What the glass under the picture, and the ground round it, is multiplied by, RGB ({@link RetroVeil#glassTint}). */
     int glassTint() {
-        return tint(mCarried ? mAmount : 0f);
-    }
-
-    /** What the ground round the picture is multiplied by (a title bar's), which wears no lines on Home. */
-    int groundTint() {
-        return tint(0f);
-    }
-
-    private int tint(float linesAmount) {
-        return mUndrawn || !mApplied ? 0xFFFFFFFF : RetroVeil.glassTint(mStyle, mSeenVeil, linesAmount);
+        return mUndrawn || !mApplied ? 0xFFFFFFFF : RetroVeil.glassTint(mStyle);
     }
 
     private float styleBend() {
@@ -446,8 +436,7 @@ public final class RetroEffectBinder {
             toVeilX /= mVeilScale[0];
             toVeilY /= mVeilScale[1];
         }
-        float share = veil == null ? 0f : veil.share();
-        if (originX != mSeenX || originY != mSeenY || share != mSeenVeil) {
+        if (originX != mSeenX || originY != mSeenY) {
             // The first place it is seen at is no move, nor is one on its way to another size: its
             // picture is worked out for each box, on the screen's own rows from the first to the last.
             if (!Float.isNaN(mSeenX) && !boxed && !mBoxed) {
@@ -457,14 +446,13 @@ public final class RetroEffectBinder {
             }
             mSeenX = originX;
             mSeenY = originY;
-            mSeenVeil = share;
         }
         mBoxed = boxed;
         float radius = mShape.card(mView, mCard);
         if (!boxed) readOpenEdges(root);
         boolean tube = mStyle.usesCrt();
         mScratch.place(width, height, originX, originY, toVeilX, toVeilY, density,
-                RetroVeil.periodPx(mStyle, density), share)
+                RetroVeil.periodPx(mStyle, density), 0f)
             .card(mCard[0], mCard[1], mCard[2], mCard[3], radius, mCard[4])
             .tuning(mAmount, styleBend())
             .open(mOpenLeft, mOpenTop, mOpenRight, mOpenBottom)
@@ -473,11 +461,14 @@ public final class RetroEffectBinder {
         if (boxed) {
             setDown();
         } else if (away()) {
-            // The picture it wears as it comes into sight, so neither way out nor in makes another.
+            // The picture it has is the one it comes back in with: neither way makes another.
             setDown();
-            mScratch.moving(1f);
-        } else if (mMoving) mScratch.moving(carry(share));
-        else if (UnderGlass.any()) hold();
+            keepRows();
+        } else if (mMoving) {
+            if (plain() || !mStyle.wearsVeil()) setDown();
+            else carry();
+            keepRows();
+        } else if (UnderGlass.any()) hold();
         else setDown();
         long now = SystemClock.uptimeMillis();
         if (mFlicker > 0f && tube)
@@ -518,32 +509,24 @@ public final class RetroEffectBinder {
 
     /** Whether this is a Workspace's tile out of sight, on a place above or below the one in front. */
     private boolean away() {
-        boolean plain = mUndrawn && mApplied && mOnScreenStyle == mStyle;
-        return !plain && mShape.tiled() && mShape.carries() && mStyle.wearsVeil()
+        return !plain() && mShape.tiled() && mShape.carries() && mStyle.wearsVeil()
             && !(mView.isShown() && mView.getGlobalVisibleRect(mSight));
     }
 
-    /**
-     * The pane is on the move under {@code share} of the veil: its picture is held in a layer, and
-     * once there is a veil to speak of it is the picture for a whole one, scaled down on the layer
-     * as the veil comes and goes, so the program runs once for the whole move. The share to draw
-     * it for: a Float still on Home keeps its own lines until the veil starts.
-     */
-    private float carry(float share) {
-        // A look this phone could not draw leaves the picture plain: nothing to hold or to dim.
-        boolean plain = mUndrawn && mApplied && mOnScreenStyle == mStyle;
-        if (plain || !mShape.carries() || !mStyle.wearsVeil()) {
-            setDown();
-            return share;
-        }
-        // A tile sliding in starts under next to no veil: waiting for more would draw it for none
-        // first and for a whole one a frame or two later.
-        if (RetroUniforms.movingShare(share) > 0f || (share > 0f && mShape.tiled())) mCarried = true;
-        if (mCarried) RetroVeil.carryScale(mStyle, mAmount, share, mCarryScale);
-        else java.util.Arrays.fill(mCarryScale, 1f);
+    /** Whether this phone could not draw the look worn: its picture is plain, with nothing to hold. */
+    private boolean plain() {
+        return mUndrawn && mApplied && mOnScreenStyle == mStyle;
+    }
+
+    /** The picture it wears is only drawn somewhere else, its lines on the rows they had. */
+    private void keepRows() {
+        if (mApplied && mOnScreenStyle == mStyle) mScratch.keepRows(mOnScreen);
+    }
+
+    /** The picture it has is held as a layer, so its program does not run each time it is drawn. */
+    private void carry() {
         // Out of sight there is nothing to hold: the layer would be drawn, program and all, unseen.
-        mShape.carry(mView.getGlobalVisibleRect(mSight), mCarryScale);
-        return mCarried ? 1f : 0f;
+        if (mShape.carries()) mShape.carry(mView.getGlobalVisibleRect(mSight));
     }
 
     /**
@@ -551,10 +534,8 @@ public final class RetroEffectBinder {
      * moves: the picture it has is held as a layer, so its program does not run in there each time.
      */
     private void hold() {
-        mCarried = false;
         if (!mShape.carries()) return;
-        java.util.Arrays.fill(mCarryScale, 1f);
-        mShape.carry(mView.getGlobalVisibleRect(mSight), mCarryScale);
+        carry();
         if (mHeld) return;
         mHeld = true;
         UnderGlass.whenClear(mCleared);
@@ -569,8 +550,7 @@ public final class RetroEffectBinder {
 
     /** The pane stands still: no layer, and its lines on their rows. */
     private void setDown() {
-        mCarried = false;
-        if (mShape.carries()) mShape.carry(false, mCarryScale);
+        if (mShape.carries()) mShape.carry(false);
     }
 
     /**
@@ -591,7 +571,9 @@ public final class RetroEffectBinder {
         for (View v = room; v != null && v != root; v = parentOf(v)) left += v.getLeft();
         float top = 0f;
         for (View v = mView; v != null && v != root; v = parentOf(v)) top += v.getTop();
-        float right = root.getWidth() - left - room.getWidth();
+        BareRoom sides = room instanceof BareRoom ? (BareRoom) room : null;
+        float right = root.getWidth() - left - (sides == null ? room.getWidth() : sides.roomRightPx());
+        if (sides != null) left += sides.roomLeftPx();
         float bottom = root.getHeight() - top - mCard[3];
         top += mCard[1];
         if (mDock == null || mDock.getRootView() != root) mDock = root.findViewById(R.id.control_bar);

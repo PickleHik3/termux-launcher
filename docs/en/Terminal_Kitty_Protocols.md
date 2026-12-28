@@ -182,13 +182,13 @@ after; Pixie dust follows kitty's particles.
 <!-- asked: how do I add a CRT effect to my home screen | screen effect makes the dock look curved | CRT screen effect -->
 
 **Screen effect** on edit mode's Workspace card (**Look** tab) gives your Workspaces a **CRT**,
-**CRT (green)**, **CRT (amber)**, **CRT (Material colours)**, **TFT grid** or **Starfield** look; **None** is the
-default. It needs Android 13 or newer. A CRT look makes every terminal pane an old television's
-screen, and the Dock, bars, keyboard and command palette around them its solid case. The TFT grid covers panes, Dock,
-bars and keyboard alike. Starfield shows in the panes only. **Effect strength** sets how much
-of the effect you see, and **Screen curve** (CRT only) how far the panes bend like a tube; the bars
-stay flat so every key is where you touch it. Home itself stays clear: a terminal floating on it
-wears the same effect, and a Terminal widget has a **Screen effect** of its own in its settings.
+**TFT** or **Starfield** look; **None** is the default. It needs Android 13 or newer. The Dock,
+bars, keyboard and command palette change to match each effect. For a CRT, **CRT colour** makes the
+picture green, amber or your theme's colour, and **Control style** picks what the controls around it
+are made of. **Effect strength** sets how much of the effect you see, and **Screen curve** (CRT
+only) how far the panes bend like a tube; the bars stay flat so every key is where you touch it.
+Home itself stays clear: a terminal floating on it wears the same effect, and a Terminal widget has
+a **Screen effect** of its own in its settings.
 
 ## Kitty graphics Tier 2
 <!-- asked: how do I display PNG images in terminal | kitty graphics images are not showing | terminal image previews -->
@@ -228,11 +228,6 @@ composition, frame gaps, animation control, composition, and frame deletion.
 
 Both client-driven and terminal-driven playback are supported. With terminal-driven playback, a GIF
 uploaded as Kitty frames keeps animating on the terminal's own clock after the sender exits.
-
-The repository's patched Fastfetch recipe demonstrates this path without replacing APT-owned
-files; it places its logo through the Unicode placeholders above, so the animation runs on
-cells that are ordinary text.
-See [Building terminal showcase tools](Building_Terminal_Showcase_Tools.md).
 
 ## Sixel and iTerm paths
 <!-- asked: how do I use Sixel images in terminal | iTerm inline images are not working | Sixel image support -->
@@ -316,7 +311,7 @@ the scrollback.
   draws no ring for the percentage.
 - **OSC 52** writes the Android clipboard, and with `?` reads it. A write from a pane needs the
   launcher on screen; a read also needs **Settings → Workspace → Clipboard & compatibility → Let programs read the
-  clipboard**.
+  clipboard**. With that on, the **Termux** core answers a read without asking you; **libghostty** asks first.
 
 Each escape shares one implementation with `launcherctl`, for a process that has no terminal to
 write an escape into, such as a coding agent's tool runner: `launcherctl notify` (and
@@ -469,6 +464,4 @@ count as a crash.
 - Drawing uses Android's canvas; there is no GPU glyph atlas or custom gamma.
 - The legacy-computing wedges, inverse shades, pattern fills and the octant block are drawn from
   the font, not as geometry (see [Terminal fonts](Terminal_Fonts.md#box-drawing-blocks-braille-and-powerline)).
-- Workspace files do not record a window's layout, so a restored window starts under manual
-  control.
 - The launcher has one terminal screen; it does not open several top-level Android windows.

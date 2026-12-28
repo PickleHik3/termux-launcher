@@ -50,8 +50,6 @@
     }
   },
   "absent": [
-    "terminal.portrait.keyboard_mode",
-    "display.portrait.keyboard_mode",
     "terminal_minimal.landscape.keyboard_mode"
   ],
   "prefs_absent": [

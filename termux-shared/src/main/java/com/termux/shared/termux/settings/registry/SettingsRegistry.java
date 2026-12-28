@@ -132,7 +132,7 @@ public final class SettingsRegistry {
     /**
      * Saves {@code value} (an integer's digits, a choice's name in any case) to {@code id}'s store:
      * a {@link Change} with the old and new value, or a {@link Refusal} that writes nothing. Undo
-     * is {@code set(change.id, change.oldValue)}.
+     * is {@code set(change.id, change.oldValue)}, or {@link #FOLLOW} where {@link #follows} was true before.
      */
     @NonNull
     public Outcome set(@Nullable String id, @Nullable String value) {

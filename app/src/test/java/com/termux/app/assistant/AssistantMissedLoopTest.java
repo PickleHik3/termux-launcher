@@ -208,7 +208,7 @@ public class AssistantMissedLoopTest {
         whileAnswered = () -> {
             assertEquals("Sara waits for you", engine.liveText(last().id));
             assertEquals(1, engine.liveMissed(last().id).apps.size());
-            engine.stop();
+            ConversationFakes.stopAll(engine);
         };
         AssistantMessage cut = ask("What did I miss?");
         assertEquals("Sara waits for you", cut.text);

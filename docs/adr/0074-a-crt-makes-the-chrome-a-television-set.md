@@ -5,6 +5,9 @@ date: 2026-12-26
 
 # A CRT makes the chrome a television set, and only the panes are screens
 
+_The colours of point 1 and what TFT and Starfield wear are replaced by
+[ADR 0077](0077-every-screen-effect-dresses-the-controls.md)._
+
 [ADR 0070](0070-a-screen-effect-is-one-layer-over-the-screen.md) laid a CRT's lines over the whole
 Workspace and left the Dock, bars and keyboard in their glass. The developer missed what the old
 deck look gave: a stack of equipment, a television over a recorder. Lines over a glass Dock do not
@@ -34,15 +37,18 @@ for the CRT effects. TFT grid and Starfield keep 0070 whole.
    accent into the case's print and lamp by the same share. What is not drawn again on each frame
    (the clock's face, the keyboard's handle, a title line) changes over once, midway
    (`RetroCaseSkin#inkOn`, `lampOn`).
-4. **The lines are the panes' own.** With a case worn the screen veil's share is 0 and each pane
-   draws its lines, as a Float on Home always did. A pane that is no terminal (a Linux window, the
+4. **The lines are the panes' own.** With a case worn the screen veil draws nothing by itself and each
+   pane draws its lines, as a Float on Home always did. A pane that is no terminal (a Linux window, the
    Display) borrows the veil's painter for its own box (`RetroVeilView#drawOver`). A bare window's
    picture runs on round the screen, so a second veil lies on the ground, under the panes and the
    chrome (`retro_ground`), leaves out the bare panes and comes and goes with how bare the window is:
    there is no seam at the Dock or the status bar.
 5. **A cabinet takes no room from a terminal.** It is drawn in the edge the text already keeps
    clear, so turning an effect on still never resizes one. A bare pane, a Linux window and the
-   Display have none.
+   Display have none. A Terminal widget with a CRT of its own has one while its **Outline** is on
+   (2026-12-28), nearly square whatever the Look's corners; with Outline off it stays a plain card.
+   Where the Look's corners are too tight to leave the case room (under 18 dp), that widget's terminal
+   gives it some, and is resized once as the case comes or goes.
 6. **The keyboard is plastic before it is anything else**, except where the user chose its colours:
    those stay, as they do over a window's colours. It is solid until the person sets the Opacity its
    card in edit mode shows (its own, or the Dock's in the Docked style); then its bed and keys let

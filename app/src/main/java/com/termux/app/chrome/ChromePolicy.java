@@ -101,6 +101,16 @@ public final class ChromePolicy {
             marginDp, capsule, density);
     }
 
+    /**
+     * How far a Docked keyboard's glass runs on past its keys to the screen's side, px: over the
+     * camera's room there ({@code cutoutPx}), which the keys stand clear of. 0 for a card, which
+     * stands beside the camera whole, and where Android's buttons stand on that side
+     * ({@code navigationPx}), which draw their own ground.
+     */
+    public static int keyboardCameraReachPx(boolean card, int cutoutPx, int navigationPx) {
+        return card || navigationPx > 0 ? 0 : Math.max(0, cutoutPx);
+    }
+
     /** The gap a Floating keyboard keeps above itself, dp. */
     public static final int KEYBOARD_GAP_DP = 4;
 

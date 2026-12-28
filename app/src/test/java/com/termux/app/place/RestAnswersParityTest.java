@@ -32,17 +32,16 @@ public class RestAnswersParityTest {
 
     @Test
     public void keyboardOnEnterFromTheRestIsTodaysAnswerForEveryKindAndEveryFact() {
-        // Facts the answer reads: remembered and always on; and the ones it must ignore: in-app
+        // The fact the answer reads: remembered; and the ones it must ignore: in-app
         // keyboard, Android keyboard, display running, mouse mode, float focused.
         for (PageKind kind : PageKind.values()) {
-            for (int bits = 0; bits < 1 << 7; bits++) {
+            for (int bits = 0; bits < 1 << 6; bits++) {
                 Rest.Inputs in = new Rest.Inputs.Builder()
-                    .keyboardRemembered(bit(bits, 0)).homeAlwaysOn(bit(bits, 1))
-                    .inAppKeyboard(bit(bits, 2)).androidKeyboard(bit(bits, 3))
-                    .displayRunning(bit(bits, 4)).mouseMode(bit(bits, 5)).floatFocused(bit(bits, 6))
+                    .keyboardRemembered(bit(bits, 0))
+                    .inAppKeyboard(bit(bits, 1)).androidKeyboard(bit(bits, 2))
+                    .displayRunning(bit(bits, 3)).mouseMode(bit(bits, 4)).floatFocused(bit(bits, 5))
                     .build();
-                assertEquals(kind + " " + in,
-                    PlaceKeyboard.keyboardOnEnter(kind, bit(bits, 0), bit(bits, 1)),
+                assertEquals(kind + " " + in, bit(bits, 0),
                     RestAnswers.keyboardOnEnter(kind, in, staticRest(kind, in)));
             }
         }

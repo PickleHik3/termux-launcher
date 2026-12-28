@@ -97,7 +97,7 @@ More on the Dock:
   per window: tap one, or slide along them, to change window.
 - **The four-arrow button**: flick it to move to the next pane that way (up is up here), tap it for
   navigation mode.
-- **Hold a Dock button** to see what it does.
+- **Hold a Dock button** such as **Fit panes** to see what it does.
 
 And two shortcuts away from it:
 
@@ -123,7 +123,7 @@ Overview. Then tap the thing you want to change and its card rises from the bott
 - Touch and hold an empty area of Home: **Edit**, **Widgets**, **Wallpaper**, **Float terminal** and
   **Settings**.
 - Swipe up on an empty area of Home for the app drawer.
-- Open a terminal: tap **Terminal** in the drawer, or go down to Workspace 1.
+- Open a terminal: go down to Workspace 1, or tap **Terminal** in the command palette.
 - Tap Search in the Dock for the command palette: apps, actions, contacts and open windows in one
   list. See [Command palette and actions](Command_Palette_And_Actions.md).
 - Swipe up-right on **Ctrl** (the Trmx key), let go, then press **Enter** for a new pane. Swipe and
@@ -164,6 +164,6 @@ A few hint cards on Home each teach one gesture (hold a Dock button to see what 
 marks, touch and hold an empty area of Home for edit mode) and leave once you have done it. **Settings → System →
 Tips** brings them back.
 
-**Settings → System → About & help** has **Help** for where you are, **Getting around** (guided
+**Settings → System → About & help** has **Help**, **Getting around** (guided
 practice, and how to move about), **Guide** (a page of pictures and short clips, in your browser), **Ask on
 Discord** and **Send feedback**. See [Troubleshooting](Launcher_Troubleshooting.md) before reporting a bug.

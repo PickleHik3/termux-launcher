@@ -231,8 +231,6 @@ public class AzEnginePinnedRowTest {
         @Override public boolean indexEnabled() { return true; }
         @Override public boolean catalogEnabled() { return true; }
         @Nullable @Override public AzScrubRowView row() { return letters; }
-        @Override public float rowSlideX() { return 0f; }
-        @Override public float rowSlideY() { return 0f; }
         @NonNull @Override public PlaceLayout.Edge barEdge() { return PlaceLayout.Edge.BOTTOM; }
         @Nullable @Override public AppShelf appShelf() { return shelf; }
         @Nullable @Override public LauncherAzGestureFxView underlay() { return null; }

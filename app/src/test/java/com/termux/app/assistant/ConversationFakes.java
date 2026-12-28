@@ -86,6 +86,7 @@ final class ConversationFakes {
         long generatingChat = -1L;
         long generatingMessage;
         AssistantJob job;
+        boolean moodless;
         boolean ready = true;
         /** What {@link #calls} held when stop was asked, to show what came before it. */
         List<String> beforeStop;
@@ -95,6 +96,18 @@ final class ConversationFakes {
             generatingChat = chat;
             generatingMessage = message;
         }
+
+        /** A second chat being answered; -1 for none. */
+        long alsoChat = -1L, alsoMessage;
+        AssistantJob alsoJob;
+
+        void alsoAnswering(long chat, long message, AssistantJob job) {
+            alsoChat = chat;
+            alsoMessage = message;
+            alsoJob = job;
+        }
+
+        Conversation.Waits waits = Conversation.Waits.FOR_MODEL;
 
         void ends() {
             generating = false;
@@ -129,11 +142,13 @@ final class ConversationFakes {
             return true;
         }
 
-        @Override public void stop() {
+        @Override public void stop(long chatId) {
             beforeStop = new ArrayList<>(calls);
-            calls.add("stop");
+            calls.add("stop " + chatId);
             generating = false;
         }
+
+        @Override public void setAside(@NonNull java.util.Collection<Long> chats, boolean aside) { }
 
         @Override public void setModelReady(boolean r) {
             ready = r;
@@ -144,17 +159,26 @@ final class ConversationFakes {
 
         @Override public void removeListener(@NonNull AssistantEngine.Listener l) { listeners.remove(l); }
 
-        @Override public boolean isGenerating() { return generating; }
+        @NonNull @Override public List<Long> generatingChats() {
+            List<Long> chats = new ArrayList<>();
+            if (generating) chats.add(generatingChat);
+            if (alsoChat > 0) chats.add(alsoChat);
+            return chats;
+        }
 
-        @Override public AssistantJob liveJob(long messageId) { return generating && messageId == generatingMessage ? job : null; }
+        @Override public boolean isGenerating(long chatId) { return generating && generatingChat == chatId || alsoChat == chatId; }
 
-        @Override public long generatingMessageId() { return generating ? generatingMessage : 0L; }
+        @Override public AssistantJob liveJob(long messageId) { return messageId != 0L && messageId == alsoMessage ? alsoJob : generating && messageId == generatingMessage ? job : null; }
 
-        @Override public long generatingChatId() { return generating ? generatingChat : -1L; }
+        @Override public boolean isMoodless(long messageId) { return moodless && generating && messageId == generatingMessage; }
+
+        @Override public long generatingMessageId(long chatId) { return !isGenerating(chatId) ? 0L : chatId == alsoChat ? alsoMessage : generatingMessage; }
+
+        @NonNull @Override public Conversation.Waits waits(long messageId) { return waits; }
 
         @Nullable @Override public String liveText(long messageId) { return generating ? "" : null; }
 
-        @NonNull @Override public AssistantEngine.AnswerPhase answerPhase() { return AssistantEngine.AnswerPhase.NONE; }
+        @NonNull @Override public AssistantEngine.AnswerPhase answerPhase(long chatId) { return AssistantEngine.AnswerPhase.NONE; }
     }
 
     static final class Memory implements Conversation.Memory {
@@ -181,5 +205,24 @@ final class ConversationFakes {
         @Override public void onChatList(@NonNull Conversation.ChatList l) { list = l; }
 
         @Override public void onSent(@NonNull String text, boolean accepted) { sent.add((accepted ? "ok " : "refused ") + text); }
+    }
+
+    /** Whether the engine answers any chat. */
+    static boolean answers(@NonNull AssistantEngine engine) {
+        return !engine.generatingChats().isEmpty();
+    }
+
+    static void stopAll(@NonNull AssistantEngine engine) {
+        for (long chat : engine.generatingChats()) engine.stop(chat);
+    }
+
+    /** The message being written, when only one is; 0 for none. */
+    static long writing(@NonNull AssistantEngine engine) {
+        return answers(engine) ? engine.generatingMessageId(engine.generatingChats().get(0)) : 0L;
+    }
+
+    @NonNull
+    static AssistantEngine.AnswerPhase phase(@NonNull AssistantEngine engine) {
+        return answers(engine) ? engine.answerPhase(engine.generatingChats().get(0)) : AssistantEngine.AnswerPhase.NONE;
     }
 }

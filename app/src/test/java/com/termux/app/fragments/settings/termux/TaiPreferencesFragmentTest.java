@@ -7,16 +7,24 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.content.Context;
 
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.TwoStatePreference;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.R;
+import com.termux.ai.AgentAnswers;
 import com.termux.ai.TaiRemotePresets;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.ai.TaiSettings;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.SettingsValuePreference;
+import com.termux.app.fragments.settings.SliderPreference;
+import com.termux.app.fragments.settings.trmx.TrmxSettings;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -36,6 +44,7 @@ public class TaiPreferencesFragmentTest {
     @Before
     public void setUp() {
         context.getSharedPreferences(TaiSettings.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit();
+        context.getSharedPreferences(AgentAnswers.PREFS, Context.MODE_PRIVATE).edit().clear().commit();
     }
 
     private PreferenceFragmentCompat open() {
@@ -65,6 +74,53 @@ public class TaiPreferencesFragmentTest {
         assertFalse(page.findPreference("tai_remote_routing_row").isVisible());
         assertEquals("Not set", value(page, "tai_feature_assistant"));
         assertEquals("Android", value(page, "tai_voice_input"));
+    }
+
+    /** What an online model's answers are made with is offered only while something reads it. */
+    @Test
+    public void theAssistantsSettingsStandThereWhileAnOnlineModelIsItsAgent() {
+        assertFalse(open().findPreference(AssistantAgentRows.CATEGORY).isVisible());
+        TaiRemoteSettings settings = new TaiRemoteSettings(context);
+        settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
+        settings.setModelId("openai/gpt-oss-120b");
+        assertTrue(open().findPreference(AssistantAgentRows.CATEGORY).isVisible());
+    }
+
+    @Test
+    public void theAssistantsSettingsAreKeptAsChosen() {
+        SettingsRegistry registry = TrmxSettings.registry(context);
+        PreferenceFragmentCompat page = open();
+        SliderPreference temperature = page.findPreference("assistant_temperature_row");
+        assertEquals("Default", temperature.getReadout());
+        temperature.getOnPreferenceChangeListener().onPreferenceChange(temperature, 8);
+        assertEquals("0.7", registry.get(SettingDeclarations.ASSISTANT_TEMPERATURE.id));
+        ((ListPreference) page.findPreference("assistant_ask_before")).setValue("every_change");
+        assertEquals("every_change", registry.get(SettingDeclarations.ASSISTANT_ASK_BEFORE.id));
+        ((ListPreference) page.findPreference("assistant_context_window")).setValue("64k");
+        ((TwoStatePreference) page.findPreference("assistant_summarise")).setChecked(false);
+        assertFalse(page.findPreference("assistant_summarise_at").isEnabled());
+        TermuxAppSharedPreferences.build(context).setAssistantInstructions("Answer in rhymes.\nAlways.");
+        PreferenceFragmentCompat again = open();
+        assertEquals("0.7", ((SliderPreference) again.findPreference("assistant_temperature_row")).getReadout());
+        assertEquals("64k", ((ListPreference) again.findPreference("assistant_context_window")).getValue());
+        assertEquals("Answer in rhymes. Always.", String.valueOf(again.findPreference("assistant_instructions_row").getSummary()));
+    }
+
+    /** The user sees what the switch adds, beside their own words and apart from them. */
+    @Test
+    public void theInstructionsShowWhatMoodsOnTheFaceAdds() {
+        PreferenceFragmentCompat page = open();
+        for (boolean on : new boolean[] {true, false}) {
+            ((TwoStatePreference) page.findPreference("assistant_moods")).setChecked(on);
+            page.findPreference("assistant_instructions_row").performClick();
+            ShadowLooper.idleMainLooper();
+            android.app.Dialog dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            java.util.ArrayList<android.view.View> found = new java.util.ArrayList<>();
+            dialog.getWindow().getDecorView().findViewsWithText(found, "[[mood:", android.view.View.FIND_VIEWS_WITH_TEXT);
+            assertEquals(on ? 1 : 0, found.size());
+            if (on) assertFalse(found.get(0) instanceof android.widget.EditText);
+            dialog.dismiss();
+        }
     }
 
     @Test

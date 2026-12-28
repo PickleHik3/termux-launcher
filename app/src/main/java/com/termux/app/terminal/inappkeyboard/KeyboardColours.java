@@ -190,7 +190,7 @@ public final class KeyboardColours {
     private void wear(@Nullable ScreenColours next) {
         if (next == mWorn || (next != null && next.looksLike(mWorn))) return;
         mWorn = next;
-        if (next != null) mPlastic = next.keyFootDp > 0f;
+        if (next != null) mPlastic = next.isCase();
         ValueAnimator running = mFade;
         mFade = null;
         if (running != null) running.cancel();

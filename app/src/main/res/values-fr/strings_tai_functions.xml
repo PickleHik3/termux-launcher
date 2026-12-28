@@ -25,7 +25,7 @@
     <string name="tai_fn_name_tidy_dictation">Nettoyer la dictée</string>
     <string name="tai_fn_name_read_aloud">Lire à voix haute</string>
     <string name="tai_fn_name_app_categories">Catégories d’applis</string>
-    <string name="tai_fn_name_embeddings">Notes Dawn</string>
+    <string name="tai_fn_name_embeddings">Recherche par le sens</string>
     <string name="tai_fn_automatic">Automatique (%1$s)</string>
     <string name="tai_fn_automatic_bare">Automatique</string>
     <string name="tai_fn_rules_only">Règles seules</string>

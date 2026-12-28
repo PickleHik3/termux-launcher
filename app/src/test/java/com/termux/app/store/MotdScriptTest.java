@@ -9,6 +9,8 @@ import com.termux.terminal.TerminalContent;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
 
+import com.termux.app.terminal.WelcomeLogo;
+
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
@@ -40,8 +42,9 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class MotdScriptTest {
 
-    /** The narrowest width the welcome prints side by side, with the rows the script ships. */
-    private static final int SIDE_BY_SIDE_FROM = 36;
+    private static final String GUIDE = "https://picklehik3.github.io/termux-launcher-site/guide/";
+    private static final String ISSUES = "https://github.com/PickleHik3/termux-launcher/issues";
+    private static final String[] LANGUAGES = {"en", "pt", "fr", "ru", "es", "de"};
 
     /** Enough rows that the whole welcome stays on screen at the narrowest width tried. */
     private static final int ROWS = 120;
@@ -51,6 +54,9 @@ public class MotdScriptTest {
     private File script;
     private File home;
     private File bin;
+    /** Where the logo's animation is installed. */
+    private File motion;
+    private boolean welcome;
 
     private String shell = "sh";
     private String locale = "C.UTF-8";
@@ -58,67 +64,79 @@ public class MotdScriptTest {
     @Before public void install() throws IOException {
         Assume.assumeTrue("needs sh", new File("/bin/sh").canExecute());
         script = folder.newFile("motd.sh");
+        motion = folder.newFolder("motion");
+        for (String name : new String[] {"play-dark", "play-light"}) try (InputStream in = asset(name)) {
+            Files.copy(in, new File(motion, name).toPath());
+        }
         install("en");
         home = folder.newFolder("home");
         bin = folder.newFolder("bin");
-        File pkg = new File(bin, "pkg");
-        Files.write(pkg.toPath(), "#!/bin/sh\ntouch called\n".getBytes(StandardCharsets.UTF_8));
-        assertTrue(pkg.setExecutable(true));
     }
 
     private void install(@NonNull String language) throws IOException {
         RuntimeEnvironment.setQualifiers(language);
-        try (InputStream in = MotdScript.open(RuntimeEnvironment.getApplication())) {
+        try (InputStream in = MotdScript.open(RuntimeEnvironment.getApplication(), motion)) {
             Files.copy(in, script.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
-    @Test public void quietLoginAndMissingPackageManager() throws Exception {
-        assertTrue(new File(bin, "pkg").delete());
-        String output = run(43);
-        assertTrue(output.contains("tlstore"));
-        assertFalse(output.contains("pkg search"));
+    private static InputStream asset(@NonNull String name) throws IOException {
+        return RuntimeEnvironment.getApplication().getAssets().open("motd/" + name);
+    }
+
+    private static String text(@NonNull String name) throws IOException {
+        try (InputStream in = asset(name)) {
+            return new String(TlstoreInstaller.readAll(in), StandardCharsets.UTF_8);
+        }
+    }
+
+    private void background(@NonNull String colour) throws IOException {
+        File palette = new File(home, ".termux/material-colors.sh");
+        assertTrue(palette.getParentFile().isDirectory() || palette.getParentFile().mkdir());
+        Files.write(palette.toPath(), ("TERMUX_MATERIAL_TERMINAL_BACKGROUND='" + colour + "'\n")
+            .getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void needsATerminal() {
+        Assume.assumeTrue(new File("/usr/bin/script").canExecute()
+            && System.getProperty("os.name").equals("Linux"));
+    }
+
+    @Test public void quietLogin() throws Exception {
+        assertTrue(run(43).contains("tlstore"));
         assertTrue(new File(home, ".hushlogin").createNewFile());
         assertEquals("", run(43));
     }
 
-    /** The link is for the edition with its own name, and fits like every other line there. */
+    /** The link is for the edition with its own name, and breaks between words like every other line there. */
     @Test public void termuxGuidesLinkOnlyWhereAsTermuxIs() throws Exception {
         assertFalse(run(43).contains("Following a Termux guide?"));
         File asTermux = new File(bin, "as-termux");
         Files.write(asTermux.toPath(), "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
         assertTrue(asTermux.setExecutable(true));
-        for (String language : new String[] {"en", "pt", "fr", "ru", "es", "de"}) {
+        for (String language : LANGUAGES) {
             install(language);
-            for (int columns : new int[] {SIDE_BY_SIDE_FROM, 43}) {
+            String question = RuntimeEnvironment.getApplication()
+                .getString(com.termux.R.string.motd_termux_guides);
+            for (int columns : new int[] {80, 43, 24}) {
                 List<String> rows = lines(run(columns));
-                String last = rows.get(rows.size() - 1);
-                assertTrue(language + ": " + last, last.contains("Termux"));
-                assertTrue(language + " fits: [" + last + "]", width(last) <= columns);
+                assertTrue(language + " at " + columns, String.join(" ", rows).endsWith(question));
+                for (String row : rows) assertTrue(columns + ": [" + row + "]", width(row) <= columns);
             }
+            assertEquals(language, question, linkText(run(200, true),
+                "https://github.com/PickleHik3/termux-launcher/blob/trmx-edition/docs/en/Termux_Guides.md"));
         }
     }
 
-    @Test public void localTerminalChoosesArtworkAndKeepsTextLinks() throws Exception {
-        Assume.assumeTrue(new File("/usr/bin/script").canExecute()
-            && System.getProperty("os.name").equals("Linux"));
-        File palette = new File(home, ".termux/material-colors.sh");
-        assertTrue(palette.getParentFile().mkdir());
+    @Test public void theLogoFollowsTheTerminalsBackground() throws Exception {
+        needsATerminal();
         for (String theme : new String[] {"dark", "light"}) {
-            String background = theme.equals("dark") ? "#0E1A15" : "#FEFDF1";
-            Files.write(palette.toPath(), ("TERMUX_MATERIAL_TERMINAL_BACKGROUND='" + background
-                + "'\n").getBytes(StandardCharsets.UTF_8));
-            String greeting = run(41, true);
-            assertTrue(greeting.contains("https://github.com/PickleHik3/termux-launcher/issues"));
-            assertTrue(greeting.contains("https://picklehik3.github.io/termux-launcher-site/guide/"));
-            assertTrue(greeting.contains("pkg search editor"));
-            assertFalse(new File(home, "called").exists());
+            background(theme.equals("dark") ? "#0E1A15" : "#FEFDF1");
             StringBuilder data = new StringBuilder();
             java.util.regex.Matcher chunks = java.util.regex.Pattern
-                .compile("m=[01];([A-Za-z0-9+/=]+)").matcher(greeting);
+                .compile("m=[01];([A-Za-z0-9+/=]+)").matcher(run(41, true));
             while (chunks.find()) data.append(chunks.group(1));
-            try (InputStream png = RuntimeEnvironment.getApplication().getAssets()
-                    .open("motd/" + theme + ".png")) {
+            try (InputStream png = asset(theme + ".png")) {
                 org.junit.Assert.assertArrayEquals(TlstoreInstaller.readAll(png),
                     Base64.getDecoder().decode(data.toString()));
             }
@@ -129,78 +147,71 @@ public class MotdScriptTest {
         assertTrue(sliver.contains("Trmx Launcher"));
     }
 
-    /** A long caption stacks the rows; it must not cost that language the logo. */
-    @Test public void everyLanguageGetsTheArtwork() throws Exception {
-        Assume.assumeTrue(new File("/usr/bin/script").canExecute()
-            && System.getProperty("os.name").equals("Linux"));
-        File palette = new File(home, ".termux/material-colors.sh");
-        assertTrue(palette.getParentFile().mkdir());
-        Files.write(palette.toPath(), "TERMUX_MATERIAL_TERMINAL_BACKGROUND='#0E1A15'\n"
-            .getBytes(StandardCharsets.UTF_8));
-        for (String language : new String[] {"en", "pt", "fr", "ru", "es", "de"}) {
+    /** Where the launcher asks for it the logo arrives moving, with the frames it later lets go of. */
+    @Test public void theLogoArrivesMovingWhereItIsAskedTo() throws Exception {
+        needsATerminal();
+        background("#0E1A15");
+        assertFalse("elsewhere it is still", run(41, true).contains("a=f"));
+        welcome = true;
+        String output = run(41, true);
+        assertTrue(output.contains(text("play-dark")));
+        for (String theme : new String[] {"play-dark", "play-light"}) {
+            String frame = "a=f,i=" + WelcomeLogo.IMAGE + ",";
+            assertEquals("the launcher knows " + theme, WelcomeLogo.FRAMES, text(theme).split(frame, -1).length);
+        }
+        assertTrue(new File(motion, "play-dark").delete());
+        String without = run(41, true);
+        assertTrue("without its files the logo is still there", without.contains("\033_G"));
+        assertFalse(without.contains("a=f"));
+    }
+
+    /** Each language keeps the logo, and its two links in the order the script opens them. */
+    @Test public void everyLanguageGetsTheLogoAndTheLinks() throws Exception {
+        needsATerminal();
+        background("#0E1A15");
+        for (String language : LANGUAGES) {
             install(language);
-            assertTrue(language, run(36, true).contains("\033_G"));
+            // Wide enough for a sh that counts bytes: at 80 columns dash breaks a Russian link.
+            String output = run(200, true);
+            assertTrue(language, output.contains("\033_G"));
+            android.content.Context app = RuntimeEnvironment.getApplication();
+            assertEquals(language, app.getString(com.termux.R.string.motd_guide), linkText(output, GUIDE));
+            assertEquals(language, app.getString(com.termux.R.string.motd_report), linkText(output, ISSUES));
         }
     }
 
+    private static String linkText(@NonNull String output, @NonNull String address) {
+        int from = output.indexOf("\033]8;;" + address + "\033\\");
+        assertTrue(address, from >= 0);
+        String shown = output.substring(from + address.length() + 7, output.indexOf("\033]8;;\033\\", from));
+        return shown.replaceAll("\033\\[[0-9;:]*m", "");
+    }
+
     /** Android's sh is mksh, which counts a Cyrillic letter as two unless told otherwise. */
-    @Test public void androidsShellMeasuresCyrillicCaptionsInLetters() throws Exception {
+    @Test public void androidsShellMeasuresCyrillicWordsInLetters() throws Exception {
         File mksh = new File("/usr/bin/mksh");
         Assume.assumeTrue("needs mksh", mksh.canExecute());
         install("ru");
         shell = mksh.getPath();
         locale = "C";
-        assertTrue(hasLineWith(lines(run(41)), "tlstore", "Инструменты Trmx"));
+        assertTrue(lines(run(41)).contains("Введите tlstore, чтобы добавить"));
     }
 
-    /** Wherever there is a frame; on a sliver the descriptions wrap as before. */
-    @Test public void everyLineFitsTheTerminal() throws Exception {
-        for (int columns : new int[] {39, 40, 53, SIDE_BY_SIDE_FROM - 1, SIDE_BY_SIDE_FROM, 80, 200}) {
-            for (String line : lines(run(columns))) {
-                assertTrue("fits " + columns + " columns: [" + line + "]", width(line) <= columns);
+    @Test public void everyLineBreaksBetweenWordsInEveryLanguage() throws Exception {
+        for (String language : LANGUAGES) {
+            install(language);
+            String whole = String.join(" ", lines(run(200)));
+            for (int columns : new int[] {18, 24, 41, 53}) {
+                List<String> rows = lines(run(columns));
+                for (String row : rows) assertTrue(columns + ": [" + row + "]", width(row) <= columns);
+                assertEquals(language + " at " + columns, whole, String.join(" ", rows));
             }
         }
     }
 
-    @Test public void compactGreetingLeadsWithTheStoreAndLeavesThePromptInView() throws Exception {
-        List<String> rows = lines(run(SIDE_BY_SIDE_FROM));
-        assertTrue(hasLineWith(rows, "tlstore", "Trmx tools"));
-        assertTrue(hasLineWith(rows, "pkg search editor", "Find editors"));
-        assertTrue(hasLineWith(rows, "Guide", "Trmx support"));
-        assertFalse(rows.toString().contains("tlstore display"));
-        assertTrue(rows.toString(), rows.size() <= 8);
-    }
-
-    @Test public void narrowPanesStackWithoutTheRule() throws Exception {
-        for (int columns : new int[] {20, 30, SIDE_BY_SIDE_FROM - 1}) {
-            List<String> rows = lines(run(columns));
-            assertEquals(0, framed(rows));
-            assertTrue(rows.contains("pkg search editor"));
-            assertTrue(rows.contains("Find editors"));
-            for (String row : rows) assertTrue(row, width(row) <= columns);
-        }
-    }
-
-    /** No right edge and no rule drawn to the print-time width: frame glyphs only at the left. */
-    @Test public void theFrameIsOnlyALeftEdge() throws Exception {
-        for (int columns : new int[] {40, 53, SIDE_BY_SIDE_FROM, 80}) {
-            assertFrameAtTheLeft("printed at " + columns, lines(run(columns)));
-        }
-    }
-
-    /** The pane gets narrower after the welcome printed: its frame stays whole at every width. */
-    @Test public void aNarrowerPaneLeavesTheFrameWhole() throws Exception {
-        for (int printedAt : new int[] {40, 53, 80}) {
-            String output = run(printedAt);
-            int frameRows = framed(lines(output));
-            for (int columns = printedAt - 1; columns >= 20; columns--) {
-                List<String> rows = reflowed(output, printedAt, columns);
-                String at = "printed at " + printedAt + ", shown at " + columns;
-                assertFrameAtTheLeft(at, rows);
-                assertEquals(at + ": rows led by the frame\n" + String.join("\n", rows),
-                    frameRows, framed(rows));
-            }
-        }
+    @Test public void theWelcomeLeavesThePromptInView() throws Exception {
+        assertEquals(List.of("", "Trmx Launcher", "", "Type tlstore to add tools.",
+            "Read the guide or report a problem."), lines(run(41)));
     }
 
     /** A narrowing and a widening back, step by step as a drag does, or past the print width. */
@@ -217,39 +228,6 @@ public class MotdScriptTest {
             assertEquals("printed at " + printedAt + ", widened to 200", printed,
                 reflowed(output, printedAt, 200));
         }
-    }
-
-    private static void assertFrameAtTheLeft(@NonNull String at, @NonNull List<String> lines) {
-        for (String line : lines) {
-            int column = 0;
-            for (int i = 0; i < line.length(); ) {
-                int cp = line.codePointAt(i);
-                assertFalse(at + ": frame glyph at column " + column + ": [" + line + "]",
-                    column > 2 && isFrame(cp));
-                i += Character.charCount(cp);
-                column++;
-            }
-        }
-    }
-
-    private static boolean isFrame(int codePoint) {
-        return codePoint >= 0x2500 && codePoint <= 0x257F;
-    }
-
-    /** Lines whose first glyph is the frame's. */
-    private static int framed(@NonNull List<String> lines) {
-        int n = 0;
-        for (String line : lines) if (line.trim().startsWith("│")) n++;
-        return n;
-    }
-
-    private static boolean hasLineWith(@NonNull List<String> lines, @NonNull String... parts) {
-        for (String line : lines) {
-            boolean all = true;
-            for (String part : parts) all &= line.contains(part);
-            if (all) return true;
-        }
-        return false;
     }
 
     private static int width(@NonNull String line) {
@@ -297,7 +275,7 @@ public class MotdScriptTest {
 
     private String run(int columns, boolean tty) throws Exception {
         ProcessBuilder builder = tty
-            ? new ProcessBuilder("/usr/bin/script", "-qefc", "sh ../motd.sh", "/dev/null")
+            ? new ProcessBuilder("/usr/bin/script", "-qefc", "sh ../motd.sh; /bin/sleep " + (welcome ? "0.4" : "0"), "/dev/null")
             : new ProcessBuilder(shell, script.getAbsolutePath());
         builder.directory(home);
         Map<String, String> env = builder.environment();
@@ -308,6 +286,8 @@ public class MotdScriptTest {
         env.put("TERM", "xterm-256color");
         if (tty) env.put("TERM_PROGRAM", "termux-launcher");
         else env.put("NO_COLOR", "1");
+        if (welcome) env.put(com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
+            .ENV_LAUNCHER_WELCOME, "1");
         env.put("LANG", locale);
         env.put("LC_ALL", locale);
         builder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));

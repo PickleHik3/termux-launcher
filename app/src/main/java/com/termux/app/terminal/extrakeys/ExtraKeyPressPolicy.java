@@ -63,15 +63,6 @@ public final class ExtraKeyPressPolicy {
         return holdKey();
     }
 
-    /**
-     * The host that took the hold ({@link Action#HOLD_TO_HOST}) hands it back: the key is held now,
-     * whatever the finger does until it lifts. A repeat's first key, a modifier's lock, or nothing.
-     */
-    public Action holdForHost() {
-        if (!mPressed || !mHandedToHost || mRepeating || mHeldModifier) return Action.NONE;
-        return holdKey();
-    }
-
     private Action holdKey() {
         switch (mKind) {
             case REPEAT:
@@ -89,8 +80,9 @@ public final class ExtraKeyPressPolicy {
         return mPressed && mRepeating ? Action.REPEAT_FIRE : Action.NONE;
     }
 
+    /** A key that is held (repeating, or a modifier kept on) stays held wherever the finger drifts. */
     public Move move(float dxPx, float dyPx, float touchSlopPx, float fireDistancePx) {
-        if (!mPressed || mHandedToHost) return Move.NONE;
+        if (!mPressed || mHandedToHost || isHeld()) return Move.NONE;
         if (mPaging) return Move.PAGE_DRAG;
         if (mSwiping) {
             mSwipeProgress = ExtraKeyGesturePolicy.swipeProgress(-dyPx, fireDistancePx);
@@ -100,12 +92,10 @@ public final class ExtraKeyPressPolicy {
         float ay = Math.abs(dyPx);
         if (ax > touchSlopPx && ax > ay) {
             mPaging = true;
-            mRepeating = false;
             return Move.PAGE_DRAG;
         }
         if (mHasSecond && dyPx < 0 && ay > touchSlopPx && ay >= ax) {
             mSwiping = true;
-            mRepeating = false;
             mSwipeProgress = ExtraKeyGesturePolicy.swipeProgress(-dyPx, fireDistancePx);
             return Move.SWIPE;
         }
@@ -147,6 +137,11 @@ public final class ExtraKeyPressPolicy {
 
     public boolean isRepeating() {
         return mRepeating;
+    }
+
+    /** Whether the key itself is held: it repeats, or it is a modifier kept on. */
+    public boolean isHeld() {
+        return mRepeating || mHeldModifier;
     }
 
     public boolean isPaging() {

@@ -79,7 +79,7 @@ public class CommandPaletteUsageFadeTest {
                                       List<LauncherAppEntry> apps) {
         long now = System.currentTimeMillis();
         return CommandPaletteStrip.pickKeys(CommandPaletteStrip.tileUsage(runs.decayedScores(now),
-            launches.decayedScores(apps, now)), key -> true, Collections.emptyList(), 4);
+            launches.decayedScores(apps, now)), Collections.emptySet(), key -> true, Collections.emptyList(), 4);
     }
 
     private static LauncherAppEntry app(String pkg) {

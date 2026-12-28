@@ -99,7 +99,7 @@
     <string name="settings_diagnostics_checks_header">Vérifications</string>
     <string name="settings_about_app_header">Appli</string>
     <string name="settings_about_project_header">Projet</string>
-    <string name="settings_accessibility_optional_summary">Sert uniquement au double appui de verrouillage sur la rangée A–Z. Shizuku fait de même sans elle.</string>
+    <string name="settings_accessibility_optional_summary">Uniquement pour les gestes de l’accueil, comme verrouiller l’écran. Shizuku fait de même sans lui.</string>
     <string name="settings_voice_group_speech">Parole</string>
     <string name="settings_voice_group_listening">Écoute</string>
     <string name="settings_voice_details_title">Réglage fin</string>

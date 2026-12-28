@@ -14,85 +14,95 @@ Latest stable: v1.3.0.
 <!-- The whole Discord post: at most five short lines on what users will notice in this drop, in plain
 words, then "Performance and bug fixes" when the drop has changes or fixes. Replace at every drop;
 fact-checked with the rest. -->
-- Ask the Assistant how the launcher works, or "What did I miss?" to have your notifications summed up
-- With an online model, the Assistant can run commands in a terminal and set up a Workspace for you, asking you first
-- The top bar holds up to three rows, and Now playing can show a scrolling title and hide while nothing plays
-- The cursor can move while it waits: Breathe, Comet, Pixel stack or Echo
-- Search finds actions, settings and help by the words you would use, such as "battery drain"
+- With an online model the Assistant now works like a coding agent: it reads and changes files, runs commands, and asks before it changes files of yours
+- The app drawer, search and menus follow the Dock's opacity and blur
+- Search shows results and your most-used apps in two columns, with two of your contacts on top before you type
+- The CRT effect has three control styles for the Dock, keyboard and search, and TFT and Starfield have looks of their own
+- A shorter terminal welcome, with a logo that draws itself
 - Performance and bug fixes
 
 ## New in this drop
 <!-- Only what this drop adds over the one before it; replace the whole list at every drop. -->
-What pre.8 to pre.14 brought is still here unless a line below says otherwise, summed up under Experimental.
+What pre.8 to pre.15 brought is still here unless a line below says otherwise, summed up under Experimental.
 
 Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the look and the layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
 
 ### Please try
-- The Assistant with an online model of your own (Settings › AI features › Online model): ask it to run something, or to make you a dashboard. It asks before it runs a command. Tell us on Discord or in an issue which service and model you used, and what went wrong.
+- The Assistant with an online model of your own (Settings › AI features › Online model): give it a small job in your files, such as fixing a script. It no longer asks before every command. It asks before it changes your files or settings; Settings › AI features › Ask before makes it ask more or less often. Tell us on Discord or in an issue which service and model you used, and what went wrong.
 
 ### New
-The Assistant and AI
-- The Assistant answers questions about the launcher with a model on your phone too, instead of saying it can only change settings. This works best in English.
-- Ask "What did I miss?", or tap Summarise on a new chat, and the Assistant sums up your new notifications. An online model gets them only if you allow it.
-- An online model can run commands for you in a terminal of its own. It asks before each one, or once for the whole chat if you choose that, and you see it work on the AI page.
-- Ask an online model for a dashboard and it sets up a Workspace with the programs you want.
-- Share an open terminal with the Assistant from the message box: it reads what the terminal shows, and asks before it types there. It needs an online model that can run commands.
-- Online model takes servers that speak Anthropic Messages too, such as Claude with your own key, and finds the format by itself.
-- The Assistant also answers with online models that can't use tools.
+The Assistant
+- An online model that can use tools works like a coding agent: it reads, searches and changes files, runs commands and changes settings. It reads files without asking, and asks before it changes or deletes files of yours or changes a setting. It can't look inside scripts other than shell and Python, so keep a backup of what matters.
+- The Assistant answers up to four chats at the same time with an online model. A question that has to wait says what it waits for.
+- The Chats list keeps the 15 newest; older ones are under History, where the trash can deletes them all at once. Hold a chat to select several and delete them together.
+- Hide terminal keeps the Assistant's terminal closed while it works; the chat then shows the last lines.
+- Settings for an online model's answers in Settings › AI features: Ask before, your own Instructions, Moods on the face, Temperature, Thinking, Context window and Summarise long chats.
 
-The Dock and Home
-- The top bar can hold up to three rows. Tap the + under it in Edit Dock to add one.
-- Now playing can show the cover and a slowly scrolling title in one row, with sound bars behind it if you turn them on. Hold it to play or pause. One you already have keeps its buttons until you pick Scrolling title on its card in Edit Dock.
-- Now playing can hide when nothing plays, and your apps or the item beside it take its room.
-- The Notifications widget can have its own icon pack, from its card in edit mode.
+The Dock, Home and search
+- Search shows results and your most-used apps in two columns. Before you type, apps already in the Dock, or on Home when you search from there, give way to others, and the top line is two people: contacts you opened from search lately, then your starred ones. That line needs access to your contacts.
+- Drop Frequent apps onto your pinned apps in Edit Dock to make them an extra page there.
+- Floating terminals on Home move up over the keyboard while you type, and back when it closes.
 
-The terminal and search
-- The cursor can move while it waits: Breathe, Comet, Pixel stack or Echo, in edit mode under Workspace, Terminal.
-- The cursor can show when a command runs, finishes or fails: Settings › Workspace › Command status on the cursor. Bash and zsh need one line from the guide first.
-- The command palette's search finds actions, settings and help by the words you would use, such as "side by side" or "battery drain".
+The terminal and Workspaces
+- On a Workspace, the CRT effect has three control styles, Graphite, Ink and Stone, for the Dock, keyboard and search. TFT and Starfield each bring their own. Pick the effect and its style in edit mode under Workspace, Look, which now starts with the screen effect.
+- With a CRT effect, a new pane starts black, with a bright line that opens into the picture. A Terminal widget with CRT as its own Screen effect and Outline on gets the same solid case as your panes.
+- The terminal's welcome is two short sentences, and its logo draws itself in the first terminals you open in a window.
+- With Fit panes off, panes side by side can be pushed off the side of the screen too, as they can be up and down.
+- In landscape, panes, a Docked Dock and a Docked keyboard reach the edge of the screen on the camera's side, with their text and buttons clear of the camera.
+- With Display server set to Wayland, a Linux app can fill the screen when it asks to, from a video's full screen button or as a game starts. Back ends it.
 
-The app drawer
-- Two new categories, Devices & Home and Personalisation. A drawer you already have is offered them, with every move shown first.
-- The drawer puts about 2,000 more apps into categories by itself, without a model.
+tlstore
+- The skills that teach a coding agent, such as Claude Code or Codex, how to use this launcher are an item of their own, in every edition: `tlstore install launcher-skill`.
 
 ### Changes
-- AI settings are one page: choose an online or a local model, and see where the Assistant, dictation and the other features run.
-- The AI page is one sheet of dots with a small, calm face, and answers are easier to read, with no box around them.
-- With the keyboard down, a small keyboard with an arrow shows where to tap to bring it back, in place of the thin dash.
-- The command palette, the drawer's category tiles and its Suggestions follow what you use now; opening an old favourite once no longer puts it first.
-- Terminal no longer takes a place in the command palette's tiles, the drawer's Suggestions or Frequent apps, leaving room for the apps you go to from it.
-- A saved AI key stays with the server it was saved for. Changing the address to another server asks first and removes the old key.
-- Getting around explains each move in words. Its recorded clips are gone, which makes the app about 4 MB smaller.
-- "Clean up dictation" in Settings › Keyboard & input › Dictation is now called Tidy dictation, as everywhere else.
+- The app drawer, search and menus follow the Dock's opacity and blur, so a solid Dock opens a solid drawer. While see-through they always keep some blur, so text stays readable. The drawer has the same fine edge as the Dock.
+- If you already use a screen effect, your Dock, keyboard and search look different on a Workspace: a CRT starts in Graphite instead of your theme's colours, and TFT and Starfield have their own look instead of glass.
+- Terminal, Assistant and Display are no longer listed in the app drawer. Add them to the Dock or Home from edit mode, or find them in the launcher's search (not the drawer's). Ones you already placed stay.
+- Hold an arrow, Backspace or Page up on the Dock and it repeats at once; hold Ctrl or Alt and it stays on. Only the launcher's own buttons, such as Fit panes, still show what they do.
+- The app icon has a small x above the roof, the same in the Termux and Trmx editions, and so has the logo in the terminal's welcome.
+- What the Assistant did stands in the chat as quiet lines. Tap one to see the whole command and what it printed.
+- With a model on the phone, the Assistant's face shows what it is doing: thinking, answering or done.
+- In edit mode the card follows your finger as you drag it up or down, and the same drag goes on to scroll its settings.
+- The border between panes has one handle, at its middle.
+- In AI features, Dawn notes is now called Search by meaning.
+- The CRT, TFT and Starfield effects take less graphics work while you type and scroll.
+- The user guide, which the Assistant answers from, is corrected throughout. It shows how to back up and restore your home folder as well as your packages.
+- `launcherctl look` no longer sets the opacity, blur, tint, colour, grain, rim or edge of all glass at once, nor the Dock's and keyboard's look, and says what to use instead. A tint or colour you set with it no longer shows: use `launcherctl config set look.tint` for the colour, and `look.custom.tint` for the strength while Custom is your Look. Grain and Edge width can be set with `launcherctl config` too.
+- Gone, as they no longer did anything in 2.0: Keyboard behaviour in the display's settings, with its button on the display's touchpad, and the "Pinned notifications" setup card. The A–Z letters' Pull tab is gone too; where it was still saved, the letters stand as a column on Home's side.
 
 ### Fixes
-The terminal and Workspaces
-- When your chosen shell cannot start, its pane stays open with the reason, and Enter opens Bash.
-- A font you pick in Termux:Styling now shows in the terminal.
-- Colour schemes that set no background, such as Gnometerm, Rydgel and Termux:Styling's Default, now colour the Dock, bars and keyboard too.
-- A blinking cursor blinks in every pane you type in, not only the first, and goes back to the bar or underline you chose after a program that changed it.
-- The handles between panes are the same size everywhere, each centred between the two panes it stands between.
-- The glow round the pane you type in goes all the way round, instead of peeking out at the corners.
-- CRT (Material colours) glows white with a black and white colour scheme, instead of cyan or pink, and on a light scheme the lamps that mark the pane and Workspace in use stand out.
+The Assistant and AI
+- When an online service refuses a request, the Assistant shows the reason it gave.
+- Asked to change the Look, the Assistant shows you where it is in Settings instead of changing it, so your own opacity and blur values are not lost.
+- Undo on an Assistant change puts the Dock, keyboard or windows back to following the Look, if they did before.
+- Tidy dictation keeps your words on the phone when you picked a local model, also when there is no room for it in memory.
+- Sorting apps into categories with an online model says Online model, not On this device.
+- Settings and setup say correctly what the accessibility service and notification access are used for.
 
 Home, the Dock and the drawer
-- The app drawer stays open when you turn the phone, with your search still in it.
-- An opened category in the drawer no longer hides its apps behind the search bar.
-- Suggest categories no longer lists the AI category twice on a drawer that does not have it yet.
-- The drawer's category dialogs show every app and button, also in longer languages, with large text and after you turn the phone.
-- The Notifications and Media widgets, the media panel, the Dock's notifications and the notification history use your icon pack.
-- The sound bars in the media panel are taller and follow the music.
-- In Full screen the Docked top bar uses the space beside the camera, with no empty strip above it.
-- In Full screen with three-button navigation, there is no empty space under the place that brings the keyboard back.
-- With three-button navigation, the buttons of a notice card no longer sit under the system's.
-- The glass shows its lit edges again on Android 13.
+- Home no longer brings the keyboard up on every visit if you had set it to stay on in an early pre-release, and your widgets get that room back.
+- The app drawer is blurred the first time it opens after a restart, and app names in it stay readable on clear glass.
+- App buttons on the Dock no longer lose their icon after you come back to Home.
+- In Edit Dock, the app list under App… scrolls on every screen, and an app button shows the app's name instead of its package.
+- The Terminal, Assistant and Display icons are easy to see in light mode, and so is the call button beside a contact in search.
+- A quick flick over search results no longer opens the app under your finger.
+- When Now playing hides or comes back, the item beside it grows or shrinks smoothly.
+- One Undo in edit mode brings your look back after you move its Opacity, Blur or Tint.
+- A Terminal widget's glass is as see-through as your other widgets'.
+- Tap a floating terminal behind another to bring it to the front. One pinned from Home stays where it is when you go to a Workspace.
 
-Settings and help
-- Fix beside Files and media in Settings opens Android's permission page.
-- Exported settings keep Dock rows two lines tall and the top bar of every Dock.
-- Settings rows that are off no longer show a white arrow.
-- Help's status bar icons can be read in light mode.
-- Search result names in the command palette are no longer cut off when there is room for them.
+The terminal and Workspaces
+- Closing the keyboard no longer flashes bare wallpaper above or beside the Dock, and panes stay with the Dock after you change its rows or style.
+- Closing a terminal beside a Linux app no longer flashes the bare wallpaper.
+- Panes pushed out of view no longer flash above the top bar or turn sharp at the edges as you move between them, and the handles between panes no longer blink.
+- A full-screen pane no longer leaves an empty strip at the bottom after the phone switches between light and dark.
+- With a CRT effect, a closing pane goes black, with only the bright line left before it goes.
+- The keyboard wears a screen effect's look, or a Linux app's colours, also with a few keys painted in colours of your own.
+- The floating keyboard's resize corner stays easy to see when the keyboard takes on other colours.
+
+Accessibility and TV
+- With a screen reader, the Dock's arrow keys say their names, and the app's messages, such as Undo, can be tapped.
+- On Android TV the app's tile shows its own icon and name.
 
 ## Experimental
 <!-- What is on pre and not yet in a stable, one line each; name the pull request or branch it came from,
@@ -100,6 +110,18 @@ and end the line with its status in an HTML comment: ready, stays: P2, P6 (the c
 or drop: reason (docs/agents/releasing.md, "Promoting from pre to a stable"). -->
 These may change or be dropped before they reach a stable release.
 
+- **New in v2.0.0-pre.16**:
+  - The Assistant as an agent with an online model: it works in your files and runs commands, asks before it changes what is yours, answers several chats at once, and has History and its own settings (ADR 0078, feat/assistant-agent, feat/assistant-chat-history, feat/assistant-preset-moods). <!-- stays: P1, P2 -->
+  - Control styles for the screen effects (ADR 0077, feat/effect-control-styles, perf/effects-pass). <!-- stays: P1, P2 -->
+  - The drawer, search and menus in the Dock's opacity and blur (fix/drawer-glass-cohesion). <!-- stays: P1, P2 -->
+  - Search in two columns, with people on top (feat/palette-two-columns). <!-- stays: P1, P2 -->
+  - Frequent apps as a page of the pinned apps (feat/dock-frequent-page). <!-- stays: P1, P2 -->
+  - Linux apps that fill the screen when they ask to (feat/linux-app-full-screen). <!-- stays: P1, P2 -->
+  - Panes, Dock and keyboard to the screen's edge beside the camera in landscape (feat/panes-under-side-camera). <!-- stays: P1, P2 -->
+  - Panes pushed off the side with Fit panes off (feat/sideways-push-prototype). <!-- stays: P1, P2 -->
+  - Floating terminals over the keyboard on Home (feat/home-float-over-keyboard). <!-- stays: P1, P2 -->
+  - The welcome's logo that draws itself (feat/welcome-logo-motion). <!-- stays: P1, P2 -->
+  - Terminal, Assistant and Display out of the app drawer (feat/drawer-without-own-entries). <!-- stays: P1, P2 -->
 - **New in v2.0.0-pre.15**:
   - The Assistant as a guide to the launcher, with notification summaries (ADR 0076, fix/assistant-help-on-device, feat/assistant-missed). <!-- stays: P1, P2 -->
   - The Assistant's own terminal, the Workspaces it sets up and sharing a terminal with it (ADR 0075, feat/assistant-terminal, feat/assistant-workspaces, feat/assistant-shared-terminal). <!-- stays: P1, P2 -->
@@ -190,14 +212,13 @@ These may change or be dropped before they reach a stable release.
 
 ## Editions
 <!-- Only what is exclusive to the Nix, VAJ or Trmx build of this drop; say so when nothing is. -->
-- Trmx: the Termux edition's features and Termux's own packages, under its own name (`io.trmx.tl`), so it runs beside the Termux app. For 64-bit phones (arm64-v8a and x86_64). Take the `_trmx_` APK from the trmx-v2.0.0-pre.15 release, or in Obtainium turn on Include prereleases and filter APKs by `_trmx_`.
+- Trmx: the Termux edition's features and Termux's own packages, under its own name (`io.trmx.tl`), so it runs beside the Termux app. For 64-bit phones (arm64-v8a and x86_64). Take the `_trmx_` APK from the trmx-v2.0.0-pre.16 release, or in Obtainium turn on Include prereleases and filter APKs by `_trmx_`.
 - Trmx: most guides and scripts written for Termux work as they are. A script that names Termux's own folder runs as Termux and says so; if a command fails over it, tap Made for Termux to run it again. [Following a Termux guide](https://github.com/PickleHik3/termux-launcher/blob/trmx-edition/docs/en/Termux_Guides.md) has the details.
-- Trmx: it has add-ons of its own now: [Termux:API](https://github.com/PickleHik3/termux-api/releases?q=trmx&expanded=true), [Termux:Styling](https://github.com/PickleHik3/termux-styling/releases?q=trmx&expanded=true) and [Termux:Boot](https://github.com/PickleHik3/termux-boot/releases?q=trmx&expanded=true). Take the newest `trmx` release of each; Termux:API needs this drop or a later one.
-- Trmx: commands that open apps or talk to the launcher, such as `am start` and `termux-reload-settings`, work now.
-- Trmx: its icon has a small x above the roof, so you can tell it from the Termux edition.
+- Trmx: it has add-ons of its own: [Termux:API](https://github.com/PickleHik3/termux-api/releases?q=trmx&expanded=true), [Termux:Styling](https://github.com/PickleHik3/termux-styling/releases?q=trmx&expanded=true) and [Termux:Boot](https://github.com/PickleHik3/termux-boot/releases?q=trmx&expanded=true). Take the newest `trmx` release of each; Termux:API needs 2.0.0-pre.15 or a later drop.
+- Trmx: commands that open apps or talk to the launcher, such as `am start` and `termux-reload-settings`, work.
 - Trmx: Termux:Widget cannot talk to it yet, a Termux backup cannot be restored into it, and `pacman` is not supported.
 - Trmx: the store does not have Claude Code, Codex, opencode, dawn, fastfetch or terminal-browser for it yet, nor the sound and graphics add-ons for Linux apps.
 - Nix: setup does not offer Linux apps; add them with nix. New installs keep opening them on X11 Display.
-- Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of the fixes since. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.15.
+- Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of the fixes since. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.16.
 - VAJ: new installs keep opening Linux apps on X11 Display.
-- Nix and VAJ: a card introduces the Trmx edition, once. Both editions retire with version 2.0 and get no updates after that; [Moving to the Trmx edition](https://github.com/PickleHik3/termux-launcher/blob/v2.0.0-pre.15/docs/en/Moving_To_Trmx.md) says how to take your settings and files along.
+- Nix and VAJ: a card introduces the Trmx edition, once. Both editions retire with version 2.0 and get no updates after that; [Moving to the Trmx edition](https://github.com/PickleHik3/termux-launcher/blob/v2.0.0-pre.16/docs/en/Moving_To_Trmx.md) says how to take your settings and files along.
