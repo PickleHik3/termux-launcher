@@ -6,6 +6,24 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <!-- The x of the app's name, over the roof. It stands before the mark so that the Nix edition's
+         badge, after it, still merges. -->
+    <path
+        android:pathData="M66,33 L75.6,42.6 M75.6,33 L66,42.6"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="34.96" android:startY="33.84"
+                android:endX="73.04" android:endY="73.04">
+                <item android:offset="0" android:color="#13C8F5" />
+                <item android:offset="1" android:color="#05E27C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
     <!-- Adaptive foreground: keep the mark inside the ~66dp safe zone so no
          mask (circle/squircle/rounded) clips the chevron or arrow. The art is
          authored full-bleed in a 108 viewport, so scale it down about center. -->
