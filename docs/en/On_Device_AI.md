@@ -71,8 +71,9 @@ own, with your own key. The app never ships a key.
 
 What you send to a feature that uses the online model goes to that service. These can use it:
 
-- the **Assistant**, and with it Dawn chat (the note you ask about goes along) and any program that uses
-  the launcher's AI without naming a model;
+- the **Assistant**, and with it any program that uses the launcher's AI without naming a model. **Dawn** is
+  one: it sends the note you have open when you open its chat, and can send it by itself while you write,
+  to read it and to give it a title;
 - **Tidy dictation**, which sends the text, never the sound;
 - **App categories**, which sends your app list.
 
@@ -87,7 +88,8 @@ maker decides whether that sends it online.
   picked yourself.
 
 To keep what you dictate on the phone, use the **On-device** speech engine and set Tidy dictation to **Raw
-text** or turn it off. To send nothing to an online model, **Remove** it.
+text** or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
+[Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
 ## Local model
 <!-- asked: how do i import a model from hugging face | deleting a model broke voice typing | how do i unload a model -->

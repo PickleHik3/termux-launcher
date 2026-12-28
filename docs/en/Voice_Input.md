@@ -137,8 +137,12 @@ when no local cleanup model is installed, and when the local one has no room in 
 **Tidy dictation** off, keeps the text on the phone.
 
 The phone's own recognizer is different: it gets the sound itself, and its maker decides whether that goes
-online. You use it with **Android system**, **Use Google's** or **Use the phone's**, and when the on-device
-engine cannot start, which the launcher tells you.
+online. You use it:
+
+- with **Android system**, **Use Google's** or **Use the phone's**;
+- when you swipe up on Enter and hold;
+- when the on-device engine cannot start: you refused the microphone, the model did not load, or the phone
+  cannot run one.
 
 A Polished
 result's line breaks are pasted only into programs that accept bracketed paste; elsewhere they are
