@@ -44,6 +44,11 @@ final class PythonRisk {
     private static final Pattern HANDED = Pattern.compile("\\b(argv|argparse|stdin)\\b");
     /** A name of the shell's in whose text the program stands, or of the program that wrote it. */
     private static final Pattern SHELL_NAME = Pattern.compile("\\$\\{?[A-Za-z_]");
+    /** Takes a file apart into a list, which may be one of the user's files. */
+    private static final Pattern LISTS = Pattern.compile("\\b(json|pickle|yaml)\\s*\\.\\s*(load|loads|safe_load)\\s*\\(|\\b(DictReader|reader|readlines|splitlines)\\s*\\("
+        + "|\\bread(_text)?\\(\\)(\\s*\\.\\s*r?strip\\(\\))?\\s*\\.\\s*split\\(|\\bin\\s+open\\s*\\(");
+    private static final Pattern OPENED = Pattern.compile("\\bopen\\b[^\\n]*\\)\\s*as\\s+(\\w+)");
+    private static final Pattern GOES_THROUGH = Pattern.compile("\\bin\\s+(\\w+)");
     private static final int DEEP = 6;
 
     private final String code;
@@ -59,6 +64,8 @@ final class PythonRisk {
     /** No program is worth more looking than this. */
     private int looks = 50_000;
     private Ground here;
+    /** Whether it reads a list, so that a path which only running it would tell may lie anywhere. */
+    private final boolean listed;
 
     private PythonRisk(String code, Ground from) {
         this.code = code;
@@ -69,6 +76,7 @@ final class PythonRisk {
         shape = new String(plain);
         pair();
         names();
+        listed = LISTS.matcher(shape).find() || goesThroughAFile();
         here = from;
         boolean closed = !OUTSIDE.matcher(shape).find() && (from.closed || !HANDED.matcher(shape).find() && !SHELL_NAME.matcher(code).find())
             && !namesAPlace(from);
@@ -131,12 +139,12 @@ final class PythonRisk {
         switch (name) {
             case "unlink":
             case "rmdir":
-                return here.loses(show(path(receiver)));
+                return losing().loses(show(path(receiver)));
             case "rename":
             case "replace":
                 // The one a path has takes one value; the one of a text takes two, of a date or a table a name.
                 return given.size() == 1 && !text(given.get(0)).contains("=")
-                    ? max(here.loses(path(given.get(0))), here.loses(show(path(receiver)))) : Risk.CHANGE;
+                    ? max(losing().loses(path(given.get(0))), losing().loses(show(path(receiver)))) : Risk.CHANGE;
             case "write_text":
             case "write_bytes":
                 return here.writes(show(path(receiver)));
@@ -147,7 +155,21 @@ final class PythonRisk {
     }
 
     private Risk loses(List<int[]> given, int which) {
-        return which < given.size() ? here.loses(show(path(given.get(which)))) : Risk.CHANGE;
+        return which < given.size() ? losing().loses(show(path(given.get(which)))) : Risk.CHANGE;
+    }
+
+    /** Where it loses files. What it writes is not judged by this: naming new files after a list is everyday work. */
+    private Ground losing() {
+        return listed ? here.at(here.at, here.sure, here.stays, false) : here;
+    }
+
+    /** {@code with open(…) as f}, and then {@code for line in f}. */
+    private boolean goesThroughAFile() {
+        Set<String> opened = new HashSet<>();
+        for (Matcher m = OPENED.matcher(shape); m.find(); ) opened.add(m.group(1));
+        if (opened.isEmpty()) return false;
+        for (Matcher m = GOES_THROUGH.matcher(shape); m.find(); ) if (opened.contains(m.group(1))) return true;
+        return false;
     }
 
     private String show(String path) {
@@ -160,10 +182,10 @@ final class PythonRisk {
         int start = skip(what[0]);
         if (here.tooDeep() || start >= what[1]) return Risk.CHANGE;
         char first = shape.charAt(start);
-        if ((first != '[' && first != '(') || fellow[start] < 0) return BashRisk.of(path(what), here.run());
+        if ((first != '[' && first != '(') || fellow[start] < 0) return BashRisk.of(path(what), losing().run());
         List<String> words = new ArrayList<>();
         for (int[] word : split(start + 1, fellow[start])) words.add(path(word));
-        return BashRisk.words(words.toArray(new String[0]), null, here.run());
+        return BashRisk.words(words.toArray(new String[0]), null, losing().run());
     }
 
     /** Whether the mode at {@code which}, or named {@code mode=}, lets it write. One not to be read may. */

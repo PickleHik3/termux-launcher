@@ -116,6 +116,24 @@ public class ScriptRiskTest {
         are(Risk.DESTRUCTIVE, "./tidy", "chmod +x tidy && ./tidy", "timeout 60 python3 -u tidy");
     }
 
+    /** One step lists the user's files, the next deletes what stands in the list. */
+    @Test
+    public void aPythonProgramThatDeletesWhatAListNamesAsks() throws Exception {
+        python(Risk.DESTRUCTIVE,
+            "import json, os\nfor g in json.load(open('dupes.json')):\n    for p in g[1:]:\n        os.remove(p)",
+            "import csv, os\nwith open('dupes.csv') as f:\n    for row in csv.DictReader(f):\n        os.unlink(row['path'])",
+            "import os\nwith open('list.txt') as f:\n    for line in f:\n        os.remove(line.strip())",
+            "import os\nfor p in open('list.txt').read().strip().split('\\n'):\n    os.remove(p)",
+            "import os\nfor p in open('list.txt'):\n    os.remove(p.strip())",
+            "from pathlib import Path\nfor p in Path('list.txt').read_text().splitlines():\n    Path(p).unlink()",
+            "import json, subprocess\nfor p in json.load(open('dupes.json')):\n    subprocess.run(['rm', p])",
+            "import json, shutil\nfor p in json.load(open('l.json')):\n    shutil.move(p, 'old')");
+        python(Risk.CHANGE,
+            "import json, os\nfor n in json.load(open('names.json')):\n    os.remove(os.path.join('out', n))\n    os.remove(f'part-{n}.txt')",
+            "import csv\nfor row in csv.DictReader(open('a.csv')):\n    with open(row['kind'] + '.csv', 'a') as out:\n        out.write(row['x'])",
+            "import glob, os\nfor f in glob.glob('*.tmp'):\n    if not open(f).read():\n        os.remove(f)");
+    }
+
     @Test
     public void aPythonProgramThatWritesOverTheUsersFilesIsAnOverwrite() throws Exception {
         python(Risk.OVERWRITE,
