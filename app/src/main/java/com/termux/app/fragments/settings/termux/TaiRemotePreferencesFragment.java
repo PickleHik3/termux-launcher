@@ -605,7 +605,10 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         }
         EditText input = new EditText(context);
         input.setSingleLine(true);
-        input.setHint(R.string.tai_remote_model_free_text_hint);
+        // The example is a name of the service in use, where it has one.
+        String example = TaiRemotePresets.exampleModel(new TaiRemoteSettings(context).preset());
+        if (example.isEmpty()) input.setHint(R.string.tai_remote_model_free_text_hint);
+        else input.setHint(example);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         fill(input, new TaiRemoteSettings(context).modelId());
         layout.addView(input);

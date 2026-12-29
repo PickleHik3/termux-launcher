@@ -336,6 +336,16 @@ public final class TaiFunctionModels {
         }, remote);
     }
 
+    /**
+     * Whether Automatic may send {@code function} to the online model by itself: as the first choice
+     * ("Use first"), or when nothing on the phone can run it. Tidy dictation sends what was said, so
+     * it goes online only when the user picked the online model for it; Automatic never chooses that
+     * for them.
+     */
+    public static boolean automaticGoesOnline(@NonNull TaiFunction function) {
+        return function != TaiFunction.TIDY_DICTATION;
+    }
+
     private Resolution resolve(TaiFunction function, Map<String, ModelInfo> models, String pick) {
         List<TaiTierPolicy.Choice> chain = TaiTierPolicy.fallbackChain(env, function);
         if (VALUE_OFF.equals(pick)) {
@@ -358,7 +368,7 @@ public final class TaiFunctionModels {
         }
 
         // Online goes first: Automatic itself means the remote model, wherever the function can use it.
-        if (remote.prefersRemote() && remoteUsable(function)) {
+        if (remote.prefersRemote() && remoteUsable(function) && automaticGoesOnline(function)) {
             return remoteResolution(Source.AUTOMATIC, chain);
         }
 

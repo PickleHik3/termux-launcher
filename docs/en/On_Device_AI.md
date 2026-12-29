@@ -53,8 +53,8 @@ launcher picks for each feature ([Device tiers](#device-tiers-and-what-automatic
 **Settings → AI → Online model** connects a model on the internet, or on a computer of your
 own, with your own key. The app never ships a key.
 
-1. Pick a **Service**: **Groq**, **Google**, **OpenRouter**, **Mistral**, **NVIDIA** or **OpenAI**, or
-   **Custom** for any other address.
+1. Pick a **Service**: **Groq**, **Google**, **OpenRouter**, **Mistral**, **NVIDIA**, **OpenAI** or
+   **Anthropic**, or **Custom** for any other address.
 2. Tap **Get a free key**, make a key on the service's page, and copy it.
 3. Tap **Your key** and paste it. The launcher picks a model, checks that it answers and says
    whether it understands images.
@@ -75,8 +75,9 @@ What you send to a feature that uses the online model goes to that service. Thes
 
 - the **Assistant**, and with it any program that uses the launcher's AI without naming a model. What such a
   program sends goes online too; to keep it on the phone, have the program name a model on the phone;
-- **Tidy dictation**, which sends the text, never the sound;
-- **App categories**, which sends your app list.
+- **App categories**, which sends your app list;
+- **Tidy dictation**, only when you pick the online model under its **Runs on**. It sends the text, never the
+  sound. **Automatic** never sends it.
 
 **Read aloud**, Dictation with a speech model on the phone and search by meaning (embeddings) always run on the
 phone. With Dictation's **Runs on** set to **Android**, your voice goes to the phone's own recognizer, and its
@@ -84,15 +85,15 @@ maker decides whether that sends it online.
 
 **Use first: Local does not keep everything on the phone.** Once an online model is set up:
 
-- a feature on **Automatic** uses the online one when it has no local model to run. The Assistant can run any
-  installed chat model. **Tidy dictation** and **App categories** run only
-  [their own](#device-tiers-and-what-automatic-picks), and on a phone with 6 GB of RAM or less none, so there
-  they always go online;
-- **Tidy dictation** on **Automatic** also sends the text there when its local model has no room in memory.
-  With a local model you picked, the text stays on the phone and is left as heard at those times.
+- the Assistant and App categories on **Automatic** use the online one when they have no local model to run. The
+  Assistant can run any installed chat model. **App categories** runs only
+  [its own](#device-tiers-and-what-automatic-picks), and on a phone with 6 GB of RAM or less none, so there
+  it always goes online;
+- **Tidy dictation** stays on the phone unless you pick the online model for it. When its local model has no
+  room in memory, the text is left as heard.
 
-To keep what you dictate on the phone, have Dictation run on a speech model of the phone's, and for Tidy dictation pick a
-model that says **Local** and keep it installed, pick **Raw text**, or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
+To keep what you dictate on the phone, have Dictation run on a speech model of the phone's, and leave Tidy
+dictation on **Automatic**, a model that says **Local**, or **Raw text**. When that engine cannot start, the phone's own recognizer takes over; see
 [Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
 ## Models on this phone

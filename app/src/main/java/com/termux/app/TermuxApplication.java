@@ -196,6 +196,8 @@ public class TermuxApplication extends Application {
             final boolean fromV1 = com.termux.app.upgrade.TrmxUpgrade.runOnce(context, freshInstall);
             // A user's own keyboard layout file is the keyboard, once, v1 upgrade or not (#513).
             com.termux.app.upgrade.TrmxUpgrade.keepOwnKeyboardOnce(context, freshInstall);
+            // Tidy dictation that went to the online model by itself keeps it, as its own pick, once.
+            com.termux.ai.TidyOnlineCarryOver.runOnce(context);
             final boolean lookFresh = com.termux.app.surfaces.AppearanceReset.runAtStartUp(
                 context, surfacePreferences, freshInstall) || freshInstall || fromV1;
             // Every look value moves into the one grid (ADR 0017), once, before the glass
