@@ -84,6 +84,15 @@ public class TaiRemoteSettingsTest {
     }
 
     @Test
+    public void anthropicKeepsItsFormatWhateverRequestAddressWasTyped() {
+        settings.useAddress("https://api.anthropic.com/v1/chat/completions");
+        assertEquals(TaiRemotePresets.ANTHROPIC, settings.preset());
+        assertEquals("it has no Format row to put it right", TaiRemoteFormat.MESSAGES, settings.format());
+        settings.useAddress("https://api.anthropic.com/v1/responses");
+        assertEquals(TaiRemoteFormat.MESSAGES, settings.format());
+    }
+
+    @Test
     public void routing_defaultsToPreferRemote() {
         assertTrue(settings.prefersRemote());
         settings.setRouting(TaiRemoteSettings.ROUTING_LOCAL_FIRST);
