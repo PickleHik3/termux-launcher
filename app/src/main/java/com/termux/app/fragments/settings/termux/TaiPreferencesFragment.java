@@ -363,7 +363,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
             TaiFeaturePlans plans = TaiFeaturePlans.forContext(app, models);
             TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
             // Android's own speech engine: no model of the launcher's.
-            boolean android = TaiRunsOn.androidDictates(app);
+            boolean android = com.termux.ai.TaiSpeechModels.androidDictates(app);
             // The two features with a switch of their own: the Assistant's page, which needs Home, and tidying.
             EnumSet<TaiFunction> off = EnumSet.noneOf(TaiFunction.class);
             if (homeOff || (prefs != null && !prefs.isTrmxAiPageEnabled())) off.add(TaiFunction.ASSISTANT);

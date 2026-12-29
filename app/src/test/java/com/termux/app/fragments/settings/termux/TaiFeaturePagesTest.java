@@ -134,6 +134,26 @@ public class TaiFeaturePagesTest {
         assertEquals("light", TermuxAppSharedPreferences.build(context).getInAppKeyboardVoicePolishLevel());
     }
 
+    /**
+     * The Processor row offers CPU and GPU, not the two segments a pill is made with, and a tap is the
+     * feature's choice. The Assistant's page starts, like the others, with what the feature is.
+     */
+    @Test
+    public void theProcessorRowOffersCpuAndGpuAndStoresATap() {
+        PreferenceFragmentCompat page = open(AssistantPreferencesFragment.class, R.string.tai_fn_name_assistant);
+        assertNotNull(page.findPreference("tai_feature_lede"));
+        SegmentedPillPreference processor = page.findPreference(TaiRunsOn.KEY_PROCESSOR);
+        assertFalse("not a question with no model picked", processor.isVisible());
+        assertFalse("nor is a heading over nothing", page.findPreference(TaiRunsOn.KEY_ADVANCED).isVisible());
+        assertEquals(2, processor.segmentCount());
+        processor.showValue("gpu");
+        assertEquals("gpu", processor.getValue());
+        processor.showValue("cpu");
+        assertEquals("cpu", processor.getValue());
+        assertTrue(processor.callChangeListener("gpu"));
+        await(() -> "gpu".equals(TaiFunctionModels.forContext(context).acceleratorPick(TaiFunction.ASSISTANT)));
+    }
+
     /** With no speech model, Dictation is Android's, and the rows about a model of the phone's are not there. */
     @Test
     public void dictationWithNoSpeechModelRunsOnAndroid() {

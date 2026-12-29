@@ -9,6 +9,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -114,6 +116,18 @@ public final class TaiSpeechModels {
             }
         }
         return chooseActive(new TaiSettings(app).getSttModelId(), installed);
+    }
+
+    /** Whether Android's own speech service takes dictation now: it was chosen, or no speech model is here. */
+    public static boolean androidDictates(@NonNull Context app) {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
+        return prefs != null && !prefs.isInAppKeyboardVoiceOnDevice()
+            && (prefs.isInAppKeyboardVoiceEngineChosen() || resolveActive(app) == null);
+    }
+
+    /** Whether a speech model on this phone takes dictation now: what its processor and unload rows are for. */
+    public static boolean dictatesHere(@NonNull Context app) {
+        return resolveActive(app) != null && !androidDictates(app);
     }
 
     /** {@link #resolveActive(Context)}'s last answer and what it was derived from. */

@@ -90,8 +90,8 @@ public final class SettingsSearchIndex {
     /** The index built once per process (and again for another language), shared by every box. */
     @Nullable private static SettingsSearchIndex sCached;
     @Nullable private static java.util.Locale sCachedLocale;
-    /** Whether {@link #sCached} holds the rows a page shows only at times. */
-    private static boolean sCachedAssistant;
+    /** Which of the rows a page shows only at times {@link #sCached} holds ({@link #times}). */
+    @Nullable private static String sCachedTimes;
 
     /**
      * The index, built on the first query and kept: every search box of the process shares it, so
@@ -100,13 +100,27 @@ public final class SettingsSearchIndex {
     @NonNull
     public static synchronized SettingsSearchIndex get(@NonNull Context context) {
         java.util.Locale locale = context.getResources().getConfiguration().locale;
-        boolean assistant = com.termux.ai.AgentAnswers.configurable(context);
-        if (sCached == null || !locale.equals(sCachedLocale) || assistant != sCachedAssistant) {
+        String times = times(context);
+        if (sCached == null || !locale.equals(sCachedLocale) || !times.equals(sCachedTimes)) {
             sCached = build(context);
             sCachedLocale = locale;
-            sCachedAssistant = assistant;
+            sCachedTimes = times;
         }
         return sCached;
+    }
+
+    /** What decides the rows shown only at times, as one word: the index is built anew when it changes. */
+    @NonNull
+    private static String times(@NonNull Context context) {
+        return (com.termux.ai.AgentAnswers.configurable(context) ? "a" : "-")
+            + (com.termux.ai.TaiSpeechModels.dictatesHere(context.getApplicationContext()) ? "d" : "-")
+            + (tidiesDictation(context) ? "t" : "-");
+    }
+
+    private static boolean tidiesDictation(@NonNull Context context) {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context.getApplicationContext(), true);
+        return prefs == null || prefs.isInAppKeyboardVoicePolishEnabled();
     }
 
     /**
@@ -175,8 +189,12 @@ public final class SettingsSearchIndex {
      * points at nothing. The clipboard page's engine row is always hidden: Settings offers it as
      * Terminal core on the Workspace page.
      */
-    private static boolean hiddenOnThisPhone(@Nullable String key) {
+    private static boolean hiddenOnThisPhone(@NonNull Context context, @Nullable String key) {
         return "terminal_engine".equals(key)
+            // Dictation's page has them while a speech model on this phone takes dictation.
+            || (("speech_model_accelerator".equals(key) || "speech_model_idle_unload".equals(key)
+                || "speech_model_window".equals(key))
+                && !com.termux.ai.TaiSpeechModels.dictatesHere(context.getApplicationContext()))
             || (("terminal_retro_effect".equals(key) || "terminal_retro_strength".equals(key)
                 || "terminal_retro_controls".equals(key)
                 || "terminal_retro_curve".equals(key) || "terminal_screen_events".equals(key)
@@ -188,9 +206,15 @@ public final class SettingsSearchIndex {
     }
 
     /** Whether a section its page shows only at times is on it now. */
-    private static boolean hasRowsNow(@NonNull Preference section) {
-        return !"tai_assistant_category".equals(section.getKey())
-            || com.termux.ai.AgentAnswers.configurable(section.getContext());
+    private static boolean hasRowsNow(@NonNull Preference section, @NonNull SettingsTree.Screen screen) {
+        String key = section.getKey();
+        if ("tai_assistant_category".equals(key)) return com.termux.ai.AgentAnswers.configurable(section.getContext());
+        // Tidy dictation's page is its switch alone while that is off.
+        if (screen.className.endsWith(".TidyDictationPreferencesFragment")
+            && ("tai_runs_on".equals(key) || "tidy_settings_category".equals(key))) {
+            return tidiesDictation(section.getContext());
+        }
+        return true;
     }
 
     /** Reads give the default; writes go nowhere. */
@@ -223,7 +247,7 @@ public final class SettingsSearchIndex {
             Preference row = group.getPreference(i);
             if (row instanceof PreferenceGroup) {
                 // A section hidden in the XML is not offered, so neither are its rows.
-                if (!row.isVisible() || !hasRowsNow(row)) continue;
+                if (!row.isVisible() || !hasRowsNow(row, screen)) continue;
                 // A section header is not a destination; its rows are. One with search terms of its
                 // own is: a list its page fills in, found by those words and by its heading.
                 String listTerms = row.peekExtras() == null ? null : row.peekExtras().getString("search_terms");
@@ -239,7 +263,7 @@ public final class SettingsSearchIndex {
             if (row.getFragment() != null && SettingsTree.find(row.getFragment()) != null) continue;
             CharSequence title = row.getTitle();
             if (title == null || title.length() == 0 || !row.isVisible()) continue;
-            if (hiddenOnThisPhone(row.getKey())) continue;
+            if (hiddenOnThisPhone(row.getContext(), row.getKey())) continue;
             CharSequence summary = summaryWords(row);
             // An <extra android:name="search_terms"> in the XML: words a row is found by without
             // showing them, such as a feature's old name. Matched as summary words.

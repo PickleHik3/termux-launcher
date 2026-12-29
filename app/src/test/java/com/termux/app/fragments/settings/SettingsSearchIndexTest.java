@@ -121,6 +121,33 @@ public class SettingsSearchIndexTest {
         }
     }
 
+    /**
+     * Rows a page shows only at times are results only then: Dictation's rows about a model of the
+     * phone's while one takes dictation, Tidy dictation's list and level while its switch is on.
+     */
+    @Test
+    public void rowsAPageShowsOnlyAtTimesAreResultsOnlyThen() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication());
+        prefs.setInAppKeyboardVoicePolishEnabled(false);
+        Set<String> off = new HashSet<>();
+        for (SettingsSearchIndex.Entry entry : index().entries()) off.add(entry.screenClass.substring(entry.screenClass.lastIndexOf('.') + 1) + '#' + entry.key);
+        // No speech model is here: Android takes dictation.
+        assertFalse(off.contains("KeyboardVoicePreferencesFragment#speech_model_accelerator"));
+        assertFalse(off.contains("KeyboardVoicePreferencesFragment#speech_model_idle_unload"));
+        assertFalse(off.contains("KeyboardVoicePreferencesFragment#speech_model_window"));
+        assertTrue("the list is always there", off.contains("KeyboardVoicePreferencesFragment#tai_runs_on"));
+        assertTrue(off.contains("TidyDictationPreferencesFragment#keyboard_voice_polish"));
+        assertFalse(off.contains("TidyDictationPreferencesFragment#keyboard_voice_polish_level"));
+        assertFalse(off.contains("TidyDictationPreferencesFragment#tai_runs_on"));
+
+        prefs.setInAppKeyboardVoicePolishEnabled(true);
+        Set<String> on = new HashSet<>();
+        for (SettingsSearchIndex.Entry entry : index().entries()) on.add(entry.screenClass.substring(entry.screenClass.lastIndexOf('.') + 1) + '#' + entry.key);
+        assertTrue(on.contains("TidyDictationPreferencesFragment#keyboard_voice_polish_level"));
+        assertTrue(on.contains("TidyDictationPreferencesFragment#tai_runs_on"));
+    }
+
     /** A switch that says what it gives on and gives up off is found by the words of either. */
     @Test
     public void aSwitchIsFoundByWhatItGivesAndWhatItGivesUp() {

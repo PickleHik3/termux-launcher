@@ -62,11 +62,6 @@
             app:key="speech_model_window"
             app:persistent="false"
             app:title="@string/tai_fn_window_title" />
-        <Preference
-            app:key="tai_runs_on_check"
-            app:isPreferenceVisible="false"
-            app:title="@string/tai_fn_check_offer"
-            app:persistent="false" />
     </PreferenceCategory>
 
 </PreferenceScreen>

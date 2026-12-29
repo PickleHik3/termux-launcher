@@ -31,7 +31,6 @@ import com.termux.app.fragments.settings.SettingsPickPreference;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -75,8 +74,8 @@ final class TaiRunsOn {
         List<TaiRunsOnLines.Line> lines = Collections.emptyList();
         /** "If it can't load: Gemma 4 E2B → rules only", or empty. */
         String chain = "";
-        /** Empty when the processor has no say (no GPU path, or no model of this phone's runs the feature). */
-        List<String> processors = Collections.emptyList();
+        /** Whether CPU or GPU is a question here: a chat model the user picked, on a phone with a GPU path. */
+        boolean processorOffered;
         String processor = TaiTierPolicy.ACCEL_CPU;
         /** Under the processor: the GPU note, else the offer of a setup measured faster; may be null. */
         @Nullable String processorNote;
@@ -102,6 +101,9 @@ final class TaiRunsOn {
         if (processor != null) {
             processor.setPersistent(false);
             processor.setVisible(false);
+            // A pill is made with the Dock's two segments until it is given its own.
+            processor.setSegments(new String[] {TaiTierPolicy.ACCEL_CPU, TaiTierPolicy.ACCEL_GPU},
+                new int[] {R.string.tai_fn_cpu, R.string.tai_fn_gpu});
             processor.setOnPreferenceChangeListener((row, value) -> {
                 setProcessor(String.valueOf(value));
                 return true;
@@ -123,13 +125,6 @@ final class TaiRunsOn {
                 return true;
             });
         }
-    }
-
-    /** Whether Android's own speech service takes dictation now: it was chosen, or no speech model is here. */
-    static boolean androidDictates(@NonNull Context app) {
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
-        return prefs != null && !prefs.isInAppKeyboardVoiceOnDevice()
-            && (prefs.isInAppKeyboardVoiceEngineChosen() || TaiSpeechModels.resolveActive(app) == null);
     }
 
     /** Reads the state off the main thread and redraws. The page calls it on every resume. */
@@ -159,18 +154,19 @@ final class TaiRunsOn {
         String inUse = null;
         if (function == TaiFunction.VOICE_TYPING) {
             android = new TaiRunsOnLines.Android(app.getString(R.string.tai_answer_android),
-                app.getString(R.string.tai_runs_on_android_summary), androidDictates(app));
+                app.getString(R.string.tai_runs_on_android_summary), TaiSpeechModels.androidDictates(app));
             TaiModelSpec active = TaiSpeechModels.resolveActive(app);
             if (active != null) inUse = active.id;
         }
         State state = new State();
         state.lines = TaiRunsOnLines.of(model, labels, TaiRemotePreferencesFragment.rowSummary(app), android, inUse);
-        state.chain = model.chainLine;
+        // Android's service loads no model, so there is nothing that could fail to load.
+        state.chain = android != null && android.inUse ? "" : model.chainLine;
         // The processor is a question for a chat model the user picked, on a phone with a GPU path;
         // on Automatic the plan decides it.
         TaiFunctionPickerModel.Accelerator accelerator = model.accelerator;
         if (accelerator != null && accelerator.gpuOffered) {
-            state.processors = Arrays.asList(TaiTierPolicy.ACCEL_CPU, TaiTierPolicy.ACCEL_GPU);
+            state.processorOffered = true;
             state.processor = accelerator.gpuSelected ? TaiTierPolicy.ACCEL_GPU : TaiTierPolicy.ACCEL_CPU;
             state.processorNote = accelerator.note != null ? accelerator.note : model.plan.offer;
         }
@@ -197,17 +193,10 @@ final class TaiRunsOn {
         shown = state;
         drawLines(state);
         SegmentedPillPreference processor = fragment.findPreference(KEY_PROCESSOR);
-        boolean offered = !state.processors.isEmpty();
+        boolean offered = state.processorOffered;
         if (processor != null) {
             if (processor.isVisible() != offered) processor.setVisible(offered);
             if (offered) {
-                String[] values = state.processors.toArray(new String[0]);
-                CharSequence[] labels = new CharSequence[values.length];
-                for (int i = 0; i < values.length; i++) {
-                    labels[i] = fragment.getString(TaiTierPolicy.ACCEL_GPU.equals(values[i]) ? R.string.tai_fn_gpu : R.string.tai_fn_cpu);
-                }
-                // Segments are offered again only when the set changed (a pill redraws on every swap).
-                if (processor.segmentCount() != values.length) processor.setSegments(values, labels);
                 if (!state.processor.equals(processor.getValue())) processor.showValue(state.processor);
                 if (!java.util.Objects.equals(state.processorNote, processor.getSummary())) processor.setSummary(state.processorNote);
             }
@@ -325,14 +314,8 @@ final class TaiRunsOn {
         if (context == null) return;
         final Context app = context.getApplicationContext();
         WORKER.execute(() -> {
-            TaiFunctionModels models = TaiFunctionModels.forContext(app);
-            TaiFunctionPickerModel.AcceleratorWrite write =
-                TaiFunctionPickerModel.acceleratorWrite(models.resolve(function), processor);
-            if (write.modelId == null) {
-                models.setAcceleratorPick(function, write.value);
-            } else {
-                new TaiSettings(app).setModelParameter(write.modelId, TaiSettings.FIELD_ACCELERATOR, write.value);
-            }
+            // The row is there for a model the user picked, and the plan reads the feature's pick for one.
+            TaiFunctionModels.forContext(app).setAcceleratorPick(function, processor);
             written();
         });
     }

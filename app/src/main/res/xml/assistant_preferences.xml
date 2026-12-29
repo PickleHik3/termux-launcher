@@ -3,6 +3,11 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <com.termux.app.fragments.settings.SettingsFootnotePreference
+        app:key="tai_feature_lede"
+        app:persistent="false"
+        app:summary="@string/tai_fn_line_assistant" />
+
     <PreferenceCategory app:key="assistant_page_category">
         <!-- The AI page switch (home.ai_page): this is its only row. -->
         <SwitchPreferenceCompat
@@ -89,7 +94,8 @@
 
     <PreferenceCategory
         app:key="tai_runs_on_advanced"
-        app:title="@string/termux_ai_zone_advanced_title">
+        app:title="@string/termux_ai_zone_advanced_title"
+        app:isPreferenceVisible="false">
         <com.termux.app.fragments.settings.SegmentedPillPreference
             app:key="tai_runs_on_processor"
             app:isPreferenceVisible="false"

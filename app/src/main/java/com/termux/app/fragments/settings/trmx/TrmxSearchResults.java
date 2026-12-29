@@ -81,6 +81,9 @@ final class TrmxSearchResults {
         PreferenceCategory list = screen.findPreference(KEY_RESULTS);
         PreferenceCategory settingsList = screen.findPreference(KEY_RESULTS_SETTINGS);
         if (!searching) {
+            // The next search reads the rows as they are then: a page opened from a result may have
+            // changed which rows there are (Dictation's Processor, while a model of the phone's dictates).
+            mIndex = null;
             if (list != null) screen.removePreference(list);
             if (settingsList != null) screen.removePreference(settingsList);
             restoreOwnRows();

@@ -39,7 +39,8 @@
 
     <PreferenceCategory
         app:key="tai_runs_on_advanced"
-        app:title="@string/termux_ai_zone_advanced_title">
+        app:title="@string/termux_ai_zone_advanced_title"
+        app:isPreferenceVisible="false">
         <Preference
             app:key="tai_runs_on_check"
             app:isPreferenceVisible="false"

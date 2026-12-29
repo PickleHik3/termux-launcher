@@ -17,16 +17,8 @@
 
     <PreferenceCategory
         app:key="tai_runs_on_advanced"
-        app:title="@string/termux_ai_zone_advanced_title">
-        <com.termux.app.fragments.settings.SegmentedPillPreference
-            app:key="tai_runs_on_processor"
-            app:isPreferenceVisible="false"
-            app:title="@string/speech_model_accelerator_title"
-            app:persistent="false" />
-        <Preference
-            app:key="tai_runs_on_gpu_verdict"
-            app:isPreferenceVisible="false"
-            app:persistent="false" />
+        app:title="@string/termux_ai_zone_advanced_title"
+        app:isPreferenceVisible="false">
         <Preference
             app:key="tai_runs_on_check"
             app:isPreferenceVisible="false"
