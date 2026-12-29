@@ -1197,6 +1197,83 @@ public final class AssistantEngine implements Conversation.Runner {
         return store.folder(chatId);
     }
 
+    /**
+     * A new chat with everything in {@code chatId} up to and including message {@code atMessageId}, what its
+     * agent did too; the two go on apart. Files the chat made in its own folder stay there. Returns the new
+     * chat's id, or -1: no such message, or it is one the chat is still answering. Off the main thread.
+     */
+    public long fork(long chatId, long atMessageId) {
+        AssistantMessage at = store.message(atMessageId);
+        return at == null || at.chatId != chatId ? -1L : copy(chatId, atMessageId + 1);
+    }
+
+    /** Where {@link #goBack} leaves the user: a chat that ends before the question, and the question. */
+    public static final class GoneBack {
+        public final long chatId;
+        @NonNull public final String question;
+        /** The question's picture files, to send with it again. */
+        @NonNull public final List<File> images;
+
+        GoneBack(long chatId, @NonNull String question, @NonNull List<File> images) {
+            this.chatId = chatId;
+            this.question = question;
+            this.images = images;
+        }
+    }
+
+    /**
+     * Goes on from an earlier question of the chat's without losing what came after it: a new chat with what
+     * stood before the question, and the question itself to send as it is or changed. The chat gone back
+     * from stays as it is. Null when the message is no question of this chat, or the chat is still answering
+     * it. Off the main thread.
+     */
+    @Nullable
+    public GoneBack goBack(long chatId, long toMessageId) {
+        AssistantMessage to = store.message(toMessageId);
+        if (to == null || to.chatId != chatId || !to.isUser()) return null;
+        long copy = copy(chatId, toMessageId);
+        if (copy < 0) return null;
+        List<File> files = new java.util.ArrayList<>();
+        for (AgentImage image : AgentImage.read(to.images)) files.add(new File(image.path));
+        return new GoneBack(copy, to.text, files);
+    }
+
+    private long copy(long chatId, long beforeId) {
+        synchronized (lock) {
+            Generation g = runningIn(chatId);
+            // An answer not yet stored holds its question too.
+            if (g != null && (g.messageId <= 0L || beforeId > g.messageId)) return -1L;
+        }
+        File root = images;
+        long copy = store.copyChat(chatId, beforeId, clock.getAsLong(), made -> json -> copiedImages(json, root, String.valueOf(made)));
+        if (copy < 0) return -1L;
+        notifyChats();
+        return copy;
+    }
+
+    /** Copies of the pictures {@code json} names in the folder {@code name}: a chat keeps its own, so either can go. */
+    @NonNull
+    private static String copiedImages(@NonNull String json, @Nullable File root, @NonNull String name) {
+        List<AgentImage> out = new java.util.ArrayList<>();
+        for (AgentImage image : AgentImage.read(json)) {
+            try {
+                out.add(root == null ? image : AgentImage.copy(new File(image.path), new File(root, name)));
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                // Gone already: it is told as gone in both.
+                out.add(image);
+            }
+        }
+        return AgentImage.toJson(out).toString();
+    }
+
+    /** The chat written out; null when it is gone. Off the main thread. */
+    @Nullable
+    public String export(long chatId, @NonNull AssistantChatExport.Format format) {
+        AssistantChat chat = store.chat(chatId);
+        return chat == null ? null
+            : AssistantChatExport.write(format, chat, store.folder(chatId), store.messages(chatId), store.agentSteps(chatId));
+    }
+
     /** What asks {@code modelId} for its mood: an online model while the user wants it, one on the phone never. */
     @Nullable
     private String moodLine(@Nullable String modelId) {

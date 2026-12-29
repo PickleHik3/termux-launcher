@@ -537,6 +537,73 @@ public final class AssistantChatStore implements Conversation.Store {
         database.execSQL("ALTER TABLE " + table + " ADD COLUMN " + name + " " + type);
     }
 
+    /**
+     * A new chat with what chat {@code chatId} holds before message {@code beforeId}, its title, folder and
+     * agents' steps; {@code pictures}, told the new chat's id, gives the stored pictures of a message copies of that chat's. An answer that
+     * waited or was being written is a stopped one there. Returns the new chat's id, or -1.
+     */
+    public synchronized long copyChat(long chatId, long beforeId, long nowMs,
+                                      @NonNull java.util.function.LongFunction<java.util.function.UnaryOperator<String>> pictures) {
+        SQLiteDatabase database = getDb();
+        AssistantChat from = chat(chatId);
+        if (database == null || from == null) return -1L;
+        database.beginTransaction();
+        try {
+            long copy = createChat(nowMs);
+            if (copy < 0) return -1L;
+            setFolder(copy, folder(chatId));
+            List<ContentValues> messages = rows(database, "SELECT * FROM messages WHERE chat_id = ? AND id < ? ORDER BY id", chatId, beforeId);
+            java.util.Map<Long, List<String>> steps = agentSteps(chatId);
+            for (ContentValues message : messages) {
+                long old = message.getAsLong("id");
+                message.remove("id");
+                message.put("chat_id", copy);
+                String state = message.getAsString("state");
+                if (AssistantMessage.STATE_STREAMING.equals(state) || AssistantMessage.STATE_WAITING.equals(state)) {
+                    message.put("state", AssistantMessage.STATE_STOPPED);
+                }
+                String images = message.getAsString("images");
+                if (images != null) message.put("images", pictures.apply(copy).apply(images));
+                long id = database.insert("messages", null, message);
+                if (id < 0) return -1L;
+                List<String> kept = steps.get(old);
+                if (kept != null) for (String json : kept) if (!appendAgentStep(copy, id, withPictures(json, pictures.apply(copy)))) return -1L;
+            }
+            if (!messages.isEmpty()) {
+                ContentValues title = new ContentValues();
+                title.put("title", from.title);
+                database.update("chats", title, "id = ?", new String[]{String.valueOf(copy)});
+            }
+            database.setTransactionSuccessful();
+            return copy;
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    private static List<ContentValues> rows(SQLiteDatabase database, String query, long first, long second) {
+        List<ContentValues> out = new ArrayList<>();
+        try (Cursor c = database.rawQuery(query, new String[]{String.valueOf(first), String.valueOf(second)})) {
+            while (c.moveToNext()) {
+                ContentValues row = new ContentValues();
+                android.database.DatabaseUtils.cursorRowToContentValues(c, row);
+                out.add(row);
+            }
+        }
+        return out;
+    }
+
+    private static String withPictures(String json, java.util.function.UnaryOperator<String> pictures) {
+        try {
+            org.json.JSONObject step = new org.json.JSONObject(json);
+            org.json.JSONArray images = step.optJSONArray("_tai_images");
+            if (images == null) return json;
+            return step.put("_tai_images", new org.json.JSONArray(pictures.apply(images.toString()))).toString();
+        } catch (org.json.JSONException e) {
+            return json;
+        }
+    }
+
     /** Removes a chat and its messages. */
     public synchronized void deleteChat(long chatId) {
         SQLiteDatabase database = getDb();

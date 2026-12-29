@@ -173,6 +173,14 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     a relative path there counts as theirs (`ToolContext.workDir` and `ownDir`). A project folder that went is not
     made anew. The Assistant's terminal (§5) starts where it did before.
 
+23. **A chat can be forked, gone back in and written out.** `fork` makes a new chat with everything up to a
+    message, the agent's steps and summaries with it, its project folder and copies of its pictures. `goBack` to an
+    earlier question is a fork that ends before it and hands the question back to be sent as it is or changed: the chat
+    gone back from is untouched. No branch column in the store: a fork is a chat like any other to every build that
+    opens it, older ones too, and nothing can be lost by it. What the chat made in its own folder is not copied, what
+    was steered into an answer is no question to go back to, and usage stays with the chat that spent it. `export`
+    writes Markdown to read, or JSONL with each thing said, called and returned.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide
