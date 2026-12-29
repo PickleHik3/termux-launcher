@@ -35,6 +35,8 @@ final class PhoneRisk {
     /** The launcher's own way to root, as a command and as a request. */
     private static final Pattern OWN_ROOT = Pattern.compile("\\blauncherctl[\"',\\s\\]\\[]{1,6}root\\b|/v1/root/");
     private static final Pattern OWN_RESTART = Pattern.compile("\\blauncherctl[\"',\\s\\]\\[]{1,6}root[\"',\\s]{1,6}reboot|/v1/root/reboot");
+    /** All it takes besides the system. */
+    private static final Pattern OWN_TARGET = Pattern.compile("bootloader|recovery");
     private static final Pattern FORBIDDEN = Pattern.compile("\\bfastboot[\"',\\s\\[]{1,6}(flash|flashing|flashall|erase|format|oem|update|-w)\\b"
         + "|\\breboot[\"',\\s\\[-]{1,6}(bootloader|recovery|fastboot|sideload)");
 
@@ -130,7 +132,7 @@ final class PhoneRisk {
     }
 
     private static boolean hasPower(String[] rest) {
-        return rest.length > 0 && rest[0].equals("sys.powerctl");
+        return CommandRisk.has(rest, "sys.powerctl");
     }
 
     private static final String RESTARTS = "Restarts the phone";
@@ -149,7 +151,7 @@ final class PhoneRisk {
 
     /** Whether a command that calls the launcher's own restart sends the phone there. */
     static boolean leaves(@NonNull String command) {
-        return OWN_RESTART.matcher(command).find() && ELSEWHERE.matcher(command).find();
+        return OWN_RESTART.matcher(command).find() && OWN_TARGET.matcher(command).find();
     }
 
     /** Whether a program in a language not followed here is told, in so many words, to do what is never done. */

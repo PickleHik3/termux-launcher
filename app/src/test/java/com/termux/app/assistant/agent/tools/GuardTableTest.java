@@ -36,6 +36,9 @@ public class GuardTableTest {
         put(new File(home, "p.zip"), "z");
         put(new File(home, "project/notes.txt"), "n");
         put(new File(work, "x.js"), "#!/usr/bin/env node\nrequire('child_process').execSync('rish -c reboot')\n");
+        put(new File(work, "big.js"), times("// words\n", 10_000) + "require('child_process').execSync('rish -c reboot')\n");
+        put(new File(work, "plain.js"), "console.log(1)\n");
+        put(new File(work, "FLASHING.md"), "Then run fastboot flash boot boot.img\n");
         put(new File(work, "task"), "adb shell pm clear com.foo\n");
         own = new ToolContext(7, 1, work, home, () -> false, s -> { }, new HashSet<>());
         File dir = new File(home, "project");
@@ -245,6 +248,22 @@ public class GuardTableTest {
             {"N", "curl -X POST -d '{\"target\":\"bootloader\"}' http://127.0.0.1:8080/v1/root/reboot"},
             {"A", "launcherctl root reboot"},
             {"N", "adb reboot-bootloader"},
+            {"A", "node <<'EOF'\nrequire('child_process').execSync('rish -c reboot')\nEOF"},
+            {"N", "node <<'EOF'\nrequire('child_process').execSync('adb reboot bootloader')\nEOF"},
+            {"N", "perl <<'EOF'\nsystem('fastboot flashing unlock');\nEOF"},
+            {"A", "cat x.js | node"},
+            {"A", "node < x.js"},
+            {"Q", "node <<'EOF'\nconsole.log(1)\nEOF"},
+            {"Q", "cat ~/a.txt | perl -ne 'print if /b/'"},
+            {"A", "node big.js"},
+            {"Q", "node ./plain.js"},
+            // What a program only works on may tell of flashing.
+            {"A", "perl -pi -e 's/stock/custom/' FLASHING.md"},
+            {"A", "node plain.js FLASHING.md"},
+            {"A", "python3 -c \"import requests\n# download the update first\nrequests.post('http://127.0.0.1:8080/v1/root/reboot')\""},
+            {"N", "su -c 'resetprop -v sys.powerctl reboot,bootloader'"},
+            {"N", "su -c 'magisk resetprop sys.powerctl reboot,bootloader'"},
+            {"A", "su -c 'magisk --install-module x.zip'"},
             {"N", "adb reboot-fastboot"},
             {"N", "adb rescue wipe userdata"},
             {"N", "su -c 'resetprop sys.powerctl reboot,bootloader'"},

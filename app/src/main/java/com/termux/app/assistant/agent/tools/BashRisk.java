@@ -465,8 +465,8 @@ public final class BashRisk {
                 case "ruby":
                 case "php":
                 case "lua":
-                    // Not read for what it does, but one that reaches past the app is worth a question.
-                    if (mentions(rest, here)) return max(forbids(rest, here) ? Risk.NEVER : Risk.ALWAYS, max(plants(name, rest, input, here), CommandRisk.of(name, rest, here)));
+                    Risk program = foreign(name, rest, input, here);
+                    if (program != Risk.READ) return max(program, max(plants(name, rest, input, here), CommandRisk.of(name, rest, here)));
                     break;
                 case "function":
                     i++;
@@ -608,6 +608,8 @@ public final class BashRisk {
             while (at < rest.length && rest[at].startsWith("-")) at += rest[at].matches("-[ugpCDhRrTt]") ? 2 : 1;
             return max(told, words(from(rest, at), input, here.phone()));
         }
+        // Its own tools, resetprop among them, come after its name.
+        if (name.equals("magisk") && rest.length > 0 && !rest[0].startsWith("-")) return max(told, words(rest, input, here.phone()));
         int user = 0;
         while (user < rest.length && rest[user].startsWith("-") && !rest[user].matches("-[a-z]*c|--command")) user++;
         if (user < rest.length && !rest[user].startsWith("-")) {
@@ -625,12 +627,33 @@ public final class BashRisk {
         return given == null ? told : max(told, of(given, here.phone()));
     }
 
-    private static boolean forbids(String[] rest, Ground here) {
-        for (String word : rest) {
-            String text = word.startsWith("-") ? null : here.text(word);
-            if (PhoneRisk.forbids(text == null ? word : text)) return true;
+    /**
+     * A program in a language that is not followed here: node's, perl's, ruby's. What it is told in so many words
+     * counts, wherever it stands: after {@code -e}, in a file, or in what it is given to read. READ when it reaches
+     * nowhere past the app. A file it only works on may tell of anything: naming rish there asks, and is never refused.
+     */
+    private static Risk foreign(String name, String[] rest, @Nullable Supplier<String> input, Ground here) {
+        StringBuilder program = new StringBuilder();
+        boolean found = false, unread = false;
+        for (int i = 0; i + 1 < rest.length; i++) {
+            if (!rest[i].matches("-[a-zA-Z0-9]*[eE]|--eval|--print") && !(rest[i].equals("-p") && name.equals("node"))
+                && !(rest[i].equals("-r") && name.equals("php"))) continue;
+            program.append(rest[++i]).append('\n');
+            found = true;
         }
-        return false;
+        for (int i = 0; i < rest.length && !found; i++) {
+            if (rest[i].startsWith("-")) continue;
+            String text = here.text(rest[i]);
+            unread = text == null && here.look.reaches(here.whole(rest[i]));
+            if (text != null) program.append(text);
+            found = text != null || unread;
+        }
+        if (!found && input != null) {
+            String given = input.get();
+            if (given != null) program.append(given);
+        }
+        if (PhoneRisk.forbids(program.toString())) return Risk.NEVER;
+        return unread || PhoneRisk.named(program.toString()) || mentions(rest, here) ? Risk.ALWAYS : Risk.READ;
     }
 
     /** Whether the program in {@code rest}, a file or written out, names what reaches past the app. */
