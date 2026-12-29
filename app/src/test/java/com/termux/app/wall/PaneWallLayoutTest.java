@@ -2112,4 +2112,16 @@ public class PaneWallLayoutTest {
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 4f, HEIGHT / 2f + 200f,
             100L));
     }
+
+    /** What a page wears comes in with it: as much of it as stands on the screen. */
+    @Test
+    public void aPagesShareIsWhatOfItStandsOnTheScreen() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
+        wall.goTo(PageKind.HOME, false);
+        assertEquals(1f, wall.shownShare(PageKind.HOME), EPS);
+        assertEquals(0f, wall.shownShare(PageKind.DISPLAY), EPS);
+        assertEquals("the wall has none", 0f, wall.shownShare(PageKind.ASSISTANT), EPS);
+        widgets.setTranslationX(-WIDTH / 4f);
+        assertEquals(.75f, wall.shownShare(PageKind.HOME), EPS);
+    }
 }

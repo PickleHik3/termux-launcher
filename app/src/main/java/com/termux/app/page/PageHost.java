@@ -64,6 +64,9 @@ public interface PageHost {
     /** The page's place in the Dock; null when the host has none, and the page keeps its field at its foot. */
     @Nullable default PageDock dock() { return null; }
 
+    /** The terminal effect as the Assistant's page wears it; {@link com.termux.app.chrome.PageEffect#NONE} for none. */
+    @NonNull default com.termux.app.chrome.PageEffect effect() { return com.termux.app.chrome.PageEffect.NONE; }
+
     /** A host that does nothing. */
     PageHost NONE = focused -> { };
 }

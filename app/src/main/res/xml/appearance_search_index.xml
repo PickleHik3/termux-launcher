@@ -146,6 +146,10 @@
         app:persistent="false"
         app:title="@string/edit_mode_effect_curve" />
     <Preference
+        app:key="terminal_retro_assistant"
+        app:persistent="false"
+        app:title="@string/edit_mode_effect_assistant" />
+    <Preference
         app:key="terminal_screen_events"
         app:persistent="false"
         app:title="@string/settings_terminal_screen_events_title" />

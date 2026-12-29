@@ -9,8 +9,13 @@ import android.app.Application;
 import android.graphics.Color;
 import android.os.Build;
 
+import androidx.core.graphics.ColorUtils;
+
 import com.termux.app.chrome.ChromeInk;
 import com.termux.app.chrome.OnGlass;
+import com.termux.app.chrome.PageEffect;
+import com.termux.app.chrome.RetroCase;
+import com.termux.app.terminal.PaneRetroStyle;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -134,5 +139,45 @@ public class AssistantInkTest {
         AssistantUi.Palette other = light();
         other.primary = 0xFF000000;
         assertFalse(AssistantInk.same(light(), other));
+    }
+
+    /** Under an effect the page is the screen: what it says and what it lights must read on it, in every colour of both themes. */
+    @Test
+    public void whatStandsOnAnEffectsScreenReads() {
+        AssistantUi.Palette dark = AssistantInk.onSide(light(), true);
+        for (PaneRetroStyle style : PaneRetroStyle.values()) {
+            if (style == PaneRetroStyle.NONE) continue;
+            RetroCase worn = RetroCase.of(style, RetroCase.Finish.GRAPHITE, dark.primary);
+            AssistantUi.Palette on = AssistantInk.onScreen(dark, new PageEffect(style, 1f, worn, null));
+            // Daylight's glass under the veil an effect lays there, a light wallpaper behind both.
+            int ground = ColorUtils.compositeColors(AssistantInk.screenVeil(0, 0xFF1F1F23),
+                OnGlass.opaque(OnGlass.composite(LIGHT_GLASS, LIGHT_WALLPAPER)));
+            reads(style + ", words", on.onSurface, ground, 4.5);
+            reads(style + ", quiet words", on.onSurfaceVariant, ground, 4.5);
+            reads(style + ", what is lit", on.primary, ground, 3.0);
+            reads(style + ", on what is lit", on.onPrimary, on.primary, 4.5);
+            reads(style + ", a message of the user's", on.onPrimaryContainer, on.primaryContainer, 4.5);
+        }
+    }
+
+    @Test
+    public void withNoEffectTheScreenIsThePaletteItself() {
+        AssistantUi.Palette dark = AssistantInk.onSide(light(), true);
+        assertSame(dark, AssistantInk.onScreen(dark, PageEffect.NONE));
+    }
+
+    /** A tube of one colour shows nothing but that colour. */
+    @Test
+    public void aGreenTubeHasNoRedOfItsOwn() {
+        float[] tint = PaneRetroStyle.CRT_GREEN.tint();
+        int red = AssistantInk.phosphor(0xFFFF2020, tint, false);
+        assertTrue(Integer.toHexString(red), Color.green(red) > Color.red(red));
+        assertEquals("one that keeps its colours", 0xFFFF2020,
+            AssistantInk.phosphor(0xFFFF2020, PaneRetroStyle.CRT.tint(), true));
+    }
+
+    private static void reads(String what, int ink, int ground, double least) {
+        double is = ColorUtils.calculateContrast(OnGlass.opaque(ink), OnGlass.opaque(ground));
+        assertTrue(what + " reads at " + is, is >= least);
     }
 }

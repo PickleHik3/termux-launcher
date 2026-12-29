@@ -173,6 +173,8 @@ public final class EditModeControls {
             "terminal.effect_strength", R.string.edit_mode_effect_strength));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EFFECT_CURVE), win,
             "terminal.effect_curve", R.string.edit_mode_effect_curve));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EFFECT_ASSISTANT), win,
+            "terminal.effect_assistant", R.string.edit_mode_effect_assistant));
         // The Look tab's Effects, folded away until asked for.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.SCREEN_EVENTS), win,
             "terminal.screen_events", R.string.edit_mode_screen_events));

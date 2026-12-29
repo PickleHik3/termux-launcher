@@ -2825,7 +2825,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private void drawFieldPlate(@NonNull Canvas canvas) {
         float shown = mField == null || mKit.form.isRail() ? 0f : mField.shown();
-        if (shown <= 0f || mField.heightPx() <= 0 || !drawsFieldPlate()) return;
+        if (shown <= 0f || mField.heightPx() <= 0) return;
         float top = fieldEdgePx(), foot = fieldTopPx(mField.heightPx()) + mField.heightPx(), side = dp(SIDE_PAD_DP);
         if (foot <= top) return;
         int save = canvas.save();
@@ -2855,27 +2855,41 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         tellFieldInks();
     }
 
+    /** In a case it is typed on that one's dark glass, whatever its slab is. */
+    private int fieldInk() {
+        com.termux.app.chrome.RetroCaseSkin skin = mKit.plastic();
+        com.termux.app.chrome.RetroCase worn = skin == null ? null : skin.inFront();
+        return worn == null ? mKit.keptInk(mRestInk) : worn.displayInk;
+    }
+
     /** Never a crossing's blend: the field is made of views, which take their colours once. */
     private void tellFieldInks() {
         if (mFieldInks == null || mRestInk == 0) return;
-        int ink = mKit.keptInk(mRestInk), accent = mKit.keptAccent();
+        int ink = fieldInk(), accent = mKit.keptAccent();
         if (ink == mFieldInk && accent == mFieldAccent) return;
         mFieldInk = ink;
         mFieldAccent = accent;
         mFieldInks.wear(ink, accent);
     }
 
-    /** The plate the field stands on, as a group of the rows has one: {@code width} by {@code height}, its corner one line's. */
+    /**
+     * The plate the field stands on, as a group of the rows has one: {@code width} by {@code height}, its corner one
+     * line's. In a case it is the glass one types on, as the search's is.
+     */
     void drawFieldPlate(@NonNull Canvas canvas, int width, int height) {
         mFieldPlate.set(0f, 0f, width, height);
-        mKit.capsule.draw(canvas, mFieldPlate, pieceCornerPx(topCornerPx(), dp(FIELD_LINE_DP)), mKit.capsuleBacking, mKit.ink,
-            CapsuleLook.Role.TOOLS);
+        float corner = pieceCornerPx(topCornerPx(), dp(FIELD_LINE_DP));
+        com.termux.app.chrome.RetroCaseSkin skin = mKit.plastic();
+        if (skin == null || !skin.hides()) {
+            mKit.capsule.draw(canvas, mFieldPlate, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+        }
+        if (skin != null) skin.drawEntry(canvas, mFieldPlate, corner);
     }
 
-    /** False in a case's plastic, which is the plate of all that stands on it. */
-    boolean drawsFieldPlate() {
+    /** {@code field} stands on the plate away from the bar: it is drawn again as the case comes in. */
+    void followCase(@NonNull View field) {
         com.termux.app.chrome.RetroCaseSkin skin = mKit.plastic();
-        return skin == null || !skin.hides();
+        if (skin != null) skin.follow(field);
     }
 
     @NonNull private final RectF mFieldPlate = new RectF();
@@ -5434,7 +5448,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mClockArt != null) mClockArt.setInk(mKit.keptInk(mRestInk));
         int kept = mKit.keptAccent();
         // Told after this frame: the field's views may ask for a layout, and this may be a draw.
-        if (mFieldInks != null && (mFieldInk != mKit.keptInk(mRestInk) || mFieldAccent != kept)) post(this::tellFieldInks);
+        if (mFieldInks != null && (mFieldInk != fieldInk() || mFieldAccent != kept)) post(this::tellFieldInks);
         if (kept == mDeckAccent) return;
         mDeckAccent = kept;
         // The bead and the plain dot wear the accent: the deck is recorded again.

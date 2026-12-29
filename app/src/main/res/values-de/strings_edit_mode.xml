@@ -184,6 +184,7 @@
     <string name="edit_mode_control_style_stone">Stein</string>
     <string name="edit_mode_effect_strength">Effektstärke</string>
     <string name="edit_mode_effect_curve">Bildschirmwölbung</string>
+    <string name="edit_mode_effect_assistant">Auf der Assistent-Seite</string>
     <string name="edit_mode_font_size">Terminal-Schriftgröße</string>
     <string name="edit_mode_colour_scheme">Terminalfarben</string>
     <string name="edit_mode_scheme_wallpaper">Hintergrundbild</string>

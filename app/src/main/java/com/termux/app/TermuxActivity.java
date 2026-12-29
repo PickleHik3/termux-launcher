@@ -1517,6 +1517,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean launcherKeyboard() { return isInAppKeyboardEnabled(); }
         @Override public com.termux.app.window.FramePipeline frames() { return mFrames; }
         @Override public com.termux.app.page.PageDock dock() { return mPageDock; }
+
+        @NonNull @Override public com.termux.app.chrome.PageEffect effect() { return mRetro.assistant(); }
         @Override public com.termux.app.chrome.DeclaredSlabs glassSlabs() {
             // Null before the pages and the glass service exist: the page then draws the stored frame.
             final com.termux.app.page.Pages pages = mPages;
@@ -7104,7 +7106,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return mTilingLinuxContent.focusedLinuxId();
                 }
                 @Nullable @Override public com.termux.app.terminal.inappkeyboard.ScreenColours plastic() {
-                    boolean front = !mDrawerTypes && mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront();
+                    boolean front = !mDrawerTypes && (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()
+                        || mRetro.isAssistantInFront());
                     return front ? mRetro.keyboardColours(trmxKeyboardLook().plasticPercent()) : null;
                 }
                 @Override public boolean keyboardShown() { return isInAppKeyboardShown(); }
@@ -12964,7 +12967,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case EFFECT:
                     case CONTROL_STYLE:
                     case EFFECT_STRENGTH:
-                    case EFFECT_CURVE: return com.termux.app.editmode.EffectSettings.read(mPreferences, key);
+                    case EFFECT_CURVE:
+                    case EFFECT_ASSISTANT: return com.termux.app.editmode.EffectSettings.read(mPreferences, key);
                     // The Home card's Icon size, Monochrome icons and Labels, v2's settings.
                     case ICON_SIZE: return com.termux.app.place.layout.IconSize.of(
                         com.termux.app.place.layout.LayoutStore.shared(TermuxActivity.this)
@@ -13077,6 +13081,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case CONTROL_STYLE:
                     case EFFECT_STRENGTH:
                     case EFFECT_CURVE:
+                    case EFFECT_ASSISTANT:
                         com.termux.app.editmode.EffectSettings.write(mPreferences, key, value);
                         applyTrailStyleAndRetroEffect();
                         applyCursorTrailEnabledToPanes();
@@ -19308,6 +19313,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mTilingDesktop == null ? 0 : mTilingDesktop.bareScreens(into);
             }
             @Override public float workspaceShare() { return com.termux.app.chrome.WorkspaceGround.share(mStackPosition); }
+            @Override public float assistantShare() {
+                com.termux.app.wall.PaneWallLayout wall = mPaneWallController == null ? null : mPaneWallController.wall();
+                return wall == null ? 0f : wall.shownShare(com.termux.app.page.PageKind.ASSISTANT);
+            }
+            @Override public void onAssistantWears() {
+                if (mPaneWallController != null) mPaneWallController.redressAssistant();
+                syncKeyboardColours();
+            }
             @Override public float bareAmount() { return mGroundStrip == null ? 0f : mGroundStrip.stackBareAmount(); }
             @Override public void onWorn(boolean changed) {
                 if (mTilingDesktop != null) mTilingDesktop.setRetro(mRetro);
@@ -19319,6 +19332,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void onCaseTurned() {
                 if (mControlBar != null) mControlBar.retroCaseTurned();
                 syncAzJoinedRowInk();
+                syncKeyboardColours();
             }
             @Override public void onLinesMoved() { armWorkspaceGround(); }
         });
@@ -20825,6 +20839,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The dock and the keyboard travel with the wall
         // between the two places' states, as transforms only.
         mPageSlides.onWallMoved(offsetPx);
+        mRetro.sync();
         // The wallpaper pans with the wall, and every glass surface follows it. The
         // slabs, on the terminal's page or any other, re-aim in the frame the wall
         // moved in whether or not the wallpaper panned: the glass service asks each

@@ -69,6 +69,79 @@ final class AssistantInk {
     }
 
     /**
+     * {@code dark}, a dark palette, as the screen of {@code effect} shows it: a CRT's phosphor takes every role the way
+     * it takes a pane's picture ({@link com.termux.app.terminal.PaneRetroEffect}), and on a screen that keeps its
+     * colours what is lit is lit as the controls beside the page are.
+     */
+    @NonNull
+    static AssistantUi.Palette onScreen(@NonNull AssistantUi.Palette dark, @NonNull com.termux.app.chrome.PageEffect effect) {
+        com.termux.app.chrome.RetroCase worn = effect.worn;
+        if (effect.isNone() || worn == null) return dark;
+        AssistantUi.Palette p = new AssistantUi.Palette();
+        float[] tint = effect.style.tint();
+        boolean keeps = effect.style.keepsColour();
+        p.surface = phosphor(dark.surface, tint, keeps);
+        p.surfaceHigh = phosphor(dark.surfaceHigh, tint, keeps);
+        p.surfaceHighest = phosphor(dark.surfaceHighest, tint, keeps);
+        p.onSurface = phosphor(dark.onSurface, tint, keeps);
+        p.onSurfaceVariant = phosphor(dark.onSurfaceVariant, tint, keeps);
+        p.outline = phosphor(dark.outline, tint, keeps);
+        p.outlineVariant = phosphor(dark.outlineVariant, tint, keeps);
+        p.error = phosphor(dark.error, tint, keeps);
+        p.errorContainer = phosphor(dark.errorContainer, tint, keeps);
+        p.onErrorContainer = phosphor(dark.onErrorContainer, tint, keeps);
+        p.success = phosphor(dark.success, tint, keeps);
+        if (tint[3] > 0f && !keeps) {
+            p.primary = phosphor(dark.primary, tint, keeps);
+            p.onPrimary = phosphor(dark.onPrimary, tint, keeps);
+            p.primaryContainer = phosphor(dark.primaryContainer, tint, keeps);
+            p.onPrimaryContainer = phosphor(dark.onPrimaryContainer, tint, keeps);
+            p.secondaryContainer = phosphor(dark.secondaryContainer, tint, keeps);
+            p.onSecondaryContainer = phosphor(dark.onSecondaryContainer, tint, keeps);
+            return p;
+        }
+        p.primary = worn.lit;
+        p.onPrimary = onAccent(worn.lit);
+        p.primaryContainer = p.secondaryContainer = ColorUtils.blendARGB(OnGlass.opaque(worn.bed), worn.lit, 0.2f);
+        p.onPrimaryContainer = p.onSecondaryContainer = worn.ink;
+        return p;
+    }
+
+    /** The least of the dark card's 255 that lies over light glass under an effect: grey, a screen looks switched on in daylight. */
+    private static final int SCREEN_VEIL = 204;
+
+    /** {@code fill}, the veil the words need, as deep as a dark screen wants it over a light theme's glass. */
+    @ColorInt
+    static int screenVeil(@ColorInt int fill, @ColorInt int card) {
+        return ColorUtils.setAlphaComponent(OnGlass.opaque(card), Math.max(SCREEN_VEIL, Color.alpha(fill)));
+    }
+
+    /** {@code colour} on a tube of {@code tint} ({@link com.termux.app.terminal.PaneRetroStyle#tint}); {@code keeps}, one that leaves a colour of its own. */
+    @ColorInt
+    static int phosphor(@ColorInt int colour, @NonNull float[] tint, boolean keeps) {
+        if (tint[3] <= 0f) return colour;
+        float r = Color.red(colour) / 255f, g = Color.green(colour) / 255f, b = Color.blue(colour) / 255f;
+        float most = Math.max(r, Math.max(g, b)), least = Math.min(r, Math.min(g, b));
+        float saturation = most <= 0f ? 0f : (most - least) / most;
+        float t = Math.max(0f, Math.min(1f, (saturation - 0.15f) / 0.35f));
+        float takes = tint[3] * (keeps ? 1f - t * t * (3f - 2f * t) : 1f);
+        float lit = 1.25f * 0.5f * (most + 0.299f * r + 0.587f * g + 0.114f * b);
+        return Color.argb(Color.alpha(colour), channel(r, lit * tint[0], takes), channel(g, lit * tint[1], takes),
+            channel(b, lit * tint[2], takes));
+    }
+
+    private static int channel(float own, float lit, float takes) {
+        return Math.round(255f * Math.max(0f, Math.min(1f, own + (lit - own) * takes)));
+    }
+
+    /** A dark ink on a light {@code accent} and the other way round, of the accent's own hue. */
+    @ColorInt
+    private static int onAccent(@ColorInt int accent) {
+        boolean light = ColorUtils.calculateLuminance(OnGlass.opaque(accent)) > 0.35;
+        return ColorUtils.blendARGB(OnGlass.opaque(accent), light ? Color.BLACK : Color.WHITE, 0.82f);
+    }
+
+    /**
      * {@code theme} for what stands on a bar: that one's {@code ink} for the words and its {@code accent}, and
      * the roles that are neither on the side the ink is for.
      */
@@ -79,9 +152,7 @@ final class AssistantInk {
         p.onSurface = ink;
         p.onSurfaceVariant = ColorUtils.setAlphaComponent(ink, 184);
         p.primary = accent;
-        // A dark ink on a light accent and the other way round, of the accent's own hue.
-        boolean light = ColorUtils.calculateLuminance(OnGlass.opaque(accent)) > 0.35;
-        p.onPrimary = ColorUtils.blendARGB(OnGlass.opaque(accent), light ? Color.BLACK : Color.WHITE, 0.82f);
+        p.onPrimary = onAccent(accent);
         p.outline = ColorUtils.setAlphaComponent(ink, 110);
         p.outlineVariant = ColorUtils.setAlphaComponent(ink, 56);
         p.surface = p.surfaceHigh = p.surfaceHighest = ColorUtils.setAlphaComponent(ink, 26);

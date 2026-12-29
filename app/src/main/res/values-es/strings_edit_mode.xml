@@ -186,6 +186,7 @@
     <string name="edit_mode_control_style_stone">Piedra</string>
     <string name="edit_mode_effect_strength">Intensidad del efecto</string>
     <string name="edit_mode_effect_curve">Curvatura de la pantalla</string>
+    <string name="edit_mode_effect_assistant">En la página del Asistente</string>
     <string name="edit_mode_font_size">Tamaño de la fuente de la terminal</string>
     <string name="edit_mode_colour_scheme">Colores de la terminal</string>
     <string name="edit_mode_scheme_wallpaper">Colores del fondo</string>
