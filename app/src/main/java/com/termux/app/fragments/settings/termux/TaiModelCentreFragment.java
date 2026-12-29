@@ -356,6 +356,8 @@ public class TaiModelCentreFragment extends Fragment
     }
 
     private void showTitle() {
+        // Only the page in front names the screen: a read that ends under another page leaves its title.
+        if (!isResumed()) return;
         CharSequence title = settingsPageTitle();
         if (getActivity() != null && title != null) getActivity().setTitle(title);
     }

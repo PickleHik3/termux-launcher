@@ -113,7 +113,7 @@ The import bar takes a Hugging Face link: paste it into **Paste a Hugging Face l
 model folder (MNN)** imports an MNN model folder. Details are in
 [Importing and downloading](On_Device_AI_Models.md#importing-and-downloading).
 
-On the Installed segment a chat model's overflow menu has **Load model**, **Use for…**,
+On its page a chat model's overflow menu has **Load model**, **Use for…**,
 **Parameters**, **Benchmark** and **Delete**. Speech, voice output, embedding and image models have
 a shorter menu. Deleting a model that a feature uses warns you first ("In use by …") and says what
 each feature falls back to.
