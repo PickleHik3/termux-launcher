@@ -107,7 +107,9 @@ public class AssistantPageView extends PaneContentFrame
         final AssistantPageController[] holder = new AssistantPageController[1];
         chat = new AssistantChatView(context, palette, new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { holder[0].copy(text); }
-            @Override public void share(@NonNull String text) { holder[0].share(text); }
+            @Override public void share(@NonNull View at, long messageId, @NonNull String text) { holder[0].share(at, messageId, text); }
+            @Override public void onHeld(@NonNull View at, long messageId, @NonNull String text) { holder[0].onHeld(at, messageId, text); }
+            @Override public void showPicture(@NonNull android.widget.ImageView view, @NonNull String path) { holder[0].showPicture(view, path); }
             @Override public void retry(long messageId) { holder[0].retry(messageId); }
             @Override public void takeBack(@NonNull String text) { holder[0].takeBack(text); }
             @Override public void applyCard(long messageId) { holder[0].applyCard(messageId); }

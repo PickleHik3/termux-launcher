@@ -2141,7 +2141,7 @@
     <string name="tool_wall_assistant">Ir al Asistente</string>
     <string name="tool_assistant_chats">Chats del Asistente</string>
     <string name="tool_assistant_new_chat">Chat nuevo con el Asistente</string>
-    <string name="tool_assistant_share_terminal">Compartir una terminal con el Asistente</string>
+    <string name="tool_assistant_share_terminal">Añadir al chat del Asistente</string>
     <string name="tool_assistant_model">Modelo del Asistente</string>
     <string name="tool_wall_go">Ir a un lugar</string>
     <string name="tool_mouse_toggle">Panel táctil</string>
@@ -2329,7 +2329,7 @@
     <string name="tool_desc_wall_assistant">Muestra la página del Asistente y la añade si no está.</string>
     <string name="tool_desc_assistant_chats">Muestra tus chats con el Asistente.</string>
     <string name="tool_desc_assistant_new_chat">Muestra la página del Asistente con un chat vacío.</string>
-    <string name="tool_desc_assistant_share_terminal">Elige una terminal que el Asistente pueda leer y en la que pueda escribir.</string>
+    <string name="tool_desc_assistant_share_terminal">Dale al Asistente una terminal, una imagen o una carpeta donde trabajar.</string>
     <string name="tool_desc_assistant_model">Elige el modelo con el que responde el Asistente.</string>
     <string name="tool_desc_wall_go">Muestra el lugar que elijas, o el de la izquierda o la derecha.</string>
     <string name="tool_desc_mouse_toggle">Mueve un puntero de ratón sobre tus paneles con un dedo. En la pantalla de Linux, un panel táctil ocupa el lugar del teclado.</string>

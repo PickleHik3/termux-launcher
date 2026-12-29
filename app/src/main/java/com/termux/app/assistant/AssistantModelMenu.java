@@ -273,16 +273,11 @@ final class AssistantModelMenu {
             top.addView(spent);
         }
         block.addView(top);
-        com.google.android.material.progressindicator.LinearProgressIndicator bar =
-            new com.google.android.material.progressindicator.LinearProgressIndicator(c);
-        bar.setTrackThickness(AssistantUi.dp(c, 4));
-        bar.setTrackCornerRadius(AssistantUi.dp(c, 2));
-        bar.setIndicatorColor(palette.primary);
-        bar.setTrackColor(androidx.core.graphics.ColorUtils.setAlphaComponent(palette.onSurface, 40));
-        bar.setProgressCompat(chat.context.percent(), false);
         // The line under it says the same in words.
+        View bar = new Bar(c, chat.context.percent() / 100f, palette.primary,
+            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.onSurface, 40));
         bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(c, 4));
         bp.topMargin = AssistantUi.dp(c, 10);
         bp.bottomMargin = AssistantUi.dp(c, 6);
         block.addView(bar, bp);
@@ -405,5 +400,32 @@ final class AssistantModelMenu {
         }
         list.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return second;
+    }
+
+    /** A line that is full from its start as far as {@code part}. */
+    private static final class Bar extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final float part;
+        private final int full, track;
+
+        Bar(@NonNull Context context, float part, int full, int track) {
+            super(context);
+            this.part = Math.max(0f, Math.min(1f, part));
+            this.full = full;
+            this.track = track;
+        }
+
+        @Override
+        protected void onDraw(@NonNull android.graphics.Canvas canvas) {
+            float w = getWidth(), h = getHeight(), r = h / 2f;
+            paint.setColor(track);
+            canvas.drawRoundRect(0f, 0f, w, h, r, r, paint);
+            if (part <= 0f) return;
+            // Never less than its own round ends.
+            float end = Math.max(h, w * part);
+            boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+            paint.setColor(full);
+            canvas.drawRoundRect(rtl ? w - end : 0f, 0f, rtl ? w : end, h, r, r, paint);
+        }
     }
 }

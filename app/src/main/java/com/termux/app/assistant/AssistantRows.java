@@ -70,6 +70,8 @@ public final class AssistantRows {
         public boolean inFold;
         /** The terminal takes what the newest step prints; a tap on a step opens the page's window; the shell can go to a Workspace. */
         public boolean jobTaken, jobShows, jobOpens;
+        /** The pictures a USER or QUEUED row was sent with, by their paths. */
+        @NonNull public List<String> pictures = Collections.emptyList();
         /** The Workspace it worked in, by name, while that is open. */
         @Nullable public String jobGoesTo;
         /** The pane there, 0 for the newest. */
@@ -127,7 +129,7 @@ public final class AssistantRows {
                 && retry == r.retry && error == r.error && offerE2b == r.offerE2b && key.equals(r.key)
                 && durationMs == r.durationMs && ttftMs == r.ttftMs && tokens == r.tokens
                 && thinking.equals(r.thinking) && thinkingMs == r.thinkingMs && thinkingLive == r.thinkingLive
-                && cardSignature.equals(r.cardSignature) && inFold == r.inFold;
+                && cardSignature.equals(r.cardSignature) && inFold == r.inFold && pictures.equals(r.pictures);
         }
 
         /** Its last step waits for the user's word, which the field asks for. */
@@ -247,7 +249,7 @@ public final class AssistantRows {
         /** Questions just handed to the engine that the store does not hold yet, oldest first. */
         @NonNull public List<String> sending = Collections.emptyList();
         /** Sent into the answer being written, and not with its model yet, oldest first. */
-        @NonNull public List<String> queued = Collections.emptyList();
+        @NonNull public List<AssistantEngine.Sent> queued = Collections.emptyList();
         /** What was sent into an answer and is with its model, by answer. */
         @NonNull java.util.Map<Long, List<AssistantEngine.Steered>> steered = Collections.emptyMap();
         /** The answer whose failure or question stands in the field, which has no row then; 0 for none. */
@@ -295,7 +297,7 @@ public final class AssistantRows {
                 rows.add(new Row(Type.CUTOFF, 0, "", false, false, false, false, null, false, "cutoff"));
             }
             if (m.isUser()) {
-                rows.add(new Row(Type.USER, m.id, m.text, false, false, false, false, null, false, "u" + m.id));
+                rows.add(said(Type.USER, m.id, m.text, AssistantEngine.paths(com.termux.app.assistant.agent.AgentImage.read(m.images)), "u" + m.id));
                 continue;
             }
             boolean live = m.id == context.generatingId && context.generatingId != 0L;
@@ -383,12 +385,22 @@ public final class AssistantRows {
             if (missed != null && missed.shows(newest) && m.id != context.saidInField) rows.add(Row.ofMissed(m.id, missed, text, live, newest));
         }
         for (int i = 0; i < context.queued.size(); i++) {
-            rows.add(new Row(Type.QUEUED, 0, context.queued.get(i), false, false, false, false, null, false, "k" + i));
+            List<String> paths = new ArrayList<>();
+            for (java.io.File image : context.queued.get(i).images) paths.add(image.getPath());
+            rows.add(said(Type.QUEUED, 0, context.queued.get(i).text, paths, "k" + i));
         }
         for (int i = 0; i < context.sending.size(); i++) {
             rows.add(new Row(Type.USER, 0, context.sending.get(i), false, false, false, false, null, false, "s" + i));
         }
         return rows;
+    }
+
+    /** What the user said, with its pictures. */
+    @NonNull
+    private static Row said(@NonNull Type type, long messageId, @NonNull String text, @NonNull List<String> pictures, @NonNull String key) {
+        Row row = new Row(type, messageId, text, false, false, false, false, null, false, key);
+        row.pictures = pictures;
+        return row;
     }
 
     /**
@@ -412,7 +424,7 @@ public final class AssistantRows {
             read = placePart(placed, whole, messageId, text, job, step, steps, read, upTo, part, next == null, live, context);
             step = steps;
             if (next != null) {
-                placed.add(new Row(Type.USER, 0, next.text, false, false, false, false, null, false, "v" + messageId + "." + part));
+                placed.add(said(Type.USER, 0, next.text, next.pictures, "v" + messageId + "." + part));
             }
         }
         rows.addAll(at, placed);

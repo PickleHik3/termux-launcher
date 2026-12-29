@@ -132,7 +132,8 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
 15. **A model on the phone is not asked for its mood** (the developer's wish, 2026-12-28): only a
     capable model can drive one. The face shows instead what the answer is doing (`AssistantLook`):
     it thinks, works, asks, answers, and for a moment shows how it went. The same looks stand in for
-    the mood of an online model while Moods on the face is off. They are the ones the face wears
+    the mood of an online model while Moods on the face is off; with it on they show while the answer is
+    written, and the mood takes the place of how it went (2026-12-29). They are the ones the face wears
     while it watches the terminal, which come first while it does.
 
 16. **What a request takes is counted by its service** (2026-12-29): `assistant/usage` keeps the tokens of every online
@@ -148,7 +149,7 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     that place, and is part of that turn when the chat is cut to fit. What waits is stored until the model has it. An
     answer that ends first, however it ends (finished, failed, stopped, the process gone), leaves each as a held
     question, answered in its turn, as a follow-up held today is after Stop: it is not handed back, since no page may
-    be there to take it. Making an answer again asks what was steered into the old one again. A steered `/command` is
+    be there to take it. A page that is there takes it back before it stops the answer (ADR 0082). Making an answer again asks what was steered into the old one again. A steered `/command` is
     expanded as a sent one is (§26), and the chat keeps what was typed. What an extension adds (ADR 0079) stands where a
     steered message would, but it is never the user's question: not for cutting the chat to fit, nor when the answer
     is made again, held, shown or written out.
@@ -192,7 +193,7 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
 23. **A chat can be forked, gone back in and written out.** `fork` makes a new chat with everything up to a
     message, the agent's steps and summaries with it, its project folder and copies of its pictures. `goBack` to an
     earlier question is a fork that ends before it and hands the question back to be sent as it is or changed: the chat
-    gone back from is untouched. No branch column in the store: a fork is a chat like any other to every build that
+    gone back from is untouched. Before the first question there is nothing to copy, so that one is only handed back. No branch column in the store: a fork is a chat like any other to every build that
     opens it, older ones too, and nothing can be lost by it. What the chat made in its own folder is not copied, what
     was steered into an answer is no question to go back to, and usage stays with the chat that spent it. `export`
     writes Markdown to read, or JSONL with each thing said, called and returned.
@@ -209,9 +210,8 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     folder; the user's own of a name wins) that lie in a project are orders from whoever wrote it. Unlike pi, this holds
     for `AGENTS.md` too, and each file is judged by the folder it lies in, so trusting a folder trusts what is under it and
     nothing above. The decisions live in the chats' database and are set through `ProjectTrust.set` alone: no command,
-    tool or file of the model's changes them, and a command that would write that database does not run. **No page calls it
-    yet**: until one does, nothing of a project is loaded, and the user guide does not speak of it. A later page must call
-    that API, and may offer what `diagnostics` lists as found and not loaded.
+    tool or file of the model's changes them, and a command that would write that database does not run. The Assistant's
+    page asks and calls it (ADR 0082).
 26. **`/name` is a command** the engine expands for an agent: a template (`~/.assistant/prompts/*.md`, pi's arguments),
     `/skill:name`, or what `AgentKnowledge.add` was given, which is where the commands of enabled extensions stand
     (ADR 0079; the user's own template of a name comes before one of those). The chat shows and keeps what was typed; the expansion is kept

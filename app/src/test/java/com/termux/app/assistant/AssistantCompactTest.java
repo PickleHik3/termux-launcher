@@ -21,7 +21,7 @@ import java.util.List;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class AssistantCompactTest extends AgentHarness {
-    private final List<Boolean> ended = new ArrayList<>();
+    private final List<AssistantEngine.Compacted> ended = new ArrayList<>();
 
     @Before
     public void setUp() {
@@ -30,7 +30,7 @@ public class AssistantCompactTest extends AgentHarness {
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) { }
             @Override public void onChatsChanged() { }
-            @Override public void onCompacted(long chatId, boolean done) { ended.add(done); }
+            @Override public void onCompacted(long chatId, AssistantEngine.Compacted how) { ended.add(how); }
         });
     }
 
@@ -51,7 +51,7 @@ public class AssistantCompactTest extends AgentHarness {
 
         assertTrue(engine.compact(chat, "mind the paths"));
 
-        assertEquals(List.of(true), ended);
+        assertEquals(List.of(AssistantEngine.Compacted.DONE), ended);
         assertTrue(body(2), body(2).contains("first"));
         assertTrue(body(2).endsWith("Additional focus: mind the paths"));
         assertFalse(body(2).contains("<previous-summary>"));
@@ -87,7 +87,7 @@ public class AssistantCompactTest extends AgentHarness {
         replies.add(fails());
         engine.compact(chat, null);
 
-        assertEquals(List.of(false, false), ended);
+        assertEquals(List.of(AssistantEngine.Compacted.FAILED, AssistantEngine.Compacted.FAILED), ended);
         assertFalse(engine.isGenerating(chat));
         ask("third", "three");
         assertEquals("user: first", sent(bodies.size() - 1).get(0));
@@ -100,7 +100,7 @@ public class AssistantCompactTest extends AgentHarness {
         model = "gemma";
         engine.compact(chat, null);
 
-        assertEquals(List.of(false, false), ended);
+        assertEquals(List.of(AssistantEngine.Compacted.NOTHING, AssistantEngine.Compacted.NOTHING), ended);
         assertEquals(1, bodies.size());
     }
 

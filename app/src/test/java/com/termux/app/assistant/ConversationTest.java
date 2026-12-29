@@ -3,6 +3,7 @@ package com.termux.app.assistant;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -72,7 +73,7 @@ public class ConversationTest {
         settle();
         assertEquals("steer " + a + " links too", runner.calls.get(runner.calls.size() - 1));
         assertEquals("ok links too", observer.sent.get(0));
-        assertEquals(Collections.singletonList("links too"), c.snapshot().queued);
+        assertEquals(Collections.singletonList("links too"), texts(c.snapshot().queued));
         assertTrue("it is no question of its own", c.snapshot().pending.isEmpty());
         runner.delivers();
         settle();
@@ -90,11 +91,73 @@ public class ConversationTest {
         c.open(a);
         settle();
         for (String text : new String[] {"one", "two", "three"}) c.send(text);
-        assertTrue(c.takeBack("two"));
-        assertFalse(c.takeBack("two"));
+        assertNotNull(c.takeBack("two"));
+        assertNull(c.takeBack("two"));
         settle();
-        assertEquals(Arrays.asList("one", "three"), c.snapshot().queued);
-        assertEquals(Arrays.asList("one", "three"), c.takeAllBack());
+        assertEquals(Arrays.asList("one", "three"), texts(c.snapshot().queued));
+        assertEquals(Arrays.asList("one", "three"), texts(c.takeAllBack()));
+    }
+
+    private static List<String> texts(List<AssistantEngine.Sent> sent) {
+        List<String> out = new ArrayList<>();
+        for (AssistantEngine.Sent each : sent) out.add(each.text);
+        return out;
+    }
+
+    @Test public void picturesGoWithTheirQuestionAlsoIntoAnAnswer() {
+        long a = chatWith("fix it", "");
+        List<java.io.File> pictures = Collections.singletonList(new java.io.File("/p/shot"));
+        c.setModelReady(true);
+        runner.steers = true;
+        runner.answering(a, 2L);
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("like this", pictures);
+        settle();
+        assertEquals("steer " + a + " like this +shot", runner.calls.get(runner.calls.size() - 1));
+        assertEquals(pictures, c.snapshot().queued.get(0).images);
+        assertEquals("they come back with it", pictures, c.takeBack("like this").images);
+        runner.ends();
+        c.send("and this", pictures);
+        settle();
+        assertEquals("send " + a + " and this +shot", runner.calls.get(runner.calls.size() - 1));
+    }
+
+    // ------------------------------------------------------------------ the folder it works in
+
+    @Test public void aFolderGivenBeforeTheFirstQuestionIsTheNewChatsBeforeItIsAnswered() {
+        c.setModelReady(true);
+        c.attach();
+        settle();
+        c.setFolder("/home/site");
+        assertEquals("/home/site", c.snapshot().folder);
+        c.send("what is here");
+        settle();
+        long made = c.openChatId();
+        List<String> asked = new ArrayList<>(runner.calls);
+        asked.removeIf(call -> !call.startsWith("folder ") && !call.startsWith("send "));
+        assertEquals(Arrays.asList("folder " + made + " /home/site", "send " + made + " what is here"), asked);
+        assertEquals("/home/site", c.snapshot().folder);
+        c.newChat();
+        assertNull("the next one has its own", c.snapshot().folder);
+    }
+
+    @Test public void theOpenChatsFolderIsReadAndChangedAndARefusalIsSaid() {
+        long a = chatWith("fix it", "Done.");
+        runner.folders.put(a, "/home/site");
+        c.attach();
+        c.open(a);
+        settle();
+        assertEquals("/home/site", c.snapshot().folder);
+        c.setFolder(null);
+        settle();
+        assertNull(c.snapshot().folder);
+        runner.refusesFolders = true;
+        c.setFolder("/gone");
+        settle();
+        assertNull(c.snapshot().folder);
+        assertEquals(1, observer.foldersRefused);
     }
 
     @Test public void anAnswerThatTakesNothingLeavesTheQuestionForAfterIt() {

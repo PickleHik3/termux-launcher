@@ -35,7 +35,7 @@ public class AssistantChatViewTest {
 
     private static final AssistantThreadAdapter.Actions NO_ACTIONS = new AssistantThreadAdapter.Actions() {
         @Override public void copy(@NonNull String text) { }
-        @Override public void share(@NonNull String text) { }
+        @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
         @Override public void retry(long messageId) { }
     };
 
@@ -421,7 +421,7 @@ public class AssistantChatViewTest {
         Context context = themed();
         AssistantChatView chat = new AssistantChatView(context, AssistantUi.Palette.read(new View(context)), new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { }
-            @Override public void share(@NonNull String text) { }
+            @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
             @Override public void retry(long messageId) { }
             @Override public void showTerminal() { opened[0]++; }
         });

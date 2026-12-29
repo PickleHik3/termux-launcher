@@ -507,6 +507,18 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         }
     }
 
+    /** The folders chats were given to work in, the one of the newest chat first. */
+    @NonNull
+    synchronized List<String> folders() {
+        List<String> out = new ArrayList<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT folder FROM chats WHERE folder IS NOT NULL GROUP BY folder ORDER BY MAX(updated_ms) DESC", null)) {
+            while (c.moveToNext()) out.add(c.getString(0));
+        }
+        return out;
+    }
+
     public synchronized boolean setFolder(long chatId, @Nullable String folder) {
         SQLiteDatabase database = getDb();
         if (database == null) return false;

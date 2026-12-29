@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -172,8 +173,8 @@ public class AssistantSteeringTest extends AgentHarness {
         replies.add(calls("bash", "{\"command\":\"echo one\"}").during(() -> {
             assertTrue(engine.steer(chat, "plum jam"));
             assertTrue(engine.steer(chat, "fig roll"));
-            assertFalse(engine.takeBack(chat, "third"));
-            assertTrue(engine.takeBack(chat, "plum jam"));
+            assertNull(engine.takeBack(chat, "third"));
+            assertEquals("plum jam", engine.takeBack(chat, "plum jam").text);
             assertEquals(List.of("fig roll"), engine.queuedSteers(chat));
         }));
         replies.add(says("One."));
@@ -182,7 +183,7 @@ public class AssistantSteeringTest extends AgentHarness {
 
         assertFalse(bodies.get(1).toString().contains("plum jam"));
         assertTrue(bodies.get(1).toString().contains("fig roll"));
-        assertFalse("its model has it", engine.takeBack(chat, "fig roll"));
+        assertNull("its model has it", engine.takeBack(chat, "fig roll"));
         store.close();
         store = new AssistantChatStore(db);
         assertEquals(2, rows().size());

@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-12-29
+amended-by: 0082 (§1 and §3: Share a terminal is Add)
 amends: 0051 §1 (a fourth layout), 0022 §2 and §3 (the page has a Dock, and no top bar or composer of its own), 0043 (Home's Dock no longer stands under the page)
 ---
 

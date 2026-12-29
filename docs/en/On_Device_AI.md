@@ -243,11 +243,11 @@ each app. Tap an app's line to open its notification.
 ## The Assistant's Dock
 <!-- asked: where is the new chat button | where do i change the assistant's model | the assistant's title bar is gone | change the buttons under the assistant | add my apps to the assistant's page | where do i type to the assistant -->
 
-On the Assistant's page the Dock holds the text field, and under it **Chats**, **New chat**, **Share a
-terminal**, **Search** and the model that answers. Tap the model's name to choose another.
+On the Assistant's page the Dock holds the text field, and under it **Chats**, **New chat**, **Add**,
+**Search** and the model that answers. Tap the model's name to choose another.
 
-- **While you type** only the field is left over the keyboard. The terminal button at its start shares a
-  terminal, and until you write something the model's name is at its end.
+- **While you type** only the field is left over the keyboard. The paper clip at its start is
+  [**Add**](#give-the-assistant-a-terminal-a-picture-or-a-folder), and until you write something the model's name is at its end.
 - **What the Assistant asks you opens in the field**: whether to run a command, what went wrong with an answer, or
   an offer. Tap **×** to put an offer or an error away.
 - **Arrange the rest** as on any Dock: [**Edit Dock**](Dock.md#arrange-the-dock) has a page for it, **Assistant**. Add your
@@ -304,8 +304,8 @@ online model.
 - **Instructions** is the text the Assistant gets at the start of every chat. Write your own, such as
   "Answer in Spanish"; **Reset** brings the app's text back.
 - **Moods on the face** has the model end each answer with its mood, which the face shows. It adds a few
-  lines to the instructions, also to your own: open **Instructions** to read them. Without it the face
-  shows what the Assistant is doing.
+  lines to the instructions, also to your own: open **Instructions** to read them. While the
+  Assistant works, the face shows what it is doing, with or without this.
 - **Temperature** and **Thinking** go to the model with each question. **Default** leaves them to the
   model's service, and a service that does not take them answers without them.
 - **Context window** is how much of a chat the model takes at once. Leave it on **Auto** unless answers
@@ -359,19 +359,51 @@ the list opens the older ones.
 
 To delete every chat, use **Delete all chats** at the end of **Settings › AI › Assistant**.
 
-## Share a terminal with the Assistant
-<!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal -->
+## Give the Assistant a terminal, a picture or a folder
+<!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal | send a photo to the assistant | ask about a screenshot | make the assistant work in my project | does the assistant read AGENTS.md of my project -->
 
-Something went wrong in a terminal you have open? Tap **Share a terminal** on the Dock, or the terminal button in
-the text field while you type, pick the terminal, then ask. It needs an online model that can run commands.
+Tap **Add** on the Dock, or the paper clip in the text field while you type. It needs an online model that can
+run commands. What you add stands above your message; tap its **×** to take it back.
 
-- **It stands above your message**, with its Workspace. Tap **×** to take it back. It is shared with
-  that chat only, until you close the terminal or the launcher restarts.
-- **What it shows is sent** to the model's server with each question, about its last hundred lines.
-- **It asks before typing there.** The question names your terminal, and **Allow for this chat** then
-  covers only that terminal. What you had half typed at its prompt is cleared first. Inside `ssh`, `tmux`
-  or a container the launcher cannot see the prompt, so leave the line empty there.
-- **Go to** under the answer takes you to the terminal.
+- **Terminal**: something went wrong in a terminal you have open? Pick it, then ask. It is shared with that chat
+  only, until you close the terminal or the launcher restarts.
+  - **What it shows is sent** to the model's server with each question, about its last hundred lines.
+  - **It asks before typing there.** The question names your terminal, and **Allow for this chat** then
+    covers only that terminal. What you had half typed at its prompt is cleared first. Inside `ssh`, `tmux`
+    or a container the launcher cannot see the prompt, so leave the line empty there.
+  - **Go to** under the answer takes you to the terminal.
+- **Picture**: pick up to eight, then write what you want to know. It is greyed out for a model that takes no
+  pictures.
+- **Project folder**: the chat's commands start in that folder. The Assistant asks before it writes over or deletes
+  a file of yours there. When the folder has instructions of its own, such as an `AGENTS.md` or skills, the text
+  field asks whether to use them. Say **Use** only for a project you trust: the Assistant follows them like your
+  own words.
+
+## Add something while it works
+<!-- asked: can i write to the assistant while it is working | change what the assistant is doing without stopping it | take back a message to the assistant | where did the stop button go -->
+
+Write while an answer is on its way and tap **Send**: with an online model that runs commands, your message goes
+into that answer after the step it is at. Until then it stands under the answer with **Goes in after this step**,
+and **×** puts it back into the text field.
+
+**Stop** is on the same button while the text field is empty. What had not gone in comes back into the field.
+
+## See how full a chat is
+<!-- asked: how many tokens has this chat used | what does a chat cost | what is the ring next to the model's name | make a long chat shorter -->
+
+With an online model the ring beside the model's name fills as the chat takes up what the model can read at
+once. Tap the name: **This chat** shows how many tokens that is and, where the price is known, what the chat has cost.
+**Sum up now** replaces what the model gets of the chat so far with a summary. You still see every message.
+
+## Go back, branch off or export a chat
+<!-- asked: edit a message i sent to the assistant | undo my last question | try another answer without losing the chat | copy a chat to another | save a chat as a file -->
+
+- **Hold a message of yours** and tap **Go back to here**. Its text comes back into the field, in a new chat that
+  has everything before it. **Copy** copies it.
+- **The share button under an answer** offers **Share this answer**, **Export the chat**, which makes a Markdown
+  file of it, and **New chat from here**, which goes on from that answer in a new chat.
+
+The chat you started from stays as it is, in **Chats**.
 
 ## Status bar indicator
 <!-- asked: how do i show ai status in the bar | the ai icon stays on too long | status bar icon -->

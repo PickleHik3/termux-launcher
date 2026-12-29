@@ -294,7 +294,9 @@ public class AssistantExtensionInputTest extends ExtensionHarness {
         engine.send(chat, "hi");
         long copy = engine.fork(chat, answer().id);
         assertEquals(1, store.extensionEntries(copy).size());
-        long back = engine.goBack(chat, store.messages(chat).get(0).id).chatId;
+        replies.add("Again.");
+        engine.send(chat, "again");
+        long back = engine.goBack(chat, store.messages(chat).get(2).id).chatId;
         assertEquals(1, store.extensionEntries(back).size());
     }
 

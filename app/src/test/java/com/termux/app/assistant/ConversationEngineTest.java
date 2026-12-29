@@ -147,8 +147,8 @@ public class ConversationEngineTest {
         store.deleteChat(a);
         final List<String> back = new ArrayList<>();
         c.setObserver(new ConversationFakes.Observer() {
-            @Override public void onSent(@NonNull String text, boolean accepted) {
-                super.onSent(text, accepted);
+            @Override public void onSent(@NonNull String text, @NonNull List<java.io.File> images, boolean accepted) {
+                super.onSent(text, images, accepted);
                 back.add((accepted ? "ok " : "refused ") + text);
             }
         });

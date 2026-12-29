@@ -184,7 +184,7 @@ public class AssistantRowsTest {
         AssistantRows.Context context = new AssistantRows.Context();
         List<AssistantMessage> ended = Arrays.asList(user(1, "fix it"), worked(THREE, AssistantMessage.STATE_COMPLETE, threeSteps()));
         // Between two steps taken after the same words.
-        context.steered = sent(new AssistantEngine.Steered("links too", 7, 1));
+        context.steered = sent(new AssistantEngine.Steered("links too", 7, 1, Collections.emptyList()));
         assertEquals("I look. | [ls] | > links too | [cat a] | I build. | [make] | It works.", asked(build(ended, -1, context)));
         List<AssistantRows.Row> rows = build(ended, -1, context);
         assertFalse("it stands under the message as under a question", rows.get(4).goesOn);
@@ -192,11 +192,11 @@ public class AssistantRowsTest {
         // What can be done with the answer stands once, at its end.
         for (AssistantRows.Row row : rows) assertEquals(row == rows.get(rows.size() - 1), row.copyShare || row.retry);
         // Two at one place, one after the last step, and one that does not say after which.
-        context.steered = sent(new AssistantEngine.Steered("a", 7, 2), new AssistantEngine.Steered("b", 7, 2),
-            new AssistantEngine.Steered("c", 17, -1));
+        context.steered = sent(new AssistantEngine.Steered("a", 7, 2, Collections.emptyList()), new AssistantEngine.Steered("b", 7, 2, Collections.emptyList()),
+            new AssistantEngine.Steered("c", 17, -1, Collections.emptyList()));
         assertEquals("I look. | [ls, cat a] | > a | > b | I build. | [make] | > c | It works.", asked(build(ended, -1, context)));
         // An answer in words alone, that went on with it.
-        context.steered = sent(new AssistantEngine.Steered("more", 6, 0));
+        context.steered = sent(new AssistantEngine.Steered("more", 6, 0, Collections.emptyList()));
         assertEquals("First. | > more | More.", asked(build(Arrays.asList(user(1, "go"),
             answer(2, "First.\n\nMore.", AssistantMessage.STATE_COMPLETE, null)), -1, context)));
     }
@@ -207,10 +207,10 @@ public class AssistantRowsTest {
         AssistantJob job = step(step(step(step(AssistantJob.NONE, "one", 1), "two", 4), "three", 7), "four", 14);
         List<AssistantMessage> ended = Arrays.asList(user(1, "fix it"), worked(text, AssistantMessage.STATE_COMPLETE, job));
         AssistantRows.Context context = new AssistantRows.Context();
-        context.steered = sent(new AssistantEngine.Steered("links too", 14, 3));
+        context.steered = sent(new AssistantEngine.Steered("links too", 14, 3, Collections.emptyList()));
         assertEquals("[one, two, three] | Done. | > links too | [four] | More.", asked(build(ended, -1, context)));
         // Cut in between two steps, with no words of its own before it.
-        context.steered = sent(new AssistantEngine.Steered("links too", 7, 3));
+        context.steered = sent(new AssistantEngine.Steered("links too", 7, 3, Collections.emptyList()));
         assertEquals("[one, two, three] | > links too | Done. | [four] | More.", asked(build(ended, -1, context)));
         context.unfolded = Collections.singleton(2L);
         assertEquals("[one, two, three] | a | [one] | b | [two] | c | [three] | > links too | Done. | [four] | More.",
@@ -223,16 +223,20 @@ public class AssistantRowsTest {
         context.generatingId = 2L;
         context.liveText = "I look.";
         context.job = step(AssistantJob.NONE, "ls", 7);
-        context.queued = Arrays.asList("links too", "and docs");
+        context.queued = Arrays.asList(waits("links too"), waits("and docs"));
         List<AssistantMessage> live = Arrays.asList(user(1, "fix it"), answer(2, "", AssistantMessage.STATE_STREAMING, null));
         List<AssistantRows.Row> before = build(live, -1, context);
         assertEquals("I look. | *[ls] | ? links too | ? and docs", asked(before));
-        context.queued = Collections.singletonList("and docs");
-        context.steered = sent(new AssistantEngine.Steered("links too", 7, 1));
+        context.queued = Collections.singletonList(waits("and docs"));
+        context.steered = sent(new AssistantEngine.Steered("links too", 7, 1, Collections.emptyList()));
         context.liveText = "I look.\n\nI do.";
         List<AssistantRows.Row> after = build(live, -1, context);
         assertEquals("I look. | *[ls] | > links too | I do. | ? and docs", asked(after));
         for (int i = 0; i < 3; i++) assertEquals(before.get(i).key, after.get(i).key);
+    }
+
+    private static AssistantEngine.Sent waits(String text) {
+        return new AssistantEngine.Sent(text, Collections.emptyList());
     }
 
     /** The process ended before the newest words were kept, or before any were said. */

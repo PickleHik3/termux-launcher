@@ -1,0 +1,126 @@
+package com.termux.app.assistant;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.widget.ImageViewCompat;
+
+import com.termux.R;
+
+/** What stands in one of the page's cards ({@link AssistantPopupCard}): a title, a line on it, and rows with an icon to tap. */
+final class AssistantCardList {
+    private static final float SIDE_DP = 20f, ROW_DP = 48f, ICON_DP = 22f;
+
+    @NonNull final LinearLayout view;
+    @NonNull private final AssistantUi.Palette palette;
+
+    AssistantCardList(@NonNull Context context, @NonNull AssistantUi.Palette palette) {
+        this.palette = palette;
+        view = new LinearLayout(context);
+        view.setOrientation(LinearLayout.VERTICAL);
+        view.setPadding(0, AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 8));
+    }
+
+    @NonNull
+    AssistantCardList title(@NonNull String words) {
+        TextView title = AssistantUi.text(view.getContext());
+        AssistantUi.typeWeight(title, 16f, 22f, 600, palette.onSurface);
+        title.setText(words);
+        title.setSingleLine(true);
+        // A path is told by its end.
+        title.setEllipsize(TextUtils.TruncateAt.START);
+        int side = AssistantUi.dp(view, SIDE_DP);
+        title.setPadding(side, AssistantUi.dp(view, 10), side, AssistantUi.dp(view, 4));
+        ViewCompat.setAccessibilityHeading(title, true);
+        view.addView(title, wide());
+        return this;
+    }
+
+    @NonNull
+    AssistantCardList note(@NonNull String words) {
+        TextView note = AssistantUi.text(view.getContext());
+        AssistantUi.bodySmall(note, palette.onSurfaceVariant);
+        note.setText(words);
+        int side = AssistantUi.dp(view, SIDE_DP);
+        note.setPadding(side, 0, side, AssistantUi.dp(view, 8));
+        view.addView(note, wide());
+        return this;
+    }
+
+    /**
+     * @param says a second line; null for none
+     * @param end an icon at the row's end; 0 for none
+     * @param tap null for a row that can do nothing now: it is quiet, and its second line says why
+     */
+    @NonNull
+    AssistantCardList row(@DrawableRes int icon, @NonNull String name, @Nullable String says, @DrawableRes int end, @Nullable Runnable tap) {
+        Context c = view.getContext();
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int side = AssistantUi.dp(c, SIDE_DP), over = AssistantUi.dp(c, 6);
+        row.setPadding(side, over, side, over);
+        row.setMinimumHeight(AssistantUi.dp(c, ROW_DP));
+        row.addView(icon(icon, tap == null ? palette.onSurfaceVariant : palette.onSurface), size());
+        LinearLayout words = new LinearLayout(c);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView title = AssistantUi.text(c);
+        AssistantUi.body(title, tap == null ? palette.onSurfaceVariant : palette.onSurface);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        title.setText(name);
+        words.addView(title);
+        if (says != null) {
+            TextView second = AssistantUi.text(c);
+            AssistantUi.bodySmall(second, palette.onSurfaceVariant);
+            second.setText(says);
+            words.addView(second);
+        }
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        wp.setMarginStart(AssistantUi.dp(c, 16));
+        row.addView(words, wp);
+        if (end != 0) {
+            LinearLayout.LayoutParams ep = size();
+            ep.setMarginStart(AssistantUi.dp(c, 12));
+            row.addView(icon(end, end == R.drawable.ic_rl_check ? palette.primary : palette.onSurfaceVariant), ep);
+            row.setSelected(end == R.drawable.ic_rl_check);
+        }
+        if (tap != null) {
+            row.setBackground(androidx.appcompat.content.res.AppCompatResources.getDrawable(c, AssistantUi.selectable(c)));
+            row.setOnClickListener(v -> tap.run());
+        } else {
+            row.setEnabled(false);
+        }
+        view.addView(row, wide());
+        return this;
+    }
+
+    @NonNull
+    private ImageView icon(@DrawableRes int icon, int tint) {
+        ImageView v = new ImageView(view.getContext());
+        v.setImageResource(icon);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        ImageViewCompat.setImageTintList(v, ColorStateList.valueOf(tint));
+        return v;
+    }
+
+    @NonNull
+    private LinearLayout.LayoutParams size() {
+        int size = AssistantUi.dp(view, ICON_DP);
+        return new LinearLayout.LayoutParams(size, size);
+    }
+
+    private static LinearLayout.LayoutParams wide() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+}

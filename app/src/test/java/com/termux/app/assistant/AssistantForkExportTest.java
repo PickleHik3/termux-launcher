@@ -80,8 +80,8 @@ public class AssistantForkExportTest extends AgentHarness {
         assertEquals(List.of("run one", "Ran it."), texts(back.chatId));
         assertEquals(4, store.messages(chat).size());
         AssistantEngine.GoneBack start = engine.goBack(chat, first.id);
-        assertTrue(texts(start.chatId).isEmpty());
-        assertEquals("", store.chat(start.chatId).title);
+        assertEquals("run one", start.question);
+        assertEquals("nothing comes before it: no empty chat is made", -1L, start.chatId);
         assertNull("an answer is no question", engine.goBack(chat, store.messages(chat).get(1).id));
     }
 

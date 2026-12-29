@@ -77,7 +77,7 @@ public class AssistantAskRenderTest {
         AssistantUi.Palette palette = AssistantUi.Palette.read(new View(activity));
         chat = new AssistantChatView(activity, palette, new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { }
-            @Override public void share(@NonNull String text) { }
+            @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
             @Override public void retry(long messageId) { }
         });
         chat.setBackgroundColor(palette.surface);

@@ -27,12 +27,10 @@ final class AssistantChatMeter {
 
     /** A chat as last read. */
     static final class Reading {
-        final long chatId;
         @NonNull final ContextUsage context;
         @NonNull final UsageTotals spent;
 
-        Reading(long chatId, @NonNull ContextUsage context, @NonNull UsageTotals spent) {
-            this.chatId = chatId;
+        Reading(@NonNull ContextUsage context, @NonNull UsageTotals spent) {
             this.context = context;
             this.spent = spent;
         }
@@ -92,7 +90,7 @@ final class AssistantChatMeter {
             Reading read = null;
             try {
                 ContextUsage context = id > 0 ? source.context(id) : null;
-                if (context != null && context.windowTokens > 0) read = new Reading(id, context, source.spent(id));
+                if (context != null && context.windowTokens > 0) read = new Reading(context, source.spent(id));
             } catch (RuntimeException e) {
                 // A chat deleted meanwhile has no numbers.
             }

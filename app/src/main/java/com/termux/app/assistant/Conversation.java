@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -62,27 +63,47 @@ final class Conversation {
         /** Starts the answer to {@code text}; false when the chat already has one running or the text is empty. */
         boolean send(long chatId, @NonNull String text);
 
+        /** {@link #send(long, String)} with picture files. */
+        default boolean send(long chatId, @NonNull String text, @NonNull List<File> images) {
+            return images.isEmpty() && send(chatId, text);
+        }
+
         /** Keeps the question until the model can answer it and the chat's own answer has ended. */
         boolean hold(long chatId, @NonNull String text);
 
+        /** {@link #hold(long, String)} with picture files. */
+        default boolean hold(long chatId, @NonNull String text, @NonNull List<File> images) {
+            return images.isEmpty() && hold(chatId, text);
+        }
+
         /** Sends the question into the answer the chat is writing; false when none is there that takes it. */
-        default boolean steer(long chatId, @NonNull String text) {
+        default boolean steer(long chatId, @NonNull String text, @NonNull List<File> images) {
             return false;
         }
 
         /** What was steered into the chat's answer and has not reached the model, oldest first. */
-        @NonNull default List<String> queuedSteers(long chatId) {
+        @NonNull default List<AssistantEngine.Sent> queued(long chatId) {
             return Collections.emptyList();
         }
 
-        /** Takes back the newest of those that says {@code text}; false when there is none. */
-        default boolean takeBack(long chatId, @NonNull String text) {
-            return false;
+        /** Takes back the newest of those that says {@code text}; null when there is none. */
+        @Nullable default AssistantEngine.Sent takeBack(long chatId, @NonNull String text) {
+            return null;
         }
 
         /** Takes back all of those, and returns them. */
-        @NonNull default List<String> clearSteers(long chatId) {
+        @NonNull default List<AssistantEngine.Sent> takeAllBack(long chatId) {
             return Collections.emptyList();
+        }
+
+        /** The folder of the user's the chat works in, null for its own. Off the main thread. */
+        @Nullable default String folder(long chatId) {
+            return null;
+        }
+
+        /** Gives the chat a folder of the user's to work in, null for its own again; false when it cannot. Off the main thread. */
+        default boolean setFolder(long chatId, @Nullable String path) {
+            return false;
         }
 
         /** What was steered into the chat's answers and reached their model, by answer. Off the main thread. */
@@ -208,7 +229,10 @@ final class Conversation {
         void onChatList(@NonNull ChatList list);
 
         /** A question was handed over: {@code accepted} false means it was not taken and goes back to the field. */
-        void onSent(@NonNull String text, boolean accepted);
+        void onSent(@NonNull String text, @NonNull List<File> images, boolean accepted);
+
+        /** The folder that was asked for is none, or cannot be the chat's now. */
+        default void onFolderRefused() { }
     }
 
     /** The one picture the page draws from; immutable, built by {@link #snapshot()}. */
@@ -220,7 +244,9 @@ final class Conversation {
         /** Questions just handed to the engine that the store does not hold yet, oldest first. */
         @NonNull final List<String> pending;
         /** Sent into the answer being written, and not with its model yet, oldest first. */
-        @NonNull List<String> queued = Collections.emptyList();
+        @NonNull List<AssistantEngine.Sent> queued = Collections.emptyList();
+        /** The folder of the user's the chat works in; null for its own. */
+        @Nullable String folder;
         /** What was sent into an answer and is with its model, by answer. */
         @NonNull Map<Long, List<AssistantEngine.Steered>> steered = Collections.emptyMap();
         /** The message being written in this chat, or 0. */
@@ -335,7 +361,8 @@ final class Conversation {
     private final AssistantEngine.Listener runnerListener = new AssistantEngine.Listener() {
         @Override public void onMessageChanged(long chat, long messageId) { Conversation.this.onMessageChanged(chat, messageId); }
         @Override public void onChatsChanged() { Conversation.this.onChatsChanged(); }
-        @Override public void onSendRejected(long chat, @NonNull String text) { Conversation.this.onSendRejected(chat, text); }
+        @Override public void onSendRejected(long chat, @NonNull String text) { Conversation.this.onSendRejected(chat, text, Collections.emptyList()); }
+        @Override public void onSendRejected(long chat, @NonNull String text, @NonNull List<File> images) { Conversation.this.onSendRejected(chat, text, images); }
         @Override public void onHandled(long chat, @NonNull String text) { Conversation.this.onHandled(chat, text); }
         @Override public void onQueueChanged(long chat) { if (chat == chatId) reload(); }
     };
@@ -345,7 +372,9 @@ final class Conversation {
     private List<AssistantMessage> messages = Collections.emptyList();
     private Map<Long, List<AssistantEngine.Steered>> steered = Collections.emptyMap();
     /** What waited to be steered in when {@link #steered} was read: none is on its way to its place and in neither. */
-    private List<String> queued = Collections.emptyList();
+    private List<AssistantEngine.Sent> queued = Collections.emptyList();
+    /** The open chat's folder of the user's; for the chat to come, the one it is to have. */
+    @Nullable private String folder;
     private int cutIndex = -1;
     private String title = "";
     private List<String> pending = Collections.emptyList();
@@ -439,6 +468,7 @@ final class Conversation {
             now.ending = wroteId != 0L && now.staleStreaming() && messages.get(messages.size() - 1).id == wroteId;
         }
         now.summingUp = here && runner.isSummingUp(chatId);
+        now.folder = folder;
         now.steered = steered;
         if (here) now.queued = queued;
         AssistantMessage waiting = firstWaiting(messages);
@@ -512,10 +542,10 @@ final class Conversation {
      * An accepted question never reached the store (its chat is gone): its bubble goes, if it had
      * one (a held question has none until stored), and the text goes back to the composer.
      */
-    private void onSendRejected(long rejectedChat, @NonNull String text) {
+    private void onSendRejected(long rejectedChat, @NonNull String text, @NonNull List<File> images) {
         if (rejectedChat != chatId) return;
         dropPending(text);
-        sent(text, false);
+        sent(text, images, false);
     }
 
     /** An extension dealt with the question itself: its bubble goes, and nothing is handed back. */
@@ -551,6 +581,7 @@ final class Conversation {
         messages = Collections.emptyList();
         steered = Collections.emptyMap();
         queued = Collections.emptyList();
+        folder = null;
         cutIndex = -1;
         title = "";
         pending = Collections.emptyList();
@@ -582,7 +613,8 @@ final class Conversation {
         final boolean writing = id > 0 && runner.isGenerating(id);
         io.execute(() -> {
             // The queue first: one that reaches the model between the two reads is then in its place, never in neither.
-            List<String> waits = id > 0 ? runner.queuedSteers(id) : Collections.<String>emptyList();
+            List<AssistantEngine.Sent> waits = id > 0 ? runner.queued(id) : Collections.<AssistantEngine.Sent>emptyList();
+            String works = id > 0 ? runner.folder(id) : null;
             Map<Long, List<AssistantEngine.Steered>> asked = id > 0 ? runner.steeredIn(id)
                 : Collections.<Long, List<AssistantEngine.Steered>>emptyMap();
             List<AssistantMessage> loaded = id > 0 ? store.messages(id) : Collections.<AssistantMessage>emptyList();
@@ -608,6 +640,7 @@ final class Conversation {
                     messages = loaded;
                     steered = asked;
                     queued = waits;
+                    if (id > 0) folder = works;
                     cutIndex = cutResult;
                     if (!writing) wroteId = 0L;
                     waitsChatId = named;
@@ -648,50 +681,78 @@ final class Conversation {
 
     /** Sends the question into the open chat, making one first when none is open. */
     void send(@NonNull String text) {
+        send(text, Collections.emptyList());
+    }
+
+    /** {@link #send(String)} with picture files. */
+    void send(@NonNull String text, @NonNull List<File> images) {
         if (chatId > 0) {
-            dispatch(chatId, text);
+            dispatch(chatId, text, images);
             return;
         }
         startedNew();
+        final String works = folder;
         io.execute(() -> {
             long id = store.createChat(clock.getAsLong());
+            // Before its first question: that one is answered there already.
+            boolean there = id >= 0 && works != null && runner.setFolder(id, works);
             main.execute(() -> {
                 if (id < 0) {
-                    sent(text, false);
+                    sent(text, images, false);
                     return;
                 }
                 runner.chatBegun(id);
                 switchTo(id);
-                dispatch(id, text);
+                if (there) folder = works;
+                dispatch(id, text, images);
             });
         });
     }
 
-    private void dispatch(long id, @NonNull String text) {
+    /** The open chat works in {@code path} from its next question on, one to come from its first; null for its own folder. */
+    void setFolder(@Nullable String path) {
+        final long id = chatId;
+        if (id <= 0) {
+            folder = path;
+            changed(Change.THREAD);
+            return;
+        }
+        io.execute(() -> {
+            boolean set = runner.setFolder(id, path);
+            main.execute(() -> {
+                if (id != chatId) return;
+                Observer o = observer;
+                if (!set && o != null) o.onFolderRefused();
+                reload();
+            });
+        });
+    }
+
+    private void dispatch(long id, @NonNull String text, @NonNull List<File> images) {
         // The engine hears whether the model is ready before it is asked: a hold drains only then.
         runner.setModelReady(modelReady);
         boolean accepted;
         // Into the answer being written, where its model takes it; not past a question that waits already.
         AssistantMessage waiting = firstWaiting(messages);
         boolean behind = waiting != null && waiting.id != runner.generatingMessageId(id);
-        if (!behind && runner.isGenerating(id) && runner.steer(id, text)) {
-            sent(text, true);
+        if (!behind && runner.isGenerating(id) && runner.steer(id, text, images)) {
+            sent(text, images, true);
             return;
         }
         // A chat has one answer at a time: a question that meets it waits as a held one and goes out when it ends.
         if (modelReady && !hasWaiting() && !runner.isGenerating(id)) {
-            accepted = runner.send(id, text);
+            accepted = runner.send(id, text, images);
             if (accepted) notePending(id, text);
         } else {
-            accepted = runner.hold(id, text);
+            accepted = runner.hold(id, text, images);
             if (accepted && !modelReady) awaitingModel = true;
         }
-        sent(text, accepted);
+        sent(text, images, accepted);
     }
 
-    private void sent(@NonNull String text, boolean accepted) {
+    private void sent(@NonNull String text, @NonNull List<File> images, boolean accepted) {
         Observer o = observer;
-        if (o != null) o.onSent(text, accepted);
+        if (o != null) o.onSent(text, images, accepted);
     }
 
     private void notePending(long id, @NonNull String text) {
@@ -714,15 +775,16 @@ final class Conversation {
 
     // ---------------------------------------------------------------- stop, retry, endings
 
-    /** Takes back what was sent into the open chat's answer, while its model does not have it; false when it does. */
-    boolean takeBack(@NonNull String text) {
-        return chatId > 0 && runner.takeBack(chatId, text);
+    /** Takes back what was sent into the open chat's answer, while its model does not have it; null when it does. */
+    @Nullable
+    AssistantEngine.Sent takeBack(@NonNull String text) {
+        return chatId > 0 ? runner.takeBack(chatId, text) : null;
     }
 
     /** Takes back all of it, oldest first: after a Stop it would be asked at once. */
     @NonNull
-    List<String> takeAllBack() {
-        return chatId > 0 ? runner.clearSteers(chatId) : Collections.<String>emptyList();
+    List<AssistantEngine.Sent> takeAllBack() {
+        return chatId > 0 ? runner.takeAllBack(chatId) : Collections.<AssistantEngine.Sent>emptyList();
     }
 
     /** Stops the open chat's answer. */

@@ -2020,3 +2020,9 @@ com.termux.app.assistant.usage.UsageLedger.ofChat(long)
 com.termux.app.assistant.usage.UsageLedger.query(String, String, long[])
 com.termux.app.assistant.usage.UsageLedger.sum(String, long[])
 com.termux.app.assistant.usage.UsageTotals
+com.termux.app.assistant.usage.UsageTotals.cacheRead
+com.termux.app.assistant.usage.UsageTotals.cacheWrite
+com.termux.app.assistant.usage.UsageTotals.input
+com.termux.app.assistant.usage.UsageTotals.output
+com.termux.app.assistant.usage.UsageTotals.reasoning
+com.termux.app.assistant.usage.UsageTotals.tokens()

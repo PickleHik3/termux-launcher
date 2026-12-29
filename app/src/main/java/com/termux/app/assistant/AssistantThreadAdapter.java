@@ -39,7 +39,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     interface Actions {
         void copy(@NonNull String text);
 
-        void share(@NonNull String text);
+        /** The share button of the answer {@code messageId}, whose words are {@code text}, was tapped. */
+        void share(@NonNull View at, long messageId, @NonNull String text);
+
+        /** The user holds a message of their own; {@code messageId} 0 for one sent into an answer. */
+        default void onHeld(@NonNull View at, long messageId, @NonNull String text) {
+        }
+
+        /** Puts the picture at {@code path} in {@code view}. */
+        default void showPicture(@NonNull ImageView view, @NonNull String path) {
+        }
 
         void retry(long messageId);
 
@@ -211,7 +220,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         Context context = parent.getContext();
         AssistantRows.Type type = AssistantRows.Type.values()[viewType];
         switch (type) {
-            case USER: return new UserHolder(context);
+            case USER: return new UserHolder(context, actions);
             case QUEUED: return new QueuedHolder(context, actions);
             case ANSWER: return new AnswerHolder(context, actions, inPlace, expandedThinking);
             case WAITING: return new StatusHolder(context, actions);
@@ -391,10 +400,19 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final float[] radii = new float[8];
         private final float big;
         private final float small;
+        private final AssistantPictures.Strip pictures;
+        private final Actions actions;
         private boolean grouped;
+        @Nullable private AssistantRows.Row row;
 
-        UserHolder(@NonNull Context context) {
-            super(new FrameLayout(context));
+        UserHolder(@NonNull Context context, @NonNull Actions actions) {
+            super(new LinearLayout(context));
+            this.actions = actions;
+            LinearLayout column = (LinearLayout) itemView;
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(Gravity.END);
+            pictures = new AssistantPictures.Strip(context);
+            column.addView(pictures, AssistantPictures.Strip.under(context));
             big = AssistantUi.dp(context, 20);
             small = AssistantUi.dp(context, 6);
             text = new CappedTextView(context);
@@ -404,8 +422,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             text.setPadding(h, v, h, v);
             text.setTextIsSelectable(false);
             text.setBackground(bubble);
-            ((FrameLayout) itemView).addView(text, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
+            column.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            text.setOnLongClickListener(held -> {
+                if (row == null) return false;
+                actions.onHeld(text, row.messageId, row.text);
+                return true;
+            });
+            androidx.core.view.ViewCompat.replaceAccessibilityAction(text, androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                context.getString(R.string.assistant_message_actions), null);
         }
 
         @Override
@@ -415,6 +439,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         @Override
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
+            this.row = row;
+            pictures.bind(row.pictures, actions::showPicture, p.surfaceHigh);
             // Top-left, top-right, bottom-right, bottom-left: 20 20 6 20; later in a group 20 6 6 20.
             setRadii(radii, big, grouped ? small : big, small, big);
             bubble.setCornerRadii(radii);
@@ -430,6 +456,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final TextView text;
         private final TextView when;
         private final ImageButton back;
+        private final AssistantPictures.Strip pictures;
+        private final Actions actions;
         private final GradientDrawable bubble = new GradientDrawable();
         @Nullable private AssistantRows.Row row;
 
@@ -438,6 +466,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             LinearLayout column = (LinearLayout) itemView;
             column.setOrientation(LinearLayout.VERTICAL);
             column.setGravity(Gravity.END);
+            this.actions = actions;
+            pictures = new AssistantPictures.Strip(context);
+            column.addView(pictures, AssistantPictures.Strip.under(context));
             text = new CappedTextView(context);
             AssistantUi.body(text, 0);
             int h = AssistantUi.dp(context, 14), v = AssistantUi.dp(context, 9);
@@ -468,6 +499,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
             this.row = row;
             Context context = itemView.getContext();
+            pictures.bind(row.pictures, actions::showPicture, p.surfaceHigh);
             bubble.setColor(android.graphics.Color.TRANSPARENT);
             bubble.setStroke(AssistantUi.dp(context, 1.5f), androidx.core.graphics.ColorUtils.setAlphaComponent(p.primary, 150));
             text.setTextColor(p.onSurface);
@@ -575,7 +607,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 if (row != null) actions.copy(row.copies);
             });
             share.setOnClickListener(v -> {
-                if (row != null) actions.share(row.copies);
+                if (row != null) actions.share(share, row.messageId, row.copies);
             });
             retry.setOnClickListener(v -> {
                 if (row != null) actions.retry(row.messageId);

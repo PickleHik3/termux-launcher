@@ -140,6 +140,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantMissedOffer missedOffer;
     private final AssistantAppIcons appIcons;
     private final AssistantChatMeter meter;
+    private final AssistantPictures pictures;
+    private final AssistantAddCard addCard;
+    private final AssistantChatActions chatActions;
+    private final AssistantProjectAsk projectAsk;
+    /** The pictures the next question goes with. */
+    @NonNull private List<java.io.File> attached = java.util.Collections.emptyList();
     /** The answer whose summary needs something the user went to allow; 0 for none. */
     private long allowsFor;
     /** The page as last drawn had a command waiting for the user's word. */
@@ -242,6 +248,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         notifications = new AssistantMissedSource(app);
         missedOffer = new AssistantMissedOffer(notifications, io, this::offerSummary);
         appIcons = new AssistantAppIcons(AssistantUi.dp(context, AssistantThreadAdapter.APP_ICON_DP), io);
+        java.io.File home = new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH);
+        pictures = new AssistantPictures(context, AssistantUi.dp(context, AssistantPictures.Strip.SIDE_DP), io);
+        pictures.listen(activityOf(context), this::onPicked);
+        addCard = new AssistantAddCard(popup, home, new Adds());
+        chatActions = new AssistantChatActions(context, popup, engine, new Chats());
+        projectAsk = new AssistantProjectAsk(context, engine::knowledge, home, AssistantPageController.this::away, this::updateNotice);
         meter = new AssistantChatMeter(new AssistantChatMeter.Source() {
             @Override public com.termux.app.assistant.usage.ContextUsage context(long chatId) { return engine.contextUsage(chatId); }
             @NonNull @Override public com.termux.app.assistant.usage.UsageTotals spent(long chatId) { return engine.usage().ofChat(chatId); }
@@ -318,6 +330,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         status.removeObserver(this);
         stopFaceTail();
         away.end();
+        pictures.release();
         bot.release();
     }
 
@@ -448,6 +461,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatView.composer().setGenerating(snap.generatingHere);
         meter.show(snap.chatId, model == null ? null : model.defaultModel.modelId);
         renderShares();
+        renderExtras(snap.folder);
+        projectAsk.folder(snap.folder);
         AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
         chatView.composer().setQuestion(asked == null ? null
             : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName));
@@ -560,8 +575,126 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void onShareTerminal(@NonNull View at) {
-        shareTerminal(AssistantPopupCard.Anchor.of(at));
+    public void onAdd(@NonNull View at) {
+        addCard.show(context, AssistantPopupCard.Anchor.of(at), palette);
+    }
+
+    private void renderExtras(@Nullable String folder) {
+        chatView.composer().setExtras(folder == null ? null : AssistantAddCard.shown(folder,
+            new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH)), attached);
+    }
+
+    private void attach(@NonNull List<java.io.File> more) {
+        if (more.isEmpty()) return;
+        List<java.io.File> all = new ArrayList<>(attached);
+        all.addAll(more);
+        attached = all.size() <= AssistantPictures.MOST ? all : new ArrayList<>(all.subList(0, AssistantPictures.MOST));
+        renderExtras(conversation.snapshot().folder);
+    }
+
+    private void onPicked(@NonNull List<java.io.File> files, int failed) {
+        attach(files);
+        if (failed > 0) AppNotice.show(context, context.getString(R.string.assistant_pictures_failed));
+    }
+
+    @Override
+    public void onPictureOff(int index) {
+        if (index >= attached.size()) return;
+        List<java.io.File> left = new ArrayList<>(attached);
+        left.remove(index);
+        attached = left;
+        renderExtras(conversation.snapshot().folder);
+    }
+
+    @Override
+    public void onFolderOff() {
+        conversation.setFolder(null);
+    }
+
+    @Override
+    public void onFolderRefused() {
+        AppNotice.show(context, context.getString(conversation.isGeneratingHere() ? R.string.assistant_chat_busy : R.string.assistant_folder_refused));
+    }
+
+    @Override
+    public void showPicture(@NonNull android.widget.ImageView view, @NonNull String path) {
+        pictures.show(view, path);
+    }
+
+    @Nullable
+    private static androidx.activity.ComponentActivity activityOf(@NonNull Context context) {
+        for (Context c = context; c instanceof android.content.ContextWrapper; c = ((android.content.ContextWrapper) c).getBaseContext()) {
+            if (c instanceof androidx.activity.ComponentActivity) return (androidx.activity.ComponentActivity) c;
+        }
+        return null;
+    }
+
+    /** {@code work} off the main thread, then {@code then} on it. */
+    private void away(@NonNull Runnable work, @NonNull Runnable then) {
+        askService(() -> {
+            work.run();
+            main.post(then);
+        });
+    }
+
+    @NonNull
+    private String modelInUse() {
+        return snapshot == null ? "" : modelName(snapshot.defaultModel.modelId, false);
+    }
+
+    private boolean seesPictures() {
+        return engine.worksInTerminals() && new TaiRemoteSettings(context.getApplicationContext()).understandsImages();
+    }
+
+    /** What the Add card asks of the page. */
+    private final class Adds implements AssistantAddCard.Host {
+        @Override public boolean isAgent() { return engine.worksInTerminals(); }
+        @NonNull @Override public String modelName() { return modelInUse(); }
+        @Override public void chooseModel(@NonNull AssistantPopupCard.Anchor at) {
+            popup.dismiss();
+            openModelMenu(at);
+        }
+        @Override public void addTerminal(@NonNull AssistantPopupCard.Anchor at) { shareTerminal(at); }
+        @Override public boolean seesPictures() { return AssistantPageController.this.seesPictures(); }
+        @Override public void addPicture() {
+            if (!pictures.pick()) AppNotice.show(context, context.getString(R.string.assistant_pictures_failed));
+        }
+        @Override public boolean isAnswering() { return conversation.isGeneratingHere(); }
+        @Nullable @Override public String folder() { return conversation.snapshot().folder; }
+        @NonNull @Override public List<String> usedFolders() { return engine.folders(); }
+        @NonNull @Override public List<OpenTerminal> terminals() { return AssistantShells.shared().toShare(sharingChat()); }
+        @Override public void setFolder(@Nullable String path) { conversation.setFolder(path); }
+        @Override public void away(@NonNull Runnable work, @NonNull Runnable then) { AssistantPageController.this.away(work, then); }
+    }
+
+    /** What the cards at a message ask of the page. */
+    private final class Chats implements AssistantChatActions.Host {
+        @Override public long openChat() { return conversation.openChatId(); }
+        @NonNull @Override public AssistantUi.Palette palette() { return palette; }
+        @Override public void copy(@NonNull String text) { AssistantPageController.this.copy(text); }
+        @Override public void share(@NonNull String text) { AssistantPageController.this.share(text); }
+        @Override public void open(long chatId) { AssistantPageController.this.openChat(chatId); }
+        @Override public void openNew() {
+            String folder = conversation.snapshot().folder;
+            leaveChat();
+            conversation.newChat();
+            conversation.setFolder(folder);
+        }
+        @Override public void ask(@NonNull AssistantEngine.GoneBack question) {
+            backToField(question.question);
+            attach(question.images);
+        }
+        @Override public void away(@NonNull Runnable work, @NonNull Runnable then) { AssistantPageController.this.away(work, then); }
+    }
+
+    @Override
+    public void onHeld(@NonNull View at, long messageId, @NonNull String text) {
+        chatActions.onMessage(at, messageId, text);
+    }
+
+    @Override
+    public void share(@NonNull View at, long messageId, @NonNull String text) {
+        chatActions.onShare(at, messageId, text);
     }
 
     private void shareTerminal(@NonNull AssistantPopupCard.Anchor at) {
@@ -648,7 +781,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         String live = snap.liveText;
         int length = live == null ? 0 : live.length();
         botEndLook = snap.moodless ? AssistantLook.after(snap.job) : null;
-        bot.setLook(snap.moodless ? AssistantLook.during(snap.job, length) : null);
+        // A model that says its mood says it at the end: until then the face shows what it is doing too.
+        bot.setLook(AssistantLook.during(snap.job, length));
         if (snap.job != null && snap.job.asks()) {
             // It asked the user something: no glances about, it waits with its eyes on them.
             bot.setWaiting(false);
@@ -755,7 +889,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             AssistantPageController.this.onMoodTag(chatId, messageId, tag);
         }
         @Override public void onUsageChanged(long chatId, long messageId) { if (shown) meter.stale(chatId); }
-        @Override public void onCompacted(long chatId, boolean done) { if (shown) onSummedUp(chatId, done); }
+        @Override public void onCompacted(long chatId, @NonNull AssistantEngine.Compacted how) { if (shown) onSummedUp(chatId, how); }
     };
 
     /** With the page away, a running request keeps the bot's mood (its answer's tag) current until it ends. */
@@ -833,12 +967,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void onSent(@NonNull String text, boolean accepted) {
+    public void onSent(@NonNull String text, @NonNull List<java.io.File> images, boolean accepted) {
         if (accepted) {
             moodEvent(AppMoodEvents.SEND);
             bot.onSend();
         } else {
             backToField(text);
+            attach(images);
         }
         render();
     }
@@ -857,15 +992,28 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onSend(@NonNull String text) {
+        if (!attached.isEmpty() && !seesPictures()) {
+            // The model was changed since: it would answer as if there were none.
+            AppNotice.show(context, context.getString(R.string.assistant_add_picture_blind, modelInUse()));
+            return;
+        }
         chatView.composer().clearText();
         forceFollow = true;
-        conversation.send(text);
+        List<java.io.File> with = attached;
+        attached = java.util.Collections.emptyList();
+        renderExtras(conversation.snapshot().folder);
+        conversation.send(text, with);
     }
 
     @Override
     public void onStop() {
         // What waits to go into the answer would be asked at once: it goes back to where it was typed.
-        backToField(String.join("\n", conversation.takeAllBack()));
+        List<String> texts = new ArrayList<>();
+        for (AssistantEngine.Sent each : conversation.takeAllBack()) {
+            texts.add(each.text);
+            attach(each.images);
+        }
+        backToField(String.join("\n", texts));
         sumUpStopped = conversation.snapshot().summingUp;
         conversation.stop();
         bot.endSpeech();
@@ -874,7 +1022,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void takeBack(@NonNull String text) {
-        if (conversation.takeBack(text)) backToField(text);
+        AssistantEngine.Sent back = conversation.takeBack(text);
+        if (back == null) return;
+        backToField(back.text);
+        attach(back.images);
     }
 
     private void backToField(@NonNull String text) {
@@ -1071,8 +1222,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
     }
 
-    @Override
-    public void share(@NonNull String text) {
+    private void share(@NonNull String text) {
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
         Intent chooser = Intent.createChooser(send, null);
         if (!(context instanceof Activity)) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -1095,7 +1245,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 onNewChat();
                 return true;
             case LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL:
-                onceStill(this::shareTerminalOnDock);
+                onceStill(this::addOnDock);
                 return true;
             case LauncherToolRegistry.TOOL_ASSISTANT_MODEL:
                 onceStill(this::openModelMenu);
@@ -1105,8 +1255,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
     }
 
-    private void shareTerminalOnDock() {
-        shareTerminal(onDock(LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL));
+    private void addOnDock() {
+        addCard.show(context, onDock(LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL), palette);
     }
 
     /** Between two looks at the field, ms, and the most looks a card waits: longer than the page's way in. */
@@ -1404,7 +1554,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     private void updateNotice() {
         AssistantNoticeView.Content model = composerNotice == null ? modelNotice() : null;
-        chatView.composer().setNotice(composerNotice != null ? composerNotice : model != null ? model : answerNotice);
+        chatView.composer().setNotice(composerNotice != null ? composerNotice : model != null ? model
+            : answerNotice != null ? answerNotice : projectAsk.content());
         // The thread says what the field no longer does, and the other way round.
         if (saidInField() != rowsLeaveOut) render();
     }
@@ -1518,12 +1669,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         render();
     }
 
-    private void onSummedUp(long chatId, boolean done) {
+    private void onSummedUp(long chatId, @NonNull AssistantEngine.Compacted how) {
         meter.stale(chatId);
         if (chatId != conversation.openChatId()) return;
         // Stopped by the user, it says nothing: they know.
-        if (done) AppNotice.confirm(context, R.drawable.ic_rl_check, context.getString(R.string.assistant_chat_summed_up));
-        else if (!sumUpStopped) AppNotice.show(context, context.getString(R.string.assistant_chat_not_summed_up));
+        if (how == AssistantEngine.Compacted.DONE) AppNotice.confirm(context, R.drawable.ic_rl_check, context.getString(R.string.assistant_chat_summed_up));
+        else if (!sumUpStopped) AppNotice.show(context, context.getString(how == AssistantEngine.Compacted.NOTHING
+            ? R.string.assistant_chat_not_summed_up : R.string.assistant_chat_sum_failed));
         sumUpStopped = false;
         modelMenu.onChat(meter.reading(), canSumUp());
     }

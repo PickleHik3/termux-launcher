@@ -2141,7 +2141,7 @@
     <string name="tool_wall_assistant">Aller à l’Assistant</string>
     <string name="tool_assistant_chats">Chats de l’Assistant</string>
     <string name="tool_assistant_new_chat">Nouveau chat avec l’Assistant</string>
-    <string name="tool_assistant_share_terminal">Partager un terminal avec l’Assistant</string>
+    <string name="tool_assistant_share_terminal">Ajouter au chat de l’Assistant</string>
     <string name="tool_assistant_model">Modèle de l’Assistant</string>
     <string name="tool_wall_go">Aller à un emplacement</string>
     <string name="tool_mouse_toggle">Pavé tactile</string>
@@ -2329,7 +2329,7 @@
     <string name="tool_desc_wall_assistant">Affiche la page Assistant, en l’ajoutant si besoin.</string>
     <string name="tool_desc_assistant_chats">Affiche vos chats avec l’Assistant.</string>
     <string name="tool_desc_assistant_new_chat">Affiche la page Assistant avec un chat vide.</string>
-    <string name="tool_desc_assistant_share_terminal">Choisissez un terminal que l’Assistant peut lire et où il peut écrire.</string>
+    <string name="tool_desc_assistant_share_terminal">Donnez à l’Assistant un terminal, une image ou un dossier où travailler.</string>
     <string name="tool_desc_assistant_model">Choisissez le modèle avec lequel l’Assistant répond.</string>
     <string name="tool_desc_wall_go">Affiche un emplacement choisi, ou celui de gauche ou de droite.</string>
     <string name="tool_desc_mouse_toggle">Déplace un pointeur de souris sur vos panneaux avec un doigt. Sur l’affichage, un pavé tactile remplace le clavier.</string>
