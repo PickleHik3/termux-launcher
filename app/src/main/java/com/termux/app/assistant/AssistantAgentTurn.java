@@ -51,6 +51,12 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** The call at hand works in a terminal, and does not only look. */
     private boolean types;
     private volatile boolean leftRunning;
+    /** Each call's step: a tool that calls a tool ends after it. */
+    private final Map<String, Integer> stepOf = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Where a yes to one extension's tool is kept, far below the other places. */
+    private static final Map<String, Integer> EXTENSION_PLACES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.atomic.AtomicInteger NEXT_EXTENSION_PLACE =
+        new java.util.concurrent.atomic.AtomicInteger(-1000);
 
     AssistantAgentTurn(@NonNull AssistantApprovals approvals, long chatId, long messageId, @NonNull BooleanSupplier stopped,
                        @NonNull Consumer<AssistantJob> onChange, @NonNull IntSupplier onStep,
@@ -114,6 +120,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
             : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
+        stepOf.put(callId, job.steps.size());
         become(job.with(tool.summary(args, context.get()), AssistantJob.State.RUNNING, place == null ? null : place.workspace,
             place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars));
     }
@@ -148,7 +155,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             case "terminal":
                 return -4;
             default:
-                return -5;
+                if (!consent.startsWith("extension:")) return -5;
+                return EXTENSION_PLACES.computeIfAbsent(consent, name -> NEXT_EXTENSION_PLACE.getAndAdd(-1000));
         }
     }
 
@@ -163,13 +171,17 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             lastProgressMs = now;
             shown = printed.toString();
         }
-        AssistantJob.Step last = job.last();
-        if (last != null && last.state == AssistantJob.State.RUNNING) become(job.lastBecame(AssistantJob.State.RUNNING, null, shown));
+        for (int i = job.steps.size() - 1; i >= 0; i--) {
+            if (job.steps.get(i).state != AssistantJob.State.RUNNING) continue;
+            become(job.became(i, AssistantJob.State.RUNNING, null, shown));
+            return;
+        }
     }
 
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
-        AssistantJob.Step last = job.last();
+        Integer at = stepOf.remove(callId);
+        AssistantJob.Step last = at == null || at >= job.steps.size() ? null : job.steps.get(at);
         // A call that was refused, or never begun, has no step that runs.
         if (last == null || last.state != AssistantJob.State.RUNNING) return;
         leftRunning |= types && result.ran == ToolResult.Ran.YES;
@@ -178,7 +190,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.State state = stopped.getAsBoolean() || result.ran == ToolResult.Ran.UNSEEN ? AssistantJob.State.STOPPED
             : result.ran == ToolResult.Ran.NO ? AssistantJob.State.REFUSED : AssistantJob.State.DONE;
         boolean failed = result.error && result.ran == ToolResult.Ran.YES;
-        become(job.lastBecame(state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
+        become(job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
             !shown ? "" : result.printed != null ? result.printed : result.text));
     }
 

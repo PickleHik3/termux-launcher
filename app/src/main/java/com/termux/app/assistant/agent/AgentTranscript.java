@@ -130,6 +130,12 @@ public final class AgentTranscript {
         if (onAppend != null) onAppend.accept(mark);
     }
 
+    /** The newest message. */
+    @NonNull
+    JSONObject last() {
+        return messages.get(messages.size() - 1);
+    }
+
     /** From now on every message an answer adds is told to {@code sink}, on the thread that adds it. */
     public void keepWith(@Nullable Consumer<JSONObject> sink) {
         mend();
@@ -167,6 +173,26 @@ public final class AgentTranscript {
 
     void addAssistant(@NonNull String text, @NonNull List<StreamReply.Call> calls, @Nullable JSONObject thought) {
         addAssistant(text, calls, thought, 0);
+    }
+
+    /** A message an extension adds while an answer is made; kept as the answer's own. */
+    void addInjected(@NonNull JSONObject message) {
+        added(message);
+    }
+
+    /** Messages of one role that stand together go as one: a chat never has two questions in a row. */
+    @NonNull
+    private static List<JSONObject> joined(@NonNull List<JSONObject> sent) {
+        List<JSONObject> out = new ArrayList<>(sent.size());
+        for (JSONObject message : sent) {
+            JSONObject last = out.isEmpty() ? null : out.get(out.size() - 1);
+            if (last != null && "user".equals(last.optString("role")) && "user".equals(message.optString("role"))) {
+                out.set(out.size() - 1, message("user", last.optString("content") + "\n\n" + message.optString("content")));
+            } else {
+                out.add(message);
+            }
+        }
+        return out;
     }
 
     void addResult(@NonNull String callId, @NonNull String text) {
@@ -241,7 +267,7 @@ public final class AgentTranscript {
             total += tokens(cut) - tokens(sent.get(i));
             sent.set(i, cut);
         }
-        return new Fit(new JSONArray(sent), leftOut, fits);
+        return new Fit(new JSONArray(joined(sent)), leftOut, fits);
     }
 
     /** {@code message} without what its model thought: only that model can read it. */
