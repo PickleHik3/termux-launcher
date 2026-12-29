@@ -39,14 +39,15 @@ run none of what exists. The developer wants pi's extensions to run as they are.
 6. **All extensions are off until enabled one by one**, through `AssistantExtensions.enable`, which no
    tool of the model's reaches. The list, each path with a hash, lies in `shared_prefs`, where the
    model's writes ask in every mode. The hash covers a folder whole, or a file with what it imports
-   from beside it and the `node_modules` it uses; a folder's takes in what its extensions import from outside it too. It is checked at the start of each question; what
+   from beside it and the `node_modules` it uses; a folder's takes in what its extensions import from outside it too. It is checked once, at the start of each question; what
    changed is switched off, reported, and the host ended. Found are `~/.assistant/extensions`,
    `~/.pi/agent/extensions`, packages under `~/.assistant/extension-packages`, and
    `~/.assistant/mcp.json` (its servers are commands, so it is enabled like code). Never a chat's
    folder, which the model writes.
 7. **The chat is the session.** `ctx.sessionManager` reads the stored chat as pi entries: questions,
    answers, calls, results with their `details`, summaries, and what extensions appended (table
-   `extension_entries`, beside `agent_steps`). Messages an extension adds are kept with the answer.
+   `extension_entries`, beside `agent_steps`). Messages an extension adds are kept with the answer. A fork takes
+   all of it along, what was appended before the first message too.
 8. **The UI is data** (`ExtensionUi`): dialogs that wait, notices, status, widgets, title, editor
    text. With no page attached a dialog is cancelled at once, so a gate that asks blocks. No page is
    made yet. Commands are a list with a name, a description, a source and a run.
