@@ -22,6 +22,7 @@ import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.assistant.agent.AgentImage;
 
@@ -32,7 +33,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
@@ -54,6 +59,9 @@ final class AssistantPictures {
     private final LruCache<String, Bitmap> held = new LruCache<String, Bitmap>(12 << 20) {
         @Override protected int sizeOf(String path, Bitmap bitmap) { return bitmap.getByteCount(); }
     };
+    /** The files on their way, and the view that shows each once it is there; main only. */
+    private final Set<String> taking = new HashSet<>();
+    private final Map<String, ImageView> waiting = new HashMap<>();
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> picker;
 
     /** {@code px}: the side of the largest it shows. */
@@ -65,13 +73,28 @@ final class AssistantPictures {
 
     // ------------------------------------------------------------------------------- picking
 
-    /** {@code picked} gets the files, and how many could not be read. A picture picked before a restart of the activity still comes. */
-    void listen(@Nullable ComponentActivity activity, @NonNull BiConsumer<List<File>, Integer> picked) {
+    /** Told on main of what was picked. */
+    interface Listener {
+        /** These come: each is there once {@link #onTaken} says so. */
+        void onPicked(@NonNull List<File> files);
+
+        /** The file is there now, or never will be. */
+        void onTaken(@NonNull File file, boolean read);
+    }
+
+    /** A picture picked before a restart of the activity still comes. */
+    void listen(@Nullable ComponentActivity activity, @NonNull Listener listener) {
         if (activity == null) return;
         picker = activity.getActivityResultRegistry().register("assistant_pictures",
             new ActivityResultContracts.PickMultipleVisualMedia(MOST), uris -> {
-                if (uris != null && !uris.isEmpty()) io.execute(() -> take(uris, picked));
+                if (uris != null && !uris.isEmpty()) take(uris, listener);
             });
+    }
+
+    /** Whether one of {@code files} is still on its way. */
+    boolean takes(@NonNull List<File> files) {
+        for (File file : files) if (taking.contains(file.getPath())) return true;
+        return false;
     }
 
     /** False when there is no picker to open. */
@@ -88,35 +111,54 @@ final class AssistantPictures {
     void release() {
         if (picker != null) picker.unregister();
         picker = null;
+        waiting.clear();
         held.evictAll();
     }
 
-    private void take(@NonNull List<Uri> uris, @NonNull BiConsumer<List<File>, Integer> picked) {
+    /** On a thread of its own: one that lies online comes at the network's speed, and the page's reading does not wait for it. */
+    @VisibleForTesting
+    void take(@NonNull List<Uri> uris, @NonNull Listener listener) {
         File folder = new File(app.getCacheDir(), "assistant/pictures");
-        clearOld(folder);
         List<File> files = new ArrayList<>();
-        int failed = 0;
-        for (Uri uri : uris) {
-            try {
-                files.add(take(uri, folder));
-            } catch (IOException | RuntimeException | OutOfMemoryError e) {
-                failed++;
-            }
+        for (int i = 0; i < uris.size(); i++) {
+            files.add(new File(folder, UUID.randomUUID().toString()));
+            taking.add(files.get(i).getPath());
         }
-        int missing = failed;
-        main.post(() -> picked.accept(files, missing));
+        listener.onPicked(files);
+        Thread thread = new Thread(() -> {
+            clearOld(folder);
+            for (int i = 0; i < files.size(); i++) {
+                File file = files.get(i);
+                boolean read = false;
+                try {
+                    take(uris.get(i), file);
+                    read = true;
+                } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                }
+                boolean there = read;
+                main.post(() -> {
+                    taking.remove(file.getPath());
+                    ImageView view = waiting.remove(file.getPath());
+                    if (there && view != null && file.getPath().equals(view.getTag())) show(view, file.getPath());
+                    listener.onTaken(file, there);
+                });
+            }
+        }, "assistant-pictures");
+        thread.setDaemon(true);
+        thread.start();
     }
 
-    @NonNull
-    private File take(@NonNull Uri uri, @NonNull File folder) throws IOException {
+    private void take(@NonNull Uri uri, @NonNull File file) throws IOException {
+        File folder = file.getParentFile();
         if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) throw new IOException("Cannot make " + folder);
-        File file = new File(folder, UUID.randomUUID().toString());
         try (InputStream in = app.getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(file)) {
             if (in == null) throw new IOException("Nothing to read");
             byte[] buffer = new byte[64 * 1024];
             for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
         }
-        if (AgentImage.mimeOf(file) != null) return file;
+        if (AgentImage.mimeOf(file) != null) return;
         // A kind the agent does not send, as many phones' own photos are (HEIC): it becomes one that it does.
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) throw new IOException("Not a picture that can be read");
         Bitmap bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file), (decoder, info, source) -> {
@@ -128,7 +170,6 @@ final class AssistantPictures {
         try (OutputStream out = new FileOutputStream(file)) {
             if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) throw new IOException("Not a picture that can be kept");
         }
-        return file;
     }
 
     /** What was picked and never sent; a sent one has a copy in its chat. */
@@ -147,6 +188,10 @@ final class AssistantPictures {
         Bitmap now = held.get(path);
         view.setImageBitmap(now);
         if (now != null) return;
+        if (taking.contains(path)) {
+            waiting.put(path, view);
+            return;
+        }
         io.execute(() -> {
             Bitmap read = read(path);
             if (read == null) return;
@@ -168,7 +213,8 @@ final class AssistantPictures {
         options.inJustDecodeBounds = false;
         options.inSampleSize = sample;
         try {
-            return BitmapFactory.decodeFile(path, options);
+            Bitmap read = BitmapFactory.decodeFile(path, options);
+            return read == null ? null : AgentImage.upright(read, new File(path));
         } catch (OutOfMemoryError e) {
             return null;
         }

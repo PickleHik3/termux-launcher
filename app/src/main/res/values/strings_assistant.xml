@@ -94,6 +94,8 @@
     <string name="assistant_picture">Picture</string>
     <string name="assistant_picture_off">Remove picture</string>
     <string name="assistant_pictures_failed">A picture could not be read</string>
+    <string name="assistant_pictures_most">At most %1$d pictures go with a message</string>
+    <string name="assistant_pictures_coming">A picture is still being read</string>
     <string name="assistant_message_actions">Message actions</string>
     <string name="assistant_go_back">Go back to here</string>
     <string name="assistant_share_answer">Share this answer</string>
@@ -105,6 +107,7 @@
     <string name="assistant_not_exported">The chat could not be exported</string>
     <string name="assistant_project_ask">Use the instructions in %1$s?</string>
     <string name="assistant_project_ask_body">Found: %1$s. The Assistant follows them like your own words.</string>
+    <string name="assistant_project_ask_inside">Using them trusts every project in this folder too.</string>
     <string name="assistant_project_use">Use</string>
     <string name="assistant_project_ignore">Don’t use</string>
     <string name="assistant_project_skills">skills</string>

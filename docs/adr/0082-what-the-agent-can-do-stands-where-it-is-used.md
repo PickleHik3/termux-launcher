@@ -28,9 +28,12 @@ had just lost its top row for want of room, so a menu that holds all of it was n
    field, each with its ×. A row that cannot be used now stays and says why.
 6. **A project's instructions are asked about in the field**, once for the project: Use or Don't use. A folder above the
    project is asked about after it. Home and what lies above it never are: a yes there would be one to every project.
+   A yes holds for everything inside the folder, and the question says so where the folder is no project itself. A no
+   holds for the folder it was said of: a project inside it is still asked about.
 7. **Holding one's own message** offers Go back to here and Copy; **an answer's share button** offers Share this answer,
    Export the chat and New chat from here. Both open a new chat and leave the old one as it is, and say so.
-8. **A picture is never sent to a model that takes none**: the field keeps it and says so.
+8. **A picture is never sent to a model that takes none**: the field keeps it and says so. One that is still being read
+   (it may lie online) stands in the field already, and the question waits for it.
 
 ## Rejected
 

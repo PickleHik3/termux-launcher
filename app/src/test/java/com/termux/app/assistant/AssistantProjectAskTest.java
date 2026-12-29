@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -138,6 +139,42 @@ public class AssistantProjectAskTest {
         ask.content().secondary.run();
         assertNull(ask.content());
         assertEquals("the no above does not undo the yes", 1, knowledge.load(app).context.size());
+    }
+
+    /** What a no was said of is the folder above, not the project that nobody has asked about. */
+    @Test
+    public void aNoToTheFolderAboveLeavesEveryProjectInItToBeAskedAbout() throws Exception {
+        File work = new File(home, "work"), blog = new File(work, "blog");
+        assertTrue(new File(blog, ".git").mkdirs());
+        file(work, "AGENTS.md", "Work's.");
+        file(blog, "AGENTS.md", "Blog's.");
+        said.put(work.getPath(), false);
+        AssistantProjectAsk ask = ask();
+        ask.folder(blog.getPath());
+        assertTrue(ask.content().title.endsWith("~/work/blog?"));
+        ask.content().secondary.run();
+        assertNull("each no is asked for once", ask.content());
+        assertTrue(knowledge.load(blog).context.isEmpty());
+        said.remove(blog.getPath());
+        ask = ask();
+        ask.folder(blog.getPath());
+        ask.content().primary.run();
+        assertNull(ask.content());
+        assertEquals("Blog's.", knowledge.load(blog).context.get(0).content);
+    }
+
+    @Test
+    public void aYesToAFolderThatMayHoldProjectsSaysThatItIsOneToThemAll() throws Exception {
+        String inside = ApplicationProvider.<Context>getApplicationContext().getString(com.termux.R.string.assistant_project_ask_inside);
+        File work = new File(home, "work"), app = new File(work, "app");
+        assertTrue(new File(app, ".git").mkdirs());
+        file(work, "AGENTS.md", "Work's.");
+        file(app, "AGENTS.md", "App's.");
+        AssistantProjectAsk ask = ask();
+        ask.folder(app.getPath());
+        assertFalse(ask.content().body.contains(inside));
+        ask.content().primary.run();
+        assertTrue(ask.content().body.contains(inside));
     }
 
     @Test

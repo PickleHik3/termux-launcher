@@ -119,8 +119,7 @@ public final class AgentImage {
         if (mime != null) BitmapFactory.decodeFile(source.getPath(), bounds);
         if (mime == null || bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException(source + " is not an image that can be read.");
         if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) throw new IOException("Cannot make " + folder);
-        int turned = mime.equals("image/jpeg") ? new ExifInterface(source.getPath())
-            .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) : ExifInterface.ORIENTATION_NORMAL;
+        int turned = mime.equals("image/jpeg") ? turned(source) : ExifInterface.ORIENTATION_NORMAL;
         boolean asItIs = !mime.equals("image/bmp") && turned <= ExifInterface.ORIENTATION_NORMAL && source.length() <= MOST_BYTES
             && Math.max(bounds.outWidth, bounds.outHeight) <= MOST_SIDE;
         String name = UUID.randomUUID().toString();
@@ -170,6 +169,22 @@ public final class AgentImage {
         int sample = 1;
         while (Math.max(width, height) / (sample * 2) >= MOST_SIDE || (long) (width / sample) * (height / sample) > MOST_PIXELS) sample *= 2;
         return sample;
+    }
+
+    private static int turned(@NonNull File jpeg) throws IOException {
+        return new ExifInterface(jpeg.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+    }
+
+    /** {@code decoded} as {@code file} says it is held: a camera's picture may lie on its side in its file. */
+    @NonNull
+    public static Bitmap upright(@NonNull Bitmap decoded, @NonNull File file) {
+        try {
+            int turned = "image/jpeg".equals(mimeOf(file)) ? turned(file) : ExifInterface.ORIENTATION_NORMAL;
+            if (turned <= ExifInterface.ORIENTATION_NORMAL) return decoded;
+            return Bitmap.createBitmap(decoded, 0, 0, decoded.getWidth(), decoded.getHeight(), upright(turned), true);
+        } catch (IOException e) {
+            return decoded;
+        }
     }
 
     private static Matrix upright(int orientation) {

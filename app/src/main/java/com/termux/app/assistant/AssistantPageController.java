@@ -250,7 +250,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         appIcons = new AssistantAppIcons(AssistantUi.dp(context, AssistantThreadAdapter.APP_ICON_DP), io);
         java.io.File home = new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH);
         pictures = new AssistantPictures(context, AssistantUi.dp(context, AssistantPictures.Strip.SIDE_DP), io);
-        pictures.listen(activityOf(context), this::onPicked);
+        pictures.listen(activityOf(context), new Picked());
         addCard = new AssistantAddCard(popup, home, new Adds());
         chatActions = new AssistantChatActions(context, popup, engine, new Chats());
         projectAsk = new AssistantProjectAsk(context, engine::knowledge, home, AssistantPageController.this::away, this::updateNotice);
@@ -287,6 +287,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantShells.shared().setSharedChanged(this::scheduleRender);
         conversation.attach();
         render();
+        // What was counted while nobody looked was not read.
+        meter.stale(conversation.openChatId());
         offers.onShown();
         missedOffer.onShown();
         sumUpOnceAllowed();
@@ -445,6 +447,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         boolean follow = !staysPut && (forceFollow || chatView.followsEnd());
         // What they read further up while it wrote does not fold away under their eyes.
         if (written != 0L && writtenIn == snap.chatId && written != snap.generatingId && !follow && !staysPut) unfolded.add(written);
+        // The last count of an answer can come before its end is stored.
+        if (written != 0L && writtenIn == snap.chatId && written != snap.generatingId) meter.stale(snap.chatId);
         written = snap.generatingId;
         writtenIn = snap.chatId;
         rc.unfolded = unfolded;
@@ -588,13 +592,27 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (more.isEmpty()) return;
         List<java.io.File> all = new ArrayList<>(attached);
         all.addAll(more);
-        attached = all.size() <= AssistantPictures.MOST ? all : new ArrayList<>(all.subList(0, AssistantPictures.MOST));
+        attached = all;
         renderExtras(conversation.snapshot().folder);
     }
 
-    private void onPicked(@NonNull List<java.io.File> files, int failed) {
-        attach(files);
-        if (failed > 0) AppNotice.show(context, context.getString(R.string.assistant_pictures_failed));
+    private void onlySoMany() {
+        AppNotice.show(context, context.getString(R.string.assistant_pictures_most, AssistantPictures.MOST));
+    }
+
+    private final class Picked implements AssistantPictures.Listener {
+        @Override public void onPicked(@NonNull List<java.io.File> files) {
+            int room = Math.max(0, AssistantPictures.MOST - attached.size());
+            attach(files.size() <= room ? files : files.subList(0, room));
+            if (files.size() > room) onlySoMany();
+        }
+
+        @Override public void onTaken(@NonNull java.io.File file, boolean read) {
+            int at = attached.indexOf(file);
+            if (read || at < 0) return;
+            onPictureOff(at);
+            AppNotice.show(context, context.getString(R.string.assistant_pictures_failed));
+        }
     }
 
     @Override
@@ -657,7 +675,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         @Override public void addTerminal(@NonNull AssistantPopupCard.Anchor at) { shareTerminal(at); }
         @Override public boolean seesPictures() { return AssistantPageController.this.seesPictures(); }
         @Override public void addPicture() {
-            if (!pictures.pick()) AppNotice.show(context, context.getString(R.string.assistant_pictures_failed));
+            if (attached.size() >= AssistantPictures.MOST) onlySoMany();
+            else if (!pictures.pick()) AppNotice.show(context, context.getString(R.string.assistant_pictures_failed));
         }
         @Override public boolean isAnswering() { return conversation.isGeneratingHere(); }
         @Nullable @Override public String folder() { return conversation.snapshot().folder; }
@@ -995,6 +1014,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (!attached.isEmpty() && !seesPictures()) {
             // The model was changed since: it would answer as if there were none.
             AppNotice.show(context, context.getString(R.string.assistant_add_picture_blind, modelInUse()));
+            return;
+        }
+        if (pictures.takes(attached)) {
+            // Without it the question would be another one.
+            AppNotice.show(context, context.getString(R.string.assistant_pictures_coming));
             return;
         }
         chatView.composer().clearText();

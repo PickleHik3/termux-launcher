@@ -104,6 +104,25 @@ public class AssistantCompactTest extends AgentHarness {
         assertEquals(1, bodies.size());
     }
 
+    /** Seen by the review: a full chat was said to have nothing to sum up while four others were being answered. */
+    @Test
+    public void aChatThatFindsNoPlaceIsNotSaidToHaveNothingToSumUp() {
+        ask("first", "one");
+        ask("second", "two");
+        answering(AssistantEngine.MOST_ONLINE, () -> engine.compact(chat, null));
+        assertEquals(List.of(AssistantEngine.Compacted.FAILED), ended);
+    }
+
+    /** {@code then} while {@code chats} others are being answered. */
+    private void answering(int chats, Runnable then) {
+        if (chats == 0) {
+            then.run();
+            return;
+        }
+        replies.add(says("yes").during(() -> answering(chats - 1, then)));
+        assertTrue(engine.send(store.createChat(chats), "well?"));
+    }
+
     @Test
     public void aSummaryMadeWithTheNotificationsIsNotSentOnceTheUserForbidsThem() throws Exception {
         Boolean[] sends = {true};

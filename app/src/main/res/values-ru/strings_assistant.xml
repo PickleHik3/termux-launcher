@@ -92,6 +92,8 @@
     <string name="assistant_picture">Изображение</string>
     <string name="assistant_picture_off">Убрать изображение</string>
     <string name="assistant_pictures_failed">Не удалось прочитать изображение</string>
+    <string name="assistant_pictures_most">С сообщением можно отправить не больше %1$d изображений</string>
+    <string name="assistant_pictures_coming">Изображение ещё читается</string>
     <string name="assistant_message_actions">Действия с сообщением</string>
     <string name="assistant_go_back">Вернуться сюда</string>
     <string name="assistant_share_answer">Поделиться этим ответом</string>
@@ -103,6 +105,7 @@
     <string name="assistant_not_exported">Не удалось экспортировать чат</string>
     <string name="assistant_project_ask">Использовать инструкции из %1$s?</string>
     <string name="assistant_project_ask_body">Найдено: %1$s. Ассистент следует им как вашим словам.</string>
+    <string name="assistant_project_ask_inside">Используя их, вы доверяете и всем проектам в этой папке.</string>
     <string name="assistant_project_use">Использовать</string>
     <string name="assistant_project_ignore">Не использовать</string>
     <string name="assistant_project_skills">навыки</string>

@@ -1471,30 +1471,30 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     private void compact(Generation g) {
-        boolean done = false;
+        Compacted[] how = {Compacted.FAILED};
         try {
-            done = summedUp(g);
+            how[0] = summedUp(g);
         } catch (RuntimeException e) {
             Log.w(LOG_TAG, "Not summed up: " + e);
         } finally {
             clear(g);
             // After the chat is free: what an extension asks next is taken.
             if (g.summing != null) g.summing.end(false);
-            Compacted how = done ? Compacted.DONE : g.summaryAsked || g.stopped ? Compacted.FAILED : Compacted.NOTHING;
             notifier.execute(() -> {
-                for (Listener l : listeners) l.onCompacted(g.chatId, how);
+                for (Listener l : listeners) l.onCompacted(g.chatId, how[0]);
             });
             notifyChats();
             drainWaiting();
         }
     }
 
-    private boolean summedUp(Generation g) {
+    @NonNull
+    private Compacted summedUp(Generation g) {
         AssistantAgent agent = this.agent;
         String modelId = modelId();
-        if (agent == null || modelId == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return false;
+        if (agent == null || modelId == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return Compacted.NOTHING;
         synchronized (lock) {
-            if (g.stopped || !place(g, modelId)) return false;
+            if (g.stopped || !place(g, modelId)) return Compacted.FAILED;
         }
         List<AssistantMessage> stored = store.messages(g.chatId);
         int end = stored.size();
@@ -1505,7 +1505,7 @@ public final class AssistantEngine implements Conversation.Runner {
         List<AssistantMessage> history = history(stored.subList(0, end), steps, tells);
         AssistantMessage last = null;
         for (AssistantMessage m : history) if (!m.isUser()) last = m;
-        if (last == null) return false;
+        if (last == null) return Compacted.NOTHING;
         if (tells) for (AssistantMessage m : stored) g.tellsNotifications |= AssistantMissed.isCard(m.card);
         AgentTranscript transcript = AssistantAgentTurn.transcript(history, steps);
         List<String> marks = new java.util.ArrayList<>();
@@ -1527,9 +1527,10 @@ public final class AssistantEngine implements Conversation.Runner {
         boolean done = new AgentLoop(aside, aside, agent.tools).compact(new AgentLoop.Request(() -> modelId, "", window,
             AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(), agent.options()), transcript, context, g.compaction,
             g.summing != null ? g.summing.byUser(g.compaction) : AgentHooks.NONE);
-        if (!done || g.stopped) return false;
+        if (g.stopped || !done && g.summaryAsked) return Compacted.FAILED;
+        if (!done) return Compacted.NOTHING;
         for (String mark : marks) store.appendAgentStep(g.chatId, last.id, mark);
-        return true;
+        return Compacted.DONE;
     }
 
     /** The transport of a summary: its words are none of an answer's, and only Stop reaches the request. */

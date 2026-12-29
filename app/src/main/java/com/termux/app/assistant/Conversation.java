@@ -704,6 +704,8 @@ final class Conversation {
                 runner.chatBegun(id);
                 switchTo(id);
                 if (there) folder = works;
+                Observer o = observer;
+                if (!there && works != null && o != null) o.onFolderRefused();
                 dispatch(id, text, images);
             });
         });

@@ -141,6 +141,13 @@ public class ConversationTest {
         assertEquals("/home/site", c.snapshot().folder);
         c.newChat();
         assertNull("the next one has its own", c.snapshot().folder);
+
+        runner.refusesFolders = true;
+        c.setFolder("/gone");
+        c.send("and here");
+        settle();
+        assertEquals("said, and asked all the same", 1, observer.foldersRefused);
+        assertTrue(runner.calls.contains("send " + c.openChatId() + " and here"));
     }
 
     @Test public void theOpenChatsFolderIsReadAndChangedAndARefusalIsSaid() {

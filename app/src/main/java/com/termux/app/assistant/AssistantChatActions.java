@@ -51,6 +51,8 @@ final class AssistantChatActions {
         void away(@NonNull Runnable work, @NonNull Runnable then);
     }
 
+    private static final long KEPT_MS = 24L * 60 * 60 * 1000;
+
     @NonNull private final Context context;
     @NonNull private final AssistantPopupCard card;
     @NonNull private final AssistantEngine engine;
@@ -138,12 +140,12 @@ final class AssistantChatActions {
         });
     }
 
-    /** One file at a time stands there: the last one was read when its share sheet closed. */
+    /** Files of a day ago go: what they were shared to may read them long after its sheet closed, not that long. */
     @NonNull
     private static File write(@NonNull File folder, @NonNull String name, @NonNull String words) throws IOException {
         File[] old = folder.listFiles();
         //noinspection ResultOfMethodCallIgnored
-        if (old != null) for (File each : old) each.delete();
+        if (old != null) for (File each : old) if (each.lastModified() < System.currentTimeMillis() - KEPT_MS) each.delete();
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Cannot make " + folder);
         File file = new File(folder, name);
         try (Writer out = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {

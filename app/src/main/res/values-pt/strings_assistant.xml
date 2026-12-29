@@ -92,6 +92,8 @@
     <string name="assistant_picture">Imagem</string>
     <string name="assistant_picture_off">Remover imagem</string>
     <string name="assistant_pictures_failed">Não foi possível ler uma imagem</string>
+    <string name="assistant_pictures_most">Uma mensagem leva no máximo %1$d imagens</string>
+    <string name="assistant_pictures_coming">Uma imagem ainda está sendo lida</string>
     <string name="assistant_message_actions">Ações da mensagem</string>
     <string name="assistant_go_back">Voltar para cá</string>
     <string name="assistant_share_answer">Compartilhar esta resposta</string>
@@ -103,6 +105,7 @@
     <string name="assistant_not_exported">Não foi possível exportar o chat</string>
     <string name="assistant_project_ask">Usar as instruções de %1$s?</string>
     <string name="assistant_project_ask_body">Encontrado: %1$s. O Assistente as segue como se fossem suas palavras.</string>
+    <string name="assistant_project_ask_inside">Ao usá-las, você também confia em todos os projetos desta pasta.</string>
     <string name="assistant_project_use">Usar</string>
     <string name="assistant_project_ignore">Não usar</string>
     <string name="assistant_project_skills">skills</string>

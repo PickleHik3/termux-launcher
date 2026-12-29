@@ -30,10 +30,13 @@ final class AssistantProjectAsk {
         @NonNull final File folder;
         /** The files by name; {@link #SKILLS} and {@link #PROMPTS} for a folder of those. */
         @NonNull final List<String> names;
+        /** Whether the folder is one project, and not a place that may hold some. */
+        final boolean project;
 
         Found(@NonNull File folder, @NonNull List<String> names) {
             this.folder = folder;
             this.names = names;
+            project = new File(folder, ".git").exists();
         }
     }
 
@@ -91,8 +94,11 @@ final class AssistantProjectAsk {
             names.append(names.length() == 0 ? "" : ", ").append(name.equals(SKILLS) ? context.getString(R.string.assistant_project_skills)
                 : name.equals(PROMPTS) ? context.getString(R.string.assistant_project_prompts) : name);
         }
+        String body = context.getString(R.string.assistant_project_ask_body, names);
+        // A yes holds for every folder inside: said where the folder is no project itself, but may hold some.
+        if (!found.project) body += " " + context.getString(R.string.assistant_project_ask_inside);
         return new AssistantNoticeView.Content(context.getString(R.string.assistant_project_ask, AssistantAddCard.shown(found.folder.getPath(), home)),
-            context.getString(R.string.assistant_project_ask_body, names), -1, false,
+            body, -1, false,
             context.getString(R.string.assistant_project_ignore), () -> said(known, found, ProjectTrust.Trust.UNTRUSTED),
             context.getString(R.string.assistant_project_use), () -> said(known, found, ProjectTrust.Trust.TRUSTED), false);
     }
@@ -122,8 +128,9 @@ final class AssistantProjectAsk {
         Set<String> names = new LinkedHashSet<>();
         for (String path : known.load(folder).untrusted) {
             File file = new File(path), holder = holder(file);
-            if (holder == null || holds(holder, home) || known.trust().of(holder) != ProjectTrust.Trust.ASKS) continue;
+            if (holder == null || holds(holder, home)) continue;
             File asks = holds(project, holder) ? project : holder;
+            if (known.trust().of(holder, asks) != ProjectTrust.Trust.ASKS) continue;
             // The project's own before what lies above it.
             if (about != null && !about.equals(asks)) {
                 if (!asks.equals(project)) continue;

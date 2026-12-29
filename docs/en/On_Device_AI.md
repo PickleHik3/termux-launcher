@@ -377,7 +377,7 @@ run commands. What you add stands above your message; tap its **×** to take it 
 - **Project folder**: the chat's commands start in that folder. The Assistant asks before it writes over or deletes
   a file of yours there. When the folder has instructions of its own, such as an `AGENTS.md` or skills, the text
   field asks whether to use them. Say **Use** only for a project you trust: the Assistant follows them like your
-  own words.
+  own words. **Use** for a folder that holds several projects counts for all of them.
 
 ## Add something while it works
 <!-- asked: can i write to the assistant while it is working | change what the assistant is doing without stopping it | take back a message to the assistant | where did the stop button go -->
