@@ -150,7 +150,7 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     answer that ends first, however it ends (finished, failed, stopped, the process gone), leaves each as a held
     question, answered in its turn, as a follow-up held today is after Stop: it is not handed back, since no page may
     be there to take it. A page that is there takes it back before it stops the answer (ADR 0082). Making an answer again asks what was steered into the old one again. A steered `/command` is
-    expanded as a sent one is (§26), and the chat keeps what was typed. What an extension adds (ADR 0079) stands where a
+    expanded as a sent one is (§26), and the chat keeps what was typed. What an extension adds (ADR 0081) stands where a
     steered message would, but it is never the user's question: not for cutting the chat to fit, nor when the answer
     is made again, held, shown or written out.
 
@@ -214,7 +214,7 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     page asks and calls it (ADR 0082).
 26. **`/name` is a command** the engine expands for an agent: a template (`~/.assistant/prompts/*.md`, pi's arguments),
     `/skill:name`, or what `AgentKnowledge.add` was given, which is where the commands of enabled extensions stand
-    (ADR 0079; the user's own template of a name comes before one of those). The chat shows and keeps what was typed; the expansion is kept
+    (ADR 0081; the user's own template of a name comes before one of those). The chat shows and keeps what was typed; the expansion is kept
     with the question among the agent's steps, so a later question sends the same text. A `/` that names no command is an
     ordinary question.
 27. **The Assistant remembers little**: one fact a line in `~/.assistant/memory.md` (100 of 300 characters), and longer

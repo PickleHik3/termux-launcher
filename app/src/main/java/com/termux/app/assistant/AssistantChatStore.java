@@ -132,7 +132,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             // What each chat was given of the memory, and the folders the user trusts. Tables of their own, as above.
             opened.execSQL("CREATE TABLE IF NOT EXISTS chat_memory (chat_id INTEGER PRIMARY KEY, memory TEXT NOT NULL)");
             opened.execSQL("CREATE TABLE IF NOT EXISTS project_trust (folder TEXT PRIMARY KEY, trusted INTEGER NOT NULL)");
-            // What the chat's extensions keep (ADR 0079), beside the steps and made like them.
+            // What the chat's extensions keep (ADR 0081), beside the steps and made like them.
             opened.execSQL("CREATE TABLE IF NOT EXISTS extension_entries ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS extension_entries_chat ON extension_entries(chat_id, id)");
@@ -143,7 +143,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             UsageLedger.create(opened);
             opened.execSQL("CREATE TABLE IF NOT EXISTS steers ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, images TEXT, created_ms INTEGER NOT NULL)");
-            // Whether an extension's input hook has seen it (ADR 0079).
+            // Whether an extension's input hook has seen it (ADR 0081).
             addColumn(opened, "steers", "passed", "INTEGER");
             // The stored questions that hook has yet to see: held ones, and one it is looking at.
             opened.execSQL("CREATE TABLE IF NOT EXISTS input_due (message_id INTEGER PRIMARY KEY, chat_id INTEGER NOT NULL)");
