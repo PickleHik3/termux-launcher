@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -56,6 +57,7 @@ import com.termux.ai.TaiTierPolicy;
 import com.termux.ai.TaiReadAloud;
 import com.termux.ai.TaiTtsModels;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.fragments.settings.SettingsGroupDecoration;
 import com.termux.app.fragments.settings.SettingsPageTitle;
 import com.termux.app.notice.AppNotice;
 
@@ -120,6 +122,19 @@ public class TaiModelCentreFragment extends Fragment
     /** The cards that open something. */
     private static final String ACTION_GPU_CHECK = "gpu-check";
     private static final String ACTION_TOKEN = "huggingface-token";
+    // The rows of a model's own page.
+    private static final String ACTION_USE = "model-use:";
+    private static final String ACTION_WINDOW = "model-window";
+    private static final String ACTION_VOICE = "model-voice";
+    private static final String ACTION_LOAD = "model-load";
+    private static final String ACTION_PARAMETERS = "model-parameters";
+    private static final String ACTION_BENCHMARK = "model-benchmark";
+    private static final String ACTION_DELETE = "model-delete";
+    private static final String GROUP_USED_FOR = "used-for";
+    private static final String GROUP_SETTINGS = "model-settings";
+    private static final String GROUP_DELETE = "model-delete";
+    private static final String GROUP_SUGGESTED = "get-suggested";
+    private static final String GROUP_ALSO = "get-also";
     /** How long a row brought into view by a deep link keeps its ring. */
     private static final long HIGHLIGHT_MS = 2400L;
     private static final String STATE_LINK = "tai_centre_link";
@@ -179,6 +194,10 @@ public class TaiModelCentreFragment extends Fragment
     @Nullable private TaiFunction gpuCheckFeature;
     /** "Used by: ..." per installed model id, empty text for a model no function uses. */
     @NonNull private Map<String, String> usedBy = Collections.emptyMap();
+    /** Android's speech service takes dictation, whichever speech models are here. */
+    private boolean androidDictates;
+    /** The model whose page this is, as its rows were last made. */
+    @Nullable private TaiModelCentreAdapter.ModelRow modelRow;
     /** What deleting each installed model would leave each function on; see {@link TaiFunctionRows#deleteWarning}. */
     @NonNull private Map<String, String> deleteWarnings = Collections.emptyMap();
     /** Bumped per {@link #loadFunctions}, so only the newest read is applied. */
@@ -288,6 +307,8 @@ public class TaiModelCentreFragment extends Fragment
             list.setItemAnimator(animator);
         }
         list.setAdapter(adapter);
+        // A model's own page is rows of the settings pages' kind: they get those pages' group cards.
+        SettingsGroupDecoration.attach(list, adapter);
         listView = list;
         return list;
     }
@@ -445,8 +466,10 @@ public class TaiModelCentreFragment extends Fragment
         TaiReadAloud.invalidateAvailability();
         TaiSettings settings = new TaiSettings(context);
         assistantId = TaiFunctionModels.forContext(context).resolve(TaiFunction.ASSISTANT).modelId;
-        TaiModelSpec active = TaiSpeechModels.chooseActive(settings.getSttModelId(), installedSpeech);
-        voiceId = active == null ? null : active.id;
+        // The model a dictation loads, as the voice key and the Dictation page resolve it.
+        String active = TaiSpeechModels.activeModelId(context);
+        voiceId = active.isEmpty() ? null : active;
+        androidDictates = TaiSpeechModels.androidDictates(context.getApplicationContext());
         parallel = settings.getDownloadParallel();
         tokenSet = !settings.getHuggingFaceToken().trim().isEmpty();
         loadFunctions(context);
@@ -590,10 +613,6 @@ public class TaiModelCentreFragment extends Fragment
         } else {
             Set<String> busy = addDownloads(context, items, null);
             addBanners(context, items);
-            // Nothing to download, so it leads; once set up it is a row on Settings › AI.
-            if (!new TaiRemoteSettings(context).isConfigured()) {
-                addAction(items, ACTION_ONLINE, R.string.tai_remote_screen_title, R.string.tai_add_online_summary);
-            }
             addGetModels(context, items, busy);
             // A link or a file is how any model outside the catalogue arrives.
             String own = getString(R.string.tai_add_own_header);
@@ -651,15 +670,170 @@ public class TaiModelCentreFragment extends Fragment
         }
         modelShown = true;
         showTitle();
+        TaiModelCentreAdapter.ModelRow row = (TaiModelCentreAdapter.ModelRow) own.data;
+        modelRow = row;
+        TaiModelSpec spec = row == null ? null : row.installed;
+        if (row == null || spec == null) {
+            items.add(own);
+            return true;
+        }
+        String lede = modelLede(context, row, spec);
+        items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_PAGE_LINE, "lede", "lede|" + lede, lede, false));
         if (loaded != null && TaiFunctionRows.stripVision(loaded.modelId).equals(modelKey)) addLoaded(context, items, loaded);
         addDownloads(context, items, modelKey);
-        items.add(own);
-        boolean chat = false;
-        for (TaiModelSpec spec : installedChat) chat |= spec.id.equals(modelKey);
-        if (chat && gpuCheckFeature != null) {
-            addAction(items, ACTION_GPU_CHECK, R.string.tai_fn_gpu_check, R.string.tai_fn_gpu_check_summary);
+        // The rows come together, once what the model can run has been read: none of them moves down
+        // for "Used for" a moment later.
+        if (functionModels == null) return true;
+        addUsedFor(context, items, spec);
+        addModelSettings(context, items, row, spec);
+        return true;
+    }
+
+    /** A model that is loaded to chat with: not speech, a voice, pictures or an embedder. */
+    private boolean isChatModel(@NonNull TaiModelCentreAdapter.ModelRow row, @NonNull TaiModelSpec spec) {
+        return !row.speech && !row.voiceOutput && !row.image && !isEmbedder(spec);
+    }
+
+    /** "Local · 98.6 MB · Fits this phone": where it is, its size, a chat model's runtime, and how it fits. */
+    @NonNull
+    private String modelLede(@NonNull Context context, @NonNull TaiModelCentreAdapter.ModelRow row, @NonNull TaiModelSpec spec) {
+        List<String> parts = new ArrayList<>();
+        parts.add(getString(R.string.tai_answer_local));
+        TaiFunctionModels models = functionModels;
+        if (TaiModelCentreRows.LAYERED_ROW_ID.equals(row.modelId) || (models != null && servedFunctions(spec).isEmpty())) {
+            // No feature to switch says what it is (a picture model, the Layered photo's set, whose size
+            // is not one file's): its line is the one its card has in All models.
+            if (!row.subtitle.isEmpty()) parts.add(row.subtitle);
+            return TextUtils.join(" · ", parts);
+        }
+        if (spec.sizeBytes > 0L) parts.add(TaiModelCentreRows.formatBytes(spec.sizeBytes));
+        if (isChatModel(row, spec) && !row.pillBackend.isEmpty()) parts.add(row.pillBackend);
+        if (models != null) {
+            String fit = TaiFunctionRows.fitLine(TaiFunctionRows.fit(models.env(), spec.id, spec.sizeBytes),
+                new TaiFunctionLabels(context, installedAll));
+            if (!fit.isEmpty()) parts.add(fit);
+        }
+        return TextUtils.join(" · ", parts);
+    }
+
+    /** "Used for": a switch per feature the model can serve ({@link TaiModelUses}). */
+    private void addUsedFor(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
+                            @NonNull TaiModelSpec spec) {
+        TaiFunctionModels models = functionModels;
+        if (models == null) return;
+        List<TaiModelUses.Use> uses = TaiModelUses.of(models, modelInfo(spec), androidDictates ? null : voiceId);
+        if (uses.isEmpty()) return;
+        addHeading(items, GROUP_USED_FOR, R.string.tai_model_used_for);
+        TaiFunctionLabels labels = new TaiFunctionLabels(context, installedAll);
+        for (TaiModelUses.Use use : uses) {
+            String summary = use.automatic ? getString(R.string.tai_centre_pill_in_use) + " · "
+                + labels.text(TaiFunctionRows.Msg.AUTOMATIC_BARE) : "";
+            addPageRow(items, new TaiModelCentreAdapter.PageRow(ACTION_USE + use.function.name(),
+                labels.functionName(use.function), summary, use.on, false, GROUP_USED_FOR));
+        }
+    }
+
+    /**
+     * "Settings": what the model's kind has to set or open, which its menu holds in All models, and
+     * Delete in a card of its own at the end.
+     */
+    private void addModelSettings(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
+                                  @NonNull TaiModelCentreAdapter.ModelRow row, @NonNull TaiModelSpec spec) {
+        boolean inMemory = isChatModel(row, spec) && isLoaded(spec);
+        int before = items.size();
+        if (row.voiceOutput) {
+            addPageRow(items, opens(ACTION_VOICE, R.string.tai_centre_voice_settings, ""));
+        } else if (row.speech) {
+            int window = TaiSpeechModels.windowSeconds(spec);
+            if (TaiSpeechActions.otherWindow(spec) > 0 && window > 0) {
+                addPageRow(items, opens(ACTION_WINDOW, R.string.speech_model_window_label,
+                    getString(R.string.tai_fn_window_value, window)));
+            }
+        } else if (isChatModel(row, spec)) {
+            if (!inMemory) addPageRow(items, opens(ACTION_LOAD, R.string.termux_ai_model_load_action, ""));
+            addPageRow(items, opens(ACTION_PARAMETERS, R.string.termux_ai_model_tune_action, ""));
+            addPageRow(items, opens(ACTION_BENCHMARK, R.string.tai_bench_title, row.pillSpeed));
+            if (gpuCheckFeature != null) {
+                addPageRow(items, opens(ACTION_GPU_CHECK, R.string.tai_fn_gpu_check, getString(R.string.tai_fn_gpu_check_summary)));
+            }
+        }
+        // A heading only over rows: a model with nothing to set has Delete alone.
+        if (items.size() > before) {
+            String heading = getString(R.string.tai_fn_section_extras);
+            items.add(before, new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_PAGE_HEADING, GROUP_SETTINGS,
+                GROUP_SETTINGS + "|" + heading, heading, false));
+        }
+        // Delete is a card of its own, apart from what only opens something.
+        addPageRow(items, new TaiModelCentreAdapter.PageRow(ACTION_DELETE, getString(inMemory
+            ? R.string.termux_ai_model_delete_action_loaded : R.string.termux_ai_model_delete_action), "", null, true,
+            GROUP_DELETE));
+    }
+
+    @NonNull
+    private TaiModelCentreAdapter.PageRow opens(@NonNull String id, @StringRes int title, @NonNull String summary) {
+        return new TaiModelCentreAdapter.PageRow(id, getString(title), summary, null, false, GROUP_SETTINGS);
+    }
+
+    private static void addPageRow(@NonNull List<TaiModelCentreAdapter.Item> items, @NonNull TaiModelCentreAdapter.PageRow row) {
+        items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_PAGE_ROW, row.id, row.id + '|' + row.signature(),
+            row, false));
+    }
+
+    private void addHeading(@NonNull List<TaiModelCentreAdapter.Item> items, @NonNull String key, @StringRes int title) {
+        String text = getString(title);
+        items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_PAGE_HEADING, key, key + "|" + text, text, false));
+    }
+
+    /** A tap on a row of a model's own page. */
+    private boolean onModelPageAction(@NonNull Context context, @NonNull String id) {
+        TaiModelCentreAdapter.ModelRow row = modelRow;
+        TaiModelSpec spec = row == null ? null : row.installed;
+        if (mode != MODE_MODEL || row == null || spec == null) return false;
+        if (id.startsWith(ACTION_USE)) {
+            toggleUse(context, spec, id.substring(ACTION_USE.length()));
+        } else if (ACTION_WINDOW.equals(id)) {
+            TaiSpeechActions.showWindowDialog(context, spec, TaiSpeechActions.otherWindow(spec), this::rebuild);
+        } else if (ACTION_VOICE.equals(id)) {
+            openVoiceSettings();
+        } else if (ACTION_LOAD.equals(id)) {
+            loadModel(context, spec.id);
+        } else if (ACTION_PARAMETERS.equals(id)) {
+            openParameters(spec);
+        } else if (ACTION_BENCHMARK.equals(id)) {
+            TaiBenchHomeFragment.open(getActivity(), spec.id);
+        } else if (ACTION_DELETE.equals(id)) {
+            confirmDelete(context, row, spec);
+        } else {
+            return false;
         }
         return true;
+    }
+
+    /** A "Used for" switch: on makes this model the feature's choice, off gives the choice back. */
+    private void toggleUse(@NonNull Context context, @NonNull TaiModelSpec spec, @NonNull String functionName) {
+        TaiFunctionModels models = functionModels;
+        if (models == null) return;
+        for (TaiModelUses.Use use : TaiModelUses.of(models, modelInfo(spec), androidDictates ? null : voiceId)) {
+            if (!use.function.name().equals(functionName)) continue;
+            Context app = context.getApplicationContext();
+            if (use.function == TaiFunction.VOICE_TYPING) {
+                // Dictation has no Automatic to go back to: without this model it is Android's.
+                if (use.on) TaiRunsOn.dictateWithAndroid(app);
+                else TaiRunsOn.dictateWith(app, spec.id);
+            } else {
+                models.set(use.function, TaiModelUses.pickAfterTap(use, spec.id));
+            }
+            loadInstalled(context);
+            rebuild();
+            return;
+        }
+    }
+
+    @NonNull
+    private static TaiFunctionModels.ModelInfo modelInfo(@NonNull TaiModelSpec spec) {
+        Set<String> capabilities = new LinkedHashSet<>(spec.capabilities);
+        capabilities.addAll(spec.sourceCapabilities);
+        return new TaiFunctionModels.ModelInfo(spec.id, spec.sizeBytes, capabilities, spec.backend);
     }
 
     private void addAction(@NonNull List<TaiModelCentreAdapter.Item> items, @NonNull String id, @StringRes int title,
@@ -673,6 +847,7 @@ public class TaiModelCentreFragment extends Fragment
     public void onAction(@NonNull String id) {
         Context context = getContext();
         if (context == null) return;
+        if (onModelPageAction(context, id)) return;
         if (ACTION_GPU_CHECK.equals(id)) {
             // The feature check's result settles the GPU verdict.
             if (gpuCheckFeature != null) TaiBenchHomeFragment.openFeatureCheck(getActivity(), gpuCheckFeature);
@@ -711,7 +886,7 @@ public class TaiModelCentreFragment extends Fragment
     }
 
     /**
-     * The Get models list: the catalogue under Assistants, Speech, Read aloud and Search, minus what
+     * Add a model's list: the catalogue as "Suggested for this phone" and "Also available", minus what
      * is installed or downloading. Image generation has no group (spec §3.6). Each entry says its size, how it fits this phone and what
      * it can serve.
      */
@@ -722,34 +897,56 @@ public class TaiModelCentreFragment extends Fragment
         TaiTierPolicy.Env env = models.env();
         Set<String> skip = new HashSet<>(installedAll.keySet());
         skip.addAll(busy);
-        Map<TaiFunctionRows.Group, List<TaiFunctionRows.GetEntry>> groups = TaiFunctionRows.getModels(env, catalogueItems(), skip);
-        if (groups.isEmpty()) {
+        Map<TaiFunctionRows.Shelf, List<TaiFunctionRows.GetEntry>> shelves =
+            TaiFunctionRows.shelves(TaiFunctionRows.getModels(env, catalogueItems(), skip));
+        List<TaiFunctionRows.GetEntry> suggested = shelves.get(TaiFunctionRows.Shelf.SUGGESTED);
+        List<TaiFunctionRows.GetEntry> also = shelves.get(TaiFunctionRows.Shelf.ALSO);
+        // Nothing to download, so it leads what is suggested; once set up it is a row on Settings › AI.
+        boolean online = !new TaiRemoteSettings(context).isConfigured();
+        TaiFunctionLabels labels = new TaiFunctionLabels(context, installedAll);
+        if (online || !suggested.isEmpty()) {
+            addShelf(items, GROUP_SUGGESTED, R.string.tai_add_suggested_header);
+            if (online) {
+                TaiModelCentreAdapter.Action action = new TaiModelCentreAdapter.Action(ACTION_ONLINE,
+                    getString(R.string.tai_remote_screen_title), getString(R.string.tai_add_online_summary), GROUP_SUGGESTED);
+                items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_ACTION, action.id,
+                    action.id + "|" + action.summary, action, false));
+            }
+            addShelfRows(context, items, labels, env, suggested, GROUP_SUGGESTED);
+        }
+        if (!also.isEmpty()) {
+            addShelf(items, GROUP_ALSO, R.string.tai_add_also_header);
+            addShelfRows(context, items, labels, env, also, GROUP_ALSO);
+        }
+        if (suggested.isEmpty() && also.isEmpty()) {
             items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_EMPTY, "empty-get", "empty-get",
                 new TaiModelCentreAdapter.Empty("", getString(R.string.tai_fn_get_empty)), false));
-            return;
-        }
-        TaiFunctionLabels labels = new TaiFunctionLabels(context, installedAll);
-        for (Map.Entry<TaiFunctionRows.Group, List<TaiFunctionRows.GetEntry>> group : groups.entrySet()) {
-            String header = getString(groupTitle(group.getKey()));
-            items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_SECTION, "get-" + group.getKey().name(),
-                "get-" + group.getKey().name() + "|" + header, new TaiModelCentreAdapter.Section(header, "", ""), false));
-            for (TaiFunctionRows.GetEntry get : group.getValue()) {
-                TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(get.item.info.id);
-                if (entry != null) addModelRow(items, getRow(context, labels, env, get, entry));
-            }
         }
     }
 
-    private static int groupTitle(@NonNull TaiFunctionRows.Group group) {
-        switch (group) {
-            case SPEECH: return R.string.tai_fn_group_speech;
-            case VOICE_OUTPUT: return R.string.tai_fn_group_voice;
-            case SEARCH: return R.string.tai_fn_group_search;
-            default: return R.string.tai_fn_group_assistants;
+    private void addShelf(@NonNull List<TaiModelCentreAdapter.Item> items, @NonNull String key, @StringRes int title) {
+        String header = getString(title);
+        items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_SECTION, key, key + "|" + header,
+            new TaiModelCentreAdapter.Section(header, "", ""), false));
+    }
+
+    private void addShelfRows(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
+                              @NonNull TaiFunctionLabels labels, @NonNull TaiTierPolicy.Env env,
+                              @NonNull List<TaiFunctionRows.GetEntry> entries, @NonNull String shelf) {
+        // The rows of a shelf share one card, as the rows of a settings page's section do.
+        for (TaiFunctionRows.GetEntry get : entries) {
+            TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(get.item.info.id);
+            if (entry == null) continue;
+            TaiModelCentreAdapter.ModelRow row = getRow(context, labels, env, get, entry);
+            row.group = shelf;
+            addModelRow(items, row);
         }
     }
 
-    /** One catalogue row: kind and size, the fit line, "For: ...", the notes the old catalogue rows carried. */
+    /**
+     * One catalogue row: what the model turns on, then its size and, for one this phone was not
+     * suggested, how it fits; the notes the old catalogue rows carried.
+     */
     @NonNull
     private TaiModelCentreAdapter.ModelRow getRow(@NonNull Context context, @NonNull TaiFunctionLabels labels,
                                                   @NonNull TaiTierPolicy.Env env, @NonNull TaiFunctionRows.GetEntry get,
@@ -762,33 +959,25 @@ public class TaiModelCentreFragment extends Fragment
         row.title = group == TaiFunctionRows.Group.SPEECH ? centreName(entry.modelId, entry.displayName, null, true) : entry.displayName;
         String size = entry.sizeEstimate == null || entry.sizeEstimate.isEmpty()
             ? TaiModelCentreRows.formatBytes(entry.sizeBytes) : entry.sizeEstimate;
-        switch (group) {
-            case SPEECH:
-                row.subtitle = getString(R.string.tai_centre_kind_speech) + " · " + size;
-                break;
-            case VOICE_OUTPUT:
-                row.subtitle = getString(R.string.tai_centre_kind_voice) + " · " + size + " · " + getString(R.string.tai_centre_voice_names);
-                break;
-            case SEARCH:
-                row.subtitle = getString(R.string.tai_centre_kind_embeddings) + " · " + size;
-                break;
-            default:
-                row.subtitle = getString(R.string.tai_centre_kind_chat) + " · " + size;
-                break;
-        }
+        // What it turns on says what kind it is; a model no feature here uses still says its kind.
+        String turnsOn = TaiFunctionRows.forLine(env, get.item.info, labels);
+        row.subtitle = !turnsOn.isEmpty() ? turnsOn : getString(group == TaiFunctionRows.Group.SPEECH
+            ? R.string.tai_centre_kind_speech : group == TaiFunctionRows.Group.VOICE_OUTPUT ? R.string.tai_centre_kind_voice
+            : group == TaiFunctionRows.Group.SEARCH ? R.string.tai_centre_kind_embeddings : R.string.tai_centre_kind_chat);
         if (group == TaiFunctionRows.Group.ASSISTANTS || group == TaiFunctionRows.Group.SEARCH) {
             row.pillBackend = backendPill(entry.backend);
         }
-        row.pillPrimary = get.suggested ? getString(R.string.tai_fn_pill_suggested) : "";
-        List<String> lines = new ArrayList<>();
+        List<String> facts = new ArrayList<>();
+        facts.add(size);
+        if (group == TaiFunctionRows.Group.VOICE_OUTPUT) facts.add(getString(R.string.tai_centre_voice_names));
         boolean gpuModel = group == TaiFunctionRows.Group.SPEECH && TaiSpeechActions.isGpuModel(entry.modelId);
         TaiSpeechGpuAdvice.Advice gpuAdvice = gpuModel ? TaiSpeechGpuAdvice.forContext(context, entry.modelId) : null;
-        // The GPU model's line is its own advice, not the tier's "made for bigger phones".
-        String fit = gpuModel ? "" : TaiFunctionRows.fitLine(get.fit, labels);
-        if (!fit.isEmpty()) lines.add(fit);
-        String forLine = TaiFunctionRows.forLine(env, get.item.info, labels);
-        if (!forLine.isEmpty()) lines.add(forLine);
-        row.extra = TaiFunctionRows.join(lines, "\n");
+        // The heading says a suggested one fits, so only a caution is said there ("When the phone has
+        // room"); the GPU model's line is its own advice, not the tier's.
+        String fit = gpuModel || (get.suggested && get.fit == TaiFunctionRows.Fit.FITS) ? ""
+            : TaiFunctionRows.fitLine(get.fit, labels);
+        if (!fit.isEmpty()) facts.add(fit);
+        row.extra = TaiFunctionRows.join(facts, " · ");
         row.installable = entry.downloadAvailable;
         row.installing = installing.contains(entry.modelId);
 
@@ -944,7 +1133,7 @@ public class TaiModelCentreFragment extends Fragment
             boolean embedder = isEmbedder(spec);
             row.subtitle = embedder ? embeddingKindLine(context, spec.sizeBytes)
                 : kindLine(context, false, spec.sizeBytes, !TaiModelCatalog.entries().containsKey(spec.id));
-            row.pillPrimary = embedder ? "" : spec.id.equals(loadedId) ? getString(R.string.tai_centre_pill_in_use) : "";
+            row.pillPrimary = embedder ? "" : isLoaded(spec) ? getString(R.string.tai_centre_pill_in_use) : "";
             row.pillBackend = backendPill(spec.backend);
             Double speed = benchmarkSpeeds.get(spec.id);
             row.pillSpeed = speed == null ? "" : getString(R.string.tai_bench_tps, TaiBenchLeaderboard.formatTpsValue(speed));
@@ -1022,6 +1211,11 @@ public class TaiModelCentreFragment extends Fragment
                 new TaiModelCentreAdapter.Empty(getString(R.string.tai_centre_empty_installed_title),
                     getString(R.string.tai_fn_empty_installed_summary)), false));
         }
+    }
+
+    /** Whether this is the model in memory, which the runtime may name with a scope ("-vision"). */
+    private boolean isLoaded(@NonNull TaiModelSpec spec) {
+        return loadedId != null && ModelAvailability.sameModel(spec.id, loadedId);
     }
 
     private void addModelRow(@NonNull List<TaiModelCentreAdapter.Item> items, @NonNull TaiModelCentreAdapter.ModelRow row) {
@@ -1418,7 +1612,7 @@ public class TaiModelCentreFragment extends Fragment
             confirmDeleteSpeech(context, spec);
         } else if (TaiModelCentreRows.LAYERED_ROW_ID.equals(row.modelId)) {
             confirmDeleteLayered(context);
-        } else if (!row.image && !isEmbedder(spec) && spec.id.equals(loadedId)) {
+        } else if (!row.image && !isEmbedder(spec) && isLoaded(spec)) {
             AppNotice.show(context, R.string.termux_ai_model_delete_loaded_warning, true);
         } else {
             confirmDeleteChat(context, spec);
@@ -1471,7 +1665,7 @@ public class TaiModelCentreFragment extends Fragment
                 return true;
             });
         } else {
-            boolean loaded = spec.id.equals(loadedId);
+            boolean loaded = isLoaded(spec);
             if (!loaded) items.add(Menu.NONE, 1, Menu.NONE, R.string.termux_ai_model_load_action);
             if (!servedFunctions(spec).isEmpty()) items.add(Menu.NONE, 2, Menu.NONE, R.string.tai_fn_use_for);
             items.add(Menu.NONE, 3, Menu.NONE, R.string.termux_ai_model_tune_action);
@@ -1500,10 +1694,7 @@ public class TaiModelCentreFragment extends Fragment
     private List<TaiFunction> servedFunctions(@NonNull TaiModelSpec spec) {
         TaiFunctionModels models = functionModels;
         if (models == null) return Collections.emptyList();
-        Set<String> capabilities = new LinkedHashSet<>(spec.capabilities);
-        capabilities.addAll(spec.sourceCapabilities);
-        return TaiFunctionRows.servedBy(models.env(),
-            new TaiFunctionModels.ModelInfo(spec.id, spec.sizeBytes, capabilities, spec.backend));
+        return TaiFunctionRows.servedBy(models.env(), modelInfo(spec));
     }
 
     /**

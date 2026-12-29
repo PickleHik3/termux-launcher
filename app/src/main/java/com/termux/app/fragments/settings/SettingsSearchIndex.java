@@ -192,8 +192,7 @@ public final class SettingsSearchIndex {
     private static boolean hiddenOnThisPhone(@NonNull Context context, @Nullable String key) {
         return "terminal_engine".equals(key)
             // Dictation's page has them while a speech model on this phone takes dictation.
-            || (("speech_model_accelerator".equals(key) || "speech_model_idle_unload".equals(key)
-                || "speech_model_window".equals(key))
+            || (("speech_model_accelerator".equals(key) || "speech_model_idle_unload".equals(key))
                 && !com.termux.ai.TaiSpeechModels.dictatesHere(context.getApplicationContext()))
             || (("terminal_retro_effect".equals(key) || "terminal_retro_strength".equals(key)
                 || "terminal_retro_controls".equals(key)

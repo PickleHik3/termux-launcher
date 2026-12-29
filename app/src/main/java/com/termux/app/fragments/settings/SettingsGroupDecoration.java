@@ -55,7 +55,9 @@ public final class SettingsGroupDecoration extends RecyclerView.ItemDecoration {
     private final GroupOutline mOutlineSolo;
     private final GroupOutline mOutlineFirst;
     private final GroupOutline mOutlineLast;
-    private final AdapterRows mRows = new AdapterRows();
+    private final SettingsRowGroups.Rows mRows;
+    /** The rows of a preference list, read from its adapter; null for a list that gave its own. */
+    @Nullable private final AdapterRows mAdapterRows;
 
     @Nullable private RecyclerView mList;
     @Nullable private RecyclerView.Adapter<?> mObserved;
@@ -72,7 +74,9 @@ public final class SettingsGroupDecoration extends RecyclerView.ItemDecoration {
         @Override public void onItemRangeMoved(int fromPosition, int toPosition, int itemCount) { postRefresh(); }
     };
 
-    private SettingsGroupDecoration(@NonNull RecyclerView list) {
+    private SettingsGroupDecoration(@NonNull RecyclerView list, @Nullable SettingsRowGroups.Rows rows) {
+        mAdapterRows = rows == null ? new AdapterRows() : null;
+        mRows = rows == null ? mAdapterRows : rows;
         Context context = list.getContext();
         float density = context.getResources().getDisplayMetrics().density;
         mGutter = context.getResources().getDimensionPixelSize(R.dimen.settings_gutter);
@@ -89,10 +93,18 @@ public final class SettingsGroupDecoration extends RecyclerView.ItemDecoration {
 
     /** Gives the list its group containers, once. */
     public static void attach(@NonNull RecyclerView list) {
+        attach(list, null);
+    }
+
+    /**
+     * As {@link #attach(RecyclerView)}, for a list that is not a preference list and draws rows of the
+     * settings pages' layouts: {@code rows} says where each of its rows sits.
+     */
+    public static void attach(@NonNull RecyclerView list, @Nullable SettingsRowGroups.Rows rows) {
         for (int i = 0; i < list.getItemDecorationCount(); i++) {
             if (list.getItemDecorationAt(i) instanceof SettingsGroupDecoration) return;
         }
-        SettingsGroupDecoration decoration = new SettingsGroupDecoration(list);
+        SettingsGroupDecoration decoration = new SettingsGroupDecoration(list, rows);
         decoration.mList = list;
         list.addItemDecoration(decoration);
     }
@@ -183,7 +195,7 @@ public final class SettingsGroupDecoration extends RecyclerView.ItemDecoration {
     }
 
     private void observe(@Nullable RecyclerView.Adapter<?> adapter) {
-        mRows.adapter = adapter;
+        if (mAdapterRows != null) mAdapterRows.adapter = adapter;
         if (adapter == mObserved) return;
         if (mObserved != null) mObserved.unregisterAdapterDataObserver(mObserver);
         mObserved = adapter;

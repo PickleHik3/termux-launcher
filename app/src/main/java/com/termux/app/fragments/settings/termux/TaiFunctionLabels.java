@@ -57,7 +57,7 @@ final class TaiFunctionLabels implements TaiFunctionRows.Labels {
             case FIT_ROOM: return R.string.tai_fn_fit_room;
             case FIT_BIGGER: return R.string.tai_fn_fit_bigger;
             case USED_BY: return R.string.tai_fn_used_by;
-            case FOR: return R.string.tai_fn_for;
+            case TURNS_ON: return R.string.tai_fn_turns_on;
             case CHAIN: return R.string.tai_fn_chain;
             case DELETE_IN_USE: return R.string.tai_fn_delete_in_use;
             case DELETE_LINE: return R.string.tai_fn_delete_line;

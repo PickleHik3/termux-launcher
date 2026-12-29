@@ -135,13 +135,22 @@ public class SettingsSearchIndexTest {
         // No speech model is here: Android takes dictation.
         assertFalse(off.contains("KeyboardVoicePreferencesFragment#speech_model_accelerator"));
         assertFalse(off.contains("KeyboardVoicePreferencesFragment#speech_model_idle_unload"));
-        assertFalse(off.contains("KeyboardVoicePreferencesFragment#speech_model_window"));
         assertTrue("the list is always there", off.contains("KeyboardVoicePreferencesFragment#tai_runs_on"));
         assertTrue(off.contains("TidyDictationPreferencesFragment#keyboard_voice_polish"));
         assertFalse(off.contains("TidyDictationPreferencesFragment#keyboard_voice_polish_level"));
         assertFalse(off.contains("TidyDictationPreferencesFragment#tai_runs_on"));
 
+        // The index every search box shares is the one built before the switch went on, until it does.
+        boolean kept = false;
+        for (SettingsSearchIndex.Entry entry : SettingsSearchIndex.get(RuntimeEnvironment.getApplication()).entries()) {
+            kept |= "keyboard_voice_polish_level".equals(entry.key);
+        }
+        assertFalse(kept);
         prefs.setInAppKeyboardVoicePolishEnabled(true);
+        for (SettingsSearchIndex.Entry entry : SettingsSearchIndex.get(RuntimeEnvironment.getApplication()).entries()) {
+            kept |= "keyboard_voice_polish_level".equals(entry.key);
+        }
+        assertTrue("the kept index is made again when what a page shows changes", kept);
         Set<String> on = new HashSet<>();
         for (SettingsSearchIndex.Entry entry : index().entries()) on.add(entry.screenClass.substring(entry.screenClass.lastIndexOf('.') + 1) + '#' + entry.key);
         assertTrue(on.contains("TidyDictationPreferencesFragment#keyboard_voice_polish_level"));

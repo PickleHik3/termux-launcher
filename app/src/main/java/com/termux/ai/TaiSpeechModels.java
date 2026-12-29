@@ -118,16 +118,20 @@ public final class TaiSpeechModels {
         return chooseActive(new TaiSettings(app).getSttModelId(), installed);
     }
 
-    /** Whether Android's own speech service takes dictation now: it was chosen, or no speech model is here. */
+    /**
+     * Whether Android's own speech service takes dictation now: it was chosen, or no speech model is
+     * here. The last holds whatever was chosen before: with the last speech model deleted, Android's
+     * service is what there is (the voice key offers a download beside it).
+     */
     public static boolean androidDictates(@NonNull Context app) {
+        if (resolveActive(app) == null) return true;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
-        return prefs != null && !prefs.isInAppKeyboardVoiceOnDevice()
-            && (prefs.isInAppKeyboardVoiceEngineChosen() || resolveActive(app) == null);
+        return prefs != null && prefs.isInAppKeyboardVoiceEngineChosen() && !prefs.isInAppKeyboardVoiceOnDevice();
     }
 
     /** Whether a speech model on this phone takes dictation now: what its processor and unload rows are for. */
     public static boolean dictatesHere(@NonNull Context app) {
-        return resolveActive(app) != null && !androidDictates(app);
+        return !androidDictates(app);
     }
 
     /** {@link #resolveActive(Context)}'s last answer and what it was derived from. */

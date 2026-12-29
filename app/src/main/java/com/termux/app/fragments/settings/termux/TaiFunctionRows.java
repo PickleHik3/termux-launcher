@@ -61,8 +61,8 @@ final class TaiFunctionRows {
         FIT_FITS, FIT_ROOM, FIT_BIGGER,
         /** "Used by: %s". */
         USED_BY,
-        /** "For: %s". */
-        FOR,
+        /** "Turns on %s". */
+        TURNS_ON,
         /** "If it can't load: %s". */
         CHAIN,
         /** "In use by %s. If you delete it:". */
@@ -344,11 +344,11 @@ final class TaiFunctionRows {
         return out;
     }
 
-    /** "For: Assistant, Tidy dictation": what a catalogue model can serve; empty for none. */
+    /** "Turns on Assistant, Tidy dictation": what a catalogue model can serve; empty for none. */
     @NonNull
     static String forLine(@NonNull TaiTierPolicy.Env env, @NonNull ModelInfo info, @NonNull Labels labels) {
         Set<String> names = functionNames(servedBy(env, info), labels);
-        return names.isEmpty() ? "" : labels.text(Msg.FOR, join(names, ", "));
+        return names.isEmpty() ? "" : labels.text(Msg.TURNS_ON, join(names, ", "));
     }
 
     @NonNull
@@ -442,6 +442,24 @@ final class TaiFunctionRows {
                 out.put(group, list);
             }
             list.add(entry);
+        }
+        return out;
+    }
+
+    /** Add a model's two lists of the catalogue. */
+    enum Shelf { SUGGESTED, ALSO }
+
+    /**
+     * {@link #getModels} as Add a model shows it: what the policy suggests on this phone, then
+     * everything else, each in the groups' order. Both are always there; either may be empty.
+     */
+    @NonNull
+    static Map<Shelf, List<GetEntry>> shelves(@NonNull Map<Group, List<GetEntry>> groups) {
+        Map<Shelf, List<GetEntry>> out = new EnumMap<>(Shelf.class);
+        out.put(Shelf.SUGGESTED, new ArrayList<>());
+        out.put(Shelf.ALSO, new ArrayList<>());
+        for (List<GetEntry> group : groups.values()) {
+            for (GetEntry entry : group) out.get(entry.suggested ? Shelf.SUGGESTED : Shelf.ALSO).add(entry);
         }
         return out;
     }

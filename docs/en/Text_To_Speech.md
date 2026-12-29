@@ -10,7 +10,7 @@ from the OpenAI-compatible `/v1/audio/speech` route. No text leaves the phone.
 
 1. Long-press text in the terminal to select it, then tap **Read aloud** in the selection toolbar.
 2. The first time, the launcher asks **Read aloud on this phone?** **Download** gets the voice (90 MB)
-   and says when it is ready. It is also under **Settings → AI → Add a model → Read aloud**.
+   and says when it is ready. It is also in **Settings → AI → Add a model**, where it says "Turns on Read aloud".
 3. Or, once the voice is there, in a shell:
 
    ```sh
@@ -135,7 +135,7 @@ This route returns audio and plays nothing on the phone. To play on the phone fr
 ## Installing and removing the voice model
 <!-- asked: How do I remove the voice model if I don't need it anymore? | It says the voice model is not installed after I downloaded it. | remove voice model -->
 
-The voice model is in **Settings → AI → Add a model → Read aloud**. It downloads like any other
+The voice model is in **Settings → AI → Add a model** ("Turns on Read aloud"). It downloads like any other
 model and can be paused and resumed. Deleting it removes **Read aloud** from the selection toolbar,
 and `tai speak` and `/v1/audio/speech` answer `tts_model_not_installed` until you download it again.
 

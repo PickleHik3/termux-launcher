@@ -19,26 +19,22 @@ import java.util.List;
 
 /**
  * The Dictation page's rows about the speech model in use, under Advanced: the processor it runs on,
- * how long it stays loaded, and for a Whisper model with two, its dictation window. Which model
+ * and how long it stays loaded (its window is set on the model's own page). Which model
  * that is, is chosen under "Runs on" ({@link TaiRunsOn}); these rows show only while a speech model
  * of this phone's takes dictation, and not while Android's service does.
  */
 final class VoiceSpeechModelRows {
     static final String KEY_ACCELERATOR = "speech_model_accelerator";
     static final String KEY_IDLE_UNLOAD = "speech_model_idle_unload";
-    static final String KEY_WINDOW = "speech_model_window";
 
     private final PreferenceFragmentCompat fragment;
-    /** Told after the window changed, so that the list above follows. */
-    @Nullable private Runnable changed;
 
     VoiceSpeechModelRows(@NonNull PreferenceFragmentCompat fragment) {
         this.fragment = fragment;
     }
 
     /** Wires the rows; the page calls {@link #refresh} now and on every resume. */
-    void bind(@NonNull Context context, @Nullable Runnable changed) {
-        this.changed = changed;
+    void bind(@NonNull Context context) {
         ListPreference idleUnload = fragment.findPreference(KEY_IDLE_UNLOAD);
         // A number of minutes the list does not offer (set through the API) still reads as what it is.
         if (idleUnload != null) idleUnload.setSummaryProvider(row -> idleUnloadLabel(((ListPreference) row).getValue()));
@@ -58,23 +54,6 @@ final class VoiceSpeechModelRows {
         }
         Preference idleUnload = fragment.findPreference(KEY_IDLE_UNLOAD);
         if (idleUnload != null && idleUnload.isVisible() != here) idleUnload.setVisible(here);
-        Preference window = fragment.findPreference(KEY_WINDOW);
-        if (window != null) {
-            int other = here && TaiSpeechActions.isWhisper(active.id) ? TaiSpeechActions.otherWindow(active) : 0;
-            boolean offered = other > 0;
-            if (window.isVisible() != offered) window.setVisible(offered);
-            if (offered) {
-                window.setSummary(fragment.getString(R.string.tai_fn_window_value, TaiSpeechModels.windowSeconds(active)));
-                window.setOnPreferenceClickListener(row -> {
-                    TaiSpeechActions.showWindowDialog(context, active, other, () -> {
-                        if (!fragment.isAdded()) return;
-                        refresh(context);
-                        if (changed != null) changed.run();
-                    });
-                    return true;
-                });
-            }
-        }
     }
 
     // ---- processor ----
