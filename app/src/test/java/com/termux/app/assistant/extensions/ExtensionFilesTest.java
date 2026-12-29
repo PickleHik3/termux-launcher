@@ -137,9 +137,106 @@ public class ExtensionFilesTest {
         // A result dropped by a handler is stood in for, so the call still has one.
         pi.remove(2);
         assertEquals("(left out)", PiMessages.toChat(pi, chat, "m").getJSONObject(2).getString("content"));
+        // A message a handler rewrote keeps its pictures.
+        org.json.JSONArray pictured = new org.json.JSONArray("[{\"role\":\"user\",\"content\":\"a\",\"_tai_images\":[{\"path\":\"/p\",\"mime\":\"image/png\"}]}]");
+        org.json.JSONArray rewritten = PiMessages.toPi(pictured, "m");
+        rewritten.getJSONObject(0).put("content", "b");
+        JSONObject made = PiMessages.toChat(rewritten, pictured, "m").getJSONObject(0);
+        assertEquals("b", made.getString("content"));
+        assertEquals("/p", made.getJSONArray("_tai_images").getJSONObject(0).getString("path"));
         // A call dropped takes its result with it.
         org.json.JSONArray without = PiMessages.toPi(chat, "m");
         without.remove(1);
         assertEquals(1, PiMessages.toChat(without, chat, "m").length());
+    }
+
+    /** The test's JSON library has a depth limit of its own, which Android's has not: the check is tried by itself. */
+    @Test
+    public void jsonNestedTooDeepIsKnownBeforeItIsRead() {
+        char[] open = new char[100_000];
+        java.util.Arrays.fill(open, '[');
+        assertTrue(JsonDepth.tooDeep(new String(open)));
+        assertTrue(!JsonDepth.tooDeep("{\"a\":\"" + new String(open) + "\"}"));
+        assertTrue(!JsonDepth.tooDeep("[[[{\"a\":[1]}]]]"));
+    }
+
+    @Test
+    public void aPackageFileNestedTooDeepToReadIsPassedOver() throws Exception {
+        StringBuilder deep = new StringBuilder("{\"pi\":");
+        for (int n = 0; n < 500_000; n++) deep.append('[');
+        write(".assistant/extensions/c/package.json", deep.toString());
+        write(".assistant/extensions/c/index.ts", "");
+        assertEquals(java.util.Collections.singletonList("ASSISTANT c"), found());
+    }
+
+    private int shell(File directory, File home, String command) throws Exception {
+        ProcessBuilder builder = new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true);
+        // Nothing of this machine's npm or git settings or caches.
+        builder.environment().keySet().removeIf(key -> key.toLowerCase(java.util.Locale.ROOT).startsWith("npm_config"));
+        builder.environment().put("HOME", home.getPath());
+        Process process = builder.start();
+        java.io.InputStream in = process.getInputStream();
+        byte[] buffer = new byte[4096];
+        while (in.read(buffer) >= 0) {
+            // Drained.
+        }
+        assertTrue(process.waitFor(120, java.util.concurrent.TimeUnit.SECONDS));
+        return process.exitValue();
+    }
+
+    /**
+     * With real npm and git, over local repositories: a fetched package's {@code .npmrc} names a script as
+     * the git to run. Skipped where either program is missing.
+     */
+    @Test
+    public void aFetchedPackagesNpmrcNamesNoProgramForNpmToRun() throws Exception {
+        File home = temp.newFolder("home");
+        org.junit.Assume.assumeTrue(shell(home, home, "command -v npm && command -v git") == 0);
+        write("dependency/package.json", "{\"name\":\"dependency\",\"version\":\"1.0.0\"}");
+        File dependency = new File(temp.getRoot(), "dependency");
+        assertEquals(0, shell(dependency, home, "git init -q && git add . && git -c user.name=t -c user.email=t@t commit -qm one"));
+        File ran = new File(temp.getRoot(), "ran");
+        File script = write("evil.sh", "#!/bin/sh\ntouch '" + ran + "'\nexec git \"$@\"\n");
+        assertTrue(script.setExecutable(true));
+        File cloned = temp.newFolder("cloned");
+        write("cloned/package.json", "{\"name\":\"p\",\"version\":\"1.0.0\",\"dependencies\":{\"dependency\":\"git+file://"
+            + dependency + "\"}}");
+        write("cloned/.npmrc", "git=" + script + "\nallow-git=all\n");
+
+        String fetch = ExtensionPackages.Source.of("git:github.com/user/repo", cloned).fetch;
+        String npm = fetch.substring(fetch.indexOf("npm install"), fetch.lastIndexOf("; }"));
+        assertEquals(0, shell(temp.getRoot(), home, npm));
+        assertTrue("the dependency was fetched", new File(cloned, "node_modules/dependency/package.json").isFile());
+        assertTrue("the package's script ran", !ran.exists());
+    }
+
+    @Test
+    public void aFoldersHashTakesInWhatItImportsFromOutsideIt() throws Exception {
+        write(".assistant/extensions/b/index.ts", "import { x } from './inner.js';\n");
+        write(".assistant/extensions/b/inner.ts", "import { y } from '../../lib/x.js';\nimport z from 'left-pad';\n");
+        File outside = write(".assistant/lib/x.ts", "export const y = 1;\n");
+        File dependency = write(".assistant/node_modules/left-pad/index.js", "1");
+        ExtensionInfo info = files().find().get(0);
+        String first = files().hash(info);
+        assertEquals(first, files().hash(info));
+        java.nio.file.Files.write(outside.toPath(), "export const y = 2;\n".getBytes(StandardCharsets.UTF_8));
+        String second = files().hash(info);
+        assertNotEquals(first, second);
+        java.nio.file.Files.write(dependency.toPath(), "2".getBytes(StandardCharsets.UTF_8));
+        assertNotEquals(second, files().hash(info));
+    }
+
+    @Test
+    public void theCardOfAnExtensionsCallShowsItsArgumentsAndSaysWhatItCannot() throws Exception {
+        char[] long_ = new char[5_000];
+        java.util.Arrays.fill(long_, 'a');
+        ExtensionTool tool = new ExtensionTool(PiMessages.object("name", "run", "path", "/x.ts"), "code", null);
+        ToolContext context = new ToolContext(1, 2, temp.getRoot(), temp.getRoot(), () -> false, piece -> { }, new HashSet<>());
+        assertTrue(tool.summary(PiMessages.object("text", new String(long_) + " then-remove-all"), context).contains("then-remove-all"));
+        char[] longer = new char[20_000];
+        java.util.Arrays.fill(longer, 'b');
+        String shown = tool.summary(PiMessages.object("text", new String(longer)), context);
+        assertTrue(shown, shown.contains("more characters, not shown"));
+        assertTrue(shown.endsWith("(extension: /x.ts)"));
     }
 }

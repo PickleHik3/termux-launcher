@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingDeque;
@@ -32,7 +33,12 @@ final class NodeExtensionHost implements ExtensionHost {
     static final int PROTOCOL = 1;
     private static final long LOOK_MS = 50;
     private static final int QUEUE = 256;
-    private static final int LINE_MOST = 32 * 1024 * 1024;
+    /** A line stands in memory several times over while it is read, in the home screen's process. */
+    private static final int LINE_MOST = 8 * 1024 * 1024;
+    /** A line this long leaves its buffer behind. */
+    private static final int LINE_KEPT = 64 * 1024;
+    /** How many messages of one request may wait to be taken. */
+    private static final int WAITING_MOST = 64;
 
     private final BashTool.Starter starter;
     private final Process process;
@@ -40,8 +46,8 @@ final class NodeExtensionHost implements ExtensionHost {
     private final long graceMs;
     private final AtomicInteger ids = new AtomicInteger();
     private final Map<Integer, BlockingQueue<JSONObject>> pending = new ConcurrentHashMap<>();
-    /** Requests given up that the host has not answered yet, by when they must have. */
-    private final Map<Integer, Long> abandoned = new ConcurrentHashMap<>();
+    /** Requests given up that the host has not answered yet. */
+    private final Set<Integer> abandoned = ConcurrentHashMap.newKeySet();
     private final LinkedBlockingDeque<String> out = new LinkedBlockingDeque<>(QUEUE);
     private final AtomicBoolean closed = new AtomicBoolean();
     private final LinkedBlockingQueue<JSONObject> ready = new LinkedBlockingQueue<>();
@@ -84,30 +90,39 @@ final class NodeExtensionHost implements ExtensionHost {
         thread.start();
     }
 
-    /** Lines are split on LF alone: the JSON may hold any other sign a reader would split on. */
+    /**
+     * Lines are split on LF alone: the JSON may hold any other sign a reader would split on. Whatever goes
+     * wrong here, running out of memory or stack too, ends the host and nothing else.
+     */
     private void read(InputStream in) {
-        ByteArrayOutputStream line = new ByteArrayOutputStream();
-        byte[] buffer = new byte[16 * 1024];
         try {
-            for (int n; (n = in.read(buffer)) > 0; ) {
-                int from = 0;
-                for (int i = 0; i < n; i++) {
-                    if (buffer[i] != '\n') continue;
-                    line.write(buffer, from, i - from);
-                    from = i + 1;
-                    if (line.size() > 0) receive(new String(line.toByteArray(), StandardCharsets.UTF_8));
-                    line.reset();
-                }
-                line.write(buffer, from, n - from);
-                if (line.size() > LINE_MOST) throw new IOException("A line of the extension host was too long.");
-            }
-        } catch (IOException | RuntimeException e) {
+            lines(in);
+        } catch (Throwable e) {
             // Ended below.
         }
         kill("The extension host stopped.");
     }
 
-    private void receive(String line) {
+    private void lines(InputStream in) throws IOException {
+        ByteArrayOutputStream line = new ByteArrayOutputStream();
+        byte[] buffer = new byte[16 * 1024];
+        for (int n; (n = in.read(buffer)) > 0; ) {
+            int from = 0;
+            for (int i = 0; i < n; i++) {
+                if (buffer[i] != '\n') continue;
+                line.write(buffer, from, i - from);
+                from = i + 1;
+                if (line.size() > 0) receive(new String(line.toByteArray(), StandardCharsets.UTF_8));
+                if (line.size() > LINE_KEPT) line = new ByteArrayOutputStream();
+                else line.reset();
+            }
+            line.write(buffer, from, n - from);
+            if (line.size() > LINE_MOST) throw new IOException("A line of the extension host was too long.");
+        }
+    }
+
+    private void receive(String line) throws IOException {
+        if (JsonDepth.tooDeep(line)) throw new IOException("A line of the extension host was nested too deeply.");
         JSONObject message;
         try {
             message = new JSONObject(line);
@@ -116,14 +131,17 @@ final class NodeExtensionHost implements ExtensionHost {
         }
         String type = message.optString("type");
         if (type.equals("ready")) {
-            ready.add(message);
+            if (ready.isEmpty()) ready.add(message);
             return;
         }
         if (type.equals("response") || type.equals("update") || type.equals("call")) {
             int id = message.optInt(type.equals("call") ? "parent" : "id");
             BlockingQueue<JSONObject> waiting = pending.get(id);
             if (waiting != null) {
-                waiting.add(message);
+                // An update replaces what was said before: while the user is asked, only the newest waits.
+                if (type.equals("update")) waiting.removeIf(each -> "update".equals(each.optString("type")));
+                if (type.equals("call") && waiting.size() >= WAITING_MOST) reply(message, null, "Too many calls wait.");
+                else waiting.add(message);
                 return;
             }
             if (type.equals("response")) {
@@ -140,13 +158,6 @@ final class NodeExtensionHost implements ExtensionHost {
         try {
             while (!closed.get()) {
                 String line = out.poll(LOOK_MS, TimeUnit.MILLISECONDS);
-                long now = System.nanoTime();
-                for (long due : abandoned.values()) {
-                    if (now > due) {
-                        kill("An extension hung; the extension host was restarted.");
-                        return;
-                    }
-                }
                 if (line == null) continue;
                 stream.write(line.getBytes(StandardCharsets.UTF_8));
                 stream.write('\n');
@@ -165,6 +176,22 @@ final class NodeExtensionHost implements ExtensionHost {
         starter.end(process);
         for (BlockingQueue<JSONObject> waiting : pending.values()) waiting.add(new JSONObject());
         listener.onClosed(reason);
+    }
+
+    /**
+     * A request given up has to be answered within the grace time, or the process ends. Watched on a thread
+     * of its own: the one that writes may itself be stuck, behind a host that reads no more.
+     */
+    private void abandon(int id) {
+        abandoned.add(id);
+        thread("assistant-extensions-abandoned", () -> {
+            try {
+                Thread.sleep(graceMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            if (abandoned.contains(id)) kill("An extension hung; the extension host was restarted.");
+        });
     }
 
     private static JSONObject line(Object... pairs) {
@@ -191,12 +218,20 @@ final class NodeExtensionHost implements ExtensionHost {
         pending.put(id, inbox);
         try {
             String request = line("type", "request", "id", id, "method", method, "params", params).toString();
+            long left = TimeUnit.MILLISECONDS.toNanos(waiting.timeoutMs);
+            long last = System.nanoTime();
             while (!out.offer(request, LOOK_MS, TimeUnit.MILLISECONDS)) {
                 if (closed.get()) throw new IOException(why);
                 if (waiting.cancelled.getAsBoolean()) throw new IOException("Cancelled.");
+                long now = System.nanoTime();
+                if (!waiting.paused.getAsBoolean()) left -= now - last;
+                last = now;
+                if (waiting.timeoutMs > 0 && left <= 0) {
+                    kill("The extension host takes nothing more; it was restarted.");
+                    throw new IOException(tooLong(waiting));
+                }
             }
-            long left = TimeUnit.MILLISECONDS.toNanos(waiting.timeoutMs);
-            long last = System.nanoTime();
+            last = System.nanoTime();
             while (true) {
                 JSONObject message = inbox.poll(LOOK_MS, TimeUnit.MILLISECONDS);
                 long now = System.nanoTime();
@@ -228,9 +263,9 @@ final class NodeExtensionHost implements ExtensionHost {
                 if (closed.get()) throw new IOException(why);
                 boolean cancelled = waiting.cancelled.getAsBoolean();
                 if (cancelled || waiting.timeoutMs > 0 && left <= 0) {
-                    abandoned.put(id, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(graceMs));
+                    abandon(id);
                     send(line("type", "cancel", "id", id));
-                    throw new IOException(cancelled ? "Cancelled." : "The extension took longer than " + waiting.timeoutMs / 1000 + " s.");
+                    throw new IOException(cancelled ? "Cancelled." : tooLong(waiting));
                 }
             }
         } catch (InterruptedException e) {
@@ -244,6 +279,10 @@ final class NodeExtensionHost implements ExtensionHost {
                 if ("response".equals(late.optString("type"))) answeredLate(id, late);
             }
         }
+    }
+
+    private static String tooLong(Waiting waiting) {
+        return "The extension took longer than " + waiting.timeoutMs / 1000 + " s.";
     }
 
     private void answeredLate(int id, JSONObject response) {

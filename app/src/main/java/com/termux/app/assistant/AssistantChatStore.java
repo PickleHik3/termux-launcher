@@ -32,6 +32,10 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
     private static final String LOG_TAG = "AssistantChatStore";
     static final String DB_NAME = "assistant_chats.db";
     static final int DB_VERSION = 9;
+    /** A row longer than this cannot be read: Android's cursor window holds 2 MB, and throws past it. */
+    private static final int ROW_BYTES = 1_800_000;
+    /** The most of what a chat's extensions kept that is read at once, the newest of it. */
+    private static final int EXTENSION_CHARS = 4 * 1024 * 1024;
     /** Longest chat title, ellipsis included. */
     public static final int TITLE_MAX_CHARS = 60;
 
@@ -132,6 +136,10 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE TABLE IF NOT EXISTS extension_entries ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS extension_entries_chat ON extension_entries(chat_id, id)");
+            // An older build's delete knew nothing of these tables, and a chat deleted keeps nothing.
+            for (String table : new String[] {"agent_steps", "chat_memory", "extension_entries"}) {
+                opened.execSQL("DELETE FROM " + table + " WHERE chat_id NOT IN (SELECT id FROM chats)");
+            }
             UsageLedger.create(opened);
             opened.execSQL("CREATE TABLE IF NOT EXISTS steers ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, images TEXT, created_ms INTEGER NOT NULL)");
@@ -394,7 +402,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
      */
     public synchronized boolean appendAgentStep(long chatId, long messageId, @NonNull String json) {
         SQLiteDatabase database = getDb();
-        if (database == null) return false;
+        // A call that ends after its chat was deleted leaves nothing of it behind.
+        if (database == null || chat(chatId) == null) return false;
         ContentValues values = new ContentValues();
         values.put("chat_id", chatId);
         values.put("message_id", messageId);
@@ -408,7 +417,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         java.util.Map<Long, List<String>> out = new java.util.HashMap<>();
         SQLiteDatabase database = getDb();
         if (database == null) return out;
-        try (Cursor c = database.rawQuery("SELECT message_id, json FROM agent_steps WHERE chat_id = ? ORDER BY id",
+        try (Cursor c = database.rawQuery(
+            "SELECT message_id, json FROM agent_steps WHERE chat_id = ? AND length(CAST(json AS BLOB)) <= " + ROW_BYTES + " ORDER BY id",
             new String[]{String.valueOf(chatId)})) {
             while (c.moveToNext()) out.computeIfAbsent(c.getLong(0), id -> new ArrayList<>()).add(c.getString(1));
         }
@@ -447,16 +457,22 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         database.insert("extension_entries", null, values);
     }
 
-    /** All of the chat's, in the order made. */
+    /** The chat's, in the order made: the newest, as far as they can be read and held at once. */
     @NonNull
     public synchronized List<ExtensionEntry> extensionEntries(long chatId) {
         List<ExtensionEntry> out = new ArrayList<>();
         SQLiteDatabase database = getDb();
         if (database == null) return out;
-        try (Cursor c = database.rawQuery("SELECT id, message_id, json FROM extension_entries WHERE chat_id = ? ORDER BY id",
-            new String[]{String.valueOf(chatId)})) {
-            while (c.moveToNext()) out.add(new ExtensionEntry(c.getLong(0), c.getLong(1), c.getString(2)));
+        try (Cursor c = database.rawQuery("SELECT id, message_id, json FROM extension_entries WHERE chat_id = ? "
+            + "AND length(CAST(json AS BLOB)) <= " + ROW_BYTES + " ORDER BY id DESC", new String[]{String.valueOf(chatId)})) {
+            long chars = 0;
+            while (chars < EXTENSION_CHARS && c.moveToNext()) {
+                String json = c.getString(2);
+                chars += json.length();
+                out.add(new ExtensionEntry(c.getLong(0), c.getLong(1), json));
+            }
         }
+        java.util.Collections.reverse(out);
         return out;
     }
 
@@ -547,7 +563,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
     /** Keeps {@code memory} as the chat's, unless it has one already. */
     public synchronized void keepChatMemory(long chatId, @NonNull String memory) {
         SQLiteDatabase database = getDb();
-        if (database == null) return;
+        if (database == null || chat(chatId) == null) return;
         ContentValues values = new ContentValues();
         values.put("chat_id", chatId);
         values.put("memory", memory);
@@ -662,7 +678,6 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             // It goes on with the prompt it had, and with what its extensions knew by then.
             String memory = chatMemory(chatId);
             if (memory != null && !messages.isEmpty()) keepChatMemory(copy, memory);
-            List<ExtensionEntry> entries = extensionEntries(chatId);
             for (ContentValues message : messages) {
                 long old = message.getAsLong("id");
                 message.remove("id");
@@ -677,7 +692,9 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
                 if (id < 0) return -1L;
                 List<String> kept = steps.get(old);
                 if (kept != null) for (String json : kept) if (!appendAgentStep(copy, id, withPictures(json, pictures.apply(copy)))) return -1L;
-                for (ExtensionEntry entry : entries) if (entry.messageId == old) appendExtensionEntry(copy, id, entry.json);
+                database.execSQL("INSERT INTO extension_entries (chat_id, message_id, json) "
+                    + "SELECT ?, ?, json FROM extension_entries WHERE chat_id = ? AND message_id = ? ORDER BY id",
+                    new Object[]{copy, id, chatId, old});
             }
             if (!messages.isEmpty()) {
                 ContentValues title = new ContentValues();

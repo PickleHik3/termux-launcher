@@ -90,9 +90,11 @@ final class ExtensionFiles {
 
     @Nullable
     private static JSONObject json(File file) {
-        if (!file.isFile()) return null;
+        // Read on the home screen's process: a manifest of this size or depth is none.
+        if (!file.isFile() || file.length() > 1024 * 1024) return null;
         try {
-            return new JSONObject(new String(bytes(file), StandardCharsets.UTF_8));
+            String text = new String(bytes(file), StandardCharsets.UTF_8);
+            return JsonDepth.tooDeep(text) ? null : new JSONObject(text);
         } catch (IOException | JSONException e) {
             return null;
         }
@@ -156,8 +158,15 @@ final class ExtensionFiles {
     String hash(@NonNull ExtensionInfo item) throws IOException {
         TreeMap<String, File> files = new TreeMap<>();
         if (item.kind == ExtensionInfo.Kind.MCP) files.put(item.path.getPath(), item.path);
-        else if (item.path.isDirectory()) walk(item.path, files, new HashSet<>());
-        else imported(item.path, files, new HashSet<>());
+        else if (item.path.isDirectory()) {
+            Set<String> folders = new HashSet<>();
+            walk(item.path, files, folders);
+            // And what its code imports from outside it.
+            Set<String> read = new HashSet<>();
+            for (File entry : item.entries) imported(entry, files, folders, read);
+        } else {
+            imported(item.path, files, new HashSet<>(), new HashSet<>());
+        }
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long total = 0;
@@ -197,8 +206,8 @@ final class ExtensionFiles {
         }
     }
 
-    private static void imported(File file, TreeMap<String, File> files, Set<String> seen) throws IOException {
-        if (files.containsKey(file.getPath())) return;
+    private static void imported(File file, TreeMap<String, File> files, Set<String> seen, Set<String> read) throws IOException {
+        if (!read.add(file.getPath())) return;
         add(file, files);
         if (file.length() > 4 * 1024 * 1024) return;
         Matcher matcher = IMPORT.matcher(new String(bytes(file), StandardCharsets.UTF_8));
@@ -209,7 +218,7 @@ final class ExtensionFiles {
                 File found = resolve(at);
                 if (found == null) continue;
                 if (found.isDirectory()) walk(found, files, seen);
-                else imported(found, files, seen);
+                else imported(found, files, seen, read);
             } else if (!provided(named)) {
                 String[] parts = named.split("/");
                 String name = named.startsWith("@") && parts.length > 1 ? parts[0] + "/" + parts[1] : parts[0];

@@ -69,7 +69,10 @@ public class AssistantKnowledgeLoopTest {
                 @Override public void cancel() { }
 
                 @Override public void await() throws Exception {
-                    if (reply instanceof String) {
+                    if (reply instanceof Runnable) {
+                        ((Runnable) reply).run();
+                        sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("content", "One moment."))));
+                    } else if (reply instanceof String) {
                         sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("content", reply))));
                     } else {
                         String[] call = (String[]) reply;
@@ -203,5 +206,33 @@ public class AssistantKnowledgeLoopTest {
         assertTrue(asked.get(2).contains("+ two"));
         assertEquals("[true, true, true]", once.toString());
         assertEquals("[likes tea]", knowledge.memory().entries().toString());
+    }
+
+    @Test
+    public void aCommandIsWrittenOutAsItWasTyped() throws Exception {
+        file(".assistant/prompts/review.md", "---\ndescription: d\n---\nReview $1 with care.");
+        replies.add("Done.");
+        engine.send(chat, "/review parser.c");
+        String written = engine.export(chat, AssistantChatExport.Format.MARKDOWN);
+        assertTrue(written, written.contains("/review parser.c"));
+        assertFalse(written, written.contains("with care"));
+    }
+
+    @Test
+    public void aSteeredCommandIsExpandedLikeASentOneAndKeptAsTyped() throws Exception {
+        file(".assistant/prompts/review.md", "---\ndescription: d\n---\nReview $1 with care.");
+        replies.add((Runnable) () -> assertTrue(engine.steer(chat, "/review b.c")));
+        replies.add("Reviewed.");
+        engine.send(chat, "hello");
+        String sent = bodies.get(1).getJSONArray("messages").toString();
+        assertTrue(sent, sent.contains("Review b.c with care."));
+        assertFalse(sent, sent.contains("/review"));
+        AssistantMessage answer = store.messages(chat).get(1);
+        assertEquals("/review b.c", engine.steered(answer.id).get(0).text);
+        assertTrue(engine.export(chat, AssistantChatExport.Format.MARKDOWN).contains("/review b.c"));
+        // Read again, the model is told the same as before.
+        replies.add("Yes.");
+        engine.send(chat, "and?");
+        assertTrue(bodies.get(2).toString().contains("Review b.c with care."));
     }
 }

@@ -37,6 +37,20 @@ process.exit = () => {
 	throw new Error("An extension may not end the extension host.");
 };
 
+// The launcher reads a line of a few megabytes at most: it is its home screen's process that reads it.
+const TEXT_MOST = 200_000;
+const DETAILS_MOST = 2_000_000;
+
+/** A tool's content as the launcher takes it: it names a picture without its bytes, and shows a long text's ends. */
+function light(content) {
+	const cut = (value) =>
+		typeof value === "string" && value.length > TEXT_MOST
+			? `${value.slice(0, TEXT_MOST / 2)}\n[... left out ...]\n${value.slice(-TEXT_MOST / 2)}`
+			: value;
+	if (!Array.isArray(content)) return cut(content) ?? [];
+	return content.map((part) => (part?.type === "image" ? { ...part, data: "" } : part?.type === "text" ? { ...part, text: cut(part.text) } : part));
+}
+
 /** One protocol line. The leading LF ends whatever a stray writer left unfinished. */
 function send(message) {
 	let line;
@@ -50,6 +64,9 @@ function send(message) {
 }
 const text = (error) => (error instanceof Error ? error.message : String(error));
 const diagnostic = (message, path, chat) => send({ type: "diagnostic", message, path, chat });
+// Ended by the launcher, it still says goodbye to what it started: pi's MCP servers are in process groups of their own
+// and are ended as this process exits.
+process.on("SIGTERM", () => realExit(143));
 process.on("uncaughtException", (error) => diagnostic(`An extension threw outside a call: ${text(error)}`));
 process.on("unhandledRejection", (error) => diagnostic(`An extension's promise was rejected: ${text(error)}`));
 
@@ -301,17 +318,23 @@ function bind(chat) {
 			getAllTools: () => allTools(chat),
 			getSettings: () => ({}),
 			setActiveTools: (names) => {
+				chat.chose = true;
 				const known = new Set(allTools(chat).map((tool) => tool.name));
 				chat.state.activeTools = names.filter((name) => known.has(name));
 				action("set_active_tools", { names: chat.state.activeTools });
 			},
 			refreshTools: () => {
+				let added = false;
 				for (const tool of runner.getAllRegisteredTools()) {
 					const name = tool.definition.name;
 					if (chat.seenTools.has(name)) continue;
 					chat.seenTools.add(name);
-					if (tool.definition.defaultActive !== false) chat.state.activeTools = [...(chat.state.activeTools ?? []), name];
+					if (tool.definition.defaultActive === false) continue;
+					chat.state.activeTools = [...(chat.state.activeTools ?? []), name];
+					added = true;
 				}
+				// Once an extension has chosen the tools, the launcher offers what was chosen: a new one has to be among them.
+				if (added && chat.chose) action("set_active_tools", { names: chat.state.activeTools });
 				register(chat);
 			},
 			getCommands: () =>
@@ -495,10 +518,17 @@ async function dispatch(chat, event, signal) {
 			}
 			return { systemPrompt: system, messages: result.messages };
 		}
-		case "context":
-			return { messages: await runner.emitContext(event.messages) };
-		case "before_provider_request":
-			return { payload: await runner.emitBeforeProviderRequest(event.payload) };
+		// Left as it was, nothing is sent back: a whole chat is a long line.
+		case "context": {
+			const before = JSON.stringify(event.messages);
+			const messages = await runner.emitContext(event.messages);
+			return JSON.stringify(messages) === before ? {} : { messages };
+		}
+		case "before_provider_request": {
+			const before = JSON.stringify(event.payload);
+			const payload = await runner.emitBeforeProviderRequest(event.payload);
+			return JSON.stringify(payload) === before ? {} : { payload };
+		}
 		case "session_before_compact":
 			return (await runner.emit({ ...event, signal })) ?? {};
 		case "message_end":
@@ -531,7 +561,7 @@ async function execute(params, abort, id) {
 	const partial = (result) => {
 		last = Date.now();
 		pending = undefined;
-		send({ type: "update", id, content: result?.content ?? [] });
+		send({ type: "update", id, content: light(result?.content) });
 	};
 	let timer;
 	const onUpdate = (result) => {
@@ -545,9 +575,14 @@ async function execute(params, abort, id) {
 	try {
 		const context = chat.runner.createToolContext(params.callId, abort.signal);
 		const result = await definition.execute(params.callId, toolArgs, abort.signal, onUpdate, context);
+		let details = result?.details;
+		if (details !== undefined && (JSON.stringify(details)?.length ?? 0) > DETAILS_MOST) {
+			details = undefined;
+			diagnostic(`The details of ${params.name} are too large to keep.`, undefined, chat.id);
+		}
 		return {
-			content: result?.content ?? [],
-			details: result?.details,
+			content: light(result?.content),
+			details,
 			isError: result?.isError === true,
 			terminate: result?.terminate === true,
 		};

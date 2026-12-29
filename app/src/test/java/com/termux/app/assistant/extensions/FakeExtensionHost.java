@@ -32,6 +32,10 @@ public final class FakeExtensionHost implements ExtensionHost, AssistantExtensio
     public final List<JSONObject> sent = new ArrayList<>();
     public int starts;
     public String cannotStart;
+    /** Thrown from {@code open}, as a fault of the app's own would be. */
+    public RuntimeException fault;
+    /** Of every start, in order. */
+    public final List<Listener> listeners = new ArrayList<>();
     private Listener listener;
     private boolean alive;
 
@@ -67,6 +71,7 @@ public final class FakeExtensionHost implements ExtensionHost, AssistantExtensio
         starts++;
         alive = true;
         this.listener = listener;
+        listeners.add(listener);
         return this;
     }
 
@@ -90,6 +95,7 @@ public final class FakeExtensionHost implements ExtensionHost, AssistantExtensio
         }
         String type = heard(method, asked);
         if (method.equals("open")) {
+            if (fault != null) throw fault;
             say("type", "registry", "chat", asked.optLong("chat"), "tools", tools, "commands", commands,
                 "events", new JSONArray(events));
             return object("errors", new JSONArray());

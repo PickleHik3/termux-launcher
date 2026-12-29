@@ -462,11 +462,273 @@ public class AssistantExtensionLoopTest extends ExtensionHarness {
         waitFor(() -> host.heard.contains("shutdown"));
     }
 
+    private static String big(int chars) {
+        char[] out = new char[chars];
+        java.util.Arrays.fill(out, 'x');
+        return new String(out);
+    }
+
+    private boolean diagnosed(String words) {
+        for (AssistantExtensions.Diagnostic each : extensions.diagnostics()) if (each.message.contains(words)) return true;
+        return false;
+    }
+
+    @Test
+    public void whatIsTooLargeToKeepIsRefusedAndSaid() throws Exception {
+        enableSomething();
+        String large = big(300 * 1024);
+        host.on("before_agent_start", (params, waiting) -> {
+            host.say("type", "action", "chat", chat, "action", "append_entry", "entry",
+                object("type", "custom", "id", "e1", "customType", "state", "data", large));
+            host.say("type", "action", "chat", chat, "action", "send_message", "deliverAs", "nextTurn",
+                "message", object("customType", "n", "content", large));
+            return object("messages", new JSONArray().put(object("customType", "note", "content", large)));
+        });
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        assertTrue(store.extensionEntries(chat).isEmpty());
+        assertFalse(store.agentSteps(chat).toString().contains(large));
+        assertFalse(bodies.get(0).toString().contains(large));
+        assertTrue(diagnosed("too large"));
+    }
+
+    @Test
+    public void aQuestionOfAnExtensionsTooLargeToStoreIsNotAsked() throws Exception {
+        enableSomething();
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        host.say("type", "action", "chat", chat, "action", "send_user_message", "text", big(3 * 1024 * 1024));
+        waitFor(() -> diagnosed("too large"));
+        assertEquals(2, store.messages(chat).size());
+    }
+
+    @Test
+    public void aStoredRowTooLargeToReadLeavesTheChatAnswering() throws Exception {
+        enableSomething();
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        long first = answer().id;
+        String large = big(3 * 1024 * 1024);
+        store.appendExtensionEntry(chat, first, object("kind", "entry", "entry", object("data", large)).toString());
+        store.appendAgentStep(chat, first, object("role", "user", "content", large, "_tai_custom", object("type", "t")).toString());
+        replies.add("Still here.");
+        engine.send(chat, "again");
+        assertEquals("Still here.", answer().text);
+        assertTrue(store.extensionEntries(chat).isEmpty());
+    }
+
+    @Test
+    public void theExtensionsAreToldTheNewestOfWhatWasKeptNotAllOfIt() throws Exception {
+        enableSomething();
+        String large = big(200 * 1024);
+        for (int i = 0; i < 60; i++) {
+            store.appendExtensionEntry(chat, 0, object("kind", "entry", "entry", object("id", "e" + i, "data", large)).toString());
+        }
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        String entries = host.paramsOf("open").getJSONArray("entries").toString();
+        assertTrue("" + entries.length(), entries.length() < 5 * 1024 * 1024);
+        assertTrue(entries.contains("\"e59\""));
+    }
+
+    @Test
+    public void aFaultWhileTheExtensionsAreStartedBlocksTheCallsAndLeavesTheLauncher() throws Exception {
+        enableSomething();
+        host.fault = new IllegalStateException("broken");
+        host.on("input", (params, waiting) -> new JSONObject());
+        replies.add(new String[] {"bash", "{\"command\":\"ls\"}"});
+        replies.add("Blocked.");
+        engine.send(chat, "list");
+        assertEquals("Blocked.", answer().text);
+        assertTrue(ran.isEmpty());
+        assertTrue(lastResult(), lastResult().contains("could not be asked"));
+    }
+
+    @Test
+    public void whatIsRegisteredAndIsNoToolOrCommandIsLeftOut() throws Exception {
+        enableSomething();
+        host.tools.put(1).put("two");
+        host.commands.put(2);
+        host.tool("greet", null);
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        assertEquals("Hi.", answer().text);
+        assertTrue(bodies.get(0).getJSONArray("tools").toString().contains("greet"));
+        assertTrue(extensions.commands(chat).isEmpty());
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void aPicturesBytesAreNotSentToTheHostAndStillReachTheModel() throws Exception {
+        enableSomething();
+        engine.setImages(new File(home, "kept"));
+        agent.seeing(() -> true);
+        List<String> told = new ArrayList<>();
+        host.on("before_provider_request", (params, waiting) -> {
+            JSONObject payload = params.getJSONObject("event").getJSONObject("payload");
+            told.add(payload.toString());
+            return object("payload", payload.put("temperature", 0));
+        });
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(home, "one.png"))) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, out);
+        }
+        replies.add("A picture.");
+        engine.send(chat, "see", java.util.Collections.singletonList(new File(home, "one.png")));
+        assertEquals("A picture.", answer().text);
+        assertFalse(told.get(0), told.get(0).contains("base64"));
+        assertTrue(bodies.get(0).toString().contains("base64"));
+        assertEquals(0, bodies.get(0).getInt("temperature"));
+    }
+
+    @Test
+    public void whatExtensionsQueueAndSayIsBounded() throws Exception {
+        enableSomething();
+        host.on("before_agent_start", (params, waiting) -> {
+            for (int i = 0; i < 1000; i++) {
+                host.say("type", "action", "chat", chat, "action", "send_user_message", "text", "queued" + i + ".");
+                host.say("type", "action", "chat", chat, "action", "register_provider", "name", "p" + i);
+            }
+            host.say("type", "diagnostic", "chat", chat, "message", big(100_000), "path", big(100_000));
+            return new JSONObject();
+        });
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        assertFalse(bodies.get(0).toString().contains("queued500."));
+        assertTrue(extensions.declaredProviders().size() <= 100);
+        for (AssistantExtensions.Diagnostic each : extensions.diagnostics()) {
+            assertTrue(each.message.length() <= 2100 && each.path.length() <= 2100);
+        }
+    }
+
     private static void waitFor(java.util.function.BooleanSupplier done) throws InterruptedException {
         long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (!done.getAsBoolean()) {
             assertTrue("waited too long", System.nanoTime() < end);
             Thread.sleep(10);
         }
+    }
+
+    private void addsBeforeEachAnswer(String content) {
+        host.on("before_agent_start", (params, waiting) -> object("messages",
+            new JSONArray().put(object("customType", "note", "content", content, "display", false))));
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void theQuestionsPicturesStayWhenAnExtensionAddsAMessage() throws Exception {
+        enableSomething();
+        engine.setImages(new File(home, "kept"));
+        agent.seeing(() -> true);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(home, "one.png"))) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, out);
+        }
+        addsBeforeEachAnswer("It is Tuesday.");
+        replies.add("A picture.");
+        engine.send(chat, "see", java.util.Collections.singletonList(new File(home, "one.png")));
+        assertTrue(bodies.get(0).toString().contains("image_url"));
+        assertTrue(bodies.get(0).toString().contains("It is Tuesday."));
+        replies.add("Again.");
+        engine.send(chat, "and now?");
+        assertTrue(bodies.get(1).toString().contains("image_url"));
+    }
+
+    @Test
+    public void whatAnExtensionAddedIsNotAskedAgainAsTheUsersOwn() throws Exception {
+        enableSomething();
+        addsBeforeEachAnswer("It is Tuesday.");
+        List<String> steered = new ArrayList<>();
+        engine.addListener(new AssistantEngine.Listener() {
+            @Override public void onMessageChanged(long chatId, long messageId) { }
+            @Override public void onChatsChanged() { }
+            @Override public void onSteered(long chatId, long messageId, String text) { steered.add(text); }
+        });
+        replies.add("Arr.");
+        engine.send(chat, "hi");
+        replies.add("Arr again.");
+        assertTrue(engine.retry(answer().id));
+        assertEquals(1, bodies.get(1).toString().split("It is Tuesday\\.", -1).length - 1);
+        assertTrue(steered.isEmpty());
+        assertTrue(engine.steered(answer().id).isEmpty());
+        assertEquals(2, store.messages(chat).size());
+        assertFalse(engine.export(chat, AssistantChatExport.Format.MARKDOWN).contains("It is Tuesday."));
+    }
+
+    @Test
+    public void aQuestionSteeredInWhileAnInputIsHandledIsNotLost() throws Exception {
+        enableSomething();
+        host.on("input", (params, waiting) -> {
+            if (!params.getJSONObject("event").getString("text").equals("ping")) return object("action", "continue");
+            assertTrue(engine.steer(chat, "also this"));
+            return object("action", "handled");
+        });
+        replies.add("Ok.");
+        engine.send(chat, "ping");
+        assertEquals(2, store.messages(chat).size());
+        assertEquals("also this", store.messages(chat).get(0).text);
+        assertEquals("Ok.", answer().text);
+    }
+
+    @Test
+    public void aMessageSentDuringTheLastReplyIsGivenToTheModel() throws Exception {
+        enableSomething();
+        replies.add((Runnable) () -> host.say("type", "action", "chat", chat, "action", "send_message",
+            "message", object("customType", "n", "content", "One more thing.")));
+        replies.add("First.");
+        replies.add("Second.");
+        engine.send(chat, "hi");
+        assertEquals(2, bodies.size());
+        assertTrue(bodies.get(1).toString().contains("One more thing."));
+        assertEquals("First.\n\nSecond.", answer().text);
+    }
+
+    @Test
+    public void aMessageTheAnswerEndedBeforeGoesWithTheNextOne() throws Exception {
+        enableSomething();
+        host.tool("finish", null).on("execute", (params, waiting) -> {
+            host.say("type", "action", "chat", chat, "action", "send_message",
+                "message", object("customType", "n", "content", "Remember this."));
+            return object("content", new JSONArray(), "terminate", true);
+        });
+        replies.add(new String[] {"finish", "{}"});
+        engine.send(chat, "finish");
+        replies.add("Yes.");
+        engine.send(chat, "next");
+        assertTrue(bodies.get(1).toString().contains("Remember this."));
+    }
+
+    @Test
+    public void aChoiceOfToolsDoesNotOutliveTheCodeThatMadeIt() throws Exception {
+        enableSomething();
+        File plan = enable("plan.ts", "export default function () {}\n");
+        boolean[] chose = {false};
+        host.on("before_agent_start", (params, waiting) -> {
+            if (!chose[0]) host.say("type", "action", "chat", chat, "action", "set_active_tools", "names", new JSONArray().put("read"));
+            chose[0] = true;
+            return new JSONObject();
+        });
+        replies.add("Planned.");
+        engine.send(chat, "plan");
+        assertEquals(1, bodies.get(0).getJSONArray("tools").length());
+        extensions.disable(plan);
+        replies.add("Done.");
+        engine.send(chat, "do it");
+        assertTrue(bodies.get(1).getJSONArray("tools").toString().contains("bash"));
+    }
+
+    @Test
+    public void anOldHostsEndCancelsNoDialogOfTheNewOne() throws Exception {
+        enableSomething();
+        extensions.ui().attach(at -> { });
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        host.die();
+        replies.add("Hi again.");
+        engine.send(chat, "hi");
+        assertEquals(2, host.starts);
+        host.say("type", "ui", "chat", chat, "ui", 8, "method", "confirm", "title", "Sure?");
+        host.listeners.get(0).onClosed("late");
+        assertEquals(1, extensions.ui().dialogs().size());
     }
 }

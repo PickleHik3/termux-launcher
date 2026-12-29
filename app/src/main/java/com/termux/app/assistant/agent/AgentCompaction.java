@@ -99,7 +99,7 @@ public final class AgentCompaction {
 
     /**
      * The first message that stays, counted from the newest back until {@code keep} tokens are kept,
-     * then moved on to where a step begins: never between a call and its result. 0 when nothing can
+     * then moved to where a step begins: never between a call and its result. 0 when nothing can
      * be summed up.
      */
     static int cut(@NonNull List<JSONObject> messages, int keep) {
@@ -111,7 +111,13 @@ public final class AgentCompaction {
             kept += tokens;
             at--;
         }
+        int first = at;
         while (at < messages.size() && "tool".equals(messages.get(at).optString("role"))) at++;
+        // The newest step's results alone are more than is kept: the whole step stays, and what was before goes.
+        if (at == messages.size()) {
+            at = first;
+            while (at > 0 && "tool".equals(messages.get(at).optString("role"))) at--;
+        }
         // The newest question and what follows it are never summed up from under the answer being made.
         return at >= messages.size() ? 0 : at;
     }

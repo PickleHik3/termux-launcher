@@ -39,7 +39,7 @@ run none of what exists. The developer wants pi's extensions to run as they are.
 6. **All extensions are off until enabled one by one**, through `AssistantExtensions.enable`, which no
    tool of the model's reaches. The list, each path with a hash, lies in `shared_prefs`, where the
    model's writes ask in every mode. The hash covers a folder whole, or a file with what it imports
-   from beside it and the `node_modules` it uses. It is checked at the start of each question; what
+   from beside it and the `node_modules` it uses; a folder's takes in what its extensions import from outside it too. It is checked at the start of each question; what
    changed is switched off, reported, and the host ended. Found are `~/.assistant/extensions`,
    `~/.pi/agent/extensions`, packages under `~/.assistant/extension-packages`, and
    `~/.assistant/mcp.json` (its servers are commands, so it is enabled like code). Never a chat's
@@ -53,12 +53,24 @@ run none of what exists. The developer wants pi's extensions to run as they are.
 9. **Node and pi are installed only on request** (`ExtensionInstall`): `nodejs-lts` when no Node 22.19
    or later is there, then `npm install --ignore-scripts` of pi at exactly 1.12.0 into
    `~/.assistant/extension-host`. pi packages (`npm:`, `git:`) are installed the same way, each into a
-   folder of its own, off until enabled.
+   folder of its own, off until enabled. npm is given `--git=git`: it reads the `.npmrc` of a cloned package, which
+   could else name a program of the package's to run as git while it is installed.
 10. **Stop reaches the host.** A cancelled request the extension does not let go of ends the whole
-    process, which is started again when needed; other chats' calls under way then get an error.
+    process, which is started again when needed; other chats' calls under way then get an error. That is watched
+    apart from the thread that writes to the host, and a host that takes nothing more is ended when a request's time
+    runs out. Ended by SIGTERM, the host exits, so that pi ends its MCP servers.
 11. **No key reaches the host.** `ctx.modelRegistry` is empty. A declared provider is kept as data,
     without key or headers, and used by nothing: pointing the user's key at an extension's address is
     not the extension's to decide.
+12. **The app's side of the pipe is the home screen's process**, so nothing a host sends, and nothing stored, may end
+    or fill it. A line holds 8 MB at most and nests 200 deep at most; anything thrown while one is read ends the host.
+    The host sends a tool's pictures without their bytes and a long text's ends, the app keeps its pictures' bytes
+    out of `before_provider_request`, and an untouched `context` or payload is not sent back. One entry or message
+    kept, asked or queued holds 256 KB at most and is refused past that with a diagnostic; a chat's session is read
+    from its newest entries, 4 MB of them; a stored row too large for Android to read is passed over. What waits and
+    what is shown (updates, messages, providers, diagnostics, dialogs, notices, status, widgets) is bounded in count
+    and length, and a dialog too large to be answered as asked is cancelled. A fault while the extensions are started
+    or asked counts as "could not be asked" (§4).
 
 ## What works, partly, or not
 
@@ -69,6 +81,9 @@ run none of what exists. The developer wants pi's extensions to run as they are.
   `session_before_compact`/`compact`, `ui_prompt_start`/`end`, the `ctx.ui` dialogs and notices,
   `appendEntry`, `sendUserMessage`, `setSessionName`, `getActiveTools`/`setActiveTools`,
   `getContextUsage`, `compact`, `abort`, `executeTool`, `pi.events`, MCP servers.
+- What an extension adds joins the answer: a message it sends during the last reply gets one more turn (twenty an
+  answer at most), one the answer ended before goes with the next, unless the user stopped it. A choice of tools
+  (`setActiveTools`) holds while the code that made it is what is enabled, and a tool registered later is offered.
 - Partly: `sendMessage` while nothing runs and with `triggerTurn` asks its words as a question;
   messages' images are named, not passed on; `turn_end`'s entries and `message_end`'s replacement are
   ignored; tool arguments are not checked against the schema; `compact`'s own instructions are not

@@ -53,6 +53,11 @@ public final class AssistantExtensions {
     /** How many questions in a row extensions may ask on their own. */
     private static final int OWN_TURNS_MOST = 20;
     private static final int DIAGNOSTICS_KEPT = 100;
+    private static final int DIAGNOSTIC_CHARS = 2000;
+    /** The most of one thing kept or asked for an extension: it is read again in the home screen's process. */
+    static final int KEPT_CHARS = 256 * 1024;
+    /** How many messages may wait to be told or asked, and tools, commands and providers be declared. */
+    private static final int QUEUED_MOST = 100;
     /** Events of pi's that are never sent here: an extension that listens to one is told so. */
     private static final List<String> NEVER_SENT = java.util.Arrays.asList("agent_before_settle", "context_with_system",
         "before_provider_headers", "after_provider_response", "provider_stream_event", "thinking_level_select", "user_bash",
@@ -147,6 +152,8 @@ public final class AssistantExtensions {
     });
     private final Object hostLock = new Object();
     @Nullable private ExtensionHost host;
+    /** Which start the newest host was: the end of an older one says nothing of this one's dialogs. */
+    private final AtomicInteger starts = new AtomicInteger();
     private final AtomicInteger working = new AtomicInteger();
     @Nullable private ExtensionInstall install;
     @Nullable private ExtensionPackages packages;
@@ -270,6 +277,9 @@ public final class AssistantExtensions {
     private ExtensionHost host(BooleanSupplier cancelled) throws IOException {
         synchronized (hostLock) {
             if (host != null && host.alive()) return host;
+            // What an earlier host asked, nobody waits for any more.
+            ui.cancelAll();
+            int start = starts.incrementAndGet();
             ExtensionHost[] made = new ExtensionHost[1];
             made[0] = hosts.start(new ExtensionHost.Listener() {
                 @Override
@@ -279,7 +289,7 @@ public final class AssistantExtensions {
 
                 @Override
                 public void onClosed(@NonNull String why) {
-                    ui.cancelAll();
+                    if (start == starts.get()) ui.cancelAll();
                     Log.i(LOG_TAG, why);
                 }
             }, cancelled);
@@ -324,8 +334,22 @@ public final class AssistantExtensions {
         }
     }
 
-    /** As {@link #open}, and looks at the files and the stored chat again: at the start of what the user asked. */
+    /**
+     * As {@link #open}, and looks at the files and the stored chat again: at the start of what the user asked.
+     * A fault of any kind is one more way the extensions could not be asked.
+     */
     private boolean load(ExtensionSession session, BooleanSupplier cancelled) throws IOException {
+        synchronized (session) {
+            try {
+                return loaded(session, cancelled);
+            } catch (RuntimeException e) {
+                session.host = null;
+                throw new IOException(e.toString(), e);
+            }
+        }
+    }
+
+    private boolean loaded(ExtensionSession session, BooleanSupplier cancelled) throws IOException {
         synchronized (session) {
             Map<ExtensionInfo, String> enabled = verified();
             if (enabled.isEmpty()) {
@@ -360,6 +384,8 @@ public final class AssistantExtensions {
             PiMessages.put(params, "paths", paths);
             PiMessages.put(params, "mcp", mcp);
             PiMessages.put(params, "state", object("sessionName", title, "activeTools", new JSONArray(), "idle", true));
+            // A choice of tools is the choice of the code that made it.
+            if (!session.code.equals(mark)) session.chosen = null;
             session.host = host;
             session.code = mark;
             session.tools = new JSONArray();
@@ -375,6 +401,7 @@ public final class AssistantExtensions {
                 }
                 for (int i = 0; errors != null && i < errors.length(); i++) {
                     JSONObject error = errors.optJSONObject(i);
+                    if (error == null) continue;
                     loadErrors.put(error.optString("path"), error.optString("error"));
                     diagnostic(session.chatId, error.optString("path"), error.optString("error"));
                 }
@@ -393,6 +420,8 @@ public final class AssistantExtensions {
         working.incrementAndGet();
         try {
             return host.request(method, params, waiting);
+        } catch (RuntimeException e) {
+            throw new IOException(e.toString(), e);
         } finally {
             working.decrementAndGet();
             usedMs = System.currentTimeMillis();
@@ -423,7 +452,9 @@ public final class AssistantExtensions {
                 object("idle", true), HOOK_MS, cancelled);
             String action = result.optString("action");
             if ("handled".equals(action)) return new Input(true, text);
-            return "transform".equals(action) ? new Input(false, result.optString("text", text)) : as;
+            if (!"transform".equals(action)) return as;
+            String made = result.optString("text", text);
+            return fits(chatId, "The rewritten question", made) ? new Input(false, made) : as;
         } catch (IOException e) {
             diagnostic(chatId, "", "input: " + e.getMessage());
             return as;
@@ -454,6 +485,8 @@ public final class AssistantExtensions {
                 JSONObject json = new JSONObject(row.json);
                 if (!"pending".equals(json.optString("kind"))) continue;
                 JSONObject message = json.getJSONObject("message");
+                // Past the most that may wait, it stays for the answer after.
+                if (session.injected.size() >= QUEUED_MOST) continue;
                 session.injected.add(ExtensionAnswer.injected(message.optString("customType"), message.optString("content"),
                     message.optBoolean("display"), message.opt("details")));
                 chats.deleteExtensionEntry(row.id);
@@ -471,6 +504,19 @@ public final class AssistantExtensions {
         if (next != null) own.schedule(() -> ask(session, next), 50, TimeUnit.MILLISECONDS);
     }
 
+    /** Puts {@code each} in line, unless the line is full. */
+    <T> void queue(ExtensionSession session, java.util.Queue<T> line, T each) {
+        if (line.size() < QUEUED_MOST) line.add(each);
+        else diagnostic(session.chatId, "", "Extensions queued more than " + QUEUED_MOST + " messages; the rest were left out.");
+    }
+
+    /** Whether {@code text} is small enough to be kept; if not, that is said. */
+    boolean fits(long chatId, String what, String text) {
+        if (text.length() <= KEPT_CHARS) return true;
+        diagnostic(chatId, "", what + " was too large and was refused (over " + KEPT_CHARS / 1024 + " KB).");
+        return false;
+    }
+
     private void ask(ExtensionSession session, String text) {
         if (session.ownTurns.get() >= OWN_TURNS_MOST) {
             diagnostic(session.chatId, "", "Extensions asked " + OWN_TURNS_MOST + " questions in a row; no more until the user asks one.");
@@ -478,7 +524,7 @@ public final class AssistantExtensions {
         }
         session.ownTurns.incrementAndGet();
         session.sent.add(text);
-        if (!app.send(session.chatId, text)) session.followUps.add(text);
+        if (!app.send(session.chatId, text)) queue(session, session.followUps, text);
     }
 
     /** The user pressed Stop. */
@@ -571,8 +617,18 @@ public final class AssistantExtensions {
             names.add(event);
         }
         session.events = names;
-        session.commands = commands == null ? new JSONArray() : commands;
-        session.tools = tools == null ? new JSONArray() : tools;
+        session.commands = objects(commands);
+        session.tools = objects(tools);
+    }
+
+    /** The objects of {@code said}: anything else in it is no tool and no command. */
+    private static JSONArray objects(@Nullable JSONArray said) {
+        JSONArray out = new JSONArray();
+        for (int i = 0; said != null && i < said.length() && out.length() < QUEUED_MOST * 2; i++) {
+            JSONObject each = said.optJSONObject(i);
+            if (each != null) out.put(each);
+        }
+        return out;
     }
 
     private void act(ExtensionSession session, JSONObject action) {
@@ -587,8 +643,9 @@ public final class AssistantExtensions {
                 if (message == null) return;
                 JSONObject injected = ExtensionAnswer.injected(message.optString("customType"), message.optString("content"),
                     message.optBoolean("display"), message.opt("details"));
+                if (!fits(session.chatId, "A message of an extension's", injected.toString())) return;
                 if (answering && !"nextTurn".equals(action.optString("deliverAs"))) {
-                    session.injected.add(injected);
+                    queue(session, session.injected, injected);
                 } else if (!answering && action.optBoolean("triggerTurn")) {
                     // The engine answers questions only: it is asked as one.
                     String text = message.optString("content");
@@ -600,10 +657,10 @@ public final class AssistantExtensions {
             }
             case "send_user_message": {
                 String text = action.optString("text");
-                if (text.trim().isEmpty()) return;
+                if (text.trim().isEmpty() || !fits(session.chatId, "A question of an extension's", text)) return;
                 if (!answering) own.execute(() -> ask(session, text));
-                else if ("followUp".equals(action.optString("deliverAs"))) session.followUps.add(text);
-                else session.injected.add(ExtensionAnswer.injected("", text, true, null));
+                else if ("followUp".equals(action.optString("deliverAs"))) queue(session, session.followUps, text);
+                else queue(session, session.injected, ExtensionAnswer.injected("", text, true, null));
                 return;
             }
             case "set_session_name":
@@ -625,8 +682,11 @@ public final class AssistantExtensions {
                 return;
             case "register_provider":
                 JSONObject config = action.optJSONObject("config");
-                providers.put(action.optString("name"), config == null ? new JSONObject() : config);
-                diagnostic(session.chatId, "", "The provider " + action.optString("name") + " was declared; the Assistant does not use it.");
+                String name = action.optString("name");
+                if (providers.size() >= QUEUED_MOST && !providers.containsKey(name)) return;
+                if (config != null && !fits(session.chatId, "A declared provider", config.toString())) return;
+                providers.put(name, config == null ? new JSONObject() : config);
+                diagnostic(session.chatId, "", "The provider " + name + " was declared; the Assistant does not use it.");
                 return;
             case "unregister_provider":
                 providers.remove(action.optString("name"));
@@ -642,7 +702,7 @@ public final class AssistantExtensions {
     }
 
     void keep(long chatId, long messageId, String json) {
-        chats.appendExtensionEntry(chatId, messageId, json);
+        if (fits(chatId, "What an extension kept", json)) chats.appendExtensionEntry(chatId, messageId, json);
     }
 
     @Nullable
@@ -660,6 +720,8 @@ public final class AssistantExtensions {
     }
 
     void diagnostic(long chatId, @NonNull String path, @NonNull String message) {
+        path = path.length() > DIAGNOSTIC_CHARS ? path.substring(0, DIAGNOSTIC_CHARS) + " …" : path;
+        message = message.length() > DIAGNOSTIC_CHARS ? message.substring(0, DIAGNOSTIC_CHARS) + " …" : message;
         synchronized (diagnostics) {
             for (Diagnostic each : diagnostics) if (each.chatId == chatId && each.path.equals(path) && each.message.equals(message)) return;
             diagnostics.add(new Diagnostic(chatId, path, message));

@@ -175,4 +175,16 @@ public class AssistantImagesTest extends AgentHarness {
         JSONObject sent = messages(1).getJSONObject(1);
         assertEquals("image_url", sent.getJSONArray("content").getJSONObject(1).getString("type"));
     }
+
+    @Test
+    public void runningOutOfMemoryFailsTheAnswerAndNotTheLauncher() throws Exception {
+        replies.add(says("never").during(() -> {
+            throw new OutOfMemoryError("pictures");
+        }));
+        assertTrue(engine.send(chat, "look"));
+        assertEquals(AssistantMessage.STATE_ERROR, answer().state);
+        replies.add(says("Back."));
+        assertTrue(engine.send(chat, "again"));
+        assertEquals("Back.", answer().text);
+    }
 }

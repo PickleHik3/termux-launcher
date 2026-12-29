@@ -37,6 +37,11 @@ public final class AgentImage {
     static final int MOST_BYTES = 3_000_000;
     /** The most pixels held in memory while one is made smaller. */
     private static final int MOST_PIXELS = 16_000_000;
+    /**
+     * The most of picture files one request carries. Their text is copied several times on its way out, in the
+     * launcher's process, and services refuse a request of tens of megabytes.
+     */
+    static final long REQUEST_MOST_BYTES = 12_000_000;
     /** On a message: its pictures. Never sent: {@link #attach} puts them where a service takes them. */
     static final String IMAGES = "_tai_images";
     static final String UNSEEN = "(image not shown: this model takes no images)";
@@ -208,6 +213,7 @@ public final class AgentImage {
     static JSONArray attach(@NonNull JSONArray messages, boolean takes) throws JSONException {
         JSONArray out = new JSONArray();
         List<JSONObject> fromTools = new ArrayList<>();
+        int tooMany = takes ? tooMany(messages) : 0;
         for (int i = 0; i < messages.length(); i++) {
             JSONObject message = messages.getJSONObject(i);
             String role = message.optString("role");
@@ -220,6 +226,12 @@ public final class AgentImage {
                 }
                 message = copy;
                 if (!takes) message.put("content", message.optString("content") + "\n" + UNSEEN);
+                if (tooMany > 0) {
+                    int left = Math.min(tooMany, images.size());
+                    tooMany -= left;
+                    images = images.subList(left, images.size());
+                    message.put("content", message.optString("content") + "\n" + AgentTranscript.OLD_IMAGE);
+                }
             }
             if ("tool".equals(role)) {
                 out.put(message);
@@ -250,6 +262,18 @@ public final class AgentImage {
             out.put(new JSONObject().put("role", "user").put("content", content));
         }
         return out;
+    }
+
+    /** How many of the oldest pictures are left out, so that those sent come to no more than a request carries. */
+    private static int tooMany(JSONArray messages) throws JSONException {
+        List<AgentImage> all = new ArrayList<>();
+        for (int i = 0; i < messages.length(); i++) all.addAll(read(messages.getJSONObject(i).optJSONArray(IMAGES)));
+        long bytes = 0;
+        for (int i = all.size() - 1; i >= 0; i--) {
+            bytes += new File(all.get(i).path).length();
+            if (bytes > REQUEST_MOST_BYTES) return i + 1;
+        }
+        return 0;
     }
 
     private static JSONObject text(String text) throws JSONException {

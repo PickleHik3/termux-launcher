@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -287,5 +288,29 @@ public class AssistantChatStoreTest {
         assertTrue(store.setThinking(id, "t", 10L));
         assertEquals("t", store.message(id).thinking);
         assertEquals(Long.valueOf(10), store.message(id).thinkingMs);
+    }
+
+    @Test
+    public void whatADeletedChatLeftBehindGoesWhenTheStoreIsNextOpened() {
+        long kept = store.createChat(1);
+        long gone = store.createChat(2);
+        for (long chat : new long[] {kept, gone}) {
+            store.appendAgentStep(chat, 1, "{}");
+            store.appendExtensionEntry(chat, 1, "{}");
+            store.keepChatMemory(chat, "memory");
+        }
+        store.close();
+        // As an older build's delete leaves it: it knew nothing of these tables.
+        try (android.database.sqlite.SQLiteDatabase database = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null)) {
+            database.delete("chats", "id = ?", new String[] {String.valueOf(gone)});
+        }
+        store = new AssistantChatStore(file);
+        assertTrue(store.agentSteps(gone).isEmpty());
+        assertTrue(store.extensionEntries(gone).isEmpty());
+        assertNull(store.chatMemory(gone));
+        assertEquals(1, store.agentSteps(kept).size());
+        assertEquals(1, store.extensionEntries(kept).size());
+        assertEquals("memory", store.chatMemory(kept));
+        assertFalse(store.appendAgentStep(gone, 1, "{}"));
     }
 }

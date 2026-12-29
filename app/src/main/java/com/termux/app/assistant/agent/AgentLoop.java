@@ -25,6 +25,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * One answer of an agent: the model is asked, the tools it calls are run and their results sent
@@ -97,6 +98,10 @@ public final class AgentLoop {
         default void onResult(@NonNull String callId, @NonNull ToolResult result) {
         }
 
+        /** The request just made came to nothing and is sent again: what it gave so far is given again. */
+        default void onResend() {
+        }
+
         /** The chat has outgrown the model's window: its older part is being written down. */
         default void onSummingUp() {
         }
@@ -157,6 +162,8 @@ public final class AgentLoop {
     static final int SIDE_BY_SIDE = 4;
     /** How often a request that failed in passing is sent again, as pi does it. */
     static final int RETRIES_MOST = 3;
+    /** How often an answer that has ended in words goes on for what an extension added meanwhile. */
+    private static final int ADDED_TURNS_MOST = 20;
 
     @NonNull private final ChatTransport transport;
     /** For a request whose reply is no part of the answer: the summary of a chat grown too long. */
@@ -212,6 +219,7 @@ public final class AgentLoop {
         boolean recovered = false;
         int retries = 0;
         int cuts = 0;
+        int addedTurns = 0;
         for (int step = 1; ; step++) {
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             // Past its steps it is asked once more with no tools, so the work ends in words on where it stands.
@@ -260,18 +268,25 @@ public final class AgentLoop {
                     }
                 });
                 call.await();
-            } catch (Exception e) {
+            } catch (Exception | OutOfMemoryError e) {
+                // A request with its pictures is copied several times on the way out, in the launcher's process.
                 if (context.cancelled.getAsBoolean()) {
                     keepWords(transcript, reply);
                     return new Outcome(End.STOPPED, worked);
                 }
                 return new Outcome(End.FAILED, worked);
             }
+            // A cancelled request need not throw: an online one says it was cancelled, or just ends.
+            if (context.cancelled.getAsBoolean() && (failed.get() || reply.calls().isEmpty())) {
+                keepWords(transcript, reply);
+                return new Outcome(End.STOPPED, worked);
+            }
             // With nothing done yet, a phone that is offline hears so at once.
             boolean again = passing.get() || worked && unreached.get()
                 || !failed.get() && reply.calls().isEmpty() && isLeakedCall(reply.text);
             if (again && retries < RETRIES_MOST) {
                 if (!pause(retryMs << retries++, context)) return new Outcome(End.STOPPED, worked);
+                listener.onResend();
                 step--;
                 continue;
             }
@@ -280,6 +295,7 @@ public final class AgentLoop {
                 if (tooLong.get() && !recovered && request.compaction.enabled && reply.text.length() == 0
                     && sumUp(request, transcript, context, listener, hooks, Math.max(2000, transcript.tokens() / 4), null)) {
                     recovered = true;
+                    listener.onResend();
                     step--;
                     continue;
                 }
@@ -296,10 +312,15 @@ public final class AgentLoop {
                 }
                 hooks.turnEnd(step);
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
-                List<AgentSteer> more = context.cancelled.getAsBoolean() ? java.util.Collections.emptyList() : request.steering.take();
-                if (!more.isEmpty()) {
+                boolean stopping = context.cancelled.getAsBoolean();
+                List<AgentSteer> more = stopping ? java.util.Collections.emptyList() : request.steering.take();
+                // Each turn an extension asks for is paid by the user: past the most, what it added waits.
+                List<JSONObject> added = stopping || addedTurns >= ADDED_TURNS_MOST ? java.util.Collections.emptyList() : hooks.injected();
+                if (!added.isEmpty()) addedTurns++;
+                if (!more.isEmpty() || !added.isEmpty()) {
                     // The words are a step's: the answer goes on after them.
                     if (!said.trim().isEmpty()) listener.onStep(said);
+                    for (JSONObject message : added) transcript.addInjected(message);
                     deliver(more, transcript);
                     continue;
                 }
@@ -353,7 +374,7 @@ public final class AgentLoop {
     }
 
     private static void deliver(List<AgentSteer> steered, AgentTranscript transcript) {
-        for (AgentSteer steer : steered) transcript.addSteered(steer.text, steer.images);
+        for (AgentSteer steer : steered) transcript.addSteered(steer.text, steer.typed, steer.images);
     }
 
     /** A call looked at: what would run it, or why it will not run. */
@@ -552,10 +573,24 @@ public final class AgentLoop {
         return false;
     }
 
-    /** Whether a reply's text is a call in the model's own markup, which some services pass on as words. */
+    /** Markdown's code: what stands in it is shown, not meant. */
+    private static final Pattern CODE = Pattern.compile("(?s)```.*?(```|\\z)|`[^`\\n]*`");
+    private static final Pattern MARKUP = Pattern.compile("<\\|call\\|>|<\\|channel\\|>|to=functions\\.");
+    /** How a reply that is a call begins: with the markup's header, before any word of an answer. */
+    private static final Pattern MARKUP_HEAD = Pattern.compile(
+        "^\\s*(<\\|(start|channel|constrain)\\|>(assistant|analysis|commentary|final)|(assistant)?(commentary|analysis)?\\s*to=functions\\.[\\w-])");
+    /** The markup, the words of its header and a call's arguments. */
+    private static final Pattern MARKUP_PARTS = Pattern.compile(
+        "(?s)<\\|\\w+\\|>|to=functions\\.[\\w.-]+|\\{.*\\}|\\b(assistant(commentary|analysis)?|analysis|commentary|final|json|code)\\b");
+
+    /**
+     * Whether a reply's text is a call in the model's own markup, which some services pass on as words. An
+     * answer that speaks of that markup, or quotes it, has a sense of its own and is kept: it is paid for.
+     */
     private static boolean isLeakedCall(@NonNull CharSequence said) {
-        String text = said.toString();
-        return text.contains("<|call|>") || text.contains("<|channel|>") || text.contains("to=functions.");
+        String text = CODE.matcher(said).replaceAll("");
+        return MARKUP.matcher(text).find()
+            && (MARKUP_HEAD.matcher(text).find() || MARKUP_PARTS.matcher(text).replaceAll("").trim().isEmpty());
     }
 
     /** Whether a service refused a request for being longer than its model takes. Services word it in many ways. */
@@ -635,7 +670,7 @@ public final class AgentLoop {
                 if (event.type == FeatureRequest.Event.Type.ERROR) failed.set(true);
                 else if (event.type == FeatureRequest.Event.Type.TEXT) summary.append(event.text);
             }).await();
-        } catch (Exception e) {
+        } catch (Exception | OutOfMemoryError e) {
             return false;
         }
         if (failed.get() || summary.toString().trim().isEmpty() || context.cancelled.getAsBoolean()) return false;
@@ -672,6 +707,7 @@ public final class AgentLoop {
         if (schemas.length() > 0) body.put("tools", schemas);
         for (Map.Entry<String, Object> option : request.options.entrySet()) body.put(option.getKey(), option.getValue());
         JSONObject sent = hooks.payload(body);
+        whole[0] &= sent == body;
         // What may be in the chat was decided by the model it goes to.
         return sent == body ? body : sent.put("model", model).put("stream", true);
     }

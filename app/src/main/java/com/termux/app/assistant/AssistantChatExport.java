@@ -36,7 +36,9 @@ public final class AssistantChatExport {
         if (kept == null) return out;
         for (String json : kept) {
             try {
-                out.add(new JSONObject(json));
+                JSONObject step = new JSONObject(json);
+                // A command is written out as it was typed.
+                if (!AssistantAgentTurn.isExpansion(step)) out.add(step);
             } catch (JSONException ignored) {
                 // A step that cannot be read is not written out.
             }
@@ -65,6 +67,7 @@ public final class AssistantChatExport {
                     String key = keys.next();
                     if ("_tai_images".equals(key)) each.put("images", step.get(key));
                     else if ("_tai_model".equals(key)) each.put("model", step.get(key));
+                    else if ("_tai_custom".equals(key)) each.put("extension", step.get(key));
                     else if (!key.startsWith("_tai") && !(mark && "role".equals(key))) each.put(key, step.get(key));
                 }
                 line(out, each);
@@ -89,7 +92,14 @@ public final class AssistantChatExport {
             for (JSONObject step : read(kept)) {
                 String role = step.optString("role");
                 String content = step.optString("content");
-                if ("tool".equals(role)) {
+                JSONObject added = step.optJSONObject("_tai_custom");
+                if (added != null) {
+                    // Not the user's words; one the extension shows nobody is not written out.
+                    if (added.optBoolean("display")) {
+                        out.append("\n*Added by an extension:*\n");
+                        said(out, content);
+                    }
+                } else if ("tool".equals(role)) {
                     fenced(out, content);
                 } else if ("user".equals(role)) {
                     out.append("\n## User\n");

@@ -103,4 +103,41 @@ public class AssistantCompactTest extends AgentHarness {
         assertEquals(List.of(false, false), ended);
         assertEquals(1, bodies.size());
     }
+
+    @Test
+    public void aSummaryMadeWithTheNotificationsIsNotSentOnceTheUserForbidsThem() throws Exception {
+        Boolean[] sends = {true};
+        engine.setMissed(new AssistantMissedSource(androidx.test.core.app.ApplicationProvider.getApplicationContext()) {
+            @Override boolean access() { return true; }
+            @Override Boolean sends() { return sends[0]; }
+            @Override void told(java.util.Set<String> seen) { }
+
+            @androidx.annotation.NonNull @Override AssistantMissed.Picked read(boolean all) {
+                return AssistantMissed.pick(java.util.Collections.singletonList(
+                    new com.termux.app.launcher.widget.builtin.NotificationsWidgetData.Item(
+                        "k", "p.messages", "Messages", "Sara", "Does 8 pm work?", 500L, null, 0, true)),
+                    "p.own", java.util.Collections.emptySet());
+            }
+        });
+        ask("zebra", "one");
+        ask("What did I miss?", "Now: Sara waits for you\n1: Sara asks about 8 pm");
+        ask("second", "two");
+        replies.add(says("SUMMARY: Sara asks about 8 pm"));
+        assertTrue(engine.compact(chat, null));
+
+        sends[0] = false;
+        ask("third", "three");
+        String without = bodies.get(bodies.size() - 1).toString();
+        assertFalse(without, without.contains("Sara"));
+        assertTrue("the chat is there without its summary", without.contains("zebra"));
+
+        // A summary made without them stands in for them from then on.
+        replies.add(says("SUMMARY without"));
+        assertTrue(engine.compact(chat, null));
+        assertFalse(bodies.get(bodies.size() - 1).toString().contains("Sara"));
+        ask("fourth", "four");
+        String after = bodies.get(bodies.size() - 1).toString();
+        assertTrue(after, after.contains("SUMMARY without"));
+        assertFalse(after, after.contains("zebra"));
+    }
 }
