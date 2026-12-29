@@ -123,7 +123,7 @@ final class AssistantSettingsLookup {
                 if (offered.size() < AssistantSettingsTurn.SHORTLIST) {
                     offered.add(new AssistantSettingsTurn.Candidate(d, entry.value));
                 }
-            } else if (rank < LINK_RANK && linked.size() < 2) {
+            } else if (rank < LINK_RANK && linked.size() < 2 && AssistantSettingsTurn.mayLink(d)) {
                 linked.add(d);
             }
         }

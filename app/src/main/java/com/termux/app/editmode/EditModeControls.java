@@ -232,6 +232,12 @@ public final class EditModeControls {
         return null;
     }
 
+    /** The title of the control whose registry id is {@code id}; 0 for any other id. */
+    public static int titleOf(@NonNull String id) {
+        for (Control control : ALL) if (id.equals(control.id)) return control.titleRes;
+        return 0;
+    }
+
     /** The card holding the control whose registry id is {@code id}; null for any other id. */
     @Nullable
     public static EditModeController.Card cardOf(@NonNull String id) {

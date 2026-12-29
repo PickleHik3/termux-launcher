@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.data.LauncherConfigSnapshot;
+import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Deterministic mixed-list composition. Search and categories deliberately bypass this helper. */
 public final class AppDrawerItemComposer {
@@ -26,7 +28,8 @@ public final class AppDrawerItemComposer {
     public static List<AppDrawerItem> compose(@NonNull List<LauncherAppEntry> sortedApps,
                                               @NonNull LauncherConfigSnapshot snapshot,
                                               boolean emptyQuery,
-                                              @NonNull AppDrawerViewType viewType) {
+                                              @NonNull AppDrawerViewType viewType,
+                                              @NonNull Predicate<AppRef> listedNow) {
         if (!emptyQuery || viewType == AppDrawerViewType.CATEGORIES) return appsOnly(sortedApps);
 
         Map<String, Integer> positions = new HashMap<>();
@@ -43,8 +46,9 @@ public final class AppDrawerItemComposer {
                 earliest = Math.min(earliest, position);
             }
             // The drawer lists none of the launcher's own entries, but a folder made of them stays:
-            // with no member in the list to stand by, it stands where its name sorts.
-            if (earliest == Integer.MAX_VALUE && holdsAnEntry(folder)) earliest = placeByName(folder, sortedApps);
+            // with no member in the list to stand by, it stands where its name sorts. Display goes
+            // with Show Linux apps in drawer, and its folder with Linux apps goes with it.
+            if (earliest == Integer.MAX_VALUE && holdsAnEntry(folder, listedNow)) earliest = placeByName(folder, sortedApps);
             // A folder whose members are all uninstalled has nothing to show, anchored or not.
             if (earliest == Integer.MAX_VALUE) continue;
             insertions.add(new FolderAt(folder, anchoredPosition(folder, positions, sortedApps.size(), earliest)));
@@ -66,9 +70,9 @@ public final class AppDrawerItemComposer {
         return result;
     }
 
-    private static boolean holdsAnEntry(@NonNull PinnedFolderItem folder) {
+    private static boolean holdsAnEntry(@NonNull PinnedFolderItem folder, @NonNull Predicate<AppRef> listedNow) {
         for (PinnedAppItem member : folder.apps) {
-            if (LauncherEntries.isEntry(member.appRef)) return true;
+            if (LauncherEntries.isEntry(member.appRef) && listedNow.test(member.appRef)) return true;
         }
         return false;
     }
