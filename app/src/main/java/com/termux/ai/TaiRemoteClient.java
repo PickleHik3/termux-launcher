@@ -29,7 +29,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.Timer;
+import java.util.TimerTask;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -280,20 +283,65 @@ public final class TaiRemoteClient {
      * One recorded phrase as text: {@code wav} goes to the service's {@code /audio/transcriptions} as
      * a form upload, the way OpenAI's API takes it. Returns {@code {"text": …}} (and the language,
      * where the service names it), or {@link #source}'s error shape; never throws for network trouble.
-     * No retries: a phrase that waits holds up every phrase after it.
+     * A rate limit (429) or a busy server is waited out and asked again while {@code timeoutMs} has
+     * room for it, as for a chat request: a free plan allows few phrases a minute, and one that waits
+     * a moment is better than a dictation that ends. {@code timeoutMs} is for the whole of it, the
+     * upload included, which the connection itself gives no deadline.
      */
     @NonNull
     public JSONObject transcribe(@NonNull byte[] wav, @NonNull String model, @Nullable String language,
-                                 long timeoutMs) throws JSONException {
+                                 long timeoutMs, @NonNull Cancel cancel) throws JSONException {
+        return transcribe(wav, model, language, timeoutMs, cancel, cancel.sleeper());
+    }
+
+    @NonNull
+    JSONObject transcribe(@NonNull byte[] wav, @NonNull String model, @Nullable String language, long timeoutMs,
+                          @NonNull Cancel cancel, @NonNull Sleeper sleeper) throws JSONException {
         UrlVerdict verdict = checkUrl(baseUrl);
         if (!verdict.allowed()) return source(400, "remote_url_refused", urlRefusal(baseUrl, verdict));
         if (format != TaiRemoteFormat.OPENAI) return source(400, NO_SPEECH, "This service does not turn speech into text.");
         String boundary = "tai-" + Long.toHexString(System.nanoTime()) + Long.toHexString(Double.doubleToLongBits(Math.random()));
         byte[] form = speechForm(boundary, wav, model, language);
         long started = System.currentTimeMillis();
-        HttpURLConnection connection = null;
+        for (int retries = 0; ; retries++) {
+            long left = timeoutMs - (System.currentTimeMillis() - started);
+            if (cancel.isCancelled()) return cancelledSource();
+            if (left <= 0) return transportError(new SocketTimeoutException());
+            Reply reply;
+            long asked = System.currentTimeMillis();
+            AtomicBoolean late = new AtomicBoolean();
+            try {
+                reply = upload(boundary, form, left, cancel, late);
+            } catch (IOException e) {
+                if (cancel.isCancelled()) return cancelledSource();
+                return transportError(late.get() ? new SocketTimeoutException() : e);
+            }
+            logExchange("POST", "audio/transcriptions", reply.status, System.currentTimeMillis() - asked);
+            if (reply.status >= 200 && reply.status < 300) return speechText(reply.body);
+            long now = System.currentTimeMillis();
+            long wait = rateLimitWaitMs(reply.status, reply.retryAfter, reply.body, retries, timeoutMs - (now - started), now);
+            if (wait < 0 || !pause(sleeper, wait, cancel)) {
+                if (cancel.isCancelled()) return cancelledSource();
+                return source(reply.status, errorCode(reply.status, reply.body), errorMessage(reply.status, reply.body));
+            }
+        }
+    }
+
+    /** One upload of the form. {@code late} is set when {@code timeoutMs} ran out and the connection was cut for it. */
+    @NonNull
+    private Reply upload(@NonNull String boundary, @NonNull byte[] form, long timeoutMs, @NonNull Cancel cancel,
+                         @NonNull AtomicBoolean late) throws IOException {
+        HttpURLConnection connection = open("POST", endpoint(baseUrl, PATH_TRANSCRIPTIONS), timeoutMs);
+        // Writing has no timeout of its own, so a stalled upload would hold the dictation for as long as it stalls.
+        TimerTask cut = new TimerTask() {
+            @Override public void run() {
+                late.set(true);
+                connection.disconnect();
+            }
+        };
         try {
-            connection = open("POST", endpoint(baseUrl, PATH_TRANSCRIPTIONS), timeoutMs);
+            if (!cancel.attach(connection)) throw new IOException("cancelled");
+            DEADLINES.schedule(cut, Math.max(1_000L, timeoutMs));
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
             connection.setFixedLengthStreamingMode(form.length);
@@ -302,15 +350,16 @@ public final class TaiRemoteClient {
             }
             int status = connection.getResponseCode();
             String body = readAll(status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream());
-            logExchange("POST", "audio/transcriptions", status, System.currentTimeMillis() - started);
-            if (status < 200 || status >= 300) return source(status, errorCode(status, body), errorMessage(status, body));
-            return speechText(body);
-        } catch (IOException e) {
-            return transportError(e);
+            return new Reply(status, body, connection.getHeaderField("Retry-After"));
         } finally {
-            if (connection != null) connection.disconnect();
+            cut.cancel();
+            cancel.detach(connection);
+            connection.disconnect();
         }
     }
+
+    /** Cuts an upload that outlives its deadline. */
+    private static final Timer DEADLINES = new Timer("tai-speech-deadline", true);
 
     /** The form OpenAI's transcription address takes: {@code model}, {@code language} when given, and the file. */
     @NonNull

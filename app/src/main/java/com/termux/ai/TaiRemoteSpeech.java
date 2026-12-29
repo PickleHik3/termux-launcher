@@ -28,10 +28,13 @@ public final class TaiRemoteSpeech {
         /** "Groq", or the host of the user's own address. */
         @NonNull public final String name;
         @NonNull public final String model;
+        /** Where a dictation that started with this service sends its phrases, to the last one. */
+        @NonNull final String baseUrl;
 
-        Service(@NonNull String name, @NonNull String model) {
+        Service(@NonNull String name, @NonNull String model, @NonNull String baseUrl) {
             this.name = name;
             this.model = model;
+            this.baseUrl = baseUrl;
         }
     }
 
@@ -72,14 +75,30 @@ public final class TaiRemoteSpeech {
         if (!TaiRemoteClient.checkUrl(settings.baseUrl()).allowed()) return null;
         if (settings.format() != TaiRemoteFormat.OPENAI) return null;
         String model = settings.speechModel();
-        return model.isEmpty() ? null : new Service(settings.serviceName(), model);
+        return model.isEmpty() ? null : new Service(settings.serviceName(), model, settings.baseUrl());
     }
 
-    /** {@link #available} when Dictation was set to it; {@code null} otherwise. */
+    /**
+     * {@link #available} when Dictation was set to this very service; {@code null} otherwise. A choice
+     * made for one service is not one for the next the user sets up.
+     */
     @Nullable
     public static Service picked(@NonNull Context context) {
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context.getApplicationContext(), true);
-        return prefs != null && prefs.isInAppKeyboardVoiceOnline() ? available(context) : null;
+        Context app = context.getApplicationContext();
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
+        if (prefs == null || !prefs.isInAppKeyboardVoiceOnline()) return null;
+        TaiRemoteSettings settings = new TaiRemoteSettings(app);
+        return settings.pickedForSpeech() ? available(settings) : null;
+    }
+
+    /** The user's tap on the service's line under Dictation's Runs on. */
+    public static void pick(@NonNull Context context) {
+        Context app = context.getApplicationContext();
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
+        if (prefs == null) return;
+        new TaiRemoteSettings(app).pickForSpeech();
+        prefs.setInAppKeyboardVoiceEngine(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ONLINE);
     }
 
     /**
@@ -91,13 +110,20 @@ public final class TaiRemoteSpeech {
      */
     @NonNull
     public static JSONObject transcribe(@NonNull Context context, @NonNull Service service, @NonNull short[] pcm,
-                                        int sampleRate, @Nullable String language, long timeoutMs) throws JSONException {
+                                        int sampleRate, @Nullable String language, long timeoutMs,
+                                        @NonNull TaiRemoteClient.Cancel cancel) throws JSONException {
         TaiRemoteSettings settings = new TaiRemoteSettings(context.getApplicationContext());
-        TaiRemoteClient client = new TaiRemoteClient(context.getApplicationContext(), settings.baseUrl(),
+        // The service was changed while a phrase waited: what was said for one is not sent to another.
+        if (!service.baseUrl.equals(settings.baseUrl())) {
+            return TaiRemoteClient.source(409, CHANGED, "The online model changed while you spoke.");
+        }
+        TaiRemoteClient client = new TaiRemoteClient(context.getApplicationContext(), service.baseUrl,
             settings.apiKey(), TaiRemoteFormat.OPENAI);
         return client.transcribe(wav(pcm, sampleRate), service.model,
-            takesLanguage(service.model) ? language : null, timeoutMs);
+            takesLanguage(service.model) ? language : null, timeoutMs, cancel);
     }
+
+    static final String CHANGED = "remote_changed";
 
     /** {@code pcm} as a WAV file: 16-bit mono, little-endian. */
     @NonNull

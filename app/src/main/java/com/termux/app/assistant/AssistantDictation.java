@@ -39,8 +39,12 @@ final class AssistantDictation {
         /** Everything heard so far. */
         void onText(@NonNull String heard);
 
-        /** Dictation ended; {@code text} is what to put in the field (empty when nothing was heard). */
-        void onFinished(@NonNull String text, boolean cancelled, boolean failed);
+        /**
+         * Dictation ended; {@code text} is what to put in the field (empty when nothing was heard).
+         * {@code why} is what stopped it, for the user, when it did not end by itself: the service
+         * could not be reached or refused, the speech model closed.
+         */
+        void onFinished(@NonNull String text, boolean cancelled, boolean failed, @Nullable String why);
     }
 
     /** Why a start did not happen. */
@@ -55,6 +59,7 @@ final class AssistantDictation {
     private final StringBuilder heard = new StringBuilder();
     private boolean cancelled;
     private boolean finished;
+    @Nullable private String why;
     private final Runnable silence = () -> {
         if (session != null && heard.length() == 0) stop(false);
     };
@@ -102,6 +107,7 @@ final class AssistantDictation {
         heard.setLength(0);
         cancelled = false;
         finished = false;
+        why = null;
         VoiceInputSession created = new VoiceInputSession(context, config, new HostImpl());
         session = created;
         if (!created.start()) {
@@ -142,7 +148,7 @@ final class AssistantDictation {
         session = null;
         Callback c = callback;
         callback = null;
-        if (c != null) c.onFinished(cancelled ? "" : heard.toString().trim(), cancelled, failed);
+        if (c != null) c.onFinished(cancelled ? "" : heard.toString().trim(), cancelled, failed, cancelled ? null : why);
     }
 
     private final class HostImpl implements VoiceInputSession.Host {
@@ -173,6 +179,8 @@ final class AssistantDictation {
         @Override public void onDraining() { }
 
         @Override public void onFailure(@NonNull String code, @NonNull String message, boolean anyTranscriptDelivered) {
+            String said = com.termux.ai.TaiFailureText.of(context, code, message);
+            why = said.isEmpty() ? code : said;
             finish(!anyTranscriptDelivered);
         }
 

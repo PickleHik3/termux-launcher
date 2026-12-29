@@ -17,7 +17,7 @@ public class VoiceSpokenFileTest {
 
     @Test
     public void withoutTheFileTheMicrophoneIsHeard() {
-        assertNull(VoiceSpokenFile.open(folder.getRoot()));
+        assertNull(VoiceSpokenFile.take(folder.getRoot()));
     }
 
     @Test
@@ -25,8 +25,9 @@ public class VoiceSpokenFileTest {
         // 1, -2, 300 as little-endian PCM16.
         Files.write(new File(folder.getRoot(), VoiceSpokenFile.NAME).toPath(),
             new byte[] {1, 0, (byte) 0xFE, (byte) 0xFF, 0x2C, 0x01});
-        VoiceSpokenFile spoken = VoiceSpokenFile.open(folder.getRoot());
+        VoiceSpokenFile spoken = VoiceSpokenFile.take(folder.getRoot());
         assertNotNull(spoken);
+        assertNull("for one dictation: the next hears the microphone", VoiceSpokenFile.take(folder.getRoot()));
         short[] frame = {7, 7};
         spoken.over(frame, 2);
         assertArrayEquals(new short[] {1, -2}, frame);

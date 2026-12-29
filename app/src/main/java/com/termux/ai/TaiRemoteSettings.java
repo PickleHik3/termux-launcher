@@ -44,6 +44,8 @@ public final class TaiRemoteSettings {
     private static final String KEY_NOTIFICATIONS = "tai_remote_notifications";
     /** The server that answer was given for ({@link #serverOf}): another one is asked about anew. */
     private static final String KEY_NOTIFICATIONS_SERVER = "tai_remote_notifications_server";
+    /** The server the user set Dictation to: their voice goes to that one and no other. */
+    private static final String KEY_SPEECH_SERVER = "tai_remote_speech_server";
     /** The {@link TaiSecretStore} name of the API key. */
     public static final String SECRET_API_KEY = "remote_api_key";
 
@@ -93,6 +95,19 @@ public final class TaiRemoteSettings {
         String own = prefs.getString(KEY_SPEECH_MODEL, "");
         if (own != null && !own.trim().isEmpty()) return own.trim();
         return TaiRemoteSpeech.modelOf(preset());
+    }
+
+    /**
+     * The user set Dictation to the service in use. The choice is of this server: with another one
+     * in use it reads as not made, whatever that one can do, and holds again when this one is back.
+     */
+    public void pickForSpeech() {
+        prefs.edit().putString(KEY_SPEECH_SERVER, serverOf(baseUrl())).apply();
+    }
+
+    /** Whether the service in use is the one the user set Dictation to. */
+    public boolean pickedForSpeech() {
+        return !baseUrl().isEmpty() && serverOf(baseUrl()).equals(prefs.getString(KEY_SPEECH_SERVER, null));
     }
 
     /** {@code null} or empty goes back to the service's own. */
@@ -397,6 +412,7 @@ public final class TaiRemoteSettings {
             .remove(KEY_CONSENT_SHOWN)
             .remove(KEY_NOTIFICATIONS)
             .remove(KEY_NOTIFICATIONS_SERVER)
+            .remove(KEY_SPEECH_SERVER)
             .apply();
     }
 }

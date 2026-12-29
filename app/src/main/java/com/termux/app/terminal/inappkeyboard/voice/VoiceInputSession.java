@@ -234,6 +234,8 @@ public final class VoiceInputSession {
     /** Main-thread state. */
     private int delivered;
     private boolean anyTranscript;
+    /** Ends a phrase on its way to the online service, or its wait at a rate limit, when the dictation is thrown away. */
+    private final com.termux.ai.TaiRemoteClient.Cancel onlineCancel = new com.termux.ai.TaiRemoteClient.Cancel();
     private boolean ended;
     private boolean discardResults;
     @Nullable private EndReason endReason;
@@ -317,6 +319,7 @@ public final class VoiceInputSession {
      */
     public void cancel(@NonNull EndReason reason) {
         cancelled = true;
+        onlineCancel.cancel();
         mainHandler.post(() -> {
             discardResults = true;
             if (endReason == null) endReason = reason;
@@ -393,7 +396,7 @@ public final class VoiceInputSession {
         OutputStream sessionRecording = BuildConfig.DEBUG ? openSessionRecording() : null;
         // A recording in place of a voice, for a device nobody speaks to: see VoiceSpokenFile.
         VoiceSpokenFile spoken = BuildConfig.DEBUG
-            ? VoiceSpokenFile.open(new File(appContext.getCacheDir(), DEBUG_DIR)) : null;
+            ? VoiceSpokenFile.take(new File(appContext.getCacheDir(), DEBUG_DIR)) : null;
         if (spoken != null) Logger.logInfo(LOG_TAG, "hearing " + VoiceSpokenFile.NAME + ", not the microphone");
         try {
             while (!stopRequested.get()) {
@@ -494,7 +497,13 @@ public final class VoiceInputSession {
             JSONObject result;
             if (config.online != null) {
                 result = com.termux.ai.TaiRemoteSpeech.transcribe(appContext, config.online, pcm,
-                    VoiceActivityDetector.SAMPLE_RATE, language, timeoutMs + ONLINE_TIMEOUT_EXTRA_MS);
+                    VoiceActivityDetector.SAMPLE_RATE, language, timeoutMs + ONLINE_TIMEOUT_EXTRA_MS, onlineCancel);
+                if (cancelled) {
+                    // Thrown away while it was on its way: nothing to say about how it ended.
+                    logPhrase(segmentMs, voicedMs, (System.nanoTime() - start) / 1_000_000L, null, 0, "dropped");
+                    deliver(sequence, "");
+                    return;
+                }
             } else {
                 audio = writePcm(pcm);
                 JSONObject request = new JSONObject();

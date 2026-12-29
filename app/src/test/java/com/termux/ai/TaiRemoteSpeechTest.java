@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.test.core.app.ApplicationProvider;
 
 import org.json.JSONObject;
@@ -131,7 +132,7 @@ public class TaiRemoteSpeechTest {
         try (SpeechServer server = new SpeechServer(200, "{\"text\":\" hello there \",\"language\":null}")) {
             TaiRemoteClient client = new TaiRemoteClient(null, server.address() + "/v1", "key-1", TaiRemoteFormat.OPENAI);
             byte[] wav = TaiRemoteSpeech.wav(new short[1600], 16_000);
-            JSONObject answer = client.transcribe(wav, "whisper-large-v3-turbo", "de", 5_000L);
+            JSONObject answer = client.transcribe(wav, "whisper-large-v3-turbo", "de", 5_000L, new TaiRemoteClient.Cancel());
             assertEquals("hello there", answer.optString("text"));
             assertFalse("a null language is none", answer.has("language"));
             assertEquals("POST /v1/audio/transcriptions", server.request);
@@ -150,7 +151,7 @@ public class TaiRemoteSpeechTest {
     public void withNoLanguageNoneIsSentAndPlainTextIsTheText() throws Exception {
         try (SpeechServer server = new SpeechServer(200, "just words\n")) {
             TaiRemoteClient client = new TaiRemoteClient(null, server.address() + "/v1", null, TaiRemoteFormat.OPENAI);
-            JSONObject answer = client.transcribe(TaiRemoteSpeech.wav(new short[16], 16_000), "whisper-1", null, 5_000L);
+            JSONObject answer = client.transcribe(TaiRemoteSpeech.wav(new short[16], 16_000), "whisper-1", null, 5_000L, new TaiRemoteClient.Cancel());
             assertEquals("just words", answer.optString("text"));
             String type = server.headers.get("content-type");
             assertFalse(server.parts(type.substring(type.indexOf('=') + 1)).containsKey("language"));
@@ -161,52 +162,118 @@ public class TaiRemoteSpeechTest {
     /** What the dictation shows the user comes from the service, with the status kept. */
     @Test
     public void aRefusalComesBackAsTheServicesOwnWords() throws Exception {
-        try (SpeechServer server = new SpeechServer(429, "{\"error\":{\"message\":\"Rate limit reached for audio\"}}")) {
-            TaiRemoteClient client = new TaiRemoteClient(null, server.address() + "/v1", "bad", TaiRemoteFormat.OPENAI);
-            JSONObject answer = client.transcribe(TaiRemoteSpeech.wav(new short[16], 16_000), "whisper-1", null, 5_000L);
-            assertEquals(429, answer.optInt("_statusCode"));
-            assertEquals("Rate limit reached for audio", answer.optString("message"));
+        try (SpeechServer server = new SpeechServer(400, "{\"error\":{\"message\":\"model `nope` does not exist\"}}")) {
+            TaiRemoteClient client = new TaiRemoteClient(null, server.address() + "/v1", "key", TaiRemoteFormat.OPENAI);
+            JSONObject answer = client.transcribe(TaiRemoteSpeech.wav(new short[16], 16_000), "nope", null, 5_000L,
+                new TaiRemoteClient.Cancel());
+            assertEquals(400, answer.optInt("_statusCode"));
+            assertEquals("model `nope` does not exist", answer.optString("message"));
             assertFalse(answer.optString("error").isEmpty());
+            assertEquals(1, server.requests);
         }
+    }
+
+    /** A free plan allows few phrases a minute: the phrase waits as long as the service says and goes again. */
+    @Test
+    public void aRateLimitIsWaitedOutAndThePhraseSentAgain() throws Exception {
+        try (SpeechServer server = new SpeechServer(new int[] {429, 200},
+                new String[] {"{\"error\":{\"message\":\"Rate limit reached\"}}", "{\"text\":\"after the wait\"}"}, "2")) {
+            TaiRemoteClient client = new TaiRemoteClient(null, server.address() + "/v1", "key", TaiRemoteFormat.OPENAI);
+            long[] waited = {0};
+            JSONObject answer = client.transcribe(TaiRemoteSpeech.wav(new short[16], 16_000), "whisper-1", null, 20_000L,
+                new TaiRemoteClient.Cancel(), ms -> waited[0] += ms);
+            assertEquals("after the wait", answer.optString("text"));
+            assertEquals(2, server.requests);
+            assertEquals("as long as the service asked", 2_000L, waited[0]);
+        }
+    }
+
+    /** With no room left in the phrase's deadline the limit is told, not waited for. */
+    @Test
+    public void aRateLimitLongerThanTheDeadlineIsTold() throws Exception {
+        try (SpeechServer server = new SpeechServer(new int[] {429},
+                new String[] {"{\"error\":{\"message\":\"Rate limit reached\"}}"}, "30")) {
+            TaiRemoteClient client = new TaiRemoteClient(null, server.address() + "/v1", "key", TaiRemoteFormat.OPENAI);
+            JSONObject answer = client.transcribe(TaiRemoteSpeech.wav(new short[16], 16_000), "whisper-1", null, 5_000L,
+                new TaiRemoteClient.Cancel(), ms -> { throw new AssertionError("no wait"); });
+            assertEquals(429, answer.optInt("_statusCode"));
+            assertEquals("Rate limit reached", answer.optString("message"));
+        }
+    }
+
+    @Test
+    public void aDictationThrownAwayEndsThePhraseOnItsWay() throws Exception {
+        TaiRemoteClient.Cancel cancel = new TaiRemoteClient.Cancel();
+        cancel.cancel();
+        TaiRemoteClient client = new TaiRemoteClient(null, "https://api.groq.com/openai/v1", "key", TaiRemoteFormat.OPENAI);
+        JSONObject answer = client.transcribe(new byte[44], "whisper-1", null, 5_000L, cancel);
+        assertEquals("generation_cancelled", answer.optString("error"));
+    }
+
+    /** The user's tap is for one service: another one set up later is not sent their voice. */
+    @Test
+    public void thePickIsOfOneServer() {
+        settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
+        assertFalse(settings.pickedForSpeech());
+        settings.pickForSpeech();
+        assertTrue(settings.pickedForSpeech());
+        settings.setBaseUrl(TaiRemotePresets.OPENAI.baseUrl);
+        assertFalse("OpenAI takes speech too, and was not picked", settings.pickedForSpeech());
+        settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
+        assertTrue("back on the service that was", settings.pickedForSpeech());
+        settings.clearAll();
+        settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
+        assertFalse("Remove ends it", settings.pickedForSpeech());
     }
 
     @Test
     public void theMessagesFormatHasNoSpeechAddress() throws Exception {
         TaiRemoteClient client = new TaiRemoteClient(null, "https://api.anthropic.com/v1", "key", TaiRemoteFormat.MESSAGES);
-        JSONObject answer = client.transcribe(new byte[44], "whisper-1", null, 5_000L);
+        JSONObject answer = client.transcribe(new byte[44], "whisper-1", null, 5_000L, new TaiRemoteClient.Cancel());
         assertEquals(TaiRemoteClient.NO_SPEECH, answer.optString("error"));
     }
 
-    /** One request a connection, read as bytes: the upload is a file. */
+    /** One request a connection, read as bytes: the upload is a file. Each connection gets the next answer. */
     private static final class SpeechServer implements AutoCloseable {
         private final ServerSocket socket = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
         final Map<String, String> headers = new HashMap<>();
         volatile String request = "";
+        volatile int requests;
         private volatile byte[] body = new byte[0];
 
         SpeechServer(int status, @NonNull String answer) throws IOException {
+            this(new int[] {status}, new String[] {answer}, null);
+        }
+
+        /** @param retryAfter sent with every answer that is not a 200, when given */
+        SpeechServer(@NonNull int[] statuses, @NonNull String[] answers, @Nullable String retryAfter) throws IOException {
             Thread thread = new Thread(() -> {
-                try (Socket client = socket.accept()) {
-                    InputStream in = client.getInputStream();
-                    request = line(in);
-                    int length = 0;
-                    for (String header = line(in); !header.isEmpty(); header = line(in)) {
-                        String name = header.substring(0, header.indexOf(':')).toLowerCase(Locale.ROOT);
-                        String value = header.substring(header.indexOf(':') + 1).trim();
-                        headers.put(name, value);
-                        if (name.equals("content-length")) length = Integer.parseInt(value);
+                for (int i = 0; i < statuses.length; i++) {
+                    try (Socket client = socket.accept()) {
+                        InputStream in = client.getInputStream();
+                        String first = line(in);
+                        int length = 0;
+                        for (String header = line(in); !header.isEmpty(); header = line(in)) {
+                            String name = header.substring(0, header.indexOf(':')).toLowerCase(Locale.ROOT);
+                            String value = header.substring(header.indexOf(':') + 1).trim();
+                            headers.put(name, value);
+                            if (name.equals("content-length")) length = Integer.parseInt(value);
+                        }
+                        request = first.substring(0, first.lastIndexOf(' '));
+                        byte[] read = new byte[length];
+                        for (int at = 0; at < length; ) at += in.read(read, at, length - at);
+                        body = read;
+                        requests++;
+                        byte[] out = answers[i].getBytes(StandardCharsets.UTF_8);
+                        OutputStream stream = client.getOutputStream();
+                        stream.write(("HTTP/1.1 " + statuses[i] + " X\r\nContent-Type: application/json\r\n"
+                            + (statuses[i] != 200 && retryAfter != null ? "Retry-After: " + retryAfter + "\r\n" : "")
+                            + "Content-Length: " + out.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                        stream.write(out);
+                        stream.flush();
+                    } catch (Exception ignored) {
+                        return;
                     }
-                    request = request.substring(0, request.lastIndexOf(' '));
-                    byte[] read = new byte[length];
-                    for (int at = 0; at < length; ) at += in.read(read, at, length - at);
-                    body = read;
-                    byte[] out = answer.getBytes(StandardCharsets.UTF_8);
-                    OutputStream stream = client.getOutputStream();
-                    stream.write(("HTTP/1.1 " + status + " X\r\nContent-Type: application/json\r\nContent-Length: "
-                        + out.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-                    stream.write(out);
-                    stream.flush();
-                } catch (Exception ignored) {
                 }
             });
             thread.setDaemon(true);

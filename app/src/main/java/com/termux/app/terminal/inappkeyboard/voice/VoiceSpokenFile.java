@@ -15,7 +15,8 @@ import java.nio.file.Files;
  * mono PCM16, little-endian; start it with half a second of silence, which the start tone's lead-in
  * takes), each frame the microphone delivers is replaced by the recording's next one, and by silence
  * once it has ended. The microphone still opens and sets the pace, so everything after it runs as
- * it does for a voice. Delete the file to hear the microphone again.
+ * it does for a voice. The file is for one dictation: it is deleted as it is taken, so one left
+ * behind never stands in for anybody's voice (a staging build is a debug build too).
  */
 final class VoiceSpokenFile {
     static final String NAME = "say.pcm";
@@ -27,13 +28,14 @@ final class VoiceSpokenFile {
         this.samples = samples;
     }
 
-    /** The recording in {@code dir}, or {@code null} when there is none or it cannot be read. */
+    /** The recording in {@code dir}, which is deleted; {@code null} when there is none or it cannot be read. */
     @Nullable
-    static VoiceSpokenFile open(@NonNull File dir) {
+    static VoiceSpokenFile take(@NonNull File dir) {
         File file = new File(dir, NAME);
         if (!file.isFile()) return null;
         try {
             byte[] bytes = Files.readAllBytes(file.toPath());
+            if (!file.delete()) return null;
             short[] samples = new short[bytes.length / 2];
             ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
             return new VoiceSpokenFile(samples);

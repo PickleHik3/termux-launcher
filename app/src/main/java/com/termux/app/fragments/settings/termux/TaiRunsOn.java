@@ -328,8 +328,7 @@ final class TaiRunsOn {
 
     /** The online model's service chosen for Dictation: from now on what is said is sent to it. */
     static void dictateOnline(@NonNull Context app) {
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
-        if (prefs != null) prefs.setInAppKeyboardVoiceEngine(TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ONLINE);
+        com.termux.ai.TaiRemoteSpeech.pick(app);
     }
 
     /** Stored as the feature's own pick, which a load reads for a model the user picked. */

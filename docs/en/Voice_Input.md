@@ -28,9 +28,12 @@ service up does not choose it: dictation goes there only after you tap that line
   connection: when the service cannot be reached or refuses, the dictation stops and says why, and from
   the keyboard's voice key the phone's own recognizer opens instead.
 - **Voice language** set to a language is passed on; **Auto-detect** lets the service hear which it is.
-- **Google**, **NVIDIA** and **Anthropic** take no speech, so the line is not there with them. If you
-  change to one of them, dictation is as it was before you picked the service (a speech model on the
-  phone when there is one), and returns to the service when you change back.
+- **Google**, **NVIDIA** and **Anthropic** take no speech, so the line is not there with them.
+- Your choice is of that one service. With another service in use, dictation is as it was before you
+  picked (a speech model on the phone when there is one), also when the new one takes speech: its line
+  is there for you to tap. Back on the service you picked, dictation goes to it again.
+- A service that says you are sending too fast is waited for, a few seconds at most; a free plan allows
+  only a few phrases a minute.
 - With a **Custom** address, name its speech model in **Speech model** on the online model's page (for
   example `whisper-1`); the line appears once it is named. The address has to answer
   `/audio/transcriptions` the way OpenAI's does.
