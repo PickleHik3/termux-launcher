@@ -2658,7 +2658,7 @@ public final class AppDrawerContentView extends FrameLayout
             || (!pages && presentedType() == AppDrawerViewType.CATEGORIES))
             return AppDrawerItemComposer.appsOnly(mVisibleResults);
         return AppDrawerItemComposer.compose(mVisibleResults, shelf.getLauncherConfigSnapshot(),
-            true, pages ? AppDrawerViewType.VERTICAL : presentedType());
+            true, pages ? AppDrawerViewType.VERTICAL : presentedType(), shelf::isListedNow);
     }
 
     @NonNull

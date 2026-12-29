@@ -87,7 +87,7 @@ public class AppDrawerDockFolderTest {
     }
 
     private static List<AppDrawerItem> compose(LauncherConfigSnapshot snapshot) {
-        return AppDrawerItemComposer.compose(APPS, snapshot, true, AppDrawerViewType.VERTICAL);
+        return AppDrawerItemComposer.compose(APPS, snapshot, true, AppDrawerViewType.VERTICAL, ref -> true);
     }
 
     private static List<String> ids(List<AppDrawerItem> items) {

@@ -64,7 +64,7 @@ public class AppDrawerFolderAnchorCompositionTest {
         store.raw = json(anchorField);
         LauncherConfigSnapshot snapshot = new LauncherConfigRepository(store).loadSnapshot();
         List<LauncherAppEntry> apps = Arrays.asList(entry("a"), entry("b"), entry("c"), entry("d"));
-        return AppDrawerItemComposer.compose(apps, snapshot, true, AppDrawerViewType.VERTICAL);
+        return AppDrawerItemComposer.compose(apps, snapshot, true, AppDrawerViewType.VERTICAL, ref -> true);
     }
 
     private static String json(String anchorField) {
