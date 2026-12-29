@@ -296,6 +296,13 @@ public class AssistantSettingsTurnTest {
         assertEquals("Idle animations", card.links.get(0).query);
     }
 
+    /** The old status bar's settings are on no page: a link to one searched Settings for nothing. */
+    @Test
+    public void aSettingNoPageHasIsNotLinked() {
+        AssistantSettingsTurn.Shortlist list = AssistantSettingsTurn.lookup(registry, "battery in the status bar");
+        for (SettingDeclaration each : list.linked) assertFalse(each.id, each.id.startsWith("status."));
+    }
+
     private SettingsCard askWithText(String text, String message) {
         transport.script = (body, sink) -> {
             sink.onEvent(FeatureRequest.Event.text(text));
