@@ -1788,6 +1788,11 @@ public final class PaneWallLayout extends ViewGroup
         return isMoving();
     }
 
+    @Override
+    public boolean isParkedForBackdrop(@NonNull View child) {
+        return child == mParkedHost;
+    }
+
     /** The glass beneath the wall, told whenever something under the wall's pages invalidates. */
     @Nullable private Runnable mBackdropContentListener;
 
