@@ -3,7 +3,6 @@
     <string name="dock_hint_no_target">Funciona com um terminal ou app Linux à frente.</string>
     <string name="dock_hint_up">Deslize para cima para %1$s.</string>
     <string name="dock_hint_see">Ver o que faz</string>
-    <string name="dock_hint_edit">Editar o Dock</string>
     <string name="dock_hint_locked">%1$s continua ligado</string>
     <string name="dock_hint_tool_keyboard">Mostra ou oculta o teclado.</string>
     <string name="dock_hint_tool_new_terminal">Abre um novo terminal.</string>

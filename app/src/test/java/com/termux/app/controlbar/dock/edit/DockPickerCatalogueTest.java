@@ -89,7 +89,7 @@ public class DockPickerCatalogueTest {
         for (String cut : new String[] {"action:pane.new", "action:pane.focus_first", "action:pane.focus_last",
             "action:pane.width_increase", "action:pane.width_decrease", "action:pane.height_increase",
             "action:pane.height_decrease", "action:app.page_switcher", "action:app.open_help",
-            "action:app.key_inspector", "action:appearance.toggle_wallpaper", "action:appearance.toggle_cursor_trail",
+            "action:app.key_inspector", "action:wall.assistant", "action:appearance.toggle_wallpaper", "action:appearance.toggle_cursor_trail",
             "action:keyboard.show", "action:keyboard.hide", "field", "key:paste"}) {
             assertFalse(cut, offered.contains(cut));
         }

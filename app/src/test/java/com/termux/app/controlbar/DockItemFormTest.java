@@ -140,4 +140,13 @@ public class DockItemFormTest {
         return StatusPlacement.topBarDp(java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
             com.termux.app.controlbar.dock.DockRow.Show.TOP, false, java.util.Arrays.asList(items))));
     }
+
+    /** The Assistant's face alone on a button's cell and on a square; its words beside it where it is wide. */
+    @Test public void theAssistantIsAFaceAndItsWordsWhereItIsWide() {
+        assertEquals(DockItemForm.Form.ASSISTANT_FACE, DockItemForm.of(DockBlock.ASSISTANT, 55f, 1));
+        assertEquals(DockItemForm.Form.ASSISTANT_WORDS, DockItemForm.of(DockBlock.ASSISTANT, 138f, 1));
+        assertEquals(DockItemForm.Form.ASSISTANT_FACE, DockItemForm.of(DockBlock.ASSISTANT, 55f, 3));
+        assertEquals(DockItemForm.Form.ASSISTANT_FACE, DockItemForm.of(DockBlock.ASSISTANT, 112f, 2));
+        assertEquals(DockItemForm.Form.ASSISTANT_WORDS, DockItemForm.of(DockBlock.ASSISTANT, 190f, 2));
+    }
 }
