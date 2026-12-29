@@ -169,6 +169,8 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         final boolean speech;
         @Nullable final TaiModelSpec installed;
         @Nullable final TaiModelCatalog.CatalogEntry entry;
+        /** The card it shares with its neighbours (Add a model's lists); null: a card of its own. */
+        @Nullable String group;
         @NonNull String title = "";
         @NonNull String subtitle = "";
         @NonNull String pillPrimary = "";
@@ -239,11 +241,18 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         @NonNull final String id;
         @NonNull final String title;
         @NonNull final String summary;
+        /** The card it shares with its neighbours; null: a card of its own. */
+        @Nullable final String group;
 
         Action(@NonNull String id, @NonNull String title, @NonNull String summary) {
+            this(id, title, summary, null);
+        }
+
+        Action(@NonNull String id, @NonNull String title, @NonNull String summary, @Nullable String group) {
             this.id = id;
             this.title = title;
             this.summary = summary;
+            this.group = group;
         }
     }
 
@@ -339,16 +348,66 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
     @NonNull
     @Override
     public SettingsRowGroups.Kind kindAt(int position) {
-        int type = items.get(position).type;
-        return type == TYPE_PAGE_ROW ? SettingsRowGroups.Kind.ROW
-            : type == TYPE_PAGE_HEADING ? SettingsRowGroups.Kind.HEADER : SettingsRowGroups.Kind.STANDALONE;
+        Item item = items.get(position);
+        if (groupOf(item) != null) return SettingsRowGroups.Kind.ROW;
+        // A heading pads the card under it; a section title over cards of their own is just a row.
+        boolean heads = item.type == TYPE_PAGE_HEADING || (item.type == TYPE_SECTION
+            && position + 1 < items.size() && groupOf(items.get(position + 1)) != null);
+        return heads ? SettingsRowGroups.Kind.HEADER : SettingsRowGroups.Kind.STANDALONE;
     }
 
     @Nullable
     @Override
     public Object groupAt(int position) {
-        Item item = items.get(position);
-        return item.data instanceof PageRow ? ((PageRow) item.data).group : null;
+        return groupOf(items.get(position));
+    }
+
+    /** The card a row shares with its neighbours, null for a row that is a card of its own. */
+    @Nullable
+    private static String groupOf(@NonNull Item item) {
+        if (item.data instanceof PageRow) return ((PageRow) item.data).group;
+        if (item.data instanceof ModelRow) return ((ModelRow) item.data).group;
+        if (item.data instanceof Action) return ((Action) item.data).group;
+        return null;
+    }
+
+    /**
+     * A card row's own look, kept so that the same view can sit inside a shared card: there the
+     * settings pages' group card is drawn under it, and it gives up its fill, corners and margins.
+     */
+    private static final class Shell {
+        private final View item;
+        @Nullable private final MaterialCardView card;
+        private final int left, top, right, bottom;
+        @Nullable private final android.content.res.ColorStateList fill;
+        private final float radius;
+        private boolean grouped;
+
+        Shell(@NonNull View item) {
+            this.item = item;
+            View shell = item.findViewById(R.id.tai_centre_shell);
+            card = shell instanceof MaterialCardView ? (MaterialCardView) shell : null;
+            left = item.getPaddingLeft();
+            top = item.getPaddingTop();
+            right = item.getPaddingRight();
+            bottom = item.getPaddingBottom();
+            fill = card == null ? null : card.getCardBackgroundColor();
+            radius = card == null ? 0f : card.getRadius();
+        }
+
+        void setGrouped(boolean next) {
+            if (card == null || next == grouped) return;
+            grouped = next;
+            if (next) {
+                item.setPadding(0, 0, 0, 0);
+                card.setCardBackgroundColor(android.graphics.Color.TRANSPARENT);
+                card.setRadius(0f);
+            } else {
+                item.setPadding(left, top, right, bottom);
+                card.setCardBackgroundColor(fill);
+                card.setRadius(radius);
+            }
+        }
     }
 
     @Override
@@ -726,10 +785,12 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         final TextView extra;
         final TextView note;
         final TextView noteAction;
+        final Shell shell;
         @Nullable ModelRow row;
 
         ModelHolder(@NonNull View view) {
             super(view);
+            shell = new Shell(view);
             core = view.findViewById(R.id.tai_centre_shell);
             kind = view.findViewById(R.id.tai_centre_kind_icon);
             title = view.findViewById(R.id.tai_centre_title);
@@ -771,6 +832,7 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         void bind(@NonNull ModelRow next) {
             Context context = itemView.getContext();
             row = next;
+            shell.setGrouped(next.group != null);
             kind.setImageResource(next.image ? R.drawable.ic_tai_image
                 : next.speech ? R.drawable.ic_tai_wave : R.drawable.ic_tai_chat);
             setText(title, next.title);
@@ -829,10 +891,12 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
     private final class ActionHolder extends RecyclerView.ViewHolder {
         final TextView title;
         final TextView summary;
+        final Shell shell;
         @NonNull String id = "";
 
         ActionHolder(@NonNull View view) {
             super(view);
+            shell = new Shell(view);
             title = view.findViewById(R.id.tai_action_title);
             summary = view.findViewById(R.id.tai_action_summary);
             view.findViewById(R.id.tai_centre_shell).setOnClickListener(v -> callbacks.onAction(id));
@@ -840,6 +904,7 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
 
         void bind(@NonNull Action action) {
             id = action.id;
+            shell.setGrouped(action.group != null);
             setText(title, action.title);
             setText(summary, action.summary);
         }

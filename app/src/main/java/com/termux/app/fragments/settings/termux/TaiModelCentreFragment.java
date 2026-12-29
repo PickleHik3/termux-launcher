@@ -133,6 +133,8 @@ public class TaiModelCentreFragment extends Fragment
     private static final String GROUP_USED_FOR = "used-for";
     private static final String GROUP_SETTINGS = "model-settings";
     private static final String GROUP_DELETE = "model-delete";
+    private static final String GROUP_SUGGESTED = "get-suggested";
+    private static final String GROUP_ALSO = "get-also";
     /** How long a row brought into view by a deep link keeps its ring. */
     private static final long HIGHLIGHT_MS = 2400L;
     private static final String STATE_LINK = "tai_centre_link";
@@ -904,13 +906,18 @@ public class TaiModelCentreFragment extends Fragment
         boolean online = !new TaiRemoteSettings(context).isConfigured();
         TaiFunctionLabels labels = new TaiFunctionLabels(context, installedAll);
         if (online || !suggested.isEmpty()) {
-            addShelf(items, "get-suggested", R.string.tai_add_suggested_header);
-            if (online) addAction(items, ACTION_ONLINE, R.string.tai_remote_screen_title, R.string.tai_add_online_summary);
-            addShelfRows(context, items, labels, env, suggested);
+            addShelf(items, GROUP_SUGGESTED, R.string.tai_add_suggested_header);
+            if (online) {
+                TaiModelCentreAdapter.Action action = new TaiModelCentreAdapter.Action(ACTION_ONLINE,
+                    getString(R.string.tai_remote_screen_title), getString(R.string.tai_add_online_summary), GROUP_SUGGESTED);
+                items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_ACTION, action.id,
+                    action.id + "|" + action.summary, action, false));
+            }
+            addShelfRows(context, items, labels, env, suggested, GROUP_SUGGESTED);
         }
         if (!also.isEmpty()) {
-            addShelf(items, "get-also", R.string.tai_add_also_header);
-            addShelfRows(context, items, labels, env, also);
+            addShelf(items, GROUP_ALSO, R.string.tai_add_also_header);
+            addShelfRows(context, items, labels, env, also, GROUP_ALSO);
         }
         if (suggested.isEmpty() && also.isEmpty()) {
             items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_EMPTY, "empty-get", "empty-get",
@@ -926,10 +933,14 @@ public class TaiModelCentreFragment extends Fragment
 
     private void addShelfRows(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
                               @NonNull TaiFunctionLabels labels, @NonNull TaiTierPolicy.Env env,
-                              @NonNull List<TaiFunctionRows.GetEntry> entries) {
+                              @NonNull List<TaiFunctionRows.GetEntry> entries, @NonNull String shelf) {
+        // The rows of a shelf share one card, as the rows of a settings page's section do.
         for (TaiFunctionRows.GetEntry get : entries) {
             TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(get.item.info.id);
-            if (entry != null) addModelRow(items, getRow(context, labels, env, get, entry));
+            if (entry == null) continue;
+            TaiModelCentreAdapter.ModelRow row = getRow(context, labels, env, get, entry);
+            row.group = shelf;
+            addModelRow(items, row);
         }
     }
 

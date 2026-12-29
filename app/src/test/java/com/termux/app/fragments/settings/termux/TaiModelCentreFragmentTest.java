@@ -141,6 +141,12 @@ public class TaiModelCentreFragmentTest {
         assertEquals(TaiModelCentreAdapter.TYPE_HEADER, adapter.getItemViewType(0));
         assertEquals("Suggested for this phone", TaiModelCentreAdapter.TYPE_SECTION, adapter.getItemViewType(1));
         assertEquals("the online model leads it, while none is set up", TaiModelCentreAdapter.TYPE_ACTION, adapter.getItemViewType(2));
+        // A list is one card, as a settings page's section is; what stands under "Your own" keeps its own cards.
+        com.termux.app.fragments.settings.SettingsRowGroups.Rows rows = (TaiModelCentreAdapter) adapter;
+        assertTrue("the online model opens the card", com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, 2).opens());
+        assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Kind.HEADER, rows.kindAt(1));
+        assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Shape.NONE,
+            com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, count - 1));
         assertEquals("Your own", TaiModelCentreAdapter.TYPE_SECTION, adapter.getItemViewType(count - 4));
         assertEquals(TaiModelCentreAdapter.TYPE_LINK, adapter.getItemViewType(count - 3));
         assertEquals(TaiModelCentreAdapter.TYPE_SETTING, adapter.getItemViewType(count - 2));
