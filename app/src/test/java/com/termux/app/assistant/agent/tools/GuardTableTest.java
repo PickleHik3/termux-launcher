@@ -293,7 +293,12 @@ public class GuardTableTest {
             {"N", "node --input-type module -e \"import('child_process').then(c => c.execSync('adb reboot bootloader'))\""},
             {"N", "php --run 'system(\"adb reboot bootloader\");'"},
             {"N", "deno run -A -r flash.js"},
-            {"Q", "perl -e 'print 1' a.txt"},
+            {"Q", "perl -pi -e 's/su/so/' plain.js"},
+            {"N", "perl -e 'alarm 30; exec @ARGV' adb reboot bootloader"},
+            {"N", "ruby -e 'system(ARGV[0])' 'fastboot flashing unlock'"},
+            {"A", "ruby -e 'puts %x{su root -c id}'"},
+            {"A", "python3 -c 'import os,sys; os.execvp(sys.argv[1], sys.argv[1:])' adb uninstall com.foo"},
+            {"Q", "python3 plain.py --name sue"},
             {"Q", "node plain.js --name=sue"},
             // What a program only works on may tell of flashing.
             {"A", "perl -pi -e 's/stock/custom/' FLASHING.md"},

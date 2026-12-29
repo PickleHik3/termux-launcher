@@ -651,7 +651,8 @@ public final class BashRisk {
             if (program.held.contains(i) || rest[i].equals(program.file)) continue;
             String text = rest[i].startsWith("-") ? null : here.text(rest[i]);
             // What is no file may be a command the program is handed to run.
-            if (text != null ? PhoneRisk.namedAbroad(text) : PhoneRisk.named(rest[i])) worst = Risk.ALWAYS;
+            if (text != null && PhoneRisk.namedAbroad(text)) worst = Risk.ALWAYS;
+            else if (text == null && PhoneRisk.named(rest[i])) worst = max(Risk.ALWAYS, CommandRisk.given(from(rest, i), here));
         }
         return worst;
     }
@@ -756,17 +757,25 @@ public final class BashRisk {
             String word = rest[i];
             if (word.equals("-")) break;
             if (word.matches("--version|-V+|--help|-h")) return Risk.READ;
-            if (word.matches("-[a-zA-Z]*c")) return i + 1 < rest.length ? PythonRisk.of(rest[i + 1], here.within()) : Risk.CHANGE;
+            if (word.matches("-[a-zA-Z]*c")) return i + 1 < rest.length ? max(PythonRisk.of(rest[i + 1], here.within()), handed(rest, i + 2, here)) : Risk.CHANGE;
             if (word.equals("-m")) {
                 if (i + 1 >= rest.length) return Risk.CHANGE;
                 String module = rest[i + 1];
                 return module.equals("pip") ? CommandRisk.of(module, from(rest, i + 2), here) : program(module.replace('.', '/') + ".py", here);
             }
             if (word.equals("-W") || word.equals("-X")) i++;
-            else if (!word.startsWith("-")) return program(word, here);
+            else if (!word.startsWith("-")) return max(program(word, here), handed(rest, i + 1, here));
         }
         String given = input == null ? null : input.get();
         return given == null ? Risk.CHANGE : PythonRisk.of(given, here.within());
+    }
+
+    /** A command a program is handed to run, among the words after it. */
+    private static Risk handed(String[] rest, int from, Ground here) {
+        for (int i = from; i < rest.length; i++) {
+            if (here.text(rest[i]) == null && PhoneRisk.named(rest[i])) return max(Risk.ALWAYS, CommandRisk.given(from(rest, i), here));
+        }
+        return Risk.READ;
     }
 
     private static Risk program(String named, Ground here) {

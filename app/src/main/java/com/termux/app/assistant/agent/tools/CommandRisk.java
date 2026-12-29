@@ -230,7 +230,7 @@ final class CommandRisk {
     }
 
     /** A program not known here may run what it is given: words that lose something when run count as run. */
-    private static Risk given(String[] rest, Ground here) {
+    static Risk given(@NonNull String[] rest, @NonNull Ground here) {
         Risk worst = Risk.READ;
         for (int i = 0; i < rest.length; i++) {
             String word = rest[i];
