@@ -21,6 +21,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * One agent answer as the page sees it: each call is a step of the answer's job, a call that asks
@@ -109,12 +110,18 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         if (kept == null) return false;
         for (String json : kept) {
             try {
-                if (!AgentTranscript.isSummaryMark(new JSONObject(json))) return true;
+                JSONObject each = new JSONObject(json);
+                if (!AgentTranscript.isSummaryMark(each) && !isExpansion(each)) return true;
             } catch (JSONException ignored) {
                 // A step that cannot be read tells nothing.
             }
         }
         return false;
+    }
+
+    /** Whether a kept message is what the model is sent for a command, which is no work of an answer's. */
+    static boolean isExpansion(@NonNull JSONObject kept) {
+        return EXPANSION.equals(kept.optString("role"));
     }
 
     /** What is kept with a question that was a command: the text the model is sent in its place. */
@@ -160,9 +167,12 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
             : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
-        stepOf.put(callId, job.steps.size());
-        become(job.with(tool.summary(args, context.get()), AssistantJob.State.RUNNING, place == null ? null : place.workspace,
-            place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars));
+        String said = tool.summary(args, context.get());
+        become(job -> {
+            stepOf.put(callId, job.steps.size());
+            return job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
+                place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars);
+        });
     }
 
     @Override
@@ -176,9 +186,9 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         if (kept != NEVER_KEPT && approvals.isAllowed(chatId, kept)) return true;
         // Opened before the card shows, so a quick tap finds it.
         approvals.open(messageId, job.steps.size());
-        become(job.lastAsks(kept == NEVER_KEPT));
+        become(job -> job.lastAsks(kept == NEVER_KEPT));
         boolean yes = approvals.await(chatId, kept, messageId, stopped);
-        become(job.lastBecame(yes ? AssistantJob.State.RUNNING : AssistantJob.State.REFUSED, null, ""));
+        become(job -> job.lastBecame(yes ? AssistantJob.State.RUNNING : AssistantJob.State.REFUSED, null, ""));
         return yes;
     }
 
@@ -211,27 +221,33 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             lastProgressMs = now;
             shown = printed.toString();
         }
-        for (int i = job.steps.size() - 1; i >= 0; i--) {
-            if (job.steps.get(i).state != AssistantJob.State.RUNNING) continue;
-            become(job.became(i, AssistantJob.State.RUNNING, null, shown));
-            return;
-        }
+        become(job -> {
+            for (int i = job.steps.size() - 1; i >= 0; i--) {
+                if (job.steps.get(i).state == AssistantJob.State.RUNNING) return job.became(i, AssistantJob.State.RUNNING, null, shown);
+            }
+            return job;
+        });
     }
 
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
+        become(job -> ended(job, callId, result));
+    }
+
+    /** {@code job} with the call's step ended. */
+    private AssistantJob ended(AssistantJob job, String callId, ToolResult result) {
         Integer at = stepOf.remove(callId);
         AssistantJob.Step last = at == null || at >= job.steps.size() ? null : job.steps.get(at);
         // A call that was refused, or never begun, has no step that runs.
-        if (last == null || last.state != AssistantJob.State.RUNNING) return;
+        if (last == null || last.state != AssistantJob.State.RUNNING) return job;
         leftRunning |= types && result.ran == ToolResult.Ran.YES;
         // What a program printed is the user's to read; what a file or a search returned is the model's. Why it failed is both's.
         boolean shown = last.kind == AssistantJob.Kind.COMMAND || last.kind == AssistantJob.Kind.PROGRAM || result.error;
         AssistantJob.State state = stopped.getAsBoolean() || result.ran == ToolResult.Ran.UNSEEN ? AssistantJob.State.STOPPED
             : result.ran == ToolResult.Ran.NO ? AssistantJob.State.REFUSED : AssistantJob.State.DONE;
         boolean failed = result.error && result.ran == ToolResult.Ran.YES;
-        become(job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
-            !shown ? "" : result.printed != null ? result.printed : result.text));
+        return job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
+            !shown ? "" : result.printed != null ? result.printed : result.text);
     }
 
     /** Whether this answer ran or typed something in a terminal, which may still go on there. */
@@ -241,11 +257,13 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     /** The answer ended, however: nothing of it still asks or runs. */
     void end() {
-        AssistantJob ended = job.ended();
-        if (ended != job) become(ended);
+        become(AssistantJob::ended);
     }
 
-    private synchronized void become(@NonNull AssistantJob next) {
+    /** Each change is made of the job as it is then: what a program prints comes on a thread of its own. */
+    private synchronized void become(@NonNull UnaryOperator<AssistantJob> change) {
+        AssistantJob next = change.apply(job);
+        if (next == job) return;
         job = next;
         onChange.accept(next);
     }

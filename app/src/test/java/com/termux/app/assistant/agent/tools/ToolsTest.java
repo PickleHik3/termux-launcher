@@ -367,4 +367,16 @@ public class ToolsTest {
         // Nowhere to keep it: the output is cut, and nothing is promised.
         assertFalse(bash.run(args("command", "seq 1 9000"), context).text.contains("whole output"));
     }
+
+    @Test
+    public void whatAProgramLeftRunningPrintsAfterItsCallIsNobodysProgress() throws Exception {
+        bash().run(args("command", "echo now; (sleep 2.5; echo later) &"), context);
+        synchronized (progress) {
+            assertEquals("now\n", progress.toString());
+        }
+        Thread.sleep(1500);
+        synchronized (progress) {
+            assertEquals("now\n", progress.toString());
+        }
+    }
 }

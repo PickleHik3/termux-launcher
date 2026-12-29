@@ -22,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * Runs one command as a program of its own and returns what it printed and how it ended. Nothing can
@@ -257,7 +258,7 @@ public final class BashTool implements AgentTool {
                 String words = plain.take(piece);
                 if (words.isEmpty()) continue;
                 kept.add(words);
-                context.progress.accept(words);
+                kept.tell(context.progress, words);
             }
         } catch (IOException | RuntimeException ignored) {
             // The program ended or was ended: what came is what there is.
@@ -270,6 +271,7 @@ public final class BashTool implements AgentTool {
         private final StringBuilder tail = new StringBuilder();
         private final SavedOutput whole;
         private long dropped;
+        private boolean over;
 
         Kept(SavedOutput whole) {
             this.whole = whole;
@@ -277,7 +279,13 @@ public final class BashTool implements AgentTool {
 
         /** A program left in the background may print on; what it says then is nobody's. */
         synchronized void close() {
+            over = true;
             whole.close();
+        }
+
+        /** Shown while the call runs: after it, it would land on whatever step runs then. */
+        synchronized void tell(Consumer<String> progress, String words) {
+            if (!over) progress.accept(words);
         }
 
         synchronized void add(String piece) {
