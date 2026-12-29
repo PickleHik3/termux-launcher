@@ -27,10 +27,6 @@ public final class SettingsValuePreference extends Preference {
         setPersistent(false);
     }
 
-    public void setValue(@Nullable CharSequence value) {
-        setValue(value, false);
-    }
-
     /**
      * @param waiting the value is what the row waits for ("Needs a model"), not where it stands, and
      *                is drawn in the warning colour
