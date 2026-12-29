@@ -129,6 +129,13 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     the mood of an online model while Moods on the face is off. They are the ones the face wears
     while it watches the terminal, which come first while it does.
 
+16. **What a request takes is counted by its service** (2026-12-29): `assistant/usage` keeps the tokens of every online
+    request in the parts that are priced apart, summaries and stopped answers too, and what it cost: what the service
+    says, else the user's own price (`~/.assistant/prices.json`), else the list taken from pi's catalog, by service and
+    model. A price nobody knows is unknown, never nought, and tokens a service does not tell are guessed and marked so.
+    The numbers outlive the chat, for the money was spent. The length of a chat is the last count and a guess of what
+    came after it, where all of it was a guess before.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

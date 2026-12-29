@@ -29,6 +29,8 @@ public final class AgentTranscript {
     static final String OLD_ARGUMENTS = "{\"note\":\"(older arguments left out)\"}";
     /** A result or arguments shorter than this are never worth replacing. */
     private static final int WORTH_CUTTING = 400;
+    /** On an answer: how long the chat was with it, prompt and tools included, as its service counted. Never sent. */
+    private static final String MEASURED = "_tai_tokens";
     /** What a service wants back with a call. */
     private static final String EXTRA = "extra_content";
     /** The most of the window kept free for the answer. */
@@ -43,8 +45,11 @@ public final class AgentTranscript {
         @NonNull public final JSONArray messages;
         /** Older turns were left out whole. */
         public final boolean turnsLeftOut;
+        /** Nothing was left out: what the service counts is the length of the chat. */
+        final boolean whole;
 
-        Fit(@NonNull JSONArray messages, boolean turnsLeftOut) {
+        Fit(@NonNull JSONArray messages, boolean turnsLeftOut, boolean whole) {
+            this.whole = whole;
             this.messages = messages;
             this.turnsLeftOut = turnsLeftOut;
         }
@@ -74,6 +79,8 @@ public final class AgentTranscript {
         messages.clear();
         messages.add(message("user", AgentCompaction.SUMMARY + message.optString("summary")));
         for (JSONObject each : kept) {
+            // It was counted with all that the summary stands for now.
+            each.remove(MEASURED);
             if ("user".equals(each.optString("role")) && messages.size() == 1) addUser(each.optString("content"));
             else messages.add(each);
         }
@@ -84,6 +91,23 @@ public final class AgentTranscript {
         int total = 0;
         for (JSONObject message : messages) total += tokens(message);
         return total;
+    }
+
+    /** How long the chat is with {@code fixedTokens} of prompt and tools: as last counted, and what came since guessed. */
+    int length(int fixedTokens) {
+        int since = 0;
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            int counted = messages.get(i).optInt(MEASURED, 0);
+            if (counted > 0) return counted + since;
+            since += tokens(messages.get(i));
+        }
+        return fixedTokens + since;
+    }
+
+    /** Whether {@link #length} is more than a guess. */
+    boolean measured() {
+        for (JSONObject message : messages) if (message.optInt(MEASURED, 0) > 0) return true;
+        return false;
     }
 
     /** The messages a summary would replace, as text; null when the newest part is all there is. */
@@ -119,10 +143,12 @@ public final class AgentTranscript {
 
     /**
      * The model's answer; {@code calls} as {@code {id, name, arguments}}, empty for words alone.
-     * {@code thought}: what {@link StreamReply#thought} gave, null for nothing.
+     * {@code thought}: what {@link StreamReply#thought} gave, null for nothing. {@code measured}: how long the
+     * service counted the chat to be with it, 0 for not at all.
      */
-    void addAssistant(@NonNull String text, @NonNull List<StreamReply.Call> calls, @Nullable JSONObject thought) {
+    void addAssistant(@NonNull String text, @NonNull List<StreamReply.Call> calls, @Nullable JSONObject thought, int measured) {
         JSONObject message = message("assistant", text);
+        if (measured > 0) put(message, MEASURED, measured);
         if (thought != null) for (Iterator<String> keys = thought.keys(); keys.hasNext(); ) {
             String key = keys.next();
             put(message, key, thought.opt(key));
@@ -137,6 +163,10 @@ public final class AgentTranscript {
             put(message, "tool_calls", list);
         }
         added(message);
+    }
+
+    void addAssistant(@NonNull String text, @NonNull List<StreamReply.Call> calls, @Nullable JSONObject thought) {
+        addAssistant(text, calls, thought, 0);
     }
 
     void addResult(@NonNull String callId, @NonNull String text) {
@@ -188,6 +218,7 @@ public final class AgentTranscript {
             total += tokens(message);
         }
         int turn = lastIndexOf(sent, "user", sent.size());
+        boolean fits = total <= budget;
         for (int i = 0; i < turn && total > budget; i++) {
             JSONObject cut = cut(sent.get(i));
             if (cut == null) continue;
@@ -210,7 +241,7 @@ public final class AgentTranscript {
             total += tokens(cut) - tokens(sent.get(i));
             sent.set(i, cut);
         }
-        return new Fit(new JSONArray(sent), leftOut);
+        return new Fit(new JSONArray(sent), leftOut, fits);
     }
 
     /** {@code message} without what its model thought: only that model can read it. */

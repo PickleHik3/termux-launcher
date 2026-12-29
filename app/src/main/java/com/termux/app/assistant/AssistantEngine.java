@@ -24,6 +24,11 @@ import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
+import com.termux.app.assistant.usage.ContextUsage;
+import com.termux.app.assistant.usage.PriceFiles;
+import com.termux.app.assistant.usage.UsageLedger;
+import com.termux.app.assistant.usage.UsageMeter;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -75,6 +80,10 @@ public final class AssistantEngine implements Conversation.Runner {
         default void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
         }
 
+        /** An online request of the answer ended, and {@link #usage} knows what it took. */
+        default void onUsageChanged(long chatId, long messageId) {
+        }
+
         /**
          * A question the engine accepted could not be stored (its chat is gone): no answer will
          * come, and the text is handed back.
@@ -113,6 +122,8 @@ public final class AssistantEngine implements Conversation.Runner {
     private AssistantApprovals approvals = AssistantApprovals.shared();
     /** How an online model that takes tools is answered (ADR 0078); null means every model is guided. */
     @Nullable private volatile AssistantAgent agent;
+    /** Writes down what online requests take; null for nobody. */
+    @Nullable private volatile UsageMeter meter;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
     /** The answer each chat has now, the one that began first first. Guarded by {@link #lock}. */
@@ -258,9 +269,66 @@ public final class AssistantEngine implements Conversation.Runner {
             AssistantShells.shared().setAtWork(sInstance::isGenerating);
             sInstance.setAgent(AssistantAgent.forApp(app, () -> deviceRegistry(app), AssistantCards.shared(),
                 AssistantShells.shared()));
+            sInstance.setMeter(new UsageMeter(sInstance.usage(), new PriceFiles(app, new java.io.File(
+                com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/prices.json")), System::currentTimeMillis));
             sInstance.setMissed(new AssistantMissedSource(app));
         }
         return sInstance;
+    }
+
+    void setMeter(@Nullable UsageMeter meter) {
+        this.meter = meter;
+    }
+
+    /** What the online requests took, by answer, chat, day, model or service. Off the main thread. */
+    @NonNull
+    public UsageLedger usage() {
+        return store.usage();
+    }
+
+    /**
+     * How much of its model's window the chat takes now; null for a chat that is not an agent's, whose
+     * model gets only what fits. Off the main thread.
+     */
+    @Nullable
+    public ContextUsage contextUsage(long chatId) {
+        AssistantAgent agent = this.agent;
+        String modelId = modelId();
+        if (agent == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return null;
+        String name = nameOf(modelId);
+        return AgentLoop.contextOf(transcript(chatId, store.messages(chatId), tells(true)), agent.system(chatId, name, moodLine(modelId)),
+            agent.tools, agent.activated(chatId), agent.window(name), agent.compaction());
+    }
+
+    /** Whether a summary of the notifications in the chat may be sent on. */
+    private boolean tells(boolean remote) {
+        AssistantMissedSource notifications = missedSource;
+        return !remote || notifications != null && Boolean.TRUE.equals(notifications.sends());
+    }
+
+    /** The model as its service names it. */
+    @NonNull
+    private static String nameOf(@NonNull String modelId) {
+        return modelId.startsWith(TaiRemoteProvider.MODEL_PREFIX) ? modelId.substring(TaiRemoteProvider.MODEL_PREFIX.length()) : modelId;
+    }
+
+    /** Starts a request of {@code g}'s, metered when its model is online. */
+    @NonNull
+    private ChatTransport.Call start(Generation g, @NonNull String body, @NonNull FeatureRequest.Sink sink,
+                                     @NonNull UsageLedger.Purpose purpose) throws Exception {
+        UsageMeter meter = this.meter;
+        String model;
+        try {
+            model = new JSONObject(body).optString("model");
+        } catch (JSONException e) {
+            model = "";
+        }
+        if (meter == null || !TaiCallerRequests.isRemoteModel(g.modelId)) return transport.start(body, sink);
+        Supplier<String> address = serverAddress;
+        String at = address == null ? null : address.get();
+        return meter.start(transport, body, sink, g.chatId, g.messageId, purpose, at == null ? "" : at, nameOf(model), () -> notifier.execute(() -> {
+            for (Listener l : listeners) l.onUsageChanged(g.chatId, g.messageId);
+        }));
     }
 
     void setMissed(@Nullable AssistantMissedSource source) {
@@ -737,7 +805,7 @@ public final class AssistantEngine implements Conversation.Runner {
         String modelId = g.modelId;
         boolean remote = TaiCallerRequests.isRemoteModel(modelId);
         AssistantMissedSource notifications = missedSource;
-        boolean tells = !remote || notifications != null && Boolean.TRUE.equals(notifications.sends());
+        boolean tells = tells(remote);
         List<AssistantMessage> history = withoutCards(stored, tells);
         if (tells) for (AssistantMessage m : stored) g.tellsNotifications |= AssistantMissed.isCard(m.card);
         String request = lastUserText(history);
@@ -839,6 +907,19 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
+    /** The chat as an agent's model is sent it. */
+    @NonNull
+    private AgentTranscript transcript(long chatId, @NonNull List<AssistantMessage> stored, boolean tells) {
+        java.util.Map<Long, List<String>> steps = store.agentSteps(chatId);
+        // An agent's answer is sent as what it did, whatever became of its card; any other card as before.
+        List<AssistantMessage> plain = new java.util.ArrayList<>(stored.size());
+        for (AssistantMessage m : stored) {
+            plain.add(m.card != null && steps.containsKey(m.id)
+                ? new AssistantMessage(m.id, m.chatId, m.role, m.text, m.state, m.errorCode, m.createdMs) : m);
+        }
+        return AssistantAgentTurn.transcript(withoutCards(plain, tells), steps);
+    }
+
     /**
      * Answers as an agent (ADR 0078): the model is given the chat with all its tools were asked and
      * returned, and works with them until it answers in words. Each step is kept as it is made.
@@ -846,16 +927,8 @@ public final class AssistantEngine implements Conversation.Runner {
     private void agentAnswer(Generation g, @NonNull AssistantAgent agent, @NonNull String modelId,
                              @NonNull List<AssistantMessage> stored, boolean tells) {
         agent.prepare();
-        String name = modelId.startsWith(TaiRemoteProvider.MODEL_PREFIX)
-            ? modelId.substring(TaiRemoteProvider.MODEL_PREFIX.length()) : modelId;
-        java.util.Map<Long, List<String>> steps = store.agentSteps(g.chatId);
-        // An agent's answer is sent as what it did, whatever became of its card; any other card as before.
-        List<AssistantMessage> plain = new java.util.ArrayList<>(stored.size());
-        for (AssistantMessage m : stored) {
-            plain.add(m.card != null && steps.containsKey(m.id)
-                ? new AssistantMessage(m.id, m.chatId, m.role, m.text, m.state, m.errorCode, m.createdMs) : m);
-        }
-        AgentTranscript transcript = AssistantAgentTurn.transcript(withoutCards(plain, tells), steps);
+        String name = nameOf(modelId);
+        AgentTranscript transcript = transcript(g.chatId, stored, tells);
         AssistantTerminal shell = terminal;
         String shown = shell == null ? null : AssistantTerminalTools.shown(shell.shared(g.chatId), agent.window(name));
         if (shown != null) {
@@ -880,10 +953,10 @@ public final class AssistantEngine implements Conversation.Runner {
             resetRound(g);
             g.errorCode = null;
             stopIfUnfit(g);
-            ChatTransport.Call call = transport.start(body, event -> {
+            ChatTransport.Call call = start(g, body, event -> {
                 onEvent(g, event);
                 sink.onEvent(event);
-            });
+            }, UsageLedger.Purpose.ANSWER);
             g.call = call;
             if (g.stopped) cancelCall(g);
             return call;
@@ -894,7 +967,7 @@ public final class AssistantEngine implements Conversation.Runner {
             g.call = null;
             g.cancelSent.set(false);
             stopIfUnfit(g);
-            ChatTransport.Call call = transport.start(body, sink);
+            ChatTransport.Call call = start(g, body, sink, UsageLedger.Purpose.SUMMARY);
             g.call = call;
             if (g.stopped) cancelCall(g);
             return call;
@@ -1146,7 +1219,8 @@ public final class AssistantEngine implements Conversation.Runner {
         g.call = null;
         g.cancelSent.set(false);
         try {
-            ChatTransport.Call call = transport.start(body, event -> onEvent(g, event));
+            ChatTransport.Call call = start(g, body, event -> onEvent(g, event),
+                g.missed != null ? UsageLedger.Purpose.MISSED : UsageLedger.Purpose.ANSWER);
             g.call = call;
             // A Stop that came before the request existed.
             if (g.stopped) cancelCall(g);

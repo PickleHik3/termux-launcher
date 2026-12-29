@@ -3,6 +3,8 @@ package com.termux.app.assistant.agent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.usage.TokenUsage;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -41,10 +43,14 @@ final class StreamReply {
 
     /** Whether the service cut the reply off at the most a model may write: what it was saying or calling is not whole. */
     boolean cutOff;
+    /** What the service says it took; null while it has not said. */
+    @Nullable TokenUsage usage;
 
     /** Takes in a chunk of a stream, or a whole reply ({@code message} where a chunk has {@code delta}). */
     void add(@Nullable JSONObject chunk) {
         if (chunk == null) return;
+        TokenUsage told = TokenUsage.read(chunk.optJSONObject("usage"));
+        if (told != null) usage = told;
         JSONArray choices = chunk.optJSONArray("choices");
         JSONObject choice = choices == null ? null : choices.optJSONObject(0);
         if (choice == null) return;

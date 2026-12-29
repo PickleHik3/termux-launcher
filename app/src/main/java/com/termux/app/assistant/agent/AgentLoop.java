@@ -8,6 +8,8 @@ import com.termux.ai.TaiRemoteClient;
 import com.termux.app.assistant.ChatTransport;
 import com.termux.app.assistant.ContextFitter;
 
+import com.termux.app.assistant.usage.ContextUsage;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -157,8 +159,9 @@ public final class AgentLoop {
             AtomicBoolean passing = new AtomicBoolean();
             AtomicBoolean unreached = new AtomicBoolean();
             ChatTransport.Call call;
+            boolean[] whole = new boolean[1];
             try {
-                call = transport.start(body(request, model, transcript, context, last).toString(), event -> {
+                call = transport.start(body(request, model, transcript, context, last, whole).toString(), event -> {
                     switch (event.type) {
                         case WAITING:
                         case LOADING:
@@ -212,14 +215,15 @@ public final class AgentLoop {
             }
             retries = 0;
             String said = reply.text.toString();
+            int measured = whole[0] && reply.usage != null ? reply.usage.total() : 0;
             List<StreamReply.Call> calls = reply.calls();
             if (calls.isEmpty() || last) {
-                if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(model));
+                if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(model), measured);
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
                 return new Outcome(reply.cutOff ? End.CUT_OFF : said.trim().isEmpty() ? End.EMPTY : End.ANSWERED, worked);
             }
             for (int i = 0; i < calls.size(); i++) if (calls.get(i).id.isEmpty()) calls.get(i).id = "call_" + step + "_" + i;
-            transcript.addAssistant(said, calls, reply.thought(model));
+            transcript.addAssistant(said, calls, reply.thought(model), measured);
             listener.onStep(said);
             cuts = reply.cutOff ? cuts + 1 : 0;
             if (reply.cutOff) {
@@ -322,15 +326,28 @@ public final class AgentLoop {
             || said.contains("input is too long") || said.contains("reduce the length") || said.contains("exceeds the model");
     }
 
+    private static int length(AgentTranscript transcript, String system, ToolRegistry tools, java.util.Set<String> activated) {
+        String schemas;
+        try {
+            schemas = tools.schemas(activated).toString();
+        } catch (JSONException e) {
+            schemas = "";
+        }
+        return transcript.length(ContextFitter.estimateTokens(system) + ContextFitter.estimateTokens(schemas));
+    }
+
+    /** How much of a window of {@code windowTokens} the chat takes as it stands. */
+    @NonNull
+    public static ContextUsage contextOf(@NonNull AgentTranscript transcript, @NonNull String system, @NonNull ToolRegistry tools,
+                                         @NonNull java.util.Set<String> activated, int windowTokens, @NonNull AgentCompaction.Settings compaction) {
+        return new ContextUsage(length(transcript, system, tools, activated), windowTokens,
+            compaction.enabled ? compaction.threshold(windowTokens) : 0, transcript.measured());
+    }
+
     /** When the chat has outgrown the window, or the length the user set, its older part is summed up. */
     private void sumUpIfDue(Request request, AgentTranscript transcript, ToolContext context, Listener listener) {
-        int fixed;
-        try {
-            fixed = ContextFitter.estimateTokens(request.system) + ContextFitter.estimateTokens(tools.schemas(context.activated).toString());
-        } catch (JSONException e) {
-            return;
-        }
-        if (!AgentCompaction.due(transcript.tokens(), fixed, request.windowTokens, request.compaction)) return;
+        int length = length(transcript, request.system, tools, context.activated);
+        if (!AgentCompaction.due(length, request.windowTokens, request.compaction)) return;
         sumUp(request, transcript, context, listener,
             request.compaction.keep(request.compaction.threshold(request.windowTokens)));
     }
@@ -372,12 +389,14 @@ public final class AgentLoop {
     }
 
     @NonNull
-    private JSONObject body(Request request, String model, AgentTranscript transcript, ToolContext context, boolean last) throws JSONException {
+    private JSONObject body(Request request, String model, AgentTranscript transcript, ToolContext context, boolean last,
+                            boolean[] whole) throws JSONException {
         JSONArray schemas = last ? new JSONArray() : tools.schemas(context.activated);
         String system = last ? request.system + "\n\nYou have used all the steps of this answer. Call nothing more: "
             + "say in a few sentences what is done and what is left." : request.system;
         int fixed = ContextFitter.estimateTokens(system) + ContextFitter.estimateTokens(schemas.toString());
         AgentTranscript.Fit fit = transcript.fit(request.windowTokens, fixed, model);
+        whole[0] = fit.whole;
         JSONArray messages = new JSONArray();
         messages.put(new JSONObject().put("role", "system").put("content",
             fit.turnsLeftOut ? system + "\n\n(The start of this chat no longer fits and was left out.)" : system));

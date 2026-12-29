@@ -71,9 +71,9 @@ public final class AgentCompaction {
     private AgentCompaction() {
     }
 
-    /** Whether a chat of {@code chatTokens} with {@code fixedTokens} of prompt and tools is due for a summary. */
-    static boolean due(int chatTokens, int fixedTokens, int windowTokens, @NonNull Settings settings) {
-        return settings.enabled && chatTokens + fixedTokens > settings.threshold(windowTokens);
+    /** Whether a chat of {@code tokens}, prompt and tools included, is due for a summary. */
+    static boolean due(int tokens, int windowTokens, @NonNull Settings settings) {
+        return settings.enabled && tokens > settings.threshold(windowTokens);
     }
 
     /**

@@ -89,4 +89,19 @@ public class AgentTranscriptTest {
         assertEquals("b", sent.getJSONObject(3).getString("tool_call_id"));
         assertTrue(sent.getJSONObject(3).getString("content").startsWith("Interrupted"));
     }
+
+    @Test
+    public void theLengthIsTheLastCountAndAGuessOfWhatCameAfter() {
+        AgentTranscript t = twoTurns();
+        assertEquals(500 + t.tokens(), t.length(500));
+        assertFalse(t.measured());
+        t.addAssistant("did two", List.of(), null, 9000);
+        assertEquals(9000, t.length(500));
+        t.addUser("third");
+        assertTrue(t.length(500) > 9000 && t.length(500) < 9050);
+        // Counted with what the summary replaced, it says nothing any more.
+        t.sumUp("SUM", 10);
+        assertFalse(t.measured());
+        assertTrue(t.length(500) < 1000);
+    }
 }

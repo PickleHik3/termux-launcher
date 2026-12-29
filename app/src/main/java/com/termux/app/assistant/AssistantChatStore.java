@@ -9,6 +9,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.usage.UsageLedger;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -57,6 +59,8 @@ public final class AssistantChatStore implements Conversation.Store {
             db = null;
         }
     }
+
+    private final UsageLedger usage = new UsageLedger(this, this::getDb);
 
     @Nullable
     private synchronized SQLiteDatabase getDb() {
@@ -111,6 +115,7 @@ public final class AssistantChatStore implements Conversation.Store {
             opened.execSQL("CREATE TABLE IF NOT EXISTS agent_steps ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_steps_chat ON agent_steps(chat_id, id)");
+            UsageLedger.create(opened);
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
             opened.update("messages", stopped, "state = ?",
@@ -121,6 +126,12 @@ public final class AssistantChatStore implements Conversation.Store {
             db = null;
         }
         return db;
+    }
+
+    /** What the Assistant's online requests took. It is kept beside the chats and outlives them. */
+    @NonNull
+    public UsageLedger usage() {
+        return usage;
     }
 
     /** Makes a new, empty chat; its title comes from the first user message. Returns its id, or -1. */

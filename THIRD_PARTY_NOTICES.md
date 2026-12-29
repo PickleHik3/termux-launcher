@@ -256,9 +256,9 @@ project.
   `RecognizerIntent` to whichever recognizer app the device provides. No recognizer SDK is linked
   into the APK.
 - **[pi](https://github.com/earendil-works/pi)** model catalog (`pi-ai`) — MIT — Copyright the pi
-  authors. The context window of each online model the Assistant knows, in
-  `app/src/main/assets/assistant/model-windows.json`, is taken from it by
-  `scripts/update-model-windows.py`: the model's name and one number, nothing else.
+  authors. The context window and the prices of each online model the Assistant knows, in
+  `app/src/main/assets/assistant/model-windows.json` and `model-prices.json`, are taken from it by
+  `scripts/update-model-windows.py`: names and numbers, nothing else.
 - **Online model** — optional and off by default. The user supplies an OpenAI-compatible
   endpoint and their own API key; no key or provider SDK ships with the app.
 
