@@ -214,8 +214,9 @@ public final class TaiFeaturePlan {
             ? TaiTierPolicy.WithoutModel.NONE : resolution.without;
         // Local goes first: the provider is the fallback of a local-first routing, and of Automatic only.
         // A model on the phone the user picked, or no model at all, is a choice to keep the text here.
+        // Tidy dictation has no such fallback: its text goes online only on the user's own pick.
         String routedFallback = models.remote().prefersRemote() || modelReason == Reason.PICK
-            ? null : models.remoteModelFor(feature);
+            || !TaiFunctionModels.automaticGoesOnline(feature) ? null : models.remoteModelFor(feature);
         Residency residency = residencyFor(feature, residents, nowMs, memoryTight);
 
         if (resolution.isRemote()) {

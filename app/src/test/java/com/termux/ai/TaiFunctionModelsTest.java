@@ -286,6 +286,13 @@ public class TaiFunctionModelsTest {
         assertEquals(E4B, models.resolve(TaiFunction.ASSISTANT).modelId);
         // The audio functions stay local.
         assertFalse(TaiFunctionModels.isRemote(models.resolve(TaiFunction.EMBEDDINGS).modelId));
+        // Tidy dictation sends what was said: Automatic keeps it on the phone, and only a pick sends it online.
+        assertEquals(E2B, models.resolve(TaiFunction.TIDY_DICTATION).modelId);
+        models.set(TaiFunction.TIDY_DICTATION, "remote/gpt-x");
+        Resolution tidy = models.resolve(TaiFunction.TIDY_DICTATION);
+        assertEquals("remote/gpt-x", tidy.modelId);
+        assertEquals(Source.PICK, tidy.source);
+        models.set(TaiFunction.TIDY_DICTATION, "");
         // Not configured: the preference means nothing.
         remoteConfigured = false;
         models.set(TaiFunction.ASSISTANT, "");

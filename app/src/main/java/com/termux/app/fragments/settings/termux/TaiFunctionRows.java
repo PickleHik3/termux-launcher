@@ -214,7 +214,8 @@ final class TaiFunctionRows {
      */
     static boolean bothCanAnswer(@NonNull TaiFunctionModels models) {
         for (TaiFunction feature : ROW_FUNCTIONS) {
-            if (models.remoteModelFor(feature) != null && !models.candidates(feature).isEmpty()) return true;
+            if (TaiFunctionModels.automaticGoesOnline(feature) && models.remoteModelFor(feature) != null
+                && !models.candidates(feature).isEmpty()) return true;
         }
         return false;
     }

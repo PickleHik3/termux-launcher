@@ -124,8 +124,9 @@ public class TaiPreferencesFragmentTest {
         assertTrue(online.isVisible());
         assertEquals("the row is named as the model", "Groq · gpt-oss-120b", String.valueOf(online.getTitle()));
         assertEquals("Online", value(page, "tai_feature_assistant"));
-        assertEquals("and says what runs on it", "Online · Assistant, Tidy dictation, App categories",
-            String.valueOf(online.getSummary()));
+        assertEquals("and says what runs on it: not Tidy dictation, which nobody picked it for",
+            "Online · Assistant, App categories", String.valueOf(online.getSummary()));
+        assertEquals("Raw text", value(page, "tai_feature_tidy_dictation"));
         assertNull("a model is set up: not \"No models yet\"", page.findPreference("tai_model_centre").getSummary());
         assertFalse("nothing on the phone for Local to mean",
             page.findPreference("tai_remote_routing_row").isVisible());
