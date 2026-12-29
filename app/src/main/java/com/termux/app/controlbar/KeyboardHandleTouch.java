@@ -159,7 +159,12 @@ public final class KeyboardHandleTouch {
                 // gesture ends as a cancel does (a drag settles from where it was let go, without
                 // a fling; no tap, no swipe), and the other finger never takes it over.
                 int index = ev.getActionIndex();
-                end(rawY(ev, index) - mDownY);
+                float dy = rawY(ev, index) - mDownY;
+                if (mTaken) {
+                    letGo();
+                    // A swipe from the keys had already come its whole way.
+                    releaseTaken(dy, 0f);
+                } else end(dy);
                 return true;
             }
             case MotionEvent.ACTION_UP: {
@@ -169,10 +174,7 @@ public final class KeyboardHandleTouch {
                     end(0f);
                     return true;
                 }
-                mTracking = false;
-                mPointerId = MotionEvent.INVALID_POINTER_ID;
-                setPressed(false);
-                cancelLongPress();
+                letGo();
                 // The popup took this press: neither a tap nor a swipe.
                 if (mLongPress.fired()) return true;
                 float dy = rawY(ev, index) - mDownY;
@@ -183,14 +185,8 @@ public final class KeyboardHandleTouch {
                     vy = mVelocity.getYVelocity(ev.getPointerId(index));
                 }
                 if (mTaken) {
-                    boolean away = KeyboardHandle.putsAway(dy, vy, mDensity);
-                    // Away as if flicked: the way over the keys is not in what the drag has moved.
-                    if (away) vy = Math.max(vy, KeyboardHandle.FLING_DP_PER_SEC * mDensity);
-                    else if (!mDragging) return true;
-                    if (!mDragging) {
-                        mListener.onSwiped(KeyboardHandle.Swipe.DOWN);
-                        return true;
-                    }
+                    releaseTaken(dy, vy);
+                    return true;
                 }
                 if (mDragging) {
                     mDragging = false;
@@ -223,12 +219,27 @@ public final class KeyboardHandleTouch {
         }
     }
 
-    /** The gesture ends without a tap or a swipe: a drag settles {@code dyPx} from the down, no fling. */
-    private void end(float dyPx) {
+    /** The finger is no longer the handle's; what its drag comes to is the caller's. */
+    private void letGo() {
         mTracking = false;
         mPointerId = MotionEvent.INVALID_POINTER_ID;
         setPressed(false);
         cancelLongPress();
+    }
+
+    /** The release of a touch taken from the keys ({@link #take}), {@code dy} px on from there. */
+    private void releaseTaken(float dy, float vy) {
+        boolean away = KeyboardHandle.putsAway(dy, vy, mDensity);
+        if (mDragging) {
+            mDragging = false;
+            // Away as if flicked: the way over the keys is not in what the drag has moved.
+            mListener.onDragEnd(dy, away ? Math.max(vy, KeyboardHandle.FLING_DP_PER_SEC * mDensity) : vy);
+        } else if (away) mListener.onSwipedOverKeys();
+    }
+
+    /** The gesture ends without a tap or a swipe: a drag settles {@code dyPx} from the down, no fling. */
+    private void end(float dyPx) {
+        letGo();
         if (mDragging) {
             mDragging = false;
             mListener.onDragEnd(dyPx, 0f);

@@ -567,6 +567,36 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals("the next press turns it off", Boolean.FALSE, mActivity.toggleMouseMode());
     }
 
+    /** The handle over the touchpad puts it away, whether the pad or the keys stand in it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theHandlePutsTheTouchpadAway() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        assertTrue("the pad stands in the keyboard", mController.isVisible());
+        com.termux.app.controlbar.KeyboardHandle.Listener handle =
+            ReflectionHelpers.callInstanceMethod(mActivity, "keyboardHandleListener");
+        handle.onSwiped(com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
+        assertFalse(mController.isVisible());
+    }
+
+    /** A long swipe down over the keys in front of the touchpad brings the pad back, as Back does. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void aSwipeOverTheKeysGivesTheTouchpadItsPlaceBack() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        assertTrue("the keyboard key", mActivity.toggleDisplayFrameKeyboard());
+        com.termux.app.controlbar.KeyboardHandle.Listener handle =
+            ReflectionHelpers.callInstanceMethod(mActivity, "keyboardHandleListener");
+        handle.onSwipedOverKeys();
+        assertTrue(mController.isVisible());
+        com.termux.app.x11.DisplayFrameContentPolicy frame = ReflectionHelpers.getField(mActivity, "mFrameContent");
+        assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
+    }
+
     /** The keys were in front of the touchpad when the keyboard was put away: the touchpad comes, not the keys. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test

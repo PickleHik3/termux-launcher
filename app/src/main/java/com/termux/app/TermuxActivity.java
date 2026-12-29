@@ -27021,18 +27021,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
             } else if (swipe == com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN) {
-                // No handle stands under the open drawer or in the Touchpad's card: this is a swipe
-                // over the keys, and they hold the keyboard themselves, so it goes as Back sends it.
-                if (mSheets.isAppDrawerEngaged() || mTouchpad.isDisplayTouchpadFrame()) {
-                    hideKeyboardByHand();
-                    return;
-                }
                 putKeyboardAwayByUser();
                 // An open palette on Home goes with it, as in Home's own swipe down
                 // (applyHomeKeyboardSwipe): no peek card is left there to type in it again.
                 com.termux.app.terminal.TerminalCommandPaletteController palette = paletteOnHome();
                 if (palette != null) palette.collapse();
             }
+        }
+
+        @Override public void onSwipedOverKeys() {
+            // The open drawer and the Touchpad's card hold the keyboard themselves: down as Back sends it.
+            if (mSheets.isAppDrawerEngaged() || mTouchpad.isDisplayTouchpadFrame()) hideKeyboardByHand();
+            else onSwiped(com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
         }
 
         @Override public int onDragBegin(boolean opening) {

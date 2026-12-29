@@ -1413,7 +1413,8 @@ public class Keyboard2View extends View
           KeyboardData.Key key = getKeyForPress(tx, ty);
           if (key != null)
           {
-            startTouchFx(event.getPointerId(p), key, tx, ty, event.getTouchMajor(p));
+            startTouchFx(event.getPointerId(p), key, tx, ty,
+                ty + event.getRawY() - event.getY(), event.getTouchMajor(p));
             _pointers.onTouchDown(tx, ty, event.getPointerId(p), key);
             if (_config.swipeTrailEnabled)
               _trails.put(event.getPointerId(p), new Trail(tx, ty));
@@ -1460,10 +1461,7 @@ public class Keyboard2View extends View
       _swipeDownTaken = false;
     else if (!_swipeDownTaken && _swipeDownHost != null && _tc != null
         && (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)
-        && event.getPointerCount() == 1
-        && _pointers.isLongSwipeDown(event.getPointerId(0), event.getX(), event.getY(),
-          Math.max(LONG_SWIPE_ROWS * _tc.row_height,
-            LONG_SWIPE_MIN_SWIPES * _config.swipeDistancePx))
+        && event.getPointerCount() == 1 && wentFarDown(event)
         && _swipeDownHost.takeSwipeDown(event))
     {
       _swipeDownTaken = true;
@@ -1487,7 +1485,18 @@ public class Keyboard2View extends View
     return true;
   }
 
-  private void startTouchFx(int pointerId, KeyboardData.Key key, float x, float y,
+  /** Whether the lone finger of [event] went far enough down, over the keys and on the screen: a
+      keyboard on its way up passes under a finger that stands still. */
+  private boolean wentFarDown(MotionEvent event)
+  {
+    TouchFx fx = _touchFx.get(event.getPointerId(0));
+    float far = Math.max(LONG_SWIPE_ROWS * _tc.row_height,
+        LONG_SWIPE_MIN_SWIPES * _config.swipeDistancePx);
+    return fx != null && event.getRawY() - fx.downScreenY >= far
+      && _pointers.isLongSwipeDown(event.getPointerId(0), event.getX(), event.getY(), far);
+  }
+
+  private void startTouchFx(int pointerId, KeyboardData.Key key, float x, float y, float screenY,
       float contactPx)
   {
     TouchFx previous = _touchFx.get(pointerId);
@@ -1495,6 +1504,7 @@ public class Keyboard2View extends View
       releaseTouchFx(previous, SystemClock.uptimeMillis());
     TouchFx fx = new TouchFx(key, x, y, SystemClock.uptimeMillis());
     fx.contactPx = contactPx > 0f ? contactPx : 0f;
+    fx.downScreenY = screenY;
     _touchFx.put(pointerId, fx);
   }
 
@@ -2966,6 +2976,8 @@ public class Keyboard2View extends View
     final long downAt;
     /** Contact size at finger-down, in px; 0 when the screen reports none. */
     float contactPx;
+    /** Where on the screen the finger went down: the keyboard may be moving under it. */
+    float downScreenY;
     float x;
     float y;
     boolean swiped;

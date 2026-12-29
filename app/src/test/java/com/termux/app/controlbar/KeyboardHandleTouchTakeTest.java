@@ -33,6 +33,7 @@ public class KeyboardHandleTouchTakeTest {
     private int travel = 600;
     private final KeyboardHandleTouch touch = new KeyboardHandleTouch(context, new KeyboardHandle.Listener() {
         @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { calls.add("swipe " + swipe); }
+        @Override public void onSwipedOverKeys() { calls.add("swipe over keys"); }
         @Override public int onDragBegin(boolean opening) { calls.add("begin " + opening); return travel; }
         @Override public void onDrag(float dyPx) { calls.add("drag " + Math.round(dyPx)); }
         @Override public void onDragEnd(float dyPx, float vyPxPerSec) {
@@ -74,8 +75,30 @@ public class KeyboardHandleTouchTakeTest {
     @Test
     public void whereItCannotFollowTheReleaseDecides() {
         travel = 0;
-        assertEquals(Arrays.asList("begin false", "swipe DOWN"), taken(30f));
+        assertEquals(Arrays.asList("begin false", "swipe over keys"), taken(30f));
         assertEquals(Arrays.asList("begin false"), taken(30f, -40f * density));
+    }
+
+    /** The swiping finger lifts with the other thumb already on a key. */
+    @Test
+    public void aSecondFingerOnTheKeysDoesNotBringItBack() {
+        for (int way : new int[] {600, 0}) {
+            travel = way;
+            calls.clear();
+            touch.take(view, MotionEvent.obtain(0L, 1000L, MotionEvent.ACTION_MOVE, 100f, 300f, 0));
+            MotionEvent.PointerProperties[] ids = new MotionEvent.PointerProperties[2];
+            MotionEvent.PointerCoords[] at = new MotionEvent.PointerCoords[2];
+            for (int i = 0; i < 2; i++) {
+                ids[i] = new MotionEvent.PointerProperties();
+                ids[i].id = i;
+                at[i] = new MotionEvent.PointerCoords();
+                at[i].x = 100f + 300f * i;
+                at[i].y = 310f;
+            }
+            touch.onTouchEvent(view, MotionEvent.obtain(0L, 1100L, MotionEvent.ACTION_POINTER_UP, 2, ids, at,
+                0, 0, 1f, 1f, 0, 0, 0, 0));
+            assertEquals(Arrays.asList("begin false", way > 0 ? "end 10 flicked down" : "swipe over keys"), calls);
+        }
     }
 
     @Test

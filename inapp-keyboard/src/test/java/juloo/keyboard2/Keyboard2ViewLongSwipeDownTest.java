@@ -133,6 +133,17 @@ public class Keyboard2ViewLongSwipeDownTest
     touch(MotionEvent.ACTION_CANCEL, 100f, TOP);
   }
 
+  /** The keyboard rises under a finger held still, which goes down over the keys but not on the screen. */
+  @Test
+  public void aTapWhileTheKeyboardRisesIsNoSwipe()
+  {
+    onScreen(MotionEvent.ACTION_DOWN, 900f, 900f - TOP);
+    onScreen(MotionEvent.ACTION_MOVE, 900f, 900f - TOP - 100f);
+    onScreen(MotionEvent.ACTION_MOVE, 900f, 900f - TOP - 220f);
+    onScreen(MotionEvent.ACTION_UP, 900f, 900f - TOP - 220f);
+    assertEquals(false, calls.contains("asked"));
+  }
+
   @Test
   public void aHostThatRefusesLeavesTheKeyItsSwipe()
   {
@@ -153,6 +164,15 @@ public class Keyboard2ViewLongSwipeDownTest
   private void touch(int action, float x, float y)
   {
     MotionEvent event = MotionEvent.obtain(0L, 0L, action, x, y, 0);
+    view.onTouch(view, event);
+    event.recycle();
+  }
+
+  /** A finger at [screenY] on the screen, the keyboard's top at [viewTop]. */
+  private void onScreen(int action, float screenY, float viewTop)
+  {
+    MotionEvent event = MotionEvent.obtain(0L, 0L, action, 100f, screenY, 0);
+    event.offsetLocation(0f, -viewTop);
     view.onTouch(view, event);
     event.recycle();
   }

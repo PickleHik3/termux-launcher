@@ -33,6 +33,11 @@ public final class KeyboardHandle {
         /** A released swipe or tap: up shows the launcher's keyboard, down puts it away for now. */
         void onSwiped(@NonNull Swipe swipe);
 
+        /** A long swipe down over the keys was let go where the keyboard could not follow it: away with it. */
+        default void onSwipedOverKeys() {
+            onSwiped(Swipe.DOWN);
+        }
+
         /**
          * A drag began, going up ({@code opening}) or down: the keyboard's height in px the finger
          * moves it over, or 0 where it cannot follow, and the release is then a swipe.
