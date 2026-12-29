@@ -33,6 +33,8 @@ final class ConversationFakes {
         long nextMessage = 100;
         long now = 1000;
         boolean refuseCreate;
+        /** How often a chat's messages were read. */
+        int reads;
 
         long add(String title) {
             long id = nextId++;
@@ -63,6 +65,7 @@ final class ConversationFakes {
         }
 
         @NonNull @Override public List<AssistantMessage> messages(long chatId) {
+            reads++;
             List<AssistantMessage> m = messages.get(chatId);
             return m == null ? Collections.<AssistantMessage>emptyList() : new ArrayList<>(m);
         }
@@ -125,6 +128,10 @@ final class ConversationFakes {
 
         void emitRejected(long chat, String text) {
             for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onSendRejected(chat, text);
+        }
+
+        void emitHandled(long chat, String text) {
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onHandled(chat, text);
         }
 
         @Override public boolean send(long chatId, @NonNull String text) {

@@ -44,7 +44,10 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
 6. **The system prompt is short and the user's to change** (Settings), with a reset. The app adds
    what only it knows and the user need not write: the phone, the shell, the prefix, the date, where
    the guide lies. It is the same for every request of a chat.
-7. **A chat keeps what its tools were asked and what they returned**, and sends it again with the
+7. **A chat keeps what its tools were asked and what they returned** (a deleted chat keeps nothing: a call that ends
+   afterwards is not stored, and what an older build's delete left goes when the store is opened; a summary that may
+   tell of notifications is not sent once they may not leave the phone, and what it stood for is sent in its place;
+   a newest step with more results than stay word for word stays whole), and sends it again with the
    next question. When it no longer fits, its older part is summed up as pi does it: the newest
    20 000 tokens stay word for word, the model writes the rest down once, and the summary stands in
    its place. This starts when 16 384 tokens of the window are left, or at a length the user set;
@@ -79,6 +82,12 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    one is a guess from its words, once it is taken apart as a shell does it (`ShellLine`, `BashRisk`, `CommandRisk`),
    and from what the shell and Python scripts it runs would do (`PythonRisk`); one that cannot be taken apart asks. The card then shows the lines that made it ask. It is a seat belt for mistakes, not a wall:
    a program in another language, or a path only running it would tell, is not seen through.
+   What reaches past the app (the developer, 2026-12-29): `rish`, `adb` and `su` are looked into, and what they are told
+   is judged (`PhoneRisk`). Opening and looking runs as elsewhere, but for root, which asks whatever it is for. What
+   changes the phone asks each time in every mode, and so does a command not known there, since no list of what harms is
+   whole, and any script that names `rish`, `adb`, `su` or their kin. A factory reset, flashing and unlocking the
+   bootloader, and a restart into it or into recovery, are never run and never asked about (`Risk.NEVER`): the model gives the user the command with a warning.
+
 9. **A settings change asks with its card** in Ask and Auto, as in ADR 0035, and the card's
    "Allow for this chat" is its "don't ask again": later changes of that chat then apply at once. In Full they apply at
    once from the first. Either way each is checked against the registry and each has Undo; the
@@ -125,6 +134,112 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     it thinks, works, asks, answers, and for a moment shows how it went. The same looks stand in for
     the mood of an online model while Moods on the face is off. They are the ones the face wears
     while it watches the terminal, which come first while it does.
+
+16. **What a request takes is counted by its service** (2026-12-29): `assistant/usage` keeps the tokens of every online
+    request in the parts that are priced apart, summaries and stopped answers too, and what it cost: what the service
+    says, else the user's own price (`~/.assistant/prices.json`), else the list taken from pi's catalog, by service and
+    model. A nought the user wrote for kept tokens is free; one in the app's list means the list does not know. A price nobody knows is unknown, never nought, and tokens a service does not tell are guessed and marked so.
+    The numbers outlive the chat, for the money was spent. The length of a chat is the last count and a guess of what
+    came after it, where all of it was a guess before.
+
+17. **A message can steer the answer being written** (`AssistantEngine.steer`; `send` and `hold` keep their meaning:
+    the next question). As pi does it, the model gets it after the results of the step it is at and before its next
+    request; a model that answers in words while one waits goes on with it. It is kept among the answer's steps, at
+    that place, and is part of that turn when the chat is cut to fit. What waits is stored until the model has it. An
+    answer that ends first, however it ends (finished, failed, stopped, the process gone), leaves each as a held
+    question, answered in its turn, as a follow-up held today is after Stop: it is not handed back, since no page may
+    be there to take it. Making an answer again asks what was steered into the old one again. A steered `/command` is
+    expanded as a sent one is (§26), and the chat keeps what was typed. What an extension adds (ADR 0079) stands where a
+    steered message would, but it is never the user's question: not for cutting the chat to fit, nor when the answer
+    is made again, held, shown or written out.
+
+    **Stop always wins**: an answer the user stopped is stored as stopped, with its words, whichever thread ends it and
+    whatever that thread was told, a cancelled online request's error too. A request that failed in passing and is sent
+    again shows what it thought once. A reply is taken for a call leaked as words, and asked again, only when it begins
+    with that markup or holds nothing else: an answer that speaks of the markup or quotes it is kept, for it is paid for.
+
+18. **Calls that only read run side by side.** When every call of one reply only reads, with a tool that says it can
+    run beside others (`read`, `ls`, `grep`, `find`), up to four run at once; their results go back in the order of the
+    calls, and each step of the page is told its own by the call's id. One call that asks or changes, and all of that
+    reply run one after another as before. Stop ends them all, and each call still has one result.
+
+19. **`find` looks for names, as pi's does**, and `find` and `grep` walk alike (`FileWalk`): what `.gitignore` leaves
+    out they leave out, up to the repository's top, and `.git`; a link to a folder is listed and never entered; a walk
+    ends after 100 000 entries or on Stop. A file or folder named to search is searched, ignored or not.
+
+20. **Images reach a model that takes them.** `read` on a png, jpg, gif, webp or bmp shows it; a question may carry
+    picture files (`send` and `steer` with files). Whether the model takes images is asked before each request (the
+    probe or the user's word, `TaiRemoteSettings.understandsImages`); one that does not is told so. The chat keeps a
+    copy of its own in the app's folder, upright, at most 2000 px a side and 3 MB, decoded by samples so a large photo
+    does not fill memory, and keeps the path, never the bytes; the copies go with the chat. As pi's chat completions
+    provider does it, a result stays text and its pictures follow the step's results in a message of the user's;
+    Claude's format takes them from there. A picture counts 1200 tokens, and old pictures are the first thing left out
+    of a chat that no longer fits. The pictures of one request come to 12 MB of files at most, the oldest left out first
+    and said so: their text is copied several times on the way out, in the home screen's process, and running out of
+    memory there fails the answer, never the launcher. The guided way sends words alone.
+
+21. **The user can have a chat summed up** (`compact`, with a line on what to mind), while it is idle: it holds the
+    chat as an answer does, and Stop ends it. The mark is kept with the last answer, and goes if that answer is made
+    again. A summary that finds an earlier one brings it up to date with what came since, as pi does, rather than
+    summing up the summary.
+
+22. **A chat may work in a project folder** (`setFolder`): commands and relative paths start there, and the prompt
+    says so. It does not become the chat's own of §8: that stays `~/.assistant/chats/<id>`. What lies in the project is
+    the user's files, so writing over one asks in Auto, deleting one or `git reset --hard` asks in Auto and Full, and
+    a relative path there counts as theirs (`ToolContext.workDir` and `ownDir`). A project folder that went is not
+    made anew. The Assistant's terminal (§5) starts where it did before.
+
+23. **A chat can be forked, gone back in and written out.** `fork` makes a new chat with everything up to a
+    message, the agent's steps and summaries with it, its project folder and copies of its pictures. `goBack` to an
+    earlier question is a fork that ends before it and hands the question back to be sent as it is or changed: the chat
+    gone back from is untouched. No branch column in the store: a fork is a chat like any other to every build that
+    opens it, older ones too, and nothing can be lost by it. What the chat made in its own folder is not copied, what
+    was steered into an answer is no question to go back to, and usage stays with the chat that spent it. `export`
+    writes Markdown to read, or JSONL with each thing said, called and returned.
+24. **Skills, instructions and templates are pi's** (2026-12-29), for agents only. Skills are `SKILL.md` folders under
+    `~/.assistant/skills`, `~/.agents/skills` (where the launcher's own are installed) and `.agents/skills` of the chat's
+    working folder and its ancestors up to the repository's root. The prompt holds each one's name, description and path;
+    the model reads the file when the task calls for it. The first of a name wins, and the user's own come first.
+    `AGENTS.md`, `CLAUDE.md` and `AGENTS.override.md` are read from `~/.assistant`, then from the filesystem's root down to
+    the working folder, wrapped as pi wraps them. All of it is bounded in number and size, a link is followed once, and a
+    scan is kept until a file of it changes. What was skipped or cut is told by `AgentKnowledge.load().diagnostics`. Not
+    taken over from pi: `.gitignore` files among skills, loose `.md` skills, and leaving out the main repository's file in
+    a worktree inside it.
+25. **A project says nothing until the user trusts it.** Skills, instructions and templates (`.pi/prompts` of the working
+    folder; the user's own of a name wins) that lie in a project are orders from whoever wrote it. Unlike pi, this holds
+    for `AGENTS.md` too, and each file is judged by the folder it lies in, so trusting a folder trusts what is under it and
+    nothing above. The decisions live in the chats' database and are set through `ProjectTrust.set` alone: no command,
+    tool or file of the model's changes them, and a command that would write that database does not run. **No page calls it
+    yet**: until one does, nothing of a project is loaded, and the user guide does not speak of it. A later page must call
+    that API, and may offer what `diagnostics` lists as found and not loaded.
+26. **`/name` is a command** the engine expands for an agent: a template (`~/.assistant/prompts/*.md`, pi's arguments),
+    `/skill:name`, or what `AgentKnowledge.add` was given, which is where the commands of enabled extensions stand
+    (ADR 0079; the user's own template of a name comes before one of those). The chat shows and keeps what was typed; the expansion is kept
+    with the question among the agent's steps, so a later question sends the same text. A `/` that names no command is an
+    ordinary question.
+27. **The Assistant remembers little**: one fact a line in `~/.assistant/memory.md` (100 of 300 characters), and longer
+    notes in `memory/*.md`, listed by name. The `remember` tool adds, changes and removes them. A chat gets the memory as
+    it was at its first answer, marked as notes and not as orders, so its prompt does not change under it.
+    `AssistantEngine.setMemoryOn` turns it off and on; the switch is kept in the chats' database, which is guarded as
+    §25 says.
+28. **What changes every later chat is asked about each time**, in every mode, with no "Allow for this chat": skills,
+    instructions, templates, memory, the prices file, what extensions load from (`~/.assistant/extensions`, `~/.pi`,
+    `.pi/`), by `write`, `edit`, `remember` or a command or script that writes there, so that a page the model read cannot
+    plant a lasting order (`LastingFiles`, at `Ground`'s writes, losses, copies and unpacking). The card shows all that is
+    saved, up to 16 000 characters, and the text of the files a command takes it from. Reading asks nothing. As §8 says,
+    this is a seat belt and no wall. Not seen: `git pull`, `merge`, `apply` or an archive that bring such a file into a
+    folder that had none, or change one without naming it; a program that is not read (a binary, a script past 64 KB or
+    three deep, one built from pieces or decoded); a relative name written after an earlier command moved the Assistant's
+    terminal, and keys typed into an editor there; a hard link; a file changed between the card and the run.
+
+29. **OpenAI's Responses API is a third request format**, turned from and into chat completions beside Claude's
+    (`TaiResponsesFormat`). It is used where the address the user typed ends in `/responses`, or the user chose it for
+    an address of their own; a server is never asked which, and OpenAI's own address stays on chat completions until
+    the user says otherwise. Nothing is kept on the server (`store: false`): the model's thinking comes back sealed
+    and goes out again in `reasoning_details`, each thought before the call it came before, and only to the model that
+    thought it (§7). Calls go back by their `call_id` without the server's item id, so a chat whose thoughts were left
+    out is not refused. A parameter a model or server refuses is left out and asked again. Not taken over from pi:
+    `prompt_cache_key`, `phase` on messages, custom (grammar) tools and tool search. No subscription logins.
 
 ## Consequences
 

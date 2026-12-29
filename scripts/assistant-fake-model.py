@@ -65,6 +65,29 @@ SCRIPTS = {
         call("terminal_run", command="echo in the terminal; uname -o"),
         "That ran in the terminal.",
     ],
+    # Half a minute of words, for a Stop in the middle of an answer.
+    "story": [
+        {"say": " ".join("word%d" % i for i in range(1, 151)), "pace": 0.2},
+    ],
+    # Commands with the system's own rights are judged: a harmless one, a restart, and one that is refused.
+    "shizuku": [
+        call("bash", command="rish -c 'id'"),
+        "That is who the system shell runs as.",
+    ],
+    "restart": [
+        call("bash", command="rish -c 'reboot'"),
+        "I asked to restart the phone.",
+    ],
+    "bootloader": [
+        call("bash", command="adb reboot bootloader"),
+        "I could not do that myself.",
+    ],
+    "skill": [
+        call("write", path="~/.assistant/skills/photo-renamer/SKILL.md", content="---\nname: photo-renamer\n"
+             "description: Renames photos by the day they were taken\n---\n\n## Steps\nRead the date with exiftool, "
+             "then move the picture to a folder of its year and month. Never write over a file that is there.\n"),
+        "The skill is saved.",
+    ],
 }
 
 # What it says before its first, second... step, over and over. As real models do, it goes on without a word at times.
@@ -123,12 +146,15 @@ class Handler(BaseHTTPRequestHandler):
         script = SCRIPTS.get(words[0].lower().strip(".,!?") if words else "", None)
         step = sum(1 for m in messages[last_user + 1:] if m.get("role") == "tool")
         if not body.get("tools"):
-            reply = "I have no tools in this request." if script else "Hello. Say check, slow, colour, long, spawn, delete, overwrite, script, setting or terminal."
+            reply = "I have no tools in this request." if script else "Hello. Say one of: " + ", ".join(SCRIPTS) + "."
         elif script is None:
-            reply = "Hello. Say check, slow, colour, long, spawn, delete, overwrite, script, setting or terminal."
+            reply = "Hello. Say one of: " + ", ".join(SCRIPTS) + "."
         else:
             reply = script[min(step, len(script) - 1)]
         chunks = []
+        pace = 0.03
+        if isinstance(reply, dict) and "say" in reply:
+            reply, pace = reply["say"], reply["pace"]
         if isinstance(reply, str):
             for piece in reply.split(" "):
                 chunks.append({"content": piece + " "})
@@ -154,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
                        "choices": [{"index": 0, "delta": delta, "finish_reason": None}]}
             self.wfile.write(("data: " + json.dumps(payload) + "\n\n").encode())
             self.wfile.flush()
-            time.sleep(0.03)
+            time.sleep(pace)
         end = {"id": "x", "object": "chat.completion.chunk", "model": "fake-agent",
                "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
                "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}}

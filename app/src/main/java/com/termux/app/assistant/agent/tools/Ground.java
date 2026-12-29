@@ -10,10 +10,14 @@ import com.termux.app.assistant.agent.ToolOutput;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /** Where a command or a script runs, and so which of the paths it names are the chat's own. */
 final class Ground {
@@ -21,6 +25,7 @@ final class Ground {
     static final String UNKNOWN = "$1";
     /** A script that runs a script that runs a script: this deep and no further. */
     private static final int SCRIPTS_DEEP = 3;
+    private static final long LOOKED_THROUGH_MOST = 2L * 1024 * 1024;
     private static final int INNER_MOST = 40;
     private static final int WORDS_MOST = 100_000;
     /** How much of what the command writes into one file is kept, and how much is copied for all of them. */
@@ -37,11 +42,34 @@ final class Ground {
 
         boolean folder(@NonNull String path);
 
+        /** Whether what starts in the folder commands start in starts in the chat's own: not so in a folder of the user's. */
+        boolean startsInOwn();
+
         /** Whether it lies in the chat's own folder. */
         boolean own(@NonNull String path);
 
         /** What stands in it, or null when it is no text short enough to read through. */
         @Nullable String text(@NonNull String path);
+
+        /** Whether it is a script too long for {@link #text} that names what reaches past the app; {@code abroad}: no shell's or Python's. */
+        default boolean reaches(@NonNull String path, boolean abroad) {
+            return false;
+        }
+
+        /** Whether it is one of the {@link LastingFiles}, as the far end of a link too. */
+        default boolean lasting(@NonNull String path) {
+            return false;
+        }
+
+        /** Whether one of them lies in this folder; {@code names}: of those only one so named. */
+        default boolean holdsLasting(@NonNull String path, @Nullable Pattern names) {
+            return false;
+        }
+
+        /** The names in a folder, or null. */
+        @Nullable default String[] children(@NonNull String path) {
+            return null;
+        }
     }
 
     /** Sees nothing: every file may be there, and no script can be read. */
@@ -55,6 +83,10 @@ final class Ground {
             return false;
         }
 
+        @Override public boolean startsInOwn() {
+            return true;
+        }
+
         @Override public boolean own(@NonNull String path) {
             return false;
         }
@@ -63,6 +95,21 @@ final class Ground {
             return null;
         }
     };
+
+    /** What was found of the {@link LastingFiles} in all of one command. */
+    static final class Found {
+        /** It changes one of them. */
+        boolean lasting;
+        /** It changes what only the app's own pages may. */
+        boolean sealed;
+    }
+
+    /** The values a name is given by the command, for a path that holds it; this many of each path at most. */
+    private static final int VALUES_MOST = 40;
+    private static final Pattern BRACES = Pattern.compile("(?<!\\$)(\\{)([^{},]*+,[^{}]*+)\\}");
+    /** The user waits for the guess, on the phone's home screen: one that takes longer asks instead. */
+    private static final long LONGEST_NS = 1_500_000_000L;
+    private static final Pattern NAME_HELD = Pattern.compile("\\$\\{?([A-Za-z_]\\w*)\\}?");
 
     // Set while one is made, never after.
     @NonNull Look look = BLIND;
@@ -80,6 +127,8 @@ final class Ground {
     boolean fed;
     /** Whether it runs on another machine, or in another system on this one: no path there is the chat's. */
     boolean away;
+    /** Whether it runs in a shell of adb's or root's: there, what is not known asks. */
+    boolean phone;
     /** Takes the lines of scripts that make the command ask; null when nobody reads them. */
     @Nullable List<String> why;
     /** The files the command itself has written so far, with what stands in them: they are not on the phone yet. */
@@ -88,6 +137,14 @@ final class Ground {
     private int inner;
     /** How many words may still be looked at, and how much text copied, for all grounds of one command: the user waits for it. */
     private int[] left;
+    /** The command as the model gave it, and the script this stands in. */
+    @NonNull String told = "";
+    Found found = new Found();
+    private Map<String, List<String>> values;
+    private long began;
+    /** Whether {@link #told} names a lasting file, once looked for. */
+    @Nullable private Boolean mentions;
+    @Nullable private String mentionsOf;
 
     private Ground() {
     }
@@ -102,11 +159,18 @@ final class Ground {
         copy.closed = closed;
         copy.fed = fed;
         copy.away = away;
+        copy.phone = phone;
         copy.why = why;
         copy.written = written;
         copy.scripts = scripts;
         copy.inner = inner;
         copy.left = left;
+        copy.told = told;
+        copy.found = found;
+        copy.values = values;
+        copy.began = began;
+        copy.mentions = mentions;
+        copy.mentionsOf = mentionsOf;
         return copy;
     }
 
@@ -117,10 +181,12 @@ final class Ground {
         start.look = look;
         start.at = inChatFolder ? "" : null;
         start.sure = start.closed = true;
-        start.stays = inChatFolder;
+        start.stays = inChatFolder && look.startsInOwn();
         start.why = why;
         start.written = new HashMap<>();
         start.left = new int[]{WORDS_MOST, COPIED_MOST};
+        start.values = new HashMap<>();
+        start.began = System.nanoTime();
         return start;
     }
 
@@ -139,7 +205,7 @@ final class Ground {
     Ground script(@NonNull String named) {
         Ground there = run();
         there.file = named;
-        there.stays |= at == null && sure && !fed && !away;
+        there.stays |= at == null && sure && !fed && !away && look.startsInOwn();
         if (at == null) there.at = "";
         return there;
     }
@@ -176,6 +242,14 @@ final class Ground {
     Ground away() {
         Ground there = fed(false).at(null, false, false, false);
         there.away = true;
+        return there;
+    }
+
+    /** The same in a shell of adb's or root's. */
+    @NonNull
+    Ground phone() {
+        Ground there = away();
+        there.phone = true;
         return there;
     }
 
@@ -224,6 +298,131 @@ final class Ground {
         if (!why.contains(said)) why.add(said);
     }
 
+    /** What comes of the command, in words: the user need not know what it means. */
+    void says(@NonNull String what) {
+        if (why != null && !why.contains("# " + what)) why.add("# " + what);
+    }
+
+    /** The command gives {@code name} this value, in a loop or by itself. */
+    void sets(@NonNull String name, @NonNull String value) {
+        List<String> all = values.computeIfAbsent(name, n -> new ArrayList<>());
+        if (all.size() < VALUES_MOST && !all.contains(value) && !value.contains("$" + name)) all.add(value);
+    }
+
+    /** A change to one of the {@link LastingFiles}. */
+    @NonNull
+    Risk hit(@NonNull String path) {
+        found.lasting = true;
+        if (LastingFiles.sealed(path)) found.sealed = true;
+        says("Changes what every later chat is given");
+        return Risk.ALWAYS;
+    }
+
+    /** {@code path} with the names the command gave values put in; itself when it holds none. */
+    @NonNull
+    List<String> filled(@NonNull String path) {
+        List<String> out = new ArrayList<>();
+        out.add(path);
+        for (int i = 0; i < out.size() && out.size() < VALUES_MOST; i++) {
+            // {a,b} is two paths.
+            Matcher braces = BRACES.matcher(out.get(i));
+            if (braces.find()) {
+                for (String one : braces.group(2).split(",", -1)) {
+                    if (out.size() < VALUES_MOST) out.add(out.get(i).substring(0, braces.start(1)) + one + out.get(i).substring(braces.end()));
+                }
+            }
+            Matcher m = NAME_HELD.matcher(out.get(i));
+            while (m.find()) {
+                List<String> given = values.get(m.group(1));
+                if (given == null) continue;
+                String text = out.get(i);
+                for (String value : given) {
+                    if (out.size() < VALUES_MOST) out.add(text.substring(0, m.start()) + value + text.substring(m.end()));
+                }
+                break;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Whether writing to {@code path} changes one of the {@link LastingFiles}. {@code holds}: so does doing
+     * it to a folder they lie in, as deleting or unpacking over it; {@code names}: only those so named.
+     */
+    boolean lasting(@NonNull String path, boolean holds, @Nullable Pattern names) {
+        if (path.isEmpty()) return false;
+        // Told as a command that cannot be read: it asks.
+        if (late()) throw new IllegalStateException("Too much to look at");
+        for (String each : filled(path)) {
+            String whole = whole(each);
+            if (LastingFiles.named(whole)) return true;
+            boolean relative = !whole.startsWith("/") && !whole.startsWith("~");
+            // Somewhere nobody knows: the command's own words are what there is to go by.
+            if (relative && at == null && (!sure && mentioned() || whole.equals("memory.md"))) return true;
+            if (relative && at == null) continue;
+            if (hole(whole) < 0 && whole.indexOf('?') < 0 && whole.indexOf('[') < 0 && whole.indexOf('{') < 0) {
+                if (look.lasting(whole) || holds && look.holdsLasting(whole, names)) return true;
+                continue;
+            }
+            if (whole.indexOf('$') >= 0 && !whole.startsWith(ShellLine.TEMP)) {
+                String before = whole.substring(0, whole.indexOf('$'));
+                if (before.matches("(?i)(.*/)?\\.(assistant|agents|pi)/") || mentioned()) return true;
+            }
+            if (matches(whole, holds, names, new int[]{200})) return true;
+        }
+        return false;
+    }
+
+    /** What a glob stands for of the files that are there, one folder level at a time. */
+    private boolean matches(String path, boolean holds, @Nullable Pattern names, int[] left) {
+        String[] steps = path.split("/", -1);
+        int glob = 0;
+        while (glob < steps.length && !steps[glob].matches(".*[*?\\[{].*")) glob++;
+        if (glob == steps.length) return look.lasting(path) || holds && look.holdsLasting(path, names);
+        if (steps[glob].indexOf('$') >= 0) return false;
+        String folder = String.join("/", Arrays.asList(steps).subList(0, glob));
+        String[] children = look.children(folder.isEmpty() ? path.startsWith("/") ? "/" : "." : folder);
+        Pattern pattern = glob(steps[glob]);
+        if (children == null || pattern == null) return false;
+        String rest = String.join("/", Arrays.asList(steps).subList(glob + 1, steps.length));
+        for (String child : children) {
+            // A shell's * does not take what begins with a point.
+            if (child.startsWith(".") && !steps[glob].startsWith(".") || !pattern.matcher(child).matches()) continue;
+            if (left[0]-- <= 0) return false;
+            String there = (folder.isEmpty() ? path.startsWith("/") ? "/" : "" : folder + "/") + child + (rest.isEmpty() ? "" : "/" + rest);
+            if (LastingFiles.named(there) || matches(there, holds, names, left)) return true;
+        }
+        return false;
+    }
+
+    /** A shell's pattern as a regular one; null when it cannot be read as one. */
+    @Nullable
+    static Pattern glob(@NonNull String glob) {
+        StringBuilder out = new StringBuilder();
+        int braces = 0;
+        for (int i = 0; i < glob.length(); i++) {
+            char c = glob.charAt(i);
+            if (c == '*') out.append(".*");
+            else if (c == '?') out.append('.');
+            else if (c == '[' || c == ']') out.append(c);
+            else if (c == '!' && i > 0 && glob.charAt(i - 1) == '[') out.append('^');
+            else if (c == '{') {
+                braces++;
+                out.append("(?:");
+            } else if (c == '}' && braces > 0) {
+                braces--;
+                out.append(')');
+            } else if (c == ',' && braces > 0) out.append('|');
+            else if (Character.isLetterOrDigit(c) || c == '-') out.append(c);
+            else out.append('\\').append(c);
+        }
+        try {
+            return Pattern.compile(out.toString(), Pattern.CASE_INSENSITIVE);
+        } catch (PatternSyntaxException e) {
+            return null;
+        }
+    }
+
     boolean tooDeep() {
         return scripts >= SCRIPTS_DEEP;
     }
@@ -231,7 +430,25 @@ final class Ground {
     /** Whether a command of {@code words} more is too much to look at: commands in commands without end. */
     boolean lost(int words) {
         left[0] -= words + 1;
-        return inner > INNER_MOST || left[0] < 0;
+        return inner > INNER_MOST || left[0] < 0 || late();
+    }
+
+    private boolean late() {
+        return System.nanoTime() - began > LONGEST_NS;
+    }
+
+    private boolean mentioned() {
+        //noinspection StringEquality
+        if (mentions == null || mentionsOf != told) {
+            mentionsOf = told;
+            mentions = LastingFiles.mentioned(told);
+        }
+        return mentions;
+    }
+
+    private boolean partition(String path) {
+        for (String each : filled(path)) if (PhoneRisk.partition(each)) return true;
+        return false;
     }
 
     @NonNull
@@ -256,6 +473,8 @@ final class Ground {
     @NonNull
     Risk writes(@NonNull String path) {
         if (path.equals("/dev/null") || path.equals("/dev/stderr") || path.equals("/dev/stdout")) return Risk.READ;
+        if (partition(path)) return Risk.NEVER;
+        if (lasting(path, false, null)) return hit(path);
         if (own(path)) return Risk.CHANGE;
         boolean known = !away && hole(path) < 0 && (path.startsWith("/") || path.startsWith("~/") || at != null && sure);
         return known && !look.exists(whole(path)) ? Risk.CHANGE : Risk.OVERWRITE;
@@ -264,19 +483,25 @@ final class Ground {
     /** What deleting or moving {@code path} does. */
     @NonNull
     Risk loses(@NonNull String path) {
-        return own(path) ? Risk.CHANGE : Risk.DESTRUCTIVE;
+        return partition(path) ? Risk.NEVER : lasting(path, true, null) ? hit(path) : own(path) ? Risk.CHANGE : Risk.DESTRUCTIVE;
     }
 
     /** What copying {@code from} to {@code to} does: into a folder it keeps its name. */
     @NonNull
     Risk puts(@NonNull String from, @NonNull String to) {
+        String name = from.substring(from.lastIndexOf('/') + 1);
+        // All that is in a folder, poured into another.
+        if (name.isEmpty() || name.equals(".") || name.equals("..")) return max(writes(to), fills(to));
         boolean folder = to.endsWith("/") || hole(to) < 0 && look.folder(whole(to));
-        return writes(folder ? to + (to.endsWith("/") ? "" : "/") + from.substring(from.lastIndexOf('/') + 1) : to);
+        Risk risk = writes(folder ? to + (to.endsWith("/") ? "" : "/") + name : to);
+        // A folder that brings such files with it makes them there.
+        return !lasting(from, false, null) && from.indexOf('$') < 0 && look.holdsLasting(whole(from), null) ? max(risk, hit(to)) : risk;
     }
 
     /** What unpacking into {@code folder} does: what lies there may give way, and what that is nobody sees here. */
     @NonNull
     Risk fills(@NonNull String folder) {
+        if (lasting(folder, true, null)) return hit(folder);
         if (own(inside(folder))) return Risk.CHANGE;
         boolean known = !away && hole(folder) < 0 && (folder.startsWith("/") || folder.startsWith("~") || at != null && sure);
         return known && !look.exists(whole(folder)) ? Risk.CHANGE : Risk.OVERWRITE;
@@ -286,6 +511,10 @@ final class Ground {
     @NonNull
     static String inside(@NonNull String folder) {
         return folder.equals(".") || folder.equals("./") ? "x" : folder + (folder.endsWith("/") ? "x" : "/x");
+    }
+
+    private static Risk max(Risk a, Risk b) {
+        return CommandRisk.max(a, b);
     }
 
     /** Where in {@code path} stands what only running it would tell. */
@@ -298,7 +527,20 @@ final class Ground {
     /** The phone as {@code context} finds it. */
     @NonNull
     static Look look(@NonNull ToolContext context) {
+        LastingFiles lasting = new LastingFiles(context.home, context.workDir);
         return new Look() {
+            @Override public boolean lasting(@NonNull String path) {
+                return !path.isEmpty() && lasting.is(context.resolve(path));
+            }
+
+            @Override public boolean holdsLasting(@NonNull String path, @Nullable Pattern names) {
+                return !path.isEmpty() && lasting.holds(context.resolve(path), names);
+            }
+
+            @Nullable @Override public String[] children(@NonNull String path) {
+                return context.resolve(path).list();
+            }
+
             @Override public boolean exists(@NonNull String path) {
                 return context.resolve(path).exists();
             }
@@ -307,8 +549,25 @@ final class Ground {
                 return context.resolve(path).isDirectory();
             }
 
+            @Override public boolean startsInOwn() {
+                return context.inOwnDir(context.workDir);
+            }
+
             @Override public boolean own(@NonNull String path) {
-                return !path.isEmpty() && context.inWorkDir(context.resolve(path));
+                return !path.isEmpty() && context.inOwnDir(context.resolve(path));
+            }
+
+            @Override public boolean reaches(@NonNull String path, boolean abroad) {
+                File file = context.resolve(path);
+                try {
+                    if (!file.isFile() || file.length() > LOOKED_THROUGH_MOST || Files.binary(file)) return false;
+                    String text = Files.text(file, LOOKED_THROUGH_MOST);
+                    // Run by its own name, its first line tells whose it is.
+                    String first = text.startsWith("#!") ? text.substring(0, Math.max(0, text.indexOf('\n'))) : "";
+                    return abroad || first.matches(".*\\b(node|deno|bun|perl|ruby|php|lua)\\b.*") ? PhoneRisk.namedAbroad(text) : PhoneRisk.named(text);
+                } catch (IOException | RuntimeException e) {
+                    return false;
+                }
             }
 
             @Nullable @Override public String text(@NonNull String path) {

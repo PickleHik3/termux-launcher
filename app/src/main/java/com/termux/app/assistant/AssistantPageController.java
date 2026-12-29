@@ -451,7 +451,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateAnswerStatus(snap);
         updateFace(snap);
         // An answer the store still calls streaming that nobody is writing: read it as the store has it.
-        if (snap.staleStreaming() && !renderScheduled) conversation.reload();
+        if (!renderScheduled) conversation.rereadStale(snap);
     }
 
     /** A command waits for the user's word: with nothing being typed the keyboard goes, which would cover the buttons. */

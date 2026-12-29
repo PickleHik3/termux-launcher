@@ -2,6 +2,7 @@ package com.termux.app.assistant.agent;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
@@ -88,5 +89,92 @@ public class AgentTranscriptTest {
         assertEquals("done", sent.getJSONObject(2).getString("content"));
         assertEquals("b", sent.getJSONObject(3).getString("tool_call_id"));
         assertTrue(sent.getJSONObject(3).getString("content").startsWith("Interrupted"));
+    }
+
+    @Test
+    public void theLengthIsTheLastCountAndAGuessOfWhatCameAfter() {
+        AgentTranscript t = twoTurns();
+        assertEquals(500 + t.tokens(), t.length(500));
+        assertFalse(t.measured());
+        t.addAssistant("did two", List.of(), null, 9000);
+        assertEquals(9000, t.length(500));
+        t.addUser("third");
+        assertTrue(t.length(500) > 9000 && t.length(500) < 9050);
+        // Counted with what the summary replaced, it says nothing any more.
+        t.sumUp("SUM", 10);
+        assertFalse(t.measured());
+        assertTrue(t.length(500) < 1000);
+    }
+
+    @Test
+    public void aSteeredQuestionIsPartOfItsTurnSoTheTurnIsNotDroppedFromUnderIt() throws Exception {
+        AgentTranscript t = new AgentTranscript();
+        t.addUser("first");
+        t.addAssistant(long_('a'), List.of(), null);
+        t.addUser("second");
+        t.addAssistant(long_('b'), List.of(), null);
+        t.addSteered("steered", "steered", List.of());
+
+        AgentTranscript.Fit fit = t.fit(600, 0, "m");
+
+        assertTrue(fit.turnsLeftOut);
+        assertEquals("second", fit.messages.getJSONObject(0).getString("content"));
+        assertEquals("steered", fit.messages.getJSONObject(2).getString("content"));
+    }
+
+    @Test
+    public void oldPicturesAreLeftOutBeforeAnyOutputIs() throws Exception {
+        AgentTranscript t = new AgentTranscript();
+        List<AgentImage> picture = List.of(new AgentImage("/p.png", "image/png"));
+        t.addUser("first", picture);
+        t.addAssistant("", List.of(call("a", "{}")), null);
+        t.addResult("a", long_('x'));
+        t.addAssistant("did one", List.of(), null);
+        t.addUser("second", picture);
+
+        AgentTranscript.Fit fit = t.fit(5000, 0, "m");
+
+        assertFalse(fit.messages.getJSONObject(0).has(AgentImage.IMAGES));
+        assertTrue(fit.messages.getJSONObject(0).getString("content").endsWith(AgentTranscript.OLD_IMAGE));
+        assertEquals(long_('x'), fit.messages.getJSONObject(2).getString("content"));
+        assertTrue(fit.messages.getJSONObject(4).has(AgentImage.IMAGES));
+    }
+
+    private static JSONObject injected(String content) throws Exception {
+        return new JSONObject().put("role", "user").put("content", content).put("_tai_custom", new JSONObject().put("type", "note"));
+    }
+
+    @Test
+    public void aMessageAnExtensionAddsIsNeverTakenForTheQuestion() throws Exception {
+        AgentTranscript t = new AgentTranscript();
+        t.addUser("real question " + long_('q'));
+        List<JSONObject> kept = new java.util.ArrayList<>();
+        t.keepWith(kept::add);
+        t.addAssistant("", List.of(call("a", "{}")), null);
+        t.addResult("a", long_('x'));
+        t.addInjected(injected("by the way " + long_('n')));
+        // No room for it all: the question of this turn stays all the same.
+        String sent = t.fit(3000, 0, "m").messages.toString();
+        assertTrue(sent.contains("real question"));
+        assertFalse(t.fit(3000, 0, "m").turnsLeftOut);
+        assertTrue("kept as the extension's", kept.get(2).has("_tai_custom"));
+        // Read again, it stands as it stood live.
+        AgentTranscript read = new AgentTranscript();
+        read.addUser("real question " + long_('q'));
+        for (JSONObject each : kept) read.addKept(each);
+        assertEquals(t.fit(3000, 0, "m").messages.toString(), read.fit(3000, 0, "m").messages.toString());
+    }
+
+    @Test
+    public void aStepWithMoreResultsThanAreKeptStillLetsTheOlderPartBeSummedUp() throws Exception {
+        AgentTranscript t = new AgentTranscript();
+        t.addUser("read them all " + long_('q'));
+        t.addAssistant("", List.of(call("a", "{}"), call("b", "{}"), call("c", "{}"), call("d", "{}")), null);
+        for (String id : new String[] {"a", "b", "c", "d"}) t.addResult(id, long_('x'));
+        assertNotNull(t.olderPart(100));
+        t.sumUp("asked to read", 100);
+        JSONArray sent = t.fit(100_000, 0, "m").messages;
+        assertEquals(6, sent.length());
+        assertEquals("a", sent.getJSONObject(2).getString("tool_call_id"));
     }
 }

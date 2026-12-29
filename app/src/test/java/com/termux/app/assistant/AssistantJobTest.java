@@ -20,8 +20,10 @@ public class AssistantJobTest {
     @Test
     public void aCommandStoppedByTheUserHasItsTime() {
         AssistantJob runs = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false);
-        AssistantJob.Step last = runs.ended().last();
+        // Ended once: each ending reads the clock, and two of them can fall a millisecond apart.
+        AssistantJob ended = runs.ended();
+        AssistantJob.Step last = ended.last();
         assertTrue(last.tookMs >= 0L);
-        assertEquals(last.tookMs, AssistantJob.fromJson(runs.ended().toJson()).last().tookMs);
+        assertEquals(last.tookMs, AssistantJob.fromJson(ended.toJson()).last().tookMs);
     }
 }

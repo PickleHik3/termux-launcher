@@ -155,7 +155,6 @@ com.termux.app.TermuxActivity.mNavBarHeight
 com.termux.app.TermuxActivity.mVoiceSpokenLanguage
 com.termux.app.TermuxActivity.mWallpaperDoorFromEditMode
 com.termux.app.TermuxLauncherConfigInstaller.install(Context, File)
-com.termux.app.assistant.AssistantChat.createdMs
 com.termux.app.assistant.AssistantChatStore.close()
 com.termux.app.assistant.AssistantChatView.bandHeightPx()
 com.termux.app.assistant.AssistantChatView.botCellDp()
@@ -839,7 +838,6 @@ com.termux.app.fonts.FontCatalog.SymbolFont.sourceTag
 com.termux.app.fonts.FontDownloader.Progress.currentFile
 com.termux.app.fonts.FontDownloader.Progress.familyId
 com.termux.app.fonts.FontInstaller.Options.withRecommendedFeatures(boolean)
-com.termux.app.fragments.settings.SettingsSearchIndex.Entry.section
 com.termux.app.fragments.settings.SettingsSearchIndex.Entry.titleLower
 com.termux.app.fragments.settings.SettingsTree.Screen.door
 com.termux.app.fragments.settings.SettingsTree.Screen.isSectionPage()
@@ -1974,3 +1972,50 @@ com.termux.privileged.ShizukuBackend.areListenersRegistered()
 com.termux.privileged.ShizukuBackend.context
 com.termux.privileged.lane.PrivilegedLaneBinding.isBinding()
 com.termux.privileged.lane.RootLaneCommands.spawnArgv(String, String[], String[])
+# What the Assistant's harness offers a page that is still to be made (ADR 0078, 0079; the developer, 2026-12-29).
+# A line goes once the page uses it, like any other here.
+com.termux.app.assistant.AssistantChatExport
+com.termux.app.assistant.AssistantChatStore.copyChat(long, long, long, LongFunction)
+com.termux.app.assistant.AssistantChatStore.copyExtensionEntries(SQLiteDatabase, long, long, long, long)
+com.termux.app.assistant.AssistantChatStore.rows(SQLiteDatabase, String, long, long)
+com.termux.app.assistant.AssistantChatStore.setFolder(long, String)
+com.termux.app.assistant.AssistantChatStore.setMemoryOn(boolean)
+com.termux.app.assistant.AssistantChatStore.withPictures(String, UnaryOperator)
+com.termux.app.assistant.AssistantEngine.Generation.takesSteer
+com.termux.app.assistant.AssistantEngine.GoneBack
+com.termux.app.assistant.AssistantEngine.Steered
+com.termux.app.assistant.AssistantEngine.clearSteers(long)
+com.termux.app.assistant.AssistantEngine.compact(long, String)
+com.termux.app.assistant.AssistantEngine.contextUsage(long)
+com.termux.app.assistant.AssistantEngine.copiedImages(String, File, String)
+com.termux.app.assistant.AssistantEngine.copy(long, long)
+com.termux.app.assistant.AssistantEngine.export(long, Format)
+com.termux.app.assistant.AssistantEngine.folder(long)
+com.termux.app.assistant.AssistantEngine.fork(long, long)
+com.termux.app.assistant.AssistantEngine.goBack(long, long)
+com.termux.app.assistant.AssistantEngine.knowledge()
+com.termux.app.assistant.AssistantEngine.memoryOn()
+com.termux.app.assistant.AssistantEngine.queuedSteers(long)
+com.termux.app.assistant.AssistantEngine.setFolder(long, String)
+com.termux.app.assistant.AssistantEngine.setMemoryOn(boolean)
+com.termux.app.assistant.AssistantEngine.steer(long, String)
+com.termux.app.assistant.AssistantEngine.steer(long, String, List)
+com.termux.app.assistant.AssistantEngine.steered(long)
+com.termux.app.assistant.agent.knowledge.AgentCommand.argumentHint
+com.termux.app.assistant.agent.knowledge.AgentCommand.description
+com.termux.app.assistant.agent.knowledge.AgentKnowledge.trust()
+com.termux.app.assistant.agent.knowledge.ProjectTrust.Store.setProjectTrust(String, Boolean)
+com.termux.app.assistant.agent.knowledge.ProjectTrust.set(File, Trust)
+com.termux.app.assistant.agent.knowledge.Skill.ofProject
+com.termux.app.assistant.usage.ContextUsage.leftTokens()
+com.termux.app.assistant.usage.ContextUsage.measured
+com.termux.app.assistant.usage.ContextUsage.summedUpAtTokens
+com.termux.app.assistant.usage.UsageLedger.Group
+com.termux.app.assistant.usage.UsageLedger.between(long, long)
+com.termux.app.assistant.usage.UsageLedger.by(Group, long, long)
+com.termux.app.assistant.usage.UsageLedger.clear()
+com.termux.app.assistant.usage.UsageLedger.ofAnswer(long)
+com.termux.app.assistant.usage.UsageLedger.ofChat(long)
+com.termux.app.assistant.usage.UsageLedger.query(String, String, long[])
+com.termux.app.assistant.usage.UsageLedger.sum(String, long[])
+com.termux.app.assistant.usage.UsageTotals

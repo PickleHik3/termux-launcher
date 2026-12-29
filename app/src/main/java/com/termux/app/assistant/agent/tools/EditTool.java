@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
@@ -40,14 +41,43 @@ public final class EditTool implements AgentTool {
     /** The file, and under it what goes and what comes in its place, so the user is asked about the change itself. */
     @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         StringBuilder out = new StringBuilder(name()).append(' ').append(args.optString("path"));
-        JSONArray edits = args.optJSONArray("edits");
-        for (int i = 0; edits != null && i < edits.length() && out.length() < Preview.MOST_CHARS; i++) {
+        boolean lasting = asksEachTime(args, context);
+        JSONArray edits = edits(args);
+        for (int i = 0; edits != null && i < edits.length() && out.length() < (lasting ? Preview.LASTING_CHARS : Preview.MOST_CHARS); i++) {
             JSONObject edit = edits.optJSONObject(i);
             if (edit == null) continue;
-            out.append('\n').append(Preview.lines("- ", edit.optString("oldText"))).append('\n')
-                .append(Preview.lines("+ ", edit.optString("newText")));
+            String old = edit.optString("oldText"), now = edit.optString("newText");
+            out.append('\n').append(lasting ? Preview.all("- ", old) : Preview.lines("- ", old)).append('\n')
+                .append(lasting ? Preview.all("+ ", now) : Preview.lines("+ ", now));
         }
-        return Preview.cut(out.toString());
+        return lasting ? Preview.lasting(out.toString()) : Preview.cut(out.toString());
+    }
+
+    @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
+        String path = args.optString("path");
+        return !path.isEmpty() && LastingFiles.changes(path, context);
+    }
+
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        StringBuilder saved = new StringBuilder();
+        JSONArray edits = edits(args);
+        for (int i = 0; edits != null && i < edits.length(); i++) {
+            JSONObject edit = edits.optJSONObject(i);
+            if (edit != null) saved.append(edit.optString("newText")).append('\n');
+        }
+        return WriteTool.refusal(args.optString("path"), saved.toString(), context);
+    }
+
+    /** The edits of a call. Some models send the one edit bare. */
+    @Nullable
+    private static JSONArray edits(JSONObject args) {
+        JSONArray edits = args.optJSONArray("edits");
+        if (edits != null || !args.has("oldText")) return edits;
+        try {
+            return new JSONArray().put(new JSONObject().put("oldText", args.opt("oldText")).put("newText", args.opt("newText")));
+        } catch (JSONException e) {
+            return null;
+        }
     }
 
     /** Outside the chat's folder it is the user's own file that is written over. */
@@ -55,23 +85,20 @@ public final class EditTool implements AgentTool {
         Object path = args.opt("path");
         if (!(path instanceof String)) return Risk.CHANGE;
         File file = context.resolve((String) path);
-        return OwnTerms.holds(file) ? Risk.ALWAYS : context.inWorkDir(file) ? Risk.CHANGE : Risk.OVERWRITE;
+        return OwnTerms.holds(file) || LastingFiles.changes((String) path, context) ? Risk.ALWAYS : context.inOwnDir(file) ? Risk.CHANGE : Risk.OVERWRITE;
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         File file = context.resolve(Schema.need(args, "path"));
         if (!file.isFile()) return ToolResult.error("No such file: " + file);
-        JSONArray edits = args.optJSONArray("edits");
-        if (edits == null && args.has("oldText")) {
-            // Some models send the one edit bare.
-            edits = new JSONArray().put(new JSONObject().put("oldText", args.opt("oldText")).put("newText", args.opt("newText")));
-        }
+        JSONArray edits = edits(args);
         if (edits == null || edits.length() == 0) return ToolResult.error("Missing argument: edits");
         String text = Files.text(file, Files.MOST_EDIT_BYTES);
         // Written back it would lose every letter that could not be read.
         if (text.getBytes(StandardCharsets.UTF_8).length != file.length()) {
             return ToolResult.error(file + " is not UTF-8 text, so edit would damage it; nothing was changed. Change it with a command that knows its encoding.");
         }
+        Places places = new Places(text);
         List<int[]> spans = new ArrayList<>();
         List<String> news = new ArrayList<>();
         for (int i = 0; i < edits.length(); i++) {
@@ -80,15 +107,16 @@ public final class EditTool implements AgentTool {
             String old = Schema.need(edit, "oldText");
             String now = Schema.need(edit, "newText");
             if (old.isEmpty()) return ToolResult.error("Edit " + (i + 1) + ": oldText is empty.");
-            int at = text.indexOf(old);
-            if (at < 0) return ToolResult.error("Edit " + (i + 1) + ": oldText is not in the file. Read it again; nothing was changed.");
-            if (text.indexOf(old, at + 1) >= 0) {
+            int[] span = places.of(old);
+            int at = span[0];
+            if (at == Places.NONE) return ToolResult.error("Edit " + (i + 1) + ": oldText is not in the file. Read it again; nothing was changed.");
+            if (at == Places.MANY) {
                 return ToolResult.error("Edit " + (i + 1) + ": oldText is in the file more than once. Add lines around it; nothing was changed.");
             }
             int where = 0;
             while (where < spans.size() && spans.get(where)[0] < at) where++;
-            spans.add(where, new int[] {at, at + old.length()});
-            news.add(where, now);
+            spans.add(where, span);
+            news.add(where, places.fitted(now, at));
         }
         for (int i = 1; i < spans.size(); i++) {
             if (spans.get(i)[0] < spans.get(i - 1)[1]) return ToolResult.error("Two edits overlap; nothing was changed.");

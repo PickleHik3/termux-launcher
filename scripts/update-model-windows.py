@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the context windows the Assistant's agent knows, from pi's model catalog (pi-ai, MIT).
+"""Writes the context windows and prices the Assistant's agent knows, from pi's model catalog (pi-ai, MIT).
 
     scripts/update-model-windows.py [PI_AI_DATA_DIR]
 
@@ -9,6 +9,7 @@ kept as the Assistant looks them up: lower case, without the provider before the
 without a ":variant" after. Run it when models people use are missing; commit what it writes.
 """
 import glob, json, os, sys
+import urllib.parse
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                    'app/src/main/assets/assistant/model-windows.json')
@@ -56,3 +57,39 @@ with open(OUT, 'w') as f:
                'windows': dict(sorted(windows.items()))}, f, indent=0, separators=(',', ':'))
     f.write('\n')
 print('%d models -> %s' % (len(windows), OUT))
+
+
+# Prices, by the service's host: the same model costs another sum elsewhere.
+PRICES = os.path.join(os.path.dirname(OUT), 'model-prices.json')
+# Paid by the month or reached with another login than a key: a price a token would mislead.
+NO_PRICE = ('chatgpt.com', 'githubcopilot.com', 'token-plan', 'amazonaws.com', 'aiplatform', 'radius.pi.dev')
+
+def priced(node, out):
+    if isinstance(node, dict):
+        if 'id' in node and isinstance(node.get('cost'), dict):
+            host = urllib.parse.urlparse(node.get('baseUrl') or '').hostname or ''
+            cost = node['cost']
+            row = [cost.get(k, 0) for k in ('input', 'output', 'cacheRead', 'cacheWrite')]
+            free = node['id'].endswith(':free')
+            # Nought is what the catalog has where nobody knows.
+            if host and '{' not in host and not any(n in host for n in NO_PRICE) and (free or any(row)) and min(row) >= 0:
+                for tier in cost.get('tiers', []):
+                    row.append([tier['inputTokensAbove']] + [tier.get(k, 0) for k in ('input', 'output', 'cacheRead', 'cacheWrite')])
+                out.setdefault(host, {})[node['id'].lower()] = row
+        for value in node.values():
+            priced(value, out)
+    elif isinstance(node, list):
+        for value in node:
+            priced(value, out)
+
+prices = {}
+for path in sorted(glob.glob(os.path.join(data, '*.json'))):
+    with open(path) as f:
+        priced(json.load(f), prices)
+with open(PRICES, 'w') as f:
+    f.write('{\n"source":%s,\n"unit":"dollars a million tokens: input, output, read from cache, written to cache, then [above so many tokens, the same four]",\n"services":{\n'
+            % json.dumps('pi-ai%s model catalog (MIT)' % version))
+    f.write(',\n'.join('%s:{\n%s\n}' % (json.dumps(host), ',\n'.join('%s:%s' % (json.dumps(m), json.dumps(row, separators=(',', ':')))
+            for m, row in sorted(models_.items()))) for host, models_ in sorted(prices.items())))
+    f.write('\n}\n}\n')
+print('%d prices of %d services -> %s' % (sum(map(len, prices.values())), len(prices), PRICES))

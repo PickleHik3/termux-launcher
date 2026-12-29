@@ -14,7 +14,6 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -36,9 +35,13 @@ public final class GrepTool implements AgentTool {
         return "grep";
     }
 
+    @Override public boolean parallelSafe() {
+        return true;
+    }
+
     @NonNull @Override public String description() {
         return "Search a file or a folder and all below it for a regular expression. Returns path:line: text. "
-            + "Skips .git, files that are not text and files over 2 MB.";
+            + "Skips .git, what .gitignore leaves out, files that are not text and files over 2 MB.";
     }
 
     @NonNull @Override public JSONObject parameters() throws JSONException {
@@ -71,7 +74,7 @@ public final class GrepTool implements AgentTool {
         File root = context.resolve(args.optString("path", "."));
         if (!root.exists()) return ToolResult.error("No such file or folder: " + root);
         String glob = args.optString("glob", "");
-        Search search = new Search(pattern, glob.isEmpty() ? null : glob(glob), glob.contains("/"), root,
+        Search search = new Search(pattern, glob.isEmpty() ? null : Glob.of(glob, true), glob.contains("/"),
             Math.min(MATCHES_MOST, Math.max(1, Schema.integer(args, "limit", MATCHES))), context);
         search.walk(root);
         if (search.found == 0) {
@@ -83,39 +86,10 @@ public final class GrepTool implements AgentTool {
         return ToolResult.ok(search.out.toString());
     }
 
-    /** A shell glob as a pattern: {@code *} and {@code ?} stay within a name, {@code **} crosses folders. */
-    @NonNull
-    static Pattern glob(@NonNull String glob) {
-        StringBuilder regex = new StringBuilder();
-        for (int i = 0; i < glob.length(); i++) {
-            char c = glob.charAt(i);
-            if (c == '*') {
-                boolean deep = i + 1 < glob.length() && glob.charAt(i + 1) == '*';
-                if (deep) {
-                    i++;
-                    if (i + 1 < glob.length() && glob.charAt(i + 1) == '/') {
-                        i++;
-                        regex.append("(?:.*/)?");
-                    } else {
-                        regex.append(".*");
-                    }
-                } else {
-                    regex.append("[^/]*");
-                }
-            } else if (c == '?') {
-                regex.append("[^/]");
-            } else {
-                regex.append(Pattern.quote(String.valueOf(c)));
-            }
-        }
-        return Pattern.compile(regex.toString());
-    }
-
     private static final class Search {
         final Pattern pattern;
         @Nullable final Pattern glob;
         final boolean globOnPath;
-        final File root;
         final int limit;
         final ToolContext context;
         final StringBuilder out = new StringBuilder();
@@ -125,11 +99,10 @@ public final class GrepTool implements AgentTool {
         boolean full;
         boolean cutShort;
 
-        Search(Pattern pattern, @Nullable Pattern glob, boolean globOnPath, File root, int limit, ToolContext context) {
+        Search(Pattern pattern, @Nullable Pattern glob, boolean globOnPath, int limit, ToolContext context) {
             this.pattern = pattern;
             this.glob = glob;
             this.globOnPath = globOnPath;
-            this.root = root;
             this.limit = limit;
             this.context = context;
         }
@@ -139,25 +112,22 @@ public final class GrepTool implements AgentTool {
             return full || cutShort || out.length() >= ToolOutput.MOST_CHARS;
         }
 
-        void walk(File file) {
-            if (done()) return;
-            if (file.isDirectory()) {
-                // A link to a folder is not followed: it may lead back up.
-                if (!file.equals(root) && linked(file)) return;
-                File[] children = file.listFiles();
-                if (children == null) return;
-                Arrays.sort(children);
-                for (File child : children) {
-                    if (child.isDirectory() && child.getName().equals(".git")) continue;
-                    walk(child);
-                    if (done()) return;
-                }
+        void walk(File from) {
+            if (!from.isDirectory()) {
+                search(from, from.getName());
                 return;
             }
+            boolean whole = FileWalk.walk(from, context.cancelled, (file, below, folder) -> {
+                if (!folder && (glob == null || glob.matcher(globOnPath ? below : file.getName()).matches())) search(file, below);
+                else if (!folder) visited++;
+                return !done();
+            });
+            cutShort |= !whole;
+        }
+
+        private void search(File file, String shown) {
             visited++;
             if (!file.isFile() || file.length() > FILE_MOST_BYTES) return;
-            if (glob != null && !file.equals(root)
-                && !glob.matcher(globOnPath ? below(file) : file.getName()).matches()) return;
             try {
                 if (Files.binary(file)) return;
                 files++;
@@ -172,26 +142,12 @@ public final class GrepTool implements AgentTool {
                             return;
                         }
                         found++;
-                        out.append(file.equals(root) ? file.getName() : below(file)).append(':').append(number).append(": ")
+                        out.append(shown).append(':').append(number).append(": ")
                             .append(ToolOutput.line(line.trim(), LINE_MOST)).append('\n');
                     }
                 }
             } catch (IOException ignored) {
                 // A file that cannot be read has no matches.
-            }
-        }
-
-        String below(File file) {
-            String base = root.getPath();
-            String path = file.getPath();
-            return path.startsWith(base + File.separator) ? path.substring(base.length() + 1) : path;
-        }
-
-        static boolean linked(File dir) {
-            try {
-                return !dir.getCanonicalPath().equals(dir.getAbsolutePath());
-            } catch (IOException e) {
-                return true;
             }
         }
     }

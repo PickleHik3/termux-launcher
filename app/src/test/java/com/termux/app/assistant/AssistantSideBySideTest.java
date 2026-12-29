@@ -27,18 +27,24 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 /**
  * Chats answered at once, on real threads. The model is scripted by the question: "talk X" says a word and
- * goes on once X is let go, "drag X" does so and ends no sooner when stopped; "write X" changes the user's
+ * goes on once X is let go, "drag X" does so and ends no sooner when stopped; "slow X" and "told X" hold the
+ * thread that stops them until their own has long ended, the second telling an error as an online service
+ * does; "write X" changes the user's
  * file X, which asks first, and "late X" is stopped just as it has asked for that.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -48,6 +54,8 @@ public class AssistantSideBySideTest {
     private final AssistantApprovals approvals = new AssistantApprovals();
     private final ExecutorService stream = Executors.newCachedThreadPool(), control = Executors.newSingleThreadExecutor(),
         main = Executors.newSingleThreadExecutor();
+    /** Work handed to the three and not yet ended: a thread of the engine's hands on more before it ends. */
+    private final AtomicInteger owed = new AtomicInteger();
     private volatile String model = "remote/one";
     private File home;
     private File db;
@@ -61,7 +69,7 @@ public class AssistantSideBySideTest {
         home = new File(cache, "side_home_" + System.nanoTime()).getCanonicalFile();
         assertTrue(home.mkdirs());
         store = new AssistantChatStore(db);
-        engine = new AssistantEngine(store, this::start, () -> 4096, stream, control, main, System::currentTimeMillis, null,
+        engine = new AssistantEngine(store, this::start, () -> 4096, counted(stream), counted(control), counted(main), System::currentTimeMillis, null,
             new AssistantCards(), () -> model);
         engine.setTerminal(null, approvals);
         engine.setAgent(new AssistantAgent(new ToolRegistry().add(new WriteTool()), home, () -> ApprovalMode.AUTO, () -> null,
@@ -69,14 +77,35 @@ public class AssistantSideBySideTest {
             model -> 100_000));
     }
 
+    /**
+     * A stopped answer's threads go on for a moment, and tell `main` what they did: the three close once none
+     * of them owes anything, or that work would meet a closed executor and a closed store.
+     */
     @After
-    public void tearDown() {
-        for (long chat : engine.generatingChats()) engine.stop(chat);
-        for (CountDownLatch gate : gates.values()) gate.countDown();
+    public void tearDown() throws Exception {
+        Set<Long> stopped = new HashSet<>();
+        until("the engine rests", () -> {
+            for (long chat : engine.generatingChats()) if (stopped.add(engine.generatingMessageId(chat))) engine.stop(chat);
+            for (CountDownLatch gate : gates.values()) gate.countDown();
+            return owed.get() == 0 && engine.generatingChats().isEmpty();
+        });
         for (ExecutorService each : new ExecutorService[] {stream, control, main}) each.shutdownNow();
         store.close();
         //noinspection ResultOfMethodCallIgnored
         db.delete();
+    }
+
+    private Executor counted(Executor to) {
+        return work -> {
+            owed.incrementAndGet();
+            to.execute(() -> {
+                try {
+                    work.run();
+                } finally {
+                    owed.decrementAndGet();
+                }
+            });
+        };
     }
 
     private CountDownLatch gate(String name) {
@@ -97,6 +126,13 @@ public class AssistantSideBySideTest {
             @Override public void cancel() {
                 cancelled.countDown();
                 if (!"drag".equals(does)) gate(what).countDown();
+                if ("slow".equals(does) || "told".equals(does)) {
+                    try {
+                        Thread.sleep(300);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
             }
 
             @Override public void await() throws Exception {
@@ -110,7 +146,13 @@ public class AssistantSideBySideTest {
                 } else {
                     sink.onEvent(FeatureRequest.Event.text("about "));
                     gate(what).await();
-                    if (cancelled.getCount() == 0) return;
+                    if (cancelled.getCount() == 0) {
+                        if ("told".equals(does)) {
+                            sink.onEvent(FeatureRequest.Event.error("generation_cancelled", "The generation was cancelled."));
+                            sink.onEvent(FeatureRequest.Event.done());
+                        }
+                        return;
+                    }
                     sink.onEvent(FeatureRequest.Event.text(what));
                 }
                 sink.onEvent(FeatureRequest.Event.done());
@@ -184,6 +226,27 @@ public class AssistantSideBySideTest {
         assertEquals("about sun", answer(a).text);
     }
 
+    private void stopWins(String question) throws Exception {
+        long chat = ask(question);
+        until("it speaks", () -> speaks(chat));
+        engine.stop(chat);
+        until("ended", () -> !store.messages(chat).isEmpty() && !AssistantMessage.STATE_STREAMING.equals(answer(chat).state));
+        control.submit(() -> { }).get();
+        assertEquals(AssistantMessage.STATE_STOPPED, answer(chat).state);
+        org.junit.Assert.assertNull(answer(chat).errorCode);
+        assertEquals("about", answer(chat).text.trim());
+    }
+
+    @Test
+    public void aStoppedAnswerIsStoredAsStoppedWhenItsOwnThreadEndsItFirst() throws Exception {
+        stopWins("slow sun");
+    }
+
+    @Test
+    public void aStoppedAnswerIsNoErrorWhenItsServiceSaysTheRequestWasCancelled() throws Exception {
+        stopWins("told moon");
+    }
+
     @Test
     public void aYesForAChatReachesNoOther() throws Exception {
         theirs("a.txt");
@@ -195,6 +258,8 @@ public class AssistantSideBySideTest {
         assertEquals("new", text("a.txt"));
         assertTrue("the other still waits for its own", asks(b));
         assertEquals("old", text("b.txt"));
+        // The answer is stored a moment before the chat has let it go.
+        until("let go", () -> !engine.isGenerating(a));
         assertTrue(engine.send(a, "write b.txt"));
         until("allowed for its chat", () -> is(a, AssistantMessage.STATE_COMPLETE) && store.messages(a).size() == 4);
         assertTrue(asks(b));

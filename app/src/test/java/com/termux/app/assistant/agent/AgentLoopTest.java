@@ -43,7 +43,7 @@ public class AgentLoopTest {
     public void setUp() {
         tools = new ToolRegistry().add(tool("look", Risk.READ, false)).add(tool("make", Risk.CHANGE, false))
             .add(tool("over", Risk.OVERWRITE, false)).add(tool("wipe", Risk.DESTRUCTIVE, false))
-            .add(tool("root", Risk.ALWAYS, false)).add(tool("rare", Risk.READ, true));
+            .add(tool("root", Risk.ALWAYS, false)).add(tool("rare", Risk.READ, true)).add(tool("brick", Risk.NEVER, true));
         ChatTransport transport = (body, sink) -> {
             bodies.add(new JSONObject(body));
             Object reply = replies.remove(0);
@@ -87,7 +87,8 @@ public class AgentLoopTest {
     }
 
     private static JSONObject chunk(JSONObject delta) throws JSONException {
-        return new JSONObject().put("choices", new JSONArray().put(new JSONObject().put("delta", delta)));
+        return new JSONObject().put("choices", new JSONArray().put(delta.has("cut")
+            ? new JSONObject().put("delta", new JSONObject()).put("finish_reason", "length") : new JSONObject().put("delta", delta)));
     }
 
     /** A reply that calls {@code name}, its arguments split in two pieces as a stream sends them. */
@@ -263,6 +264,22 @@ public class AgentLoopTest {
         assertEquals(AgentLoop.DENIED, last.getJSONObject(last.length() - 1).getString("content"));
     }
 
+    /** Not even the mode that asks least, or a user who would say yes, lets it run. */
+    @Test
+    public void whatIsNeverRunIsNeitherAskedAboutNorRun() throws Exception {
+        activated.add("brick");
+        for (ApprovalMode mode : ApprovalMode.values()) {
+            transcript.addUser("go");
+            replies.add(calls("brick", "{}"));
+            replies.add("Run it yourself.");
+            run(mode, 10);
+            JSONArray last = sent(bodies.size() - 1);
+            assertEquals(AgentLoop.NEVER, last.getJSONObject(last.length() - 1).getString("content"));
+        }
+        assertTrue(asked.isEmpty());
+        assertTrue(ran.isEmpty());
+    }
+
     @Test
     public void whatTheModelGetsWrongIsToldToItNotThrown() throws Exception {
         transcript.addUser("go");
@@ -420,5 +437,89 @@ public class AgentLoopTest {
             assertEquals(0.2, bodies.get(i).getDouble("temperature"), 0);
             assertEquals("high", bodies.get(i).getString("reasoning_effort"));
         }
+    }
+
+    private static JSONObject[] cut(JSONObject... chunks) throws JSONException {
+        JSONObject[] all = java.util.Arrays.copyOf(chunks, chunks.length + 1);
+        all[chunks.length] = new JSONObject().put("cut", true);
+        return all;
+    }
+
+    /** A call that lost its end could write half a file. */
+    @Test
+    public void aCallThatWasCutOffIsNotRunAndTheModelHearsWhy() throws Exception {
+        transcript.addUser("go");
+        replies.add(cut(calls("make", "{\"a\":1}")));
+        replies.add(calls("make", "{\"a\":2}"));
+        replies.add("Done.");
+        assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+        assertEquals(List.of("make{\"a\":2}"), ran);
+        assertEquals(AgentLoop.CUT_OFF, sent(1).getJSONObject(3).getString("content"));
+
+        ran.clear();
+        transcript.addUser("again");
+        for (int i = 0; i < 3; i++) replies.add(cut(calls("make", "{}")));
+        assertEquals(AgentLoop.End.CUT_OFF, run(ApprovalMode.AUTO, 10).end);
+        assertTrue(ran.isEmpty());
+        // The chat is whole for the next question.
+        transcript.addUser("go on");
+        replies.add("Yes.");
+        assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+    }
+
+    @Test
+    public void anAnswerThatWasCutOffSaysSoAndKeepsItsWords() throws Exception {
+        transcript.addUser("go");
+        replies.add(cut(new JSONObject().put("content", "Half an")));
+        assertEquals(AgentLoop.End.CUT_OFF, run(ApprovalMode.AUTO, 10).end);
+        assertTrue(transcript.fit(100_000, 0, "m").messages.toString().contains("Half an"));
+    }
+
+    @Test
+    public void anAnswerThatOnlySpeaksOfACallsMarkupIsNotAskedAgain() throws Exception {
+        String[] answers = {
+            "Harmony marks a channel with <|channel|> and names the tool as to=functions.look in its header.",
+            "A raw reply looks so:\n```\n<|start|>assistant<|channel|>commentary to=functions.look <|message|>{}<|call|>\n```",
+            "The call ends with `<|call|>`",
+        };
+        for (String answer : answers) {
+            bodies.clear();
+            transcript.addUser("what is it?");
+            replies.add(answer);
+            assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+            assertEquals(answer, 1, bodies.size());
+        }
+        String[] leaked = {
+            "assistantcommentary to=functions.look code{\"a\":1}",
+            "to=functions.look {}",
+            "<|channel|>analysis<|message|>I should look.<|end|><|start|>assistant<|channel|>commentary to=functions.look<|message|>{}<|call|>",
+            "{\"a\":1}<|call|>",
+        };
+        for (String reply : leaked) {
+            bodies.clear();
+            transcript.addUser("look");
+            replies.addAll(List.of(reply, "Done."));
+            assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+            assertEquals(reply, 2, bodies.size());
+        }
+    }
+
+    @Test
+    public void whatAServiceCountedOfAChangedRequestIsNotTheChatsLength() throws Exception {
+        transcript.addUser("hi");
+        replies.add(FeatureRequest.Event.of(chunk(new JSONObject().put("content", "Hello."))
+            .put("usage", new JSONObject().put("prompt_tokens", 100).put("completion_tokens", 5).put("total_tokens", 105))));
+        AgentHooks changes = new AgentHooks() {
+            @NonNull @Override public JSONObject payload(@NonNull JSONObject body) {
+                try {
+                    return new JSONObject(body.toString()).put("temperature", 0);
+                } catch (JSONException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        loop.run(new AgentLoop.Request(() -> "m", "s", 100_000, 10, ApprovalMode.AUTO, AgentCompaction.Settings.DEFAULT, Map.of()),
+            transcript, context, (tool, args, risk) -> true, new AgentLoop.Listener() { }, changes);
+        assertFalse(transcript.measured());
     }
 }

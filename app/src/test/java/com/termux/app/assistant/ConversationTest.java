@@ -249,6 +249,45 @@ public class ConversationTest {
         assertFalse(c.hasFailed(5));
     }
 
+    /**
+     * An answer whose end could not be stored (a full disk, say) stays streaming in the store with nobody
+     * writing it. The page asks at every render, and every reading renders: it is read again once.
+     */
+    @Test public void anAnswerTheStoreKeepsCallingStreamingIsReadAgainOnceNotAtEveryRender() {
+        long id = chatWith("one");
+        store.append(id, AssistantMessage.ROLE_ASSISTANT, "partial", AssistantMessage.STATE_STREAMING);
+        c.attach();
+        c.open(id);
+        settle();
+        int read = store.reads;
+        for (int render = 0; render < 10; render++) {
+            c.rereadStale(c.snapshot());
+            settle();
+        }
+        assertEquals(read + 1, store.reads);
+    }
+
+    /** Written again, by a retry say, and left so a second time: it is read again once more. */
+    @Test public void aStaleAnswerWrittenAgainAndLeftSoIsReadAgainOnceMore() {
+        long id = chatWith("one");
+        long answer = store.append(id, AssistantMessage.ROLE_ASSISTANT, "partial", AssistantMessage.STATE_STREAMING);
+        c.attach();
+        c.open(id);
+        settle();
+        c.rereadStale(c.snapshot());
+        settle();
+        runner.answering(id, answer);
+        c.rereadStale(c.snapshot());
+        settle();
+        runner.generating = false;
+        int read = store.reads;
+        for (int render = 0; render < 10; render++) {
+            c.rereadStale(c.snapshot());
+            settle();
+        }
+        assertEquals(read + 1, store.reads);
+    }
+
     @Test public void aStreamedFrameOfTheOpenAnswerAsksForARedrawNotAReload() {
         long id = chatWith("one");
         long answer = store.append(id, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_STREAMING);
@@ -592,6 +631,21 @@ public class ConversationTest {
         runner.emitRejected(a, "held");
         assertTrue(c.snapshot().pending.isEmpty());
         assertEquals(Collections.singletonList("refused held"), observer.sent);
+    }
+
+    @Test public void aHandledQuestionLosesItsBubbleAndIsNotHandedBack() {
+        c.setModelReady(true);
+        long a = chatWith("one", "two");
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("handled");
+        observer.sent.clear();
+        assertEquals(1, c.snapshot().pending.size());
+        runner.emitHandled(a, "handled");
+        settle();
+        assertTrue(c.snapshot().pending.isEmpty());
+        assertTrue(observer.sent.isEmpty());
     }
 
     @Test public void aRejectionForAnotherChatIsIgnored() {

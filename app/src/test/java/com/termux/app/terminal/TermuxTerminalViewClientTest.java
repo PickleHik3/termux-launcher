@@ -2,6 +2,8 @@ package com.termux.app.terminal;
 
 import android.app.Application;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
@@ -437,7 +439,11 @@ public class TermuxTerminalViewClientTest {
         @Override public TerminalView getTerminalView() { return terminalView; }
         @Override public TerminalSession getCurrentSession() { return null; }
         @Override public void restoreLegacySoftKeyboardState() { }
-        @Override public void runOnMain(Runnable runnable) { runnable.run(); }
+        // As runOnUiThread does: the keyboard's layout thread hands its result over and does not run it.
+        @Override public void runOnMain(Runnable runnable) {
+            if (Looper.myLooper() == Looper.getMainLooper()) runnable.run();
+            else new Handler(Looper.getMainLooper()).post(runnable);
+        }
         @Override public void paste() { }
         @Override public void copySelection() { }
         @Override public void requestTextLayout() { }

@@ -425,7 +425,7 @@ final class TaiMessagesFormat {
             .put("object", "chat.completion").put("model", message.optString("model", ""))
             .put("choices", new JSONArray().put(new JSONObject().put("index", 0).put("message", answer)
                 .put("finish_reason", finishReason(message.optString("stop_reason", "")))));
-        if (usage != null) completion.put("usage", usage(promptTokens(usage), usage.optInt("output_tokens", 0)));
+        if (usage != null) completion.put("usage", usage(usage, usage));
         return completion;
     }
 
@@ -457,9 +457,13 @@ final class TaiMessagesFormat {
     }
 
     @NonNull
-    private static JSONObject usage(int prompt, int completion) throws JSONException {
+    private static JSONObject usage(@NonNull JSONObject in, @NonNull JSONObject out) throws JSONException {
+        int prompt = promptTokens(in), completion = out.optInt("output_tokens", 0);
         return new JSONObject().put("prompt_tokens", prompt).put("completion_tokens", completion)
-            .put("total_tokens", prompt + completion);
+            .put("total_tokens", prompt + completion)
+            // Each part has a price of its own.
+            .put("prompt_tokens_details", new JSONObject().put("cached_tokens", in.optInt("cache_read_input_tokens", 0))
+                .put("cache_write_tokens", in.optInt("cache_creation_input_tokens", 0)));
     }
 
     /** The status an error would have had, for one that comes inside a stream. */
@@ -483,7 +487,8 @@ final class TaiMessagesFormat {
     static final class Stream {
         private String id = "";
         private String model = "";
-        private int promptTokens;
+        /** What went in, as the stream's start said it; its end says so again, or not. */
+        private JSONObject read = new JSONObject();
         /** The calls so far, by the index of their block. */
         private final Map<Integer, Call> calls = new HashMap<>();
         /** The thinking blocks that are still coming, by their index. */
@@ -516,7 +521,7 @@ final class TaiMessagesFormat {
                     id = message.optString("id", "");
                     model = message.optString("model", "");
                     JSONObject started = message.optJSONObject("usage");
-                    if (started != null) promptTokens = promptTokens(started);
+                    if (started != null) read = started;
                     return null;
                 case "content_block_start":
                     return started(block, event.optJSONObject("content_block"));
@@ -588,7 +593,7 @@ final class TaiMessagesFormat {
             JSONObject chunk = chunk(new JSONObject(), reason.isEmpty() ? null : finishReason(reason));
             JSONObject usage = event.optJSONObject("usage");
             if (usage != null) {
-                chunk.put("usage", usage(Math.max(promptTokens, promptTokens(usage)), usage.optInt("output_tokens", 0)));
+                chunk.put("usage", usage(promptTokens(usage) >= promptTokens(read) ? usage : read, usage));
             }
             return chunk;
         }

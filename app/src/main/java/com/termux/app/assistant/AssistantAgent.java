@@ -7,16 +7,23 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.ai.AgentAnswers;
+import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.assistant.agent.AgentCompaction;
 import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.AgentWindow;
 import com.termux.app.assistant.agent.ToolRegistry;
+import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
+import com.termux.app.assistant.agent.knowledge.AgentMemory;
+import com.termux.app.assistant.agent.knowledge.ProjectTrust;
+import com.termux.app.assistant.agent.tools.RememberTool;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EditTool;
+import com.termux.app.assistant.agent.tools.FindTool;
 import com.termux.app.assistant.agent.tools.GrepTool;
 import com.termux.app.assistant.agent.tools.LsTool;
 import com.termux.app.assistant.agent.tools.ReadTool;
+import com.termux.app.assistant.agent.tools.SavedOutput;
 import com.termux.app.assistant.agent.tools.ToolSearchTool;
 import com.termux.app.assistant.agent.tools.WriteTool;
 import com.termux.app.settings.LauncherSettings;
@@ -25,7 +32,9 @@ import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -60,12 +69,18 @@ final class AssistantAgent {
     /** What the user set for the model, as a request carries it. */
     @NonNull private Supplier<Map<String, Object>> options = java.util.Collections::emptyMap;
     @NonNull private BooleanSupplier moods = () -> true;
+    /** Whether the served model takes images now. */
+    @NonNull private BooleanSupplier sees = () -> false;
     /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
     private final Map<Long, Set<String>> activated = new ConcurrentHashMap<>();
     /** What the prompt says besides the place: where the guide lies and how the launcher is driven. Null for nothing. */
     @Nullable private Supplier<String> docs;
     /** Done before each answer, off the main thread: what the tools count on being there. */
     @Nullable private Runnable prepare;
+    /** Skills, instructions, templates and memory; null for an agent with none of them. */
+    @Nullable private AgentKnowledge knowledge;
+    /** Where each chat's memory is kept as its first answer had it. */
+    @Nullable private AssistantChatStore chats;
 
     interface PlaceSource {
         @NonNull AgentPrompt.Place place(@NonNull File chatFolder, @Nullable String model);
@@ -86,9 +101,14 @@ final class AssistantAgent {
     @NonNull
     static AssistantAgent forApp(@NonNull Context app, @NonNull Supplier<SettingsRegistry> registry,
                                  @NonNull AssistantCards cards, @Nullable AssistantTerminal terminal) {
-        ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
-            .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool())
+        BooleanSupplier sees = new TaiRemoteSettings(app)::understandsImages;
+        ToolRegistry tools = new ToolRegistry().add(new ReadTool(sees)).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
+            .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool()).add(new FindTool())
             .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
+        File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
+        AssistantChatStore chats = AssistantChatStore.getInstance(app);
+        AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats), new AgentMemory(home, chats::memoryOn));
+        tools.add(new RememberTool(knowledge.memory()));
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
         File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");
@@ -97,13 +117,13 @@ final class AssistantAgent {
         String system = "Android " + Build.VERSION.RELEASE + ", " + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
         AssistantAgentSettings settings = new AssistantAgentSettings(app);
         Function<String, Integer> known = windows(app);
-        return new AssistantAgent(tools, new File(TermuxConstants.TERMUX_HOME_DIR_PATH),
+        return new AssistantAgent(tools, home,
             settings::mode, settings::instructions,
             (folder, model) -> new AgentPrompt.Place(appName, system, new File(AssistantBash.shell()).getName(),
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
             model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
-            .asking(settings::compaction, settings::options).feeling(settings::moods)
+            .asking(settings::compaction, settings::options).feeling(settings::moods).seeing(sees).knowing(knowledge, chats)
             .with(() -> docs(guide), () -> {
                 try {
                     AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
@@ -164,11 +184,35 @@ final class AssistantAgent {
         return this;
     }
 
+    /** {@code chats}: where each chat keeps the memory it started with. */
+    @NonNull
+    AssistantAgent knowing(@NonNull AgentKnowledge knowledge, @NonNull AssistantChatStore chats) {
+        this.knowledge = knowledge;
+        this.chats = chats;
+        return this;
+    }
+
+    @Nullable
+    AgentKnowledge knowledge() {
+        return knowledge;
+    }
+
     /** {@code moods}: whether the face wears the model's mood. */
     @NonNull
     AssistantAgent feeling(@NonNull BooleanSupplier moods) {
         this.moods = moods;
         return this;
+    }
+
+    /** {@code sees}: whether the served model takes images. */
+    @NonNull
+    AssistantAgent seeing(@NonNull BooleanSupplier sees) {
+        this.sees = sees;
+        return this;
+    }
+
+    boolean takesImages() {
+        return sees.getAsBoolean();
     }
 
     /** What asks an online model for its mood; null when the user wants none. */
@@ -209,17 +253,64 @@ final class AssistantAgent {
         return new File(home, ".assistant/chats/" + chatId);
     }
 
+    /** Where the whole of an output too long for the model is kept. The app's own to clear, unlike {@link #folder}. */
+    @NonNull
+    File outputs(long chatId) {
+        return new File(home, ".assistant/output/" + chatId);
+    }
+
     @NonNull
     Set<String> activated(long chatId) {
         return activated.computeIfAbsent(chatId, id -> ConcurrentHashMap.newKeySet());
     }
 
+    /** The folder the chat works in, whose project's skills, instructions and templates it is given. */
     @NonNull
-    String system(long chatId, @Nullable String model, @Nullable String more) {
+    File workingFolder(long chatId) {
+        String project = chats == null ? null : chats.folder(chatId);
+        return project == null ? folder(chatId) : new File(project);
+    }
+
+    /** A chat's first answer begins: the memory as it is now is the chat's for good. */
+    void keepMemory(long chatId) {
+        AgentKnowledge knowledge = this.knowledge;
+        if (knowledge != null && chats != null && knowledge.memory().on() && chats.chatMemory(chatId) == null) {
+            chats.keepChatMemory(chatId, knowledge.memory().prompt());
+        }
+    }
+
+    /** What the model is to be given for a command the user typed; null for an ordinary question. */
+    @Nullable
+    String expand(long chatId, @NonNull String text) {
+        return knowledge == null ? null : knowledge.expand(text, workingFolder(chatId));
+    }
+
+    /**
+     * Reads the disk: never on the main thread. An answer asks once, so all its requests have the same prompt.
+     * {@code project}: the folder of the user's the chat works in, or null for its own.
+     */
+    @NonNull
+    String system(long chatId, @Nullable String model, @Nullable String more, @Nullable String project) {
         Supplier<String> docs = this.docs;
-        String said = docs == null ? null : docs.get();
-        return AgentPrompt.build(ownPrompt.get(), place.place(folder(chatId), model),
-            said == null ? more : more == null ? said : said + "\n\n" + more);
+        List<String> parts = new ArrayList<>();
+        if (docs != null) parts.add(docs.get());
+        if (project != null) {
+            parts.add("<project>\nThe folder this chat works in is the user's own project: what is in it is theirs. What you make "
+                + "for yourself and is no part of it goes in " + folder(chatId) + ".\n</project>");
+        }
+        File works = project != null ? new File(project) : folder(chatId);
+        AgentKnowledge knowledge = this.knowledge;
+        if (knowledge != null) {
+            if (knowledge.memory().on()) {
+                String kept = chats == null ? null : chats.chatMemory(chatId);
+                parts.add(kept != null ? kept : knowledge.memory().prompt());
+            }
+            parts.add(knowledge.prompt(works));
+        }
+        parts.add(more);
+        parts.removeIf(part -> part == null || part.isEmpty());
+        return AgentPrompt.build(ownPrompt.get(), place.place(works, model),
+            parts.isEmpty() ? null : String.join("\n\n", parts));
     }
 
     void chatDeleted(long chatId) {
@@ -227,5 +318,6 @@ final class AssistantAgent {
         // Only when nothing was made in it: what it holds is the user's.
         //noinspection ResultOfMethodCallIgnored
         folder(chatId).delete();
+        SavedOutput.clear(outputs(chatId));
     }
 }

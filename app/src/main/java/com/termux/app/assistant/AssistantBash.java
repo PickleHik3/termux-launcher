@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
  * terminal's shell gets, as the leader of a group of its own, so that ending it ends what it started.
  * Neither it nor the bash of a chat's terminal ({@link #terminal}) reads the user's start-up files.
  */
-final class AssistantBash implements BashTool.Starter {
+public final class AssistantBash implements BashTool.Starter {
     private static final String SETSID = "/system/bin/setsid";
     /** What a chat's own terminal starts with; installed by {@code TermuxShellIntegrationInstaller}. */
     private static final String SET_UP = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.termux/shell-integration/assistant.bash";
@@ -55,7 +55,7 @@ final class AssistantBash implements BashTool.Starter {
 
     private final Context appContext;
 
-    AssistantBash(@NonNull Context context) {
+    public AssistantBash(@NonNull Context context) {
         appContext = context.getApplicationContext();
     }
 
@@ -118,7 +118,7 @@ final class AssistantBash implements BashTool.Starter {
 
     /** The shell commands are written for: bash where it is installed, else what stands in for sh. */
     @NonNull
-    static String shell() {
+    public static String shell() {
         File bash = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "bash");
         if (bash.canExecute()) return bash.getPath();
         File sh = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "sh");

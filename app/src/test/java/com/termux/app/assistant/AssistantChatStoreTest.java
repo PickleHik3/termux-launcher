@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -287,5 +288,66 @@ public class AssistantChatStoreTest {
         assertTrue(store.setThinking(id, "t", 10L));
         assertEquals("t", store.message(id).thinking);
         assertEquals(Long.valueOf(10), store.message(id).thinkingMs);
+    }
+
+    @Test
+    public void whatADeletedChatLeftBehindGoesWhenTheStoreIsNextOpened() {
+        long kept = store.createChat(1);
+        long gone = store.createChat(2);
+        for (long chat : new long[] {kept, gone}) {
+            store.appendAgentStep(chat, 1, "{}");
+            store.appendExtensionEntry(chat, 1, "{}");
+            store.keepChatMemory(chat, "memory");
+        }
+        store.close();
+        // As an older build's delete leaves it: it knew nothing of these tables.
+        try (android.database.sqlite.SQLiteDatabase database = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null)) {
+            database.delete("chats", "id = ?", new String[] {String.valueOf(gone)});
+        }
+        store = new AssistantChatStore(file);
+        assertTrue(store.agentSteps(gone).isEmpty());
+        assertTrue(store.extensionEntries(gone).isEmpty());
+        assertNull(store.chatMemory(gone));
+        assertEquals(1, store.agentSteps(kept).size());
+        assertEquals(1, store.extensionEntries(kept).size());
+        assertEquals("memory", store.chatMemory(kept));
+        assertFalse(store.appendAgentStep(gone, 1, "{}"));
+    }
+
+    @Test
+    public void memoryIsOnUntilSwitchedOffAndStaysSo() {
+        assertTrue(store.memoryOn());
+        store.setMemoryOn(false);
+        store.close();
+        store = new AssistantChatStore(file);
+        assertFalse(store.memoryOn());
+        store.setMemoryOn(true);
+        assertTrue(store.memoryOn());
+    }
+
+    @Test
+    public void theAgentOfThePhoneFollowsTheMemorySwitch() {
+        Context context = ApplicationProvider.getApplicationContext();
+        AssistantChatStore chats = AssistantChatStore.getInstance(context);
+        AssistantAgent agent = AssistantAgent.forApp(context, () -> null, new AssistantCards(), null);
+        assertTrue(agent.knowledge().memory().on());
+        chats.setMemoryOn(false);
+        assertFalse(agent.knowledge().memory().on());
+        chats.setMemoryOn(true);
+    }
+
+    /** The process ended with questions on their way into an answer: the hook sees those it had not. */
+    @Test
+    public void aSteeredQuestionTheHookHasNotSeenIsStillToBeShownItAfterARestart() {
+        long chat = chatWith("q", "a", 1);
+        store.addSteer(chat, "new", null, 2);
+        store.passedSteer(store.addSteer(chat, "typed", null, 3), "made");
+        store.close();
+        store = new AssistantChatStore(file);
+        List<AssistantMessage> messages = store.messages(chat);
+        assertEquals("new", messages.get(2).text);
+        assertTrue(store.inputDue(messages.get(2).id));
+        assertEquals("made", messages.get(4).text);
+        assertFalse(store.inputDue(messages.get(4).id));
     }
 }

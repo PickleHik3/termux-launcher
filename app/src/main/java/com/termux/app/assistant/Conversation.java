@@ -298,6 +298,7 @@ final class Conversation {
         @Override public void onMessageChanged(long chat, long messageId) { Conversation.this.onMessageChanged(chat, messageId); }
         @Override public void onChatsChanged() { Conversation.this.onChatsChanged(); }
         @Override public void onSendRejected(long chat, @NonNull String text) { Conversation.this.onSendRejected(chat, text); }
+        @Override public void onHandled(long chat, @NonNull String text) { Conversation.this.onHandled(chat, text); }
     };
     @Nullable private Observer observer;
 
@@ -314,6 +315,8 @@ final class Conversation {
     private Map<Long, Work> toldWork = Collections.emptyMap();
     /** The answer last seen being written here, until the store was read after its end. */
     private long wroteId;
+    /** The stale answer the store was last read again for ({@link #rereadStale}); 0 for none. */
+    private long rereadFor;
     /** The chat a waiting question names, and its title. */
     private long waitsChatId = -1L;
     private String waitsTitle = "";
@@ -466,14 +469,24 @@ final class Conversation {
      */
     private void onSendRejected(long rejectedChat, @NonNull String text) {
         if (rejectedChat != chatId) return;
-        int at = pending.indexOf(text);
-        if (at >= 0) {
-            List<String> next = new ArrayList<>(pending);
-            next.remove(at);
-            pending = next;
-            changed(Change.THREAD);
-        }
+        dropPending(text);
         sent(text, false);
+    }
+
+    /** An extension dealt with the question itself: its bubble goes, and nothing is handed back. */
+    private void onHandled(long handledChat, @NonNull String text) {
+        if (handledChat != chatId) return;
+        dropPending(text);
+        reload();
+    }
+
+    private void dropPending(@NonNull String text) {
+        int at = pending.indexOf(text);
+        if (at < 0) return;
+        List<String> next = new ArrayList<>(pending);
+        next.remove(at);
+        pending = next;
+        changed(Change.THREAD);
     }
 
     private void onChatsChanged() {
@@ -552,6 +565,23 @@ final class Conversation {
                 changed(Change.THREAD);
             });
         });
+    }
+
+    /**
+     * The page has drawn the snapshot: an answer the store calls streaming that nobody writes is read again,
+     * once. One whose end could not be stored stays so, and every reading is drawn; asked at each drawing
+     * without this, it was read without end.
+     */
+    void rereadStale(@NonNull Snapshot drawn) {
+        if (drawn.generatingId != 0L) {
+            rereadFor = 0L;
+            return;
+        }
+        if (!drawn.staleStreaming()) return;
+        long stale = drawn.messages.get(drawn.messages.size() - 1).id;
+        if (stale == rereadFor) return;
+        rereadFor = stale;
+        reload();
     }
 
     // ------------------------------------------------------------------------- sending

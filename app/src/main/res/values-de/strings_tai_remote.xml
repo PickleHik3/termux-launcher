@@ -27,10 +27,10 @@
     <string name="tai_remote_url_bad_scheme">Verwende eine Adresse, die mit https:// oder http:// beginnt.</string>
     <string name="tai_remote_url_public_http">Nutze https für Server im Internet. Einfaches http geht nur für dieses Handy und dein eigenes Netz.</string>
     <string name="tai_remote_url_malformed">Gib eine Adresse wie https://api.openai.com/v1 ein.</string>
-    <string name="tai_remote_base_url_note">Funktioniert mit Servern für OpenAI-kompatible Anfragen und Anthropic Messages.</string>
+    <string name="tai_remote_base_url_note">Funktioniert mit Servern für OpenAI-kompatible Anfragen, OpenAI Responses und Anthropic Messages.</string>
 
     <string name="tai_remote_format_title">Format</string>
-    <string name="tai_remote_format_openai">OpenAI-kompatibel</string>
+    <string name="tai_remote_format_openai">Kompatibel mit OpenAI</string>
     <string name="tai_remote_format_found">%1$s · automatisch erkannt</string>
 
     <string name="tai_remote_api_key_title">Dein Schlüssel</string>

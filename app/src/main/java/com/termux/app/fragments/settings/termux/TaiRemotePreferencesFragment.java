@@ -30,8 +30,7 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.SwitchPreferenceCompat;
 
-import com.google.android.material.chip.Chip;
-import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.TaiRemoteClient;
@@ -338,7 +337,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         Preference speech = findPreference(KEY_SPEECH_MODEL);
         if (speech != null) {
             // An address of the user's own: only they know whether it turns speech into text, and with which model.
-            speech.setVisible(custom && inUse && settings.format() == TaiRemoteFormat.OPENAI);
+            speech.setVisible(custom && inUse && settings.format() != TaiRemoteFormat.MESSAGES);
             String named = settings.speechModel();
             speech.setSummary(named.isEmpty() ? getString(R.string.tai_remote_speech_model_summary_none) : named);
         }
@@ -435,15 +434,16 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         TextView note = hint(context, null);
         layout.addView(note);
 
-        ChipGroup shortcuts = new ChipGroup(context);
-        shortcuts.setPadding(0, dp(context, 8), 0, 0);
-        Chip local = new Chip(context);
+        // A button wraps its words; a chip cuts them.
+        MaterialButton local = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
         local.setText(R.string.tai_remote_preset_local);
         local.setOnClickListener(v -> {
             fill(input, PRESET_LOCAL);
         });
-        shortcuts.addView(local);
-        layout.addView(shortcuts);
+        LinearLayout.LayoutParams shortcut = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        shortcut.topMargin = dp(context, 8);
+        layout.addView(local, shortcut);
 
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -525,12 +525,16 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
 
     @StringRes
     private static int formatName(@NonNull TaiRemoteFormat format) {
-        return format == TaiRemoteFormat.MESSAGES ? R.string.tai_remote_format_messages
-            : R.string.tai_remote_format_openai;
+        switch (format) {
+            case MESSAGES: return R.string.tai_remote_format_messages;
+            case RESPONSES: return R.string.tai_remote_format_responses;
+            default: return R.string.tai_remote_format_openai;
+        }
     }
 
     private void showFormatDialog(@NonNull Context context) {
-        TaiRemoteFormat[] formats = {null, TaiRemoteFormat.OPENAI, TaiRemoteFormat.MESSAGES};
+        TaiRemoteFormat[] formats = {null, TaiRemoteFormat.OPENAI, TaiRemoteFormat.RESPONSES,
+            TaiRemoteFormat.MESSAGES};
         String[] names = new String[formats.length];
         int checked = 0;
         TaiRemoteFormat chosen = new TaiRemoteSettings(context).chosenFormat();

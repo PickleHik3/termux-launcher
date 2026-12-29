@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
@@ -46,6 +47,9 @@ public final class WriteTool implements AgentTool {
             }
             replaces = "\n- " + (lines < 0 ? "all of the file as it is" : "all " + lines + (lines == 1 ? " line" : " lines") + " of the file as it is");
         }
+        if (!path.isEmpty() && LastingFiles.changes(path, context)) {
+            return Preview.lasting(name() + " " + path + replaces + (content.isEmpty() ? "" : "\n" + Preview.all("+ ", content)));
+        }
         return Preview.cut(name() + " " + path + replaces + (content.isEmpty() ? "" : "\n" + Preview.lines("+ ", content)));
     }
 
@@ -54,9 +58,30 @@ public final class WriteTool implements AgentTool {
         Object path = args.opt("path");
         if (!(path instanceof String)) return Risk.CHANGE;
         File file = context.resolve((String) path);
-        if (OwnTerms.holds(file)) return Risk.ALWAYS;
-        return file.exists() && !context.inWorkDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
+        if (OwnTerms.holds(file) || LastingFiles.changes((String) path, context)) return Risk.ALWAYS;
+        return file.exists() && !context.inOwnDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
     }
+
+    @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
+        String path = args.optString("path");
+        return !path.isEmpty() && LastingFiles.changes(path, context);
+    }
+
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return refusal(args.optString("path"), args.optString("content"), context);
+    }
+
+    /** Why a file tool cannot save {@code text} to {@code path}: nothing for an ordinary file. */
+    @Nullable
+    static String refusal(@NonNull String path, @NonNull String text, @NonNull ToolContext context) {
+        if (path.isEmpty() || !LastingFiles.changes(path, context)) return null;
+        if (LastingFiles.sealed(context.resolve(path).getPath())) return SEALED;
+        String hidden = BashTool.hiddenCharacter(text.replace("\r\n", "\n"));
+        return hidden == null ? null : "Nothing was saved: " + hidden + " cannot be shown to the user, who reads all of what is saved here. "
+            + "Leave it out, or write it as an escape.";
+    }
+
+    static final String SEALED = "Not done: this holds which folders are trusted, which only the user changes, in the app's own pages.";
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         File file = context.resolve(Schema.need(args, "path"));

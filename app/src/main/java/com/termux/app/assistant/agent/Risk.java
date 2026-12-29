@@ -11,6 +11,9 @@ public enum Risk {
     /** Loses something outside the chat's folder: deletes or moves it, or undoes work in a way hard to take back. */
     DESTRUCTIVE,
     /** Asked in every mode: a root action, typing in a terminal the user shared, notifications to a service,
-     *  what the user has set for the Assistant itself. */
-    ALWAYS
+     *  what the user has set for the Assistant itself, and what changes the phone beyond the app. */
+    ALWAYS,
+    /** Never run, and never asked about: it can erase the phone or leave it unable to start. The user is told the
+     *  command, and runs it themselves if they must. */
+    NEVER
 }

@@ -27,7 +27,7 @@
     <string name="tai_remote_url_bad_scheme">Адрес должен начинаться с https:// или http://.</string>
     <string name="tai_remote_url_public_http">Для серверов в интернете нужен https. Обычный http работает только для телефона и вашей сети.</string>
     <string name="tai_remote_url_malformed">Введите адрес, например https://api.openai.com/v1.</string>
-    <string name="tai_remote_base_url_note">Подходят серверы, совместимые с OpenAI и Anthropic Messages.</string>
+    <string name="tai_remote_base_url_note">Подходят серверы, совместимые с OpenAI, OpenAI Responses и Anthropic Messages.</string>
 
     <string name="tai_remote_format_title">Формат</string>
     <string name="tai_remote_format_openai">Совместимый с OpenAI</string>

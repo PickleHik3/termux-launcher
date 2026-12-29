@@ -73,7 +73,8 @@ public final class TaiRemoteSpeech {
     @Nullable
     static Service available(@NonNull TaiRemoteSettings settings) {
         if (!TaiRemoteClient.checkUrl(settings.baseUrl()).allowed()) return null;
-        if (settings.format() != TaiRemoteFormat.OPENAI) return null;
+        // Only the Messages format has no speech address; a Responses server has OpenAI's others.
+        if (settings.format() == TaiRemoteFormat.MESSAGES) return null;
         String model = settings.speechModel();
         return model.isEmpty() ? null : new Service(settings.serviceName(), model, settings.baseUrl());
     }

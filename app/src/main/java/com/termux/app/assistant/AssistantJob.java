@@ -154,11 +154,18 @@ public final class AssistantJob {
         return new AssistantJob(steps.subList(from, to));
     }
 
+    /** The steps that still ask or run. */
+    private int open() {
+        int n = 0;
+        for (Step step : steps) if (step.state == State.ASKING || step.state == State.RUNNING) n++;
+        return n;
+    }
+
     /** What the page shows of it, so that a change reads as one; {@code printed}: also of what its newest step prints. */
     @NonNull
     String signature(boolean printed) {
         Step last = last();
-        return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode + (printed ? " " + last.output.length() : "");
+        return last == null ? "" : steps.size() + " " + open() + " " + last.state + " " + last.exitCode + (printed ? " " + last.output.length() : "");
     }
 
     @VisibleForTesting
@@ -188,9 +195,19 @@ public final class AssistantJob {
     }
 
     private AssistantJob lastBecame(State state, Integer exitCode, String output, boolean once) {
-        if (steps.isEmpty()) return this;
+        return became(steps.size() - 1, state, exitCode, output, once);
+    }
+
+    /** Step {@code index} moved on: a tool that calls a tool has its step before the newest. */
+    @NonNull
+    AssistantJob became(int index, @NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
+        return became(index, state, exitCode, output, false);
+    }
+
+    private AssistantJob became(int index, State state, Integer exitCode, String output, boolean once) {
+        if (index < 0 || index >= steps.size()) return this;
         List<Step> next = new ArrayList<>(steps);
-        Step step = next.remove(next.size() - 1);
+        Step step = next.get(index);
         String kept = output.length() <= KEPT_OUTPUT_CHARS ? output
             : output.substring(output.length() - KEPT_OUTPUT_CHARS);
         long now = System.currentTimeMillis();
@@ -198,7 +215,7 @@ public final class AssistantJob {
         long started = state == State.RUNNING && step.state != State.RUNNING ? now : step.startedMs;
         // Of one read back from the store nobody knows when it began.
         boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
-        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at,
+        next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at,
             step.shown, started, timed ? Math.max(0L, now - started) : -1L));
         return new AssistantJob(next);
     }
@@ -206,9 +223,13 @@ public final class AssistantJob {
     /** The job as an ended answer leaves it: nothing still asks or runs. */
     @NonNull
     AssistantJob ended() {
-        Step last = last();
-        if (last == null || (last.state != State.ASKING && last.state != State.RUNNING)) return this;
-        return lastBecame(last.state == State.ASKING ? State.REFUSED : State.STOPPED, null, last.output);
+        AssistantJob job = this;
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            if (step.state != State.ASKING && step.state != State.RUNNING) continue;
+            job = job.became(i, step.state == State.ASKING ? State.REFUSED : State.STOPPED, null, step.output);
+        }
+        return job;
     }
 
     @Nullable

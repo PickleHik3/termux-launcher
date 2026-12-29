@@ -408,4 +408,66 @@ public class AssistantAgentLoopTest {
         assertTrue(engine.send(chat, "thanks"));
         assertFalse(bodies.get(bodies.size() - 1).toString().contains("ERROR in app.js"));
     }
+
+    private static FeatureRequest.Event usage(int prompt, int cached, int completion) throws JSONException {
+        return FeatureRequest.Event.of(new JSONObject().put("choices", new JSONArray()).put("usage", new JSONObject()
+            .put("prompt_tokens", prompt).put("completion_tokens", completion)
+            .put("prompt_tokens_details", new JSONObject().put("cached_tokens", cached))));
+    }
+
+    @Test
+    public void whatEveryRequestTookIsKeptByAnswerChatDayAndModelAndOutlivesTheChat() throws Exception {
+        List<Long> heard = new ArrayList<>();
+        engine.addListener(new AssistantEngine.Listener() {
+            @Override public void onMessageChanged(long chatId, long messageId) { }
+            @Override public void onChatsChanged() { }
+            @Override public void onUsageChanged(long chatId, long messageId) { heard.add(messageId); }
+        });
+        engine.setMeter(new com.termux.app.assistant.usage.UsageMeter(engine.usage(), () -> new com.termux.app.assistant.usage.ModelPrices(
+            "{}", "{\"claude-sonnet\":{\"input\":3,\"output\":15,\"cacheRead\":0.3}}"), clock::get));
+        com.termux.app.assistant.usage.ContextUsage before = engine.contextUsage(chat);
+        assertFalse(before.measured);
+        assertEquals(100_000, before.windowTokens);
+
+        replies.add(new FeatureRequest.Event[] {FeatureRequest.Event.of(delta(new JSONObject().put("tool_calls", new JSONArray().put(new JSONObject()
+            .put("index", 0).put("id", "c").put("function", new JSONObject().put("name", "bash").put("arguments", "{\"command\":\"echo hi\"}")))))),
+            usage(1000, 0, 100)});
+        replies.add(new FeatureRequest.Event[] {FeatureRequest.Event.text("Done."), usage(1200, 1000, 50)});
+        engine.send(chat, "go");
+        assertEquals(AssistantMessage.STATE_COMPLETE, answer().state);
+
+        com.termux.app.assistant.usage.UsageTotals of = engine.usage().ofAnswer(answer().id);
+        assertEquals("2 1200 1000 150", of.requests + " " + of.input + " " + of.cacheRead + " " + of.output);
+        assertEquals((1200 * 3 + 1000 * 0.3 + 150 * 15) / 1e6, of.cost, 1e-12);
+        assertEquals(0, of.unpriced + of.estimated);
+        assertEquals(List.of(answer().id, answer().id), heard);
+        com.termux.app.assistant.usage.ContextUsage now = engine.contextUsage(chat);
+        assertTrue(now.measured);
+        assertEquals(1250, now.usedTokens);
+        assertFalse("a count is no part of what is sent on", bodies.get(1).toString().contains("cached_tokens"));
+
+        // A service that does not say: guessed, and said to be.
+        replies.add("Words.");
+        engine.send(chat, "again");
+        of = engine.usage().ofChat(chat);
+        assertEquals("3 1", of.requests + " " + of.estimated);
+
+        store.deleteChat(chat);
+        assertEquals(3, engine.usage().between(0, Long.MAX_VALUE).requests);
+        assertEquals(java.util.Set.of("claude-sonnet"), engine.usage().by(com.termux.app.assistant.usage.UsageLedger.Group.MODEL, 0, Long.MAX_VALUE).keySet());
+        assertEquals(1, engine.usage().by(com.termux.app.assistant.usage.UsageLedger.Group.DAY, 0, Long.MAX_VALUE).size());
+        engine.usage().clear();
+        assertEquals(0, engine.usage().between(0, Long.MAX_VALUE).requests);
+    }
+
+    @Test
+    public void aModelNobodyKnowsThePriceOfIsNotSaidToBeFree() throws Exception {
+        engine.setMeter(new com.termux.app.assistant.usage.UsageMeter(engine.usage(), () -> new com.termux.app.assistant.usage.ModelPrices("{}", null), clock::get));
+        replies.add(new FeatureRequest.Event[] {FeatureRequest.Event.text("Done."), usage(1000, 0, 100)});
+        engine.send(chat, "go");
+        com.termux.app.assistant.usage.UsageTotals of = engine.usage().ofChat(chat);
+        assertEquals(1, of.unpriced);
+        assertFalse(of.hasCost());
+        assertEquals(1100, of.tokens());
+    }
 }

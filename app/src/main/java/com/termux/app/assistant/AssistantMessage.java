@@ -32,6 +32,8 @@ public final class AssistantMessage {
     public static final String ERROR_EMPTY_ANSWER = "empty_answer";
     /** Anything else. */
     public static final String ERROR_OTHER = "error";
+    /** On an answer that is complete: the service cut it off at the most its model may write. */
+    public static final String NOTE_CUT_OFF = "cut_off";
     /** An online server's queue is full; asking again in a minute usually works. */
     public static final String ERROR_SERVER_BUSY = "server_busy";
     /**
@@ -105,6 +107,8 @@ public final class AssistantMessage {
     @Nullable public final String guide;
     /** What this answer did in the Assistant's terminal, as stored JSON ({@link AssistantJob#fromJson}); null for nothing. */
     @Nullable public final String job;
+    /** A question's pictures as stored JSON ({@code AgentImage}); null for none. */
+    @Nullable public final String images;
     @Nullable private AssistantJob jobRead;
     @Nullable private AssistantMissed missedRead;
 
@@ -122,6 +126,16 @@ public final class AssistantMessage {
                             @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
                             @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
                             @Nullable String guide, @Nullable String job) {
+        this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
+            thinkingMs, card, guide, job, null);
+    }
+
+    public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
+                            @NonNull String state, @Nullable String errorCode, long createdMs,
+                            @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
+                            @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
+                            @Nullable String guide, @Nullable String job, @Nullable String images) {
+        this.images = images;
         this.job = job;
         this.guide = guide;
         this.card = card;
@@ -158,7 +172,7 @@ public final class AssistantMessage {
     @NonNull
     AssistantMessage withGuide(@Nullable String guide) {
         return new AssistantMessage(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs,
-            outputTokens, thinking, thinkingMs, card, guide, job);
+            outputTokens, thinking, thinkingMs, card, guide, job, images);
     }
 
     public boolean isUser() {

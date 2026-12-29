@@ -18,8 +18,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * Runs one command as a program of its own and returns what it printed and how it ended. Nothing can
@@ -76,7 +79,8 @@ public final class BashTool implements AgentTool {
     private static final int SCRIPT_LINES_SHOWN = 40;
     /** What is kept of the output while it runs: the start and, of the rest, the end. */
     private static final int HEAD_CHARS = ToolOutput.MOST_CHARS / 5;
-    private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS;
+    /** What is said of the cut stays within the most a result may be, or the loop would cut it again. */
+    private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS - 1000;
 
     @NonNull private final Starter starter;
     @NonNull private final Screen screen;
@@ -92,7 +96,7 @@ public final class BashTool implements AgentTool {
     }
 
     @NonNull @Override public String description() {
-        return "Run a shell command in the chat's folder and get what it printed (stdout and stderr together) and its exit code. "
+        return "Run a shell command in the chat's folder and get what it printed (stdout and stderr together) and its exit code; of a very long output the middle is left out, and the whole is saved in a file. "
             + "It has no terminal and no input: give non-interactive commands (-y), and start what keeps running in the "
             + "background (nohup … &) or in a terminal (tool_search finds it).";
     }
@@ -121,7 +125,46 @@ public final class BashTool implements AgentTool {
         }
         int more = why.size() - SCRIPT_LINES_SHOWN;
         if (more > 0) out.append("\n# … and ").append(more).append(more == 1 ? " more line" : " more lines");
+        if (BashRisk.lasting(command, inChatFolder, context).lasting) out.append(sources(command, context));
         return out.toString();
+    }
+
+    /**
+     * What stands in the files {@code command} names, but the lasting ones it changes: a script that writes
+     * there, or a file copied there, holds the text that is saved, which the command does not show.
+     */
+    @NonNull
+    private static String sources(@NonNull String command, @NonNull ToolContext context) {
+        Set<String> words = new LinkedHashSet<>();
+        named(ShellLine.read(command).commands, words);
+        StringBuilder out = new StringBuilder();
+        for (String word : words) {
+            if (out.length() >= Preview.LASTING_CHARS) break;
+            if (word.isEmpty() || word.startsWith("-") || LastingFiles.changes(word, context)) continue;
+            String text = Ground.look(context).text(word);
+            if (text != null) out.append("\n# what stands in ").append(word).append(":\n").append(Preview.all("# ", text));
+        }
+        return out.length() == 0 ? "" : Preview.lasting(out.toString());
+    }
+
+    private static void named(List<ShellLine.Command> commands, Set<String> into) {
+        for (ShellLine.Command command : commands) {
+            into.addAll(command.words);
+            if (command.reads != null) into.add(command.reads);
+            if (command.group != null) named(command.group, into);
+            for (List<ShellLine.Command> inner : command.inner) named(inner, into);
+        }
+    }
+
+    /** Why a command that would change what no tool may is not run; null for any other. */
+    @Nullable
+    public static String sealed(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        return BashRisk.lasting(command, inChatFolder, context).sealed ? "Nothing ran. " + WriteTool.SEALED : null;
+    }
+
+    /** Whether {@code command} changes what every later chat is given, and so is asked about each time. */
+    public static boolean savesLasting(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        return BashRisk.lasting(command, inChatFolder, context).lasting;
     }
 
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
@@ -131,12 +174,14 @@ public final class BashTool implements AgentTool {
 
     /** A setting changed from here has no Undo, and a yes to files is none to it. */
     @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
-        return BashRisk.setsLauncher(args.optString("command"));
+        String command = args.optString("command");
+        return BashRisk.setsLauncher(command) || savesLasting(command, true, context);
     }
 
     @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
         String hidden = hiddenCharacter(args.optString("command"));
-        return hidden == null ? null : "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out, or write it as an escape.";
+        return hidden == null ? sealed(args.optString("command"), true, context)
+            : "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out, or write it as an escape.";
     }
 
     /**
@@ -161,13 +206,15 @@ public final class BashTool implements AgentTool {
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         String command = Schema.need(args, "command");
         int timeout = Schema.integer(args, "timeout", 0);
-        if (!context.workDir.isDirectory() && !context.workDir.mkdirs() && !context.workDir.isDirectory()) {
-            return ToolResult.error("Cannot make the chat's folder " + context.workDir);
+        // The chat's own is made when first needed; a folder of the user's that went is not made anew.
+        if (!context.workDir.isDirectory() && (!context.inOwnDir(context.workDir) || !context.workDir.mkdirs() && !context.workDir.isDirectory())) {
+            return ToolResult.error(context.inOwnDir(context.workDir) ? "Cannot make the chat's folder " + context.workDir
+                : "The folder this chat works in is not there: " + context.workDir);
         }
         Process process = starter.start(command, context.workDir);
         // Nothing is ever typed: a program that reads finds the end at once.
         process.getOutputStream().close();
-        Kept kept = new Kept();
+        Kept kept = new Kept(new SavedOutput(context.outputDir, name()));
         Shown shown = screen.show(context.chatId, command);
         Thread reader = new Thread(() -> read(process.getInputStream(), kept, shown, context), "assistant-bash-output");
         reader.setDaemon(true);
@@ -187,6 +234,7 @@ public final class BashTool implements AgentTool {
             reader.join(ended == null ? 2000 : 500);
         } finally {
             shown.end(ended != null ? null : (Integer) process.exitValue());
+            kept.close();
         }
         String printed = kept.text();
         if (ended != null) return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + ended);
@@ -215,7 +263,7 @@ public final class BashTool implements AgentTool {
                 String words = plain.take(piece);
                 if (words.isEmpty()) continue;
                 kept.add(words);
-                context.progress.accept(words);
+                kept.tell(context.progress, words);
             }
         } catch (IOException | RuntimeException ignored) {
             // The program ended or was ended: what came is what there is.
@@ -226,9 +274,27 @@ public final class BashTool implements AgentTool {
     private static final class Kept {
         private final StringBuilder head = new StringBuilder();
         private final StringBuilder tail = new StringBuilder();
+        private final SavedOutput whole;
         private long dropped;
+        private boolean over;
+
+        Kept(SavedOutput whole) {
+            this.whole = whole;
+        }
+
+        /** A program left in the background may print on; what it says then is nobody's. */
+        synchronized void close() {
+            over = true;
+            whole.close();
+        }
+
+        /** Shown while the call runs: after it, it would land on whatever step runs then. */
+        synchronized void tell(Consumer<String> progress, String words) {
+            if (!over) progress.accept(words);
+        }
 
         synchronized void add(String piece) {
+            if (dropped > 0) whole.add(piece);
             int room = HEAD_CHARS - head.length();
             if (room > 0) {
                 int take = Math.min(room, piece.length());
@@ -239,6 +305,7 @@ public final class BashTool implements AgentTool {
             tail.append(piece);
             int over = tail.length() - TAIL_CHARS;
             if (over > 0) {
+                if (dropped == 0) whole.begin(head.toString() + tail);
                 tail.delete(0, over);
                 dropped += over;
             }
@@ -246,7 +313,8 @@ public final class BashTool implements AgentTool {
 
         synchronized String text() {
             if (dropped == 0) return head.toString() + tail;
-            return head + "\n[... " + dropped + " characters left out ...]\n" + tail;
+            String where = whole.path();
+            return head + "\n[... " + dropped + " characters left out" + (where == null ? "" : "; the whole output: " + where) + " ...]\n" + tail;
         }
     }
 }

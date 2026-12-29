@@ -72,7 +72,10 @@ where a tick marks the service in use. Looking at another service changes nothin
   `http://` is allowed only for this phone and your own network, and a server there usually needs no key.
 - **Format** is there for a **Custom** address. The launcher works with servers that are OpenAI compatible
   and with Anthropic Messages ones, and finds out which one it has. Set it yourself if it guesses wrong.
-  Anthropic's own address is the **Anthropic** service, which needs no format set.
+  Anthropic's own address is the **Anthropic** service, which needs no format set. A server with OpenAI's
+  Responses API is not found this way: pick **OpenAI Responses**, or type an address that ends in
+  `/responses`. That also works for OpenAI itself (`https://api.openai.com/v1/responses`), which otherwise
+  stays on the OpenAI compatible format; type `https://api.openai.com/v1/chat/completions` to go back.
 - **Speech model** is there for a **Custom** address too: the name of its model that turns speech into
   text, if it has one. With it named, [Dictation can run on the address](Voice_Input.md#dictating-through-the-online-service).
 - **Test connection** sends one short message and says what is wrong when it fails: the key, the
@@ -308,6 +311,9 @@ online model.
 
 - **Ask before** is what the Assistant checks with you first: every change, changes to your files and
   settings, or only deleting and moving your files.
+  Whatever you choose, it always asks before it restarts the phone, removes an app or erases its data, or
+  changes Android's settings through `rish`, `adb` or root. It never does a factory reset, flashes the phone,
+  unlocks its bootloader or restarts into it or into recovery: it gives you the command and a warning instead.
 - **Notification summaries** lets the Assistant send your notifications to the online model when you ask
   [what you missed](#ask-what-you-missed).
 - **Instructions** is the text the Assistant gets at the start of every chat. Write your own, such as
@@ -321,6 +327,26 @@ online model.
   forget what was said, or the service says the chat is too long.
 - **Summarise long chats** sums up the older part of a chat instead of leaving it out, and **Summarise
   at** is how long the chat gets first.
+
+## Teach the Assistant and let it remember
+<!-- asked: does the assistant remember things about me | make the assistant remember something | make it forget what it remembers | where do I put skills for the assistant | give the assistant standing instructions | make my own slash command -->
+
+This works with an [online model](#online-model) that can use tools. All of it is plain text files under
+your home folder, in `~/.assistant`.
+
+- **Memory**: say "remember that I use metric units", or ask it to forget that. It keeps one short fact a
+  line in `~/.assistant/memory.md`, which you can also edit yourself, and every new chat gets them. A chat
+  you already have keeps what it started with. Longer notes go in `~/.assistant/memory/`.
+- **Instructions**: what you write in `~/.assistant/AGENTS.md` goes to the Assistant with every question.
+- **Skills**: a folder with a `SKILL.md` in `~/.agents/skills` or `~/.assistant/skills` teaches it one
+  kind of work. It reads the file when the work calls for it, or when you type `/skill:` and its name. The
+  launcher's own [agent skills](Agent_Skills.md) are found by themselves.
+- **Your own commands**: `~/.assistant/prompts/review.md` makes `/review`. What the file says is sent in
+  its place; `$1` stands for the first word you type after it, and `$@` for all of them.
+
+It asks every time before it changes any of these, also with **Ask before** set to its loosest, and shows
+what would be saved. Read it: a web page or a file can try to talk the model into keeping an order for
+later.
 
 ## Ask in several chats at once
 <!-- asked: can the assistant answer two chats at the same time | why does my question wait | what does waiting for another chat mean | how many chats can work at once -->
