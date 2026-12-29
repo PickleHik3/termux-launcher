@@ -168,10 +168,6 @@ final class TaiFunctionRows {
         return plan.feature == TaiFunction.READ_ALOUD ? State.NEEDS_VOICE : State.NEEDS_MODEL;
     }
 
-    /**
-     * Whether "Use first" decides anything: some feature the online model may run also has a model on
-     * this phone that can. With an online model and only a speech model here, Local would change nothing.
-     */
     /** How many models AI features lists by name before the rest go behind "All models". */
     static final int HUB_MODELS = 5;
 
@@ -212,6 +208,10 @@ final class TaiFunctionRows {
         return new ArrayList<>(out.subList(0, HUB_MODELS));
     }
 
+    /**
+     * Whether "Use first" decides anything: some feature the online model may run also has a model on
+     * this phone that can. With an online model and only a speech model here, Local would change nothing.
+     */
     static boolean bothCanAnswer(@NonNull TaiFunctionModels models) {
         for (TaiFunction feature : ROW_FUNCTIONS) {
             if (models.remoteModelFor(feature) != null && !models.candidates(feature).isEmpty()) return true;

@@ -98,7 +98,7 @@ model under **Local** and keep it installed, set **Raw text**, or turn it off. W
 
 **Settings → AI features** lists every model on this phone under **Models**, each with its size and
 the features that use it. With more than five, it lists five, the ones in use first, and **All
-models** has the rest.
+models** has the rest. A download's notification opens **All models** too, with the downloads on top.
 
 - **A model's row** opens its page: a backend pill (**LiteRT** or **MNN**), a "Used by:" line naming
   the features it serves, delete, and an overflow menu. While the model is in memory, a card above

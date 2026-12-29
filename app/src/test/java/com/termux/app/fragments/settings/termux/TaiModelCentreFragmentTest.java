@@ -51,8 +51,12 @@ public class TaiModelCentreFragmentTest {
     }
 
     private TaiModelCentreFragment launch(String segment) {
+        return launch(segment, null);
+    }
+
+    private TaiModelCentreFragment launch(String segment, String key) {
         Intent intent = SettingsActivity.createFragmentIntent(context, TaiModelCentreFragment.class,
-            R.string.tai_add_model_title, segment, null);
+            R.string.tai_add_model_title, segment, key);
         ActivityController<SettingsActivity> controller =
             Robolectric.buildActivity(SettingsActivity.class, intent).create().start().resume();
         SettingsActivity activity = controller.get();
@@ -63,15 +67,38 @@ public class TaiModelCentreFragmentTest {
         return (TaiModelCentreFragment) fragment;
     }
 
+    /** A link to a model's page that names no model, or one that is not on the phone, is All models. */
     @Test
-    public void aLinkOpensThePageItNamesAndAnOldOneStillLands() {
-        assertEquals("no name: where a model is got", TaiModelCentreFragment.MODE_ADD, launch(null).mode());
-        assertEquals(TaiModelCentreFragment.MODE_ADD, launch(TaiModelCentreFragment.SEGMENT_GET).mode());
-        // The old segment names.
-        assertEquals(TaiModelCentreFragment.MODE_ADD, launch(TaiModelCentreFragment.SEGMENT_SPEECH).mode());
-        assertEquals(TaiModelCentreFragment.MODE_ALL, launch(TaiModelCentreFragment.SEGMENT_INSTALLED).mode());
-        assertEquals("a model's page needs its model", TaiModelCentreFragment.MODE_ALL,
-            launch(TaiModelCentreFragment.PLACE_MODEL).mode());
+    public void aModelsPageWithoutItsModelIsAllModels() {
+        assertEquals(TaiModelCentreFragment.MODE_ALL, launch(TaiModelCentreFragment.PLACE_MODEL, null).mode());
+        TaiModelCentreFragment gone = launch(TaiModelCentreFragment.PLACE_MODEL, "not-installed");
+        assertEquals(TaiModelCentreFragment.MODE_ALL, gone.mode());
+        assertEquals("All models", String.valueOf(gone.settingsPageTitle()));
+    }
+
+    /** A model's page is that model alone, named after it. */
+    @Test
+    public void aModelsPageShowsItsModelAndIsNamedAfterIt() throws Exception {
+        java.io.File file = new java.io.File(context.getFilesDir(), "tai/models/page-chat/model.litertlm");
+        assertTrue(file.getParentFile().isDirectory() || file.getParentFile().mkdirs());
+        java.nio.file.Files.write(file.toPath(), new byte[] {1, 2, 3});
+        new com.termux.ai.TaiModelStore(context).upsertUserModel(new com.termux.ai.TaiModelSpec("page-chat", "page-chat",
+            "Page Chat", "test", file.getAbsolutePath(), "test", 3L << 20,
+            new java.util.LinkedHashSet<>(java.util.Collections.singleton(com.termux.ai.TaiModelSpec.CAPABILITY_TEXT_CHAT)),
+            false, null, com.termux.ai.TaiModelSpec.BACKEND_LITERT_LM, com.termux.ai.TaiModelSpec.FORMAT_LITERTLM,
+            null, null, 4096, 0, null));
+        TaiModelCentreFragment fragment = launch(TaiModelCentreFragment.PLACE_MODEL, "page-chat");
+        assertEquals(TaiModelCentreFragment.MODE_MODEL, fragment.mode());
+        assertEquals("Page Chat", String.valueOf(fragment.settingsPageTitle()));
+        RecyclerView.Adapter<?> adapter = ((RecyclerView) fragment.getView()).getAdapter();
+        assertNotNull(adapter);
+        int models = 0;
+        for (int i = 0; i < adapter.getItemCount(); i++) {
+            assertFalse("no header, no catalogue", adapter.getItemViewType(i) == TaiModelCentreAdapter.TYPE_HEADER
+                || adapter.getItemViewType(i) == TaiModelCentreAdapter.TYPE_LINK);
+            if (adapter.getItemViewType(i) == TaiModelCentreAdapter.TYPE_MODEL) models++;
+        }
+        assertEquals(1, models);
     }
 
     @Test

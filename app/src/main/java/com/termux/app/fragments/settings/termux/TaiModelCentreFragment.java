@@ -56,6 +56,7 @@ import com.termux.ai.TaiTierPolicy;
 import com.termux.ai.TaiReadAloud;
 import com.termux.ai.TaiTtsModels;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.fragments.settings.SettingsPageTitle;
 import com.termux.app.notice.AppNotice;
 
 import org.json.JSONException;
@@ -80,7 +81,8 @@ import java.util.concurrent.Executors;
  * resume, "start now", retry and cancel, the online model while none is set up, what the catalogue
  * offers, and the link bar for any other model. <b>One model's page</b>, opened from its row on AI
  * features: the model with the functions that use it and its controls, and Stop or Unload while it
- * is in memory. <b>All models</b>: every installed one, for a phone with more than the hub lists.
+ * is in memory. <b>All models</b>: every installed one with the downloads and the model in memory, for
+ * a phone with more than the hub lists, and where a download's notification lands.
  * Which function uses what is chosen on AI features.
  *
  * <p>A plain {@link Fragment} over a RecyclerView rather than a preference screen: the rows are
@@ -97,7 +99,7 @@ import java.util.concurrent.Executors;
  */
 @Keep
 public class TaiModelCentreFragment extends Fragment
-    implements TaiDownloadHub.Listener, TaiImportFlow.Host, TaiModelCentreAdapter.Callbacks {
+    implements TaiDownloadHub.Listener, TaiImportFlow.Host, TaiModelCentreAdapter.Callbacks, SettingsPageTitle {
 
     /**
      * Which of the three pages this is, passed as {@link SettingsActivity#EXTRA_INITIAL_PLACE}. The names
@@ -135,11 +137,13 @@ public class TaiModelCentreFragment extends Fragment
         new ActivityResultContracts.OpenDocumentTree(), importFlow::onFolderSelected);
     private final TaiModelCentreAdapter adapter = new TaiModelCentreAdapter(this);
 
-    private int mode = MODE_ADD;
+    private int mode = MODE_ALL;
     /** The model a {@link #MODE_MODEL} page is about. */
     @Nullable private String modelKey;
     /** That page has shown its model: once the model is gone (deleted here), the page closes. */
     private boolean modelShown;
+    /** The Back that closes it is on its way. */
+    private boolean closing;
     @NonNull private String linkText = "";
     @NonNull private String linkError = "";
 
@@ -234,12 +238,13 @@ public class TaiModelCentreFragment extends Fragment
     }
 
     /**
-     * The page a link names: "installed" is All models and "model" one model's page; anything else, the
-     * old "chat" and "speech" and no name at all among them, is Add a model.
+     * The page a link names: "get", and the old "chat" and "speech", are Add a model, and "model" is one
+     * model's page. Anything else, no name at all among them, is All models: what a download's
+     * notification and an old link to the runtime's Stop and Unload open.
      */
     static int modeOf(@Nullable String place) {
-        if (SEGMENT_INSTALLED.equals(place)) return MODE_ALL;
-        return PLACE_MODEL.equals(place) ? MODE_MODEL : MODE_ADD;
+        if (SEGMENT_GET.equals(place) || "chat".equals(place) || "speech".equals(place)) return MODE_ADD;
+        return PLACE_MODEL.equals(place) ? MODE_MODEL : MODE_ALL;
     }
 
     @Override
@@ -346,19 +351,27 @@ public class TaiModelCentreFragment extends Fragment
     public void onResume() {
         super.onResume();
         showTitle();
+        // A model deleted while another page was on top: this one closes now that it is in front.
+        if (mode == MODE_MODEL && modelShown) rebuild();
+    }
+
+    private void showTitle() {
+        CharSequence title = settingsPageTitle();
+        if (getActivity() != null && title != null) getActivity().setTitle(title);
     }
 
     /** The page is named after the row that opened it: Add a model, All models, or the model. */
-    private void showTitle() {
+    @Nullable
+    @Override
+    public CharSequence settingsPageTitle() {
         Context context = getContext();
-        if (getActivity() == null || context == null) return;
+        if (context == null) return null;
         if (mode == MODE_MODEL && modelKey != null) {
-            getActivity().setTitle(TaiModelCentreRows.LAYERED_ROW_ID.equals(modelKey)
+            return TaiModelCentreRows.LAYERED_ROW_ID.equals(modelKey)
                 ? getString(R.string.tai_centre_layered_title)
-                : new TaiFunctionLabels(context, installedAll).modelName(modelKey));
-        } else {
-            getActivity().setTitle(mode == MODE_ALL ? R.string.tai_all_models_title : R.string.tai_add_model_title);
+                : new TaiFunctionLabels(context, installedAll).modelName(modelKey);
         }
+        return getString(mode == MODE_ALL ? R.string.tai_all_models_title : R.string.tai_add_model_title);
     }
 
     @Override
@@ -558,8 +571,7 @@ public class TaiModelCentreFragment extends Fragment
         }
         List<TaiModelCentreAdapter.Item> items = new ArrayList<>();
         TaiLoadedModel.Card loaded = loadedModel.card();
-        if (mode == MODE_MODEL) {
-            addModelPage(context, items, loaded);
+        if (mode == MODE_MODEL && addModelPage(context, items, loaded)) {
             adapter.submit(items);
             return;
         }
@@ -567,12 +579,14 @@ public class TaiModelCentreFragment extends Fragment
             new TaiModelCentreAdapter.Header(deviceLine), false));
         if (mode == MODE_ALL) {
             addLoaded(context, items, loaded);
+            addDownloads(context, items, null);
+            addBanners(context, items);
             if (gpuCheckFeature != null) {
                 addAction(items, ACTION_GPU_CHECK, R.string.tai_fn_gpu_check, R.string.tai_fn_gpu_check_summary);
             }
             addInstalled(context, items);
         } else {
-            Set<String> busy = addDownloads(context, items);
+            Set<String> busy = addDownloads(context, items, null);
             addBanners(context, items);
             // Nothing to download, so it leads; once set up it is a row on AI features.
             if (!new TaiRemoteSettings(context).isConfigured()) {
@@ -604,11 +618,13 @@ public class TaiModelCentreFragment extends Fragment
 
     /**
      * One model's page: the model as All models lists it, with Stop or Unload above it while it is the one
-     * in memory, and the GPU check where it is a chat model's to run. Once the model is gone (deleted
-     * here) the page has nothing to say and closes.
+     * in memory, its own download while one runs (a changed window), and the GPU check where it is a
+     * chat model's to run. Once the model is gone (deleted here) the page has nothing to say and closes,
+     * when it is the page in front. A page opened on a model that is not there is All models, and this
+     * returns false.
      */
-    private void addModelPage(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
-                              @Nullable TaiLoadedModel.Card loaded) {
+    private boolean addModelPage(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
+                                 @Nullable TaiLoadedModel.Card loaded) {
         List<TaiModelCentreAdapter.Item> installed = new ArrayList<>();
         addInstalled(context, installed);
         TaiModelCentreAdapter.Item own = null;
@@ -616,23 +632,32 @@ public class TaiModelCentreFragment extends Fragment
             if (item.type == TaiModelCentreAdapter.TYPE_MODEL && item.key.equals(modelKey)) own = item;
         }
         if (own == null) {
-            if (modelShown) {
-                modelShown = false;
+            if (!modelShown) {
+                mode = MODE_ALL;
+                modelKey = null;
+                showTitle();
+                return false;
+            }
+            if (isResumed() && !closing) {
+                closing = true;
                 handler.post(() -> {
-                    if (isAdded()) requireActivity().getOnBackPressedDispatcher().onBackPressed();
+                    closing = false;
+                    if (isResumed()) requireActivity().getOnBackPressedDispatcher().onBackPressed();
                 });
             }
-            return;
+            return true;
         }
         modelShown = true;
         showTitle();
         if (loaded != null && TaiFunctionRows.stripVision(loaded.modelId).equals(modelKey)) addLoaded(context, items, loaded);
+        addDownloads(context, items, modelKey);
         items.add(own);
         boolean chat = false;
         for (TaiModelSpec spec : installedChat) chat |= spec.id.equals(modelKey);
         if (chat && gpuCheckFeature != null) {
             addAction(items, ACTION_GPU_CHECK, R.string.tai_fn_gpu_check, R.string.tai_fn_gpu_check_summary);
         }
+        return true;
     }
 
     private void addAction(@NonNull List<TaiModelCentreAdapter.Item> items, @NonNull String id, @StringRes int title,
@@ -812,9 +837,12 @@ public class TaiModelCentreFragment extends Fragment
     /** The Downloads section, while anything is on its way, paused or failed. Returns the model
      *  ids it lists, which the catalogue segments leave out. */
     @NonNull
-    private Set<String> addDownloads(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items) {
+    private Set<String> addDownloads(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
+                                     @Nullable String onlyModel) {
         List<TaiDownloadHub.Snapshot> shown = new ArrayList<>();
         for (TaiDownloadHub.Snapshot item : downloads) {
+            // A model's page shows that model's download alone.
+            if (onlyModel != null && !onlyModel.equals(item.modelId)) continue;
             if (TaiModelCentreRows.isShown(TaiModelCentreRows.Input.of(item))) shown.add(item);
         }
         // Running first, then the line in order, then what waits for the person.

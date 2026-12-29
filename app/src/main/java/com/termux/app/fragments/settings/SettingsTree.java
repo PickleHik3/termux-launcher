@@ -215,7 +215,7 @@ public final class SettingsTree {
         page(ai, PAGES + "TaiRemotePreferencesFragment", R.string.tai_remote_screen_title,
             R.xml.tai_remote_preferences);
         page(ai, PAGES + "ReadAloudPreferencesFragment", R.string.read_aloud_title, R.xml.read_aloud_preferences);
-        page(ai, PAGES + "TaiModelCentreFragment", R.string.tai_add_model_title, 0);
+        page(ai, PAGES + "TaiModelCentreFragment", R.string.tai_all_models_title, 0);
 
         // System
         String general = PAGES + "GeneralPreferencesFragment";

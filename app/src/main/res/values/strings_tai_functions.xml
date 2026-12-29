@@ -57,7 +57,7 @@
     <string name="tai_fn_level_polished">Polished</string>
     <string name="tai_fn_background_warning">May close apps running in the background</string>
 
-    <!-- Fit lines, used by the picker, Add a model and a model's page. -->
+    <!-- Fit lines, used by the picker and Add a model. -->
     <string name="tai_fn_fit_fits">Fits this phone</string>
     <string name="tai_fn_fit_room">When the phone has room</string>
     <string name="tai_fn_fit_bigger">Made for bigger phones</string>

@@ -41,8 +41,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The Local model page's list: the model in memory, link bar, Downloads, follow-up banners, the segmented control, the
- * segment's rows and the simultaneous-downloads setting, as one RecyclerView. The fragment
+ * The list of Add a model, All models and a model's page: the model in memory, link bar, Downloads,
+ * follow-up banners, the page's rows and the simultaneous-downloads setting, as one RecyclerView. The fragment
  * rebuilds the whole item list on every hub push and hands it to {@link #submit}; DiffUtil keeps
  * every row whose content is unchanged bound as it is, and a row whose content changed is rebound
  * in place (change animations are off), so a 5 Hz progress tick moves one bar and nothing else.
