@@ -32,6 +32,8 @@ public final class AssistantMessage {
     public static final String ERROR_EMPTY_ANSWER = "empty_answer";
     /** Anything else. */
     public static final String ERROR_OTHER = "error";
+    /** On an answer that is complete: the service cut it off at the most its model may write. */
+    public static final String NOTE_CUT_OFF = "cut_off";
     /** An online server's queue is full; asking again in a minute usually works. */
     public static final String ERROR_SERVER_BUSY = "server_busy";
     /**

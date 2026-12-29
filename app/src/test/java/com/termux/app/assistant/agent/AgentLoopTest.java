@@ -87,7 +87,8 @@ public class AgentLoopTest {
     }
 
     private static JSONObject chunk(JSONObject delta) throws JSONException {
-        return new JSONObject().put("choices", new JSONArray().put(new JSONObject().put("delta", delta)));
+        return new JSONObject().put("choices", new JSONArray().put(delta.has("cut")
+            ? new JSONObject().put("delta", new JSONObject()).put("finish_reason", "length") : new JSONObject().put("delta", delta)));
     }
 
     /** A reply that calls {@code name}, its arguments split in two pieces as a stream sends them. */
@@ -436,5 +437,41 @@ public class AgentLoopTest {
             assertEquals(0.2, bodies.get(i).getDouble("temperature"), 0);
             assertEquals("high", bodies.get(i).getString("reasoning_effort"));
         }
+    }
+
+    private static JSONObject[] cut(JSONObject... chunks) throws JSONException {
+        JSONObject[] all = java.util.Arrays.copyOf(chunks, chunks.length + 1);
+        all[chunks.length] = new JSONObject().put("cut", true);
+        return all;
+    }
+
+    /** A call that lost its end could write half a file. */
+    @Test
+    public void aCallThatWasCutOffIsNotRunAndTheModelHearsWhy() throws Exception {
+        transcript.addUser("go");
+        replies.add(cut(calls("make", "{\"a\":1}")));
+        replies.add(calls("make", "{\"a\":2}"));
+        replies.add("Done.");
+        assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+        assertEquals(List.of("make{\"a\":2}"), ran);
+        assertEquals(AgentLoop.CUT_OFF, sent(1).getJSONObject(3).getString("content"));
+
+        ran.clear();
+        transcript.addUser("again");
+        for (int i = 0; i < 3; i++) replies.add(cut(calls("make", "{}")));
+        assertEquals(AgentLoop.End.CUT_OFF, run(ApprovalMode.AUTO, 10).end);
+        assertTrue(ran.isEmpty());
+        // The chat is whole for the next question.
+        transcript.addUser("go on");
+        replies.add("Yes.");
+        assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+    }
+
+    @Test
+    public void anAnswerThatWasCutOffSaysSoAndKeepsItsWords() throws Exception {
+        transcript.addUser("go");
+        replies.add(cut(new JSONObject().put("content", "Half an")));
+        assertEquals(AgentLoop.End.CUT_OFF, run(ApprovalMode.AUTO, 10).end);
+        assertTrue(transcript.fit(100_000, 0, "m").messages.toString().contains("Half an"));
     }
 }

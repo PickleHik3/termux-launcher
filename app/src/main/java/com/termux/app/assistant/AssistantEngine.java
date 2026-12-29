@@ -868,7 +868,7 @@ public final class AssistantEngine implements Conversation.Runner {
         AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
             job -> onJob(g, job), () -> stepSaid(g), () -> made[0]);
         g.agent = turn;
-        ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.home, () -> g.stopped,
+        ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.outputs(g.chatId), agent.home, () -> g.stopped,
             turn::onProgress, agent.activated(g.chatId));
         made[0] = context;
         String system = agent.system(g.chatId, name, moodLine(modelId));
@@ -949,7 +949,7 @@ public final class AssistantEngine implements Conversation.Runner {
                     return;
                 }
                 deliverMood(g, mood);
-                finish(g, AssistantMessage.STATE_COMPLETE, null);
+                finish(g, AssistantMessage.STATE_COMPLETE, outcome.end == AgentLoop.End.CUT_OFF ? AssistantMessage.NOTE_CUT_OFF : null);
         }
     }
 

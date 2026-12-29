@@ -311,4 +311,60 @@ public class ToolsTest {
         // What is always sent is never a find.
         assertFalse(run(search, "query", "ls folder").text.contains("- ls"));
     }
+
+    private ToolResult edit(String path, String old, String now) throws Exception {
+        return run(new EditTool(), "path", path, "edits", new JSONArray().put(args("oldText", old, "newText", now)));
+    }
+
+    /** {@code read} shows no {@code \r}, so the model cannot write one. */
+    @Test
+    public void editFindsLinesOfAWindowsFileAndKeepsItsLineEnds() throws Exception {
+        File file = file(work, "win.txt", "\uFEFFone\r\ntwo\r\nthree\r\nfour");
+        assertFalse(edit("win.txt", "one\ntwo\n", "1\n2\n").error);
+        assertEquals("\uFEFF1\r\n2\r\nthree\r\nfour", text(file));
+        assertFalse(edit("win.txt", "three", "3\n3b").error);
+        assertFalse(edit("win.txt", "\nfour", "\n4\n5").error);
+        assertEquals("\uFEFF1\r\n2\r\n3\r\n3b\r\n4\r\n5", text(file));
+        assertFalse(edit("win.txt", "2\r\n3\r\n", "2\r\n").error);
+        assertEquals("\uFEFF1\r\n2\r\n3b\r\n4\r\n5", text(file));
+    }
+
+    @Test
+    public void editSeesPastQuotesDashesAndSpacesNobodySeesAndChangesNoOther() throws Exception {
+        File file = file(work, "said.md", "keep \u201Cthis\u201D  \nIt\u2019s a \u2014 b   \nnext\u00A0line\nend \u2018x\u2019\n");
+        assertFalse(edit("said.md", "It's a - b\nnext line", "Now").error);
+        assertEquals("keep \u201Cthis\u201D  \nNow\nend \u2018x\u2019\n", text(file));
+        // Found loosely it must still be one place, and what is there as written comes first.
+        file(work, "two.md", "a\u2013b\na\u2014b\n");
+        assertTrue(edit("two.md", "a-b", "c").text.contains("more than once"));
+        File exact = file(work, "exact.md", "a\u2013b\na-b\n");
+        assertFalse(edit("exact.md", "a-b", "c").error);
+        assertEquals("a\u2013b\nc\n", text(exact));
+        assertTrue(edit("exact.md", "  \n", "c").error);
+    }
+
+    @Test
+    public void theWholeOfALongOutputIsSavedAndAShortOneIsNot() throws Exception {
+        File outputs = new File(home, "outputs");
+        ToolContext saving = new ToolContext(1, 2, work, outputs, home, stopped::get, progress::append, activated);
+        BashTool bash = new BashTool((command, dir) -> new ProcessBuilder("sh", "-c", command).directory(dir).redirectErrorStream(true).start(), null);
+        bash.run(args("command", "echo hi"), saving);
+        assertFalse(outputs.exists());
+
+        ToolResult result = bash.run(args("command", "seq 1 20000; exit 3"), saving);
+        assertTrue(result.text.length() <= com.termux.app.assistant.agent.ToolOutput.MOST_CHARS);
+        assertTrue(result.text.endsWith("20000\n[exit code 3]"));
+        File[] saved = outputs.listFiles();
+        assertEquals(1, saved.length);
+        assertTrue(result.text.contains("the whole output: " + saved[0].getPath()));
+        String whole = text(saved[0]);
+        assertTrue(whole.startsWith("1\n2\n") && whole.contains("\n10000\n") && whole.endsWith("\n20000\n"));
+
+        for (int i = 0; i < SavedOutput.FILES_MOST + 2; i++) bash.run(args("command", "seq 1 9000"), saving);
+        assertEquals(SavedOutput.FILES_MOST, outputs.listFiles().length);
+        SavedOutput.clear(outputs);
+        assertFalse(outputs.exists());
+        // Nowhere to keep it: the output is cut, and nothing is promised.
+        assertFalse(bash.run(args("command", "seq 1 9000"), context).text.contains("whole output"));
+    }
 }

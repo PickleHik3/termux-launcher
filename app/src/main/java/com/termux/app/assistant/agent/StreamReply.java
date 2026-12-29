@@ -39,12 +39,16 @@ final class StreamReply {
     private final List<JSONObject> details = new ArrayList<>();
     @Nullable private String opaque;
 
+    /** Whether the service cut the reply off at the most a model may write: what it was saying or calling is not whole. */
+    boolean cutOff;
+
     /** Takes in a chunk of a stream, or a whole reply ({@code message} where a chunk has {@code delta}). */
     void add(@Nullable JSONObject chunk) {
         if (chunk == null) return;
         JSONArray choices = chunk.optJSONArray("choices");
         JSONObject choice = choices == null ? null : choices.optJSONObject(0);
         if (choice == null) return;
+        cutOff |= "length".equals(choice.optString("finish_reason"));
         JSONObject delta = choice.optJSONObject("delta");
         if (delta == null) delta = choice.optJSONObject("message");
         if (delta == null) return;

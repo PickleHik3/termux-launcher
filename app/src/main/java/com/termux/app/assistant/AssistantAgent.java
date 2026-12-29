@@ -17,6 +17,7 @@ import com.termux.app.assistant.agent.tools.EditTool;
 import com.termux.app.assistant.agent.tools.GrepTool;
 import com.termux.app.assistant.agent.tools.LsTool;
 import com.termux.app.assistant.agent.tools.ReadTool;
+import com.termux.app.assistant.agent.tools.SavedOutput;
 import com.termux.app.assistant.agent.tools.ToolSearchTool;
 import com.termux.app.assistant.agent.tools.WriteTool;
 import com.termux.app.settings.LauncherSettings;
@@ -209,6 +210,12 @@ final class AssistantAgent {
         return new File(home, ".assistant/chats/" + chatId);
     }
 
+    /** Where the whole of an output too long for the model is kept. The app's own to clear, unlike {@link #folder}. */
+    @NonNull
+    File outputs(long chatId) {
+        return new File(home, ".assistant/output/" + chatId);
+    }
+
     @NonNull
     Set<String> activated(long chatId) {
         return activated.computeIfAbsent(chatId, id -> ConcurrentHashMap.newKeySet());
@@ -227,5 +234,6 @@ final class AssistantAgent {
         // Only when nothing was made in it: what it holds is the user's.
         //noinspection ResultOfMethodCallIgnored
         folder(chatId).delete();
+        SavedOutput.clear(outputs(chatId));
     }
 }

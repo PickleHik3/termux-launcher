@@ -71,7 +71,8 @@ public final class BashTool implements AgentTool {
     private static final int SCRIPT_LINES_SHOWN = 40;
     /** What is kept of the output while it runs: the start and, of the rest, the end. */
     private static final int HEAD_CHARS = ToolOutput.MOST_CHARS / 5;
-    private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS;
+    /** What is said of the cut stays within the most a result may be, or the loop would cut it again. */
+    private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS - 1000;
 
     @NonNull private final Starter starter;
     @NonNull private final Screen screen;
@@ -87,7 +88,7 @@ public final class BashTool implements AgentTool {
     }
 
     @NonNull @Override public String description() {
-        return "Run a shell command in the chat's folder and get what it printed (stdout and stderr together) and its exit code. "
+        return "Run a shell command in the chat's folder and get what it printed (stdout and stderr together) and its exit code; of a very long output the middle is left out, and the whole is saved in a file. "
             + "It has no terminal and no input: give non-interactive commands (-y), and start what keeps running in the "
             + "background (nohup … &) or in a terminal (tool_search finds it).";
     }
@@ -162,7 +163,7 @@ public final class BashTool implements AgentTool {
         Process process = starter.start(command, context.workDir);
         // Nothing is ever typed: a program that reads finds the end at once.
         process.getOutputStream().close();
-        Kept kept = new Kept();
+        Kept kept = new Kept(new SavedOutput(context.outputDir, name()));
         Shown shown = screen.show(context.chatId, command);
         Thread reader = new Thread(() -> read(process.getInputStream(), kept, shown, context), "assistant-bash-output");
         reader.setDaemon(true);
@@ -182,6 +183,7 @@ public final class BashTool implements AgentTool {
             reader.join(ended == null ? 2000 : 500);
         } finally {
             shown.end(ended != null);
+            kept.close();
         }
         String printed = kept.text();
         if (ended != null) return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + ended);
@@ -221,9 +223,20 @@ public final class BashTool implements AgentTool {
     private static final class Kept {
         private final StringBuilder head = new StringBuilder();
         private final StringBuilder tail = new StringBuilder();
+        private final SavedOutput whole;
         private long dropped;
 
+        Kept(SavedOutput whole) {
+            this.whole = whole;
+        }
+
+        /** A program left in the background may print on; what it says then is nobody's. */
+        synchronized void close() {
+            whole.close();
+        }
+
         synchronized void add(String piece) {
+            if (dropped > 0) whole.add(piece);
             int room = HEAD_CHARS - head.length();
             if (room > 0) {
                 int take = Math.min(room, piece.length());
@@ -234,6 +247,7 @@ public final class BashTool implements AgentTool {
             tail.append(piece);
             int over = tail.length() - TAIL_CHARS;
             if (over > 0) {
+                if (dropped == 0) whole.begin(head.toString() + tail);
                 tail.delete(0, over);
                 dropped += over;
             }
@@ -241,7 +255,8 @@ public final class BashTool implements AgentTool {
 
         synchronized String text() {
             if (dropped == 0) return head.toString() + tail;
-            return head + "\n[... " + dropped + " characters left out ...]\n" + tail;
+            String where = whole.path();
+            return head + "\n[... " + dropped + " characters left out" + (where == null ? "" : "; the whole output: " + where) + " ...]\n" + tail;
         }
     }
 }

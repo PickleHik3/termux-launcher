@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -15,6 +16,8 @@ public final class ToolContext {
     public final long answerId;
     /** The chat's own folder: relative paths start here, and so does every command. */
     @NonNull public final File workDir;
+    /** Where a tool keeps the whole of what it returns cut, for the model to read a part of; null for nowhere. */
+    @Nullable public final File outputDir;
     /** The user's home, for {@code ~}. */
     @NonNull public final File home;
     /** True once the user stopped the answer: a long tool ends early. */
@@ -26,6 +29,12 @@ public final class ToolContext {
 
     public ToolContext(long chatId, long answerId, @NonNull File workDir, @NonNull File home, @NonNull BooleanSupplier cancelled,
                        @NonNull Consumer<String> progress, @NonNull Set<String> activated) {
+        this(chatId, answerId, workDir, null, home, cancelled, progress, activated);
+    }
+
+    public ToolContext(long chatId, long answerId, @NonNull File workDir, @Nullable File outputDir, @NonNull File home,
+                       @NonNull BooleanSupplier cancelled, @NonNull Consumer<String> progress, @NonNull Set<String> activated) {
+        this.outputDir = outputDir;
         this.chatId = chatId;
         this.answerId = answerId;
         this.workDir = workDir;

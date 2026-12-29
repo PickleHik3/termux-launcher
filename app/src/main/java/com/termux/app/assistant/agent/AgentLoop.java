@@ -33,6 +33,8 @@ public final class AgentLoop {
         FAILED,
         /** It used all its steps and was still working: the user may let it go on. */
         OUT_OF_STEPS,
+        /** The service cut the answer off at the most its model may write: its words are kept, and are not all of it. */
+        CUT_OFF,
         /** The model said nothing and called nothing. */
         EMPTY
     }
@@ -110,6 +112,10 @@ public final class AgentLoop {
     static final String NEVER = "Not run, and it never will be from here, however it is written or asked for: it can erase the phone "
         + "or leave it unable to start. Do not try another way. If the user wants it, write the command in the chat for them to run "
         + "themselves, and warn them plainly of what they would lose.";
+    static final String CUT_OFF = "Not run: your reply was cut off at the most you may write at once, so this call may not be whole. "
+        + "Call again with less, for example a long file in several parts.";
+    /** How often in a row a reply with calls may be cut off before the answer ends there. */
+    private static final int CUTS_MOST = 3;
     /** How often a request that failed in passing is sent again, as pi does it. */
     static final int RETRIES_MOST = 3;
 
@@ -137,6 +143,7 @@ public final class AgentLoop {
         boolean worked = false;
         boolean recovered = false;
         int retries = 0;
+        int cuts = 0;
         for (int step = 1; ; step++) {
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             // Past its steps it is asked once more with no tools, so the work ends in words on where it stands.
@@ -209,11 +216,17 @@ public final class AgentLoop {
             if (calls.isEmpty() || last) {
                 if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(model));
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
-                return new Outcome(said.trim().isEmpty() ? End.EMPTY : End.ANSWERED, worked);
+                return new Outcome(reply.cutOff ? End.CUT_OFF : said.trim().isEmpty() ? End.EMPTY : End.ANSWERED, worked);
             }
             for (int i = 0; i < calls.size(); i++) if (calls.get(i).id.isEmpty()) calls.get(i).id = "call_" + step + "_" + i;
             transcript.addAssistant(said, calls, reply.thought(model));
             listener.onStep(said);
+            cuts = reply.cutOff ? cuts + 1 : 0;
+            if (reply.cutOff) {
+                for (StreamReply.Call made : calls) transcript.addResult(made.id, CUT_OFF);
+                if (cuts >= CUTS_MOST) return new Outcome(End.CUT_OFF, worked);
+                continue;
+            }
             boolean stopped = false;
             for (StreamReply.Call made : calls) {
                 ToolResult result;

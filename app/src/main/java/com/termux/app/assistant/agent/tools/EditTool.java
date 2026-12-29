@@ -72,6 +72,7 @@ public final class EditTool implements AgentTool {
         if (text.getBytes(StandardCharsets.UTF_8).length != file.length()) {
             return ToolResult.error(file + " is not UTF-8 text, so edit would damage it; nothing was changed. Change it with a command that knows its encoding.");
         }
+        Places places = new Places(text);
         List<int[]> spans = new ArrayList<>();
         List<String> news = new ArrayList<>();
         for (int i = 0; i < edits.length(); i++) {
@@ -80,15 +81,16 @@ public final class EditTool implements AgentTool {
             String old = Schema.need(edit, "oldText");
             String now = Schema.need(edit, "newText");
             if (old.isEmpty()) return ToolResult.error("Edit " + (i + 1) + ": oldText is empty.");
-            int at = text.indexOf(old);
-            if (at < 0) return ToolResult.error("Edit " + (i + 1) + ": oldText is not in the file. Read it again; nothing was changed.");
-            if (text.indexOf(old, at + 1) >= 0) {
+            int[] span = places.of(old);
+            int at = span[0];
+            if (at == Places.NONE) return ToolResult.error("Edit " + (i + 1) + ": oldText is not in the file. Read it again; nothing was changed.");
+            if (at == Places.MANY) {
                 return ToolResult.error("Edit " + (i + 1) + ": oldText is in the file more than once. Add lines around it; nothing was changed.");
             }
             int where = 0;
             while (where < spans.size() && spans.get(where)[0] < at) where++;
-            spans.add(where, new int[] {at, at + old.length()});
-            news.add(where, now);
+            spans.add(where, span);
+            news.add(where, places.fitted(now, at));
         }
         for (int i = 1; i < spans.size(); i++) {
             if (spans.get(i)[0] < spans.get(i - 1)[1]) return ToolResult.error("Two edits overlap; nothing was changed.");
