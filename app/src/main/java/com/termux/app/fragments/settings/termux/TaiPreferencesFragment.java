@@ -22,7 +22,6 @@ import com.termux.ai.TaiFunctionModels;
 import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiModelStore;
 import com.termux.ai.TaiRemoteSettings;
-import com.termux.ai.TaiSpeechModels;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SegmentedPillPreference;
@@ -120,11 +119,13 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         openOnClick("tai_feature_assistant", AssistantPreferencesFragment.class, R.string.tai_fn_name_assistant, null);
         openOnClick("tai_voice_input", KeyboardVoicePreferencesFragment.class,
             R.string.settings_keyboard_sub_voice_title, null);
-        openOnClick("tai_feature_tidy_dictation", KeyboardVoicePreferencesFragment.class,
-            R.string.settings_keyboard_sub_voice_title, "keyboard_voice_polish");
+        openOnClick("tai_feature_tidy_dictation", TidyDictationPreferencesFragment.class,
+            R.string.tai_fn_name_tidy_dictation, null);
         openOnClick("tai_read_aloud", ReadAloudPreferencesFragment.class, R.string.read_aloud_title, null);
-        pickOnClick("tai_feature_app_categories", TaiFunction.APP_CATEGORIES);
-        pickOnClick("tai_feature_dawn_notes", TaiFunction.EMBEDDINGS);
+        openOnClick("tai_feature_app_categories", AppCategoriesAiPreferencesFragment.class,
+            R.string.tai_fn_name_app_categories, null);
+        openOnClick("tai_feature_dawn_notes", SearchByMeaningPreferencesFragment.class,
+            R.string.tai_fn_name_embeddings, null);
 
         openOnClick("tai_advanced", TaiAdvancedPreferencesFragment.class, R.string.termux_ai_zone_advanced_title, null);
         // Before the page's view is made: a search hit on Use first must find it hidden while it is, so
@@ -163,13 +164,6 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
             }
             ((SettingsActivity) getActivity()).openScreen(page, titleRes, args);
         });
-    }
-
-    private void pickOnClick(@NonNull String key, @NonNull TaiFunction feature) {
-        onClick(key, () -> TaiFunctionPickerSheet.show(this, feature, changed -> {
-            Context context = getContext();
-            if (context != null) refreshFeatures(context);
-        }));
     }
 
     @Override
@@ -369,8 +363,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
             TaiFeaturePlans plans = TaiFeaturePlans.forContext(app, models);
             TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
             // Android's own speech engine: no model of the launcher's.
-            boolean android = prefs != null && !prefs.isInAppKeyboardVoiceOnDevice()
-                && (prefs.isInAppKeyboardVoiceEngineChosen() || TaiSpeechModels.resolveActive(app) == null);
+            boolean android = com.termux.ai.TaiSpeechModels.androidDictates(app);
             // The two features with a switch of their own: the Assistant's page, which needs Home, and tidying.
             EnumSet<TaiFunction> off = EnumSet.noneOf(TaiFunction.class);
             if (homeOff || (prefs != null && !prefs.isTrmxAiPageEnabled())) off.add(TaiFunction.ASSISTANT);
@@ -418,6 +411,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
             case ONLINE: return R.string.tai_answer_online;
             case ANDROID: return R.string.tai_answer_android;
             case RULES: return R.string.tai_fn_rules_only;
+            case RAW_TEXT: return R.string.tai_fn_raw_text;
             case OFF: return R.string.tai_fn_off;
             case NEEDS_VOICE: return R.string.tai_answer_needs_voice;
             default: return R.string.tai_answer_needs_model;

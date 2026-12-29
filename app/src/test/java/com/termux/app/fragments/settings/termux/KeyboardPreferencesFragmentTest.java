@@ -132,16 +132,12 @@ public class KeyboardPreferencesFragmentTest {
         TermuxAppSharedPreferences prefs =
             TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication(), true);
 
-        store.putString("keyboard_voice_engine", "on_device");
         store.putString("keyboard_voice_language", "DE");
         store.putString("keyboard_voice_pause_ms", "1200");
         store.putString("keyboard_voice_silence_timeout_ms", "0");
         store.putBoolean("keyboard_voice_sounds", false);
-        store.putBoolean("keyboard_voice_polish", true);
 
-        assertTrue(prefs.isInAppKeyboardVoiceOnDevice());
         assertTrue(!prefs.isInAppKeyboardVoiceSoundsEnabled());
-        assertTrue(prefs.isInAppKeyboardVoicePolishEnabled());
         assertEquals("de", prefs.getInAppKeyboardVoiceLanguage());
         assertEquals(1200, prefs.getInAppKeyboardVoicePauseMs());
         assertEquals("1200", store.getString("keyboard_voice_pause_ms", null));
@@ -153,16 +149,6 @@ public class KeyboardPreferencesFragmentTest {
         assertEquals("600", store.getString("keyboard_voice_pause_ms", null));
         store.putString("keyboard_voice_silence_timeout_ms", "2500");
         assertEquals("5000", store.getString("keyboard_voice_silence_timeout_ms", null));
-        store.putString("keyboard_voice_engine", "cloud");
-        assertEquals("system", store.getString("keyboard_voice_engine", null));
-
-        // The cleanup level: light or polished, and anything else reads as Polished.
-        store.putString("keyboard_voice_polish_level", "light");
-        assertEquals("light", prefs.getInAppKeyboardVoicePolishLevel());
-        assertEquals("light", store.getString("keyboard_voice_polish_level", null));
-        store.putString("keyboard_voice_polish_level", "careful");
-        assertEquals("polished", prefs.getInAppKeyboardVoicePolishLevel());
-
         // Mic sensitivity: normal or high, and anything else reads as Normal.
         store.putString("keyboard_voice_mic_sensitivity", "high");
         assertEquals("high", prefs.getInAppKeyboardVoiceMicSensitivity());
@@ -227,8 +213,8 @@ public class KeyboardPreferencesFragmentTest {
             store().putString("keyboard_input_method", value);
             try {
                 assertEnabled(launch(KeyboardVoicePreferencesFragment.class), true,
-                    "keyboard_voice_engine", "keyboard_voice_polish", "keyboard_voice_sounds",
-                    "speech_model_pick", "keyboard_voice_details");
+                    "keyboard_voice_language", "keyboard_voice_tidy", "keyboard_voice_sounds",
+                    "keyboard_voice_details");
                 assertEnabled(launch(KeyboardVoiceDetailsPreferencesFragment.class), true,
                     "keyboard_voice_pause_ms");
                 assertEnabled(launch(KeyboardHardwarePreferencesFragment.class), true,

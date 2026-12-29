@@ -178,6 +178,23 @@ public class TrmxSettingsIndexTest {
             assertTrue(name, first(search, name).page.endsWith("KeyboardVoicePreferencesFragment"));
     }
 
+    /**
+     * What a feature runs on is a list its page makes, with no row in any XML: the search box finds it
+     * by the words its page gave it, Dictation's by the name of the Speech engine row it took over.
+     */
+    @Test
+    public void aFeaturesRunsOnListIsFoundByTheWordsItsPageGaveIt() {
+        TrmxSettingsSearch search = TrmxSettingsIndex.build(context);
+        TrmxSettingsSearch.Entry engine = first(search, "speech engine");
+        assertTrue(engine.page, engine.page.endsWith("KeyboardVoicePreferencesFragment"));
+        assertEquals("tai_runs_on", engine.key);
+        boolean tidy = false;
+        for (TrmxSettingsSearch.Entry each : search.search("model", 60)) {
+            tidy |= "tai_runs_on".equals(each.key) && each.page != null && each.page.endsWith("TidyDictationPreferencesFragment");
+        }
+        assertTrue("Tidy dictation's list is found by \"model\"", tidy);
+    }
+
     @Test
     public void retiredRowsAreNotFound() {
         TrmxSettingsSearch search = TrmxSettingsIndex.build(context);

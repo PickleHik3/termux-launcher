@@ -157,8 +157,10 @@ final class TrmxSettingsIndex {
             TrmxSettingsTree.Item held = row.key == null ? null
                 : TrmxSettingsTree.setting(RegistryPreferenceDataStore.ROWS.get(row.key));
             if (held != null && screenClass.equals(held.page)) continue;
+            // Found by its title, where it is, and the words its page gave it to be found by.
+            String words = row.searchTerms().isEmpty() ? row.breadcrumb : row.breadcrumb + " " + row.searchTerms();
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.PAGE_ROW, row.title,
-                row.breadcrumb, note(context, trail.toString(), route.group, homeOff), route.group,
+                words, note(context, trail.toString(), route.group, homeOff), route.group,
                 null, screenClass, row.key));
         }
         // Edit mode's door and controls, each opening edit mode on its card (#454). Home's card

@@ -6,15 +6,13 @@ import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.Keep;
-import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
-import com.termux.ai.ModelAvailability;
-import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.assistant.AssistantChatStore;
@@ -29,7 +27,7 @@ import java.util.concurrent.Executors;
 
 /**
  * Settings › AI › Assistant: everything that is the Assistant's alone. Whether it has a page
- * (the AI page switch, which is here only), the model it runs on, what it may do, how it answers, and
+ * (the AI page switch, which is here only), what it runs on ({@link TaiRunsOn}), what it may do, how it answers, and
  * its chats. What it may do and how it answers apply while an online model answers as an agent
  * ({@link AssistantAgentRows}), and show only then.
  */
@@ -38,12 +36,12 @@ public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
 
     private static final String KEY_PAGE = "terl_ai_page";
     private static final String KEY_HOME_OFF = "assistant_home_off";
-    private static final String KEY_MODEL = "assistant_model";
     private static final String KEY_NOTIFICATIONS = "tai_remote_notifications";
     private static final String KEY_DELETE_CHATS = "tai_delete_all_chats";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    @Nullable private TaiRunsOn runsOn;
 
     /** A handful of rows under plain headings: nothing to jump between. */
     @Override
@@ -67,11 +65,7 @@ public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
             first.addPreference(line);
         }
         SettingsLayoutUtils.applyScreenLayout(this);
-        Preference model = findPreference(KEY_MODEL);
-        if (model != null) model.setOnPreferenceClickListener(row -> {
-            TaiFunctionPickerSheet.show(this, TaiFunction.ASSISTANT, changed -> refresh());
-            return true;
-        });
+        runsOn = new TaiRunsOn(this, TaiFunction.ASSISTANT, this::refresh);
         SwitchPreferenceCompat notifications = findPreference(KEY_NOTIFICATIONS);
         if (notifications != null) notifications.setOnPreferenceChangeListener((row, on) -> {
             new TaiRemoteSettings(context).setSendsNotifications(Boolean.TRUE.equals(on));
@@ -92,6 +86,7 @@ public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
         super.onResume();
         if (getActivity() != null) getActivity().setTitle(R.string.tai_fn_name_assistant);
         refresh();
+        if (runsOn != null) runsOn.refresh();
     }
 
     @Override
@@ -100,7 +95,7 @@ public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
         super.onDestroy();
     }
 
-    /** The model row, the chat count and the rows an online model brings, as they stand now. */
+    /** The chat count and the rows an online model brings, as they stand now. */
     private void refresh() {
         Context context = getContext();
         if (context == null) return;
@@ -121,14 +116,9 @@ public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
         Context app = context.getApplicationContext();
         if (worker.isShutdown()) return;
         worker.execute(() -> {
-            String runsOn = TaiFunctionRows.summary(TaiFeaturePlans.forContext(app).plan(TaiFunction.ASSISTANT),
-                new TaiFunctionLabels(app, ModelAvailability.get(app).models()));
             int chats = AssistantChatStore.getInstance(app).listChats(null).size();
             handler.post(() -> {
-                if (!isAdded()) return;
-                Preference model = findPreference(KEY_MODEL);
-                if (model != null) model.setSummary(runsOn);
-                showChatCount(chats);
+                if (isAdded()) showChatCount(chats);
             });
         });
     }

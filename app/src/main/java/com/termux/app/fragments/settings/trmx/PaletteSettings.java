@@ -77,8 +77,9 @@ public final class PaletteSettings {
         // Built and dropped with this call, not the process-wide cache Settings' pages share.
         SettingsSearchIndex rows = SettingsSearchIndex.build(context);
         Map<String, String> rowSummaries = new HashMap<>();
+        // A page has words too: those of the row that opens it (Settings › AI's "Read aloud").
         for (SettingsSearchIndex.Entry row : rows.entries())
-            if (row.key != null) rowSummaries.put(row.screenClass + '#' + row.key, row.summaryWords());
+            rowSummaries.put(row.screenClass + '#' + row.key, row.summaryWords());
         SettingsRegistry registry = TrmxSettings.registry(context);
         List<TrmxSettingsSearch.Entry> entries = new ArrayList<>();
         for (TrmxSettingsSearch.Entry entry : TrmxSettingsIndex.build(context, rows).entries()) {

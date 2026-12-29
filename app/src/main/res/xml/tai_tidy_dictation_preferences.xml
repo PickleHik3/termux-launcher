@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › AI › Tidy dictation: its switch, what it runs on, and how much it changes. The rows
+     under "Runs on" are TaiRunsOn's; everything after the switch shows only while it is on. -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <com.termux.app.fragments.settings.SettingsFootnotePreference
+        app:key="tai_feature_lede"
+        app:summary="@string/tai_fn_line_tidy_dictation" />
+
+    <PreferenceCategory app:key="tidy_switch_category">
+        <SwitchPreferenceCompat
+            app:key="keyboard_voice_polish"
+            app:title="@string/settings_keyboard_voice_polish_title"
+            app:persistent="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="tai_runs_on"
+        app:title="@string/tai_fn_runs_on">
+        <!-- Its rows are made on the page (TaiRunsOn); search finds the list by these words. -->
+        <extra android:name="search_terms" android:value="@string/tai_runs_on_search_terms" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="tidy_settings_category"
+        app:title="@string/tai_fn_section_extras">
+        <com.termux.app.fragments.settings.SegmentedPillPreference
+            app:key="keyboard_voice_polish_level"
+            app:title="@string/settings_keyboard_voice_polish_level_title"
+            app:entries="@array/settings_keyboard_voice_polish_level_pill_entries"
+            app:entryValues="@array/settings_keyboard_voice_polish_level_values"
+            app:persistent="false"
+            app:defaultValue="polished" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="tai_runs_on_advanced"
+        app:title="@string/termux_ai_zone_advanced_title"
+        app:isPreferenceVisible="false">
+        <com.termux.app.fragments.settings.SegmentedPillPreference
+            app:key="tai_runs_on_processor"
+            app:isPreferenceVisible="false"
+            app:title="@string/speech_model_accelerator_title"
+            app:persistent="false" />
+        <Preference
+            app:key="tai_runs_on_gpu_verdict"
+            app:isPreferenceVisible="false"
+            app:persistent="false" />
+        <Preference
+            app:key="tai_runs_on_check"
+            app:isPreferenceVisible="false"
+            app:title="@string/tai_fn_check_offer"
+            app:persistent="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

@@ -51,7 +51,7 @@ _Avoid_: session, bundle
 The one answer to "how does this feature run on this phone": on-device or remote, the model, CPU or
 GPU, speculative decoding, the context window and how long the model stays loaded, each with the
 reason it was chosen (your pick, measured on this phone, or the phone's default). Requests name the
-feature and the runtime follows the plan; the feature's picker shows the same plan.
+feature and the runtime follows the plan; the feature's page shows the same plan under **Advanced**.
 _Avoid_: load policy, load options (those are what one load was given, not the plan)
 
 **Feature request**:
