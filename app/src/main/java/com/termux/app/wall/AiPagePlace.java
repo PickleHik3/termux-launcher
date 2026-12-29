@@ -20,7 +20,7 @@ public final class AiPagePlace implements AiPageReach {
 
     /** The wall, the setting and the offer, as the AI page needs them. */
     public interface Host {
-        /** The Home setting "AI page". */
+        /** The setting "AI page" (Settings › AI › Assistant). */
         boolean settingOn();
 
         /** Turns the setting on; the wall lays the page out by {@link #goToPage}. */

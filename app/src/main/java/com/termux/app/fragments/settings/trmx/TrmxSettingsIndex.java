@@ -57,6 +57,19 @@ final class TrmxSettingsIndex {
                 if (item.kind == TrmxSettingsTree.Item.Kind.SETTING) {
                     SettingDeclaration declaration = registry.declaration(item.id);
                     if (declaration == null) continue;
+                    if (item.page != null) {
+                        // Its row stands on one of the group's older pages: found by the same words,
+                        // opened there.
+                        SettingsTree.Screen holder = SettingsTree.find(item.page);
+                        String at = holder == null ? trail
+                            : trail + SettingsSearchIndex.PATH_SEPARATOR + context.getString(holder.titleRes);
+                        entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.PAGE_ROW,
+                            TrmxSettingWords.name(context, declaration),
+                            TrmxSettingWords.line(context, declaration) + " " + String.join(" ",
+                            declaration.phrases), at, group, declaration.id, item.page,
+                            TrmxSettingsTree.rowKey(item)));
+                        continue;
+                    }
                     entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
                         TrmxSettingWords.name(context, declaration),
                         TrmxSettingWords.line(context, declaration) + " " + String.join(" ",
@@ -139,13 +152,14 @@ final class TrmxSettingsIndex {
                 if (page.className.equals(TrmxSettingsTree.hostedPage(route.group))) continue;
                 trail.append(SettingsSearchIndex.PATH_SEPARATOR).append(context.getString(page.titleRes));
             }
-            // A setting whose only row is on one of these pages (the AI page switch, on the Assistant's)
-            // is found as that setting: the hit shows its value and the Assistant's links reach it.
-            String id = row.key == null ? null : RegistryPreferenceDataStore.ROWS.get(row.key);
-            if (id != null && TrmxSettingsTree.setting(id) != null) id = null;
+            // A row that holds a setting of the group's (the AI page switch, on the Assistant's page) is
+            // found as that setting already.
+            TrmxSettingsTree.Item held = row.key == null ? null
+                : TrmxSettingsTree.setting(RegistryPreferenceDataStore.ROWS.get(row.key));
+            if (held != null && screenClass.equals(held.page)) continue;
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.PAGE_ROW, row.title,
                 row.breadcrumb, note(context, trail.toString(), route.group, homeOff), route.group,
-                id, screenClass, row.key));
+                null, screenClass, row.key));
         }
         // Edit mode's door and controls, each opening edit mode on its card (#454). Home's card
         // hides under Use as Terminal only, and its hits say so.

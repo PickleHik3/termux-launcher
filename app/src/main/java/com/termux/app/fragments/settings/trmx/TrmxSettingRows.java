@@ -82,6 +82,8 @@ final class TrmxSettingRows {
                     break;
                 }
                 default: {
+                    // Its row stands on another page of the group.
+                    if (item.page != null) break;
                     Preference row = setting(context, item, registry);
                     if (row != null) into.addPreference(row);
                 }
