@@ -119,6 +119,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Terminal Dock row 1 shown | `bar.terminal.row.1.show` | always, keyboard down or typing, then optionally , every page | always | When row 1 of the Terminal Dock shows. |
 | Terminal Dock row 2 | `bar.terminal.row.2` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 2 of the Terminal Dock, left to right. |
 | Terminal Dock row 2 shown | `bar.terminal.row.2.show` | always, keyboard down or typing, then optionally , every page | always | When row 2 of the Terminal Dock shows. |
+| Assistant Dock row 1 | `bar.assistant.row.1` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 1 of the Assistant Dock, left to right. |
+| Assistant Dock row 1 shown | `bar.assistant.row.1.show` | always, keyboard down or typing, then optionally , every page | always | When row 1 of the Assistant Dock shows. |
 
 ## Keys
 

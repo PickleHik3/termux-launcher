@@ -21,7 +21,6 @@ final class DockModelDrawer {
     @NonNull private final ToolDrawer tools;
     @NonNull private final Drawable chevron;
     @NonNull private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    @NonNull private final FittedWords words = new FittedWords();
     @NonNull private final FittedWords.Measure measure = new FittedWords.Measure(paint);
     @NonNull private final RectF box = new RectF();
     @NonNull private DockModel model = DockModel.UNKNOWN;

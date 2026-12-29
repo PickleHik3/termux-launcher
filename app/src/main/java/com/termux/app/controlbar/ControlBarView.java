@@ -9673,6 +9673,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
         if (item.isBlock()) return null;
         com.termux.app.controlbar.dock.DockButton button = item.button();
+        if (mButtonDrawer.waits(button)) return getContext().getString(R.string.assistant_chats_button_asks);
         if (button.label() != null && !button.label().isEmpty()) return button.label();
         com.termux.app.controlbar.dock.DockAct tap = button.tap();
         if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) {

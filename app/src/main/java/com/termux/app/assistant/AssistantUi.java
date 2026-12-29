@@ -204,16 +204,6 @@ final class AssistantUi {
         ImageViewCompat.setImageTintList(b, ColorStateList.valueOf(color));
     }
 
-    /** A disabled control's ink: onSurface at 38%. */
-    static int disabledInk(@NonNull Palette p) {
-        return ColorUtils.setAlphaComponent(p.onSurface, 97);
-    }
-
-    /** A disabled container: onSurface at 12%. */
-    static int disabledFill(@NonNull Palette p) {
-        return ColorUtils.setAlphaComponent(p.onSurface, 31);
-    }
-
     static void setVisible(@NonNull View view, boolean visible) {
         int target = visible ? View.VISIBLE : View.GONE;
         if (view.getVisibility() != target) view.setVisibility(target);

@@ -1137,8 +1137,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             // While it works the window's header has it.
             boolean opens = !asking && (r.jobGoesTo != null || r.jobOpens && !r.jobLive && looksIn);
             AssistantUi.setVisible(open, opens);
-            ((LinearLayout.LayoutParams) open.getLayoutParams()).setMarginStart(
-                AssistantUi.dp(context, r.inFold ? AssistantRail.ROW_INSET_DP : folds ? ANSWER_INSET_DP : BESIDE_ICON_DP));
+            LinearLayout.LayoutParams at = (LinearLayout.LayoutParams) open.getLayoutParams();
+            int start = AssistantUi.dp(context, r.inFold ? AssistantRail.ROW_INSET_DP : folds ? ANSWER_INSET_DP : BESIDE_ICON_DP);
+            if (at.getMarginStart() != start) {
+                at.setMarginStart(start);
+                // Given again, or the side it was resolved to stays.
+                open.setLayoutParams(at);
+            }
             open.setText(r.jobGoesTo != null ? context.getString(R.string.assistant_job_go, r.jobGoesTo) : context.getString(R.string.assistant_job_open));
             open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.secondaryContainer));
             open.setTextColor(p.onSecondaryContainer);

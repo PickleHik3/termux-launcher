@@ -629,7 +629,7 @@ final class DockButtonDrawer {
                         cell.centerY(), legendInk, true);
                     break;
             }
-            if (mWaits != null && mWaits.equals(button.tap().value()) && button.tap().kind() == DockAct.Kind.ACTION) drawWaits(canvas, cell);
+            if (waits(button)) drawWaits(canvas, cell);
             Layout up = i < mUpLegends.size() ? mUpLegends.get(i) : null;
             if (up != null) {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
@@ -666,6 +666,11 @@ final class DockButtonDrawer {
         if (java.util.Objects.equals(action, mWaits)) return false;
         mWaits = action;
         return true;
+    }
+
+    /** Whether {@code button} shows that something behind it waits for the user. */
+    boolean waits(@NonNull DockButton button) {
+        return mWaits != null && button.tap().kind() == DockAct.Kind.ACTION && mWaits.equals(button.tap().value());
     }
 
     private void drawWaits(@NonNull Canvas canvas, @NonNull RectF cell) {

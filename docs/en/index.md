@@ -33,7 +33,7 @@ The first updates the Termux package environment. The second asks Android for sh
 <!-- asked: how do I add a widget to my Home page | my wallpaper keeps resetting after reboot | change Dock layout -->
 
 - [Home screen and apps](Home_Screen_And_Apps.md): Home pages, icons and folders, the drawer, the Terminal entry.
-- [The Dock](Dock.md): its three layouts, buttons, status items, A–Z, pinned apps and quick reply, and arranging it.
+- [The Dock](Dock.md): its four layouts, buttons, status items, A–Z, pinned apps and quick reply, and arranging it.
 - [Edit mode](Edit_Mode.md): change how everything looks and where it sits, on the live desktop.
 - [Widgets](Widgets.md): the built-in widgets, placing and sizing.
 - [Notifications](Notifications.md): dots, history for the shell.

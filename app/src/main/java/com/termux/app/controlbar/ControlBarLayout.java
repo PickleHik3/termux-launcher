@@ -57,11 +57,11 @@ public final class ControlBarLayout {
 
         /** The bar's margin in dp ({@code bar.margin}): its air on the sides and below it. */
         int marginDp();
-        /** Home's and the wall's pages end {@code leftPx} and {@code rightPx} in from the sides: beside a rail. */
-        void pagesBesideBar(int leftPx, int rightPx);
-
-        /** The same for the Assistant's page, beside the Dock of its own; told before {@link #pagesBesideBar}. */
-        default void assistantBesideBar(int leftPx, int rightPx) { }
+        /**
+         * Home's and the wall's pages end {@code leftPx} and {@code rightPx} in from the sides: beside a
+         * rail. The Assistant's page has a Dock of its own to stand beside, so its two are its own.
+         */
+        void pagesBesideBar(int leftPx, int rightPx, int assistantLeftPx, int assistantRightPx);
 
         /** Runs {@code work} later on the main thread. */
         void post(@NonNull Runnable work);
@@ -1050,14 +1050,13 @@ public final class ControlBarLayout {
         boolean beside = besideHomePages();
         com.termux.app.controlbar.dock.DockLayoutKind front = mBar.dockKind();
         int inset = !beside ? 0 : railInsetPx(front == com.termux.app.controlbar.dock.DockLayoutKind.HOME ? thicknessPx(form)
-            : px(mBar.homeRailDp(mBar.typing())));
+            : px(mBar.restDp(com.termux.app.controlbar.dock.DockLayoutKind.HOME, true, mBar.typing())));
         // The Assistant's page stands beside its own.
         int assistant = !beside ? 0 : railInsetPx(front == com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT ? thicknessPx(form)
             : px(mBar.restDp(com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT, true, mBar.typing())));
         boolean left = beside && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         // Full screen is a Workspace's: Home's pages keep what the bar keeps.
-        mLauncher.assistantBesideBar(left ? assistant : 0, left ? 0 : assistant);
-        mLauncher.pagesBesideBar(left ? inset : 0, left ? 0 : inset);
+        mLauncher.pagesBesideBar(left ? inset : 0, left ? 0 : inset, left ? assistant : 0, left ? 0 : assistant);
         if (!form.ridesKeyboard()) {
             mRideTyPx = 0f;
             mBar.ride(0f);

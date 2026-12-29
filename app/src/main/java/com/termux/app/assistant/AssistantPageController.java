@@ -1071,14 +1071,52 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 onNewChat();
                 return true;
             case LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL:
-                shareTerminal(onDock(tool));
+                onceStill(this::shareTerminalOnDock);
                 return true;
             case LauncherToolRegistry.TOOL_ASSISTANT_MODEL:
-                openModelMenu();
+                onceStill(this::openModelMenu);
                 return true;
             default:
                 return false;
         }
+    }
+
+    private void shareTerminalOnDock() {
+        shareTerminal(onDock(LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL));
+    }
+
+    /** Between two looks at the field, ms, and the most looks a card waits: longer than the page's way in. */
+    private static final long STILL_MS = 32L;
+    private static final int STILL_LOOKS = 45;
+
+    /** The card about to open; null for none. */
+    @Nullable private Runnable opening;
+
+    /**
+     * Runs {@code open}, which opens a card over the field, once two looks find the field in one place on screen: the page
+     * may be on its way in, or the keyboard on its way out. Never for a page the user has left meanwhile.
+     */
+    private void onceStill(@NonNull Runnable open) {
+        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer());
+        android.graphics.Rect was = new android.graphics.Rect(), now = new android.graphics.Rect();
+        int[] left = {STILL_LOOKS};
+        if (opening != null) page.removeCallbacks(opening);
+        opening = new Runnable() {
+            @Override public void run() {
+                // Beside the screen it waits for the page's way in to begin.
+                boolean stands = field.inWindow(now) && now.left >= 0 && now.right <= page.getRootView().getWidth();
+                if (stands && now.equals(was)) {
+                    opening = null;
+                    open.run();
+                } else if (left[0]-- > 0) {
+                    was.set(now);
+                    page.postDelayed(this, STILL_MS);
+                } else {
+                    opening = null;
+                }
+            }
+        };
+        opening.run();
     }
 
     /** Where the Dock has {@code tool}, or the field where it does not; a card stands over the field either way. */
@@ -1093,7 +1131,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 return stands;
             }
             // Beside a side Dock the field is on the page.
-            if (stands && over.bottom <= out.top && over.left <= out.left && over.right >= out.right) out.top = over.top;
+            if (stands && over.bottom <= out.top && over.left < out.right && over.right > out.left) out.top = over.top;
             return true;
         };
     }
@@ -1103,11 +1141,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public void onNewChat() {
         boolean fresh = chatView.isEmptyShown() && !screen.chatsOpen();
         if (screen.chatsOpen()) closeChats();
+        leaveChat();
         if (fresh) {
             chatView.composer().field().requestFocus();
             return;
         }
-        leaveChat();
         conversation.newChat();
     }
 
@@ -1214,6 +1252,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onSearchFocused(boolean focused) {
+        if (!focused) searchHadKeys = false;
         typingFocusChanged(focused);
     }
 
@@ -1709,8 +1748,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     boolean watchesKeyboard() {
-        return screen.watchesKeyboard();
+        return screen.watchesKeyboard() || chatsView.isSearchTyping();
     }
+
+    /** The keyboard was seen up for the chats' search. */
+    private boolean searchHadKeys;
 
     /**
      * The page was laid out or its keyboard ride moved: the launcher's keyboard going down on a path
@@ -1719,7 +1761,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
      * a layout between the focus and the keyboard's rise leaves the field alone.
      */
     void keyboardMayHaveChanged() {
-        if (screen.onKeyboard(host.keyboardUp())) dropFieldFocus(chatView.composer().field());
+        boolean up = host.keyboardUp();
+        if (screen.onKeyboard(up)) dropFieldFocus(chatView.composer().field());
+        if (!chatsView.isSearchTyping()) searchHadKeys = false;
+        else if (up) searchHadKeys = true;
+        else if (searchHadKeys) dropFieldFocus(chatsView.search());
     }
 
     @Override

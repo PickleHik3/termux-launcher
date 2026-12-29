@@ -35,7 +35,7 @@ public final class DockLayouts {
      */
     public DockLayouts(@NonNull DockLayout home, @NonNull DockLayout terminal,
                        @Nullable DockLayout linuxApps, @NonNull Map<String, DockButton> buttons) {
-        this(home, terminal, linuxApps, DockLayoutDefaults.assistant(), buttons);
+        this(home, terminal, linuxApps, shippedAssistant(buttons), buttons);
     }
 
     /** With the Assistant's page in {@code assistant}, not as it ships. */
@@ -149,6 +149,26 @@ public final class DockLayouts {
             rows.add(next);
         }
         return changed ? layout.withRows(rows) : layout;
+    }
+
+    /**
+     * The Assistant's Dock as it ships beside the user's {@code defined} buttons: a word they gave to a button of
+     * their own means that button here too, as it does in every row they wrote.
+     */
+    @NonNull
+    static DockLayout shippedAssistant(@NonNull Map<String, DockButton> defined) {
+        DockLayout shipped = DockLayoutDefaults.assistant();
+        List<DockRow> rows = new ArrayList<>();
+        for (DockRow row : shipped.rows()) {
+            List<DockItem> items = new ArrayList<>();
+            for (DockItem item : row.itemsOf(0)) {
+                DockButton button = item.button();
+                DockButton own = button == null ? null : defined.get(button.tap().value());
+                items.add(own == null ? item : item.withButton(own));
+            }
+            rows.add(row.withPage(0, items));
+        }
+        return shipped.withRows(rows);
     }
 
     @Override

@@ -60,7 +60,8 @@ public class AssistantPageRideTest {
         AssistantPageView view = page();
         AssistantChatView chat = first(view, AssistantChatView.class);
         assertNotNull(chat);
-        AssistantComposer composer = chat.composer();
+        // The field's place at the foot of the page, where it stands with no Dock to lend it to.
+        View composer = (View) chat.composer().getParent();
         int top = composer.getTop();
 
         view.setKeyboardRidePx(300);
@@ -109,7 +110,7 @@ public class AssistantPageRideTest {
         // The thread has its new room, and starts where the face still ends.
         view.setKeyboardRidePx(1);
         View room = (View) chat.thread().getParent();
-        assertEquals(tall, room.getTop() + room.getClipBounds().top - chat.getChildAt(0).getHeight(), 2f);
+        assertEquals(tall, room.getTop() + room.getClipBounds().top, 2f);
         // Half way up, on the first ride too, the face is between its sizes; the sheet alone moves it.
         view.setKeyboardRidePx(300);
         float mid = chat.sheet().cellPx();
@@ -193,44 +194,37 @@ public class AssistantPageRideTest {
         AssistantPageView view = page();
         AssistantChatView chat = first(view, AssistantChatView.class);
         assertNotNull(chat);
-        chat.notice().setVisibility(View.VISIBLE);
-        chat.notice().setMinimumHeight(290);
+        chat.setAnswerStatus(AssistantModelPresenter.Stage.THINKING, "");
+        View strip = chat.answerStatus();
+        strip.setMinimumHeight(290);
         relayout(view);
         int spare = chat.thread().getHeight();
 
         view.setKeyboardRidePx(spare);
-        assertEquals("it has room as far as the face", 1f, chat.notice().getAlpha(), 0f);
+        assertEquals("it has room as far as the face", 1f, strip.getAlpha(), 0f);
         view.setKeyboardRidePx(spare + 290);
-        assertEquals("not over the face", 0f, chat.notice().getAlpha(), 0f);
-        assertEquals("the composer always stands", 1f, chat.composer().getAlpha(), 0f);
+        assertEquals("not over the face", 0f, strip.getAlpha(), 0f);
+        assertEquals("the field always stands", 1f, chat.composer().getAlpha(), 0f);
         view.setKeyboardRidePx(0);
-        assertEquals(1f, chat.notice().getAlpha(), 0f);
+        assertEquals(1f, strip.getAlpha(), 0f);
     }
 
-    @Test public void aShortRoomKeepsTheComposerWholeAndTheStripsGiveWay() {
+    @Test public void aShortRoomKeepsTheFieldWholeAndTheAnswersLineGivesWay() {
         AssistantPageView view = page();
         AssistantChatView chat = first(view, AssistantChatView.class);
         assertNotNull(chat);
-        // The notice stands over the composer, as it does with no model.
-        chat.notice().setVisibility(View.VISIBLE);
-        chat.notice().setMinimumHeight(290);
-        view.measure(View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 2000, 1800);
+        chat.setAnswerStatus(AssistantModelPresenter.Stage.THINKING, "");
+        View strip = chat.answerStatus();
+        strip.setMinimumHeight(290);
+        relayout(view);
         int tall = chat.composer().getHeight();
-        // Landscape with the keyboard up (emulator 12-03): the top bar and the composer fit, the notice does not.
-        int room = chat.getChildAt(0).getHeight() + tall + 100;
-        view.measure(View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(room, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 2000, room);
-        assertEquals("the composer keeps its height", tall, chat.composer().getHeight());
-        assertEquals("the notice gave way", 0, chat.notice().getHeight());
-        // The room grows back: the notice returns.
-        view.measure(View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 2000, 1800);
+        // Landscape with the keyboard up: the face and the field fit, the line over the field does not.
+        relayout(view, tall + 100);
+        assertEquals("the field keeps its height", tall, chat.composer().getHeight());
+        assertEquals("the line gave way", 0, strip.getHeight());
+        relayout(view);
         assertEquals(tall, chat.composer().getHeight());
-        org.junit.Assert.assertTrue("the notice is back", chat.notice().getHeight() >= 290);
+        org.junit.Assert.assertTrue("the line is back", strip.getHeight() >= 290);
     }
 
     @Test public void theChatMovesOutAsTheChatsListMovesInAndBack() {
@@ -239,9 +233,7 @@ public class AssistantPageRideTest {
         AssistantChatsView chats = first(view, AssistantChatsView.class);
         assertNotNull(chat);
         assertNotNull(chats);
-        // The header's first button opens the Chats list.
-        View chatsButton = ((ViewGroup) chat.getChildAt(0)).getChildAt(0);
-        chatsButton.performClick();
+        org.junit.Assert.assertTrue(view.dockAction("assistant.chats"));
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(AssistantPageController.CHATS_SLIDE_MS + 50));
         assertEquals("the chat moved out a page's width", WIDTH, chat.getTranslationX(), 0.5f);
         assertEquals("the list stands in its place", 0f, chats.getTranslationX(), 0.5f);

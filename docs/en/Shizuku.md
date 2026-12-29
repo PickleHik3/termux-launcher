@@ -18,7 +18,7 @@ features you do not use.
 | --- | --- |
 | Default home app | Trmx Launcher as the home screen. Set it in Android's settings (**Apps → Default apps → Home app**). |
 | Approximate location | The Dock's Weather item and the Weather widget, and only while no location is picked. Tap the Dock's weather, then **Allow location**. To do without the permission, tap the Weather widget and pick a city. |
-| Microphone | [Dictation](Voice_Input.md), in the terminal and in the Assistant's message box, while it listens; and the Dock's [**Sound bars**](Dock.md#status-items-and-the-popover), if you turn them on. |
+| Microphone | [Dictation](Voice_Input.md), in the terminal and in the Assistant's text field, while it listens; and the Dock's [**Sound bars**](Dock.md#status-items-and-the-popover), if you turn them on. |
 | Contacts | Finds your contacts in the [command palette](Command_Palette_And_Actions.md). |
 | Notification access | Notification dots, the notification and media widgets, media controls, the Assistant's [summary of what you missed](On_Device_AI.md#ask-what-you-missed) and, if you choose apps for it, **Settings → Home → Notification history**, which `launcherctl notifications` reads. See [Notifications](Notifications.md). |
 | Notifications (app notifications) | The launcher's own notices, and messages and progress sent from the shell (`launcherctl notify`, `launcherctl progress`, the OSC 99 escape). |

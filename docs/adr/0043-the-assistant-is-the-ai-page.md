@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-11-28
 amends: 0037 §1 (the Assistant is no window; Workspaces hold terminals and Linux apps), 0022 §1 (under Terl the Assistant page stands left of Home 1 and is added only by its setting)
+amended-by: 0079 (the page has a Dock of its own; Home's no longer stands under it)
 ---
 
 # The Assistant is the AI page

@@ -113,7 +113,7 @@ public class ControlBarOverKeyboardTest {
             @NonNull @Override public ControlBarPlacement.RailSide railSide() { return ControlBarPlacement.RailSide.RIGHT; }
             @Override public int cutoutClearPx(int cutoutPx) { return 0; }
             @Override public int marginDp() { return MARGIN; }
-            @Override public void pagesBesideBar(int leftPx, int rightPx) { }
+            @Override public void pagesBesideBar(int leftPx, int rightPx, int assistantLeftPx, int assistantRightPx) { }
             @Override public void post(@NonNull Runnable work) { posted.add(work); }
             @NonNull @Override public ControlBarLayout.Stack stack() { return stackReader; }
             @Override public void barMoved() { barMoves++; }

@@ -25991,13 +25991,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return trmxCutoutClearPx(cutoutPx);
         }
 
-        @Override public void assistantBesideBar(int leftPx, int rightPx) {
-            if (mPaneWallController != null) mPaneWallController.wall().setAssistantSideInsetPx(leftPx, rightPx);
-        }
-
-        @Override public void pagesBesideBar(int leftPx, int rightPx) {
+        @Override public void pagesBesideBar(int leftPx, int rightPx, int assistantLeftPx, int assistantRightPx) {
             if (mPaneWallController == null) return;
             com.termux.app.wall.PaneWallLayout wall = mPaneWallController.wall();
+            wall.setAssistantSideInsetPx(assistantLeftPx, assistantRightPx);
             wall.setPagesSideInsetPx(leftPx, rightPx);
             // The bottom insets are written at rest only; a crossing's landing writes them anyway.
             if (mPageSlide.running()) return;

@@ -51,7 +51,7 @@ import java.util.TreeSet;
  * {@code field}; else a key or a {@code +} combination. An action beyond the built-in tools is written
  * {@code action:<id>}, which reads the same with or without {@link Names}. Rows and pages are numbered without gaps from
  * 1 and 2; a line past a gap is a problem, not silently dropped. Lines outside the namespaces
- * {@code bar.home}, {@code bar.terminal}, {@code bar.linux_apps} and {@code bar.button} are ignored
+ * {@code bar.home}, {@code bar.terminal}, {@code bar.linux_apps}, {@code bar.assistant} and {@code bar.button} are ignored
  * (other {@code bar.*} settings share the store).
  */
 public final class DockLayoutText {
@@ -618,7 +618,7 @@ public final class DockLayoutText {
             }
             // A file from before the Assistant's page had a Dock says nothing of it: it stands as it ships.
             boolean stated = mFallback != null || hasLinesUnder(PREFIX + DockLayoutKind.ASSISTANT.id() + ".");
-            DockLayout assistant = stated ? readLayout(DockLayoutKind.ASSISTANT) : DockLayoutDefaults.assistant();
+            DockLayout assistant = stated ? readLayout(DockLayoutKind.ASSISTANT) : DockLayouts.shippedAssistant(mDefined);
             reportUnused();
             if (!mProblems.isEmpty() || assistant == null || home == null || terminal == null || (!linked && linux == null && mFallback == null)) {
                 return new Result(null, mProblems);

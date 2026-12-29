@@ -4447,7 +4447,8 @@ public final class EditModeController {
                     context.getString(R.string.edit_mode_card_windows), home ? null : this::screenBox));
             }
             if (barSettings() != null) {
-                out.add(new Thing(ThingIds.DOCK, ThingIds.DOCK, place,
+                // The Assistant's page has its own Dock, and nothing else edited here to be under.
+                out.add(new Thing(ThingIds.DOCK, ThingIds.DOCK, onAssistant() ? null : place,
                     context.getString(R.string.edit_mode_card_control_bar), this::barBox));
             }
             out.add(new Thing(ThingIds.KEYBOARD, ThingIds.KEYBOARD, null,

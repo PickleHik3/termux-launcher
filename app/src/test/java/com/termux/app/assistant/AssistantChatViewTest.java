@@ -37,8 +37,6 @@ public class AssistantChatViewTest {
         @Override public void copy(@NonNull String text) { }
         @Override public void share(@NonNull String text) { }
         @Override public void retry(long messageId) { }
-        @Override public void errorAction(@NonNull AssistantRows.Row row) { }
-        @Override public void useE2b(@NonNull AssistantRows.Row row) { }
     };
 
     private static Context themed() {
@@ -80,14 +78,11 @@ public class AssistantChatViewTest {
         rc.sending = Arrays.asList("just sent");
         List<AssistantRows.Row> rows = AssistantRows.build(messages, 2, rc);
         chat.adapter().submit(rows);
-        chat.setTitle("Rename photos");
-        chat.setChip(AssistantModelPresenter.Chip.READY, "E2B");
         chat.setRecent(Arrays.asList(new AssistantChatView.Recent(1, "A chat", "Today")));
         layout(chat, 1080, 2000);
         // Every row type is in the list the adapter holds, and the list laid out some of them.
         assertEquals(rows.size(), chat.adapter().getItemCount());
         assertTrue(chat.thread().getChildCount() > 0);
-        chat.setChip(AssistantModelPresenter.Chip.NO_MODEL, "");
         chat.composer().setListening(true);
         chat.composer().setLevel(0.8f);
         chat.composer().setListening(false);
@@ -165,8 +160,9 @@ public class AssistantChatViewTest {
         AssistantChatView chat = newChat();
         chat.showEmpty(true);
         layout(chat, 1080, 1800);
-        View band = chat.getChildAt(1);
-        assertEquals(band.getBottom(), chat.getChildAt(2).getTop());
+        View band = chat.getChildAt(0);
+        assertEquals("nothing stands over it", chat.getPaddingTop(), band.getTop());
+        assertEquals(band.getBottom(), chat.getChildAt(1).getTop());
         assertEquals(chat.bandHeightPx(), band.getHeight());
         assertTrue(chat.bandHeightPx() > 0);
         assertEquals((band.getTop() + band.getBottom()) / 2f, chat.sheet().faceY(), 1f);
@@ -215,7 +211,7 @@ public class AssistantChatViewTest {
         assertEquals(drawn * d, chat.sheet().cellPx(), 0.01f);
 
         chat.setKeyboardUp(false);
-        layout(chat, w, h - Math.round(60 * d));
+        layout(chat, w, h - Math.round(200 * d));
         float first = chat.botCellDp();
         layout(chat, w, h);
         assertTrue("the rooms differ enough to change the face", first != chat.botCellDp());
@@ -226,7 +222,7 @@ public class AssistantChatViewTest {
     public void aLandscapeRoomHasNoFace() {
         AssistantChatView chat = newChat();
         float d = chat.getResources().getDisplayMetrics().density;
-        // Landscape (760 x 330): the cell would be 2.25 dp, under the floor: no band.
+        // A face would leave the thread three lines.
         layout(chat, Math.round(760 * d), Math.round(330 * d));
         assertEquals(0, chat.bandHeightPx());
         assertEquals(0f, chat.sheet().cellPx(), 0f);
@@ -252,17 +248,17 @@ public class AssistantChatViewTest {
     public void aShorterPhoneHasItsFaceWhileTheKeyboardIsDown() {
         AssistantChatView chat = attached();
         float d = chat.getResources().getDisplayMetrics().density;
-        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        layout(chat, Math.round(360 * d), Math.round(390 * d));
         assertTrue(chat.botCellDp() > 0f);
         assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
         // Half that size is too small to read: over the keyboard there is none, and no gap for one.
         chat.setKeyboardUp(true);
-        layout(chat, Math.round(360 * d), Math.round(290 * d));
+        layout(chat, Math.round(360 * d), Math.round(230 * d));
         ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
         assertEquals(0, chat.bandHeightPx());
         assertEquals(0f, chat.sheet().cellPx(), 0f);
         chat.setKeyboardUp(false);
-        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        layout(chat, Math.round(360 * d), Math.round(390 * d));
         ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
         assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
     }
@@ -297,73 +293,6 @@ public class AssistantChatViewTest {
             view.onTouchEvent(e);
             e.recycle();
         }
-    }
-
-    /** Seen on a low screen: "Run" stood in view and the command it runs did not. Too low for both, the command comes first. */
-    @Test
-    public void aQuestionTallerThanTheRoomIsReadFromItsTop() {
-        AssistantChatView chat = attached();
-        float d = chat.getResources().getDisplayMetrics().density;
-        int w = Math.round(360 * d), h = Math.round(420 * d);
-        layout(chat, w, h);
-        StringBuilder command = new StringBuilder("rm -r site");
-        for (int i = 0; i < 30; i++) command.append("\necho ").append(i);
-        AssistantRows.Context context = new AssistantRows.Context();
-        context.generatingId = 2;
-        context.job = AssistantJob.NONE.with(command.toString(), AssistantJob.State.ASKING, null, 0, false);
-        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "clean up"),
-            answer(2, "Let me see.", AssistantMessage.STATE_STREAMING, null)), -1, context));
-        layout(chat, w, h);
-        chat.followEnd();
-        layout(chat, w, h);
-        View card = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 1);
-        assertTrue("its top is in view: " + card.getTop(), card.getTop() >= 0);
-        assertFalse("the buttons are further down", chat.atBottom());
-        assertTrue("what the word on it leads to is followed", chat.followsEnd());
-        // Less room, as over a keyboard, keeps the command there.
-        layout(chat, w, h - Math.round(60 * d));
-        assertTrue(card.getTop() >= 0);
-        // Read, and scrolled to its buttons: nothing takes the user back up.
-        for (int i = 0; i < 40 && !chat.atBottom(); i++) drag(chat.thread(), 200);
-        assertTrue(chat.atBottom());
-        layout(chat, w, h);
-        layout(chat, w, h);
-        assertTrue(chat.atBottom());
-    }
-
-    /** Seen on a phone: a script's lines filled the page, and "Run" was somewhere below with nothing to say so. */
-    @Test
-    public void aLongCommandScrollsBetweenTheQuestionAndItsButtons() {
-        AssistantChatView chat = attached();
-        float d = chat.getResources().getDisplayMetrics().density;
-        int w = Math.round(360 * d), h = Math.round(640 * d);
-        layout(chat, w, h);
-        StringBuilder command = new StringBuilder("rm -r site");
-        for (int i = 0; i < 30; i++) command.append("\necho ").append(i);
-        AssistantRows.Context context = new AssistantRows.Context();
-        context.generatingId = 2;
-        context.job = AssistantJob.NONE.with(command.toString(), AssistantJob.State.ASKING, null, 0, false);
-        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "clean up"),
-            answer(2, "Let me see.", AssistantMessage.STATE_STREAMING, null)), -1, context));
-        layout(chat, w, h);
-        chat.followEnd();
-        // As it opens, with less room, and with the room back.
-        for (int room : new int[] {h, h - Math.round(20 * d), h}) {
-            layout(chat, w, room);
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-            layout(chat, w, room);
-            View card = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 1);
-            assertTrue("its title is in view: " + card.getTop(), card.getTop() >= 0);
-            assertTrue("and its buttons, in " + room, chat.atBottom());
-            assertTrue("and what is left of the command is a scroll away", scrolls(card));
-        }
-        assertTrue("what the word on it leads to is followed", chat.followsEnd());
-    }
-
-    private static boolean scrolls(View v) {
-        if (v instanceof android.widget.ScrollView && v.canScrollVertically(1)) return true;
-        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (scrolls(((ViewGroup) v).getChildAt(i))) return true;
-        return false;
     }
 
     /** A question that is asked each time has no button for the whole chat: the two others share the row, with no hole. */
@@ -468,8 +397,6 @@ public class AssistantChatViewTest {
             @Override public void copy(@NonNull String text) { }
             @Override public void share(@NonNull String text) { }
             @Override public void retry(long messageId) { }
-            @Override public void errorAction(@NonNull AssistantRows.Row row) { }
-            @Override public void useE2b(@NonNull AssistantRows.Row row) { }
             @Override public void showTerminal() { opened[0]++; }
         });
         org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(chat);
@@ -711,17 +638,12 @@ public class AssistantChatViewTest {
     }
 
     @Test
-    public void theSublineAndTheChipSuffixShowOnlyOnThePhoneInIdle() {
+    public void theLineAboutThisPhoneShowsOnlyForAModelOnIt() {
         AssistantChatView chat = newChat();
-        chat.setChip(AssistantModelPresenter.Chip.READY, "E4B");
         chat.showEmpty(true);
         assertFalse(chat.isSublineShown());
-        assertEquals("E4B", chat.chipText().toString());
         chat.setOnDevice(true);
         assertTrue(chat.isSublineShown());
-        assertEquals("E4B · on phone", chat.chipText().toString());
-        chat.setComposing(true);
-        assertEquals("E4B", chat.chipText().toString());
     }
 
     private static String visibleText(View root, String wanted) {

@@ -236,6 +236,10 @@ not.
 | `wall.terminal` | Go to Terminal |  |  |
 | `wall.display` | Go to Display |  |  |
 | `wall.assistant` | Go to Assistant |  |  |
+| `assistant.chats` | Assistant chats |  |  |
+| `assistant.new_chat` | New chat with the Assistant |  |  |
+| `assistant.share_terminal` | Share a terminal with the Assistant |  |  |
+| `assistant.model` | Assistant’s model |  |  |
 
 ### Appearance
 <!-- asked: how do I set a new wallpaper | toggle cursor trail does nothing | set wallpaper -->

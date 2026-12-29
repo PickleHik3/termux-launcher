@@ -3,10 +3,9 @@ package com.termux.app.assistant;
 import androidx.annotation.NonNull;
 
 /**
- * Which strips over the composer (the offers, the notice, the answer line) the chat keeps when its
- * room is short, pure. The composer always keeps its full height; the thread gives way first (it
- * takes only what is left), then the strips go one by one in the order given until the top bar,
- * the composer and what is kept fit. They come back as the room grows: decided again on every
+ * Which strips over the page's foot (the answer's line) the chat keeps when its room is short, pure.
+ * The field always keeps its height; the thread gives way first (it takes only what is left), then
+ * the strips go one by one in the order given until the face, the field and what is kept fit. They come back as the room grows: decided again on every
  * measure, from their own heights.
  */
 final class AssistantFootFit {
@@ -18,7 +17,7 @@ final class AssistantFootFit {
      * is gone; in the order they give way).
      *
      * @param roomPx the chat's height
-     * @param fixedPx what always stands: the top bar, the composer, the padding
+     * @param fixedPx what always stands: the face's band, the field while it is on the page, the padding
      */
     static void fit(int roomPx, int fixedPx, @NonNull int[] stripsPx, @NonNull boolean[] shown) {
         int total = Math.max(0, fixedPx);

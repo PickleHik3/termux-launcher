@@ -159,11 +159,8 @@ com.termux.app.assistant.AssistantChat.createdMs
 com.termux.app.assistant.AssistantChatStore.close()
 com.termux.app.assistant.AssistantChatView.bandHeightPx()
 com.termux.app.assistant.AssistantChatView.botCellDp()
-com.termux.app.assistant.AssistantChatView.chipText()
-com.termux.app.assistant.AssistantChatView.isEmptyShown()
 com.termux.app.assistant.AssistantChatView.isSublineShown()
 com.termux.app.assistant.AssistantChatView.recentRowCount()
-com.termux.app.assistant.AssistantComposer.screen()
 com.termux.app.assistant.AssistantEngine.Generation.finishSeen
 com.termux.app.assistant.AssistantEngine.new(AssistantChatStore, ChatTransport, WindowSource, Executor, Executor, Executor, LongSupplier)
 com.termux.app.assistant.AssistantEngine.new(AssistantChatStore, ChatTransport, WindowSource, Executor, Executor, Executor, LongSupplier, Supplier, AssistantCards)
@@ -182,7 +179,6 @@ com.termux.app.assistant.AssistantPageView.new(Context)
 com.termux.app.assistant.AssistantSettingsLookup.holdsVectors()
 com.termux.app.assistant.AssistantSettingsLookup.rebuilds()
 com.termux.app.assistant.AssistantSettingsTurn.Answer.dropped
-com.termux.app.assistant.AssistantThreadAdapter.ErrorHolder.actions
 com.termux.app.assistant.ContextFitter.Result.newestTruncated
 com.termux.app.assistant.Conversation.Snapshot.title
 com.termux.app.assistant.SettingsCorpus.line(String, String, String, List)
@@ -261,7 +257,6 @@ com.termux.app.chrome.GlassBackdropCache.sampleBitmapRegion(Bitmap, Rect)
 com.termux.app.chrome.GlassLightModel.glassTintAt(float, int, int, int, int, int, int)
 com.termux.app.chrome.GlassLightModel.lightModelStops()
 com.termux.app.chrome.GlassLook.amount()
-com.termux.app.chrome.GlassLook.of(String, String)
 com.termux.app.chrome.GlassPicture.drawable()
 com.termux.app.chrome.GlassRefraction.Look.new(int, int, int, int, int)
 com.termux.app.chrome.GlassRefraction.Look.withFaceTerms(int, int, int)

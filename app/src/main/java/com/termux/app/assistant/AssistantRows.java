@@ -485,7 +485,7 @@ public final class AssistantRows {
 
     /**
      * A second line for the errors that have one, or 0. A free limit's line takes the time it lifts
-     * when {@link #freeLimitLiftsAt} knows it ({@code assistant_error_free_limit_body_at}); a
+     * when {@link AssistantMessage#freeLimitLiftsAt} knows it ({@code assistant_error_free_limit_body_at}); a
      * {@link ErrorKind#SAID} one's line is {@link AssistantMessage#serverWords}.
      */
     @StringRes
@@ -500,11 +500,6 @@ public final class AssistantRows {
             case OFFLINE: return R.string.assistant_error_offline_body;
             default: return 0;
         }
-    }
-
-    /** When an error row's free limit lifts, in epoch ms; 0 for another error or an unnamed time. */
-    public static long freeLimitLiftsAt(@NonNull Row row) {
-        return row.error == ErrorKind.FREE_LIMIT ? AssistantMessage.freeLimitLiftsAt(row.text) : 0L;
     }
 
     /** What the row's main button does: choosing a model when there is none, else another try. */

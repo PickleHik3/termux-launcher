@@ -2056,11 +2056,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return restRows(DockLayoutKind.TERMINAL).railDp(typing, mRailScale);
     }
 
-    /** How thick Home's Dock stands while {@code typing}, dp, whichever place is in front: Home's pages end on it. */
-    float homeLayoutDp(boolean typing) {
-        return restRows(DockLayoutKind.HOME).layoutDp(typing);
-    }
-
     /** How thick the Dock of {@code kind} stands while {@code typing}, dp, whichever is in front: a row, or beside the pages. */
     float restDp(@NonNull DockLayoutKind kind, boolean rail, boolean typing) {
         DockButtonRows rows = restRows(kind);
@@ -2157,11 +2152,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     boolean actionInWindow(@NonNull String action, @NonNull android.graphics.Rect out) {
         return ControlBarView.MODEL_ACTION.equals(action) && mView.itemInWindow(com.termux.app.controlbar.dock.DockBlock.MODEL, out)
             || mView.buttonInWindow(DockAct.action(action), out);
-    }
-
-    /** {@link #homeLayoutDp}, beside Home's pages in landscape: the side Dock's width at its size. */
-    float homeRailDp(boolean typing) {
-        return restRows(DockLayoutKind.HOME).railDp(typing, mRailScale);
     }
 
     /** {@code kind}'s layout as {@link #syncButtonRows} would give it to the view, measured without it. */

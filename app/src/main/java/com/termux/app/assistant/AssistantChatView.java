@@ -771,6 +771,9 @@ final class AssistantChatView extends LinearLayout {
     @androidx.annotation.VisibleForTesting
     @NonNull RecyclerView thread() { return thread; }
 
+    @androidx.annotation.VisibleForTesting
+    @NonNull View answerStatus() { return answerStatus; }
+
     @NonNull AssistantComposer composer() { return composer; }
 
     /** The quiet line under the thread while an answer has no word or step yet to show; gone after that. */

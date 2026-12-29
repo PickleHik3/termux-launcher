@@ -56,8 +56,6 @@ public class AssistantTerminalStageTest {
             @Override public void copy(@NonNull String text) { }
             @Override public void share(@NonNull String text) { }
             @Override public void retry(long messageId) { }
-            @Override public void errorAction(@NonNull AssistantRows.Row row) { }
-            @Override public void useE2b(@NonNull AssistantRows.Row row) { }
         });
         FrameLayout page = new FrameLayout(context);
         activity.setContentView(page);

@@ -197,7 +197,12 @@ final class AssistantNoticeView extends LinearLayout {
         setPaddingRelative(side, isLine ? 0 : AssistantUi.dp(this, 4), content.close != null ? AssistantUi.dp(this, 4) : side,
             isLine ? 0 : AssistantUi.dp(this, 8));
         int back = content.close != null ? AssistantUi.dp(this, 10) : 0;
-        for (View v : new View[] {body, progress, buttons}) ((LayoutParams) v.getLayoutParams()).setMarginEnd(back);
+        for (View v : new View[] {body, progress, buttons}) {
+            LayoutParams p = (LayoutParams) v.getLayoutParams();
+            p.setMarginEnd(back);
+            // Given again, or the end it was resolved to stays.
+            v.setLayoutParams(p);
+        }
         if (isLine) AssistantUi.bodySmall(title, palette.onSurface);
         else AssistantUi.typeWeight(title, 15f, 20f, 600, palette.onSurface);
         AssistantUi.bodySmall(body, palette.onSurfaceVariant);

@@ -21,10 +21,12 @@ public class DockLayoutTest {
 
     @Test
     public void theLayoutFollowsThePaneInFront() {
-        assertEquals(DockLayoutKind.HOME, DockLayoutKind.of(true, false));
-        assertEquals(DockLayoutKind.HOME, DockLayoutKind.of(true, true));
-        assertEquals(DockLayoutKind.TERMINAL, DockLayoutKind.of(false, false));
-        assertEquals(DockLayoutKind.LINUX_APPS, DockLayoutKind.of(false, true));
+        assertEquals(DockLayoutKind.HOME, DockLayoutKind.of(true, false, false));
+        assertEquals(DockLayoutKind.HOME, DockLayoutKind.of(true, false, true));
+        assertEquals(DockLayoutKind.TERMINAL, DockLayoutKind.of(false, false, false));
+        assertEquals(DockLayoutKind.LINUX_APPS, DockLayoutKind.of(false, false, true));
+        assertEquals(DockLayoutKind.ASSISTANT, DockLayoutKind.of(true, true, false));
+        assertEquals("a Workspace covers it", DockLayoutKind.TERMINAL, DockLayoutKind.of(false, true, false));
     }
 
     @Test

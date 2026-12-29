@@ -129,6 +129,31 @@ public class AssistantPageBackTest {
         assertTrue(field.hasFocus());
     }
 
+    /** Seen on a phone: a card closed over the list, and the keyboard rose for a search nobody had touched. */
+    @Test public void focusWithNowhereToGoStaysWithTheListAndTheSearchLosesItWithItsKeyboard() {
+        AssistantPageView view = page();
+        view.dockAction("assistant.chats");
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        AssistantChatsView chats = null;
+        for (int i = 0; i < view.getChildCount(); i++) if (view.getChildAt(i) instanceof AssistantChatsView) chats = (AssistantChatsView) view.getChildAt(i);
+        assertNotNull(chats);
+        assertTrue(chats.requestFocus());
+        assertFalse(chats.search().hasFocus());
+
+        assertTrue(chats.search().requestFocus());
+        view.setKeyboardRidePx(0);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue("its keyboard is still to come", chats.search().hasFocus());
+        keyboardUp = true;
+        view.setKeyboardRidePx(0);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        keyboardUp = false;
+        view.setKeyboardRidePx(0);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertFalse(chats.search().hasFocus());
+        assertTrue(view.controllerForTest().chatsOpen());
+    }
+
     @Test public void openingChatsDropsTheComposersFocusAndLowersTheKeyboard() {
         AssistantPageView view = page();
         EditText field = firstField(view);
@@ -136,7 +161,7 @@ public class AssistantPageBackTest {
         keyboardUp = true;
         assertTrue(field.requestFocus());
 
-        view.controllerForTest().onChats();
+        view.dockAction("assistant.chats");
 
         assertFalse("the composer let go of focus", field.hasFocus());
         assertEquals("the keyboard was asked to go down", 1, lowered);
@@ -146,7 +171,7 @@ public class AssistantPageBackTest {
 
     @Test public void openingChatsWithNothingFocusedLeavesTheKeyboardAlone() {
         AssistantPageView view = page();
-        view.controllerForTest().onChats();
+        view.dockAction("assistant.chats");
         assertEquals(0, lowered);
     }
 
