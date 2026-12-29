@@ -44,6 +44,7 @@ public abstract class ExtensionHarness {
     protected File home;
     protected AssistantChatStore store;
     protected AssistantEngine engine;
+    AssistantAgent agent;
     protected AssistantExtensions extensions;
     protected long chat;
     private File db;
@@ -103,9 +104,10 @@ public abstract class ExtensionHarness {
             ran.add(command);
             return new ProcessBuilder("/bin/sh", "-c", "echo ran").redirectErrorStream(true).start();
         }, null));
-        engine.setAgent(new AssistantAgent(tools, home, () -> mode, () -> null,
+        agent = new AssistantAgent(tools, home, () -> mode, () -> null,
             (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model),
-            model -> 100_000));
+            model -> 100_000);
+        engine.setAgent(agent);
         extensions = new AssistantExtensions(store, home, enabledStore, hosts(), engine.extensionsApp(), idleMs());
         engine.setExtensions(extensions);
         engine.addListener(new AssistantEngine.Listener() {

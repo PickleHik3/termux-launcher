@@ -558,6 +558,30 @@ public class AssistantExtensionLoopTest extends ExtensionHarness {
     }
 
     @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void aPicturesBytesAreNotSentToTheHostAndStillReachTheModel() throws Exception {
+        enableSomething();
+        engine.setImages(new File(home, "kept"));
+        agent.seeing(() -> true);
+        List<String> told = new ArrayList<>();
+        host.on("before_provider_request", (params, waiting) -> {
+            JSONObject payload = params.getJSONObject("event").getJSONObject("payload");
+            told.add(payload.toString());
+            return object("payload", payload.put("temperature", 0));
+        });
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(home, "one.png"))) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, out);
+        }
+        replies.add("A picture.");
+        engine.send(chat, "see", java.util.Collections.singletonList(new File(home, "one.png")));
+        assertEquals("A picture.", answer().text);
+        assertFalse(told.get(0), told.get(0).contains("base64"));
+        assertTrue(bodies.get(0).toString().contains("base64"));
+        assertEquals(0, bodies.get(0).getInt("temperature"));
+    }
+
+    @Test
     public void whatExtensionsQueueAndSayIsBounded() throws Exception {
         enableSomething();
         host.on("before_agent_start", (params, waiting) -> {

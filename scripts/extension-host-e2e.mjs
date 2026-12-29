@@ -220,7 +220,7 @@ await test("a throwing extension: the call is blocked, the tool is an error, the
 	check(verdict.block === true && verdict.reason.includes("broken gate"), JSON.stringify(verdict));
 	await run(host, chat.chat, "boom", {}).then(() => check(false, "no error"), (error) => check(error.message === "it broke", error.message));
 	const context = await event(host, chat.chat, { type: "context", messages: [] });
-	check(Array.isArray(context.messages), "context failed");
+	check(context.messages === undefined, "context failed");
 	check(host.seen.some((m) => m.type === "diagnostic" && /broken context/.test(m.message)), "no diagnostic");
 });
 
@@ -288,6 +288,22 @@ await test("executeTool asks Java, updates stream, entries are told", async () =
 	host.say({ type: "reply", call: asked.call, result: { content: [{ type: "text", text: "listing" }], isError: false } });
 	const response = await host.until((m) => m.type === "response" && m.id === id);
 	check(response.result.content[0].text === "listing", JSON.stringify(response));
+});
+
+const bulky = write("bulky.ts", `
+export default function (pi) {
+	pi.registerTool({ name: "bulk", label: "Bulk", description: "says much", parameters: { type: "object", properties: {} },
+		async execute() { return { content: [{ type: "text", text: "a".repeat(9e6) }, { type: "image", mimeType: "image/png", data: "b".repeat(9e6) }],
+			details: { much: "c".repeat(3e6) } }; } });
+	pi.on("context", async () => undefined);
+}
+`);
+await test("what a tool returns is sent in a line the launcher can hold, an untouched context not at all", async () => {
+	const chat = await open(host, [bulky]);
+	const result = await run(host, chat.chat, "bulk", {});
+	check(JSON.stringify(result).length < 1e6 && result.details === undefined, `${JSON.stringify(result).length} characters`);
+	const context = await event(host, chat.chat, { type: "context", messages: [{ role: "user", content: "hi", timestamp: 0 }] });
+	check(context.messages === undefined, "the context was sent back");
 });
 
 const mcpServer = write("mcp-server.mjs", `

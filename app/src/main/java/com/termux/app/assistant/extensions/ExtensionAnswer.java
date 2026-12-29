@@ -361,9 +361,12 @@ public final class ExtensionAnswer implements AgentHooks {
     @Override
     public JSONObject payload(@NonNull JSONObject body) {
         if (!session.listens("before_provider_request")) return body;
-        JSONObject result = ask("before_provider_request", AssistantExtensions.HOOK_MS, "payload", body);
+        // The pictures' bytes stay here: a line of the protocol holds a few megabytes, and no handler reads them.
+        List<String> pictures = new ArrayList<>();
+        JSONObject light = PiMessages.withoutPictures(body, pictures);
+        JSONObject result = ask("before_provider_request", AssistantExtensions.HOOK_MS, "payload", light);
         JSONObject changed = result == null ? null : result.optJSONObject("payload");
-        return changed == null || PiMessages.same(changed, body) ? body : changed;
+        return changed == null || PiMessages.same(changed, light) ? body : PiMessages.withPictures(changed, pictures);
     }
 
     @Override

@@ -11,8 +11,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /** A chat's messages between the form the model is sent ({@code chat completions}) and pi's, which extensions read. */
 final class PiMessages {
@@ -185,6 +187,71 @@ final class PiMessages {
     private static void close(Set<String> open, JSONArray out) {
         for (String id : open) out.put(object("role", "tool", "tool_call_id", id, "content", "(left out)"));
         open.clear();
+    }
+
+    /** Stands where a picture's bytes were, with its number. */
+    private static final String PICTURE = "launcher-picture:";
+
+    /** A request's body with a short name where each picture's bytes are, which {@code pictures} takes; the body is left as it is. */
+    @NonNull
+    static JSONObject withoutPictures(@NonNull JSONObject body, @NonNull List<String> pictures) {
+        return swapped(body, url -> {
+            if (!url.startsWith("data:")) return url;
+            pictures.add(url);
+            return PICTURE + (pictures.size() - 1);
+        });
+    }
+
+    /** Puts them back where their names still stand. */
+    @NonNull
+    static JSONObject withPictures(@NonNull JSONObject body, @NonNull List<String> pictures) {
+        return swapped(body, url -> {
+            for (int i = 0; i < pictures.size(); i++) if (url.equals(PICTURE + i)) return pictures.get(i);
+            return url;
+        });
+    }
+
+    /** {@code body} with the address of each picture part changed: what holds one is copied, the rest is shared. */
+    private static JSONObject swapped(JSONObject body, UnaryOperator<String> change) {
+        JSONArray messages = body.optJSONArray("messages");
+        if (messages == null) return body;
+        JSONArray out = new JSONArray();
+        boolean any = false;
+        for (int i = 0; i < messages.length(); i++) {
+            JSONObject message = messages.optJSONObject(i);
+            JSONArray parts = message == null ? null : message.optJSONArray("content");
+            if (parts == null) {
+                out.put(messages.opt(i));
+                continue;
+            }
+            JSONArray content = new JSONArray();
+            boolean swappedOne = false;
+            for (int p = 0; p < parts.length(); p++) {
+                JSONObject part = parts.optJSONObject(p);
+                JSONObject image = part == null ? null : part.optJSONObject("image_url");
+                String url = image == null ? "" : image.optString("url");
+                String to = image == null ? "" : change.apply(url);
+                if (to.equals(url)) {
+                    content.put(parts.opt(p));
+                    continue;
+                }
+                content.put(with(part, "image_url", with(image, "url", to)));
+                swappedOne = true;
+            }
+            any |= swappedOne;
+            out.put(swappedOne ? with(message, "content", content) : message);
+        }
+        return any ? with(body, "messages", out) : body;
+    }
+
+    /** A copy of {@code of} with {@code key} set, sharing every other value. */
+    private static JSONObject with(JSONObject of, String key, Object value) {
+        JSONObject out = new JSONObject();
+        for (Iterator<String> keys = of.keys(); keys.hasNext(); ) {
+            String each = keys.next();
+            put(out, each, of.opt(each));
+        }
+        return put(out, key, value);
     }
 
     /** Equal as JSON; Android's classes have no such test of their own. */
