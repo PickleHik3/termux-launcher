@@ -228,4 +228,45 @@ public class NodeExtensionHostTest {
         host.request("execute", new JSONObject(), waiting);
         assertEquals(java.util.Collections.singletonList("499"), updates);
     }
+
+    private static JSONObject large(int chars) throws Exception {
+        return new JSONObject().put("text", repeat('x', chars));
+    }
+
+    /** What the request came to; it has to come to something. */
+    private String within(JSONObject params, long limitMs) throws Exception {
+        String[] said = {null};
+        Thread asking = new Thread(() -> {
+            try {
+                host.request("event", params, new ExtensionHost.Waiting().limit(limitMs));
+                said[0] = "answered";
+            } catch (IOException e) {
+                said[0] = String.valueOf(e.getMessage());
+            }
+        });
+        asking.setDaemon(true);
+        asking.start();
+        asking.join(5000);
+        assertFalse("the request never ended", asking.isAlive());
+        return said[0];
+    }
+
+    @Test
+    public void aHostThatReadsNoMoreIsEndedOnceARequestIsGivenUp() throws Exception {
+        fake.reads.set(false);
+        within(large(200_000), 300);
+        until(() -> !host.alive());
+        assertFalse("the hung host was not ended", host.alive());
+    }
+
+    @Test
+    public void aRequestThatCannotEvenBeSentKeepsItsTimeLimit() throws Exception {
+        fake.reads.set(false);
+        host.send(new JSONObject());
+        Thread.sleep(200);
+        for (int i = 0; i < 256; i++) host.send(new JSONObject());
+        assertTrue(within(large(10), 300).contains("longer"));
+        until(() -> !host.alive());
+        assertFalse(host.alive());
+    }
 }

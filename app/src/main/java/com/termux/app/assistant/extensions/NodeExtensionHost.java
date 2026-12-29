@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingDeque;
@@ -45,8 +46,8 @@ final class NodeExtensionHost implements ExtensionHost {
     private final long graceMs;
     private final AtomicInteger ids = new AtomicInteger();
     private final Map<Integer, BlockingQueue<JSONObject>> pending = new ConcurrentHashMap<>();
-    /** Requests given up that the host has not answered yet, by when they must have. */
-    private final Map<Integer, Long> abandoned = new ConcurrentHashMap<>();
+    /** Requests given up that the host has not answered yet. */
+    private final Set<Integer> abandoned = ConcurrentHashMap.newKeySet();
     private final LinkedBlockingDeque<String> out = new LinkedBlockingDeque<>(QUEUE);
     private final AtomicBoolean closed = new AtomicBoolean();
     private final LinkedBlockingQueue<JSONObject> ready = new LinkedBlockingQueue<>();
@@ -157,13 +158,6 @@ final class NodeExtensionHost implements ExtensionHost {
         try {
             while (!closed.get()) {
                 String line = out.poll(LOOK_MS, TimeUnit.MILLISECONDS);
-                long now = System.nanoTime();
-                for (long due : abandoned.values()) {
-                    if (now > due) {
-                        kill("An extension hung; the extension host was restarted.");
-                        return;
-                    }
-                }
                 if (line == null) continue;
                 stream.write(line.getBytes(StandardCharsets.UTF_8));
                 stream.write('\n');
@@ -182,6 +176,22 @@ final class NodeExtensionHost implements ExtensionHost {
         starter.end(process);
         for (BlockingQueue<JSONObject> waiting : pending.values()) waiting.add(new JSONObject());
         listener.onClosed(reason);
+    }
+
+    /**
+     * A request given up has to be answered within the grace time, or the process ends. Watched on a thread
+     * of its own: the one that writes may itself be stuck, behind a host that reads no more.
+     */
+    private void abandon(int id) {
+        abandoned.add(id);
+        thread("assistant-extensions-abandoned", () -> {
+            try {
+                Thread.sleep(graceMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            if (abandoned.contains(id)) kill("An extension hung; the extension host was restarted.");
+        });
     }
 
     private static JSONObject line(Object... pairs) {
@@ -208,12 +218,20 @@ final class NodeExtensionHost implements ExtensionHost {
         pending.put(id, inbox);
         try {
             String request = line("type", "request", "id", id, "method", method, "params", params).toString();
+            long left = TimeUnit.MILLISECONDS.toNanos(waiting.timeoutMs);
+            long last = System.nanoTime();
             while (!out.offer(request, LOOK_MS, TimeUnit.MILLISECONDS)) {
                 if (closed.get()) throw new IOException(why);
                 if (waiting.cancelled.getAsBoolean()) throw new IOException("Cancelled.");
+                long now = System.nanoTime();
+                if (!waiting.paused.getAsBoolean()) left -= now - last;
+                last = now;
+                if (waiting.timeoutMs > 0 && left <= 0) {
+                    kill("The extension host takes nothing more; it was restarted.");
+                    throw new IOException(tooLong(waiting));
+                }
             }
-            long left = TimeUnit.MILLISECONDS.toNanos(waiting.timeoutMs);
-            long last = System.nanoTime();
+            last = System.nanoTime();
             while (true) {
                 JSONObject message = inbox.poll(LOOK_MS, TimeUnit.MILLISECONDS);
                 long now = System.nanoTime();
@@ -245,9 +263,9 @@ final class NodeExtensionHost implements ExtensionHost {
                 if (closed.get()) throw new IOException(why);
                 boolean cancelled = waiting.cancelled.getAsBoolean();
                 if (cancelled || waiting.timeoutMs > 0 && left <= 0) {
-                    abandoned.put(id, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(graceMs));
+                    abandon(id);
                     send(line("type", "cancel", "id", id));
-                    throw new IOException(cancelled ? "Cancelled." : "The extension took longer than " + waiting.timeoutMs / 1000 + " s.");
+                    throw new IOException(cancelled ? "Cancelled." : tooLong(waiting));
                 }
             }
         } catch (InterruptedException e) {
@@ -261,6 +279,10 @@ final class NodeExtensionHost implements ExtensionHost {
                 if ("response".equals(late.optString("type"))) answeredLate(id, late);
             }
         }
+    }
+
+    private static String tooLong(Waiting waiting) {
+        return "The extension took longer than " + waiting.timeoutMs / 1000 + " s.";
     }
 
     private void answeredLate(int id, JSONObject response) {

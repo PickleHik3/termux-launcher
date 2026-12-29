@@ -63,7 +63,8 @@ public final class ExtensionPackages {
         @NonNull
         static Source of(@NonNull String source, @NonNull File into) throws IOException {
             String dir = ExtensionScripts.quoted(into.getPath());
-            String npm = "npm install --prefix " + dir + " --ignore-scripts --omit=dev --omit=peer --no-audit --no-fund";
+            // --git: a fetched package's own .npmrc is read, and would else name the program npm runs as git.
+            String npm = "npm install --prefix " + dir + " --git=git --ignore-scripts --omit=dev --omit=peer --no-audit --no-fund";
             if (source.startsWith("npm:")) {
                 Matcher matched = NPM.matcher(source.substring(4));
                 if (matched.matches()) {

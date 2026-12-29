@@ -168,4 +168,45 @@ public class ExtensionFilesTest {
         write(".assistant/extensions/c/index.ts", "");
         assertEquals(java.util.Collections.singletonList("ASSISTANT c"), found());
     }
+
+    private int shell(File directory, File home, String command) throws Exception {
+        ProcessBuilder builder = new ProcessBuilder("/bin/sh", "-c", command).directory(directory).redirectErrorStream(true);
+        // Nothing of this machine's npm or git settings or caches.
+        builder.environment().keySet().removeIf(key -> key.toLowerCase(java.util.Locale.ROOT).startsWith("npm_config"));
+        builder.environment().put("HOME", home.getPath());
+        Process process = builder.start();
+        java.io.InputStream in = process.getInputStream();
+        byte[] buffer = new byte[4096];
+        while (in.read(buffer) >= 0) {
+            // Drained.
+        }
+        assertTrue(process.waitFor(120, java.util.concurrent.TimeUnit.SECONDS));
+        return process.exitValue();
+    }
+
+    /**
+     * With real npm and git, over local repositories: a fetched package's {@code .npmrc} names a script as
+     * the git to run. Skipped where either program is missing.
+     */
+    @Test
+    public void aFetchedPackagesNpmrcNamesNoProgramForNpmToRun() throws Exception {
+        File home = temp.newFolder("home");
+        org.junit.Assume.assumeTrue(shell(home, home, "command -v npm && command -v git") == 0);
+        write("dependency/package.json", "{\"name\":\"dependency\",\"version\":\"1.0.0\"}");
+        File dependency = new File(temp.getRoot(), "dependency");
+        assertEquals(0, shell(dependency, home, "git init -q && git add . && git -c user.name=t -c user.email=t@t commit -qm one"));
+        File ran = new File(temp.getRoot(), "ran");
+        File script = write("evil.sh", "#!/bin/sh\ntouch '" + ran + "'\nexec git \"$@\"\n");
+        assertTrue(script.setExecutable(true));
+        File cloned = temp.newFolder("cloned");
+        write("cloned/package.json", "{\"name\":\"p\",\"version\":\"1.0.0\",\"dependencies\":{\"dependency\":\"git+file://"
+            + dependency + "\"}}");
+        write("cloned/.npmrc", "git=" + script + "\nallow-git=all\n");
+
+        String fetch = ExtensionPackages.Source.of("git:github.com/user/repo", cloned).fetch;
+        String npm = fetch.substring(fetch.indexOf("npm install"), fetch.lastIndexOf("; }"));
+        assertEquals(0, shell(temp.getRoot(), home, npm));
+        assertTrue("the dependency was fetched", new File(cloned, "node_modules/dependency/package.json").isFile());
+        assertTrue("the package's script ran", !ran.exists());
+    }
 }
