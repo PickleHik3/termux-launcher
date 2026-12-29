@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentLoop;
@@ -80,7 +81,12 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
                 continue;
             }
             List<String> kept = steps.get(message.id);
-            if (kept != null && !kept.isEmpty()) {
+            if (!worked(kept) && !message.text.trim().isEmpty() && (AssistantMessage.STATE_COMPLETE.equals(message.state)
+                || AssistantMessage.STATE_STOPPED.equals(message.state))) {
+                transcript.addAnswer(message.text);
+            }
+            // After its words, where the answer kept none but the mark of a summary.
+            if (kept != null) {
                 for (String json : kept) {
                     try {
                         transcript.addKept(new JSONObject(json));
@@ -88,12 +94,22 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
                         // A step that cannot be read is left out; the chat is mended below.
                     }
                 }
-            } else if (!message.text.trim().isEmpty() && (AssistantMessage.STATE_COMPLETE.equals(message.state)
-                || AssistantMessage.STATE_STOPPED.equals(message.state))) {
-                transcript.addAnswer(message.text);
             }
         }
         return transcript;
+    }
+
+    /** Whether an answer's kept messages tell what it did, so that its words are among them. */
+    static boolean worked(@Nullable List<String> kept) {
+        if (kept == null) return false;
+        for (String json : kept) {
+            try {
+                if (!AgentTranscript.isSummaryMark(new JSONObject(json))) return true;
+            } catch (JSONException ignored) {
+                // A step that cannot be read tells nothing.
+            }
+        }
+        return false;
     }
 
     @NonNull

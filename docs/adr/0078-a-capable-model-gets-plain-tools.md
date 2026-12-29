@@ -162,6 +162,11 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     Claude's format takes them from there. A picture counts 1200 tokens, and old pictures are the first thing left out
     of a chat that no longer fits. The guided way sends words alone.
 
+21. **The user can have a chat summed up** (`compact`, with a line on what to mind), while it is idle: it holds the
+    chat as an answer does, and Stop ends it. The mark is kept with the last answer, and goes if that answer is made
+    again. A summary that finds an earlier one brings it up to date with what came since, as pi does, rather than
+    summing up the summary.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

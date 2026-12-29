@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.ContextFitter;
 
@@ -67,6 +68,26 @@ public final class AgentCompaction {
             + "## Findings\nFacts learned that will be needed again: errors met and how they were solved, versions, values.\n"
             + "## Files\nFiles read, and files made or changed, by full path.\n"
             + "## Next\nWhat is left to do, in order.";
+
+    /** Asked when an earlier summary is there, as pi asks: it is brought up to date, not summed up again. */
+    static final String UPDATE =
+        "The messages in <conversation> are new since the summary in <previous-summary>. Update that summary with them, "
+            + "in the same parts:\n"
+            + "- Keep all it says, above all what the user wants and said, and exact paths, commands, names and error messages\n"
+            + "- Add what the new messages did, decided and found\n"
+            + "- Move what is finished from In progress to Done, and bring Next up to date\n"
+            + "- Leave out only what no longer matters";
+
+    /** What the writer of a summary is sent: the older part, with the summary it replaces and what the user asked of this one. */
+    @NonNull
+    static String asked(@NonNull String conversation, @Nullable String previous, @Nullable String instructions) {
+        boolean focus = instructions != null && !instructions.trim().isEmpty();
+        if (previous == null && !focus) return conversation;
+        StringBuilder out = new StringBuilder("<conversation>\n").append(conversation).append("\n</conversation>");
+        if (previous != null) out.append("\n\n<previous-summary>\n").append(previous).append("\n</previous-summary>\n\n").append(UPDATE);
+        if (focus) out.append("\n\nAdditional focus: ").append(instructions.trim());
+        return out.toString();
+    }
 
     private AgentCompaction() {
     }

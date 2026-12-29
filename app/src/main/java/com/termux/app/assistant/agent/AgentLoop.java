@@ -509,6 +509,16 @@ public final class AgentLoop {
             compaction.enabled ? compaction.threshold(windowTokens) : 0, transcript.measured());
     }
 
+    /**
+     * Sums up the older part now, though the chat still fits, as the user asked for it; {@code instructions}:
+     * what the summary is to mind, or null. False when nothing is old enough or the summary failed.
+     */
+    public boolean compact(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
+                           @Nullable String instructions) {
+        return sumUp(request, transcript, context, new Listener() { },
+            request.compaction.keep(request.compaction.threshold(request.windowTokens)), instructions);
+    }
+
     /** When the chat has outgrown the window, or the length the user set, its older part is summed up. */
     private void sumUpIfDue(Request request, AgentTranscript transcript, ToolContext context, Listener listener) {
         int length = length(transcript, request.system, tools, context.activated);
@@ -523,7 +533,12 @@ public final class AgentLoop {
      * and the request leaves the oldest out instead.
      */
     private boolean sumUp(Request request, AgentTranscript transcript, ToolContext context, Listener listener, int keepTokens) {
-        String older = transcript.olderPart(keepTokens);
+        return sumUp(request, transcript, context, listener, keepTokens, null);
+    }
+
+    private boolean sumUp(Request request, AgentTranscript transcript, ToolContext context, Listener listener, int keepTokens,
+                          @Nullable String instructions) {
+        AgentTranscript.Older older = transcript.olderPart(keepTokens);
         if (older == null) return false;
         listener.onSummingUp();
         StringBuilder summary = new StringBuilder();
@@ -533,7 +548,8 @@ public final class AgentLoop {
                 .put(new JSONObject().put("role", "system").put("content", AgentCompaction.SYSTEM))
                 .put(new JSONObject().put("role", "user").put("content",
                     // The writer's own window is the same: a part too long for it keeps its start and its end.
-                    ToolOutput.headAndTail(older, Math.max(4000, request.windowTokens * 2)))));
+                    AgentCompaction.asked(ToolOutput.headAndTail(older.conversation, Math.max(4000, request.windowTokens * 2)),
+                        older.previous, instructions))));
             aside.start(body.toString(), event -> {
                 if (context.cancelled.getAsBoolean()) throw new java.io.IOException("stopped");
                 if (event.type == FeatureRequest.Event.Type.ERROR) failed.set(true);

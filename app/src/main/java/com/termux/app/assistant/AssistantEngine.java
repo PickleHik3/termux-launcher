@@ -87,6 +87,10 @@ public final class AssistantEngine implements Conversation.Runner {
         default void onSteered(long chatId, long messageId, @NonNull String text) {
         }
 
+        /** A {@link AssistantEngine#compact} ended; {@code done}: the chat's older part is a summary now. */
+        default void onCompacted(long chatId, boolean done) {
+        }
+
         /** What waits to be steered into the chat's answer changed. */
         default void onQueueChanged(long chatId) {
         }
@@ -224,6 +228,8 @@ public final class AssistantEngine implements Conversation.Runner {
         final java.util.List<Waiting> queued = new java.util.ArrayList<>();
         /** Those the loop has taken and not yet kept, in order; guarded by {@link #disk}. */
         final java.util.ArrayDeque<Waiting> delivering = new java.util.ArrayDeque<>();
+        /** Set for one that answers nothing and sums the chat up: what the summary is to mind, or empty. */
+        @Nullable String compaction;
         /** The picture files a question is sent with. */
         @NonNull java.util.List<File> files = java.util.Collections.emptyList();
         /** Held while the store's copy of the queue changes, so none is written after it has left. */
@@ -1009,6 +1015,10 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     private void run(Generation g) {
+        if (g.compaction != null) {
+            compact(g);
+            return;
+        }
         long now = clock.getAsLong();
         String modelId = g.placed ? null : modelId();
         boolean placed;
@@ -1077,6 +1087,88 @@ public final class AssistantEngine implements Conversation.Runner {
             return;
         }
         answer(g);
+    }
+
+    /**
+     * Sums up the older part of an idle chat now, as the user asked; {@code instructions}: what the summary
+     * is to mind, or null. It holds the chat as an answer does, and {@link #stop} ends it. False when the chat
+     * has an answer or no agent; otherwise {@link Listener#onCompacted} tells how it went.
+     */
+    public boolean compact(long chatId, @Nullable String instructions) {
+        if (agent == null) return false;
+        Generation g = new Generation(chatId, null, 0L);
+        g.compaction = instructions == null ? "" : instructions;
+        synchronized (lock) {
+            if (runningIn(chatId) != null) return false;
+            put(g);
+            g.takesSteer = false;
+        }
+        notifyChats();
+        start(g);
+        return true;
+    }
+
+    private void compact(Generation g) {
+        boolean done = false;
+        try {
+            done = summedUp(g);
+        } catch (RuntimeException e) {
+            Log.w(LOG_TAG, "Not summed up: " + e);
+        } finally {
+            clear(g);
+            boolean did = done;
+            notifier.execute(() -> {
+                for (Listener l : listeners) l.onCompacted(g.chatId, did);
+            });
+            notifyChats();
+            drainWaiting();
+        }
+    }
+
+    private boolean summedUp(Generation g) {
+        AssistantAgent agent = this.agent;
+        String modelId = modelId();
+        if (agent == null || modelId == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return false;
+        synchronized (lock) {
+            if (g.stopped || !place(g, modelId)) return false;
+        }
+        List<AssistantMessage> stored = store.messages(g.chatId);
+        int end = stored.size();
+        // Questions still waiting come after whatever is summed up now.
+        while (end > 0 && (stored.get(end - 1).isUser() || AssistantMessage.STATE_WAITING.equals(stored.get(end - 1).state))) end--;
+        boolean tells = tells(true);
+        java.util.Map<Long, List<String>> steps = store.agentSteps(g.chatId);
+        List<AssistantMessage> history = history(stored.subList(0, end), steps, tells);
+        AssistantMessage last = null;
+        for (AssistantMessage m : history) if (!m.isUser()) last = m;
+        if (last == null) return false;
+        if (tells) for (AssistantMessage m : stored) g.tellsNotifications |= AssistantMissed.isCard(m.card);
+        AgentTranscript transcript = AssistantAgentTurn.transcript(history, steps);
+        List<String> marks = new java.util.ArrayList<>();
+        transcript.keepWith(message -> marks.add(message.toString()));
+        String name = nameOf(modelId);
+        ToolContext context = new ToolContext(g.chatId, 0L, agent.folder(g.chatId), agent.home, () -> g.stopped, piece -> { },
+            agent.activated(g.chatId));
+        ChatTransport aside = aside(g);
+        boolean done = new AgentLoop(aside, aside, agent.tools).compact(new AgentLoop.Request(() -> modelId, "", agent.window(name),
+            AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(), agent.options()), transcript, context, g.compaction);
+        if (!done || g.stopped) return false;
+        for (String mark : marks) store.appendAgentStep(g.chatId, last.id, mark);
+        return true;
+    }
+
+    /** The transport of a summary: its words are none of an answer's, and only Stop reaches the request. */
+    @NonNull
+    private ChatTransport aside(Generation g) {
+        return (body, sink) -> {
+            g.call = null;
+            g.cancelSent.set(false);
+            stopIfUnfit(g);
+            ChatTransport.Call call = start(g, body, sink, UsageLedger.Purpose.SUMMARY);
+            g.call = call;
+            if (g.stopped) cancelCall(g);
+            return call;
+        };
     }
 
     /** What asks {@code modelId} for its mood: an online model while the user wants it, one on the phone never. */
@@ -1228,13 +1320,20 @@ public final class AssistantEngine implements Conversation.Runner {
     @NonNull
     private AgentTranscript transcript(long chatId, @NonNull List<AssistantMessage> stored, boolean tells) {
         java.util.Map<Long, List<String>> steps = store.agentSteps(chatId);
+        return AssistantAgentTurn.transcript(history(stored, steps, tells), steps);
+    }
+
+    /** The messages an agent's chat is put together from. */
+    @NonNull
+    private static List<AssistantMessage> history(@NonNull List<AssistantMessage> stored, @NonNull java.util.Map<Long, List<String>> steps,
+                                                  boolean tells) {
         // An agent's answer is sent as what it did, whatever became of its card; any other card as before.
         List<AssistantMessage> plain = new java.util.ArrayList<>(stored.size());
         for (AssistantMessage m : stored) {
-            plain.add(m.card != null && steps.containsKey(m.id)
+            plain.add(m.card != null && AssistantAgentTurn.worked(steps.get(m.id))
                 ? new AssistantMessage(m.id, m.chatId, m.role, m.text, m.state, m.errorCode, m.createdMs) : m);
         }
-        return AssistantAgentTurn.transcript(withoutCards(plain, tells), steps);
+        return withoutCards(plain, tells);
     }
 
     /**
@@ -1280,17 +1379,7 @@ public final class AssistantEngine implements Conversation.Runner {
             return call;
         };
         g.startMs = clock.getAsLong();
-        // A summary's words are none of the answer's: only Stop reaches that request.
-        ChatTransport aside = (body, sink) -> {
-            g.call = null;
-            g.cancelSent.set(false);
-            stopIfUnfit(g);
-            ChatTransport.Call call = start(g, body, sink, UsageLedger.Purpose.SUMMARY);
-            g.call = call;
-            if (g.stopped) cancelCall(g);
-            return call;
-        };
-        AgentLoop.Outcome outcome = new AgentLoop(watched, aside, agent.tools).run(
+        AgentLoop.Outcome outcome = new AgentLoop(watched, aside(g), agent.tools).run(
             new AgentLoop.Request(() -> {
                 // Another service may have been chosen, which knows nothing of the old one's model.
                 String chosen = modelId();

@@ -24,6 +24,8 @@ import java.util.function.Consumer;
 public final class AgentTranscript {
     /** The role of the mark a summary leaves in what a chat keeps; never sent. */
     static final String COMPACTION = "compaction";
+    /** On the message a summary stands as: the summary alone, for the next one to bring up to date. Never sent. */
+    private static final String SUMMED = "_tai_summary";
     /** Stands where an older result was. */
     static final String OLD_OUTPUT = "(older output left out)";
     /** Stands after the words of a message whose pictures no longer fit. */
@@ -116,7 +118,7 @@ public final class AgentTranscript {
         int keep = Math.max(0, Math.min(messages.size(), message.optInt("keep", 0)));
         List<JSONObject> kept = new ArrayList<>(messages.subList(messages.size() - keep, messages.size()));
         messages.clear();
-        messages.add(message("user", AgentCompaction.SUMMARY + message.optString("summary")));
+        messages.add(put(message("user", AgentCompaction.SUMMARY + message.optString("summary")), SUMMED, message.optString("summary")));
         for (JSONObject each : kept) {
             // It was counted with all that the summary stands for now.
             each.remove(MEASURED);
@@ -151,11 +153,38 @@ public final class AgentTranscript {
         return false;
     }
 
-    /** The messages a summary would replace, as text; null when the newest part is all there is. */
+    /** Whether a kept message is the mark of a summary, which is no work of an answer's. */
+    public static boolean isSummaryMark(@NonNull JSONObject kept) {
+        return COMPACTION.equals(kept.optString("role"));
+    }
+
+    /** What a summary would replace. */
+    static final class Older {
+        @NonNull final String conversation;
+        /** The summary that stands at its start, which is brought up to date; null for none. */
+        @Nullable final String previous;
+
+        Older(@NonNull String conversation, @Nullable String previous) {
+            this.conversation = conversation;
+            this.previous = previous;
+        }
+    }
+
+    /** The messages a summary would replace, as text; null when nothing new would be summed up. */
     @Nullable
-    String olderPart(int keepTokens) {
+    Older olderPart(int keepTokens) {
         int cut = AgentCompaction.cut(messages, keepTokens);
-        return cut <= 0 ? null : AgentCompaction.told(messages, cut);
+        if (cut <= 0) return null;
+        List<JSONObject> older = new ArrayList<>(messages.subList(0, cut));
+        String previous = older.get(0).optString(SUMMED, "");
+        if (!previous.isEmpty()) {
+            // What was asked right after it joined it, and is told with the rest.
+            String since = older.get(0).optString("content").substring(AgentCompaction.SUMMARY.length() + previous.length()).trim();
+            if (since.isEmpty()) older.remove(0);
+            else older.set(0, message("user", since));
+        }
+        String told = AgentCompaction.told(older, older.size());
+        return told.isEmpty() ? null : new Older(told, previous.isEmpty() ? null : previous);
     }
 
     /**
