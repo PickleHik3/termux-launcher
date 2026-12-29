@@ -129,6 +129,45 @@ public class AppDrawerRaisedKeyboardRevealTest {
         assertTrue("arrived: " + contentBottom(), contentBottom() <= KEYBOARD_TOP);
     }
 
+    /**
+     * The keyboard has arrived and the list takes the shorter height: the search bar standing on the
+     * keyboard does not move in that very layout. Its margin was still the taller list's, so it was
+     * drawn a keyboard's height too high for a frame, on every open (pong, 12-29).
+     */
+    @Test public void theSearchBarStaysPutInTheLayoutTheKeyboardArrivesIn() {
+        AppDrawerContentView content = ReflectionHelpers.getField(controller, "mContent");
+        content.setCapsule(true);
+        content.setSearchAtBottom(true);
+        preferences.setAppLauncherDrawerSearchOnOpenEnabled(true);
+        raisedVisibility = View.VISIBLE;
+        settleOpen();
+        AppDrawerPlaneView plane = new AppDrawerPlaneView(content.getContext());
+        plane.getContentHost().addView(content, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        ReflectionHelpers.setField(controller, "mPlane", plane);
+        ReflectionHelpers.setField(controller, "mImePinTopPx", (float) KEYBOARD_TOP);
+        Object reveal = ReflectionHelpers.getField(controller, "mReveal");
+        ReflectionHelpers.setField(reveal, "value", 0.9f);
+        ReflectionHelpers.callInstanceMethod(controller, "applyContentInsets");
+        layOut(plane);
+        // The list posts this when its size changes; off a window a post never runs.
+        ReflectionHelpers.callInstanceMethod(content, "applyChromeForWidth");
+        layOut(plane);
+        int onItsWay = searchBarBottom(content);
+        assertEquals("the list is still whole", HEIGHT, content.getHeight());
+
+        ReflectionHelpers.setField(reveal, "value", 1f);
+        ReflectionHelpers.callInstanceMethod(controller, "landContentHeight");
+        layOut(plane);
+
+        assertTrue("the list ends over the keyboard", content.getHeight() <= KEYBOARD_TOP);
+        assertEquals(onItsWay, searchBarBottom(content));
+    }
+
+    private static int searchBarBottom(@NonNull AppDrawerContentView content) {
+        return ((View) ReflectionHelpers.getField(content, "mPill")).getBottom();
+    }
+
     private float contentBottom() {
         Frame rect = ReflectionHelpers.callInstanceMethod(controller, "contentRect");
         return rect.bottom;

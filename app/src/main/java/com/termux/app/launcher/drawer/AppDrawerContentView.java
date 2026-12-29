@@ -207,6 +207,24 @@ public final class AppDrawerContentView extends FrameLayout
         applySectionSwitchLayout();
     }
 
+    /**
+     * The height the card gives this view, told with the card's new rectangle and ahead of the layout
+     * that brings it. The search bar's place is solved from it: solved from the height still laid
+     * out, the first layout at the new one stood the bar a keyboard's height too high for a frame.
+     */
+    void setSheetHeightPx(int heightPx) {
+        if (mSheetHeightPx == heightPx) return;
+        mSheetHeightPx = heightPx;
+        if (mCapsule) applyChromeForWidth();
+    }
+
+    /** See {@link #setSheetHeightPx}; 0 until it is told, when the height laid out stands in. */
+    private int mSheetHeightPx;
+
+    private int sheetHeightPx() {
+        return mSheetHeightPx > 0 ? mSheetHeightPx : getHeight();
+    }
+
     /** Trmx's capsule has a keyboard standing under it: it does not fold. */
     private boolean capsuleKeyboardUp() {
         return mCapsule && mKeyboardTopPx != AppDrawerCapsuleLayout.NO_KEYBOARD;
@@ -1528,7 +1546,7 @@ public final class AppDrawerContentView extends FrameLayout
                 AppDrawerCapsuleLayout.switchMaxWidthPx(capsuleWidth, mDensity));
         }
         return AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(mDensity, getWidth(),
-            shown, switchHeight, mSearchAtBottom, mBottomInsetPx, getHeight(),
+            shown, switchHeight, mSearchAtBottom, mBottomInsetPx, sheetHeightPx(),
             searchButtonAtLeft(), mSearchCollapsed, mCapsule,
             // A capsule on top does not stand on the keyboard: only the list ends there.
             mListWaits && !mSearchAtBottom ? AppDrawerCapsuleLayout.NO_KEYBOARD : mKeyboardTopPx, switchWidth,

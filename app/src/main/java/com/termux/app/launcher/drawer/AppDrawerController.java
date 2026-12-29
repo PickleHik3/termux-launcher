@@ -1582,9 +1582,16 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (plane == null || content == null || rect == null || rect.equals(mContentRect)) return;
         boolean heightOnly = mContentRect != null && mContentRect.left == rect.left
             && mContentRect.right == rect.right && mContentRect.top == rect.top;
+        giveContentRect(plane, content, rect);
+        applyContentMetrics(content, rect, heightOnly);
+    }
+
+    /** The rectangle the content is laid out in, handed to the layout and to the bar solved in it. */
+    private void giveContentRect(@NonNull AppDrawerPlaneView plane, @NonNull AppDrawerContentView content,
+                                 @NonNull Frame rect) {
         mContentRect = rect;
         plane.setContentInsets(rect);
-        applyContentMetrics(content, rect, heightOnly);
+        content.setSheetHeightPx(Math.max(0, Math.round(rect.height())));
     }
 
     /**
@@ -1607,9 +1614,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
-     * The keyboard's top in the content's coordinates (the content is laid out from
-     * {@code rect}'s top), or {@link AppDrawerCapsuleLayout#NO_KEYBOARD} while none is up or on
-     * its way: Trmx's capsule stands on it and wears its focus outline while it is up.
+     * The card's bottom over the keyboard in the content's coordinates (the content is laid out
+     * from {@code rect}'s top), or {@link AppDrawerCapsuleLayout#NO_KEYBOARD} while no keyboard is
+     * up or on its way: Trmx's capsule stands on it and wears its focus outline while it is up. The
+     * card's and not the keyboard's own, a gap lower: a list still waiting for its height stood the
+     * capsule there, and it hopped up that gap as the height came.
      */
     private int keyboardTopInContentPx(@NonNull Frame rect) {
         if (mReveal.target <= 0f || !hasRevealableKeyboard()) {
@@ -1617,7 +1626,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         }
         float pin = pinTopPx();
         if (!(pin > 0f)) return AppDrawerCapsuleLayout.NO_KEYBOARD;
-        return Math.round(pin - rect.top);
+        Frame base = resolveContentBaseRect(mOpenRect);
+        return Math.round((base == null ? pin : Math.min(pin, revealedBottomPx(base))) - rect.top);
     }
 
     @Nullable
@@ -1625,16 +1635,22 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         Frame base = resolveContentBaseRect(mOpenRect);
         if (base == null) return null;
         if (mReveal.target <= 0f || !hasRevealableKeyboard()) return base;
-        // The plane's bottom where the reveal is going: the same function applyFrame reads with the
-        // reveal's value, so the content ends where the plane comes to rest.
-        float bottom = AppDrawerKeyboardSeparation.cardBottomPx(base.bottom, pinTopPx(),
-            planeGapPx(), mReveal.target);
+        float bottom = revealedBottomPx(base);
         // Docked's card starts below the status bar: the search field starts with it.
         float top = AppDrawerKeyboardSeparation.dockedCard(mRoundedStyle, mImePinTopPx > 0f)
             ? Math.max(base.top, dockedCardTopPx()) : base.top;
         if (bottom >= base.bottom && top == base.top) return base;
         if (contentWaitsForKeyboard()) bottom = base.bottom;
         return new Frame(base.left, top, base.right, Math.max(top, Math.min(base.bottom, bottom)));
+    }
+
+    /**
+     * The plane's bottom where the reveal is going: the same function applyFrame reads with the
+     * reveal's value, so the content ends where the plane comes to rest.
+     */
+    private float revealedBottomPx(@NonNull Frame base) {
+        return AppDrawerKeyboardSeparation.cardBottomPx(base.bottom, pinTopPx(), planeGapPx(),
+            mReveal.target);
     }
 
     private boolean isReducedMotion() {
@@ -2278,8 +2294,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // Before the shelf is handed over and the cells are bound: they take their colour from it.
         solveCardInk();
         content.setShelf(mHost.appShelf());
-        plane.setContentInsets(contentRect);
-        mContentRect = contentRect;
+        giveContentRect(plane, content, contentRect);
         // Which keyboard the search will ask for is decided here, once per open, so a switch flipped
         // in Settings takes effect on the next pull and never mid-search.
         TermuxAppSharedPreferences preferences = mHost.preferences();
