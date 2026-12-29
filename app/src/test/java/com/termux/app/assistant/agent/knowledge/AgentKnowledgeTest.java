@@ -141,13 +141,15 @@ public class AgentKnowledgeTest {
     @Test
     public void aProjectSaysNothingUntilTheUserTrustsIt() throws Exception {
         file(repo, ".agents/skills/deploy/SKILL.md", skill("deploy", "Ship it"));
+        file(work, ".pi/prompts/fix.md", "Fix $@");
         file(repo, "AGENTS.md", "Project rules");
         file(repo.getParentFile(), ".agents/skills/above/SKILL.md", skill("above", "outside the repository"));
 
         AgentKnowledge.Loaded loaded = knowledge.load(work);
         assertTrue(loaded.skills.isEmpty() && loaded.context.isEmpty());
         assertNull(knowledge.prompt(work));
-        assertEquals(2, loaded.untrusted.size());
+        assertNull(knowledge.expand("/fix it", work));
+        assertEquals(3, loaded.untrusted.size());
         assertEquals(ProjectTrust.Trust.ASKS, knowledge.trust().of(work));
 
         knowledge.trust().set(repo, ProjectTrust.Trust.TRUSTED);
@@ -155,9 +157,10 @@ public class AgentKnowledgeTest {
         loaded = knowledge.load(work);
         assertEquals(Arrays.asList("deploy"), names(loaded));
         assertEquals("Project rules", loaded.context.get(0).content);
+        assertEquals("Fix it all", knowledge.expand("/fix it all", work));
 
         knowledge.trust().set(work, ProjectTrust.Trust.UNTRUSTED);
-        assertTrue(knowledge.load(work).skills.size() == 1);
+        assertNull(knowledge.expand("/fix it", work));
     }
 
     @Test
@@ -182,5 +185,37 @@ public class AgentKnowledgeTest {
         String prompt = knowledge.prompt(null);
         assertTrue(prompt.length() < AgentKnowledge.MOST_FILE_CHARS + 500);
         assertTrue(prompt.contains("[cut here: the file is longer; read it for the rest]"));
+    }
+
+    @Test
+    public void templatesTakeArgumentsAsPiDoes() {
+        assertEquals(Arrays.asList("a b", "say \"hi\"", "doesn't", "", "\"open"),
+            PromptArguments.split("\"a b\" 'say \"hi\"' doesn't \"\" \"open"));
+        List<String> args = Arrays.asList("one", "two", "three");
+        assertEquals("one two three / one two three|two three|two|x|one|one two three", PromptArguments.fill(
+            "$@ / $ARGUMENTS|${@:2}|${@:2:1}|${4:-x}|${1:-y}|${@:-z}", args));
+        assertEquals("d  ", PromptArguments.fill("${1:-d} $2 $1", Arrays.asList()));
+        assertEquals("$2", PromptArguments.fill("$1", Arrays.asList("$2", "no")));
+    }
+
+    @Test
+    public void commandsAreListedAndAdded() throws Exception {
+        file(home, ".assistant/prompts/review.md", "---\nargument-hint: \"[focus]\"\n---\nReview ${1:-all}\n");
+        file(home, ".agents/skills/pdf/SKILL.md", skill("pdf", "Reads PDFs"));
+        knowledge.add(new AgentCommand("deploy", "Ships", "extension", null, args -> "Ship " + args));
+
+        List<String> listed = new ArrayList<>();
+        for (AgentCommand command : knowledge.commands(null)) {
+            listed.add(command.name + "|" + command.description + "|" + command.source + "|" + command.argumentHint);
+        }
+        assertEquals(Arrays.asList("deploy|Ships|extension|null", "review|Review ${1:-all}|user|[focus]", "skill:pdf|Reads PDFs|skill|null"),
+            listed);
+        assertEquals("Ship now", knowledge.expand("/deploy now", null));
+        assertEquals("Review all", knowledge.expand("/review", null));
+        assertEquals("<skill name=\"pdf\" location=\"" + home + "/.agents/skills/pdf/SKILL.md\">\nReferences are relative to " + home
+            + "/.agents/skills/pdf.\n\n# pdf\nDo it.\n</skill>\n\nread a.pdf", knowledge.expand("/skill:pdf read a.pdf", null));
+        for (String ordinary : new String[]{"/sdcard/x", "/skill:none", "/", "/ review", "review"}) assertNull(ordinary, knowledge.expand(ordinary, null));
+        knowledge.remove("deploy");
+        assertNull(knowledge.expand("/deploy", null));
     }
 }

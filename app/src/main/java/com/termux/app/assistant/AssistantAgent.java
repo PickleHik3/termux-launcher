@@ -71,7 +71,7 @@ final class AssistantAgent {
     @Nullable private Supplier<String> docs;
     /** Done before each answer, off the main thread: what the tools count on being there. */
     @Nullable private Runnable prepare;
-    /** Skills, instructions, null for an agent with none of them. */
+    /** Skills, instructions, templates; null for an agent with none of them. */
     @Nullable private AgentKnowledge knowledge;
 
     interface PlaceSource {
@@ -241,10 +241,16 @@ final class AssistantAgent {
         return activated.computeIfAbsent(chatId, id -> ConcurrentHashMap.newKeySet());
     }
 
-    /** The folder the chat works in, whose project's skills and instructions it is given. */
+    /** The folder the chat works in, whose project's skills, instructions and templates it is given. */
     @NonNull
     File workingFolder(long chatId) {
         return folder(chatId);
+    }
+
+    /** What the model is to be given for a command the user typed; null for an ordinary question. */
+    @Nullable
+    String expand(long chatId, @NonNull String text) {
+        return knowledge == null ? null : knowledge.expand(text, workingFolder(chatId));
     }
 
     /** Reads the disk: never on the main thread. An answer asks once, so all its requests have the same prompt. */

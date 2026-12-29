@@ -6,16 +6,18 @@ import androidx.annotation.Nullable;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What an agent knows besides the chat: the skills and the user's and a project's instructions. The
- * engine asks once for each answer, so every request of it has the same prompt. All of it reads the disk:
- * never on the main thread.
+ * What an agent knows besides the chat: the skills, the user's and a project's instructions and the
+ * templates, and the commands made of them. The engine asks once for each answer, so every request of it
+ * has the same prompt. All of it reads the disk: never on the main thread.
  */
 public final class AgentKnowledge {
     /** Most of one instructions file, and of all of them together. */
@@ -23,6 +25,8 @@ public final class AgentKnowledge {
     static final int MOST_CONTEXT_CHARS = 64 * 1024;
     /** The most room the list of skills takes in the prompt. */
     static final int MOST_SKILLS_CHARS = 16_000;
+    private static final int MOST_TEMPLATES = 100;
+    private static final int MOST_TEMPLATE_CHARS = 64 * 1024;
     private static final int DEEP = 32;
     /** As pi names them, the first that is there in a folder. */
     private static final String[] CONTEXT_NAMES = {"AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"};
@@ -46,12 +50,16 @@ public final class AgentKnowledge {
         @NonNull public final List<String> diagnostics = new ArrayList<>();
         /** The folders and files of a project that are there and were not loaded, for no one trusted them. */
         @NonNull public final List<String> untrusted = new ArrayList<>();
+        private final List<AgentCommand> templates = new ArrayList<>();
     }
 
     @NonNull private final File home;
     @NonNull private final ProjectTrust trust;
     private final TextFiles files = new TextFiles();
     private final SkillLibrary skills = new SkillLibrary(files);
+    /** What extensions added, by name. */
+    private final Map<String, AgentCommand> added = new ConcurrentHashMap<>();
+
     public AgentKnowledge(@NonNull File home, @NonNull ProjectTrust trust) {
         this.home = home;
         this.trust = trust;
@@ -60,6 +68,71 @@ public final class AgentKnowledge {
     @NonNull
     public ProjectTrust trust() {
         return trust;
+    }
+
+    // --- Commands
+
+    /** Adds a command, or replaces the added one of its name. It comes before a template of that name. */
+    public void add(@NonNull AgentCommand command) {
+        added.put(command.name, command);
+    }
+
+    public void remove(@NonNull String name) {
+        added.remove(name);
+    }
+
+    /** Every command there is for {@code folder}: the added ones, the templates, then the skills. */
+    @NonNull
+    public List<AgentCommand> commands(@Nullable File folder) {
+        return commands(load(folder));
+    }
+
+    private List<AgentCommand> commands(Loaded loaded) {
+        Map<String, AgentCommand> out = new LinkedHashMap<>();
+        List<String> names = new ArrayList<>(added.keySet());
+        Collections.sort(names);
+        for (String name : names) {
+            AgentCommand command = added.get(name);
+            if (command != null) out.put(name, command);
+        }
+        for (AgentCommand template : loaded.templates) out.putIfAbsent(template.name, template);
+        for (Skill skill : loaded.skills) {
+            String name = "skill:" + skill.name;
+            out.putIfAbsent(name, new AgentCommand(name, skill.description, "skill", null, args -> skill(skill, args)));
+        }
+        return new ArrayList<>(out.values());
+    }
+
+    /**
+     * What the model is to be given for {@code text}; null when it is no command there is, such as an
+     * ordinary question or a path like {@code /sdcard/x}.
+     */
+    @Nullable
+    public String expand(@NonNull String text, @Nullable File folder) {
+        if (!text.startsWith("/") || text.length() < 2) return null;
+        int end = 1;
+        while (end < text.length() && !Character.isWhitespace(text.charAt(end))) end++;
+        String name = text.substring(1, end);
+        for (AgentCommand command : commands(folder)) {
+            if (command.name.equals(name)) return command.expansion.expand(text.substring(end).trim());
+        }
+        return null;
+    }
+
+    /** {@code /skill:name}: the skill's instructions as pi puts them before what was asked of it. */
+    @Nullable
+    private String skill(Skill skill, String args) {
+        TextFiles.Text text = files.read(new File(skill.path), (int) SkillLibrary.MOST_FILE_BYTES);
+        if (text == null) return null;
+        String body;
+        try {
+            body = Frontmatter.parse(text.text).body.trim();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        String block = "<skill name=\"" + escape(skill.name) + "\" location=\"" + escape(skill.path) + "\">\nReferences are relative to "
+            + new File(skill.path).getParent() + ".\n\n" + body + "\n</skill>";
+        return args.isEmpty() ? block : block + "\n\n" + args;
     }
 
     // --- Loading
@@ -80,6 +153,7 @@ public final class AgentKnowledge {
         File own = contextFile(assistant);
         int[] room = {MOST_CONTEXT_CHARS};
         if (own != null) context(own, out, room, seen);
+        templates(new File(assistant, "prompts"), "user", out);
         if (folder != null) {
             List<File> up = new ArrayList<>();
             for (File at = new File(TextFiles.canonical(folder)); at != null && up.size() < DEEP; at = at.getParentFile()) up.add(at);
@@ -96,6 +170,8 @@ public final class AgentKnowledge {
                 File file = contextFile(up.get(i));
                 if (file != null && !seen.contains(TextFiles.canonical(file)) && trusted(up.get(i), file, out)) context(file, out, room, seen);
             }
+            File prompts = new File(up.get(0), ".pi/prompts");
+            if (prompts.isDirectory() && trusted(up.get(0), prompts, out)) templates(prompts, "project", out);
         }
         out.skills.addAll(named.values());
         int list = 0;
@@ -137,6 +213,47 @@ public final class AgentKnowledge {
             out.diagnostics.add(file.getPath() + ": cut to what fits");
         }
         out.context.add(new ContextFile(file.getPath(), content));
+    }
+
+    private void templates(File dir, String source, Loaded out) {
+        String[] names = dir.list();
+        if (names == null) return;
+        Arrays.sort(names);
+        for (String each : names) {
+            File file = new File(dir, each);
+            if (!each.endsWith(".md") || !file.isFile()) continue;
+            String name = each.substring(0, each.length() - 3);
+            AgentCommand first = null;
+            for (AgentCommand other : out.templates) if (other.name.equals(name)) first = other;
+            if (first != null) {
+                out.diagnostics.add(file.getPath() + ": not loaded, the user's own template is already named " + name);
+                continue;
+            }
+            if (out.templates.size() >= MOST_TEMPLATES) {
+                out.diagnostics.add(file.getPath() + ": not loaded, there are " + MOST_TEMPLATES + " templates already");
+                continue;
+            }
+            TextFiles.Text text = files.read(file, MOST_TEMPLATE_CHARS);
+            if (text == null || text.cut) {
+                out.diagnostics.add(file.getPath() + (text == null ? ": cannot be read" : ": not loaded, it is too large"));
+                continue;
+            }
+            Frontmatter front;
+            try {
+                front = Frontmatter.parse(text.text);
+            } catch (IllegalArgumentException e) {
+                out.diagnostics.add(file.getPath() + ": not loaded. " + e.getMessage());
+                continue;
+            }
+            String description = front.values.getOrDefault("description", "").trim();
+            for (String line : front.body.split("\n")) {
+                if (!description.isEmpty() || line.trim().isEmpty()) continue;
+                description = line.length() > 60 ? line.substring(0, 60) + "..." : line;
+            }
+            String body = front.body;
+            out.templates.add(new AgentCommand(name, description, source, front.values.get("argument-hint"),
+                args -> PromptArguments.fill(body, PromptArguments.split(args))));
+        }
     }
 
     // --- The prompt

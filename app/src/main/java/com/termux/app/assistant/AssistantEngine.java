@@ -908,7 +908,19 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** The skills, instructions an agent is given; null without an agent. */
+    /**
+     * A question that is a command ({@code /name}) is sent to the model as what it stands for. That text is kept
+     * with the question the first time, so the chat is sent the same way from then on; the chat shows what was typed.
+     */
+    private void keepExpansion(@NonNull AssistantAgent agent, long chatId, @NonNull List<AssistantMessage> stored) {
+        AssistantMessage question = null;
+        for (AssistantMessage m : stored) if (m.isUser()) question = m;
+        if (question == null || !question.text.startsWith("/") || store.agentSteps(chatId).containsKey(question.id)) return;
+        String expanded = agent.expand(chatId, question.text);
+        if (expanded != null) store.appendAgentStep(chatId, question.id, AssistantAgentTurn.expansion(expanded));
+    }
+
+    /** The skills, instructions and templates an agent is given; null without an agent. */
     @Nullable
     public AgentKnowledge knowledge() {
         AssistantAgent agent = this.agent;
@@ -935,6 +947,7 @@ public final class AssistantEngine implements Conversation.Runner {
     private void agentAnswer(Generation g, @NonNull AssistantAgent agent, @NonNull String modelId,
                              @NonNull List<AssistantMessage> stored, boolean tells) {
         agent.prepare();
+        keepExpansion(agent, g.chatId, stored);
         String name = nameOf(modelId);
         AgentTranscript transcript = transcript(g.chatId, stored, tells);
         AssistantTerminal shell = terminal;
