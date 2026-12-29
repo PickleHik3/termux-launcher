@@ -2888,8 +2888,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** {@code field} stands on the plate away from the bar: it is drawn again as the case comes in. */
     void followCase(@NonNull View field) {
-        com.termux.app.chrome.RetroCaseSkin skin = mKit.plastic();
-        if (skin != null) skin.follow(field);
+        mKit.follow(field);
     }
 
     @NonNull private final RectF mFieldPlate = new RectF();

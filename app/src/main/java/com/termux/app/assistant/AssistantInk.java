@@ -102,8 +102,10 @@ final class AssistantInk {
         }
         p.primary = worn.lit;
         p.onPrimary = onAccent(worn.lit);
-        p.primaryContainer = p.secondaryContainer = ColorUtils.blendARGB(OnGlass.opaque(worn.bed), worn.lit, 0.2f);
-        p.onPrimaryContainer = p.onSecondaryContainer = worn.ink;
+        // The page is the tube, charcoal round it in every control style: a pale slab's print is dark, and so is not the page's.
+        com.termux.app.chrome.RetroCase tube = worn.frame == null ? worn : worn.frame;
+        p.primaryContainer = p.secondaryContainer = ColorUtils.blendARGB(OnGlass.opaque(tube.bed), worn.litTo, 0.2f);
+        p.onPrimaryContainer = p.onSecondaryContainer = tube.ink;
         return p;
     }
 

@@ -20,7 +20,7 @@ in an effect it stayed glass, with its Dock in glass, so one swipe led from one 
      what the tube makes of it, by the panes' own rule. The page stands in the panes' charcoal cabinet.
    - *TFT*: the dots are square cells, under the panel's grid, and the field's button is square with the Dock's.
    - *Starfield*: the panes' sky lies under the dots, bright round the face and quiet behind the words. On a slide
-     each depth stays behind as in a pane.
+     each depth stays behind as in a pane. The field's button is lit in the light's two colours, as Enter is.
 2. **`terminal.effect_assistant`, "Effect on the Assistant".** On for a new install, off for one that is updated:
    an update never changes a page. The switch stands beside the effect in edit mode, while an effect is on.
 3. **Its Dock and keyboard come with it.** `RetroStage` holds one share for the case: the Workspace's, or the

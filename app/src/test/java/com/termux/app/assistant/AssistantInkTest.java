@@ -147,16 +147,25 @@ public class AssistantInkTest {
         AssistantUi.Palette dark = AssistantInk.onSide(light(), true);
         for (PaneRetroStyle style : PaneRetroStyle.values()) {
             if (style == PaneRetroStyle.NONE) continue;
-            RetroCase worn = RetroCase.of(style, RetroCase.Finish.GRAPHITE, dark.primary);
-            AssistantUi.Palette on = AssistantInk.onScreen(dark, new PageEffect(style, 1f, worn, null));
-            // Daylight's glass under the veil an effect lays there, a light wallpaper behind both.
-            int ground = ColorUtils.compositeColors(AssistantInk.screenVeil(0, 0xFF1F1F23),
-                OnGlass.opaque(OnGlass.composite(LIGHT_GLASS, LIGHT_WALLPAPER)));
-            reads(style + ", words", on.onSurface, ground, 4.5);
-            reads(style + ", quiet words", on.onSurfaceVariant, ground, 4.5);
-            reads(style + ", what is lit", on.primary, ground, 3.0);
-            reads(style + ", on what is lit", on.onPrimary, on.primary, 4.5);
-            reads(style + ", a message of the user's", on.onPrimaryContainer, on.primaryContainer, 4.5);
+            for (RetroCase.Finish controls : RetroCase.Finish.values()) {
+                if (controls.id == null) continue;
+                RetroCase worn = RetroCase.of(style, controls, dark.primary);
+                AssistantUi.Palette on = AssistantInk.onScreen(dark, new PageEffect(style, 1f, worn, null));
+                String in = style + " in " + controls;
+                // Daylight's glass under the veil an effect lays there, a light wallpaper behind both.
+                int ground = ColorUtils.compositeColors(AssistantInk.screenVeil(0, 0xFF1F1F23),
+                    OnGlass.opaque(OnGlass.composite(LIGHT_GLASS, LIGHT_WALLPAPER)));
+                reads(in + ", words", on.onSurface, ground, 4.5);
+                reads(in + ", quiet words", on.onSurfaceVariant, ground, 4.5);
+                reads(in + ", what is lit", on.primary, ground, 3.0);
+                reads(in + ", on what is lit", on.onPrimary, on.primary, 4.5);
+                reads(in + ", on the light's other end", on.onPrimary, worn.litTo, 4.5);
+                reads(in + ", a message of the user's", on.onPrimaryContainer, on.primaryContainer, 4.5);
+                // The Chats list: the open or chosen chat's row, its title, its other words and its mark.
+                reads(in + ", a filled row's title", on.onSurface, on.secondaryContainer, 4.5);
+                reads(in + ", a filled row's words", on.onSecondaryContainer, on.secondaryContainer, 4.5);
+                reads(in + ", a filled row's mark", on.primary, on.secondaryContainer, 3.0);
+            }
         }
     }
 

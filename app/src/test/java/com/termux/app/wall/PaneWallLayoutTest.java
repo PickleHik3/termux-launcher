@@ -2121,7 +2121,11 @@ public class PaneWallLayoutTest {
         assertEquals(1f, wall.shownShare(PageKind.HOME), EPS);
         assertEquals(0f, wall.shownShare(PageKind.DISPLAY), EPS);
         assertEquals("the wall has none", 0f, wall.shownShare(PageKind.ASSISTANT), EPS);
-        widgets.setTranslationX(-WIDTH / 4f);
+        wall.beginDrag();
+        wall.dragTo(-WIDTH / 4f);
         assertEquals(.75f, wall.shownShare(PageKind.HOME), EPS);
+        wall.dragTo(WIDTH / 4f);
+        assertTrue("it is pulled past the wall's end", widgets.getTranslationX() > 0f);
+        assertEquals("no other page comes in", 1f, wall.shownShare(PageKind.HOME), EPS);
     }
 }

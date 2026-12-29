@@ -27,6 +27,8 @@ import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.ReducedMotion;
 import com.termux.R;
+import com.termux.app.chrome.RetroCase;
+import com.termux.app.chrome.RetroCaseSkin;
 import com.termux.app.page.PageDock;
 
 import java.util.Collections;
@@ -541,7 +543,7 @@ final class AssistantComposer extends FrameLayout {
         int inset = AssistantUi.dp(this, (LINE_DP - DISC_DP) / 2f);
         button.setBackground(new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(stops ? palette.onSurface : palette.onPrimary, 51)),
-            AssistantUi.fill(fill, discCornerPx()), null), inset));
+            discFill(fill), null), inset));
         // After the background, which sets one of its own.
         int pad = AssistantUi.dp(this, (LINE_DP - 22) / 2f);
         button.setPadding(pad, pad, pad, pad);
@@ -551,15 +553,23 @@ final class AssistantComposer extends FrameLayout {
             : R.string.assistant_dictate));
     }
 
-    private boolean square;
+    @Nullable private RetroCase worn;
 
-    /** Its filled buttons are square, as what stands beside it in a TFT's case is; the next dress shows it. */
-    void setSquare(boolean square) {
-        this.square = square;
+    /** Its filled buttons are lit as the lit pieces of {@code worn} beside it are; null on glass. The next dress shows it. */
+    void setCase(@Nullable RetroCase worn) {
+        this.worn = worn;
     }
 
-    private float discCornerPx() {
-        return AssistantUi.dp(this, square ? com.termux.app.chrome.RetroCaseSkin.TFT_CORNER_DP : DISC_DP / 2f);
+    /** A filled button in {@code colour}: square in a TFT's case, and in the light's two colours where a case has two. */
+    @NonNull
+    private GradientDrawable discFill(int colour) {
+        boolean square = worn != null && worn.finish == RetroCase.Finish.TFT;
+        GradientDrawable disc = AssistantUi.fill(colour, AssistantUi.dp(this, square ? RetroCaseSkin.TFT_CORNER_DP : DISC_DP / 2f));
+        if (worn != null && worn.litTo != worn.lit && colour == worn.lit) {
+            disc.setOrientation(GradientDrawable.Orientation.TL_BR);
+            disc.setColors(new int[] {worn.lit, worn.litTo});
+        }
+        return disc;
     }
 
     /** What a button shows when it is pressed: a disc no wider than itself. */
@@ -617,7 +627,7 @@ final class AssistantComposer extends FrameLayout {
         AssistantUi.tint(cancel, p.onSurface);
         AssistantUi.body(listeningText, p.onSurfaceVariant);
         AssistantUi.labelSmall(done, p.onPrimary);
-        done.setBackground(AssistantUi.fill(p.primary, discCornerPx()));
+        done.setBackground(discFill(p.primary));
         bars.setColor(p.primary);
         dressModel();
         buttonDoes = 0;

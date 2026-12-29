@@ -77,12 +77,12 @@ final class SheetSkyView extends FrameLayout {
             sky = null;
         }
 
-        /** A layer that stays behind shows what stood past the page's edge. */
+        /** The page's width of it is enough: what a layer that stays behind leaves bare is past the screen's edge. */
         @NonNull
         private SheetSky sky() {
             if (sky == null) {
                 android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
-                sky = SheetSky.build(layer, getWidth(), getHeight(), (1f - layer.ride) * getWidth(), screen.heightPixels,
+                sky = SheetSky.build(layer, getWidth(), getHeight(), screen.heightPixels,
                     screen.heightPixels >= screen.widthPixels);
                 points = new float[2 * sky.count];
             }

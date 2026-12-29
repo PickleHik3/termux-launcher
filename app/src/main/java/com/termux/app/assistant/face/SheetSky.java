@@ -29,22 +29,19 @@ final class SheetSky {
     }
 
     /**
-     * {@code layer} over a page {@code width} by {@code height} px and {@code spare} px past each of its sides, for a
-     * layer that moves less than the page; {@code screen} is the window's height, which the panes measure by. Without
-     * a {@code face}, on its side, there are words all the way up.
+     * {@code layer} over a page {@code width} by {@code height} px; {@code screen} is the window's height, which the
+     * panes measure by. Without a {@code face}, on its side, there are words all the way up.
      */
     @NonNull
-    static SheetSky build(@NonNull StarfieldSky.Layer layer, float width, float height, float spare, float screen,
-                          boolean face) {
+    static SheetSky build(@NonNull StarfieldSky.Layer layer, float width, float height, float screen, boolean face) {
         float cell = Math.max(1f, screen) / layer.cells;
-        int from = (int) Math.floor(-spare / cell), to = (int) Math.ceil((width + spare) / cell);
-        int rows = (int) Math.ceil(height / cell);
+        int columns = (int) Math.ceil(width / cell), rows = (int) Math.ceil(height / cell);
         float[] out = new float[STRIDE * 64];
         int n = 0;
         for (int row = 0; row < rows; row++) {
-            for (int column = from; column < to; column++) {
+            for (int column = 0; column < columns; column++) {
                 // The layer's seed keeps two layers from sharing their stars.
-                float cx = column + SEED_CELLS + layer.seed, cy = row + layer.seed;
+                float cx = column + PART + layer.seed, cy = row + layer.seed;
                 float h = hash(cx, cy);
                 if (h < 1f - layer.density) continue;
                 if ((n + 1) * STRIDE > out.length) out = java.util.Arrays.copyOf(out, 2 * out.length);
@@ -60,6 +57,9 @@ final class SheetSky {
         return new SheetSky(out, n, layer.size * cell * CORE);
     }
 
+    /** Which part of the sky is over the page, in cells from its start: one that leaves the face without a star on its nose. */
+    private static final float PART = 256f;
+
     /** How bright the sky is where the chat's words stand, of what it is round the face. */
     static final float WORDS = .4f;
 
@@ -71,9 +71,6 @@ final class SheetSky {
         float t = Math.max(0f, Math.min(1f, (down - .25f) / .2f));
         return 1f - (1f - WORDS) * t * t * (3f - 2f * t);
     }
-
-    /** Keeps the hash's cells above 0 for the stars left of the page. */
-    private static final float SEED_CELLS = 256f;
 
     /** Dave Hoskins' hash without sine (MIT), as the panes' sky has it. */
     static float hash(float x, float y) {

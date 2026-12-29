@@ -64,6 +64,11 @@ final class BarDrawKit {
         return skin != null && skin.share() > 0f ? skin : null;
     }
 
+    /** {@code view} draws pieces of the case, on or not yet: it is drawn again as that comes in. */
+    void follow(@NonNull android.view.View view) {
+        if (mSkin != null) mSkin.follow(view);
+    }
+
     /** The ink and accent the bar was told, chosen on its glass: what it wears where it is no equipment. */
     int ownInk = ink;
     int ownAccent = accent;
