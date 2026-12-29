@@ -73,6 +73,17 @@ public class TaiRemoteSettingsTest {
     }
 
     @Test
+    public void openAiTakesResponsesOnlyWhenTheUserTypedThatAddress() {
+        settings.useAddress("https://api.openai.com/v1");
+        assertEquals(TaiRemoteFormat.OPENAI, settings.format());
+        settings.useAddress("https://api.openai.com/v1/responses");
+        assertEquals("https://api.openai.com/v1", settings.baseUrl());
+        assertEquals(TaiRemoteFormat.RESPONSES, settings.format());
+        settings.useAddress("https://api.openai.com/v1/chat/completions");
+        assertEquals(TaiRemoteFormat.OPENAI, settings.format());
+    }
+
+    @Test
     public void routing_defaultsToPreferRemote() {
         assertTrue(settings.prefersRemote());
         settings.setRouting(TaiRemoteSettings.ROUTING_LOCAL_FIRST);

@@ -8,13 +8,16 @@ import java.util.Locale;
 
 /**
  * The request format an online server speaks. Everything above {@link TaiRemoteClient} keeps the
- * OpenAI shape; {@link TaiMessagesFormat} turns it into Anthropic's and back.
+ * OpenAI shape; {@link TaiMessagesFormat} turns it into Anthropic's and back, {@link TaiResponsesFormat}
+ * into OpenAI's Responses and back.
  */
 public enum TaiRemoteFormat {
     /** {@code POST {base}/chat/completions}, the key as a bearer token. */
     OPENAI("openai"),
     /** Anthropic's {@code POST {base}/v1/messages}, the key in {@code x-api-key}. */
-    MESSAGES("messages");
+    MESSAGES("messages"),
+    /** OpenAI's {@code POST {base}/responses}, the key as a bearer token. Never found by asking a server. */
+    RESPONSES("responses");
 
     /** What the settings store. */
     @NonNull public final String id;
@@ -39,6 +42,7 @@ public enum TaiRemoteFormat {
         String value = TaiRemoteClient.trimSlashes(typed).toLowerCase(Locale.ROOT);
         if (value.endsWith(TaiRemoteClient.PATH_MESSAGES)) return MESSAGES;
         if (value.endsWith(TaiRemoteClient.PATH_CHAT)) return OPENAI;
+        if (value.endsWith(TaiRemoteClient.PATH_RESPONSES)) return RESPONSES;
         if (value.endsWith("/v1")) value = value.substring(0, value.length() - 3);
         if (value.endsWith("/anthropic")) return MESSAGES;
         try {

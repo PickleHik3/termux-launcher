@@ -61,9 +61,12 @@ own, with your own key. The app never ships a key.
 - **Model** changes the model: it is picked from the service's list, or typed when there is none.
 - **Custom** takes the address of a service or of a server on your network, such as Ollama. Plain
   `http://` is allowed only for this phone and your own network, and a server there usually needs no key.
-- **Format** is there for a **Custom** address. The launcher works with servers that are OpenAI compatible
-  and with Anthropic Messages ones, such as `https://api.anthropic.com` with a Claude key, and finds out which
-  one it has. Set it yourself if it guesses wrong.
+- **Format** is there for a **Custom** address. The launcher works with servers that are OpenAI compatible,
+  with Anthropic Messages ones, such as `https://api.anthropic.com` with a Claude key, and finds out which
+  of the two it has. Set it yourself if it guesses wrong. A server with OpenAI's Responses API is not found
+  this way: pick **OpenAI Responses**, or type an address that ends in `/responses`. That also works for
+  OpenAI itself (`https://api.openai.com/v1/responses`), which otherwise stays on the OpenAI compatible
+  format; type `https://api.openai.com/v1/chat/completions` to go back.
 - **Test connection** sends one short message and says what is wrong when it fails: the key, the
   plan's limit, or the connection.
 - **Remove** forgets the address, key and model. The key is stored encrypted on the phone.

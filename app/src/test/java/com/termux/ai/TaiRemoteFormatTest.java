@@ -39,6 +39,8 @@ public class TaiRemoteFormatTest {
         assertEquals(TaiRemoteFormat.OPENAI, TaiRemoteFormat.named("https://api.anthropic.com/v1/chat/completions"));
         assertEquals(TaiRemoteFormat.MESSAGES, TaiRemoteFormat.named("https://x.example/anthropic/v1"));
         assertEquals(TaiRemoteFormat.MESSAGES, TaiRemoteFormat.named("https://x.example/api/v1/messages"));
+        assertEquals(TaiRemoteFormat.RESPONSES, TaiRemoteFormat.named("https://api.openai.com/v1/responses/"));
+        assertNull("OpenAI stays on chat completions", TaiRemoteFormat.named("https://api.openai.com/v1"));
         assertNull(TaiRemoteFormat.named("https://x.example/v1"));
         assertNull(TaiRemoteFormat.named("https://api.anthropic.com.example/v1"));
     }
@@ -82,6 +84,44 @@ public class TaiRemoteFormatTest {
             assertEquals("Hi there done", streamed.toString());
             assertEquals(Collections.emptyList(), server.refused);
         }
+    }
+
+    /** As the client meets a Responses server: its address, the bearer key, a retry, a whole reply and a stream. */
+    @Test
+    public void aResponsesServerIsAskedInItsOwnFormat() throws Exception {
+        List<String> asked = Collections.synchronizedList(new ArrayList<>());
+        try (MessagesServer server = new MessagesServer() {
+            @Override void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+                                  @NonNull String body) throws Exception {
+                JSONObject sent = new JSONObject(body);
+                asked.add(request.split(" ")[1] + " " + sent.has("temperature"));
+                if (sent.has("temperature")) reply(client, "400 Bad Request", "application/json",
+                    "{\"error\":{\"message\":\"Unsupported parameter: 'temperature'.\"}}");
+                else if (sent.optBoolean("stream")) reply(client, "200 OK", "text/event-stream",
+                    "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Hi\"}\n\n"
+                    + "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n");
+                else reply(client, "200 OK", "application/json", "{\"status\":\"completed\",\"output\":[{\"type\":\"message\","
+                    + "\"content\":[{\"type\":\"output_text\",\"text\":\"Hi\"}]}]}");
+            }
+        }) {
+            TaiRemoteClient client = new TaiRemoteClient(null, server.address() + "/v1/responses", "key-1", TaiRemoteFormat.RESPONSES);
+            assertTrue(client.testConnection("mini").ok);
+            JSONObject reply = client.chatCompletions(new JSONObject(chat()).put("temperature", 0.3).toString(), 5_000L,
+                new TaiRemoteClient.Cancel());
+            assertEquals("Hi", reply.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content"));
+            List<String> heard = new ArrayList<>();
+            client.chatCompletionsStream(chat(), 5_000L, new TaiManager.OpenAiStreamSink() {
+                @Override public void onEvent(@NonNull JSONObject event) {
+                    heard.add(event.has("error") ? "error" : event.optJSONArray("choices").optJSONObject(0)
+                        .optJSONObject("delta").optString("content"));
+                }
+
+                @Override public void onDone() { heard.add("done"); }
+            }, new TaiRemoteClient.Cancel());
+            assertEquals(java.util.Arrays.asList("Hi", "", "done"), heard);
+        }
+        assertEquals(java.util.Arrays.asList("/v1/responses false", "/v1/responses true", "/v1/responses false",
+            "/v1/responses false"), asked);
     }
 
     @NonNull

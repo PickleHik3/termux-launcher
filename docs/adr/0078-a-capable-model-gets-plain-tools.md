@@ -214,6 +214,15 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     three deep, one built from pieces or decoded); a relative name written after an earlier command moved the Assistant's
     terminal, and keys typed into an editor there; a hard link; a file changed between the card and the run.
 
+29. **OpenAI's Responses API is a third request format**, turned from and into chat completions beside Claude's
+    (`TaiResponsesFormat`). It is used where the address the user typed ends in `/responses`, or the user chose it for
+    an address of their own; a server is never asked which, and OpenAI's own address stays on chat completions until
+    the user says otherwise. Nothing is kept on the server (`store: false`): the model's thinking comes back sealed
+    and goes out again in `reasoning_details`, each thought before the call it came before, and only to the model that
+    thought it (§7). Calls go back by their `call_id` without the server's item id, so a chat whose thoughts were left
+    out is not refused. A parameter a model or server refuses is left out and asked again. Not taken over from pi:
+    `prompt_cache_key`, `phase` on messages, custom (grammar) tools and tool search. No subscription logins.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

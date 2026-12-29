@@ -414,12 +414,16 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
 
     @StringRes
     private static int formatName(@NonNull TaiRemoteFormat format) {
-        return format == TaiRemoteFormat.MESSAGES ? R.string.tai_remote_format_messages
-            : R.string.tai_remote_format_openai;
+        switch (format) {
+            case MESSAGES: return R.string.tai_remote_format_messages;
+            case RESPONSES: return R.string.tai_remote_format_responses;
+            default: return R.string.tai_remote_format_openai;
+        }
     }
 
     private void showFormatDialog(@NonNull Context context) {
-        TaiRemoteFormat[] formats = {null, TaiRemoteFormat.OPENAI, TaiRemoteFormat.MESSAGES};
+        TaiRemoteFormat[] formats = {null, TaiRemoteFormat.OPENAI, TaiRemoteFormat.RESPONSES,
+            TaiRemoteFormat.MESSAGES};
         String[] names = new String[formats.length];
         int checked = 0;
         TaiRemoteFormat chosen = new TaiRemoteSettings(context).chosenFormat();
