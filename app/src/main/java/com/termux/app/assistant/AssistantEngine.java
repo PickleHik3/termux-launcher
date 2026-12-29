@@ -529,7 +529,7 @@ public final class AssistantEngine implements Conversation.Runner {
     public void chatDeleted(long chatId) {
         approvals.forgetChat(chatId);
         AssistantAgent agent = this.agent;
-        if (agent != null) agent.chatDeleted(chatId);
+        if (agent != null) controlExecutor.execute(() -> agent.chatDeleted(chatId));
         deleteImages(chatId);
         AssistantExtensions extensions = this.extensions;
         if (extensions != null) extensions.chatDeleted(chatId);
@@ -537,21 +537,28 @@ public final class AssistantEngine implements Conversation.Runner {
         if (shell != null) shell.endChat(chatId);
     }
 
-    /** Deletes every chat, with the answer being written, what it runs and what was allowed. Main thread. */
+    /**
+     * Deletes every chat, with the answer being written, what it runs and what was allowed. Main thread; the
+     * disk is worked on later.
+     */
     public void deleteAllChats() {
-        List<AssistantChat> gone = store.listChats(null);
-        // The chats first: a question that waits behind the answer finds none to be asked in.
-        store.deleteAllChats();
+        // The chats first in line: a question that waits behind an answer stopped below finds none to be asked in.
+        controlExecutor.execute(() -> {
+            List<AssistantChat> gone = store.listChats(null);
+            store.deleteAllChats();
+            // One that was begun meanwhile has no chat any more.
+            for (long chat : generatingChats()) stop(chat);
+            AssistantAgent agent = this.agent;
+            if (agent != null) for (AssistantChat chat : gone) agent.chatDeleted(chat.id);
+            for (AssistantChat chat : gone) deleteImages(chat.id);
+            notifyChats();
+        });
         for (long chat : generatingChats()) stop(chat);
         approvals.forgetAllChats();
-        AssistantAgent agent = this.agent;
-        if (agent != null) for (AssistantChat chat : gone) agent.chatDeleted(chat.id);
-        for (AssistantChat chat : gone) deleteImages(chat.id);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endAllChats();
         AssistantExtensions extensions = this.extensions;
         if (extensions != null) extensions.allChatsDeleted();
-        notifyChats();
     }
 
     /** The id of the answer being written in the chat, or 0. */
@@ -973,10 +980,17 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /**
      * Runs the answer again for the user message before it. Only the newest message of a chat can
-     * be retried, and only an answer. Returns false when that does not hold or the chat has one running.
+     * be retried, and only an answer. The chat is read on the engine's thread: false only where that thread
+     * has already said, before this returns, that it does not hold or the chat has one running.
      */
     @Override
     public boolean retry(long messageId) {
+        AtomicBoolean said = new AtomicBoolean(true);
+        controlExecutor.execute(() -> said.set(retryNow(messageId)));
+        return said.get();
+    }
+
+    private boolean retryNow(long messageId) {
         AssistantMessage message = store.message(messageId);
         if (message == null || message.isUser()) return false;
         List<AssistantMessage> all = store.messages(message.chatId);
