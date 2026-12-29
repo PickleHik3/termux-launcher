@@ -305,4 +305,15 @@ public class AssistantExtensionInputTest extends ExtensionHarness {
             Thread.sleep(10);
         }
     }
+
+    @Test
+    public void theCommandsOfAnExtensionThatIsSwitchedOffAreForgottenAtOnce() throws Exception {
+        AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(store), new AgentMemory(home, () -> true));
+        agent.knowing(knowledge, store);
+        host.commands.put(object("name", "pirate", "description", "Arr", "path", "/x/pirate.ts"));
+        engine.send(chat, "/pirate");
+        assertTrue(knowledge.commands(null).stream().anyMatch(each -> each.name.equals("pirate")));
+        extensions.disable(extensions.list().get(0).path);
+        assertFalse(knowledge.commands(null).stream().anyMatch(each -> each.name.equals("pirate")));
+    }
 }

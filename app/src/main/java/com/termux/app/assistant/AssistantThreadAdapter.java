@@ -1267,6 +1267,18 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         }
 
+        /** A phone on its side has no room to spare above and under: the buttons and a line of the command must fit. */
+        private void fit(boolean asking) {
+            Context context = itemView.getContext();
+            boolean low = context.getResources().getConfiguration().screenHeightDp < 480;
+            int side = asking ? AssistantUi.dp(context, 14) : 0;
+            card.setPadding(side, asking && low ? AssistantUi.dp(context, 8) : side, side,
+                asking ? AssistantUi.dp(context, low ? 8 : 12) : 0);
+            ViewGroup.MarginLayoutParams room = (ViewGroup.MarginLayoutParams) block.getLayoutParams();
+            room.topMargin = AssistantUi.dp(context, low ? 6 : 10);
+            block.setLayoutParams(room);
+        }
+
         /** Puts the note where the screen has room for it. */
         private void placeNote(boolean shown) {
             android.content.res.Configuration screen = itemView.getResources().getConfiguration();
@@ -1311,7 +1323,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             boolean asking = r.asks();
             if (asking) asked.on(r, r.jobStep);
             String key = r.key + "#" + r.jobStep;
-            int side = asking ? AssistantUi.dp(context, 14) : 0;
             if (asking) {
                 GradientDrawable bg = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, 24));
                 bg.setStroke(AssistantUi.dp(context, 1), p.outlineVariant);
@@ -1319,18 +1330,17 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             } else {
                 card.setBackground(null);
             }
-            // A phone on its side has no room to spare above and under: the buttons and a line of the command must fit.
-            boolean low = context.getResources().getConfiguration().screenHeightDp < 480;
-            card.setPadding(side, asking && low ? AssistantUi.dp(context, 8) : side, side,
-                asking ? AssistantUi.dp(context, low ? 8 : 12) : 0);
-            ((LinearLayout.LayoutParams) block.getLayoutParams()).topMargin = AssistantUi.dp(context, low ? 6 : 10);
+            fit(asking);
 
             AssistantUi.setVisible(heading, asking);
             boolean changes = asking && (last.kind == AssistantJob.Kind.FILE || last.kind == AssistantJob.Kind.SETTING);
             // A change sends nothing new: the model wrote it.
             boolean noted = asking && !changes && !r.text.isEmpty();
             placeNote(noted);
-            ((AssistantAskFrame) itemView).onTurned = () -> placeNote(noted);
+            ((AssistantAskFrame) itemView).onTurned = () -> {
+                fit(asking);
+                placeNote(noted);
+            };
             AssistantUi.setVisible(answers, asking);
             AssistantUi.setVisible(block, asking);
             ((AssistantAskFrame) itemView).asksAbout(asking ? block : null);

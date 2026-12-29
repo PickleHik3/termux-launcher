@@ -466,7 +466,7 @@ public final class BashRisk {
                 case "php":
                 case "lua":
                     // Not read for what it does, but one that reaches past the app is worth a question.
-                    if (mentions(rest, here)) return max(Risk.ALWAYS, max(plants(name, rest, input, here), CommandRisk.of(name, rest, here)));
+                    if (mentions(rest, here)) return max(forbids(rest, here) ? Risk.NEVER : Risk.ALWAYS, max(plants(name, rest, input, here), CommandRisk.of(name, rest, here)));
                     break;
                 case "function":
                     i++;
@@ -625,6 +625,14 @@ public final class BashRisk {
         return given == null ? told : max(told, of(given, here.phone()));
     }
 
+    private static boolean forbids(String[] rest, Ground here) {
+        for (String word : rest) {
+            String text = word.startsWith("-") ? null : here.text(word);
+            if (PhoneRisk.forbids(text == null ? word : text)) return true;
+        }
+        return false;
+    }
+
     /** Whether the program in {@code rest}, a file or written out, names what reaches past the app. */
     private static boolean mentions(String[] rest, Ground here) {
         for (String word : rest) {
@@ -639,7 +647,7 @@ public final class BashRisk {
     static Risk script(@NonNull Risk risk, @NonNull String text, @NonNull Ground here) {
         if (!PhoneRisk.named(text)) return risk;
         for (String line : text.split("\n")) if (PhoneRisk.named(line)) here.shows(line.trim());
-        return max(risk, Risk.ALWAYS);
+        return max(risk, PhoneRisk.leaves(text) ? Risk.NEVER : Risk.ALWAYS);
     }
 
     /** Where the options of {@code program} end that begin at {@code from}, with what they take. */
@@ -711,7 +719,9 @@ public final class BashRisk {
         if (!byShell && (named.endsWith(".py") || first.contains("python"))) return PythonRisk.of(text, here.script(named));
         if (!byShell && !named.endsWith(".sh") && !named.endsWith(".bash") && !named.endsWith(".zsh")
             // With no first line that names its language, a shell runs it as its own.
-            && !first.isEmpty() && !first.endsWith("sh") && !first.contains("sh ")) return script(Risk.READ, text, here.script(named));
+            && !first.isEmpty() && !first.endsWith("sh") && !first.contains("sh ")) {
+            return PhoneRisk.forbids(text) ? Risk.NEVER : script(Risk.READ, text, here.script(named));
+        }
         int slash = named.lastIndexOf('/');
         Ground within = here.script(named);
         within.told = within.told + "\n" + text;

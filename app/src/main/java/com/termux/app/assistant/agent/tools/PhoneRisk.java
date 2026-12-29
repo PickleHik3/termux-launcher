@@ -32,13 +32,18 @@ final class PhoneRisk {
     /** Something a screen is opened for that is more than to look. */
     private static final Pattern ACTS = Pattern.compile("CALL|DELETE|UNINSTALL|INSTALL|REBOOT|SHUTDOWN|CLEAR|RESET|SEND|ADMIN|GRANT");
     private static final String ROOT_API = "/v1/root/";
+    /** The launcher's own way to root, as a command and as a request. */
+    private static final Pattern OWN_ROOT = Pattern.compile("\\blauncherctl[\"',\\s\\]\\[]{1,6}root\\b|/v1/root/");
+    private static final Pattern OWN_RESTART = Pattern.compile("\\blauncherctl[\"',\\s\\]\\[]{1,6}root[\"',\\s]{1,6}reboot|/v1/root/reboot");
+    private static final Pattern FORBIDDEN = Pattern.compile("\\bfastboot[\"',\\s\\[]{1,6}(flash|flashing|flashall|erase|format|oem|update|-w)\\b"
+        + "|\\breboot[\"',\\s\\[-]{1,6}(bootloader|recovery|fastboot|sideload)");
 
     private PhoneRisk() {
     }
 
     /** Whether {@code text}, a script, names a program that reaches past the app. */
     static boolean named(@NonNull String text) {
-        return REACHES.matcher(text).find();
+        return REACHES.matcher(text).find() || OWN_ROOT.matcher(text).find();
     }
 
     /** Whether a command reaches past the app in a way its parts do not show. */
@@ -116,6 +121,7 @@ final class PhoneRisk {
                 if (verb.equals("settings")) return of("settings", told, here);
                 return rest.length == 1 && rest[0].equals("-l") ? Risk.READ : asks(here, "Changes the phone: " + words(rest));
             case "setprop":
+            case "resetprop":
                 // sys.powerctl restarts it as well.
                 return hasPower(rest) ? restarts(rest, here) : asks(here, "Changes a setting of Android's: " + words(rest));
             default:
@@ -143,7 +149,12 @@ final class PhoneRisk {
 
     /** Whether a command that calls the launcher's own restart sends the phone there. */
     static boolean leaves(@NonNull String command) {
-        return command.contains(ROOT_API + "reboot") && ELSEWHERE.matcher(command).find();
+        return OWN_RESTART.matcher(command).find() && ELSEWHERE.matcher(command).find();
+    }
+
+    /** Whether a program in a language not followed here is told, in so many words, to do what is never done. */
+    static boolean forbids(@NonNull String text) {
+        return leaves(text) || ERASES.matcher(text).find() || FORBIDDEN.matcher(text).find();
     }
     private static final String TURNS_OFF = "Turns the phone off";
 
@@ -172,7 +183,12 @@ final class PhoneRisk {
                 return named.size() > 2 ? max(Risk.CHANGE, here.writes(named.get(named.size() - 1))) : Risk.CHANGE;
             case "sideload":
                 return never(here);
+            case "rescue":
+                // It wipes and installs on a phone in rescue mode.
+                return CommandRisk.has(rest, "getprop") ? Risk.READ : never(here);
             case "reboot":
+            case "reboot-bootloader":
+            case "reboot-fastboot":
                 return restarts(rest, here);
             case "uninstall":
                 return asks(here, "Removes the app " + named.get(named.size() - 1) + " and its data");

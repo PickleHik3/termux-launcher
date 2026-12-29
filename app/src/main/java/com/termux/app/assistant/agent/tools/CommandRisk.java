@@ -303,7 +303,7 @@ final class CommandRisk {
         if (named.isEmpty() || has(rest, "--help", "-h") || first(named, "help")) return Risk.READ;
         String group = named.get(0);
         String verb = named.size() > 1 ? named.get(1) : "";
-        if (hasLike(rest, ".*(bootloader|recovery).*") && hasLike(rest, "root|reboot|action|run")) return PhoneRisk.restarts(rest, here);
+        if (group.equals("root") && verb.equals("reboot") || group.equals("action") && hasLike(rest, "device\\.restart.*")) return PhoneRisk.restarts(rest, here);
         if (has(rest, "root", "reboot", "bootloader", "recovery") || group.equals("notifications")) return Risk.ALWAYS;
         switch (group) {
             case "config":

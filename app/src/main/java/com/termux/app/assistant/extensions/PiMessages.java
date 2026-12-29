@@ -56,7 +56,7 @@ final class PiMessages {
             JSONObject block = blocks.optJSONObject(i);
             if (block == null) continue;
             String piece = "text".equals(block.optString("type")) ? block.optString("text")
-                // Images reach the model once the loop carries them: this is where they would go.
+                // The first of a tool's goes to the model beside these words (ExtensionAnswer).
                 : "image".equals(block.optString("type")) ? "[image " + block.optString("mimeType") + ": not passed to the model]" : "";
             if (piece.isEmpty()) continue;
             if (out.length() > 0) out.append('\n');

@@ -16,7 +16,6 @@ import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.tools.WriteTool;
 
 import org.json.JSONObject;
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -44,11 +43,6 @@ public class AssistantAskRenderTest {
     private Activity activity;
     private AssistantChatView chat;
 
-    @Before
-    public void onlyWhenReportsAreRequested() {
-        com.termux.app.testing.ReportRenders.assumeRequested();
-    }
-
     /** What the card of a write of a new skill of 16 000 characters says. */
     private static String skill() throws Exception {
         StringBuilder text = new StringBuilder("---\nname: photo-renamer\ndescription: Renames photos by the day they were taken\n---\n");
@@ -63,7 +57,13 @@ public class AssistantAskRenderTest {
             .put("content", text.toString()), context);
     }
 
+    /** Pictures are made only when reports are asked for; what needs none runs always. */
     private void shoot(String qualifiers, float fontScale, AssistantJob job, boolean running) {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        show(qualifiers, fontScale, job, running);
+    }
+
+    private void show(String qualifiers, float fontScale, AssistantJob job, boolean running) {
         RuntimeEnvironment.setQualifiers(qualifiers);
         RuntimeEnvironment.setFontScale(fontScale);
         org.robolectric.android.controller.ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
@@ -177,5 +177,21 @@ public class AssistantAskRenderTest {
             for (int i = 0; i < group.getChildCount(); i++) out.addAll(all(group.getChildAt(i), type));
         }
         return out;
+    }
+
+    /** The activity turns without being made again: the card that asks fits the screen it is on then. */
+    @Test public void aCardThatAsksIsFittedAgainWhenThePhoneIsTurned() throws Exception {
+        show(String.format(PORTRAIT, "notnight"), 1f, asking(), true);
+        AssistantAskFrame frame = find(chat, AssistantAskFrame.class);
+        View card = (View) find(chat, AssistantAskFrame.Command.class).getParent();
+        int upright = card.getPaddingBottom();
+        for (int heightDp : new int[]{411, 891}) {
+            android.content.res.Configuration turned = new android.content.res.Configuration(activity.getResources().getConfiguration());
+            turned.screenHeightDp = heightDp;
+            turned.screenWidthDp = heightDp == 411 ? 891 : 411;
+            activity.getResources().updateConfiguration(turned, activity.getResources().getDisplayMetrics());
+            frame.dispatchConfigurationChanged(turned);
+            org.junit.Assert.assertEquals(heightDp == 411 ? AssistantUi.dp(activity, 8) : upright, card.getPaddingBottom());
+        }
     }
 }

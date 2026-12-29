@@ -151,6 +151,8 @@ public final class AssistantExtensions {
     private final Map<String, String> loadErrors = new ConcurrentHashMap<>();
     /** The command names put in the knowledge's registry, to take out before the next chat's are put there. */
     private final Set<String> registeredCommands = new HashSet<>();
+    /** Where {@link #registeredCommands} stand; null before the first. */
+    @Nullable private AgentKnowledge registeredIn;
     private final Map<String, JSONObject> providers = Collections.synchronizedMap(new LinkedHashMap<>());
     private final ScheduledExecutorService own = Executors.newSingleThreadScheduledExecutor(run -> {
         Thread thread = new Thread(run, "assistant-extensions");
@@ -238,6 +240,7 @@ public final class AssistantExtensions {
 
     public void disable(@NonNull File path) {
         store.disable(path.getPath());
+        forgetCommands();
         loadErrors.remove(path.getPath());
         // With the process goes whatever its code left running.
         closeHost();
@@ -275,6 +278,7 @@ public final class AssistantExtensions {
 
     private void switchOff(String path) {
         store.changed(path);
+        forgetCommands();
         closeHost();
         diagnostic(0, path, "Switched off: its files changed since it was enabled.");
     }
@@ -514,11 +518,18 @@ public final class AssistantExtensions {
         return true;
     }
 
+    /** The registry forgets them: one of an extension that is off would hide a template of the same name. */
+    private synchronized void forgetCommands() {
+        AgentKnowledge held = registeredIn;
+        if (held != null) for (String old : registeredCommands) held.remove(old);
+        registeredCommands.clear();
+    }
+
     /** Has the registry hold the chat's commands, and says which command {@code name} means there. */
     @Nullable
     private synchronized AgentCommand register(AgentKnowledge knowledge, Map<String, AgentCommand> offered, String name, File folder) {
-        for (String old : registeredCommands) knowledge.remove(old);
-        registeredCommands.clear();
+        forgetCommands();
+        registeredIn = knowledge;
         for (AgentCommand command : offered.values()) knowledge.add(command);
         registeredCommands.addAll(offered.keySet());
         return knowledge.find(name, folder);
