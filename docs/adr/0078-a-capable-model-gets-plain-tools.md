@@ -44,7 +44,10 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
 6. **The system prompt is short and the user's to change** (Settings), with a reset. The app adds
    what only it knows and the user need not write: the phone, the shell, the prefix, the date, where
    the guide lies. It is the same for every request of a chat.
-7. **A chat keeps what its tools were asked and what they returned**, and sends it again with the
+7. **A chat keeps what its tools were asked and what they returned** (a deleted chat keeps nothing: a call that ends
+   afterwards is not stored, and what an older build's delete left goes when the store is opened; a summary that may
+   tell of notifications is not sent once they may not leave the phone, and what it stood for is sent in its place;
+   a newest step with more results than stay word for word stays whole), and sends it again with the
    next question. When it no longer fits, its older part is summed up as pi does it: the newest
    20 000 tokens stay word for word, the model writes the rest down once, and the summary stands in
    its place. This starts when 16 384 tokens of the window are left, or at a length the user set;
@@ -132,7 +135,7 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
 16. **What a request takes is counted by its service** (2026-12-29): `assistant/usage` keeps the tokens of every online
     request in the parts that are priced apart, summaries and stopped answers too, and what it cost: what the service
     says, else the user's own price (`~/.assistant/prices.json`), else the list taken from pi's catalog, by service and
-    model. A price nobody knows is unknown, never nought, and tokens a service does not tell are guessed and marked so.
+    model. A nought the user wrote for kept tokens is free; one in the app's list means the list does not know. A price nobody knows is unknown, never nought, and tokens a service does not tell are guessed and marked so.
     The numbers outlive the chat, for the money was spent. The length of a chat is the last count and a guess of what
     came after it, where all of it was a guess before.
 
@@ -142,7 +145,15 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     that place, and is part of that turn when the chat is cut to fit. What waits is stored until the model has it. An
     answer that ends first, however it ends (finished, failed, stopped, the process gone), leaves each as a held
     question, answered in its turn, as a follow-up held today is after Stop: it is not handed back, since no page may
-    be there to take it. Making an answer again asks what was steered into the old one again.
+    be there to take it. Making an answer again asks what was steered into the old one again. A steered `/command` is
+    expanded as a sent one is (§26), and the chat keeps what was typed. What an extension adds (ADR 0079) stands where a
+    steered message would, but it is never the user's question: not for cutting the chat to fit, nor when the answer
+    is made again, held, shown or written out.
+
+    **Stop always wins**: an answer the user stopped is stored as stopped, with its words, whichever thread ends it and
+    whatever that thread was told, a cancelled online request's error too. A request that failed in passing and is sent
+    again shows what it thought once. A reply is taken for a call leaked as words, and asked again, only when it begins
+    with that markup or holds nothing else: an answer that speaks of the markup or quotes it is kept, for it is paid for.
 
 18. **Calls that only read run side by side.** When every call of one reply only reads, with a tool that says it can
     run beside others (`read`, `ls`, `grep`, `find`), up to four run at once; their results go back in the order of the
@@ -160,7 +171,9 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     does not fill memory, and keeps the path, never the bytes; the copies go with the chat. As pi's chat completions
     provider does it, a result stays text and its pictures follow the step's results in a message of the user's;
     Claude's format takes them from there. A picture counts 1200 tokens, and old pictures are the first thing left out
-    of a chat that no longer fits. The guided way sends words alone.
+    of a chat that no longer fits. The pictures of one request come to 12 MB of files at most, the oldest left out first
+    and said so: their text is copied several times on the way out, in the home screen's process, and running out of
+    memory there fails the answer, never the launcher. The guided way sends words alone.
 
 21. **The user can have a chat summed up** (`compact`, with a line on what to mind), while it is idle: it holds the
     chat as an answer does, and Stop ends it. The mark is kept with the last answer, and goes if that answer is made
