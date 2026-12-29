@@ -51,8 +51,8 @@ final class Ground {
         /** What stands in it, or null when it is no text short enough to read through. */
         @Nullable String text(@NonNull String path);
 
-        /** Whether it is a script too long for {@link #text} that names what reaches past the app. */
-        default boolean reaches(@NonNull String path) {
+        /** Whether it is a script too long for {@link #text} that names what reaches past the app; {@code abroad}: no shell's or Python's. */
+        default boolean reaches(@NonNull String path, boolean abroad) {
             return false;
         }
 
@@ -557,11 +557,12 @@ final class Ground {
                 return !path.isEmpty() && context.inOwnDir(context.resolve(path));
             }
 
-            @Override public boolean reaches(@NonNull String path) {
+            @Override public boolean reaches(@NonNull String path, boolean abroad) {
                 File file = context.resolve(path);
                 try {
-                    return file.isFile() && file.length() <= LOOKED_THROUGH_MOST && !Files.binary(file)
-                        && PhoneRisk.named(Files.text(file, LOOKED_THROUGH_MOST));
+                    if (!file.isFile() || file.length() > LOOKED_THROUGH_MOST || Files.binary(file)) return false;
+                    String text = Files.text(file, LOOKED_THROUGH_MOST);
+                    return abroad ? PhoneRisk.namedAbroad(text) : PhoneRisk.named(text);
                 } catch (IOException | RuntimeException e) {
                     return false;
                 }

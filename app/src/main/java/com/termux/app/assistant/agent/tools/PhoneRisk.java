@@ -25,6 +25,8 @@ final class PhoneRisk {
     /** Reach past what the app itself may do. */
     private static final Pattern REACHES = Pattern.compile(
         "(?<![\\w$.-])((?:termux-)?adb|rish|(?:termux-)?fastboot|su|tsu|sudo|tsudo|doas)(?![\\w-]|\\.[A-Za-z])");
+    private static final Pattern ABROAD = Pattern.compile("(?<![\\w$.-])((?:termux-)?adb|rish|(?:termux-)?fastboot|tsu|sudo|tsudo|doas)(?![\\w-]|\\.[A-Za-z])"
+        + "|[\"'`;&|/(]\\s*su(?=[\"'`]|\\s+[-\\w])");
     /** A program that is itself to be worked out: {@code $R -c reboot}. */
     private static final Pattern HELD = Pattern.compile("(^|[;&|\\n(])[ \\t]*+\"?\\$[({\\w]");
     /** Erases all of the phone, however it is asked for. */
@@ -46,6 +48,11 @@ final class PhoneRisk {
     /** Whether {@code text}, a script, names a program that reaches past the app. */
     static boolean named(@NonNull String text) {
         return REACHES.matcher(text).find() || OWN_ROOT.matcher(text).find();
+    }
+
+    /** The same for a program in another language, where {@code su} is a short name as any: there it counts as a command alone. */
+    static boolean namedAbroad(@NonNull String text) {
+        return ABROAD.matcher(text).find() || OWN_ROOT.matcher(text).find();
     }
 
     /** Whether a command reaches past the app in a way its parts do not show. */

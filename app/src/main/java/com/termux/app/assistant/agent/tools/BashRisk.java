@@ -629,40 +629,37 @@ public final class BashRisk {
 
     /**
      * A program in a language that is not followed here: node's, perl's, ruby's. What it is told in so many words
-     * counts, wherever it stands: after {@code -e}, in a file, or in what it is given to read. READ when it reaches
-     * nowhere past the app. A file it only works on may tell of anything: naming rish there asks, and is never refused.
+     * counts. READ when it reaches nowhere past the app. A file it only works on may tell of anything: naming rish
+     * there asks, and is never refused.
      */
     private static Risk foreign(String name, String[] rest, @Nullable Supplier<String> input, Ground here) {
-        StringBuilder program = new StringBuilder();
-        boolean found = false, unread = false;
-        for (int i = 0; i + 1 < rest.length; i++) {
-            if (!rest[i].matches("-[a-zA-Z0-9]*[eE]|--eval|--print") && !(rest[i].equals("-p") && name.equals("node"))
-                && !(rest[i].equals("-r") && name.equals("php"))) continue;
-            program.append(rest[++i]).append('\n');
-            found = true;
+        ForeignProgram program = new ForeignProgram(name, rest);
+        Risk worst = program.written.length() > 0 ? foreign(program.written.toString(), here) : Risk.READ;
+        if (program.file != null) {
+            for (String file : here.filled(program.file)) {
+                String text = here.text(file);
+                if (text != null) worst = max(worst, foreign(text, here.script(file)));
+                else if (here.look.reaches(here.whole(file), true)) {
+                    here.says("A long script that names rish, adb or root");
+                    worst = max(worst, Risk.ALWAYS);
+                }
+            }
         }
-        for (int i = 0; i < rest.length && !found; i++) {
-            if (rest[i].startsWith("-")) continue;
-            String text = here.text(rest[i]);
-            unread = text == null && here.look.reaches(here.whole(rest[i]));
-            if (text != null) program.append(text);
-            found = text != null || unread;
+        String given = program.read && input != null ? input.get() : null;
+        if (given != null) worst = max(worst, foreign(given, here));
+        for (String word : rest) {
+            if (worst.compareTo(Risk.ALWAYS) >= 0) break;
+            String text = word.equals(program.file) || word.startsWith("-") ? null : here.text(word);
+            if (text != null && PhoneRisk.namedAbroad(text)) worst = Risk.ALWAYS;
         }
-        if (!found && input != null) {
-            String given = input.get();
-            if (given != null) program.append(given);
-        }
-        if (PhoneRisk.forbids(program.toString())) return Risk.NEVER;
-        return unread || PhoneRisk.named(program.toString()) || mentions(rest, here) ? Risk.ALWAYS : Risk.READ;
+        return worst;
     }
 
-    /** Whether the program in {@code rest}, a file or written out, names what reaches past the app. */
-    private static boolean mentions(String[] rest, Ground here) {
-        for (String word : rest) {
-            String text = word.startsWith("-") ? null : here.text(word);
-            if (PhoneRisk.named(text == null ? word : text)) return true;
-        }
-        return false;
+    private static Risk foreign(String text, Ground here) {
+        // Without a way past the app its words are of something else: a factory_reset of somebody's lamps.
+        if (!here.phone && !PhoneRisk.namedAbroad(text)) return Risk.READ;
+        for (String line : text.split("\n")) if (PhoneRisk.namedAbroad(line)) here.shows(line.trim());
+        return PhoneRisk.forbids(text) ? Risk.NEVER : Risk.ALWAYS;
     }
 
     /** {@code risk}, or a question where the script {@code text} names what reaches past the app; its lines are shown. */
@@ -737,13 +734,13 @@ public final class BashRisk {
     private static Risk script(String named, boolean byShell, Ground here) {
         String text = here.tooDeep() ? null : here.text(named);
         // Too long or too deep to be followed, it is still looked through for those names.
-        if (text == null) return here.look.reaches(here.whole(named)) ? Risk.ALWAYS : Risk.READ;
+        if (text == null) return here.look.reaches(here.whole(named), false) ? Risk.ALWAYS : Risk.READ;
         String first = text.startsWith("#!") ? text.substring(0, Math.max(0, text.indexOf('\n'))) : "";
         if (!byShell && (named.endsWith(".py") || first.contains("python"))) return PythonRisk.of(text, here.script(named));
         if (!byShell && !named.endsWith(".sh") && !named.endsWith(".bash") && !named.endsWith(".zsh")
             // With no first line that names its language, a shell runs it as its own.
             && !first.isEmpty() && !first.endsWith("sh") && !first.contains("sh ")) {
-            return PhoneRisk.forbids(text) ? Risk.NEVER : script(Risk.READ, text, here.script(named));
+            return foreign(text, here.script(named));
         }
         int slash = named.lastIndexOf('/');
         Ground within = here.script(named);
@@ -773,7 +770,7 @@ public final class BashRisk {
 
     private static Risk program(String named, Ground here) {
         String text = here.tooDeep() ? null : here.text(named);
-        return text == null ? here.look.reaches(here.whole(named)) ? Risk.ALWAYS : Risk.CHANGE : max(Risk.CHANGE, PythonRisk.of(text, here.script(named)));
+        return text == null ? here.look.reaches(here.whole(named), false) ? Risk.ALWAYS : Risk.CHANGE : max(Risk.CHANGE, PythonRisk.of(text, here.script(named)));
     }
 
     /** {@code /usr/bin/rm} is {@code rm}. */

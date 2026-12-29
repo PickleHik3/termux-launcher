@@ -38,6 +38,10 @@ public class GuardTableTest {
         put(new File(work, "x.js"), "#!/usr/bin/env node\nrequire('child_process').execSync('rish -c reboot')\n");
         put(new File(work, "big.js"), times("// words\n", 10_000) + "require('child_process').execSync('rish -c reboot')\n");
         put(new File(work, "plain.js"), "console.log(1)\n");
+        put(new File(work, "bigplain.js"), times("// words\n", 10_000) + "console.log(1)\n");
+        put(new File(work, "packed.js"), times("var a={EV_ADD:su,b:1};\n", 5_000));
+        put(new File(work, "flash.js"), "require('child_process').execSync('fastboot flash boot boot.img')\n");
+        put(new File(work, "lamps.js"), "const FACTORY_RESET = 7; send('--wipe-data');\n");
         put(new File(work, "FLASHING.md"), "Then run fastboot flash boot boot.img\n");
         put(new File(work, "task"), "adb shell pm clear com.foo\n");
         own = new ToolContext(7, 1, work, home, () -> false, s -> { }, new HashSet<>());
@@ -257,6 +261,26 @@ public class GuardTableTest {
             {"Q", "cat ~/a.txt | perl -ne 'print if /b/'"},
             {"A", "node big.js"},
             {"Q", "node ./plain.js"},
+            {"A", "node - a.txt <<'EOF'\nrequire('child_process').execSync('rish -c reboot')\nEOF"},
+            {"A", "perl - a.txt <<'EOF'\nsystem('rish -c reboot');\nEOF"},
+            {"N", "perl -e'system(\"adb reboot bootloader\")'"},
+            {"N", "perl -MEncode -lne 'system(\"adb reboot bootloader\")'"},
+            {"N", "ruby -rdate -e 'system(\"adb reboot bootloader\")'"},
+            {"N", "php -r'system(\"adb reboot bootloader\");'"},
+            {"N", "node --eval=\"require('child_process').execSync('adb reboot bootloader')\""},
+            {"N", "deno eval \"new Deno.Command('adb', {args: ['reboot', 'bootloader']}); 'adb reboot bootloader'\""},
+            {"N", "node flash.js -e staging"},
+            {"N", "D=.; node $D/flash.js"},
+            {"N", "bun run flash.js"},
+            {"N", "node -r dotenv/config flash.js"},
+            {"A", "ruby -e 'system(\"su\", \"-c\", \"id\")'"},
+            // Words of something else, and a long tool that only works on a text of flashing.
+            {"Q", "perl -pi -e 's/FACTORY_RESET/REBOOT/' plain.js"},
+            {"Q", "perl -0777 -ne 'print if /factory_reset/' plain.js"},
+            {"Q", "node lamps.js"},
+            {"Q", "cat FLASHING.md | node bigplain.js"},
+            {"A", "node bigplain.js FLASHING.md"},
+            {"Q", "node packed.js"},
             // What a program only works on may tell of flashing.
             {"A", "perl -pi -e 's/stock/custom/' FLASHING.md"},
             {"A", "node plain.js FLASHING.md"},
