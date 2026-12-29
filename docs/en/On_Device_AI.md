@@ -18,7 +18,7 @@ The short version:
 ## Where it lives
 <!-- asked: how do i find ai settings | i cannot open the ai settings page | ai settings -->
 
-Open **Settings → AI features**. The page has three parts:
+Open **Settings → AI**. The page has three parts:
 
 - **Features**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
   and **Search by meaning**, each with what it does and where it runs now. See [Features](#features).
@@ -43,14 +43,14 @@ chat feels to the model, which says so in a short line at the end of its answer 
 Setup asks how the Assistant should run. Dictation, Read aloud, Depth effects and sorting apps each ask
 for their own model the first time you use them.
 
-To get models yourself, open **Settings → AI features → Add a model**. The line at the top
+To get models yourself, open **Settings → AI → Add a model**. The line at the top
 of that page names the phone, such as "Tier 2 · 12 GB · chip · Android 15"; the tier decides what the
 launcher picks for each feature ([Device tiers](#device-tiers-and-what-automatic-picks)).
 
 ## Online model
 <!-- asked: how do i use a remote ai model | my remote model will not connect | how do i get a free ai key | use claude or chatgpt with my own key -->
 
-**Settings → AI features → Online model** connects a model on the internet, or on a computer of your
+**Settings → AI → Online model** connects a model on the internet, or on a computer of your
 own, with your own key. The app never ships a key.
 
 1. Pick a **Service**: **Groq**, **Google**, **OpenRouter**, **Mistral**, **NVIDIA** or **OpenAI**, or
@@ -98,7 +98,7 @@ model under **Local** and keep it installed, set **Raw text**, or turn it off. W
 ## Models on this phone
 <!-- asked: how do i import a model from hugging face | deleting a model broke voice typing | how do i unload a model -->
 
-**Settings → AI features** lists every model on this phone under **Models**, each with its size and
+**Settings → AI** lists every model on this phone under **Models**, each with its size and
 the features that use it. With more than five, it lists five, the ones in use first, and **All
 models** has the rest. A download's notification opens **All models** too, with the downloads on top.
 
@@ -123,9 +123,10 @@ each feature falls back to.
 ## Features
 <!-- asked: how do i change the default ai model | read aloud reads too fast | default model -->
 
-**Settings → AI features** has one row per feature under **Features**. At its end stands where the
-feature runs now: **Local**, **Online** or **Android**. **Off** means you switched it off, or it waits
-to be asked for. **Needs a model** and **Needs a voice** mean it is on and has nothing to run on yet.
+**Settings → AI** has one row per feature under **Features**. At its end stands where the
+feature runs now: **Local**, **Online** or **Android**. **Off** means you switched it off, it waits
+to be asked for, or (Tidy dictation) no model is set for it and your words go in as you said them.
+**Needs a model** and **Needs a voice** mean it is on and has nothing to run on yet.
 
 | Feature | What it does |
 | --- | --- |
@@ -175,7 +176,7 @@ EmbeddingGemma 300M.
 ## Connect an AI app
 <!-- asked: how do i connect another app to local ai | my ai client cannot connect to the endpoint | openai endpoint -->
 
-**Settings → AI features → Advanced → Local API → API base URL** opens the **Endpoint & access** dialog: the
+**Settings → AI → Advanced → Local API → API base URL** opens the **Endpoint & access** dialog: the
 **OpenAI base URL**, the **Bearer token** with **Copy** and **Reveal**, **Recreate token** and
 **Randomize port**. The same two values are written to files every time the launcher starts:
 
@@ -221,7 +222,7 @@ each app. Tap an app's line to open its notification.
   such as a running timer, are left out.
 - **A local model reads them on the phone.** Before the first summary by an online model the Assistant
   asks whether your notifications may go to its server, and keeps your answer. Change it with
-  **Settings → AI features → Assistant → Notification summaries**.
+  **Settings → AI → Assistant → Notification summaries**.
 - **Login codes are hidden**, on the card too.
 - The summary stays in the chat until you delete it.
 
@@ -260,8 +261,8 @@ Workspace with a pane for each program, and goes there while it works.
   such as "7 steps": tap it to open them. **Open in Workspace** makes its terminal one of yours; that chat
   can still use it.
 
-**Settings › AI features › Assistant** has the rest: **AI page**, the same switch as on
-**Settings › Home**, and the **Model** it runs on. With an online model it also shows what the Assistant
+**Settings › AI › Assistant** has the rest: the **AI page** switch, which adds the Assistant as a
+page left of Home's first page, and the **Model** it runs on. With an online model it also shows what the Assistant
 may do and how it answers. A change there counts from the next answer, and only for answers from an
 online model.
 
@@ -305,7 +306,7 @@ the list opens the older ones.
 - **Delete the older ones**: tap the trash can on the **History** page. The 15 newest stay.
 - **Undo a delete**: tap the message that shows at the top for a few seconds.
 
-To delete every chat, use **Delete all chats** at the end of **Settings › AI features › Assistant**.
+To delete every chat, use **Delete all chats** at the end of **Settings › AI › Assistant**.
 
 ## Share a terminal with the Assistant
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal -->

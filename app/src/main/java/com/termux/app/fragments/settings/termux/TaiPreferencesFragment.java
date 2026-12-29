@@ -43,7 +43,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Settings › AI features, the hub: what it can do (one row per feature, saying what you get and where
+ * Settings › AI, the hub: what it can do (one row per feature, saying what you get and where
  * it runs now), the models it runs on (the online one and those on this phone, by name, and which
  * goes first), and Advanced. A feature's own settings are on its page. Nothing secret is shown here;
  * the pages that show a key or the endpoint keep themselves out of screenshots.

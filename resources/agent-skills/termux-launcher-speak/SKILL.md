@@ -18,7 +18,7 @@ tai speak --out "${TMPDIR:-$HOME}/tl-speak-check.wav" "Ready." 2>&1; rm -f "${TM
 The second line makes the audio without playing it. `Saved …` means speech works.
 
 - `tts_model_not_installed`: tell the user, in writing, to install **KittenTTS Nano** from
-  Settings → AI features → Local model → Get models → Read aloud, and carry on in writing only.
+  Settings → AI → Add a model → Read aloud, and carry on in writing only.
   Check again when they say it is installed.
 - No `tai`, or any other error: tell the user in writing that speech is not available here, quote
   the error in one line, and carry on in writing only.

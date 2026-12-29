@@ -103,6 +103,27 @@ public class TrmxSettingsIndexTest {
         assertEquals(java.util.Collections.emptyList(), lost);
     }
 
+    /**
+     * The AI page switch is a setting of the AI group whose row is on the Assistant's page: found by
+     * the words people say for it, once, and opened on that page's row.
+     */
+    @Test
+    public void theAiPageSwitchIsFoundByItsWordsOnTheAssistantsPage() {
+        TrmxSettingsSearch search = TrmxSettingsIndex.build(context);
+        TrmxSettingsSearch.Entry hit = null;
+        for (TrmxSettingsSearch.Entry each : search.search("remove the assistant page", 20)) {
+            if (SettingDeclarations.HOME_AI_PAGE.id.equals(each.id)) hit = each;
+        }
+        assertNotNull("not found by a phrase of the setting's", hit);
+        assertEquals(TrmxSettingsSearch.Kind.PAGE_ROW, hit.kind);
+        assertEquals("com.termux.app.fragments.settings.termux.AssistantPreferencesFragment", hit.page);
+        assertEquals("terl_ai_page", hit.key);
+        assertEquals(TrmxSettingsTree.Group.AI, hit.group);
+        int rows = 0;
+        for (TrmxSettingsSearch.Entry each : search.entries()) if ("terl_ai_page".equals(each.key)) rows++;
+        assertEquals("the row is one entry, not also a row of its page", 1, rows);
+    }
+
     @Test
     public void underTerminalEveryHomeHitCarriesTheHomeIsOffNote() {
         TrmxSettings.registry(context).set(com.termux.app.settings.UseAsAdapter.ID,

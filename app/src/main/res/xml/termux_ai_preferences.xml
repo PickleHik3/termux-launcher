@@ -1,4 +1,4 @@
-<!-- Settings › AI features: what it can do, the models it runs on, and the rest behind Advanced. -->
+<!-- Settings › AI: what it can do, the models it runs on, and the rest behind Advanced. -->
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <!-- One row per feature: what you get, and where it runs now. -->

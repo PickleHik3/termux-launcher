@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="trmx_settings_group_home">Главный экран</string>
-    <string name="trmx_settings_group_home_summary">Страницы, значки, меню приложений, уведомления и страница ИИ</string>
+    <string name="trmx_settings_group_home_summary">Страницы, значки, меню приложений и уведомления</string>
     <string name="trmx_settings_group_gestures">Жесты</string>
     <string name="trmx_settings_group_gestures_summary">Свайпы и нажатия на Dock, главном экране и в терминале</string>
     <string name="trmx_settings_heading_gestures_dock">Dock</string>
@@ -9,7 +9,7 @@
     <string name="trmx_settings_heading_gestures_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Окна, терминалы и приложения Linux</string>
-    <string name="trmx_settings_group_ai">Функции ИИ</string>
+    <string name="trmx_settings_group_ai">ИИ</string>
     <string name="trmx_settings_group_ai_summary">Онлайн- и локальные модели и где они используются</string>
     <string name="trmx_settings_group_keyboard">Клавиатура и ввод</string>
     <string name="trmx_settings_group_keyboard_summary">Клавиатуры, доп. клавиши и диктовка</string>

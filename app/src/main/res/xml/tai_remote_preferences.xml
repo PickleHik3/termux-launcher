@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AI features › Online model. Every row is non-persistent: TaiRemotePreferencesFragment reads
+<!-- Settings › AI › Online model. Every row is non-persistent: TaiRemotePreferencesFragment reads
      and writes TaiRemoteSettings, which keeps the key out of plain prefs. -->
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 

@@ -152,7 +152,7 @@ None of these are needed for the launcher and terminal:
   font picker is **Settings → Workspace → Terminal fonts**; see [Terminal fonts](Terminal_Fonts.md).
 - **Shizuku** or root: optional privileged access, used for example by double-tap to lock. See
   [Permissions and Shizuku](Shizuku.md).
-- **AI features**: online and local models under **Settings → AI features**. See
+- **AI**: online and local models under **Settings → AI**. See
   [On-device AI](On_Device_AI.md).
 - **`tlstore`**: the launcher's tool store, for extras such as fastfetch, the sigye clock, Claude
   Code and kitten. See [tlstore](Tlstore.md).

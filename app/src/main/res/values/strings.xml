@@ -3128,9 +3128,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, store, install, binaries, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">On-device AI</string>
     <string name="help_topic_ai_summary">Models run on the phone, and programs in the terminal reach them like any OpenAI-compatible service.</string>
-    <string name="help_topic_ai_action">Open Settings, AI features, Add a model, to download a model.</string>
+    <string name="help_topic_ai_action">Open Settings, AI, Add a model, to download a model.</string>
     <string name="help_topic_ai_step1">Run tai in a terminal to talk to the model that is loaded.</string>
-    <string name="help_topic_ai_step2">AI features lists your models. Open one to see whether it is loaded.</string>
+    <string name="help_topic_ai_step2">Settings › AI lists your models. Open one to see whether it is loaded.</string>
     <string name="help_topic_ai_aliases">ai, on-device ai, model, llm, tai, local, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">GUI apps</string>
     <string name="help_topic_gui_apps_summary">Graphical apps from the termux-x11 repository open in the display window.</string>

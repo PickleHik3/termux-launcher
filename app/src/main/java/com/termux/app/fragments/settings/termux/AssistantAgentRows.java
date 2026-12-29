@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Settings › AI features › Assistant: the rows for what an online model may do and what its answers
+ * Settings › AI › Assistant: the rows for what an online model may do and what its answers
  * are made with. Most save themselves through the registry; the two here do not fit a plain row.
  */
 final class AssistantAgentRows {
