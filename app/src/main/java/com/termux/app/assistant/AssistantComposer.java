@@ -541,7 +541,7 @@ final class AssistantComposer extends FrameLayout {
         int inset = AssistantUi.dp(this, (LINE_DP - DISC_DP) / 2f);
         button.setBackground(new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(stops ? palette.onSurface : palette.onPrimary, 51)),
-            AssistantUi.disc(fill), null), inset));
+            AssistantUi.fill(fill, discCornerPx()), null), inset));
         // After the background, which sets one of its own.
         int pad = AssistantUi.dp(this, (LINE_DP - 22) / 2f);
         button.setPadding(pad, pad, pad, pad);
@@ -549,6 +549,17 @@ final class AssistantComposer extends FrameLayout {
         button.setImageResource(stops ? R.drawable.ic_assistant_stop : sends ? R.drawable.ic_assistant_send : R.drawable.ic_assistant_mic);
         button.setContentDescription(getContext().getString(stops ? R.string.assistant_stop : sends ? R.string.assistant_send
             : R.string.assistant_dictate));
+    }
+
+    private boolean square;
+
+    /** Its filled buttons are square, as what stands beside it in a TFT's case is; the next dress shows it. */
+    void setSquare(boolean square) {
+        this.square = square;
+    }
+
+    private float discCornerPx() {
+        return AssistantUi.dp(this, square ? com.termux.app.chrome.RetroCaseSkin.TFT_CORNER_DP : DISC_DP / 2f);
     }
 
     /** What a button shows when it is pressed: a disc no wider than itself. */
@@ -606,7 +617,7 @@ final class AssistantComposer extends FrameLayout {
         AssistantUi.tint(cancel, p.onSurface);
         AssistantUi.body(listeningText, p.onSurfaceVariant);
         AssistantUi.labelSmall(done, p.onPrimary);
-        done.setBackground(AssistantUi.fill(p.primary, AssistantUi.dp(this, DISC_DP / 2f)));
+        done.setBackground(AssistantUi.fill(p.primary, discCornerPx()));
         bars.setColor(p.primary);
         dressModel();
         buttonDoes = 0;

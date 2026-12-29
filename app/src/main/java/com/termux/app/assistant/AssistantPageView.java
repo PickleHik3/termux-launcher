@@ -194,6 +194,7 @@ public class AssistantPageView extends PaneContentFrame
     private void dressField() {
         android.graphics.drawable.Drawable plate = fieldDocked || host.dock() == null ? null : host.dock().plate();
         boolean dock = dockInk != 0 && (fieldDocked || plate != null);
+        chat.composer().setSquare(host.effect().style == com.termux.app.terminal.PaneRetroStyle.TFT);
         chat.composer().applyPalette(dock ? AssistantInk.onBar(themePalette == null ? palette : themePalette, dockInk, dockAccent) : palette,
             fieldDocked, plate);
     }

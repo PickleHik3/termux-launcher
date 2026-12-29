@@ -18,7 +18,7 @@ in an effect it stayed glass, with its Dock in glass, so one swipe led from one 
    sheet of dots draws what the effect is made of, and the words stay sharp and flat on top.
    - *CRT*: the tube's lines and glow lie over the dots and the face, under the words. Every colour of the page is
      what the tube makes of it, by the panes' own rule. The page stands in the panes' charcoal cabinet.
-   - *TFT*: the dots are square cells, under the panel's grid.
+   - *TFT*: the dots are square cells, under the panel's grid, and the field's button is square with the Dock's.
    - *Starfield*: the panes' sky lies under the dots, bright round the face and quiet behind the words. On a slide
      each depth stays behind as in a pane.
 2. **`terminal.effect_assistant`, "Effect on the Assistant".** On for a new install, off for one that is updated:
