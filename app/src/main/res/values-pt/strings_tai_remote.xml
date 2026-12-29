@@ -4,11 +4,15 @@
 
     <string name="tai_remote_service_header">Serviço</string>
     <string name="tai_remote_provider_custom">Personalizado</string>
-    <string name="tai_remote_note_groq">Rápido, com algumas centenas de pedidos por dia.</string>
-    <string name="tai_remote_note_google">O Google pode ler o que você envia e usar para melhorar seus produtos. Não permitido na UE, no Reino Unido nem na Suíça.</string>
-    <string name="tai_remote_note_openrouter">Cerca de 50 pedidos grátis por dia.</string>
-    <string name="tai_remote_note_mistral">O plano gratuito pode usar o que você envia para melhorar os modelos.</string>
-    <string name="tai_remote_note_nvidia">Modelos fortes. O cadastro exige um número de telefone aceito por eles.</string>
+    <string name="tai_remote_line_groq">Chave grátis · rápido, algumas centenas de pedidos por dia</string>
+    <string name="tai_remote_line_google">Chave grátis · o Google pode usar o que você envia · não na UE, no Reino Unido nem na Suíça</string>
+    <string name="tai_remote_line_openrouter">Chave grátis · cerca de 50 pedidos por dia</string>
+    <string name="tai_remote_line_mistral">Chave grátis · pode usar o que você envia para melhorar os modelos</string>
+    <string name="tai_remote_line_nvidia">Chave grátis · modelos fortes · exige um número de telefone aceito por eles</string>
+    <string name="tai_remote_line_paid">Chave paga</string>
+    <string name="tai_remote_line_custom">Compatível com OpenAI / Anthropic</string>
+    <string name="tai_remote_service_in_use">%1$s · em uso</string>
+    <string name="tai_remote_services_lede">Escolha um serviço. A chave é sua.</string>
 
     <string name="tai_remote_get_free_key_title">Obter uma chave grátis</string>
     <string name="tai_remote_get_key_title">Obter uma chave</string>

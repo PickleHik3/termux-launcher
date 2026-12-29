@@ -53,11 +53,17 @@ launcher picks for each feature ([Device tiers](#device-tiers-and-what-automatic
 **Settings → AI → Online model** connects a model on the internet, or on a computer of your
 own, with your own key. The app never ships a key.
 
-1. Pick a **Service**: **Groq**, **Google**, **OpenRouter**, **Mistral**, **NVIDIA**, **OpenAI** or
-   **Anthropic**, or **Custom** for any other address.
-2. Tap **Get a free key**, make a key on the service's page, and copy it.
-3. Tap **Your key** and paste it. The launcher picks a model, checks that it answers and says
-   whether it understands images.
+1. Pick a service from the list: **Groq**, **Google**, **OpenRouter**, **Mistral**, **NVIDIA**, **OpenAI** or
+   **Anthropic**, or **Custom** for any other address. Each line says whether its key is free and what
+   to know before you use it.
+2. Tap **Get a free key** (**Get a key** for OpenAI and Anthropic, whose keys are paid), make a key on the
+   service's page, and copy it.
+3. Tap **Your key** and paste it. With a free key the launcher picks a model; with a paid one you pick it
+   from the service's list. It then checks that the model answers and says whether it understands images.
+
+Once a service is set up, the page opens on it. Its **Service** row names it and opens the list again,
+where a tick marks the service in use. Looking at another service changes nothing until you save a key
+(or Custom's address) for it.
 
 - **Model** changes the model: it is picked from the service's list, or typed when there is none. The
   model's name in the [Assistant's Dock](#the-assistants-dock) changes it too: it lists the online models you used last and the
@@ -65,8 +71,8 @@ own, with your own key. The app never ships a key.
 - **Custom** takes the address of a service or of a server on your network, such as Ollama. Plain
   `http://` is allowed only for this phone and your own network, and a server there usually needs no key.
 - **Format** is there for a **Custom** address. The launcher works with servers that are OpenAI compatible
-  and with Anthropic Messages ones, such as `https://api.anthropic.com` with a Claude key, and finds out which
-  one it has. Set it yourself if it guesses wrong.
+  and with Anthropic Messages ones, and finds out which one it has. Set it yourself if it guesses wrong.
+  Anthropic's own address is the **Anthropic** service, which needs no format set.
 - **Test connection** sends one short message and says what is wrong when it fails: the key, the
   plan's limit, or the connection.
 - **Remove** forgets the address, key and model. The key is stored encrypted on the phone.

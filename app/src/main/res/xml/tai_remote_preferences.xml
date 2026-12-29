@@ -3,11 +3,21 @@
      and writes TaiRemoteSettings, which keeps the key out of plain prefs. -->
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- The list of services, filled by the fragment: shown while none is set up, and from the
+         Service row. The rows under it show for one service at a time. -->
+    <com.termux.app.fragments.settings.SettingsFootnotePreference
+        app:key="tai_remote_services_lede"
+        app:summary="@string/tai_remote_services_lede"/>
+    <PreferenceCategory
+        app:key="tai_remote_services"
+        app:title="@string/tai_remote_service_header"/>
+
     <PreferenceCategory
         app:key="tai_remote_server"
         app:title="@string/tai_remote_service_header">
-        <com.termux.app.fragments.settings.termux.TaiServicePreference
-            app:key="tai_remote_service"/>
+        <Preference
+            app:key="tai_remote_service"
+            app:persistent="false"/>
     </PreferenceCategory>
 
     <PreferenceCategory app:key="tai_remote_model_category">

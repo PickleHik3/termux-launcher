@@ -4,11 +4,15 @@
 
     <string name="tai_remote_service_header">Сервис</string>
     <string name="tai_remote_provider_custom">Своё</string>
-    <string name="tai_remote_note_groq">Быстро, несколько сотен запросов в день.</string>
-    <string name="tai_remote_note_google">Google может читать то, что вы отправляете, и использовать это для улучшения своих продуктов. Запрещено в ЕС, Великобритании и Швейцарии.</string>
-    <string name="tai_remote_note_openrouter">Около 50 бесплатных запросов в день.</string>
-    <string name="tai_remote_note_mistral">На бесплатном тарифе отправленное может использоваться для улучшения моделей.</string>
-    <string name="tai_remote_note_nvidia">Сильные модели. Для регистрации нужен подходящий номер телефона.</string>
+    <string name="tai_remote_line_groq">Бесплатный ключ · быстро, несколько сотен запросов в день</string>
+    <string name="tai_remote_line_google">Бесплатный ключ · Google может использовать отправленное · не в ЕС, Великобритании и Швейцарии</string>
+    <string name="tai_remote_line_openrouter">Бесплатный ключ · около 50 запросов в день</string>
+    <string name="tai_remote_line_mistral">Бесплатный ключ · отправленное может использоваться для улучшения моделей</string>
+    <string name="tai_remote_line_nvidia">Бесплатный ключ · сильные модели · нужен подходящий номер телефона</string>
+    <string name="tai_remote_line_paid">Платный ключ</string>
+    <string name="tai_remote_line_custom">Совместимо с OpenAI / Anthropic</string>
+    <string name="tai_remote_service_in_use">%1$s · используется</string>
+    <string name="tai_remote_services_lede">Выберите сервис. Ключ у вас свой.</string>
 
     <string name="tai_remote_get_free_key_title">Получить бесплатный ключ</string>
     <string name="tai_remote_get_key_title">Получить ключ</string>

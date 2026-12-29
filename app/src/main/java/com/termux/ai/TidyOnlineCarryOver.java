@@ -24,14 +24,15 @@ public final class TidyOnlineCarryOver {
     private TidyOnlineCarryOver() {}
 
     /**
-     * Whether Tidy dictation went online by itself before: its switch on, Automatic, an online model
-     * set up, and that model either going first ("Use first") or standing in because no model on the
-     * phone could tidy.
+     * Whether Tidy dictation went online by itself before: its switch on, on Automatic, an online
+     * model set up, and that model either going first ("Use first") or standing in because no model
+     * on the phone could tidy. {@code automatic}: no pick, or a pick of a model that is gone, which
+     * was read as Automatic.
      */
     @VisibleForTesting
-    static boolean wentOnline(boolean tidyOn, @Nullable String pick, boolean onlineSetUp, boolean onlineFirst,
+    static boolean wentOnline(boolean tidyOn, boolean automatic, boolean onlineSetUp, boolean onlineFirst,
                               boolean aLocalModelTidies) {
-        return tidyOn && (pick == null || pick.isEmpty()) && onlineSetUp && (onlineFirst || !aLocalModelTidies);
+        return tidyOn && automatic && onlineSetUp && (onlineFirst || !aLocalModelTidies);
     }
 
     /** Once per install, at start-up. Never throws. */
@@ -43,21 +44,18 @@ public final class TidyOnlineCarryOver {
             SharedPreferences store = prefs.getSharedPreferences();
             if (store == null || store.getBoolean(KEY_DONE, false)) return;
             TaiRemoteSettings online = new TaiRemoteSettings(app);
-            boolean tidyOn = prefs.isInAppKeyboardVoicePolishEnabled();
-            String pick = prefs.getInAppKeyboardVoicePolishModelId();
-            boolean setUp = online.isConfigured();
-            if (!wentOnline(tidyOn, pick, setUp, true, false)) {
-                finish(prefs, null);
-            } else if (online.prefersRemote()) {
-                finish(prefs, online.modelId());
+            String pick = pick(prefs);
+            boolean chosen = TaiFunctionModels.VALUE_OFF.equals(pick) || TaiFunctionModels.isRemote(pick);
+            if (!prefs.isInAppKeyboardVoicePolishEnabled() || !online.isConfigured() || chosen) {
+                finish(prefs, pick, null);
+            } else if (pick.isEmpty() && online.prefersRemote()) {
+                finish(prefs, pick, online.modelId());
             } else {
-                // Local goes first: it went online only where no model on the phone tidies. Reading
-                // those is not for this thread.
+                // Whether a picked model is still there, and whether one on the phone tidies, come
+                // from the installed models: not a read for this thread.
                 new Thread(() -> {
                     try {
-                        boolean local = TaiFunctionModels.forContext(app)
-                            .resolve(TaiFunction.TIDY_DICTATION).modelId != null;
-                        finish(prefs, wentOnline(tidyOn, pick, setUp, false, local) ? online.modelId() : null);
+                        lookAtInstalled(app, prefs, online, pick);
                     } catch (Throwable t) {
                         Logger.logStackTraceWithMessage(LOG_TAG, "Tidy dictation's online check failed", t);
                     }
@@ -68,8 +66,27 @@ public final class TidyOnlineCarryOver {
         }
     }
 
-    private static void finish(@NonNull TermuxAppSharedPreferences prefs, @Nullable String onlineModel) {
-        if (onlineModel != null && !onlineModel.isEmpty()) {
+    /** The cases that need the installed models. Not for the main thread. */
+    @VisibleForTesting
+    static void lookAtInstalled(@NonNull Context app, @NonNull TermuxAppSharedPreferences prefs,
+                                @NonNull TaiRemoteSettings online, @NonNull String pick) {
+        TaiFunctionModels.Resolution now = TaiFunctionModels.forContext(app).resolve(TaiFunction.TIDY_DICTATION);
+        // A picked model that is gone was read as Automatic, and still is.
+        boolean automatic = pick.isEmpty() || now.source != TaiFunctionModels.Source.PICK;
+        boolean went = wentOnline(true, automatic, true, online.prefersRemote(), now.modelId != null);
+        finish(prefs, pick, went ? online.modelId() : null);
+    }
+
+    @NonNull
+    private static String pick(@NonNull TermuxAppSharedPreferences prefs) {
+        String pick = prefs.getInAppKeyboardVoicePolishModelId();
+        return pick == null ? "" : pick.trim();
+    }
+
+    /** Stores the online model as the pick, unless the user chose something since {@code readPick}. */
+    private static void finish(@NonNull TermuxAppSharedPreferences prefs, @NonNull String readPick,
+                               @Nullable String onlineModel) {
+        if (onlineModel != null && !onlineModel.isEmpty() && readPick.equals(pick(prefs))) {
             prefs.setInAppKeyboardVoicePolishModelId(TaiFunctionModels.REMOTE_PREFIX + onlineModel);
             Logger.logInfo(LOG_TAG, "Tidy dictation keeps the online model, now as its own pick");
         }

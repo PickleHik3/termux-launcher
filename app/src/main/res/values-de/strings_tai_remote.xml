@@ -4,11 +4,15 @@
 
     <string name="tai_remote_service_header">Dienst</string>
     <string name="tai_remote_provider_custom">Eigener</string>
-    <string name="tai_remote_note_groq">Schnell, mit ein paar Hundert Anfragen am Tag.</string>
-    <string name="tai_remote_note_google">Google kann lesen, was du sendest, und es zur Verbesserung seiner Produkte nutzen. Nicht erlaubt in der EU, in Großbritannien und der Schweiz.</string>
-    <string name="tai_remote_note_openrouter">Etwa 50 kostenlose Anfragen am Tag.</string>
-    <string name="tai_remote_note_mistral">Der kostenlose Tarif darf deine Eingaben zur Verbesserung seiner Modelle nutzen.</string>
-    <string name="tai_remote_note_nvidia">Starke Modelle. Zum Anmelden brauchst du eine Telefonnummer, die akzeptiert wird.</string>
+    <string name="tai_remote_line_groq">Kostenloser Schlüssel · schnell, ein paar Hundert Anfragen am Tag</string>
+    <string name="tai_remote_line_google">Kostenloser Schlüssel · Google darf nutzen, was du sendest · nicht in der EU, in Großbritannien und der Schweiz</string>
+    <string name="tai_remote_line_openrouter">Kostenloser Schlüssel · etwa 50 Anfragen am Tag</string>
+    <string name="tai_remote_line_mistral">Kostenloser Schlüssel · darf deine Eingaben zur Verbesserung seiner Modelle nutzen</string>
+    <string name="tai_remote_line_nvidia">Kostenloser Schlüssel · starke Modelle · braucht eine Telefonnummer, die akzeptiert wird</string>
+    <string name="tai_remote_line_paid">Kostenpflichtiger Schlüssel</string>
+    <string name="tai_remote_line_custom">Kompatibel mit OpenAI / Anthropic</string>
+    <string name="tai_remote_service_in_use">%1$s · in Verwendung</string>
+    <string name="tai_remote_services_lede">Wähle einen Dienst. Den Schlüssel bringst du selbst mit.</string>
 
     <string name="tai_remote_get_free_key_title">Kostenlosen Schlüssel holen</string>
     <string name="tai_remote_get_key_title">Schlüssel holen</string>

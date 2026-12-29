@@ -6,11 +6,15 @@
 
     <string name="tai_remote_service_header">Service</string>
     <string name="tai_remote_provider_custom">Custom</string>
-    <string name="tai_remote_note_groq">Fast, with a few hundred requests a day.</string>
-    <string name="tai_remote_note_google">Google may read what you send and use it to improve its products. Not allowed in the EU, UK or Switzerland.</string>
-    <string name="tai_remote_note_openrouter">About 50 requests a day for free.</string>
-    <string name="tai_remote_note_mistral">The free plan may use what you send to improve its models.</string>
-    <string name="tai_remote_note_nvidia">Strong models. Signing up needs a phone number it accepts.</string>
+    <string name="tai_remote_line_groq">Free key · fast, a few hundred requests a day</string>
+    <string name="tai_remote_line_google">Free key · Google may use what you send · not in the EU, UK or Switzerland</string>
+    <string name="tai_remote_line_openrouter">Free key · about 50 requests a day</string>
+    <string name="tai_remote_line_mistral">Free key · may use what you send to improve its models</string>
+    <string name="tai_remote_line_nvidia">Free key · strong models · needs a phone number it accepts</string>
+    <string name="tai_remote_line_paid">Paid key</string>
+    <string name="tai_remote_line_custom">OpenAI / Anthropic compatible</string>
+    <string name="tai_remote_service_in_use">%1$s · in use</string>
+    <string name="tai_remote_services_lede">Pick a service. You bring your own key.</string>
 
     <string name="tai_remote_get_free_key_title">Get a free key</string>
     <string name="tai_remote_get_key_title">Get a key</string>

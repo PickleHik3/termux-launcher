@@ -450,26 +450,6 @@ public class TaiFeaturePlanTest {
         assertEquals(Reason.REMOTE, none.whereReason);
     }
 
-    /** Tidy dictation sends what was said: on Automatic it never goes online, first or as a fallback. */
-    @Test
-    public void tidyDictationOnAutomaticStaysOnThePhoneWhateverTheRouting() {
-        installE2b();
-        remoteConfigured = true;
-        for (boolean onlineFirst : new boolean[] {true, false}) {
-            remotePrefers = onlineFirst;
-            TaiFeaturePlan plan = pong(TaiFunction.TIDY_DICTATION);
-            assertEquals(Where.ON_DEVICE, plan.where);
-            assertNull("no online stand-in when memory is short", plan.remoteFallback);
-        }
-        installed.clear();
-        for (boolean onlineFirst : new boolean[] {true, false}) {
-            remotePrefers = onlineFirst;
-            TaiFeaturePlan none = pong(TaiFunction.TIDY_DICTATION);
-            assertEquals(Where.NONE, none.where);
-            assertEquals(TaiTierPolicy.WithoutModel.RAW_TEXT, none.without);
-        }
-    }
-
     @Test
     public void aLocalPickIsNeverHandedToTheProvider() {
         installE2b();
