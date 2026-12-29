@@ -55,7 +55,7 @@ run none of what exists. The developer wants pi's extensions to run as they are.
    or later is there, then `npm install --ignore-scripts` of pi at exactly 1.12.0 into
    `~/.assistant/extension-host`. pi packages (`npm:`, `git:`) are installed the same way, each into a
    folder of its own, off until enabled. npm is given `--git=git`: it reads the `.npmrc` of a cloned package, which
-   could else name a program of the package's to run as git while it is installed.
+   could else name a program of the package's to run as git while it is installed. One package is installed at a time.
 10. **Stop reaches the host.** A cancelled request the extension does not let go of ends the whole
     process, which is started again when needed; other chats' calls under way then get an error. That is watched
     apart from the thread that writes to the host, and a host that takes nothing more is ended when a request's time
@@ -85,10 +85,19 @@ run none of what exists. The developer wants pi's extensions to run as they are.
 - What an extension adds joins the answer: a message it sends during the last reply gets one more turn (twenty an
   answer at most), one the answer ended before goes with the next, unless the user stopped it. A choice of tools
   (`setActiveTools`) holds while the code that made it is what is enabled, and a tool registered later is offered.
+- A question is stored as it is sent and then shown to `input`: what the hook makes of it takes its place, and a
+  handled one is removed and said so (`Listener.onHandled`). A held question is shown when it is sent, a steered one
+  as the model is about to get it, each once; which are still to be shown is kept in the database. A typed `/name` of
+  an enabled extension is run and not asked, also steered in (pi refuses it there); the user's template of the name
+  comes first, which the diagnostics say. What a command or hook asks meanwhile follows once the chat is free.
+- A summary the user asks for runs `session_before_compact` (reason `manual`, with their words as
+  `customInstructions`) and `session_compact`.
+- The first picture a tool returns reaches a model that takes images, copied and bounded as `read`'s are; it crosses
+  the pipe with its bytes only while the line stays under 7 MB. Other pictures are named.
 - Partly: `sendMessage` while nothing runs and with `triggerTurn` asks its words as a question;
   messages' images are named, not passed on; `turn_end`'s entries and `message_end`'s replacement are
   ignored; tool arguments are not checked against the schema; `compact`'s own instructions are not
-  used; a question held for a model that is not ready is not shown to `input`; `terminate` of a
+  used; `terminate` of a
   blocked call ends the answer only when all calls of the reply ask to.
 - Only agent answers have extensions; a model on the phone and a model without tools do not.
 - Not supported, and said in the diagnostics when listened to: `before_provider_headers`,
@@ -119,8 +128,8 @@ Enabling is therefore the user's trust in the code, as in pi. The hash keeps cod
 afterwards, by the model or anything else, from running unnoticed; it is no defence against the
 extension itself. pi's own files under `~/.assistant/extension-host` are not hashed (the host's script
 is written again from the app at each start): a write there by the model runs as code at the next
-question with an extension. Writes there, to `extension-packages` and to `mcp.json` should ask as
-writes to `extensions` do; that guard is the file tools' and is not part of this decision's code.
+question with an extension. Writes there, to `extension-packages` and to `mcp.json` ask each time, as
+writes to `extensions` do (ADR 0078 §28).
 
 ## Consequences
 
