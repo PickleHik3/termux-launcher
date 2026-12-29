@@ -2518,7 +2518,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mArtFeed.holdDensity(mDeckShown);
         mFrequent.holdArt(mFrequent.onDeck());
         mPicturing = true;
-        mAssistantDrawer.setPicturing(true);
+        mAssistantDrawer.setPicturing(block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT);
         if (block == com.termux.app.controlbar.dock.DockBlock.MEDIA) {
             // With nothing playing the list still shows what the widget looks like.
             mReadingDrawer.setSampleMedia(new com.termux.app.statusbar.TopPaneMediaState("",

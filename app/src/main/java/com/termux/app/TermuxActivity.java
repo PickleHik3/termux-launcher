@@ -6039,8 +6039,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mControlBar != null) mControlBar.setAssistant(now);
             }
             @Override public boolean isPageInFront() {
+                // The wall stays on the page under a Workspace.
                 return mPaneWallController != null
-                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
+                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT
+                    && (mTilingDesktop == null || !mTilingDesktop.isWorkspaceInFront());
             }
             @Override @Nullable public com.termux.app.assistant.AssistantPageView openPage() {
                 openAssistant();

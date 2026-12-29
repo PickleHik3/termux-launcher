@@ -1171,8 +1171,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         conversation.open(id);
     }
 
-    /** Goes to this chat, unless it is the one that is open. */
+    /** Goes to this chat, unless it is the one that is open; the Chats list is out of its way. */
     void showChat(long id) {
+        if (screen.chatsOpen()) closeChats();
         if (conversation.openChatId() != id) openChat(id);
     }
 

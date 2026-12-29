@@ -922,6 +922,21 @@ public class DockLayoutTextTest {
         assertEquals(layouts, parsed(DockLayoutText.format(layouts)));
     }
 
+    /** A button may be four lines tall and a widget three: the saved Dock is read all the same. */
+    @Test public void aTallGoToAssistantButtonIsAWidgetAsTallAsOneMayBe() {
+        for (String first : new String[] {"action:wall.assistant*2x4 a", "(action:wall.assistant*2)x4 a", "(action:wall.assistant*2x4 a)x4"}) {
+            DockLayoutText.Result read = parse(lines("bar.terminal.row.1.show", "keyboard down",
+                "bar.terminal.row.1", first, "bar.terminal.row.1.line.2", ". . b",
+                "bar.terminal.row.1.line.3", ". . c", "bar.terminal.row.1.line.4", ". . d"));
+            assertTrue(first + read.problems(), read.ok());
+            DockItem item = read.layouts().of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(0);
+            assertEquals(DockBlock.ASSISTANT, item.block());
+            assertEquals(first.contains("*2x4") ? DockLimits.mostLines(DockBlock.ASSISTANT) : 1, item.height());
+            assertFalse(first, DockLimits.check(read.layouts()).isProblem());
+            assertEquals(read.layouts(), parsed(DockLayoutText.format(read.layouts())));
+        }
+    }
+
     /** The Dock has one of each widget: a second button, and one the user named, stay buttons, also read again. */
     @Test public void aSecondGoToAssistantButtonStaysAButton() {
         DockLayouts layouts = parsed(lines("bar.home.row.1", "action:wall.assistant esc action:wall.assistant"));

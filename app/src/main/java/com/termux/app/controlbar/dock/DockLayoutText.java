@@ -1089,7 +1089,9 @@ public final class DockLayoutText {
             if (button == null && (lower.equals(ACTION_PREFIX + ASSISTANT_ACTION) || lower.equals(ASSISTANT_ACTION))) {
                 String dock = dockOf(key);
                 if (!holds(dock, DockBlock.ASSISTANT) && mAssistantTaken.add(dock)) {
-                    return DockItem.block(DockBlock.ASSISTANT, at, width).withHeight(height);
+                    // A button stands taller than a widget may.
+                    return DockItem.block(DockBlock.ASSISTANT, at, width)
+                        .withHeight(Math.min(height, DockLimits.mostLines(DockBlock.ASSISTANT)));
                 }
             }
             if (button == null) button = resolve(key, name, lower);

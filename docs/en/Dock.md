@@ -50,6 +50,11 @@ removed, the whole Dock included.
   - **Look** picks **Scrolling title** or **Buttons**: the title beside previous, play and next.
   - **Sound bars** move with the music behind the scrolling title. They need the microphone permission and are off until you turn them on.
   - **Hide when nothing plays** takes the item away with no music, a minute after you pause, and gives its room to your apps or whatever stands beside it. Music brings it back.
+- **Assistant.** A face that shows what the [Assistant](On_Device_AI.md) is doing: eyes shut while it rests, open
+  while it works, amber when it waits for you, green when it is done. In a wide item a word stands beside it. Tap it to
+  open the Assistant. While it waits, a tap opens its question right there, so you can answer without leaving
+  the page you are on. Close the question and an amber dot stays until you answer. It took the place of the **Go to
+  Assistant** button.
 - **Tools.** Search, Keyboard, Trackpad, Navigation (the four-arrow button), New terminal, Overview,
   the drawer, the window menu and more.
 
@@ -80,7 +85,7 @@ instead, and a tap opens one.
 <!-- asked: what do the dock buttons do | how do I lock ctrl on the dock | turn off the dock hints | names under the dock icons -->
 
 - **Hold one of the launcher's own buttons**, such as **Fit panes** or **Split pane**, to see what it
-  does. The card also opens **Edit Dock**.
+  does.
 - The card for **Fit panes**, **Auto tile**, **Split pane** and buttons like them has small pictures of
   what the button does. Tap them, or **Play again**, to watch once more.
 - **Hold a key** to hold the key itself: an arrow, Backspace, Delete, Page up or Page down repeats until

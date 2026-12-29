@@ -10,6 +10,7 @@ import androidx.annotation.VisibleForTesting;
 import com.termux.app.controlbar.DockAssistant;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -68,8 +69,9 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     private final Map<Long, Integer> putOff = new HashMap<>();
     /** Answers the user refused a step of, by message, with how many steps they had: they rest until they do more. */
     private final Map<Long, Integer> refused = new HashMap<>();
-    /** How the last answer ended, until the user has seen it; null for none. */
-    @Nullable private DockAssistant.State end;
+    /** How the chats' last answers ended, by chat and the latest last, until the user has seen them. */
+    private final Map<Long, DockAssistant.State> ends = new LinkedHashMap<>();
+    /** The chat that works, or the one that ended last; 0 for none. */
     private long chat;
     private int cheers;
     private boolean onPage, looks;
@@ -103,8 +105,8 @@ public final class AssistantStatus implements AssistantEngine.Listener {
 
     private void forgetEnd() {
         main.removeCallbacks(seen);
-        if (end == null) return;
-        end = null;
+        if (ends.isEmpty()) return;
+        ends.clear();
         read();
     }
 
@@ -153,20 +155,27 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     public void onEnded(long chatId, long messageId, @NonNull String state) {
         boolean rests = refused.remove(messageId) != null;
         putOff.remove(messageId);
-        end = AssistantMessage.STATE_ERROR.equals(state) ? DockAssistant.State.FAILED
+        // Tried again it is the same message, and its steps count from one.
+        if (answered == messageId) answered = -1L;
+        DockAssistant.State end = AssistantMessage.STATE_ERROR.equals(state) ? DockAssistant.State.FAILED
             : AssistantMessage.STATE_COMPLETE.equals(state) && !rests ? DockAssistant.State.DONE : null;
-        if (end != null) chat = chatId;
+        ends.remove(chatId);
+        if (end != null) ends.put(chatId, end);
         main.removeCallbacks(seen);
-        if (end != null && onPage) main.postDelayed(seen, SEEN_MS);
+        if (onPage && !ends.isEmpty()) main.postDelayed(seen, SEEN_MS);
         read();
     }
 
     private void read() {
         Conversation.Runner runner = engine.get();
+        // The question on the open card stays the one that is asked, whoever else asks meanwhile.
+        Asked shown = looks ? asked : null;
         asked = null;
         boolean works = false;
+        chat = 0L;
         List<Long> chats = runner == null ? java.util.Collections.emptyList() : runner.generatingChats();
         for (long id : chats) {
+            ends.remove(id);
             long message = runner.generatingMessageId(id);
             AssistantJob job = runner.liveJob(message);
             int steps = job == null ? 0 : job.steps.size();
@@ -175,17 +184,18 @@ public final class AssistantStatus implements AssistantEngine.Listener {
             if (job != null && job.asks() && !(answered == message && answeredStep == steps)) {
                 Asked next = new Asked(id, message, steps, job.last());
                 // One put off lets another chat's go first.
-                if (asked == null || isPutOff(asked) && !isPutOff(next)) asked = next;
+                if (asked == null || shown != null && next.is(shown.messageId, shown.step)
+                    || isPutOff(asked) && !isPutOff(next)) asked = next;
             } else if (until == null || steps > until) {
                 if (!works) chat = id;
                 works = true;
             }
         }
-        if (works) {
-            main.removeCallbacks(seen);
-            end = null;
+        DockAssistant.State end = null;
+        for (Map.Entry<Long, DockAssistant.State> one : ends.entrySet()) {
+            end = one.getValue();
+            if (!works) chat = one.getKey();
         }
-        if (chats.isEmpty() && end == null) chat = 0L;
         boolean waits = asked != null && isPutOff(asked);
         DockAssistant.State state = asked != null && !waits ? DockAssistant.State.ASKS : works ? DockAssistant.State.WORKS
             : end != null ? end : DockAssistant.State.REST;

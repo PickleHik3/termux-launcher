@@ -184,6 +184,53 @@ public class AssistantStatusTest {
         assertTrue(now().waits);
     }
 
+    @Test
+    public void aRetriedAnswerAsksAgain() {
+        asks();
+        assertTrue(status.answer(30L, 1, AssistantApprovals.Answer.RUN));
+        runner.ends();
+        status.onEnded(3L, 30L, AssistantMessage.STATE_ERROR);
+        assertEquals(State.FAILED, now().state);
+        asks();
+        assertEquals("the same message, from its first step", State.ASKS, now().state);
+        assertNotNull(status.asked());
+    }
+
+    @Test
+    public void theQuestionOnTheOpenCardStaysWhenAnEarlierChatAsksToo() {
+        runner.answering(3L, 30L);
+        runner.job = job(AssistantJob.State.RUNNING);
+        runner.alsoAnswering(5L, 50L, job(AssistantJob.State.ASKING));
+        approvals.open(50L, 1);
+        status.onChatsChanged();
+        status.setCardOpen(true, false);
+        runner.job = job(AssistantJob.State.ASKING);
+        approvals.open(30L, 1);
+        status.onChatsChanged();
+        assertEquals(5L, status.chat());
+        assertTrue(now().looks);
+        assertTrue(status.answer(50L, 1, AssistantApprovals.Answer.RUN));
+        status.setCardOpen(false, false);
+        assertEquals("then the other", 3L, status.chat());
+        assertEquals(State.ASKS, now().state);
+    }
+
+    @Test
+    public void anEndIsToldOnceTheOtherChatsAreDone() {
+        runner.answering(3L, 30L);
+        runner.alsoAnswering(5L, 50L, job(AssistantJob.State.RUNNING));
+        status.onChatsChanged();
+        runner.ends();
+        status.onEnded(3L, 30L, AssistantMessage.STATE_ERROR);
+        assertEquals("work goes first", State.WORKS, now().state);
+        runner.alsoAnswering(-1L, 0L, null);
+        status.onEnded(5L, 50L, AssistantMessage.STATE_STOPPED);
+        assertEquals(State.FAILED, now().state);
+        assertEquals(3L, status.chat());
+        status.setOnPage(true);
+        assertEquals(State.REST, now().state);
+    }
+
     /** One chat of {@link #anyOrderOfStepsLeavesItTrue}, as the user would tell it. */
     private static final class Told {
         final long chat, message;
@@ -208,15 +255,19 @@ public class AssistantStatusTest {
             long next = 100L;
             int yes = 0;
             Told one = new Told(3L, 0L), two = new Told(5L, 0L);
+            // The chats whose answer broke off, the latest last.
+            List<Long> broke = new ArrayList<>();
             StringBuilder how = new StringBuilder("seed " + seed + ":");
             for (int i = 0; i < 40; i++) {
                 boolean first = random.nextBoolean();
                 Told it = first ? one : two;
+                boolean ran = it.runs, fails = false;
                 switch (random.nextInt(6)) {
                     case 0:
                         if (it.runs) break;
                         it = new Told(it.chat, next++);
                         it.runs = true;
+                        broke.remove(it.chat);
                         how.append(" start ").append(it.chat);
                         break;
                     case 1:
@@ -253,7 +304,9 @@ public class AssistantStatusTest {
                     default:
                         if (!it.runs || it.asks) break;
                         it.runs = false;
-                        how.append(" ends ").append(it.chat);
+                        fails = random.nextBoolean();
+                        if (fails) broke.add(it.chat);
+                        how.append(fails ? " breaks " : " stops ").append(it.chat);
                         break;
                 }
                 if (first) one = it;
@@ -262,13 +315,17 @@ public class AssistantStatusTest {
                 else engine.ends();
                 engine.job = jobOf(one);
                 engine.alsoAnswering(two.runs ? two.chat : -1L, two.message, jobOf(two));
-                if (it.message > 0L && !it.runs) told.onEnded(it.chat, it.message, AssistantMessage.STATE_STOPPED);
+                if (ran && !it.runs) told.onEnded(it.chat, it.message, fails ? AssistantMessage.STATE_ERROR : AssistantMessage.STATE_STOPPED);
                 told.onChatsChanged();
 
                 DockAssistant now = heard.get(heard.size() - 1);
                 boolean asked = one.asks && !one.later || two.asks && !two.later;
                 boolean works = one.runs && !one.asks && !one.rests || two.runs && !two.asks && !two.rests;
-                assertEquals(how.toString(), asked ? State.ASKS : works ? State.WORKS : State.REST, now.state);
+                assertEquals(how.toString(), asked ? State.ASKS : works ? State.WORKS
+                    : broke.isEmpty() ? State.REST : State.FAILED, now.state);
+                if (!asked && !works && !now.waits && !broke.isEmpty()) {
+                    assertEquals(how.toString(), (long) broke.get(broke.size() - 1), told.chat());
+                }
                 assertEquals(how.toString(), !asked && (one.asks || two.asks), now.waits);
                 assertEquals(how.toString(), one.asks || two.asks, told.asked() != null);
                 assertEquals(how.toString(), yes, now.cheers);
