@@ -231,6 +231,8 @@ public class AssistantSideBySideTest {
         assertEquals("new", text("a.txt"));
         assertTrue("the other still waits for its own", asks(b));
         assertEquals("old", text("b.txt"));
+        // The answer is stored a moment before the chat has let it go.
+        until("let go", () -> !engine.isGenerating(a));
         assertTrue(engine.send(a, "write b.txt"));
         until("allowed for its chat", () -> is(a, AssistantMessage.STATE_COMPLETE) && store.messages(a).size() == 4);
         assertTrue(asks(b));
