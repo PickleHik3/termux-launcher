@@ -24,15 +24,14 @@ public final class TidyOnlineCarryOver {
     private TidyOnlineCarryOver() {}
 
     /**
-     * Whether Tidy dictation went online by itself before: its switch on, on Automatic, an online
-     * model set up, and that model either going first ("Use first") or standing in because no model
-     * on the phone could tidy. {@code automatic}: no pick, or a pick of a model that is gone, which
-     * was read as Automatic.
+     * Whether Tidy dictation, switched on and with an online model set up, went online by itself
+     * before: on Automatic, with that model either going first ("Use first") or standing in because
+     * no model on the phone could tidy. {@code automatic}: no pick, or a pick of a model that is
+     * gone, which was read as Automatic.
      */
     @VisibleForTesting
-    static boolean wentOnline(boolean tidyOn, boolean automatic, boolean onlineSetUp, boolean onlineFirst,
-                              boolean aLocalModelTidies) {
-        return tidyOn && automatic && onlineSetUp && (onlineFirst || !aLocalModelTidies);
+    static boolean wentOnline(boolean automatic, boolean onlineFirst, boolean aLocalModelTidies) {
+        return automatic && (onlineFirst || !aLocalModelTidies);
     }
 
     /** Once per install, at start-up. Never throws. */
@@ -73,7 +72,7 @@ public final class TidyOnlineCarryOver {
         TaiFunctionModels.Resolution now = TaiFunctionModels.forContext(app).resolve(TaiFunction.TIDY_DICTATION);
         // A picked model that is gone was read as Automatic, and still is.
         boolean automatic = pick.isEmpty() || now.source != TaiFunctionModels.Source.PICK;
-        boolean went = wentOnline(true, automatic, true, online.prefersRemote(), now.modelId != null);
+        boolean went = wentOnline(automatic, online.prefersRemote(), now.modelId != null);
         finish(prefs, pick, went ? online.modelId() : null);
     }
 

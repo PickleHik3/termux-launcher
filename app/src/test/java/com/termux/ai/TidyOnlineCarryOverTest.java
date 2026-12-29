@@ -47,22 +47,21 @@ public class TidyOnlineCarryOverTest {
     }
 
     @Test
-    public void onlineFirstOnAutomaticWentOnline() {
-        assertTrue(TidyOnlineCarryOver.wentOnline(true, true, true, true, true));
-        assertTrue(TidyOnlineCarryOver.wentOnline(true, true, true, true, false));
+    public void automaticWentOnlineWhereOnlineWentFirstOrNoModelOnThePhoneTidies() {
+        assertTrue(TidyOnlineCarryOver.wentOnline(true, true, true));
+        assertTrue(TidyOnlineCarryOver.wentOnline(true, true, false));
+        assertTrue(TidyOnlineCarryOver.wentOnline(true, false, false));
+        assertFalse("local first, and a model on the phone tidies", TidyOnlineCarryOver.wentOnline(true, false, true));
+        assertFalse("a model was picked", TidyOnlineCarryOver.wentOnline(false, true, false));
     }
 
     @Test
-    public void localFirstWentOnlineOnlyWhereNoModelOnThePhoneTidies() {
-        assertTrue(TidyOnlineCarryOver.wentOnline(true, true, true, false, false));
-        assertFalse(TidyOnlineCarryOver.wentOnline(true, true, true, false, true));
-    }
-
-    @Test
-    public void nothingIsKeptForASwitchThatIsOffAPickOrNoOnlineModel() {
-        assertFalse("its switch is off", TidyOnlineCarryOver.wentOnline(false, true, true, true, false));
-        assertFalse("a model was picked", TidyOnlineCarryOver.wentOnline(true, false, true, true, false));
-        assertFalse("no online model", TidyOnlineCarryOver.wentOnline(true, true, false, true, false));
+    public void aSwitchThatIsOffKeepsNothing() {
+        prefs.setInAppKeyboardVoicePolishEnabled(false);
+        anOnlineModel();
+        TidyOnlineCarryOver.runOnce(context);
+        assertEquals("turned on later, it is not online by itself", "", pick());
+        assertTrue(looked());
     }
 
     @Test
@@ -86,7 +85,7 @@ public class TidyOnlineCarryOverTest {
     }
 
     @Test
-    public void rawTextOrASwitchThatIsOffKeepsNothing() {
+    public void rawTextKeepsNothing() {
         anOnlineModel();
         prefs.setInAppKeyboardVoicePolishModelId(TaiFunctionModels.VALUE_OFF);
         TidyOnlineCarryOver.runOnce(context);

@@ -4,14 +4,14 @@
 
     <string name="tai_remote_service_header">Service</string>
     <string name="tai_remote_provider_custom">Personnalisé</string>
-    <string name="tai_remote_line_groq">Clé gratuite · rapide, quelques centaines de requêtes par jour</string>
-    <string name="tai_remote_line_google">Clé gratuite · Google peut utiliser ce que vous envoyez · pas dans l’UE, au Royaume-Uni ni en Suisse</string>
-    <string name="tai_remote_line_openrouter">Clé gratuite · environ 50 requêtes par jour</string>
-    <string name="tai_remote_line_mistral">Clé gratuite · peut utiliser vos envois pour améliorer ses modèles</string>
-    <string name="tai_remote_line_nvidia">Clé gratuite · modèles puissants · demande un numéro de téléphone accepté</string>
+    <string name="tai_remote_line_groq">Clé gratuite\u00A0· rapide, quelques centaines de requêtes par jour</string>
+    <string name="tai_remote_line_google">Clé gratuite\u00A0· Google peut utiliser ce que vous envoyez\u00A0· pas dans l’UE, au Royaume-Uni ni en Suisse</string>
+    <string name="tai_remote_line_openrouter">Clé gratuite\u00A0· environ 50 requêtes par jour</string>
+    <string name="tai_remote_line_mistral">Clé gratuite\u00A0· peut utiliser vos envois pour améliorer ses modèles</string>
+    <string name="tai_remote_line_nvidia">Clé gratuite\u00A0· modèles puissants\u00A0· demande un numéro de téléphone accepté</string>
     <string name="tai_remote_line_paid">Clé payante</string>
     <string name="tai_remote_line_custom">Compatible OpenAI / Anthropic</string>
-    <string name="tai_remote_service_in_use">%1$s · utilisé</string>
+    <string name="tai_remote_service_in_use">%1$s\u00A0· en cours d’utilisation</string>
     <string name="tai_remote_services_lede">Choisissez un service. Vous apportez votre propre clé.</string>
 
     <string name="tai_remote_get_free_key_title">Obtenir une clé gratuite</string>

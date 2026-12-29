@@ -124,11 +124,10 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         if (services != null) {
             for (TaiRemotePresets.Preset service : TaiRemotePresets.ALL) {
                 // A choice that opens the service's rows: the tick of the one in use, and a chevron.
-                SettingsPickPreference row = new SettingsPickPreference(context);
+                SettingsPickPreference row = new SettingsPickPreference(context).opensItsRows();
                 row.setKey(KEY_SERVICE_LINE + service.id);
                 row.setTitle(nameOf(service));
                 row.setSummary(lineOf(service));
-                row.setWidgetLayoutResource(R.layout.preference_widget_chevron);
                 row.setOnPreferenceClickListener(tapped -> {
                     show(service);
                     return true;
@@ -137,7 +136,19 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             }
         }
         SettingsLayoutUtils.applyScreenLayout(this);
+        Preference remove = findPreference(KEY_REMOVE);
+        if (remove != null) {
+            // It deletes: the colour Delete has on a model's page.
+            android.text.SpannableString title = new android.text.SpannableString(getString(R.string.tai_remote_remove_title));
+            title.setSpan(new android.text.style.ForegroundColorSpan(com.google.android.material.color.MaterialColors.getColor(
+                context, androidx.appcompat.R.attr.colorError, 0)), 0, title.length(), 0);
+            // A title with the same letters counts as unchanged, colour or not: empty it first.
+            remove.setTitle(null);
+            remove.setTitle(title);
+        }
         onClick(KEY_SERVICE, ui -> {
+            // From here Back is the service in use, whichever one was looked at.
+            picked = null;
             choosing = true;
             refresh();
             toTop();
