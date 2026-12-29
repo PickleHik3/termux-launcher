@@ -107,6 +107,9 @@ public final class AgentLoop {
 
     static final String STOPPED = "Stopped by the user.";
     static final String DENIED = "The user did not allow this. Do not try it another way; say what you wanted to do and why.";
+    static final String NEVER = "Not run, and it never will be from here, however it is written or asked for: it can erase the phone "
+        + "or leave it unable to start. Do not try another way. If the user wants it, write the command in the chat for them to run "
+        + "themselves, and warn them plainly of what they would lose.";
     /** How often a request that failed in passing is sent again, as pi does it. */
     static final int RETRIES_MOST = 3;
 
@@ -252,6 +255,8 @@ public final class AgentLoop {
             // What cannot be judged is asked about in every mode but Full.
             risk = Risk.DESTRUCTIVE;
         }
+        // Before the card: no yes of the user's lets it run.
+        if (risk == Risk.NEVER) return ToolResult.error(NEVER);
         listener.onCall(made.id, tool, args, risk);
         if (mode.asks(risk) && !gate.allows(tool, args, risk)) {
             return ToolResult.error(context.cancelled.getAsBoolean() ? STOPPED : DENIED);

@@ -1,0 +1,211 @@
+package com.termux.app.assistant.agent.tools;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.assistant.agent.Risk;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * What a command does to the phone itself: Android's own programs ({@code pm}, {@code am}, {@code svc}), and those that
+ * reach past the app ({@code rish}, {@code adb}, {@code su}, {@code fastboot}). No list of what harms is ever whole, so
+ * here it is what is harmless that is listed: in a shell of adb's or root's, a command not known asks.
+ */
+final class PhoneRisk {
+    /** Android's own programs. Without adb's or root's rights most do nothing, and are judged the same. */
+    private static final Set<String> ANDROID = CommandRisk.set("am", "pm", "cmd", "svc", "settings", "setprop", "dumpsys", "wm", "input", "content",
+        "service", "device_config", "dpm", "appops", "ime", "sm", "logcat", "screencap", "app_process", "monkey", "recovery", "resetprop",
+        "bootctl", "shutdown", "halt", "poweroff", "setenforce", "wipe", "flash_image", "heimdall", "fastboot", "mke2fs", "make_f2fs");
+    /** Reach past what the app itself may do. */
+    private static final Pattern REACHES = Pattern.compile(
+        "(?<![\\w$.-])(rish|adb|fastboot|su|tsu|sudo|tsudo|doas)(?![\\w-]|\\.[A-Za-z])");
+    /** A program that is itself to be worked out: {@code $R -c reboot}. */
+    private static final Pattern HELD = Pattern.compile("(^|[;&|\\n(])\\s*\"?\\$[({\\w]");
+    /** Erases all of the phone, however it is asked for. */
+    private static final Pattern ERASES = Pattern.compile("MASTER_CLEAR|FACTORY_RESET|--wipe[_-]data", Pattern.CASE_INSENSITIVE);
+    /** Something a screen is opened for that is more than to look. */
+    private static final Pattern ACTS = Pattern.compile("CALL|DELETE|UNINSTALL|INSTALL|REBOOT|SHUTDOWN|CLEAR|RESET|SEND|ADMIN|GRANT");
+    private static final String ROOT_API = "/v1/root/";
+
+    private PhoneRisk() {
+    }
+
+    /** Whether {@code text}, a script, names a program that reaches past the app. */
+    static boolean named(@NonNull String text) {
+        return REACHES.matcher(text).find();
+    }
+
+    /** Whether a command reaches past the app in a way its parts do not show. */
+    static boolean hidden(@NonNull String command) {
+        return command.contains(ROOT_API) || named(command) && HELD.matcher(command).find();
+    }
+
+    /** Whether {@code path} is a partition of the phone, or tells its recovery what to do. */
+    static boolean partition(@NonNull String path) {
+        return path.startsWith("/dev/block") || path.startsWith("/cache/recovery");
+    }
+
+    /** What {@code program} does to the phone; null when it is none of Android's own. */
+    @Nullable
+    static Risk of(@NonNull String program, @NonNull String[] rest, @NonNull Ground here) {
+        if (program.startsWith("mkfs") || program.equals("mke2fs") || program.equals("make_f2fs")) {
+            for (String word : rest) if (partition(word)) return never(here);
+        }
+        if (!ANDROID.contains(program)) return null;
+        if (ERASES.matcher(words(rest)).find()) {
+            return never(here);
+        }
+        List<String> named = CommandRisk.named(rest);
+        String verb = named.isEmpty() ? "" : named.get(0);
+        String next = named.size() > 1 ? named.get(1) : "";
+        switch (program) {
+            case "fastboot":
+                return fastboot(rest, verb, here);
+            case "heimdall":
+            case "flash_image":
+            case "wipe":
+            case "recovery":
+                return never(here);
+            case "dumpsys":
+                // What it prints goes to the model's service.
+                return verb.matches("notification|account|clipboard|telephony.*|sms|content") ? Risk.ALWAYS
+                    : CommandRisk.has(rest, "set", "reset", "unplug", "disable", "enable", "force-idle", "whitelist", "--reset") ? Risk.ALWAYS : Risk.READ;
+            case "logcat":
+                return CommandRisk.has(rest, "-c", "--clear") ? Risk.CHANGE : Risk.READ;
+            case "settings":
+                return verb.matches("get|list") ? Risk.READ : asks(here, "Changes a setting of Android's: " + words(rest));
+            case "device_config":
+                return verb.matches("get|list") ? Risk.READ : asks(here, "Changes a setting of Android's: " + words(rest));
+            case "wm":
+                return named.size() < 2 && verb.matches("size|density") ? Risk.READ : asks(here, "Changes the screen: " + words(rest));
+            case "screencap":
+                return named.isEmpty() ? Risk.CHANGE : max(Risk.CHANGE, here.writes(named.get(0)));
+            case "am":
+                return activity(rest, verb, here);
+            case "pm":
+                return packages(verb, named, here);
+            case "svc":
+                if (verb.equals("power") && next.matches("reboot|shutdown")) return asks(here, next.equals("reboot") ? RESTARTS : TURNS_OFF);
+                return asks(here, "Changes the phone: " + words(rest));
+            case "shutdown":
+            case "halt":
+            case "poweroff":
+                return asks(here, TURNS_OFF);
+            case "cmd":
+                String[] told = CommandRisk.from(rest, 1);
+                if (verb.matches("package")) return packages(next, named.subList(1, named.size()), here);
+                if (verb.matches("activity")) return activity(told, next, here);
+                // It wipes the phone to have it ready for tests.
+                if (verb.matches("testharness|test_harness")) return never(here);
+                if (verb.equals("settings")) return of("settings", told, here);
+                return rest.length == 1 && rest[0].equals("-l") ? Risk.READ : asks(here, "Changes the phone: " + words(rest));
+            default:
+                return asks(here, null);
+        }
+    }
+
+    static final String RESTARTS = "Restarts the phone";
+    private static final String TURNS_OFF = "Turns the phone off";
+
+    /** {@code adb} without what its shell is told, which is a command of its own. */
+    @NonNull
+    static Risk adb(@NonNull String[] rest, @NonNull Ground here) {
+        List<String> named = CommandRisk.named(rest);
+        String verb = named.isEmpty() ? "" : named.get(0);
+        switch (verb) {
+            case "":
+            case "devices":
+            case "version":
+            case "help":
+            case "get-state":
+            case "get-serialno":
+            case "logcat":
+                return CommandRisk.has(rest, "-c") ? Risk.CHANGE : Risk.READ;
+            case "connect":
+            case "disconnect":
+            case "pair":
+            case "start-server":
+            case "kill-server":
+            case "wait-for-device":
+                return Risk.CHANGE;
+            case "pull":
+                return named.size() > 2 ? max(Risk.CHANGE, here.writes(named.get(named.size() - 1))) : Risk.CHANGE;
+            case "sideload":
+                return never(here);
+            case "reboot":
+                return asks(here, RESTARTS + (named.size() > 1 ? " into " + named.get(1) : ""));
+            case "uninstall":
+                return asks(here, "Removes the app " + named.get(named.size() - 1) + " and its data");
+            default:
+                return asks(here, null);
+        }
+    }
+
+    private static Risk fastboot(String[] rest, String verb, Ground here) {
+        if (CommandRisk.has(rest, "-w")) return never(here);
+        if (verb.isEmpty() || verb.matches("devices|getvar|help")) return Risk.READ;
+        return verb.matches("reboot.*|continue") ? asks(here, RESTARTS) : never(here);
+    }
+
+    private static Risk packages(String verb, List<String> named, Ground here) {
+        String app = named.isEmpty() ? "" : named.get(named.size() - 1);
+        switch (verb) {
+            case "":
+            case "list":
+            case "path":
+            case "dump":
+            case "help":
+            case "resolve-activity":
+            case "query-activities":
+                return Risk.READ;
+            case "clear":
+                return asks(here, "Erases all data of the app " + app);
+            case "uninstall":
+                return asks(here, "Removes the app " + app + " and its data");
+            case "disable":
+            case "disable-user":
+            case "hide":
+            case "suspend":
+                return asks(here, "Switches off the app " + app);
+            case "grant":
+            case "revoke":
+                return asks(here, "Changes what an app may do: " + String.join(" ", named));
+            default:
+                return asks(here, null);
+        }
+    }
+
+    /** Opening something to look at is what a user asks for all day; the rest asks. */
+    private static Risk activity(String[] rest, String verb, Ground here) {
+        if (verb.matches("|help|get-current-user|stack|to-uri|to-intent-uri")) return Risk.READ;
+        if (!verb.matches("start|start-activity")) {
+            return asks(here, verb.matches("force-stop|kill") ? "Ends the app " + rest[rest.length - 1] : null);
+        }
+        String action = CommandRisk.value(rest, 'a', "--action");
+        return action != null && ACTS.matcher(action.toUpperCase(Locale.ROOT)).find() ? asks(here, "Asks Android for " + action) : Risk.CHANGE;
+    }
+
+    /** {@code says}: what comes of it, for the card; null when the command says it best. */
+    @NonNull
+    static Risk asks(@NonNull Ground here, @Nullable String says) {
+        if (says != null) here.says(says);
+        return Risk.ALWAYS;
+    }
+
+    private static Risk never(Ground here) {
+        here.says("Can erase the phone, or leave it unable to start");
+        return Risk.NEVER;
+    }
+
+    private static String words(String[] rest) {
+        return String.join(" ", rest);
+    }
+
+    private static Risk max(Risk a, Risk b) {
+        return CommandRisk.max(a, b);
+    }
+}

@@ -111,8 +111,8 @@ final class AssistantTerminalTools {
         @NonNull
         Risk typed(@NonNull String text, @NonNull JSONObject args, @NonNull ToolContext context) {
             int pane = pane(args);
-            if (pane != 0 && terminal.isShared(context.chatId, pane)) return Risk.ALWAYS;
-            return BashRisk.of(text, false, context);
+            Risk risk = BashRisk.of(text, false, context);
+            return pane != 0 && terminal.isShared(context.chatId, pane) && risk != Risk.NEVER ? Risk.ALWAYS : risk;
         }
 
         /** What is typed, for {@link #asksEachTime}; empty where nothing is. */

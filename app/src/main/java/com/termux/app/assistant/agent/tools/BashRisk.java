@@ -102,7 +102,8 @@ public final class BashRisk {
         ShellLine line = ShellLine.read(command);
         if (!line.whole) return Risk.DESTRUCTIVE;
         Risk worst = all(line.commands, from.at(from.at, from.sure, from.stays, closed(line.commands, from)));
-        if (worst == Risk.READ || !OwnTerms.named(command)) return worst;
+        if (worst != Risk.READ && PhoneRisk.hidden(command)) worst = max(worst, Risk.ALWAYS);
+        if (worst == Risk.READ || worst == Risk.NEVER || !OwnTerms.named(command)) return worst;
         for (String each : command.split("\n")) if (OwnTerms.named(each)) from.shows(each.trim());
         return Risk.ALWAYS;
     }
@@ -382,6 +383,27 @@ public final class BashRisk {
             if (SHELLS.contains(name)) return shell(rest, input, here);
             if (PYTHON.matcher(name).matches()) return python(rest, input, here);
             switch (name) {
+                case "rish":
+                    return phone(rest, input, here);
+                case "adb":
+                    return adb(rest, input, here);
+                case "su":
+                case "tsu":
+                case "magisk":
+                case "sudo":
+                case "tsudo":
+                case "doas":
+                    return root(name, rest, input, here);
+                case "node":
+                case "deno":
+                case "bun":
+                case "perl":
+                case "ruby":
+                case "php":
+                case "lua":
+                    // Not read for what it does, but one that reaches past the app is worth a question.
+                    if (mentions(rest, here)) return max(Risk.ALWAYS, CommandRisk.of(name, rest, here));
+                    break;
                 case "function":
                     i++;
                     continue;
@@ -403,11 +425,64 @@ public final class BashRisk {
             // A script does what its lines do: a delete in it is a delete, though the command names none.
             Risk scripts = words[i].indexOf('/') >= 0 ? script(words[i], false, here) : Risk.READ;
             // A shell elsewhere may be told what to do line by line.
-            String told = input != null && name.matches("ssh|adb|proot-distro") ? input.get() : null;
+            String told = input != null && name.matches("ssh|proot-distro") ? input.get() : null;
             if (told != null) scripts = max(scripts, of(told, here.away()));
             return max(scripts, CommandRisk.of(name, rest, here));
         }
         return Risk.READ;
+    }
+
+    /** {@code rish}, and what a shell of adb's is given: {@code -c text}, or what is written into it. */
+    private static Risk phone(String[] rest, @Nullable Supplier<String> input, Ground here) {
+        String told = null;
+        for (int i = 0; i + 1 < rest.length && told == null; i++) if (rest[i].matches("-[a-z]*c")) told = rest[i + 1];
+        if (told == null && rest.length == 0 && input != null) told = input.get();
+        // Open to be typed into, or given a script nobody sees here.
+        return told == null ? Risk.ALWAYS : of(told, here.phone());
+    }
+
+    private static Risk adb(String[] rest, @Nullable Supplier<String> input, Ground here) {
+        int at = 0;
+        while (at < rest.length && rest[at].startsWith("-")) at += rest[at].matches("-[sHPtL]") ? 2 : 1;
+        String[] told = from(rest, at);
+        if (told.length == 0 || !told[0].matches("shell|exec-out|exec-in")) return PhoneRisk.adb(told, here);
+        int from = 1;
+        while (from < told.length && told[from].startsWith("-")) from += told[from].equals("-e") ? 2 : 1;
+        if (from < told.length) return of(String.join(" ", from(told, from)), here.phone());
+        return phone(new String[0], input, here);
+    }
+
+    /** Root asks whatever it is for, and does not do what is never done. */
+    private static Risk root(String name, String[] rest, @Nullable Supplier<String> input, Ground here) {
+        Risk told;
+        String text = CommandRisk.value(rest, 'c', "--command");
+        if (text != null) told = of(text, here.phone());
+        else if (name.matches("sudo|tsudo|doas")) {
+            int at = 0;
+            while (at < rest.length && rest[at].startsWith("-")) at += rest[at].matches("-[ugpCDhRrTt]") ? 2 : 1;
+            told = words(from(rest, at), input, here.phone());
+        } else {
+            String given = input == null ? null : input.get();
+            told = given == null ? Risk.ALWAYS : of(given, here.phone());
+        }
+        return max(told, Risk.ALWAYS);
+    }
+
+    /** Whether the program in {@code rest}, a file or written out, names what reaches past the app. */
+    private static boolean mentions(String[] rest, Ground here) {
+        for (String word : rest) {
+            String text = word.startsWith("-") ? null : here.text(word);
+            if (PhoneRisk.named(text == null ? word : text)) return true;
+        }
+        return false;
+    }
+
+    /** {@code risk}, or a question where the script {@code text} names what reaches past the app; its lines are shown. */
+    @NonNull
+    static Risk script(@NonNull Risk risk, @NonNull String text, @NonNull Ground here) {
+        if (!PhoneRisk.named(text)) return risk;
+        for (String line : text.split("\n")) if (PhoneRisk.named(line)) here.shows(line.trim());
+        return max(risk, Risk.ALWAYS);
     }
 
     /** Where the options of {@code program} end that begin at {@code from}, with what they take. */
@@ -436,6 +511,7 @@ public final class BashRisk {
             for (int i = 1; i < word.length(); i++) if (word.charAt(i) == 'o' || word.charAt(i) == 'O') at++;
         }
         if (text) return at < rest.length ? of(rest[at], here.within()) : Risk.READ;
+        if (at < rest.length && name(rest[at]).equals("rish")) return phone(from(rest, at + 1), input, here);
         if (at < rest.length && !reads && !rest[at].equals("-")) return max(Risk.CHANGE, script(rest[at], true, here));
         String given = input == null ? null : input.get();
         return given == null ? Risk.CHANGE : max(Risk.CHANGE, of(given, here.within()));
@@ -479,7 +555,7 @@ public final class BashRisk {
             && !first.endsWith("sh") && !first.contains("sh ")) return Risk.READ;
         int slash = named.lastIndexOf('/');
         text = GOES_HOME.matcher(text).replaceAll(Matcher.quoteReplacement("cd " + (slash < 0 ? "." : named.substring(0, slash))));
-        return of(text, here.script(named));
+        return script(of(text, here.script(named)), text, here.script(named));
     }
 
     /** {@code python [options] file}: what the program in it does. */

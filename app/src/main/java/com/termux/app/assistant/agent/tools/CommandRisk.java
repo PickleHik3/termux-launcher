@@ -48,6 +48,9 @@ final class CommandRisk {
 
     @NonNull
     static Risk of(@NonNull String command, @NonNull String[] rest, @NonNull Ground here) {
+        Risk phone = PhoneRisk.of(command, rest, here);
+        if (phone != null) return phone;
+        if (command.equals("reboot")) return PhoneRisk.asks(here, PhoneRisk.RESTARTS + (rest.length > 0 ? " into " + rest[0] : ""));
         if (ROOT.contains(command) || PRIVATE.contains(command)) return Risk.ALWAYS;
         if (rest.length == 1 && rest[0].matches("--help|--version")) return Risk.READ;
         if (SENDS.contains(command) || command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
@@ -76,9 +79,6 @@ final class CommandRisk {
                 if (first(named, "list")) return Risk.READ;
                 if (first(named, "remove", "reset", "restore")) return Risk.DESTRUCTIVE;
                 return max(Risk.CHANGE, BashRisk.words(from(rest, after(rest, "--")), null, here.away()));
-            case "adb":
-                if (has(rest, "uninstall", "clear", "reboot")) return Risk.DESTRUCTIVE;
-                return max(Risk.CHANGE, elsewhere(from(rest, after(rest, "shell")), here));
             case "sed":
                 return hasLike(rest, "--in-place.*|-[nErsuz]*i.*") ? inPlace(rest, "-[nErsuzi]*[ef]", here) : Risk.READ;
             case "perl":
@@ -195,7 +195,8 @@ final class CommandRisk {
                     : first(named, "list", "search", "show", "info", "list-installed", "list-all", "files", "ls", "view", "freeze", "outdated")
                     ? Risk.READ : Risk.CHANGE;
             default:
-                return READS.contains(command) ? Risk.READ : max(Risk.CHANGE, given(rest, here));
+                if (READS.contains(command)) return Risk.READ;
+                return here.phone ? Risk.ALWAYS : max(Risk.CHANGE, given(rest, here));
         }
     }
 
@@ -236,7 +237,7 @@ final class CommandRisk {
         for (String path : rest) {
             if (path.isEmpty() || path.startsWith("-")) continue;
             named = true;
-            if (here.loses(path) == Risk.DESTRUCTIVE) return Risk.DESTRUCTIVE;
+            if (here.loses(path).compareTo(Risk.DESTRUCTIVE) >= 0) return here.loses(path);
         }
         // What it deletes stands where it cannot be read.
         return named ? Risk.CHANGE : Risk.DESTRUCTIVE;

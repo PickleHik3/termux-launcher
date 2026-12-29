@@ -260,6 +260,9 @@ for answers from an online model.
 
 - **Ask before** is what the Assistant checks with you first: every change, changes to your files and
   settings, or only deleting and moving your files.
+  Whatever you choose, it always asks before it restarts the phone, removes an app or erases its data, or
+  changes Android's settings through `rish`, `adb` or root. It never does a factory reset, flashes the phone
+  or unlocks its bootloader: it gives you the command and a warning instead.
 - **Instructions** is the text the Assistant gets at the start of every chat. Write your own, such as
   "Answer in Spanish"; **Reset** brings the app's text back.
 - **Moods on the face** has the model end each answer with its mood, which the face shows. It adds a few

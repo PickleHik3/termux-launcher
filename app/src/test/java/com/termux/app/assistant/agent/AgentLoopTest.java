@@ -43,7 +43,7 @@ public class AgentLoopTest {
     public void setUp() {
         tools = new ToolRegistry().add(tool("look", Risk.READ, false)).add(tool("make", Risk.CHANGE, false))
             .add(tool("over", Risk.OVERWRITE, false)).add(tool("wipe", Risk.DESTRUCTIVE, false))
-            .add(tool("root", Risk.ALWAYS, false)).add(tool("rare", Risk.READ, true));
+            .add(tool("root", Risk.ALWAYS, false)).add(tool("rare", Risk.READ, true)).add(tool("brick", Risk.NEVER, true));
         ChatTransport transport = (body, sink) -> {
             bodies.add(new JSONObject(body));
             Object reply = replies.remove(0);
@@ -261,6 +261,22 @@ public class AgentLoopTest {
         assertTrue(ran.isEmpty());
         JSONArray last = sent(bodies.size() - 1);
         assertEquals(AgentLoop.DENIED, last.getJSONObject(last.length() - 1).getString("content"));
+    }
+
+    /** Not even the mode that asks least, or a user who would say yes, lets it run. */
+    @Test
+    public void whatIsNeverRunIsNeitherAskedAboutNorRun() throws Exception {
+        activated.add("brick");
+        for (ApprovalMode mode : ApprovalMode.values()) {
+            transcript.addUser("go");
+            replies.add(calls("brick", "{}"));
+            replies.add("Run it yourself.");
+            run(mode, 10);
+            JSONArray last = sent(bodies.size() - 1);
+            assertEquals(AgentLoop.NEVER, last.getJSONObject(last.length() - 1).getString("content"));
+        }
+        assertTrue(asked.isEmpty());
+        assertTrue(ran.isEmpty());
     }
 
     @Test

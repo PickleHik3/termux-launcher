@@ -80,6 +80,8 @@ final class Ground {
     boolean fed;
     /** Whether it runs on another machine, or in another system on this one: no path there is the chat's. */
     boolean away;
+    /** Whether it runs in a shell of adb's or root's: there, what is not known asks. */
+    boolean phone;
     /** Takes the lines of scripts that make the command ask; null when nobody reads them. */
     @Nullable List<String> why;
     /** The files the command itself has written so far, with what stands in them: they are not on the phone yet. */
@@ -102,6 +104,7 @@ final class Ground {
         copy.closed = closed;
         copy.fed = fed;
         copy.away = away;
+        copy.phone = phone;
         copy.why = why;
         copy.written = written;
         copy.scripts = scripts;
@@ -179,6 +182,14 @@ final class Ground {
         return there;
     }
 
+    /** The same in a shell of adb's or root's. */
+    @NonNull
+    Ground phone() {
+        Ground there = away();
+        there.phone = true;
+        return there;
+    }
+
     /** The same for a program told to work in {@code folder}. */
     @NonNull
     Ground in(@NonNull String folder) {
@@ -224,6 +235,11 @@ final class Ground {
         if (!why.contains(said)) why.add(said);
     }
 
+    /** What comes of the command, in words: the user need not know what it means. */
+    void says(@NonNull String what) {
+        if (why != null && !why.contains("# " + what)) why.add("# " + what);
+    }
+
     boolean tooDeep() {
         return scripts >= SCRIPTS_DEEP;
     }
@@ -256,6 +272,7 @@ final class Ground {
     @NonNull
     Risk writes(@NonNull String path) {
         if (path.equals("/dev/null") || path.equals("/dev/stderr") || path.equals("/dev/stdout")) return Risk.READ;
+        if (PhoneRisk.partition(path)) return Risk.NEVER;
         if (own(path)) return Risk.CHANGE;
         boolean known = !away && hole(path) < 0 && (path.startsWith("/") || path.startsWith("~/") || at != null && sure);
         return known && !look.exists(whole(path)) ? Risk.CHANGE : Risk.OVERWRITE;
@@ -264,7 +281,7 @@ final class Ground {
     /** What deleting or moving {@code path} does. */
     @NonNull
     Risk loses(@NonNull String path) {
-        return own(path) ? Risk.CHANGE : Risk.DESTRUCTIVE;
+        return PhoneRisk.partition(path) ? Risk.NEVER : own(path) ? Risk.CHANGE : Risk.DESTRUCTIVE;
     }
 
     /** What copying {@code from} to {@code to} does: into a folder it keeps its name. */

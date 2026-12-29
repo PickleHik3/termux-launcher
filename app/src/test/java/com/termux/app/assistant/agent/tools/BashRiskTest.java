@@ -170,4 +170,51 @@ public class BashRiskTest {
             "git restore --staged x", "ls | xargs -I {} touch {}", "chmod -R u+w .", "python -m venv v", "npm run build",
             "git config user.name x", "rename s/a/b/ *.jpg", "ssh host uptime");
     }
+
+    /** Opening and looking is what adb's shell is asked for all day. */
+    @Test
+    public void openingAndLookingThroughRishRunsUnasked() {
+        is(Risk.CHANGE, "rish -c 'am start -a android.intent.action.VIEW -d file:///sdcard/a.mp4 -t video/mp4'",
+            "adb shell am start -a android.intent.action.VIEW -d https://example.com", "am start -n com.a/.B", "adb connect localhost:5555");
+        is(Risk.READ, "rish -c 'dumpsys battery'", "rish -c 'pm list packages | grep whatsapp'", "adb devices", "adb -s x shell getprop ro.product.model",
+            "rish -c 'settings get global adb_enabled'", "echo getprop | rish", "grep -r su .", "cat rish");
+    }
+
+    @Test
+    public void whatChangesThePhoneAsksInEveryMode() {
+        is(Risk.ALWAYS, "rish -c reboot", "rish -c 'reboot bootloader'", "rish -c 'svc power reboot'", "rish -c 'pm uninstall com.whatsapp'",
+            "rish -c 'pm clear com.whatsapp'", "rish -c 'settings put global adb_enabled 0'", "echo 'pm clear com.whatsapp' | rish",
+            "sh ~/rish -c 'pm clear com.whatsapp'", "~/bin/rish -c reboot", "RISH_APPLICATION_ID=com.termux rish -c reboot",
+            "adb shell pm clear com.whatsapp", "adb reboot", "adb -s x reboot", "adb uninstall com.a", "adb install a.apk", "adb shell svc power reboot",
+            "adb shell settings put global adb_enabled 0", "adb shell", "echo reboot | adb shell", "svc power shutdown", "su -c reboot", "rish",
+            "rish -c 'cmd package uninstall com.a'", "rish -c 'pm grant com.a android.permission.CAMERA'", "rish -c 'pm disable-user com.a'",
+            "rish -c 'am force-stop com.a'", "rish -c 'am start -a android.intent.action.CALL -d tel:1'", "rish -c 'input tap 1 2'",
+            "rish -c 'content query --uri content://sms'", "rish -c 'dumpsys notification'", "R=rish; $R -c reboot",
+            "curl -X POST http://127.0.0.1:8080/v1/root/reboot", "fastboot reboot", "cd x && rish -c reboot", "su -c id");
+        // No list is whole: what is not known asks, in that shell alone.
+        is(Risk.ALWAYS, "rish -c some-unknown-program", "adb shell some-unknown-program", "adb some-unknown-verb");
+        is(Risk.CHANGE, "some-unknown-program");
+        is(Risk.DESTRUCTIVE, "rish -c 'rm -rf /sdcard/DCIM'", "adb shell rm /sdcard/x");
+    }
+
+    /** They are not asked about: no yes lets them run. */
+    @Test
+    public void whatErasesThePhoneOrStopsItFromStartingIsNeverRun() {
+        is(Risk.NEVER, "fastboot flashing unlock", "fastboot oem unlock", "fastboot flash boot boot.img", "fastboot -w", "fastboot erase userdata",
+            "fastboot -s x flash boot b.img", "adb sideload rom.zip", "su -c 'dd if=boot.img of=/dev/block/by-name/boot'",
+            "sudo dd if=x of=/dev/block/sda", "su -c 'cat x > /dev/block/sda1'", "su -c 'recovery --wipe_data'",
+            "su -c 'echo --wipe_data > /cache/recovery/command'", "rish -c 'am broadcast -a android.intent.action.MASTER_CLEAR'",
+            "rish -c 'am broadcast -a android.intent.action.FACTORY_RESET'", "rish -c 'cmd testharness enable'", "su -c 'mkfs.ext4 /dev/block/sda1'",
+            "true && fastboot flashing unlock", "bash -c 'fastboot flashing unlock'", "echo 'fastboot flashing unlock' | bash",
+            "python3 -c \"import os; os.system('fastboot flashing unlock')\"");
+        is(Risk.READ, "echo 'fastboot flashing unlock'", "fastboot devices");
+    }
+
+    @Test
+    public void aScriptThatNamesWhatReachesPastTheAppAsks() {
+        is(Risk.ALWAYS, "python3 -c \"import subprocess; subprocess.run(['rish','-c','getprop'])\"", "python3 -c \"x = 'su'\"",
+            "node -e \"require('child_process').execSync('rish -c reboot')\"", "perl -e 'system(\"adb reboot\")'",
+            "echo 'rish -c getprop' > a.sh; bash a.sh", "printf 'x = \"tsu\"' > a.py; python3 a.py");
+        is(Risk.CHANGE, "python3 -c \"print(sum([1]))\"", "node -e \"console.log('result')\"", "echo 'echo issue' > a.sh; bash a.sh");
+    }
 }
