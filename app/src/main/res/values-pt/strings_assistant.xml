@@ -20,7 +20,6 @@
     <string name="assistant_status_loading">Carregando %1$s</string>
     <string name="assistant_status_waiting">Esperando na fila</string>
     <string name="assistant_status_thinking">Raciocínio</string>
-    <string name="assistant_status_responding">Respondendo</string>
     <string name="assistant_waiting">Esperando o modelo</string>
     <string name="assistant_waiting_elsewhere">Outro chat aguarda sua resposta</string>
     <string name="assistant_waiting_chat">Esperando outro chat terminar</string>
@@ -48,7 +47,6 @@
     <string name="assistant_card_not_now">Agora não</string>
     <string name="assistant_card_not_applied">Não aplicado</string>
     <string name="assistant_idle_subline">Roda neste celular. Nada sai dele.</string>
-    <string name="assistant_chip_on_phone">no celular</string>
     <string name="assistant_card_apply">Aplicar</string>
     <string name="assistant_card_applied">Aplicado</string>
     <string name="assistant_card_undo">Desfazer</string>
@@ -90,7 +88,6 @@
         <item quantity="other">%1$d etapas</item>
     </plurals>
     <string name="assistant_status_asking">Aguardando sua resposta</string>
-    <string name="assistant_status_working">Trabalhando no terminal</string>
     <string name="assistant_away_working">Trabalhando nisso</string>
     <string name="assistant_away_done">Ver a resposta</string>
     <string name="assistant_code">Código</string>
@@ -149,8 +146,6 @@
     <string name="assistant_notice_remote_title">O modelo on-line não está configurado.</string>
     <string name="assistant_notice_remote_body">Adicione o endereço e a chave dele, ou escolha um modelo neste celular.</string>
     <string name="assistant_notice_downloading_title">Baixando %1$s</string>
-    <string name="assistant_notice_loading_title">Carregando %1$s</string>
-    <string name="assistant_notice_loading_body">Um momento</string>
     <string name="assistant_notice_failed_title">O download falhou.</string>
     <string name="assistant_notice_failed_body">A conexão caiu. O download continua de onde parou.</string>
     <string name="assistant_notice_space_title">Espaço insuficiente para %1$s.</string>

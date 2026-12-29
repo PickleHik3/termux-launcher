@@ -114,6 +114,10 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_WALL_TERMINAL, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_WALL_DISPLAY, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_WALL_ASSISTANT, Band.LAUNCHER);
+        tools.put(LauncherToolRegistry.TOOL_ASSISTANT_CHATS, Band.LAUNCHER);
+        tools.put(LauncherToolRegistry.TOOL_ASSISTANT_NEW_CHAT, Band.LAUNCHER);
+        tools.put(LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL, Band.LAUNCHER);
+        tools.put(LauncherToolRegistry.TOOL_ASSISTANT_MODEL, Band.LAUNCHER);
         // The keyboard is the launcher's, not the terminal's: a widget's own text field needs one
         // as much as a shell does.
         tools.put(LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD, Band.LAUNCHER);

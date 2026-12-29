@@ -51,7 +51,7 @@ import java.util.TreeSet;
  * {@code field}; else a key or a {@code +} combination. An action beyond the built-in tools is written
  * {@code action:<id>}, which reads the same with or without {@link Names}. Rows and pages are numbered without gaps from
  * 1 and 2; a line past a gap is a problem, not silently dropped. Lines outside the namespaces
- * {@code bar.home}, {@code bar.terminal}, {@code bar.linux_apps} and {@code bar.button} are ignored
+ * {@code bar.home}, {@code bar.terminal}, {@code bar.linux_apps}, {@code bar.assistant} and {@code bar.button} are ignored
  * (other {@code bar.*} settings share the store).
  */
 public final class DockLayoutText {
@@ -612,16 +612,21 @@ public final class DockLayoutText {
                 linux = readLayout(DockLayoutKind.LINUX_APPS);
             } else if (mFallback != null) {
                 DockLayout own = mFallback.ownLinuxApps();
-                linux = own == null ? null : DockLayouts.refresh(own, mDefined);
+                linux = own == null ? null : DockLayouts.beside(own, mDefined);
             } else {
                 problem(linuxKey, "Missing: write \"follow\" to share Terminal's arrangement, or its own lines.");
             }
+            // A file from before the Assistant's page had a Dock says nothing of it: it stands as it ships.
+            boolean stated = hasLinesUnder(PREFIX + DockLayoutKind.ASSISTANT.id() + ".");
+            DockLayout assistant = stated ? readLayout(DockLayoutKind.ASSISTANT)
+                : mFallback == null ? DockLayouts.shippedAssistant(mDefined)
+                : DockLayouts.beside(mFallback.of(DockLayoutKind.ASSISTANT), mDefined);
             reportUnused();
-            if (!mProblems.isEmpty() || home == null || terminal == null || (!linked && linux == null && mFallback == null)) {
+            if (!mProblems.isEmpty() || assistant == null || home == null || terminal == null || (!linked && linux == null && mFallback == null)) {
                 return new Result(null, mProblems);
             }
             DockLayouts layouts = new DockLayouts(paletteOnce(home), paletteOnce(terminal),
-                linked ? null : linux == null ? null : paletteOnce(linux), mDefined);
+                linked ? null : linux == null ? null : paletteOnce(linux), paletteOnce(assistant), mDefined);
             for (DockLimits.Problem found : DockLimits.all(layouts)) {
                 mProblems.add(new Problem(idOf(found, layouts), describe(found)));
             }
@@ -679,7 +684,7 @@ public final class DockLayoutText {
         private DockLayout readLayout(@NonNull DockLayoutKind kind) {
             String prefix = PREFIX + kind.id();
             if (!hasLinesUnder(prefix + ".")) {
-                if (mFallback != null) return DockLayouts.refresh(mFallback.of(kind), mDefined);
+                if (mFallback != null) return DockLayouts.beside(mFallback.of(kind), mDefined);
                 problem(prefix, "Missing: there are no lines for this layout.");
                 return null;
             }

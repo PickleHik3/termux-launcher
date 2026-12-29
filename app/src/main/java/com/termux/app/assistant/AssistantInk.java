@@ -69,6 +69,32 @@ final class AssistantInk {
     }
 
     /**
+     * {@code theme} for what stands on a bar: that one's {@code ink} for the words and its {@code accent}, and
+     * the roles that are neither on the side the ink is for.
+     */
+    @NonNull
+    static AssistantUi.Palette onBar(@NonNull AssistantUi.Palette theme, @ColorInt int ink, @ColorInt int accent) {
+        boolean pale = ColorUtils.calculateLuminance(OnGlass.opaque(ink)) > 0.5;
+        AssistantUi.Palette p = new AssistantUi.Palette();
+        p.onSurface = ink;
+        p.onSurfaceVariant = ColorUtils.setAlphaComponent(ink, 184);
+        p.primary = accent;
+        // A dark ink on a light accent and the other way round, of the accent's own hue.
+        boolean light = ColorUtils.calculateLuminance(OnGlass.opaque(accent)) > 0.35;
+        p.onPrimary = ColorUtils.blendARGB(OnGlass.opaque(accent), light ? Color.BLACK : Color.WHITE, 0.82f);
+        p.outline = ColorUtils.setAlphaComponent(ink, 110);
+        p.outlineVariant = ColorUtils.setAlphaComponent(ink, 56);
+        p.surface = p.surfaceHigh = p.surfaceHighest = ColorUtils.setAlphaComponent(ink, 26);
+        p.primaryContainer = p.secondaryContainer = ColorUtils.setAlphaComponent(ink, 36);
+        p.onPrimaryContainer = p.onSecondaryContainer = ink;
+        p.error = BuiltinWidgetStyle.atTone(theme.error, pale ? DarkTones.ERROR : 40);
+        p.errorContainer = p.secondaryContainer;
+        p.onErrorContainer = ink;
+        p.success = pale ? theme.success : BuiltinWidgetStyle.atTone(theme.success, 40);
+        return p;
+    }
+
+    /**
      * The pane's answer over {@code under} (the wallpaper under the launcher's dim, opaque): the
      * veil of the pane's own colour over {@code body} (the glass's tint, alpha included) that holds
      * the palette's weakest text and its accent to {@code textTarget} and {@code graphicTarget}.

@@ -84,6 +84,30 @@ public final class DockButtonRows {
     private boolean mNewRowPlaces;
     /** Whether the board keeps one under the top bar's rows, for a row more there. */
     private boolean mNewTopPlace;
+    /** The room over the rows for a page's own field ({@link com.termux.app.page.PageDock}), dp; 0 for none. */
+    private float mFieldDp;
+
+    /**
+     * These rows with {@code dp} of room over them for a field a page lends the Dock. It is there with no
+     * row at all too; a side Dock has none of it ({@link #railDp}).
+     */
+    @NonNull
+    DockButtonRows withField(float dp) {
+        mFieldDp = Math.max(0f, dp);
+        return this;
+    }
+
+    float fieldDp() {
+        return mFieldDp;
+    }
+
+    /** Between the field and the first row under it, so their plates stand as far apart as two rows' do. */
+    private static final float FIELD_GAP_DP = 4f;
+
+    /** How far under the card's padding the first row starts: the field over it, dp. */
+    float underFieldDp(boolean typing) {
+        return mFieldDp <= 0f || gridRows(typing).isEmpty() ? mFieldDp : mFieldDp + FIELD_GAP_DP;
+    }
 
     /**
      * A layout staged for the Dock editor ({@code DockEditorStage}): placed on its grid in one
@@ -152,7 +176,7 @@ public final class DockButtonRows {
     /** How the layout in front is placed while {@code typing} or with the keyboard down. */
     @NonNull
     public DockPlacement.Case placement(boolean typing) {
-        return typing ? mCaseTyping : mCaseDown;
+        return mFieldDp > 0f ? DockPlacement.Case.CHANGED : typing ? mCaseTyping : mCaseDown;
     }
 
     /**
@@ -171,7 +195,7 @@ public final class DockButtonRows {
                 // pages to turn, a place for a new row round each of the Dock's own rows, and the top row
                 // stands apart above them (splitsTop).
                 boolean apart = splitsTop(typing);
-                return 2 * ControlBarPlacement.PAD_DP + rows + (mBoard && pages(typing) > 1 ? STAGE_LINE_DP : 0f)
+                return 2 * ControlBarPlacement.PAD_DP + underFieldDp(typing) + rows + (mBoard && pages(typing) > 1 ? STAGE_LINE_DP : 0f)
                     + (apart ? TOP_APART_DP + newTopRoomDp() : 0f) + newRowRoomDp() * (heights.size() - (apart ? 1 : 0) + 1);
             }
             default:
@@ -184,7 +208,7 @@ public final class DockButtonRows {
      * padding at {@code scale} ({@link RailSize}); at full size, {@link #layoutDp}.
      */
     public float railDp(boolean typing, float scale) {
-        if (placement(typing) == DockPlacement.Case.EMPTY) return 0f;
+        if (gridRows(typing).isEmpty()) return 0f;
         float columns = 0f;
         for (int i = 0; i < gridRows(typing).size(); i++) columns += railColumnDp(typing, i, scale);
         return 2 * ControlBarPlacement.PAD_DP * scale + columns;
@@ -247,12 +271,14 @@ public final class DockButtonRows {
         Collections.copy(mGridDownDp, room.mGridDownDp);
         mNewRowPlaces = room.mNewRowPlaces;
         mNewTopPlace = room.mNewTopPlace;
+        mFieldDp = room.mFieldDp;
         return true;
     }
 
     /** Whether the rows shown in the keyboard state {@code typing} are as many and as tall as {@code other}'s. */
     boolean sameHeights(@NonNull DockButtonRows other, boolean typing) {
-        return typing ? mGridTypingDp.equals(other.mGridTypingDp) : mGridDownDp.equals(other.mGridDownDp);
+        return mFieldDp == other.mFieldDp
+            && (typing ? mGridTypingDp.equals(other.mGridTypingDp) : mGridDownDp.equals(other.mGridDownDp));
     }
 
     /** Whether a Now playing item stands in them that goes away while nothing plays. */
@@ -336,16 +362,16 @@ public final class DockButtonRows {
     }
 
     /**
-     * The layout of the pane in front: Home's on the Home page; Linux apps' when the focused
+     * The layout of the pane in front: Home's on the Home page, the Assistant's on its page; Linux apps' when the focused
      * pane (else the first, as the tools take it) is a Linux app or the Display; else Terminal's.
      */
     @NonNull
     public static DockLayoutKind kindOf(@NonNull ControlBarFront front) {
-        if (front.home) return DockLayoutKind.HOME;
+        if (front.home) return DockLayoutKind.of(true, front.aiFront, false);
         PaneKind kind = null;
         for (ControlBarFront.Pane pane : front.panes) if (pane.id == front.focusedId) kind = pane.kind;
         if (kind == null && !front.panes.isEmpty()) kind = front.panes.get(0).kind;
-        return DockLayoutKind.of(false, kind == PaneKind.LINUX_APP || kind == PaneKind.DISPLAY);
+        return DockLayoutKind.of(false, false, kind == PaneKind.LINUX_APP || kind == PaneKind.DISPLAY);
     }
 
     /**
@@ -651,7 +677,7 @@ public final class DockButtonRows {
         if (!(other instanceof DockButtonRows)) return false;
         // The rows each state draws, not the layout.
         DockButtonRows that = (DockButtonRows) other;
-        return mStaged == that.mStaged && mBoard == that.mBoard && mPagesDown == that.mPagesDown
+        return mStaged == that.mStaged && mBoard == that.mBoard && mFieldDp == that.mFieldDp && mPagesDown == that.mPagesDown
             && mPagesTyping == that.mPagesTyping && mCaseDown == that.mCaseDown
             && mCaseTyping == that.mCaseTyping && mGridDown.equals(that.mGridDown)
             && mGridTyping.equals(that.mGridTyping) && mGridDownDp.equals(that.mGridDownDp)

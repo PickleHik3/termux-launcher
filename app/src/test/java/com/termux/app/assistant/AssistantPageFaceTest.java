@@ -144,18 +144,16 @@ public class AssistantPageFaceTest {
         view.layout(0, 0, 1080, 1800);
     }
 
-    @Test public void theEmptyBlockShowsInIdleStepsAsideInComposingAndTheTitleFollows() {
+    @Test public void theEmptyBlockShowsInIdleAndStepsAsideInComposing() {
         AssistantPageView view = page();
         AssistantChatView chat = view.chatForTest();
         AssistantPageController c = view.controllerForTest();
         c.onFieldFocused(false);
         layout(view);
         assertTrue("idle shows the empty block", chat.isEmptyShown());
-        assertTrue(hasText(chat, "Assistant"));
         c.onFieldFocused(true);
         layout(view);
         assertTrue("composing hides the empty block", !chat.isEmptyShown());
-        assertTrue(hasText(chat, "Assistant"));
         c.onFieldFocused(false);
         layout(view);
         assertTrue(chat.isEmptyShown());

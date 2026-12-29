@@ -36,12 +36,10 @@ public class AssistantScreenTest {
     @Test public void theStateCarriesWhatTheViewsDerive() {
         AssistantScreen s = new AssistantScreen();
         assertFalse(s.state().composing);
-        assertFalse(s.state().chatTitle);
         s.setFieldFocused(true);
         assertTrue(s.state().composing);
         s.setThreadEmpty(false);
         assertFalse(s.state().composing);
-        assertTrue(s.state().chatTitle);
         assertSame("a repeat is the same value, for the views' compare", s.state(), s.state());
     }
 

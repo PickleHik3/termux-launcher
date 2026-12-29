@@ -426,12 +426,6 @@ final class Conversation {
         return chatId;
     }
 
-    /** The open chat's title; empty when it has none yet. */
-    @NonNull
-    String title() {
-        return title;
-    }
-
     /** Whether any answer runs, in any chat. */
     boolean isGenerating() {
         return !runner.generatingChats().isEmpty();

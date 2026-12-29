@@ -20,7 +20,6 @@
     <string name="assistant_status_loading">Cargando %1$s</string>
     <string name="assistant_status_waiting">Esperando en la cola</string>
     <string name="assistant_status_thinking">Pensando</string>
-    <string name="assistant_status_responding">Respondiendo</string>
     <string name="assistant_waiting">Esperando al modelo</string>
     <string name="assistant_waiting_elsewhere">Otro chat espera tu respuesta</string>
     <string name="assistant_waiting_chat">Esperando a que termine otro chat</string>
@@ -48,7 +47,6 @@
     <string name="assistant_card_not_now">Ahora no</string>
     <string name="assistant_card_not_applied">Sin aplicar</string>
     <string name="assistant_idle_subline">Se ejecuta en este teléfono. Nada sale de él.</string>
-    <string name="assistant_chip_on_phone">en el teléfono</string>
     <string name="assistant_card_apply">Aplicar</string>
     <string name="assistant_card_applied">Aplicado</string>
     <string name="assistant_card_undo">Deshacer</string>
@@ -90,7 +88,6 @@
         <item quantity="other">%1$d pasos</item>
     </plurals>
     <string name="assistant_status_asking">Esperando tu respuesta</string>
-    <string name="assistant_status_working">Trabajando en la terminal</string>
     <string name="assistant_away_working">Trabajando en ello</string>
     <string name="assistant_away_done">Ver la respuesta</string>
     <string name="assistant_code">Código</string>
@@ -149,8 +146,6 @@
     <string name="assistant_notice_remote_title">El modelo en línea no está configurado.</string>
     <string name="assistant_notice_remote_body">Añade su dirección y su clave, o elige un modelo de este teléfono.</string>
     <string name="assistant_notice_downloading_title">Descargando %1$s</string>
-    <string name="assistant_notice_loading_title">Cargando %1$s</string>
-    <string name="assistant_notice_loading_body">Un momento</string>
     <string name="assistant_notice_failed_title">La descarga falló.</string>
     <string name="assistant_notice_failed_body">Se perdió la conexión. La descarga sigue donde se quedó.</string>
     <string name="assistant_notice_space_title">No hay espacio suficiente para %1$s.</string>

@@ -1,0 +1,140 @@
+package com.termux.app.controlbar;
+
+import android.graphics.Rect;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.page.PageDock;
+
+/**
+ * A page's hold on its Dock. The page may be there before the bar is, and the bar before the page: what either
+ * says is kept and given to the other when it comes.
+ */
+public final class PageDockLink implements PageDock {
+
+    @Nullable private ControlBar bar;
+    @Nullable private DockFieldHolder holder;
+    @Nullable private View field;
+    @Nullable private Seat seat;
+    /** Where the field is now; null before it was put anywhere. */
+    @Nullable private Boolean docked;
+    /** No button of the Dock is under it. */
+    private boolean alone;
+    @NonNull private DockModel model = DockModel.UNKNOWN;
+    private boolean chatsWait;
+    /** The bar's, 0 before it had any. */
+    private int ink;
+    private int accent;
+
+    /** The bar is there, standing in {@code host}. */
+    public void attach(@NonNull ControlBar bar, @NonNull ViewGroup host) {
+        DockFieldHolder holder = new DockFieldHolder(host.getContext(), bar.barView(), bar::fieldSized);
+        if (!holder.standIn(host)) return;
+        this.bar = bar;
+        this.holder = holder;
+        bar.setField(holder, this::sync, this::setAlone);
+        bar.barView().setFieldInks((ink, accent) -> {
+            this.ink = ink;
+            this.accent = accent;
+            bar.barView().invalidate();
+            if (seat != null) seat.wear(ink, accent);
+        });
+        bar.setDockModel(model);
+        bar.setChatsWait(chatsWait);
+        sync();
+    }
+
+    @Override
+    public void setField(@NonNull View field, @NonNull Seat seat) {
+        this.field = field;
+        this.seat = seat;
+        docked = null;
+        if (ink != 0) seat.wear(ink, accent);
+        sync();
+    }
+
+    /** Also of a side Dock, which goes while the keyboard is up. */
+    private void setAlone(boolean alone) {
+        this.alone = alone;
+        if (seat != null) seat.alone(alone);
+    }
+
+    @Override
+    public void removeField(@NonNull View field) {
+        if (field != this.field) return;
+        if (holder != null) holder.removeAllViews();
+        this.field = null;
+        seat = null;
+        docked = null;
+        if (bar != null) bar.fieldSized();
+    }
+
+    /** Puts the field where this form of the Dock has it: in a row's card, or at the foot of its page. */
+    private void sync() {
+        View field = this.field;
+        Seat seat = this.seat;
+        if (field == null || seat == null) return;
+        boolean inDock = holder != null && bar != null && bar.takesField();
+        if (docked != null && docked == inDock) return;
+        docked = inDock;
+        seat.move(() -> {
+            if (inDock) {
+                seat.giveUp(field);
+                holder.addView(field, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            } else {
+                if (holder != null) holder.removeAllViews();
+                seat.take(field);
+            }
+        });
+        seat.alone(alone);
+        if (bar != null) bar.fieldSized();
+    }
+
+    @Override
+    @Nullable
+    public android.graphics.drawable.Drawable plate() {
+        return bar == null || !bar.barView().drawsFieldPlate() ? null : new Plate(bar.barView());
+    }
+
+    /** The bar's plate where the bar is not under it. */
+    private static final class Plate extends android.graphics.drawable.Drawable {
+        @NonNull private final ControlBarView view;
+
+        Plate(@NonNull ControlBarView view) {
+            this.view = view;
+        }
+
+        @Override
+        public void draw(@NonNull android.graphics.Canvas canvas) {
+            Rect at = getBounds();
+            int saved = canvas.save();
+            canvas.translate(at.left, at.top);
+            view.drawFieldPlate(canvas, at.width(), at.height());
+            canvas.restoreToCount(saved);
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    @Override
+    public void setModel(@NonNull String name, @NonNull Model state) {
+        model = new DockModel(name, DockModel.State.valueOf(state.name()));
+        if (bar != null) bar.setDockModel(model);
+    }
+
+    @Override
+    public void setChatsWait(boolean wait) {
+        chatsWait = wait;
+        if (bar != null) bar.setChatsWait(wait);
+    }
+
+    @Override
+    public boolean inWindow(@NonNull String action, @NonNull Rect out) {
+        return bar != null && bar.actionInWindow(action, out);
+    }
+}

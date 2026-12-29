@@ -20,7 +20,6 @@
     <string name="assistant_status_loading">Загрузка: %1$s</string>
     <string name="assistant_status_waiting">Ждёт в очереди</string>
     <string name="assistant_status_thinking">Размышление</string>
-    <string name="assistant_status_responding">Отвечает</string>
     <string name="assistant_waiting">Ожидание модели</string>
     <string name="assistant_waiting_elsewhere">Другой чат ждёт вашего ответа</string>
     <string name="assistant_waiting_chat">Ожидание завершения другого чата</string>
@@ -48,7 +47,6 @@
     <string name="assistant_card_not_now">Не сейчас</string>
     <string name="assistant_card_not_applied">Не применено</string>
     <string name="assistant_idle_subline">Работает на этом телефоне. Данные его не покидают.</string>
-    <string name="assistant_chip_on_phone">на телефоне</string>
     <string name="assistant_card_apply">Применить</string>
     <string name="assistant_card_applied">Применено</string>
     <string name="assistant_card_undo">Отменить</string>
@@ -91,7 +89,6 @@
         <item quantity="other">%1$d шага</item>
     </plurals>
     <string name="assistant_status_asking">Ждёт вашего ответа</string>
-    <string name="assistant_status_working">Работает в терминале</string>
     <string name="assistant_away_working">Работаю над этим</string>
     <string name="assistant_away_done">Посмотреть ответ</string>
     <string name="assistant_code">Код</string>
@@ -151,8 +148,6 @@
     <string name="assistant_notice_remote_title">Онлайн-модель не настроена.</string>
     <string name="assistant_notice_remote_body">Добавьте её адрес и ключ или выберите модель на телефоне.</string>
     <string name="assistant_notice_downloading_title">Скачивание: %1$s</string>
-    <string name="assistant_notice_loading_title">Загрузка: %1$s</string>
-    <string name="assistant_notice_loading_body">Минуту</string>
     <string name="assistant_notice_failed_title">Скачать не удалось.</string>
     <string name="assistant_notice_failed_body">Связь прервалась. Скачивание продолжится с того же места.</string>
     <string name="assistant_notice_space_title">Не хватает места для %1$s.</string>

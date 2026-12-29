@@ -398,7 +398,7 @@ public final class DockLayoutStore {
     }
 
     /**
-     * Drops every stored line: all three layouts read shipped, and the named buttons go. Null when
+     * Drops every stored line: all four layouts read shipped, and the named buttons go. Null when
      * done; else the plain reason it could not be, with nothing changed.
      */
     @Nullable

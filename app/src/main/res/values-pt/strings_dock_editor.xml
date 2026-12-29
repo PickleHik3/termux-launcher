@@ -3,6 +3,7 @@
     <string name="dock_editor_home">Início</string>
     <string name="dock_editor_terminal">Terminal</string>
     <string name="dock_editor_linux_apps">Display</string>
+    <string name="dock_editor_assistant">Assistente</string>
     <plurals name="dock_editor_selected">
         <item quantity="one">%d selecionado</item>
         <item quantity="many">%d selecionados</item>
@@ -62,6 +63,7 @@
     <string name="dock_item_notifications">Notificações</string>
     <string name="dock_item_text_size">Tamanho do texto</string>
     <string name="dock_item_clock">Relógio</string>
+    <string name="dock_item_model">Modelo</string>
     <string name="dock_item_media">Tocando agora</string>
     <string name="dock_editor_card_text">Novo texto</string>
     <string name="dock_editor_text">Texto</string>

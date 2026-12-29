@@ -41,13 +41,13 @@ import java.util.Set;
  * bar.linux_apps            = follow
  * </pre>
  *
- * <p>The ids are {@code bar.<home|terminal|linux_apps>.row.N},
+ * <p>The ids are {@code bar.<home|terminal|linux_apps|assistant>.row.N},
  * {@code .row.N.show}, {@code .row.N.page.M} (N from 1, M from 2), {@code .top} for the top bar, a
  * {@code .line.L} (L from 2) after a row, a page or the top bar with more lines than one,
  * {@code bar.button.<name>} and
  * {@code bar.linux_apps}, whose value is {@code follow} (Terminal's arrangement) or {@code own}.
  *
- * <p><b>One draft per change.</b> Every change is made on a draft: the lines of all three layouts
+ * <p><b>One draft per change.</b> Every change is made on a draft: the lines of all four layouts
  * and the buttons as they stand. A line is written into the draft as text, the draft is read back
  * through the model, and only a draft that reads is stored, in one {@link DockLayoutStore#update};
  * otherwise nothing is. A single {@code set} is a draft of one line. A settings file
@@ -119,7 +119,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     }
 
     /**
-     * The layouts as lines, being changed: every line of the three layouts and the buttons as
+     * The layouts as lines, being changed: every line of the four layouts and the buttons as
      * {@link DockLayoutText#format} gives them when the draft began, with the lines written since.
      */
     private static final class Draft {
@@ -293,6 +293,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         switch (kind) {
             case HOME: return "Home";
             case TERMINAL: return "Terminal";
+            case ASSISTANT: return "Assistant";
             default: return "Linux apps";
         }
     }

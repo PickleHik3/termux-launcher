@@ -18,19 +18,19 @@ import com.termux.app.launcher.data.LauncherCategoryPendingApps;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.shell.TermuxShellUtils;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 
 /**
- * Runs the offers strip (#383): reads the two values, asks the pure {@link AssistantOffersPolicy}
+ * Runs the app's own offers in the page's field (#383): reads the two values, asks the pure {@link AssistantOffersPolicy}
  * what to show, remembers Not now and does what the buttons say. The pending-apps count is the
  * drawer nudge's own and the tmp size is read at most once an hour, both off the main thread and
  * only while the page is shown. Nothing here touches a chat or the model.
  */
 final class AssistantOffersController {
 
-    /** What the strip asks of the page around it. */
+    /** What an offer asks of the page around it. */
     interface Host {
         /** Starts the categorization sort, or opens the drawer's settings when no model can run it. */
         void sortNow();
@@ -47,13 +47,15 @@ final class AssistantOffersController {
     private abstract class Entry {
         final String key;
         final long threshold;
+        final int icon;
         final int actionRes;
         final Runnable action;
         long dismissed = AssistantOffersPolicy.NONE;
 
-        Entry(String key, long threshold, int actionRes, Runnable action) {
+        Entry(String key, long threshold, int icon, int actionRes, Runnable action) {
             this.key = key;
             this.threshold = threshold;
+            this.icon = icon;
             this.actionRes = actionRes;
             this.action = action;
         }
@@ -64,14 +66,13 @@ final class AssistantOffersController {
     }
 
     private final Context context;
-    private final AssistantOffersView view;
+    private final Consumer<AssistantNoticeView.Content> field;
     private final SharedPreferences prefs;
     private final Executor io;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Host host;
     private final AssistantTmpHousekeeping.Clearer clearer;
     private final Entry[] entries;
-    private final List<AssistantNoticeView.Content> contents = new ArrayList<>(AssistantOffersView.MAX_ROWS);
 
     private long pendingApps = AssistantOffersPolicy.NONE;
     private long tmpBytes = AssistantOffersPolicy.NONE;
@@ -80,17 +81,17 @@ final class AssistantOffersController {
     private boolean clearing;
     private boolean shown;
 
-    AssistantOffersController(@NonNull Context context, @NonNull AssistantOffersView view,
+    AssistantOffersController(@NonNull Context context, @NonNull Consumer<AssistantNoticeView.Content> field,
                               @NonNull SharedPreferences prefs, @NonNull Executor io, @NonNull Host host) {
         this.context = context.getApplicationContext();
-        this.view = view;
+        this.field = field;
         this.prefs = prefs;
         this.io = io;
         this.host = host;
         this.clearer = TermuxShellUtils::clearTermuxTMPDIROlderThan;
         this.entries = new Entry[AssistantOffersPolicy.Kind.values().length];
         entries[AssistantOffersPolicy.Kind.PENDING.ordinal()] = new Entry("offer_dismissed_unsorted",
-            AssistantOffersPolicy.PENDING_THRESHOLD, R.string.assistant_offer_unsorted_action, this::sortNow) {
+            AssistantOffersPolicy.PENDING_THRESHOLD, R.drawable.ic_ms_category, R.string.assistant_offer_unsorted_action, this::sortNow) {
             @Override long value() { return pendingApps; }
 
             @Override String message(long value) {
@@ -100,7 +101,7 @@ final class AssistantOffersController {
             }
         };
         entries[AssistantOffersPolicy.Kind.TMP.ordinal()] = new Entry("offer_dismissed_tmp",
-            AssistantOffersPolicy.TMP_THRESHOLD_BYTES, R.string.assistant_offer_tmp_action, this::clearOldFiles) {
+            AssistantOffersPolicy.TMP_THRESHOLD_BYTES, R.drawable.ic_ms_cleaning_services, R.string.assistant_offer_tmp_action, this::clearOldFiles) {
             @Override long value() { return tmpBytes; }
 
             @Override String message(long value) {
@@ -183,12 +184,10 @@ final class AssistantOffersController {
             }
             e.dismissed = d;
         }
-        contents.clear();
-        for (AssistantOffersPolicy.Offer offer : AssistantOffersPolicy.offers(pendingApps, tmpBytes,
-            entry(AssistantOffersPolicy.Kind.PENDING).dismissed, entry(AssistantOffersPolicy.Kind.TMP).dismissed)) {
-            contents.add(contentFor(entry(offer.kind), offer.value));
-        }
-        view.show(contents);
+        // One at a time: the field is part of the Dock, which stands no taller than it must.
+        List<AssistantOffersPolicy.Offer> offers = AssistantOffersPolicy.offers(pendingApps, tmpBytes,
+            entry(AssistantOffersPolicy.Kind.PENDING).dismissed, entry(AssistantOffersPolicy.Kind.TMP).dismissed);
+        field.accept(offers.isEmpty() ? null : contentFor(entry(offers.get(0).kind), offers.get(0).value));
     }
 
     @NonNull
@@ -202,8 +201,8 @@ final class AssistantOffersController {
             prefs.edit().putLong(e.key, value).apply();
             apply();
         };
-        return new AssistantNoticeView.Content(e.message(value), "", -1, false,
-            context.getString(R.string.assistant_not_now), dismiss, context.getString(e.actionRes), e.action, false);
+        return new AssistantNoticeView.Content(e.message(value), "", -1, false, null, null,
+            context.getString(e.actionRes), e.action, false).closes(dismiss).withIcon(e.icon);
     }
 
     // ----------------------------------------------------------------------- clearing

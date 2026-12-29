@@ -302,6 +302,16 @@ public final class EditModeController {
             return Math.max(0, workspaceCount() - 1);
         }
 
+        /** Whether the Assistant has its page, so {@link EditPlaces#ASSISTANT} is a place to go to. */
+        default boolean hasAssistant() {
+            return false;
+        }
+
+        /** {@link #frontPlace}, the Assistant's page told from Home. */
+        default int frontPage() {
+            return frontPlace();
+        }
+
         /** How many pages Home has. */
         default int homePageCount() {
             return 1;
@@ -930,7 +940,7 @@ public final class EditModeController {
     private boolean movePlaceFor(@NonNull Card card) {
         if (!(mHost instanceof PlaceHost)) return false;
         PlaceHost host = (PlaceHost) mHost;
-        int to = EditPlaces.target(card, host.frontPlace(), host.lastWorkspace(), host.workspaceCount(),
+        int to = EditPlaces.target(card, host.frontPage(), host.lastWorkspace(), host.workspaceCount(),
             mHoldsPane, mHoldsTerminal);
         if (to == EditPlaces.STAY || !host.goToPlace(to)) return false;
         mMovedTo = to;
@@ -949,7 +959,7 @@ public final class EditModeController {
         mMovedTo = EditPlaces.STAY;
         if (!(mHost instanceof PlaceHost)) return;
         PlaceHost host = (PlaceHost) mHost;
-        int to = EditPlaces.back(start, movedTo, host.frontPlace(), host.workspaceCount());
+        int to = EditPlaces.back(start, movedTo, host.frontPage(), host.workspaceCount());
         if (to != EditPlaces.STAY) host.goToPlace(to);
     }
 
@@ -1498,7 +1508,7 @@ public final class EditModeController {
         ViewGroup layer = mHost.editorLayer();
         if (layer == null) return false;
         Context context = mHost.context();
-        mStartPlace = mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPlace() : EditPlaces.STAY;
+        mStartPlace = mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPage() : EditPlaces.STAY;
         mMovedTo = EditPlaces.STAY;
         mSession = restored != null ? restored
             : EditSession.begin(mHost.looks(), mHost.launcher(), mHost.wallpaper(), mHost.home(),
@@ -3369,6 +3379,7 @@ public final class EditModeController {
     private static final int SWITCH_HOME = 0;
     private static final int SWITCH_TERMINAL = 1;
     private static final int SWITCH_DISPLAY = 2;
+    private static final int SWITCH_ASSISTANT = 3;
 
     /**
      * Whether picking {@code chosen} stands the Layout tab's board: a Dock row or item, worked on at
@@ -3657,7 +3668,8 @@ public final class EditModeController {
         int total = board.totalRoom();
         int front = mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPlace() : EditPlaces.HOME;
         EditCardTabs layouts = mLayoutSwitch;
-        int layout = front == EditPlaces.HOME ? SWITCH_HOME
+        int layout = onAssistant() && layouts != null && layouts.count() > SWITCH_ASSISTANT ? SWITCH_ASSISTANT
+            : front == EditPlaces.HOME ? SWITCH_HOME
             : board.workspaceLayout() == DockBoard.LAYOUT_DISPLAY ? SWITCH_DISPLAY : SWITCH_TERMINAL;
         if (layouts != null && layouts.selected() != layout) layouts.select(layout);
         mRailShown = board.railed();
@@ -3676,7 +3688,7 @@ public final class EditModeController {
         refreshShelfRoom();
         refreshStripHint();
         if (mLayoutFooter != null) board.layoutFooter(mLayoutFooter);
-        int shelfFor = ((free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * front) * 128 + board.standingKey();
+        int shelfFor = ((free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * (onAssistant() ? EditPlaces.ASSISTANT : front)) * 128 + board.standingKey();
         if (mShelfCard != null && mShelfCard.getVisibility() == View.VISIBLE && shelfFor != mShelfFor
             && mAddSheet != null) {
             mShelfFor = shelfFor;
@@ -3690,16 +3702,21 @@ public final class EditModeController {
 
     /**
      * Which Dock Edit Dock shows, in the bar's middle: Home's, a Workspace's with a terminal in front,
-     * or its with a Linux app or desktop on either Display. Null on a host with no places.
+     * its with a Linux app or desktop on either Display, or the Assistant's while it has a page. Null on a
+     * host with no places.
      */
     @Nullable
     private EditCardTabs buildLayoutSwitch(@NonNull Context context) {
         if (!(mHost instanceof PlaceHost)) return null;
         CharSequence[] labels = {context.getString(R.string.dock_board_home),
             context.getString(R.string.dock_board_terminal), context.getString(R.string.dock_board_display)};
+        if (((PlaceHost) mHost).hasAssistant()) {
+            labels = java.util.Arrays.copyOf(labels, labels.length + 1);
+            labels[SWITCH_ASSISTANT] = context.getString(R.string.dock_editor_assistant);
+        }
         EditCardTabs layouts = EditCardTabs.buildOnStage(context, labels, SWITCH_HOME, index -> {
-            if (index == SWITCH_HOME) {
-                showPlace(EditPlaces.HOME);
+            if (index == SWITCH_HOME || index == SWITCH_ASSISTANT) {
+                showPlace(index == SWITCH_HOME ? EditPlaces.HOME : EditPlaces.ASSISTANT);
                 return;
             }
             DockBoard board = mArranging ? board() : null;
@@ -3711,6 +3728,7 @@ public final class EditModeController {
             refresh();
         });
         layouts.row().setPadding(dp(4), 0, dp(4), 0);
+        if (layouts.count() > SWITCH_ASSISTANT) layouts.shareByWords();
         return layouts;
     }
 
@@ -3994,6 +4012,10 @@ public final class EditModeController {
     @Nullable
     View linkRow() {
         return mLinkRow;
+    }
+
+    private boolean onAssistant() {
+        return mHost instanceof PlaceHost && ((PlaceHost) mHost).frontPage() == EditPlaces.ASSISTANT;
     }
 
     /** The place in front as a thing: Home or the Workspace. */
@@ -4425,7 +4447,8 @@ public final class EditModeController {
                     context.getString(R.string.edit_mode_card_windows), home ? null : this::screenBox));
             }
             if (barSettings() != null) {
-                out.add(new Thing(ThingIds.DOCK, ThingIds.DOCK, place,
+                // The Assistant's page has its own Dock, and nothing else edited here to be under.
+                out.add(new Thing(ThingIds.DOCK, ThingIds.DOCK, onAssistant() ? null : place,
                     context.getString(R.string.edit_mode_card_control_bar), this::barBox));
             }
             out.add(new Thing(ThingIds.KEYBOARD, ThingIds.KEYBOARD, null,
@@ -5366,7 +5389,7 @@ public final class EditModeController {
         if (!(mHost instanceof PlaceHost)) return;
         PlaceHost host = (PlaceHost) mHost;
         putPreviewsDown();
-        if (host.frontPlace() != place && host.goToPlace(place)) mMovedTo = place;
+        if (host.frontPage() != place && host.goToPlace(place)) mMovedTo = place;
         // A thing the other place hides leaves the selection: it falls back to the place in front's card.
         refresh();
         place();
@@ -5376,7 +5399,7 @@ public final class EditModeController {
     private void showHome() {
         if (!(mHost instanceof PlaceHost)) return;
         PlaceHost host = (PlaceHost) mHost;
-        if (host.frontPlace() != EditPlaces.HOME || previewUp()) {
+        if (host.frontPage() != EditPlaces.HOME || previewUp()) {
             showPlace(EditPlaces.HOME);
             return;
         }
@@ -5497,9 +5520,10 @@ public final class EditModeController {
         boolean placed = mHost instanceof PlaceHost;
         boolean onHome = placed && ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME;
         if (mShowHome != null) {
-            lightPreview(mShowHome, onHome);
-            stepPreview(mShowHome, onHome ? ((PlaceHost) mHost).homePage() : -1,
-                onHome ? ((PlaceHost) mHost).homePageCount() : 0,
+            boolean page = onHome && !onAssistant();
+            lightPreview(mShowHome, page);
+            stepPreview(mShowHome, page ? ((PlaceHost) mHost).homePage() : -1,
+                page ? ((PlaceHost) mHost).homePageCount() : 0,
                 R.string.edit_mode_preview_home, R.string.edit_mode_preview_next_home);
         }
         if (mShowWorkspace != null) {

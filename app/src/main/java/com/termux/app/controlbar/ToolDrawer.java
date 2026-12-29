@@ -78,6 +78,8 @@ final class ToolDrawer {
 
     /** The room a name keeps from the curve of what it stands on, dp. */
     static final float NAME_AIR_DP = 1f;
+    /** The room a name leaves at each side of its cell. */
+    private static final float NAME_SIDE_DP = 1.5f;
     /** The same from the sides of a cap, which are seen. */
     private static final float NAME_CAP_AIR_DP = 3f;
     @NonNull private final NameFit mFit = new NameFit();
@@ -104,6 +106,8 @@ final class ToolDrawer {
         // The line the letters stand on, the glyph and the name centred as one.
         float baseline = cell.centerY() + (size + dp(NAME_GAP_DP) - height) / 2f - metrics.ascent;
         mFit.begin(cell);
+        // Two names that fill their cells still read as two.
+        mFit.keepIn(cell, 0f, baseline, dp(NAME_SIDE_DP));
         com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
         float air = dp(NAME_AIR_DP + (plastic == null ? 0f : (NAME_CAP_AIR_DP - NAME_AIR_DP) * plastic.toolCap()));
         if (cap != null) mFit.keepIn(cap, capCorner, baseline, air);

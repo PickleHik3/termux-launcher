@@ -106,17 +106,13 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void copy(@NonNull String text) { holder[0].copy(text); }
             @Override public void share(@NonNull String text) { holder[0].share(text); }
             @Override public void retry(long messageId) { holder[0].retry(messageId); }
-            @Override public void errorAction(@NonNull AssistantRows.Row row) { holder[0].errorAction(row); }
-            @Override public void useE2b(@NonNull AssistantRows.Row row) { holder[0].useE2b(row); }
             @Override public void applyCard(long messageId) { holder[0].applyCard(messageId); }
             @Override public void undoCard(long messageId) { holder[0].undoCard(messageId); }
             @Override public void declineCard(long messageId) { holder[0].declineCard(messageId); }
             @Override public void openNotification(@NonNull AssistantMissed.App app) { holder[0].openNotification(app); }
-            @Override public void sendNotifications(long messageId, boolean sends) { holder[0].sendNotifications(messageId, sends); }
             @Override public void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) { holder[0].allowNotifications(messageId, missing); }
             @Override public void showIcon(@NonNull android.widget.ImageView view, @NonNull String packageName) { holder[0].showIcon(view, packageName); }
             @Override public void openSettingsSearch(@NonNull String query) { holder[0].openSettingsSearch(query); }
-            @Override public void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) { holder[0].answerCommand(messageId, step, answer); }
             @Override public void openChat(long chatId) { holder[0].openChat(chatId); }
             @Override public void stopChat(long chatId) { holder[0].stopChat(chatId); }
             @Override public void openChats() { holder[0].openChats(); }
@@ -138,10 +134,8 @@ public class AssistantPageView extends PaneContentFrame
                     bot = director;
                     chat.bindBot(director);
                 }
-                // The composer dresses for the page's screen; it compares first, so a repeat does nothing.
                 @Override public void setScreen(@NonNull AssistantScreen.State state) {
                     chat.setComposing(state.composing);
-                    chat.composer().setScreen(composerScreen(state.screen));
                 }
             }, faceClock != null ? faceClock : host.frames() == null ? null
                 : new com.termux.app.assistant.face.PipelineFaceClock(host.frames()));
@@ -149,16 +143,58 @@ public class AssistantPageView extends PaneContentFrame
         applyStyle(null);
         // The views were made with the theme's roles; the first dress always reaches them.
         controller.applyPalette(palette);
+        dressField();
+        if (host.dock() != null) host.dock().setField(chat.composer(), seat);
+        else chat.composer().setAlone(true);
     }
 
-    /** The composer's dress for each of the page's screens: one to one. */
-    @NonNull
-    static AssistantComposer.Screen composerScreen(@NonNull AssistantScreen.Screen screen) {
-        switch (screen) {
-            case COMPOSING: return AssistantComposer.Screen.COMPOSING;
-            case CONVERSATION: return AssistantComposer.Screen.CONVERSATION;
-            default: return AssistantComposer.Screen.IDLE;
+    // ------------------------------------------------------------------------------- the field and the Dock
+
+    /** The field is in the Dock, and the Dock's ink and accent then. */
+    private boolean fieldDocked;
+    private int dockInk;
+    private int dockAccent;
+
+    /** The field where the Dock has it, or at the page's foot. */
+    private final com.termux.app.page.PageDock.Seat seat = new com.termux.app.page.PageDock.Seat() {
+        @Override public void take(@NonNull View field) {
+            chat.takeField();
+            fieldDocked = false;
+            dressField();
         }
+
+        @Override public void giveUp(@NonNull View field) {
+            chat.giveUpField();
+            fieldDocked = true;
+            dressField();
+        }
+
+        @Override public void wear(int ink, int accent) {
+            dockInk = ink;
+            dockAccent = accent;
+            dressField();
+        }
+
+        @Override public void alone(boolean alone) {
+            chat.composer().setAlone(alone);
+        }
+
+        @Override public void move(@NonNull Runnable reparent) {
+            chat.composer().move(reparent);
+        }
+    };
+
+    /** On the Dock's plate, in the Dock or on the page, the field wears the Dock's ink; else the page's roles. */
+    private void dressField() {
+        android.graphics.drawable.Drawable plate = fieldDocked || host.dock() == null ? null : host.dock().plate();
+        boolean dock = dockInk != 0 && (fieldDocked || plate != null);
+        chat.composer().applyPalette(dock ? AssistantInk.onBar(themePalette == null ? palette : themePalette, dockInk, dockAccent) : palette,
+            fieldDocked, plate);
+    }
+
+    /** What the Dock's button or item of {@code tool} does here; false for one that is not the page's. */
+    public boolean dockAction(@NonNull String tool) {
+        return controller.dockAction(tool);
     }
 
     /**
@@ -198,6 +234,8 @@ public class AssistantPageView extends PaneContentFrame
             palette = dressed;
             controller.applyPalette(palette);
         }
+        // Also for the theme's own roles, which the Dock's ink is laid over.
+        if (controller != null) dressField();
     }
 
     /**
@@ -387,6 +425,7 @@ public class AssistantPageView extends PaneContentFrame
     /** The wall is dropping this page for good: the face lets go of its clock and listeners. */
     public void destroy() {
         controller.releaseFace();
+        if (host.dock() != null) host.dock().removeField(chat.composer());
     }
 
     @Override

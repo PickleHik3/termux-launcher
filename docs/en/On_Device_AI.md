@@ -60,7 +60,7 @@ own, with your own key. The app never ships a key.
    whether it understands images.
 
 - **Model** changes the model: it is picked from the service's list, or typed when there is none. The
-  model's name at the top of the Assistant changes it too: it lists the online models you used last and the
+  model's name in the [Assistant's Dock](#the-assistants-dock) changes it too: it lists the online models you used last and the
   local ones.
 - **Custom** takes the address of a service or of a server on your network, such as Ollama. Plain
   `http://` is allowed only for this phone and your own network, and a server there usually needs no key.
@@ -232,6 +232,20 @@ each app. Tap an app's line to open its notification.
 - **Login codes are hidden**, on the card too.
 - The summary stays in the chat until you delete it.
 
+## The Assistant's Dock
+<!-- asked: where is the new chat button | where do i change the assistant's model | the assistant's title bar is gone | change the buttons under the assistant | add my apps to the assistant's page | where do i type to the assistant -->
+
+On the Assistant's page the Dock holds the text field, and under it **Chats**, **New chat**, **Share a
+terminal**, **Search** and the model that answers. Tap the model's name to choose another.
+
+- **While you type** only the field is left over the keyboard. The terminal button at its start shares a
+  terminal, and until you write something the model's name is at its end.
+- **What the Assistant asks you opens in the field**: whether to run a command, what went wrong with an answer, or
+  an offer. Tap **×** to put an offer or an error away.
+- **Arrange the rest** as on any Dock: [**Edit Dock**](Dock.md#arrange-the-dock) has a page for it, **Assistant**. Add your
+  apps, the open windows or a clock, or take buttons away. The text field stays.
+- **In landscape** the field stands at the foot of the page, and the buttons are on the Dock at the side.
+
 ## Let the Assistant run commands
 <!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | hide the assistant's terminal | open the assistant's terminal | change the assistant's instructions | set the temperature of the model | make the model think longer -->
 
@@ -259,7 +273,7 @@ Workspace with a pane for each program, and goes there while it works.
   no room for it, and the chat shows the last lines the command printed. In a Workspace it sets up, a small
   card at the upper right says what it runs; tap it to go back to the chat.
 - **What a command prints is sent** to the model's server.
-- **Stop** in the message box, or on that card, ends the answer and the command.
+- **Stop** in the text field, or on that card, ends the answer and the command.
 - **A Workspace it set up is yours.** Its programs run on after the answer, and after you delete the
   chat. **Go to** under the answer takes you back there.
 - **What it did stands where it did it**, between what it said before and after. Tap a step to see
@@ -291,7 +305,7 @@ online model.
 ## Ask in several chats at once
 <!-- asked: can the assistant answer two chats at the same time | why does my question wait | what does waiting for another chat mean | how many chats can work at once -->
 
-Ask something, start another chat with **+** and ask there too: with an [online model](#online-model) the
+Ask something, start another chat with **New chat** and ask there too: with an [online model](#online-model) the
 Assistant works on up to four chats at the same time. Each has its own answer, terminal and **Stop**.
 
 - **The Chats list says what each is doing**: **Working**, **Waits for your answer** or **Waiting**. A dot on
@@ -304,7 +318,7 @@ Assistant works on up to four chats at the same time. Each has its own answer, t
 ## Find and delete chats
 <!-- asked: where are my old chats | how do I delete a chat | delete several chats at once | clear the assistant's history | find something I asked before -->
 
-The **Chats** button at the top left of the Assistant shows your 15 newest chats. **History** at the end of
+The **Chats** button on the [Assistant's Dock](#the-assistants-dock) shows your 15 newest chats. **History** at the end of
 the list opens the older ones.
 
 - **Find a chat**: **Search chats** looks in the titles and the messages of all your chats.
@@ -317,8 +331,8 @@ To delete every chat, use **Delete all chats** at the end of **Settings › AI �
 ## Share a terminal with the Assistant
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal -->
 
-Something went wrong in a terminal you have open? Tap the terminal button in the message box and pick
-the terminal, then ask. The button shows with an online model that can run commands.
+Something went wrong in a terminal you have open? Tap **Share a terminal** on the Dock, or the terminal button in
+the text field while you type, pick the terminal, then ask. It needs an online model that can run commands.
 
 - **It stands above your message**, with its Workspace. Tap **×** to take it back. It is shared with
   that chat only, until you close the terminal or the launcher restarts.

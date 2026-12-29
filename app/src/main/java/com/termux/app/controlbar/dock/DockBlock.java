@@ -59,7 +59,13 @@ public enum DockBlock {
         .sized().item()),
     /** What is playing. */
     MEDIA("media", 2, new Kind("Now playing", R.string.dock_item_media, R.drawable.ic_ms_music_note)
-        .sized().reads(ReadingKind.MEDIA));
+        .sized().reads(ReadingKind.MEDIA)),
+    /**
+     * The model the Assistant answers with; a tap chooses another. Offered for the Assistant's Dock alone. Its
+     * saved name is one no button can have: a stored Dock may hold a button of the user's called "model".
+     */
+    MODEL("assistant:model", 1, new Kind("model", R.string.dock_item_model, R.drawable.ic_ms_smart_toy)
+        .item());
 
     /**
      * What a kind is, beside its saved name and least width. Built once per constant above; read
@@ -153,6 +159,8 @@ public enum DockBlock {
                 return Math.max(DockLayout.UNITS / 3, leastWidth());
             case CLOCK:
                 return Math.max(DockLayout.UNITS / 4, leastWidth());
+            case MODEL:
+                return Math.max(DockLayout.UNITS * 3 / 7, leastWidth());
             default:
                 return Math.max(DockLayout.STANDARD_WIDTH, leastWidth());
         }

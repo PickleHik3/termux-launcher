@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The three Dock layouts and the named buttons their rows use. Immutable.
+ * The four Dock layouts and the named buttons their rows use. Immutable.
  *
  * <p>Linux apps may be <em>linked</em>: it has no arrangement of its own and
  * {@link #of(DockLayoutKind)} answers Terminal's. {@link #split()} gives it a copy of Terminal's to
@@ -26,6 +26,7 @@ public final class DockLayouts {
     @NonNull private final DockLayout mHome;
     @NonNull private final DockLayout mTerminal;
     @Nullable private final DockLayout mLinuxApps;
+    @NonNull private final DockLayout mAssistant;
     @NonNull private final Map<String, DockButton> mButtons;
 
     /**
@@ -34,9 +35,16 @@ public final class DockLayouts {
      */
     public DockLayouts(@NonNull DockLayout home, @NonNull DockLayout terminal,
                        @Nullable DockLayout linuxApps, @NonNull Map<String, DockButton> buttons) {
+        this(home, terminal, linuxApps, shippedAssistant(buttons), buttons);
+    }
+
+    /** With the Assistant's page in {@code assistant}, not as it ships. */
+    public DockLayouts(@NonNull DockLayout home, @NonNull DockLayout terminal, @Nullable DockLayout linuxApps,
+                       @NonNull DockLayout assistant, @NonNull Map<String, DockButton> buttons) {
         mHome = home;
         mTerminal = terminal;
         mLinuxApps = linuxApps;
+        mAssistant = assistant;
         mButtons = Collections.unmodifiableMap(new LinkedHashMap<>(buttons));
     }
 
@@ -52,6 +60,7 @@ public final class DockLayouts {
         switch (kind) {
             case HOME: return mHome;
             case TERMINAL: return mTerminal;
+            case ASSISTANT: return mAssistant;
             default: return mLinuxApps != null ? mLinuxApps : mTerminal;
         }
     }
@@ -76,13 +85,13 @@ public final class DockLayouts {
     /** These layouts with Linux apps starting from a copy of Terminal's; unchanged when split. */
     @NonNull
     public DockLayouts split() {
-        return mLinuxApps != null ? this : new DockLayouts(mHome, mTerminal, mTerminal, mButtons);
+        return mLinuxApps != null ? this : new DockLayouts(mHome, mTerminal, mTerminal, mAssistant, mButtons);
     }
 
     /** These layouts with Linux apps following Terminal's again; its own arrangement is dropped. */
     @NonNull
     public DockLayouts link() {
-        return mLinuxApps == null ? this : new DockLayouts(mHome, mTerminal, null, mButtons);
+        return mLinuxApps == null ? this : new DockLayouts(mHome, mTerminal, null, mAssistant, mButtons);
     }
 
     /**
@@ -92,9 +101,10 @@ public final class DockLayouts {
     @NonNull
     public DockLayouts with(@NonNull DockLayoutKind kind, @NonNull DockLayout layout) {
         switch (kind) {
-            case HOME: return new DockLayouts(layout, mTerminal, mLinuxApps, mButtons);
-            case TERMINAL: return new DockLayouts(mHome, layout, mLinuxApps, mButtons);
-            default: return new DockLayouts(mHome, mTerminal, layout, mButtons);
+            case HOME: return new DockLayouts(layout, mTerminal, mLinuxApps, mAssistant, mButtons);
+            case TERMINAL: return new DockLayouts(mHome, layout, mLinuxApps, mAssistant, mButtons);
+            case ASSISTANT: return new DockLayouts(mHome, mTerminal, mLinuxApps, layout, mButtons);
+            default: return new DockLayouts(mHome, mTerminal, layout, mAssistant, mButtons);
         }
     }
 
@@ -107,7 +117,7 @@ public final class DockLayouts {
         buttons.put(name, button);
         Map<String, DockButton> one = Collections.singletonMap(name, button);
         return new DockLayouts(refresh(mHome, one), refresh(mTerminal, one),
-            mLinuxApps == null ? null : refresh(mLinuxApps, one), buttons);
+            mLinuxApps == null ? null : refresh(mLinuxApps, one), refresh(mAssistant, one), buttons);
     }
 
     /**
@@ -141,22 +151,50 @@ public final class DockLayouts {
         return changed ? layout.withRows(rows) : layout;
     }
 
+    /** The Assistant's Dock as it ships beside the user's {@code defined} buttons. */
+    @NonNull
+    static DockLayout shippedAssistant(@NonNull Map<String, DockButton> defined) {
+        return beside(DockLayoutDefaults.assistant(), defined);
+    }
+
+    /**
+     * {@code layout}, which none of the lines being read names, beside the {@code defined} buttons they do name: a
+     * word they gave to a button of their own means that button here too, as it does in every row they wrote.
+     */
+    @NonNull
+    static DockLayout beside(@NonNull DockLayout layout, @NonNull Map<String, DockButton> defined) {
+        List<DockRow> rows = new ArrayList<>();
+        for (DockRow row : refresh(layout, defined).rows()) {
+            for (int p = 0; p < row.pages().size(); p++) {
+                List<DockItem> items = new ArrayList<>();
+                for (DockItem item : row.pages().get(p)) {
+                    DockButton button = item.button();
+                    DockButton own = button == null || button.name() != null ? null : defined.get(button.tap().value());
+                    items.add(own == null ? item : item.withButton(own));
+                }
+                row = row.withPage(p, items);
+            }
+            rows.add(row);
+        }
+        return layout.withRows(rows);
+    }
+
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof DockLayouts)) return false;
         DockLayouts that = (DockLayouts) other;
         return mHome.equals(that.mHome) && mTerminal.equals(that.mTerminal)
-            && Objects.equals(mLinuxApps, that.mLinuxApps) && mButtons.equals(that.mButtons);
+            && Objects.equals(mLinuxApps, that.mLinuxApps) && mAssistant.equals(that.mAssistant) && mButtons.equals(that.mButtons);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mHome, mTerminal, mLinuxApps, mButtons);
+        return Objects.hash(mHome, mTerminal, mLinuxApps, mAssistant, mButtons);
     }
 
     @Override
     public String toString() {
         return "DockLayouts{home=" + mHome + ", terminal=" + mTerminal + ", linuxApps="
-            + (mLinuxApps == null ? "linked" : mLinuxApps) + ", buttons=" + mButtons.keySet() + "}";
+            + (mLinuxApps == null ? "linked" : mLinuxApps) + ", assistant=" + mAssistant + ", buttons=" + mButtons.keySet() + "}";
     }
 }

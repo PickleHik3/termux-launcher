@@ -34,11 +34,10 @@ final class AssistantSharePicker {
             ? context.getString(R.string.window_menu_workspace, terminal.workspace) : terminal.workspaceName;
     }
 
-    /** {@code model}: who will read it. {@code over}: the composer. */
-    void show(@NonNull List<OpenTerminal> terminals, @NonNull String model, @NonNull View over,
+    /** {@code model}: who will read it. {@code at}: what was tapped. */
+    void show(@NonNull List<OpenTerminal> terminals, @NonNull String model, @NonNull Context context, @NonNull AssistantPopupCard.Anchor at,
               @NonNull AssistantUi.Palette p, @NonNull Consumer<OpenTerminal> picked) {
-        Context context = over.getContext();
-        card.show(content(context, terminals, model, p, picked), over, WIDTH_DP, context.getString(R.string.assistant_share_terminal), p, null);
+        card.show(content(context, terminals, model, p, picked), at, WIDTH_DP, context.getString(R.string.assistant_share_terminal), p, null);
     }
 
     @NonNull

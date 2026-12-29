@@ -21,7 +21,6 @@
     <string name="assistant_status_loading">Loading %1$s</string>
     <string name="assistant_status_waiting">Waiting in queue</string>
     <string name="assistant_status_thinking">Thinking</string>
-    <string name="assistant_status_responding">Responding</string>
     <string name="assistant_waiting">Waiting for the model</string>
     <string name="assistant_waiting_elsewhere">Another chat is waiting for your answer</string>
     <string name="assistant_waiting_chat">Waiting for another chat to finish</string>
@@ -50,7 +49,6 @@
     <string name="assistant_card_not_now">Not now</string>
     <string name="assistant_card_not_applied">Not applied</string>
     <string name="assistant_idle_subline">Runs on this phone. Nothing leaves it.</string>
-    <string name="assistant_chip_on_phone">on phone</string>
     <string name="assistant_card_apply">Apply</string>
     <string name="assistant_card_applied">Applied</string>
     <string name="assistant_card_undo">Undo</string>
@@ -91,7 +89,6 @@
         <item quantity="other">%1$d steps</item>
     </plurals>
     <string name="assistant_status_asking">Waiting for your answer</string>
-    <string name="assistant_status_working">Working in the terminal</string>
     <string name="assistant_away_working">Working on it</string>
     <string name="assistant_away_done">See the answer</string>
     <string name="assistant_code">Code</string>
@@ -150,8 +147,6 @@
     <string name="assistant_notice_remote_body">Add its address and key, or choose a model on this phone.</string>
     <string name="assistant_notice_downloading_title">Downloading %1$s</string>
     <string name="assistant_notice_percent">%1$d%%</string>
-    <string name="assistant_notice_loading_title">Loading %1$s</string>
-    <string name="assistant_notice_loading_body">One moment</string>
     <string name="assistant_notice_failed_title">Download failed.</string>
     <string name="assistant_notice_failed_body">The connection dropped. The download picks up where it stopped.</string>
     <string name="assistant_notice_space_title">Not enough space for %1$s.</string>

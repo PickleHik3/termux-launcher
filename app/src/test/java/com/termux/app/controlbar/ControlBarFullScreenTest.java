@@ -1165,7 +1165,7 @@ public class ControlBarFullScreenTest {
             host.addView(stack, stackParams);
             bar.view().setId(View.generateViewId());
             layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost() {
-                @Override public void pagesBesideBar(int leftPx, int rightPx) {
+                @Override public void pagesBesideBar(int leftPx, int rightPx, int assistantLeftPx, int assistantRightPx) {
                     beside[0] = leftPx;
                     beside[1] = rightPx;
                 }
@@ -1837,7 +1837,7 @@ public class ControlBarFullScreenTest {
         View stack = new View(activity);
         final int[] beside = {-1, -1};
         ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
-            @Override public void pagesBesideBar(int leftPx, int rightPx) {
+            @Override public void pagesBesideBar(int leftPx, int rightPx, int assistantLeftPx, int assistantRightPx) {
                 beside[0] = leftPx;
                 beside[1] = rightPx;
             }
@@ -2024,7 +2024,7 @@ public class ControlBarFullScreenTest {
         @NonNull @Override public ControlBarPlacement.RailSide railSide() { return ControlBarPlacement.RailSide.RIGHT; }
         @Override public int cutoutClearPx(int cutoutPx) { return 0; }
         @Override public int marginDp() { return 6; }
-        @Override public void pagesBesideBar(int leftPx, int rightPx) { }
+        @Override public void pagesBesideBar(int leftPx, int rightPx, int assistantLeftPx, int assistantRightPx) { }
         @Override public void post(@NonNull Runnable work) { }
     }
 

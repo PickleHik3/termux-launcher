@@ -1,0 +1,57 @@
+package com.termux.app.page;
+
+import android.graphics.Rect;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/** What a page puts in its Dock: a view over the rows, and what the items about the page say. */
+public interface PageDock {
+
+    /** How far on the model is ({@link #setModel}). */
+    enum Model { READY, BUSY, IDLE, NONE }
+
+    /**
+     * The page's field: the Dock stands it over its rows, as tall as it asks to be, whenever the page is in
+     * front. {@code seat} takes the view while the Dock is a side one, which has no room for it.
+     */
+    void setField(@NonNull View field, @NonNull Seat seat);
+
+    /** The page is gone for good: its field leaves the Dock. */
+    void removeField(@NonNull View field);
+
+    /** The model item's words: its readable name and state. */
+    void setModel(@NonNull String name, @NonNull Model state);
+
+    /** Whether the Chats button wears a dot: a chat waits for the user. */
+    void setChatsWait(boolean wait);
+
+    /**
+     * The plate the Dock would stand the field on, for one at the page's own foot; null while the Dock draws
+     * none ({@link Seat#wear} comes again when that changes).
+     */
+    @Nullable
+    default android.graphics.drawable.Drawable plate() {
+        return null;
+    }
+
+    /** Where the item or button of {@code action} stands in the window; false when the Dock shows none. */
+    boolean inWindow(@NonNull String action, @NonNull Rect out);
+
+    /** Where the page keeps its field while no Dock holds it. */
+    interface Seat {
+        /** The Dock gave the field back: the page stands it at its foot. */
+        void take(@NonNull View field);
+        /** The Dock takes it: the page lets go of it. */
+        void giveUp(@NonNull View field);
+        /** The Dock's ink and accent, which the field wears while it stands there. */
+        default void wear(int ink, int accent) { }
+        /** Whether the Dock shows no button beside the field, as while typing. */
+        default void alone(boolean alone) { }
+        /** Runs {@code reparent}, which moves the field between the two; the page keeps its focus through it. */
+        default void move(@NonNull Runnable reparent) {
+            reparent.run();
+        }
+    }
+}

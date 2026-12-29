@@ -130,6 +130,11 @@ final class AssistantChatsView extends FrameLayout {
         super(context);
         this.palette = palette;
         setClickable(true);
+        // Focus with nowhere to go, as when a card over the list closes, stays with the list: in the search it would
+        // bring the keyboard up.
+        setFocusableInTouchMode(true);
+        setDescendantFocusability(FOCUS_BEFORE_DESCENDANTS);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) setDefaultFocusHighlightEnabled(false);
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         addView(column, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
