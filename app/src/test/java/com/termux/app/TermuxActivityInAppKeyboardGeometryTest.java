@@ -579,6 +579,12 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             ReflectionHelpers.callInstanceMethod(mActivity, "keyboardHandleListener");
         handle.onSwiped(com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
         assertFalse(mController.isVisible());
+
+        assertEquals(Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue("the keyboard key", mActivity.toggleDisplayFrameKeyboard());
+        assertTrue("the keys stand in front of the pad", mController.isVisible());
+        handle.onSwiped(com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
+        assertFalse(mController.isVisible());
     }
 
     /** A long swipe down over the keys in front of the touchpad brings the pad back, as Back does. */
