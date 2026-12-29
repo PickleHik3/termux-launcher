@@ -16088,8 +16088,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void setHomeContentAlpha(float alpha) {
-            View pane = hotView(R.id.widget_pane);
-            if (pane != null && pane.getAlpha() != alpha) pane.setAlpha(alpha);
+            // The wall's page, not the grid in it: the glass over Home holds a picture of the whole
+            // page and composites it at the page's alpha every frame. A fade inside the page is in
+            // that picture, which is taken again only once the finger has been still for a while: the
+            // drawer kept showing Home's widgets and dropped them after it had come to rest (12-29).
+            View page = mPaneWallController == null ? null : mPaneWallController.widgetsPage();
+            if (page != null && page.getAlpha() != alpha) page.setAlpha(alpha);
             // Home's A-Z column stands in the edge stack, not the pane: it fades with the rest of
             // Home, or it shows through the drawer's glass as a second rail.
             View azHost = hotView(R.id.place_az_bar_host);
