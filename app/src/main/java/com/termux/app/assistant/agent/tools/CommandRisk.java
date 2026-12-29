@@ -57,7 +57,7 @@ final class CommandRisk {
     static Risk of(@NonNull String command, @NonNull String[] rest, @NonNull Ground here) {
         Risk phone = PhoneRisk.of(command, rest, here);
         if (phone != null) return phone;
-        if (command.equals("reboot")) return PhoneRisk.asks(here, PhoneRisk.RESTARTS + (rest.length > 0 ? " into " + rest[0] : ""));
+        if (command.equals("reboot")) return PhoneRisk.restarts(rest, here);
         if (ROOT.contains(command) || PRIVATE.contains(command)) return Risk.ALWAYS;
         if (rest.length == 1 && rest[0].matches("--help|--version")) return Risk.READ;
         if (SENDS.contains(command) || command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
@@ -303,6 +303,7 @@ final class CommandRisk {
         if (named.isEmpty() || has(rest, "--help", "-h") || first(named, "help")) return Risk.READ;
         String group = named.get(0);
         String verb = named.size() > 1 ? named.get(1) : "";
+        if (hasLike(rest, ".*(bootloader|recovery).*") && hasLike(rest, "root|reboot|action|run")) return PhoneRisk.restarts(rest, here);
         if (has(rest, "root", "reboot", "bootloader", "recovery") || group.equals("notifications")) return Risk.ALWAYS;
         switch (group) {
             case "config":

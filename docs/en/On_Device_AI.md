@@ -271,8 +271,8 @@ online model.
 - **Ask before** is what the Assistant checks with you first: every change, changes to your files and
   settings, or only deleting and moving your files.
   Whatever you choose, it always asks before it restarts the phone, removes an app or erases its data, or
-  changes Android's settings through `rish`, `adb` or root. It never does a factory reset, flashes the phone
-  or unlocks its bootloader: it gives you the command and a warning instead.
+  changes Android's settings through `rish`, `adb` or root. It never does a factory reset, flashes the phone,
+  unlocks its bootloader or restarts into it or into recovery: it gives you the command and a warning instead.
 - **Notification summaries** lets the Assistant send your notifications to the online model when you ask
   [what you missed](#ask-what-you-missed).
 - **Instructions** is the text the Assistant gets at the start of every chat. Write your own, such as

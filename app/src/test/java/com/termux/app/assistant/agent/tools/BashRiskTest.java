@@ -182,7 +182,7 @@ public class BashRiskTest {
 
     @Test
     public void whatChangesThePhoneAsksInEveryMode() {
-        is(Risk.ALWAYS, "rish -c reboot", "rish -c 'reboot bootloader'", "rish -c 'svc power reboot'", "rish -c 'pm uninstall com.whatsapp'",
+        is(Risk.ALWAYS, "rish -c reboot", "rish -c 'svc power reboot'", "rish -c 'pm uninstall com.whatsapp'",
             "rish -c 'pm clear com.whatsapp'", "rish -c 'settings put global adb_enabled 0'", "echo 'pm clear com.whatsapp' | rish",
             "sh ~/rish -c 'pm clear com.whatsapp'", "~/bin/rish -c reboot", "RISH_APPLICATION_ID=com.termux rish -c reboot",
             "adb shell pm clear com.whatsapp", "adb reboot", "adb -s x reboot", "adb uninstall com.a", "adb install a.apk", "adb shell svc power reboot",

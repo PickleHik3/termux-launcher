@@ -101,7 +101,7 @@ final class PhoneRisk {
             case "pm":
                 return packages(verb, named, here);
             case "svc":
-                if (verb.equals("power") && next.matches("reboot|shutdown")) return asks(here, next.equals("reboot") ? RESTARTS : TURNS_OFF);
+                if (verb.equals("power") && next.matches("reboot|shutdown")) return next.equals("reboot") ? restarts(rest, here) : asks(here, TURNS_OFF);
                 return asks(here, "Changes the phone: " + words(rest));
             case "shutdown":
             case "halt":
@@ -115,12 +115,36 @@ final class PhoneRisk {
                 if (verb.matches("testharness|test_harness")) return never(here);
                 if (verb.equals("settings")) return of("settings", told, here);
                 return rest.length == 1 && rest[0].equals("-l") ? Risk.READ : asks(here, "Changes the phone: " + words(rest));
+            case "setprop":
+                // sys.powerctl restarts it as well.
+                return hasPower(rest) ? restarts(rest, here) : asks(here, "Changes a setting of Android's: " + words(rest));
             default:
                 return asks(here, null);
         }
     }
 
-    static final String RESTARTS = "Restarts the phone";
+    private static boolean hasPower(String[] rest) {
+        return rest.length > 0 && rest[0].equals("sys.powerctl");
+    }
+
+    private static final String RESTARTS = "Restarts the phone";
+    /** What a phone may be restarted into to be flashed, unlocked or reset. */
+    private static final Pattern ELSEWHERE = Pattern.compile("bootloader|recovery|fastboot|sideload|\\bedl\\b|\\bdownload\\b");
+
+    /**
+     * A restart asks; one into the bootloader or recovery is never made (the developer, 2026-12-29: all of that is
+     * the user's own to do). {@code words}: what the program was given, which may hold the place in a name.
+     */
+    @NonNull
+    static Risk restarts(@NonNull String[] words, @NonNull Ground here) {
+        for (String word : words) for (String each : here.filled(word)) if (ELSEWHERE.matcher(each).find()) return never(here);
+        return asks(here, RESTARTS);
+    }
+
+    /** Whether a command that calls the launcher's own restart sends the phone there. */
+    static boolean leaves(@NonNull String command) {
+        return command.contains(ROOT_API + "reboot") && ELSEWHERE.matcher(command).find();
+    }
     private static final String TURNS_OFF = "Turns the phone off";
 
     /** {@code adb} without what its shell is told, which is a command of its own. */
@@ -149,7 +173,7 @@ final class PhoneRisk {
             case "sideload":
                 return never(here);
             case "reboot":
-                return asks(here, RESTARTS + (named.size() > 1 ? " into " + named.get(1) : ""));
+                return restarts(rest, here);
             case "uninstall":
                 return asks(here, "Removes the app " + named.get(named.size() - 1) + " and its data");
             default:
@@ -163,7 +187,7 @@ final class PhoneRisk {
         while (at < rest.length && rest[at].startsWith("-")) at += rest[at].matches("-[sSbcikt]|--slot") ? 2 : 1;
         String verb = at < rest.length ? rest[at] : "";
         if (verb.isEmpty() || verb.matches("devices|getvar|help")) return Risk.READ;
-        return verb.matches("reboot.*|continue") ? asks(here, RESTARTS) : never(here);
+        return verb.matches("reboot|continue") ? restarts(CommandRisk.from(rest, at + 1), here) : never(here);
     }
 
     private static Risk packages(String verb, List<String> named, Ground here) {

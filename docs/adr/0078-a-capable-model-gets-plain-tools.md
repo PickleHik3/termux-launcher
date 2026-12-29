@@ -86,7 +86,7 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    is judged (`PhoneRisk`). Opening and looking runs as elsewhere, but for root, which asks whatever it is for. What
    changes the phone asks each time in every mode, and so does a command not known there, since no list of what harms is
    whole, and any script that names `rish`, `adb`, `su` or their kin. A factory reset, flashing and unlocking the
-   bootloader are never run and never asked about (`Risk.NEVER`): the model gives the user the command with a warning.
+   bootloader, and a restart into it or into recovery, are never run and never asked about (`Risk.NEVER`): the model gives the user the command with a warning.
 
 9. **A settings change asks with its card** in Ask and Auto, as in ADR 0035, and the card's
    "Allow for this chat" is its "don't ask again": later changes of that chat then apply at once. In Full they apply at

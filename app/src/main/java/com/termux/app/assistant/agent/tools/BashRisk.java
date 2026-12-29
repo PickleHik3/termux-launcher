@@ -141,7 +141,7 @@ public final class BashRisk {
         ShellLine line = ShellLine.read(command);
         if (!line.whole) return Risk.DESTRUCTIVE;
         Risk worst = all(line.commands, from.at(from.at, from.sure, from.stays, closed(line.commands, from)));
-        if (worst != Risk.READ && PhoneRisk.hidden(command)) worst = max(worst, Risk.ALWAYS);
+        if (worst != Risk.READ && PhoneRisk.hidden(command)) worst = max(worst, PhoneRisk.leaves(command) ? Risk.NEVER : Risk.ALWAYS);
         if (worst == Risk.READ || worst == Risk.NEVER || !OwnTerms.named(command)) return worst;
         for (String each : command.split("\n")) if (OwnTerms.named(each)) from.shows(each.trim());
         return Risk.ALWAYS;
@@ -710,7 +710,8 @@ public final class BashRisk {
         String first = text.startsWith("#!") ? text.substring(0, Math.max(0, text.indexOf('\n'))) : "";
         if (!byShell && (named.endsWith(".py") || first.contains("python"))) return PythonRisk.of(text, here.script(named));
         if (!byShell && !named.endsWith(".sh") && !named.endsWith(".bash") && !named.endsWith(".zsh")
-            && !first.endsWith("sh") && !first.contains("sh ")) return first.isEmpty() ? Risk.READ : script(Risk.READ, text, here.script(named));
+            // With no first line that names its language, a shell runs it as its own.
+            && !first.isEmpty() && !first.endsWith("sh") && !first.contains("sh ")) return script(Risk.READ, text, here.script(named));
         int slash = named.lastIndexOf('/');
         Ground within = here.script(named);
         within.told = within.told + "\n" + text;

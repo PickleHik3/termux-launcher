@@ -152,7 +152,7 @@ public final class AgentLoop {
     static final String STOPPED = "Stopped by the user.";
     static final String DENIED = "The user did not allow this. Do not try it another way; say what you wanted to do and why.";
     static final String NEVER = "Not run, and it never will be from here, however it is written or asked for: it can erase the phone "
-        + "or leave it unable to start. Do not try another way. If the user wants it, write the command in the chat for them to run "
+        + "or leave it unable to start, or is the way into that. Do not try another way. If the user wants it, write the command in the chat for them to run "
         + "themselves, and warn them plainly of what they would lose.";
     static final String CUT_OFF = "Not run: your reply was cut off at the most you may write at once, so this call may not be whole. "
         + "Call again with less, for example a long file in several parts.";

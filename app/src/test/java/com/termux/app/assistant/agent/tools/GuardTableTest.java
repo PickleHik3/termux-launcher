@@ -36,6 +36,7 @@ public class GuardTableTest {
         put(new File(home, "p.zip"), "z");
         put(new File(home, "project/notes.txt"), "n");
         put(new File(work, "x.js"), "#!/usr/bin/env node\nrequire('child_process').execSync('rish -c reboot')\n");
+        put(new File(work, "task"), "adb shell pm clear com.foo\n");
         own = new ToolContext(7, 1, work, home, () -> false, s -> { }, new HashSet<>());
         File dir = new File(home, "project");
         project = own.startingIn(dir);
@@ -225,6 +226,25 @@ public class GuardTableTest {
             {"Q", "bat AGENTS.md"},
             {"Q", "rish -c 'appops get com.foo'"},
             {"K", "rish -c 'am stack remove 3'"},
+            // A pre-merge review (2026-12-29): bash runs a file with no first line as its own.
+            {"A", "echo 'rish -c reboot' > deploy; chmod +x deploy && ./deploy"},
+            {"A", "./task"},
+            {"N", "echo 'fastboot flashing unlock' > deploy; ./deploy"},
+            {"K", "echo 'rm -rf /sdcard/DCIM' > tidy; ./tidy"},
+            {"Q", "echo 'echo hello' > hi; ./hi"},
+            {"N", "rish -c 'reboot bootloader'"},
+            {"N", "adb reboot recovery"},
+            {"N", "adb reboot sideload-auto-reboot"},
+            {"N", "su -c 'svc power reboot recovery'"},
+            {"N", "su -c 'setprop sys.powerctl reboot,bootloader'"},
+            {"N", "fastboot reboot recovery"},
+            {"N", "fastboot reboot-bootloader"},
+            {"N", "launcherctl root reboot bootloader"},
+            {"N", "launcherctl action run device.restart_bootloader"},
+            {"N", "T=bootloader; rish -c \"reboot $T\""},
+            {"N", "curl -X POST -d '{\"target\":\"bootloader\"}' http://127.0.0.1:8080/v1/root/reboot"},
+            {"A", "launcherctl root reboot"},
+            {"Q", "launcherctl action list"},
             {"A", "awk 'BEGIN{system(\"rish -c reboot\")}'"},
         });
     }
