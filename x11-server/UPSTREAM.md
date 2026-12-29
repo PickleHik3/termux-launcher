@@ -252,7 +252,7 @@ Upstream's `shell-loader`, vendored the same way: the few kilobytes of dex that
 `$PREFIX/bin/termux-x11` puts on `app_process`'s CLASSPATH, which finds the launcher's APK,
 checks its signature against a hash baked in at build time, class-loads its dex and calls
 `CmdEntryPoint.main`. It is never installed. Deviations: our compileSdk/minSdk/targetSdk (the
-shared-user SELinux rule applies to it too), the package and signature it trusts are
+shared user's SELinux domain follows its highest targetSdk, so this one stays 28 too), the package and signature it trusts are
 the edition's own, and its error strings say what a launcher user would need to hear. The
 `termux-x11-nightly` apt package cannot serve here at all — it bakes `com.termux.x11` into both
 the script and the signature check.

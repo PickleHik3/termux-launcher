@@ -34,7 +34,8 @@
 # PONG_DEVICE is a name from ad's targets or an address, not an emulator serial. Branches named on
 # the command line are not checked: try each on pong, then put the base's staging build back.
 # Last, when the drop changes what a first install or an upgrade runs, --publish stops until the two
-# install checks were made (a fresh install, and an upgrade over the previous stable): pass
+# install checks were made: a fresh install (on the Trmx edition too, where you also pkg install
+# something and run it), and an upgrade over the previous stable with a customised look. Pass
 # --installs-ok after them.
 #
 # Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
@@ -278,7 +279,8 @@ fi
 if [ -n "$INSTALLS" ] && [ "$INSTALLS_OK" -eq 0 ]; then
     INSTALLS_SAY="since $prev_drop this drop changes what a first install or an upgrade runs:
 $(sed 's/^/    /' <<<"$INSTALLS")
-Make the two install checks on an emulator (a fresh install, and an upgrade over the previous stable)"
+Make the two install checks on an emulator: a fresh install (on the Trmx edition too, where you also
+pkg install something and run it), and an upgrade over the previous stable with a customised look"
     [ "$PUBLISH" -eq 0 ] || die "$INSTALLS_SAY, then publish with --installs-ok"
     echo "cut-prerelease: warning: $INSTALLS_SAY before --publish" >&2
 fi
