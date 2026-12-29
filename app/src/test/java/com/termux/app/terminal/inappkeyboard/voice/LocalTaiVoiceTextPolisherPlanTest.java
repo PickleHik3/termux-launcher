@@ -145,6 +145,12 @@ public class LocalTaiVoiceTextPolisherPlanTest {
         LocalTaiVoiceTextPolisher.Plan kept = plan(12);
         assertFalse("the phone's model still tidies", kept.remote);
         assertEquals("and the online one stands in when it has no room", "remote/tidy-1", kept.remoteFallback);
+        // Asking for online first does not take the stand-in away.
+        remotePrefers = true;
+        LocalTaiVoiceTextPolisher.Plan onlineFirst = plan(12);
+        assertFalse(onlineFirst.remote);
+        assertEquals("remote/tidy-1", onlineFirst.remoteFallback);
+        remotePrefers = false;
         // Standing in is not taking over: with the model gone, the text stays as heard.
         installed.clear();
         LocalTaiVoiceTextPolisher.Plan gone = plan(12);

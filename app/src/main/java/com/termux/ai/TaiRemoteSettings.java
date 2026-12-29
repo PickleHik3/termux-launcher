@@ -26,6 +26,8 @@ public final class TaiRemoteSettings {
     private static final String KEY_USED = "tai_remote_used_models";
     private static final int USED_MOST = 4;
     public static final String KEY_MODEL = "tai_remote_model";
+    /** The user's own speech-to-text model for the service in use; unset, the service's own ({@link TaiRemoteSpeech}). */
+    private static final String KEY_SPEECH_MODEL = "tai_remote_speech_model";
     /** The probe's answer; absent until a probe finished. */
     public static final String KEY_IMAGES_PROBED = "tai_remote_images_probed";
     /** The user's own answer, which wins over the probe while present. */
@@ -42,6 +44,8 @@ public final class TaiRemoteSettings {
     private static final String KEY_NOTIFICATIONS = "tai_remote_notifications";
     /** The server that answer was given for ({@link #serverOf}): another one is asked about anew. */
     private static final String KEY_NOTIFICATIONS_SERVER = "tai_remote_notifications_server";
+    /** The server the user set Dictation to: their voice goes to that one and no other. */
+    private static final String KEY_SPEECH_SERVER = "tai_remote_speech_server";
     /** The {@link TaiSecretStore} name of the API key. */
     public static final String SECRET_API_KEY = "remote_api_key";
 
@@ -78,7 +82,38 @@ public final class TaiRemoteSettings {
         if (value.equals(baseUrl())) return;
         // Another server may serve another model under the same id; the probe no longer holds.
         prefs.edit().putString(KEY_BASE_URL, value).remove(KEY_IMAGES_PROBED)
-            .remove(KEY_FORMAT).remove(KEY_FORMAT_FOUND).apply();
+            .remove(KEY_FORMAT).remove(KEY_FORMAT_FOUND).remove(KEY_SPEECH_MODEL).apply();
+    }
+
+    /**
+     * The model that turns speech into text on the service in use: the user's own choice, else the
+     * one the service is known to have; empty when it has none (and for an address of the user's own
+     * until they name one).
+     */
+    @NonNull
+    public String speechModel() {
+        String own = prefs.getString(KEY_SPEECH_MODEL, "");
+        if (own != null && !own.trim().isEmpty()) return own.trim();
+        return TaiRemoteSpeech.modelOf(preset());
+    }
+
+    /**
+     * The user set Dictation to the service in use. The choice is of this server: with another one
+     * in use it reads as not made, whatever that one can do, and holds again when this one is back.
+     */
+    public void pickForSpeech() {
+        prefs.edit().putString(KEY_SPEECH_SERVER, serverOf(baseUrl())).apply();
+    }
+
+    /** Whether the service in use is the one the user set Dictation to. */
+    public boolean pickedForSpeech() {
+        return !baseUrl().isEmpty() && serverOf(baseUrl()).equals(prefs.getString(KEY_SPEECH_SERVER, null));
+    }
+
+    /** {@code null} or empty goes back to the service's own. */
+    public void setSpeechModel(@Nullable String model) {
+        if (model == null || model.trim().isEmpty()) prefs.edit().remove(KEY_SPEECH_MODEL).apply();
+        else prefs.edit().putString(KEY_SPEECH_MODEL, model.trim()).apply();
     }
 
     /** The format requests go out in: the user's own choice, else the one found, else OpenAI's. */
@@ -367,6 +402,7 @@ public final class TaiRemoteSettings {
             .remove(KEY_BASE_URL)
             .remove(KEY_KEY_SERVER)
             .remove(KEY_MODEL)
+            .remove(KEY_SPEECH_MODEL)
             .remove(KEY_USED)
             .remove(KEY_IMAGES_PROBED)
             .remove(KEY_IMAGES_OVERRIDE)
@@ -376,6 +412,7 @@ public final class TaiRemoteSettings {
             .remove(KEY_CONSENT_SHOWN)
             .remove(KEY_NOTIFICATIONS)
             .remove(KEY_NOTIFICATIONS_SERVER)
+            .remove(KEY_SPEECH_SERVER)
             .apply();
     }
 }

@@ -119,19 +119,28 @@ public final class TaiSpeechModels {
     }
 
     /**
+     * Whether the online model's service takes dictation now: the user picked it, and the service in
+     * use can turn speech into text. A pick whose service cannot any more reads as never made.
+     */
+    public static boolean onlineDictates(@NonNull Context app) {
+        return TaiRemoteSpeech.picked(app) != null;
+    }
+
+    /**
      * Whether Android's own speech service takes dictation now: it was chosen, or no speech model is
      * here. The last holds whatever was chosen before: with the last speech model deleted, Android's
      * service is what there is (the voice key offers a download beside it).
      */
     public static boolean androidDictates(@NonNull Context app) {
+        if (onlineDictates(app)) return false;
         if (resolveActive(app) == null) return true;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
-        return prefs != null && prefs.isInAppKeyboardVoiceEngineChosen() && !prefs.isInAppKeyboardVoiceOnDevice();
+        return prefs != null && prefs.isInAppKeyboardVoiceSystemPicked();
     }
 
     /** Whether a speech model on this phone takes dictation now: what its processor and unload rows are for. */
     public static boolean dictatesHere(@NonNull Context app) {
-        return !androidDictates(app);
+        return !androidDictates(app) && !onlineDictates(app);
     }
 
     /** {@link #resolveActive(Context)}'s last answer and what it was derived from. */

@@ -42,6 +42,11 @@
             app:key="tai_remote_model"
             app:title="@string/tai_remote_model_title"
             app:persistent="false"/>
+        <!-- Shown only for Custom: a named service brings its own model for speech, or has none. -->
+        <Preference
+            app:key="tai_remote_speech_model"
+            app:title="@string/tai_remote_speech_model_title"
+            app:persistent="false"/>
         <androidx.preference.SwitchPreferenceCompat
             app:key="tai_remote_images"
             app:title="@string/tai_remote_images_title"

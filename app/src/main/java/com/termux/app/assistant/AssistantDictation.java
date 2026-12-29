@@ -39,8 +39,12 @@ final class AssistantDictation {
         /** Everything heard so far. */
         void onText(@NonNull String heard);
 
-        /** Dictation ended; {@code text} is what to put in the field (empty when nothing was heard). */
-        void onFinished(@NonNull String text, boolean cancelled, boolean failed);
+        /**
+         * Dictation ended; {@code text} is what to put in the field (empty when nothing was heard).
+         * {@code why} is what stopped it, for the user, when it did not end by itself: the service
+         * could not be reached or refused, the speech model closed.
+         */
+        void onFinished(@NonNull String text, boolean cancelled, boolean failed, @Nullable String why);
     }
 
     /** Why a start did not happen. */
@@ -55,6 +59,7 @@ final class AssistantDictation {
     private final StringBuilder heard = new StringBuilder();
     private boolean cancelled;
     private boolean finished;
+    @Nullable private String why;
     private final Runnable silence = () -> {
         if (session != null && heard.length() == 0) stop(false);
     };
@@ -75,22 +80,34 @@ final class AssistantDictation {
     @NonNull
     Start start(@NonNull Callback callback) {
         if (session != null) return Start.STARTED;
-        TaiModelSpec model = TaiSpeechModels.resolveActive(context);
-        if (model == null) return Start.NO_SPEECH_MODEL;
+        // As the voice key: the online model's service where Dictation was set to it, else a speech model here.
+        com.termux.ai.TaiRemoteSpeech.Service online = com.termux.ai.TaiRemoteSpeech.picked(context);
+        TaiModelSpec model = online != null ? null : TaiSpeechModels.resolveActive(context);
+        if (online == null && model == null) return Start.NO_SPEECH_MODEL;
         if (!hasPermission()) return Start.NO_PERMISSION;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
         if (prefs == null) return Start.FAILED;
-        int windowSeconds = TaiSpeechModels.windowSeconds(model);
-        if (windowSeconds <= 0) windowSeconds = new TaiSettings(context).getSttWindowSeconds();
-        VoiceLanguage.Choice language = languageFor(model, prefs);
-        VoiceInputSession.Config config = new VoiceInputSession.Config(model.id, language.forced, language.hint,
-            prefs.getInAppKeyboardVoicePauseMs(), windowSeconds, prefs.getInAppKeyboardVoiceSilenceTimeoutMs(),
-            prefs.isInAppKeyboardVoiceSoundsEnabled(), prefs.isInAppKeyboardHapticsEnabled(),
-            VoiceMicSensitivity.fromStorage(prefs.getInAppKeyboardVoiceMicSensitivity()));
+        VoiceMicSensitivity sensitivity = VoiceMicSensitivity.fromStorage(prefs.getInAppKeyboardVoiceMicSensitivity());
+        VoiceInputSession.Config config;
+        if (model == null) {
+            VoiceLanguage.Resolution spoken = VoiceLanguage.resolve(prefs.getInAppKeyboardVoiceLanguage(), null,
+                Locale.getDefault());
+            config = VoiceInputSession.Config.online(online, spoken.explicit && !spoken.fallback ? spoken.code : null,
+                prefs.getInAppKeyboardVoicePauseMs(), prefs.getInAppKeyboardVoiceSilenceTimeoutMs(),
+                prefs.isInAppKeyboardVoiceSoundsEnabled(), prefs.isInAppKeyboardHapticsEnabled(), sensitivity);
+        } else {
+            int windowSeconds = TaiSpeechModels.windowSeconds(model);
+            if (windowSeconds <= 0) windowSeconds = new TaiSettings(context).getSttWindowSeconds();
+            VoiceLanguage.Choice language = languageFor(model, prefs);
+            config = new VoiceInputSession.Config(model.id, language.forced, language.hint,
+                prefs.getInAppKeyboardVoicePauseMs(), windowSeconds, prefs.getInAppKeyboardVoiceSilenceTimeoutMs(),
+                prefs.isInAppKeyboardVoiceSoundsEnabled(), prefs.isInAppKeyboardHapticsEnabled(), sensitivity);
+        }
         this.callback = callback;
         heard.setLength(0);
         cancelled = false;
         finished = false;
+        why = null;
         VoiceInputSession created = new VoiceInputSession(context, config, new HostImpl());
         session = created;
         if (!created.start()) {
@@ -131,7 +148,7 @@ final class AssistantDictation {
         session = null;
         Callback c = callback;
         callback = null;
-        if (c != null) c.onFinished(cancelled ? "" : heard.toString().trim(), cancelled, failed);
+        if (c != null) c.onFinished(cancelled ? "" : heard.toString().trim(), cancelled, failed, cancelled ? null : why);
     }
 
     private final class HostImpl implements VoiceInputSession.Host {
@@ -162,6 +179,8 @@ final class AssistantDictation {
         @Override public void onDraining() { }
 
         @Override public void onFailure(@NonNull String code, @NonNull String message, boolean anyTranscriptDelivered) {
+            String said = com.termux.ai.TaiFailureText.of(context, code, message);
+            why = said.isEmpty() ? code : said;
             finish(!anyTranscriptDelivered);
         }
 

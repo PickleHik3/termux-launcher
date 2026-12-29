@@ -17545,17 +17545,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mVoiceInput != null) return;
         if (fromKeyboard && (mInAppKeyboard == null || !mInAppKeyboard.isVisible())) return;
         com.termux.ai.TaiSettings tai = new com.termux.ai.TaiSettings(this);
+        // The online model's service, only where the user set Dictation to it.
+        com.termux.ai.TaiRemoteSpeech.Service online = com.termux.ai.TaiRemoteSpeech.picked(this);
         // The settings' choice, or another installed speech model when that one's files are gone.
-        com.termux.ai.TaiModelSpec model = com.termux.ai.TaiSpeechModels.resolveActive(this);
-        if (model == null) {
+        com.termux.ai.TaiModelSpec model = online != null ? null : com.termux.ai.TaiSpeechModels.resolveActive(this);
+        if (online == null && model == null) {
             dictateWithoutModel();
             return;
         }
-        String modelId = model.id;
-        // Each installed graph carries its own window in its file name; the setting is only the
-        // preference for the next download.
-        int windowSeconds = com.termux.ai.TaiSpeechModels.windowSeconds(model);
-        if (windowSeconds <= 0) windowSeconds = tai.getSttWindowSeconds();
         if (androidx.core.content.ContextCompat.checkSelfPermission(this,
                 android.Manifest.permission.RECORD_AUDIO)
             != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -17563,13 +17560,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             requestVoiceInputMicrophone();
             return;
         }
-        VoiceLanguage.Choice language = resolveVoiceLanguage(model);
-        VoiceInputSession.Config config = new VoiceInputSession.Config(modelId, language.forced, language.hint,
-            mPreferences.getInAppKeyboardVoicePauseMs(), windowSeconds,
-            mPreferences.getInAppKeyboardVoiceSilenceTimeoutMs(),
-            mPreferences.isInAppKeyboardVoiceSoundsEnabled(),
-            mPreferences.isInAppKeyboardHapticsEnabled(),
-            VoiceMicSensitivity.fromStorage(mPreferences.getInAppKeyboardVoiceMicSensitivity()));
+        VoiceLanguage.Choice language;
+        VoiceInputSession.Config config;
+        VoiceMicSensitivity sensitivity = VoiceMicSensitivity.fromStorage(mPreferences.getInAppKeyboardVoiceMicSensitivity());
+        if (model == null) {
+            language = resolveOnlineVoiceLanguage();
+            config = VoiceInputSession.Config.online(online, language.forced,
+                mPreferences.getInAppKeyboardVoicePauseMs(), mPreferences.getInAppKeyboardVoiceSilenceTimeoutMs(),
+                mPreferences.isInAppKeyboardVoiceSoundsEnabled(), mPreferences.isInAppKeyboardHapticsEnabled(),
+                sensitivity);
+        } else {
+            // Each installed graph carries its own window in its file name; the setting is only the
+            // preference for the next download.
+            int windowSeconds = com.termux.ai.TaiSpeechModels.windowSeconds(model);
+            if (windowSeconds <= 0) windowSeconds = tai.getSttWindowSeconds();
+            language = resolveVoiceLanguage(model);
+            config = new VoiceInputSession.Config(model.id, language.forced, language.hint,
+                mPreferences.getInAppKeyboardVoicePauseMs(), windowSeconds,
+                mPreferences.getInAppKeyboardVoiceSilenceTimeoutMs(),
+                mPreferences.isInAppKeyboardVoiceSoundsEnabled(),
+                mPreferences.isInAppKeyboardHapticsEnabled(), sensitivity);
+        }
         VoiceInputSession session = new VoiceInputSession(this, config, mVoiceInputHost);
         mVoiceSpeechWarming = true;
         if (!session.start()) {
@@ -17612,7 +17623,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // speech model's own guess arrives later (onSpeechLanguage), and the keyboard's or the
             // phone's language is assumed only for text that reads as no language in particular.
             cleanup.setLanguageHint(language.forced != null ? language.forced
-                : com.termux.ai.TaiSpeechModels.isEnglishOnly(model) ? "en" : null);
+                : model != null && com.termux.ai.TaiSpeechModels.isEnglishOnly(model) ? "en" : null);
             cleanup.setLanguageFallback(VoiceLanguage.resolve(mPreferences.getInAppKeyboardVoiceLanguage(),
                 mInAppKeyboard == null ? null : mInAppKeyboard.getActiveTextLayoutId(), userLocale()).code);
             mVoiceCleanup = cleanup;
@@ -17642,6 +17653,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         startOnDeviceVoiceInput(false);
         return mVoiceInput != null;
+    }
+
+    /**
+     * The language a service is told to hear: the one the setting names, or none on Auto, where the
+     * service finds it by itself (it takes no hint to fall back to).
+     */
+    @NonNull
+    private VoiceLanguage.Choice resolveOnlineVoiceLanguage() {
+        mVoiceSpokenLanguage = null;
+        VoiceLanguage.Resolution resolution = VoiceLanguage.resolve(mPreferences.getInAppKeyboardVoiceLanguage(),
+            mInAppKeyboard == null ? null : mInAppKeyboard.getActiveTextLayoutId(), userLocale());
+        return resolution.explicit && !resolution.fallback
+            ? VoiceLanguage.Choice.forWhisper(resolution) : VoiceLanguage.Choice.NONE;
     }
 
     /**
@@ -17722,11 +17746,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The speech engine in use: the one picked in Keyboard settings, or, never picked, on-device as
-     * soon as a speech model is installed and Android's recognizer before that.
+     * Whether the launcher's own dictation listens (the pill and its card), not Android's recognizer:
+     * the online model's service when the user picked it and it can take speech, the speech model on
+     * the phone when that was picked, and, with neither picked, on-device as soon as a speech model
+     * is installed and Android's recognizer before that.
      */
     private boolean voiceUsesOnDevice() {
-        if (mPreferences.isInAppKeyboardVoiceEngineChosen()) return mPreferences.isInAppKeyboardVoiceOnDevice();
+        if (com.termux.ai.TaiSpeechModels.onlineDictates(this)) return true;
+        if (mPreferences.isInAppKeyboardVoiceSystemPicked()) return false;
+        if (mPreferences.isInAppKeyboardVoiceOnDevice()) return true;
         return com.termux.ai.TaiSpeechModels.resolveActive(this) != null;
     }
 
@@ -17736,8 +17764,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Picking the recognizer there is remembered as picking it in Settings.
      */
     private void dictateWithoutModel() {
-        boolean recognizerPicked = mPreferences.isInAppKeyboardVoiceEngineChosen()
-            && !mPreferences.isInAppKeyboardVoiceOnDevice();
+        boolean recognizerPicked = mPreferences.isInAppKeyboardVoiceSystemPicked();
         if (recognizerPicked || !com.termux.ai.FirstUse.dictation(this, this::askFirstUse, recognizerLabel(),
                 () -> {
                     mPreferences.setInAppKeyboardVoiceEngine(com.termux.shared.termux.settings.preferences

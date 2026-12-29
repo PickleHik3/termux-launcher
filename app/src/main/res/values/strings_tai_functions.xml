@@ -48,6 +48,7 @@
     <string name="tai_fn_raw_text">Raw text</string>
     <string name="tai_fn_raw_text_line">Your words go in as you said them</string>
     <string name="tai_runs_on_android_summary">Android’s own speech service</string>
+    <string name="tai_runs_on_online_speech_summary">Online · sends your voice</string>
     <string name="tai_runs_on_search_terms">model</string>
     <string name="tai_runs_on_search_terms_dictation">model speech engine</string>
     <string name="tai_fn_off">Off</string>

@@ -29,7 +29,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.Timer;
+import java.util.TimerTask;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -72,6 +75,9 @@ public final class TaiRemoteClient {
     public static final String NO_TOOLS = "remote_no_tools";
     static final String PATH_CHAT = "/chat/completions";
     static final String PATH_MESSAGES = "/messages";
+    static final String PATH_TRANSCRIPTIONS = "audio/transcriptions";
+    /** A service that takes no speech: its format has no such address. */
+    public static final String NO_SPEECH = "remote_no_speech";
     private static final long FIND_FORMAT_TIMEOUT_MS = 10_000L;
     private static final int CONNECT_TIMEOUT_CAP_MS = 15_000;
     private static final int MAX_ERROR_BODY_CHARS = 400;
@@ -271,6 +277,137 @@ public final class TaiRemoteClient {
         } catch (IOException e) {
             return new ModelList(Collections.emptyList(), false, false, transportMessage(e));
         }
+    }
+
+    /**
+     * One recorded phrase as text: {@code wav} goes to the service's {@code /audio/transcriptions} as
+     * a form upload, the way OpenAI's API takes it. Returns {@code {"text": …}} (and the language,
+     * where the service names it), or {@link #source}'s error shape; never throws for network trouble.
+     * A rate limit (429) or a busy server is waited out and asked again while {@code timeoutMs} has
+     * room for it, as for a chat request: a free plan allows few phrases a minute, and one that waits
+     * a moment is better than a dictation that ends. {@code timeoutMs} is for the whole of it, the
+     * upload included, which the connection itself gives no deadline.
+     */
+    @NonNull
+    public JSONObject transcribe(@NonNull byte[] wav, @NonNull String model, @Nullable String language,
+                                 long timeoutMs, @NonNull Cancel cancel) throws JSONException {
+        return transcribe(wav, model, language, timeoutMs, cancel, cancel.sleeper());
+    }
+
+    @NonNull
+    JSONObject transcribe(@NonNull byte[] wav, @NonNull String model, @Nullable String language, long timeoutMs,
+                          @NonNull Cancel cancel, @NonNull Sleeper sleeper) throws JSONException {
+        UrlVerdict verdict = checkUrl(baseUrl);
+        if (!verdict.allowed()) return source(400, "remote_url_refused", urlRefusal(baseUrl, verdict));
+        if (format != TaiRemoteFormat.OPENAI) return source(400, NO_SPEECH, "This service does not turn speech into text.");
+        String boundary = "tai-" + Long.toHexString(System.nanoTime()) + Long.toHexString(Double.doubleToLongBits(Math.random()));
+        byte[] form = speechForm(boundary, wav, model, language);
+        long started = System.currentTimeMillis();
+        for (int retries = 0; ; retries++) {
+            long left = timeoutMs - (System.currentTimeMillis() - started);
+            if (cancel.isCancelled()) return cancelledSource();
+            if (left <= 0) return transportError(new SocketTimeoutException());
+            Reply reply;
+            long asked = System.currentTimeMillis();
+            AtomicBoolean late = new AtomicBoolean();
+            try {
+                reply = upload(boundary, form, left, cancel, late);
+            } catch (IOException e) {
+                if (cancel.isCancelled()) return cancelledSource();
+                return transportError(late.get() ? new SocketTimeoutException() : e);
+            }
+            logExchange("POST", "audio/transcriptions", reply.status, System.currentTimeMillis() - asked);
+            if (reply.status >= 200 && reply.status < 300) return speechText(reply.body);
+            long now = System.currentTimeMillis();
+            long wait = rateLimitWaitMs(reply.status, reply.retryAfter, reply.body, retries, timeoutMs - (now - started), now);
+            if (wait < 0 || !pause(sleeper, wait, cancel)) {
+                if (cancel.isCancelled()) return cancelledSource();
+                return source(reply.status, errorCode(reply.status, reply.body), errorMessage(reply.status, reply.body));
+            }
+        }
+    }
+
+    /** One upload of the form. {@code late} is set when {@code timeoutMs} ran out and the connection was cut for it. */
+    @NonNull
+    private Reply upload(@NonNull String boundary, @NonNull byte[] form, long timeoutMs, @NonNull Cancel cancel,
+                         @NonNull AtomicBoolean late) throws IOException {
+        HttpURLConnection connection = open("POST", endpoint(baseUrl, PATH_TRANSCRIPTIONS), timeoutMs);
+        // Writing has no timeout of its own, so a stalled upload would hold the dictation for as long as it stalls.
+        TimerTask cut = new TimerTask() {
+            @Override public void run() {
+                late.set(true);
+                try {
+                    connection.disconnect();
+                } catch (RuntimeException ignored) {
+                    // A throw here would end the timer's thread, and every later deadline with it.
+                }
+            }
+        };
+        try {
+            if (!cancel.attach(connection)) throw new IOException("cancelled");
+            Deadlines.TIMER.schedule(cut, Math.max(1_000L, timeoutMs));
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+            connection.setFixedLengthStreamingMode(form.length);
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(form);
+            }
+            int status = connection.getResponseCode();
+            String body = readAll(status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream());
+            return new Reply(status, body, connection.getHeaderField("Retry-After"));
+        } finally {
+            cut.cancel();
+            cancel.detach(connection);
+            connection.disconnect();
+        }
+    }
+
+    /** Cuts an upload that outlives its deadline. Its thread starts with the first upload, not with the client. */
+    private static final class Deadlines {
+        static final Timer TIMER = new Timer("tai-speech-deadline", true);
+    }
+
+    /** The form OpenAI's transcription address takes: {@code model}, {@code language} when given, and the file. */
+    @NonNull
+    static byte[] speechForm(@NonNull String boundary, @NonNull byte[] wav, @NonNull String model,
+                             @Nullable String language) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(wav.length + 512);
+        StringBuilder head = new StringBuilder();
+        field(head, boundary, "model", model);
+        if (language != null && !language.isEmpty()) field(head, boundary, "language", language);
+        head.append("--").append(boundary).append("\r\n")
+            .append("Content-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\n")
+            .append("Content-Type: audio/wav\r\n\r\n");
+        byte[] start = head.toString().getBytes(StandardCharsets.UTF_8);
+        byte[] end = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        out.write(start, 0, start.length);
+        out.write(wav, 0, wav.length);
+        out.write(end, 0, end.length);
+        return out.toByteArray();
+    }
+
+    private static void field(@NonNull StringBuilder form, @NonNull String boundary, @NonNull String name,
+                              @NonNull String value) {
+        form.append("--").append(boundary).append("\r\n")
+            .append("Content-Disposition: form-data; name=\"").append(name).append("\"\r\n\r\n")
+            .append(value.replace("\r", "").replace("\n", " ")).append("\r\n");
+    }
+
+    /** The answer's text as {@code {"text": …, "language": …}}; a body that is plain text is the text. */
+    @NonNull
+    static JSONObject speechText(@Nullable String body) throws JSONException {
+        JSONObject out = new JSONObject();
+        out.put(REMOTE, true);
+        String text = body == null ? "" : body.trim();
+        try {
+            JSONObject root = new JSONObject(text);
+            out.put("text", root.optString("text", "").trim());
+            String language = root.isNull("language") ? "" : root.optString("language", "");
+            if (!language.isEmpty()) out.put("language", language);
+        } catch (JSONException notJson) {
+            out.put("text", text);
+        }
+        return out;
     }
 
     /**

@@ -1645,11 +1645,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 chatView.composer().setListeningText(heard);
             }
 
-            @Override public void onFinished(@NonNull String text, boolean cancelled, boolean failed) {
+            @Override public void onFinished(@NonNull String text, boolean cancelled, boolean failed, @Nullable String why) {
                 chatView.composer().setListening(false);
                 screen.setDictating(false);
                 updateFace();
                 if (cancelled) return;
+                // What stopped it, as the keyboard's dictation says it; what was heard before is still used.
+                if (why != null) AppNotice.show(context, R.drawable.ic_rl_mic, context.getString(R.string.voice_input_stopped, why), true);
                 if (text.isEmpty()) {
                     if (!failed) AppNotice.show(context, R.drawable.ic_rl_mic, context.getString(R.string.assistant_didnt_catch), false);
                     return;

@@ -45,8 +45,8 @@ final class VoiceSpeechModelRows {
     void refresh(@NonNull Context context) {
         TaiSpeechActions.announce(context, TaiSpeechModels.settlePending(context));
         TaiModelSpec active = TaiSpeechModels.resolveActive(context);
-        // Android's service has no processor to choose and nothing to unload.
-        boolean here = active != null && !TaiSpeechModels.androidDictates(context.getApplicationContext());
+        // A service (Android's, or the online model's) has no processor to choose and nothing to unload.
+        boolean here = active != null && TaiSpeechModels.dictatesHere(context.getApplicationContext());
         SegmentedPillPreference accelerator = fragment.findPreference(KEY_ACCELERATOR);
         if (accelerator != null) {
             if (accelerator.isVisible() != here) accelerator.setVisible(here);
