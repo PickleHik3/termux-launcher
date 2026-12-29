@@ -18,8 +18,8 @@ import com.termux.app.launcher.popup.PopupGlass;
 import com.termux.app.launcher.popup.PopupGlassPolicy;
 import com.termux.app.window.WindowLayers;
 
-/** A raised card of the page at what was tapped: over it in the page's lower half, else under it. One at a time. */
-final class AssistantPopupCard {
+/** A raised card at what was tapped, on the page or on the Dock: over it in the screen's lower half, else under it. One at a time. */
+public final class AssistantPopupCard {
     private static final float EDGE_DP = 16f, GAP_DP = 8f, CORNER_DP = 24f, MOST_DP = 424f;
     /** Less room than this over what was tapped, and the card stands over that too. */
     private static final float LEAST_DP = 180f;
@@ -31,7 +31,7 @@ final class AssistantPopupCard {
     private float widthDp;
 
     /** What the card opens at: where it is in the window now; false when it is not there any more. */
-    interface Anchor {
+    public interface Anchor {
         boolean inWindow(@NonNull Rect out);
 
         @NonNull
@@ -49,9 +49,19 @@ final class AssistantPopupCard {
     /** Where {@link #at} was last. */
     private final Rect from = new Rect();
 
+    /** The owner is the Dock, not the page; and it stands down the screen's side, the card beside it. */
+    private final boolean onDock;
+    private boolean beside;
+
     /** {@code owner}: a view of the page. */
     AssistantPopupCard(@NonNull View owner) {
+        this(owner, false);
+    }
+
+    /** {@code onDock}: {@code owner} is the Dock, and what is shown fits itself to the room it gets. */
+    AssistantPopupCard(@NonNull View owner, boolean onDock) {
         this.owner = owner;
+        this.onDock = onDock;
     }
 
     void dismiss() {
@@ -62,7 +72,13 @@ final class AssistantPopupCard {
     /** {@code gone} runs once it is closed, however. */
     void show(@NonNull View content, @NonNull Anchor at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
               @Nullable Runnable gone) {
+        show(content, at, false, widthDp, title, p, gone);
+    }
+
+    void show(@NonNull View content, @NonNull Anchor at, boolean beside, float widthDp, @NonNull String title,
+              @NonNull AssistantUi.Palette p, @Nullable Runnable gone) {
         dismiss();
+        this.beside = beside;
         this.content = content;
         this.at = at;
         this.widthDp = widthDp;
@@ -72,9 +88,13 @@ final class AssistantPopupCard {
         PopupGlass.Look look = trmx != null ? trmx
             : new PopupGlass.Look(100, 0, 0, AssistantUi.dp(context, CORNER_DP), p.surfaceHigh);
         FrameLayout slab = new PopupGlass(context, owner, look, PopupGlassPolicy.kind(layered, look.blurDp)).root();
-        ScrollView scroll = new ScrollView(context);
-        scroll.addView(content);
-        slab.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        View inside = content;
+        if (!onDock) {
+            ScrollView scroll = new ScrollView(context);
+            scroll.addView(content);
+            inside = scroll;
+        }
+        slab.addView(inside, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) slab.setAccessibilityPaneTitle(title);
         Rect place = place();
         PopupWindow card = layered ? new LayerPopupWindow(owner, slab, place.width(), place.height())
@@ -126,6 +146,13 @@ final class AssistantPopupCard {
         if (host == null) owner.getLocationOnScreen(corner);
         else owner.getLocationInWindow(corner);
         int pageLeft = corner[0], pageRight = corner[0] + owner.getWidth();
+        if (onDock && beside) {
+            int foot = room.bottom - edge, tall = Math.min(wanted, foot - room.top - edge);
+            top = Math.max(room.top + edge, Math.min(from.centerY() - tall / 2, foot - tall));
+            int start = from.centerX() > room.centerX() ? pageLeft - gap - width : pageRight + gap;
+            start = Math.max(room.left + edge, Math.min(start, room.right - edge - width));
+            return new Rect(start, top, start + width, top + tall);
+        }
         if (owner.getWidth() > 0 && (from.left >= pageRight || from.right <= pageLeft)) {
             int foot = Math.min(room.bottom, corner[1] + owner.getHeight()) - gap;
             top = Math.max(room.top + edge, Math.min(from.centerY() - wanted / 2, foot - wanted));

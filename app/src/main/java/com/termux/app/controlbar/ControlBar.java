@@ -2148,6 +2148,39 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.chatsWait.set(wait);
     }
 
+    /** Who gives the Assistant's widget its face, and answers a tap on it. */
+    public interface AssistantDoor {
+        /** A face for a screen of {@code density}. */
+        @NonNull DockAssistantFace face(float density);
+
+        /** {@code at} says where the widget stands in the window now; {@code beside}: down the screen's side. */
+        void tapped(@NonNull java.util.function.Predicate<android.graphics.Rect> at, boolean beside);
+    }
+
+    @Nullable private AssistantDoor mAssistantDoor;
+
+    public void setAssistantDoor(@Nullable AssistantDoor door) {
+        mAssistantDoor = door;
+    }
+
+    /** What the Assistant's widget shows, on the Dock and in the top row. */
+    public void setAssistant(@NonNull DockAssistant now) {
+        mFeed.assistant.set(now);
+    }
+
+    @Override
+    @Nullable
+    public DockAssistantFace assistantFace(float density) {
+        return mAssistantDoor == null ? null : mAssistantDoor.face(density);
+    }
+
+    @Override
+    public void onAssistant(@NonNull ControlBarView from) {
+        if (mAssistantDoor == null) return;
+        mAssistantDoor.tapped(out -> from.isShown() && from.itemInWindow(com.termux.app.controlbar.dock.DockBlock.ASSISTANT, out),
+            isRail(from));
+    }
+
     /** Where the button, tool or item of {@code action} stands in the window; false when the Dock has none. */
     boolean actionInWindow(@NonNull String action, @NonNull android.graphics.Rect out) {
         return ControlBarView.MODEL_ACTION.equals(action) && mView.itemInWindow(com.termux.app.controlbar.dock.DockBlock.MODEL, out)

@@ -58,6 +58,21 @@ Once each, and not for a pane carried by its tab; Settings > System > Tips bring
 seen. It draws the same scenes as the hint's pictures. Code: `DockCues`, `DockCue`, `DockModes`.
 _Avoid_: animated icon (the icon at rest is still)
 
+**Assistant's widget** (2026-12-29, `assistant:status` in a row line):
+The Assistant's dot face on a Dock, which shows what the Assistant is doing in all its chats: eyes shut at
+rest, at work, waiting for the user (amber), done (green). One button's cell or a square holds the face
+alone, a wide one a word beside it, the top row its features without the head. It moves only from one state
+to the next and draws nothing in between. A question comes before work, and work before an end; an end stays
+until the Assistant's page was in view, and an answer that broke off is amber too, with no smile.
+A tap opens the page at that chat. While a step waits for the user's word a tap shows the page's own question
+in a card at the widget, and the face looks at it. A yes makes it glad for a moment, then it is at work; a no
+rests for the rest of that answer unless the agent does more; closed with no answer it rests with an amber dot,
+since the question still waits, and a tap brings the card back.
+It took the place of the Go to Assistant button: a stored one is read as the widget, where it stood and as
+wide, once in each Dock. A second one, and one the user named or gave a swipe up, stay buttons.
+Code: `AssistantStatus`, `AssistantDock`, `DockAssistant`, `DockAssistantDrawer`, `DockFace`.
+_Avoid_: AI button, status dot
+
 **Button names** (decided 2026-12-22, setting `dock.button_names`):
 A small name under each of the Dock's icon buttons; on for a new install, off for one from before it.
 _Avoid_: labels (a button's **Label** replaces its icon)

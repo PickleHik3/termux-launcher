@@ -215,6 +215,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return false;
         }
 
+        /** A face for the Assistant's widget; null while nobody gives one, and it is asked again. */
+        @Nullable
+        default DockAssistantFace assistantFace(float density) {
+            return null;
+        }
+
+        /** A tap on the Assistant's widget of {@code from}. */
+        default void onAssistant(@NonNull ControlBarView from) {
+        }
+
         /** The Notifications item was tapped: on the line of notification {@code key}, or elsewhere (null). */
         default void onNotifications(@Nullable String key) {
         }
@@ -1074,6 +1084,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             icon(R.drawable.ic_ms_speed));
         mModelDrawer = new DockModelDrawer(mKit, mTools, icon(R.drawable.ic_assistant_chevron));
         mReadingDrawer.setModelArt(mModelDrawer, icon(R.drawable.ic_ms_smart_toy));
+        mAssistantDrawer = new DockAssistantDrawer(mKit, DockAssistant.REST.words(context), listener::assistantFace);
+        mReadingDrawer.setAssistantArt(mAssistantDrawer);
         mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
         mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
             context.getString(R.string.dock_item_gpu), context.getString(R.string.dock_item_battery));
@@ -2506,6 +2518,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mArtFeed.holdDensity(mDeckShown);
         mFrequent.holdArt(mFrequent.onDeck());
         mPicturing = true;
+        mAssistantDrawer.setPicturing(true);
         if (block == com.termux.app.controlbar.dock.DockBlock.MEDIA) {
             // With nothing playing the list still shows what the widget looks like.
             mReadingDrawer.setSampleMedia(new com.termux.app.statusbar.TopPaneMediaState("",
@@ -2535,6 +2548,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mArtFeed.holdDensity(false);
             mFrequent.holdArt(false);
             mPicturing = false;
+            mAssistantDrawer.setPicturing(false);
             mReadingDrawer.setSampleMedia(null);
             placeCells();
         }
@@ -7345,6 +7359,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 }
                 if (glows) mKit.endDisplay();
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
+                if (live && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT
+                    && mAssistantDrawer.movingAt(android.os.SystemClock.uptimeMillis())) postInvalidateOnAnimation();
             }
             mReadingDrawer.endItems();
         } else {
@@ -7465,6 +7481,26 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (model.equals(mModelDrawer.model())) return;
         mModelDrawer.set(model, model.shown(getContext()));
         if (mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.MODEL)) invalidate();
+    }
+
+    @NonNull private final DockAssistantDrawer mAssistantDrawer;
+
+    /** What the Assistant's widget shows: it turns to it, and is still again. */
+    void setAssistant(@NonNull DockAssistant now) {
+        if (now.equals(mAssistantDrawer.value())) return;
+        boolean here = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.ASSISTANT);
+        boolean still = !here || !isShown() || ReducedMotion.isEnabled(getContext()) || !ValueAnimator.areAnimatorsEnabled()
+            || com.termux.app.AnimationSpeed.isOff(getContext());
+        boolean rail = mKit.form.isRail(), right = rail && centreOnScreenX() > getRootView().getWidth() / 2f;
+        mAssistantDrawer.setCardAt(mTopSpot != null, right, rail && !right);
+        mAssistantDrawer.set(now, now.words(getContext()), android.os.SystemClock.uptimeMillis(), still);
+        if (here) invalidate();
+    }
+
+    private float centreOnScreenX() {
+        int[] at = new int[2];
+        getLocationInWindow(at);
+        return at[0] + getWidth() / 2f;
     }
 
     /** What the Notifications item lists beyond the bell, as last read. */
@@ -8482,7 +8518,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /**
      * A tap on status item {@code item} at {@code (x, y)}: Now playing's buttons act and elsewhere
      * play or pause, and with its scrolling title it opens its card; a notification line opens its notification and elsewhere the notifications;
-     * Text size steps the text; a reading opens its page of the popover. The clock does nothing.
+     * Text size steps the text; the Assistant's opens its page or its question; a reading opens its page of the popover. The clock does nothing.
      */
     private void tapItem(@NonNull StatusItemCells.Cell item, float x, float y) {
         com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
@@ -8495,6 +8531,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.MODEL) {
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(MODEL_ACTION), false);
+        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+            mListener.onAssistant(this);
         } else if (kind != null) {
             mListener.onReading(this, kind);
         }
@@ -9869,6 +9907,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             StatusItemCells.Cell item = itemOfNode(id);
             if (item == null) return null;
             if (item.block == com.termux.app.controlbar.dock.DockBlock.MODEL) return mModelDrawer.model().spoken(context);
+            if (item.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) return mAssistantDrawer.value().spoken(context);
             String clock = item.block == com.termux.app.controlbar.dock.DockBlock.CLOCK ? mClock.text() : "";
             return StatusItemSpeech.of(context, item.block, mGlyphs, clock, mDotPackages.size());
         }

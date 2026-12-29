@@ -81,6 +81,31 @@ public final class AssistantEngine implements Conversation.Runner {
          */
         default void onSendRejected(long chatId, @NonNull String text) {
         }
+
+        /** An answer ended, as {@code state} ({@link AssistantMessage}) says; before its last {@link #onMessageChanged}. */
+        default void onEnded(long chatId, long messageId, @NonNull String state) {
+        }
+    }
+
+    /** Who hears of every answer from the first on ({@link #watch}). */
+    private static final List<Listener> WATCHERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** {@code watcher} hears this engine once there is one: asking does not make it, which reads the chats. */
+    static synchronized void watch(@NonNull Listener watcher) {
+        if (WATCHERS.contains(watcher)) return;
+        WATCHERS.add(watcher);
+        if (sInstance != null) sInstance.addListener(watcher);
+    }
+
+    static synchronized void unwatch(@NonNull Listener watcher) {
+        WATCHERS.remove(watcher);
+        if (sInstance != null) sInstance.removeListener(watcher);
+    }
+
+    /** The engine if something has needed it; null before. */
+    @Nullable
+    static synchronized AssistantEngine started() {
+        return sInstance;
     }
 
     /** The window the model serves, in tokens. */
@@ -259,6 +284,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setAgent(AssistantAgent.forApp(app, () -> deviceRegistry(app), AssistantCards.shared(),
                 AssistantShells.shared()));
             sInstance.setMissed(new AssistantMissedSource(app));
+            for (Listener watcher : WATCHERS) sInstance.addListener(watcher);
         }
         return sInstance;
     }
@@ -1500,6 +1526,9 @@ public final class AssistantEngine implements Conversation.Runner {
         store.updateMessage(g.messageId, text, state, errorCode, now, duration, ttft, tokens);
         store.setThinking(g.messageId, thinking, thinkingMs);
         clear(g);
+        notifier.execute(() -> {
+            for (Listener l : listeners) l.onEnded(g.chatId, g.messageId, state);
+        });
         notifyMessage(g.chatId, g.messageId);
         notifyChats();
         drainWaiting();

@@ -64,6 +64,11 @@
     <string name="dock_item_text_size">Tamaño del texto</string>
     <string name="dock_item_clock">Reloj</string>
     <string name="dock_item_model">Modelo</string>
+    <string name="dock_item_assistant">Asistente</string>
+    <string name="dock_assistant_works">Trabajando</string>
+    <string name="dock_assistant_asks">Te está esperando</string>
+    <string name="dock_assistant_done">Listo</string>
+    <string name="dock_assistant_failed">Falló</string>
     <string name="dock_item_media">Lo que suena</string>
     <string name="dock_editor_card_text">Texto nuevo</string>
     <string name="dock_editor_text">Texto</string>

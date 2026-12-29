@@ -31,16 +31,16 @@ public final class DockPickerCatalogue {
     static final List<DockBlock> WIDGETS = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
         DockBlock.PINNED_APPS, DockBlock.FREQUENT_APPS, DockBlock.MEDIA, DockBlock.PLACE, DockBlock.MARKS,
         DockBlock.CLOCK, DockBlock.BATTERY, DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER,
-        DockBlock.NOTIFICATIONS, DockBlock.GPU, DockBlock.AZ, DockBlock.MODEL));
+        DockBlock.NOTIFICATIONS, DockBlock.ASSISTANT, DockBlock.GPU, DockBlock.AZ, DockBlock.MODEL));
 
     /** What the sheet offers first on Home's Dock, and on a Workspace's: an entry's {@link Entry#id} each. */
     private static final List<String> SUGGESTED_HOME = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
         "block:frequent", "block:media", "block:clock", "block:battery", "block:notifications", "action:app.launch",
-        "action:drawer", "action:search", "action:wall.assistant", "action:wall.terminal", "action:wall.display",
+        "action:drawer", "action:search", "block:" + DockBlock.ASSISTANT.id(), "action:wall.terminal", "action:wall.display",
         "action:app.open_settings", "action:overview.toggle"));
     private static final List<String> SUGGESTED_WORKSPACE = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
         "block:frequent", "block:media", "block:clock", "block:battery", "block:notifications", "key:esc", "key:tab", "mod:ctrl", "action:clipboard.paste",
-        "action:pane.split", "action:clipboard.copy_selected", "action:voice.dictate", "action:pane.fullscreen",
+        "action:pane.split", "block:" + DockBlock.ASSISTANT.id(), "action:clipboard.copy_selected", "action:voice.dictate", "action:pane.fullscreen",
         "action:terminal.search_scrollback", "key:left", "key:right"));
 
     private static final List<String> SUGGESTED_ASSISTANT = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
@@ -153,6 +153,8 @@ public final class DockPickerCatalogue {
         }
         for (DockCatalogue.Button button : DockCatalogue.buttons()) {
             String action = button.action();
+            // The Assistant's widget took its place: a Dock may still hold one, and none is offered.
+            if (com.termux.app.controlbar.dock.DockLayoutText.ASSISTANT_ACTION.equals(action)) continue;
             if (button.value == DockCatalogue.Value.APP || DockCatalogue.MACRO.equals(button.id)
                 || DockCatalogue.TEXT.equals(button.id)) {
                 out.add(new Entry(Group.CUSTOM, button.id, null, null, button.section));

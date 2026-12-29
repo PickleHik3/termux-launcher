@@ -910,6 +910,31 @@ public class DockLayoutTextTest {
         assertEquals(layouts, parsed(DockLayoutText.format(layouts)));
     }
 
+    /** The Assistant's widget took its button's place: a saved Dock has it where the button was, as wide. */
+    @Test public void aSavedGoToAssistantButtonIsTheAssistantsWidget() {
+        DockLayouts layouts = parsed(lines("bar.home.row.1", "esc (action:wall.assistant*2 tab) weather*2",
+            "bar.terminal.row.1", "action:wall.assistant esc"));
+        DockItem item = layouts.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(1);
+        assertEquals(DockBlock.ASSISTANT, item.block());
+        assertEquals(layouts.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(3).width(), item.width());
+        assertEquals("each Dock has its own", DockBlock.ASSISTANT,
+            layouts.of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(0).block());
+        assertEquals(layouts, parsed(DockLayoutText.format(layouts)));
+    }
+
+    /** The Dock has one of each widget: a second button, and one the user named, stay buttons, also read again. */
+    @Test public void aSecondGoToAssistantButtonStaysAButton() {
+        DockLayouts layouts = parsed(lines("bar.home.row.1", "action:wall.assistant esc action:wall.assistant"));
+        assertFalse(DockLimits.all(layouts).toString(), DockLimits.check(layouts).isProblem());
+        for (DockLayouts read : new DockLayouts[] {layouts, parsed(DockLayoutText.format(layouts))}) {
+            java.util.List<DockItem> items = read.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0);
+            assertEquals(DockBlock.ASSISTANT, items.get(0).block());
+            assertEquals(DockAct.action(DockLayoutText.ASSISTANT_ACTION), items.get(2).button().tap());
+        }
+        DockLayouts named = parsed(lines("bar.home.row.1", "ai esc", "bar.button.ai", "action wall.assistant, up: action drawer"));
+        assertFalse(named.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(0).isBlock());
+    }
+
     /** The Text size item is retired: a Dock saved with one holds the Switch text size button in its place. */
     @Test public void aSavedTextSizeItemIsTheSwitchTextSizeButton() {
         DockLayouts layouts = parsed(lines("bar.home.row.1", "esc text_size tab"));
