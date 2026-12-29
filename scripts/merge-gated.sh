@@ -30,9 +30,10 @@
 # Exit 5: BRANCH's head has no review stamp with the verdict merge (pre-merge-review skill).
 #
 # After a push it prints what CI's unit tests last said about the branch
-# (scripts/unit-tests-status.sh): the gate runs only the contract tests and your patterns, and the
-# whole suite runs in CI nightly (or on `gh workflow run unit_tests.yml --ref v2-redesign`), so the
-# line can be about an older commit than this merge. A red line is yours to read before the next merge.
+# (scripts/unit-tests-status.sh): the gate runs only the contract tests and your patterns. The whole
+# suite runs in CI on the merged result: a push to the main working branch starts it when the last run
+# began over four hours ago (scripts/unit-tests-start.sh), and it runs nightly. So the line can be about
+# an older commit than this merge. A red line is yours to read before the next merge.
 #
 # After a push it also closes the issues the merged commits name with a GitHub closing keyword
 # ("Fixes #12", "closes #12", "Resolves: #12"; one keyword per issue), with a comment naming this
@@ -271,6 +272,7 @@ if [ "$push" = 1 ] && [ -z "$held" ]; then
         red) echo "CI's unit tests or lint are RED on $here $about: $url (read it before the next merge)" ;;
         green) echo "CI's unit tests were green on $here $about" ;;
     esac
+    [ "$here" != "$(git config --get claude.mainBranch)" ] || scripts/unit-tests-start.sh "$here" 9>&-
     close_issues
 else
     if ! advance "$after"; then

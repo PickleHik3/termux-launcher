@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
+import com.termux.app.fragments.settings.trmx.TrmxSettings;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -943,9 +944,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 MaterialButton button = pill(context);
                 outline(button, p);
                 button.setGravity(Gravity.CENTER);
-                button.setText(link.title.isEmpty() ? context.getString(R.string.assistant_card_search_settings)
-                    : context.getString(R.string.assistant_card_find_setting, link.title));
-                button.setOnClickListener(x -> actions.openSettingsSearch(link.query));
+                int found = TrmxSettings.foundAs(link.id);
+                String name = found == 0 ? link.title : context.getString(found);
+                button.setText(name.isEmpty() ? context.getString(R.string.assistant_card_search_settings)
+                    : context.getString(R.string.assistant_card_find_setting, name));
+                button.setOnClickListener(x -> actions.openSettingsSearch(name.isEmpty() ? link.query : name));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT);
                 if (links.getChildCount() > 0) lp.topMargin = AssistantUi.dp(context, 8);
@@ -967,7 +970,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantUi.type(name, 13f, 18f, false, p.onSurfaceVariant);
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            name.setText(item.title);
+            name.setText(TrmxSettings.nameOf(context, item.id, item.title));
             LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             np.setMarginStart(AssistantUi.dp(context, 10));
             path.addView(name, np);
@@ -982,13 +985,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             TextView from = AssistantUi.text(context);
             AssistantUi.type(from, 22f, 28f, true, p.onSurfaceVariant);
             from.setPaintFlags(from.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
-            from.setText(item.oldLabel);
+            from.setText(TrmxSettings.valueOf(context, item.id, item.oldValue, item.oldLabel));
             ImageView arrow = new ImageView(context);
             arrow.setImageResource(R.drawable.ic_assistant_arrow_end);
             arrow.setColorFilter(p.onSurfaceVariant);
             TextView to = AssistantUi.text(context);
             AssistantUi.typeWeight(to, 22f, 28f, 600, p.onSurface);
-            to.setText(item.newLabel);
+            to.setText(TrmxSettings.valueOf(context, item.id, item.newValue, item.newLabel));
             int gap = AssistantUi.dp(context, 10);
             change.addView(from, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));

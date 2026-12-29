@@ -8,8 +8,10 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.app.editmode.EditModeControls;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.settings.UseAsAdapter;
@@ -103,6 +105,31 @@ public final class TrmxSettings {
             default:
                 return value;
         }
+    }
+
+    /** The name on {@code id}'s row, in the app's language; {@code otherwise} for a setting with no row. */
+    @NonNull
+    public static String nameOf(@NonNull Context context, @NonNull String id, @NonNull String otherwise) {
+        int name = TrmxSettingWords.nameOf(id);
+        return name == 0 ? otherwise : context.getString(name);
+    }
+
+    /**
+     * The name Settings search finds {@code id} by: its row's, else its control's in edit mode; 0
+     * for a setting neither has, which only {@code launcherctl config} reaches.
+     */
+    @StringRes
+    public static int foundAs(@NonNull String id) {
+        int name = TrmxSettingWords.nameOf(id);
+        return name != 0 ? name : EditModeControls.titleOf(id);
+    }
+
+    /** {@link #label} for the setting {@code id}; {@code otherwise} when there is no such setting. */
+    @NonNull
+    public static String valueOf(@NonNull Context context, @NonNull String id, @NonNull String value,
+                                 @NonNull String otherwise) {
+        SettingDeclaration declaration = registry(context).declaration(id);
+        return declaration == null ? otherwise : label(context, declaration, value);
     }
 
     /** A choice's labels in its order: the row's own, else its names with a capital. */

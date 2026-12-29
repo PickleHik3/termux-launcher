@@ -264,25 +264,24 @@ public final class LauncherAppDataProvider {
         Collections.emptyMap();
 
     /**
-     * A Linux app's icon, from the prefix or from the container it is installed in, or the
-     * drawer's generic mark for one without a PNG.
+     * A Linux app's icon, from the prefix or from the container it is installed in, or a coloured
+     * plate for one that brings none.
      */
-    @Nullable
+    @NonNull
     private Drawable linuxAppIcon(@NonNull AppRef ref) {
         String id = com.termux.app.x11.X11Apps.desktopId(ref);
         com.termux.app.x11.LinuxAppCatalog.LinuxApp app = linuxAppsById.get(id);
         if (app == null) {
             app = com.termux.app.x11.LinuxAppCatalog.lookUp(com.termux.app.x11.LinuxAppCatalog.roots(), id);
         }
-        return linuxAppIcon(app == null ? null : com.termux.app.x11.LinuxAppIcons.find(app));
+        return linuxAppIcon(id, app == null ? null : com.termux.app.x11.LinuxAppIcons.find(app));
     }
 
-    @Nullable
-    private Drawable linuxAppIcon(@Nullable java.io.File file) {
+    @NonNull
+    private Drawable linuxAppIcon(@NonNull String id, @Nullable java.io.File file) {
         Drawable icon = file == null ? null
             : com.termux.app.x11.LinuxAppIcons.load(context.getResources(), file);
-        if (icon != null) return icon;
-        return androidx.core.content.ContextCompat.getDrawable(context, com.termux.R.drawable.ic_symbol_terminal);
+        return icon != null ? icon : com.termux.app.x11.LinuxAppIcons.plate(context, id);
     }
 
     /** The mark the launcher's own entries wear: a prompt for Terminal, a screen for Display. */
@@ -426,7 +425,7 @@ public final class LauncherAppDataProvider {
             AppRef ref = com.termux.app.x11.X11Apps.ref(app.id);
             if (snapshot.byId.containsKey(ref.stableId())) continue;
             java.io.File icon = com.termux.app.x11.LinuxAppIcons.find(app);
-            iconStore.prime(ref, linuxAppIcon(icon));
+            iconStore.prime(ref, linuxAppIcon(app.id, icon));
             LauncherAppEntry entry = new LauncherAppEntry(ref, app.name, null, false,
                 ApplicationInfo.CATEGORY_UNDEFINED, 0L,
                 icon == null ? 0L : 31L * icon.getPath().hashCode() + icon.lastModified());

@@ -3,6 +3,7 @@ package com.termux.app.assistant;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
@@ -142,6 +143,11 @@ final class AssistantSettingsTurn {
         return d.id.startsWith("assistant.");
     }
 
+    /** Whether a link may stand for a setting it does not offer: Settings search has to find it. */
+    static boolean mayLink(@NonNull SettingDeclaration d) {
+        return !d.mayOffer && TrmxSettings.foundAs(d.id) != 0;
+    }
+
     /**
      * The 8 settings nearest {@code message}: a keyword match on titles, summaries and complaint
      * phrases, from those the Assistant may offer. Settings it may not offer are never in
@@ -157,6 +163,7 @@ final class AssistantSettingsTurn {
         for (SettingsRegistry.Entry entry : all) {
             SettingDeclaration d = entry.declaration;
             if (d.kind == SettingDeclaration.Kind.TEXT || d.title.isEmpty() || isItsOwn(d)) continue;
+            if (!d.mayOffer && !mayLink(d)) continue;
             int score = score(d, lower, query);
             if (score <= 0) continue;
             (d.mayOffer ? offered : linked).add(new Scored(d, entry.value, score));
@@ -717,7 +724,7 @@ final class AssistantSettingsTurn {
     @Nullable
     static SettingsCard card(@NonNull Shortlist shortlist, @NonNull Answer answer) {
         List<SettingsCard.Link> links = new ArrayList<>();
-        for (SettingDeclaration d : shortlist.linked) links.add(new SettingsCard.Link(d.title, d.title));
+        for (SettingDeclaration d : shortlist.linked) links.add(new SettingsCard.Link(d.id, d.title, d.title));
         if (!answer.changes.isEmpty()) {
             List<SettingsCard.Item> items = new ArrayList<>();
             for (SettingsRegistry.Change c : answer.changes) {

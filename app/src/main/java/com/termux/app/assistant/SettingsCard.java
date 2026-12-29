@@ -34,7 +34,10 @@ public final class SettingsCard {
      */
     public enum State { PROPOSED, APPLIED, UNDONE, CHANGED_SINCE, NOT_APPLIED }
 
-    /** One change: the setting's title and what it goes from and to, as the person reads them. */
+    /**
+     * One change: the setting's title and what it goes from and to, in the declaration's English, as
+     * the model reads them. The person reads Settings' own words for them.
+     */
     public static final class Item {
         @NonNull public final String id;
         @NonNull public final String title;
@@ -64,12 +67,19 @@ public final class SettingsCard {
         }
     }
 
-    /** A link to Settings search; {@code title} is the setting it stands for ("" for the user's own words). */
+    /**
+     * A link to Settings search; {@code title} is the setting it stands for ("" for the user's own
+     * words). The title is the declaration's English, as the model reads it: what the person reads,
+     * and Settings is searched for, is the name Settings has for {@code id}.
+     */
     public static final class Link {
+        /** The setting's id; empty for the user's own words, and in a card stored before links had one. */
+        @NonNull public final String id;
         @NonNull public final String title;
         @NonNull public final String query;
 
-        Link(@NonNull String title, @NonNull String query) {
+        Link(@NonNull String id, @NonNull String title, @NonNull String query) {
+            this.id = id;
             this.title = title;
             this.query = query;
         }
@@ -99,7 +109,7 @@ public final class SettingsCard {
     @NonNull
     static SettingsCard noMatch(@NonNull String message) {
         List<Link> one = new ArrayList<>();
-        one.add(new Link("", message));
+        one.add(new Link("", "", message));
         return new SettingsCard(Kind.NO_MATCH, new ArrayList<>(), one);
     }
 
@@ -129,7 +139,7 @@ public final class SettingsCard {
             }
             JSONArray linkArray = new JSONArray();
             for (Link link : links) {
-                linkArray.put(new JSONObject().put("title", link.title).put("query", link.query));
+                linkArray.put(new JSONObject().put("id", link.id).put("title", link.title).put("query", link.query));
             }
             return new JSONObject().put("v", 1).put("kind", kind.name()).put("state", state.name())
                 .put("items", itemArray).put("links", linkArray).toString();
@@ -160,7 +170,7 @@ public final class SettingsCard {
             JSONArray linkArray = o.optJSONArray("links");
             for (int i = 0; linkArray != null && i < linkArray.length(); i++) {
                 JSONObject e = linkArray.getJSONObject(i);
-                links.add(new Link(e.getString("title"), e.getString("query")));
+                links.add(new Link(e.optString("id"), e.getString("title"), e.getString("query")));
             }
             return restore(kind, state, items, links);
         } catch (JSONException | IllegalArgumentException e) {
