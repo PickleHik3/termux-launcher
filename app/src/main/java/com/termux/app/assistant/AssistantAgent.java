@@ -237,11 +237,17 @@ final class AssistantAgent {
         return activated.computeIfAbsent(chatId, id -> ConcurrentHashMap.newKeySet());
     }
 
+    /** {@code project}: the folder of the user's the chat works in, or null for its own. */
     @NonNull
-    String system(long chatId, @Nullable String model, @Nullable String more) {
+    String system(long chatId, @Nullable String model, @Nullable String more, @Nullable String project) {
         Supplier<String> docs = this.docs;
         String said = docs == null ? null : docs.get();
-        return AgentPrompt.build(ownPrompt.get(), place.place(folder(chatId), model),
+        if (project != null) {
+            String theirs = "<project>\nThe folder this chat works in is the user's own project: what is in it is theirs. What you make "
+                + "for yourself and is no part of it goes in " + folder(chatId) + ".\n</project>";
+            said = said == null ? theirs : theirs + "\n\n" + said;
+        }
+        return AgentPrompt.build(ownPrompt.get(), place.place(project != null ? new File(project) : folder(chatId), model),
             said == null ? more : more == null ? said : said + "\n\n" + more);
     }
 

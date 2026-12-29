@@ -325,7 +325,7 @@ public final class AssistantEngine implements Conversation.Runner {
         String modelId = modelId();
         if (agent == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return null;
         String name = nameOf(modelId);
-        return AgentLoop.contextOf(transcript(chatId, store.messages(chatId), tells(true)), agent.system(chatId, name, moodLine(modelId)),
+        return AgentLoop.contextOf(transcript(chatId, store.messages(chatId), tells(true)), agent.system(chatId, name, moodLine(modelId), store.folder(chatId)),
             agent.tools, agent.activated(chatId), agent.window(name), agent.compaction());
     }
 
@@ -1171,6 +1171,32 @@ public final class AssistantEngine implements Conversation.Runner {
         };
     }
 
+    /**
+     * Gives an idle chat a folder of the user's to work in, from its next question on: commands and relative
+     * paths start there, and what is in it stays the user's ({@code ToolContext#startingIn}). Null or blank
+     * gives it its own again. False when it is no folder, or the chat has an answer. Off the main thread.
+     */
+    public boolean setFolder(long chatId, @Nullable String path) {
+        AssistantAgent agent = this.agent;
+        if (isGenerating(chatId)) return false;
+        if (path == null || path.trim().isEmpty()) return store.setFolder(chatId, null);
+        String said = path.trim();
+        if (agent != null && (said.equals("~") || said.startsWith("~/"))) said = agent.home.getPath() + said.substring(1);
+        File folder = new File(said);
+        if (!folder.isAbsolute() || !folder.isDirectory()) return false;
+        try {
+            return store.setFolder(chatId, folder.getCanonicalPath());
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** The folder of the user's the chat works in; null for its own. Off the main thread. */
+    @Nullable
+    public String folder(long chatId) {
+        return store.folder(chatId);
+    }
+
     /** What asks {@code modelId} for its mood: an online model while the user wants it, one on the phone never. */
     @Nullable
     private String moodLine(@Nullable String modelId) {
@@ -1360,8 +1386,10 @@ public final class AssistantEngine implements Conversation.Runner {
         ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.outputs(g.chatId), agent.home, () -> g.stopped,
             turn::onProgress, agent.activated(g.chatId))
             .keepingImagesIn(images == null ? null : new File(images, String.valueOf(g.chatId)));
+        String project = store.folder(g.chatId);
+        if (project != null) context = context.startingIn(new File(project));
         made[0] = context;
-        String system = agent.system(g.chatId, name, moodLine(modelId));
+        String system = agent.system(g.chatId, name, moodLine(modelId), project);
         // Every request of the loop is this answer's: its events are read here as any answer's are.
         ChatTransport watched = (body, sink) -> {
             g.call = null;

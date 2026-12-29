@@ -55,7 +55,7 @@ public final class WriteTool implements AgentTool {
         if (!(path instanceof String)) return Risk.CHANGE;
         File file = context.resolve((String) path);
         if (OwnTerms.holds(file)) return Risk.ALWAYS;
-        return file.exists() && !context.inWorkDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
+        return file.exists() && !context.inOwnDir(file) ? Risk.OVERWRITE : Risk.CHANGE;
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {

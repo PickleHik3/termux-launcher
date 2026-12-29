@@ -167,6 +167,12 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     again. A summary that finds an earlier one brings it up to date with what came since, as pi does, rather than
     summing up the summary.
 
+22. **A chat may work in a project folder** (`setFolder`): commands and relative paths start there, and the prompt
+    says so. It does not become the chat's own of §8: that stays `~/.assistant/chats/<id>`. What lies in the project is
+    the user's files, so writing over one asks in Auto, deleting one or `git reset --hard` asks in Auto and Full, and
+    a relative path there counts as theirs (`ToolContext.workDir` and `ownDir`). A project folder that went is not
+    made anew. The Assistant's terminal (§5) starts where it did before.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

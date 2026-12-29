@@ -14,8 +14,13 @@ public final class ToolContext {
     /** Which chat this is, and which answer of it, for a tool that keeps something with them. */
     public final long chatId;
     public final long answerId;
-    /** The chat's own folder: relative paths start here, and so does every command. */
+    /** Where relative paths start, and every command: the chat's own folder, or the folder of the user's it was given. */
     @NonNull public final File workDir;
+    /**
+     * The chat's own folder: what lies there is the chat's to change and delete unasked. Nothing else is,
+     * a folder it merely works in neither.
+     */
+    @NonNull public final File ownDir;
     /** Where a tool keeps the whole of what it returns cut, for the model to read a part of; null for nowhere. */
     @Nullable public final File outputDir;
     /** Where the chat's pictures are kept ({@link AgentImage#copy}); null for nowhere. */
@@ -40,6 +45,7 @@ public final class ToolContext {
         this.chatId = chatId;
         this.answerId = answerId;
         this.workDir = workDir;
+        this.ownDir = workDir;
         this.home = home;
         this.cancelled = cancelled;
         this.progress = progress;
@@ -47,10 +53,11 @@ public final class ToolContext {
         this.imageDir = null;
     }
 
-    private ToolContext(ToolContext from, File imageDir) {
+    private ToolContext(ToolContext from, File workDir, File imageDir) {
         this.chatId = from.chatId;
         this.answerId = from.answerId;
-        this.workDir = from.workDir;
+        this.workDir = workDir;
+        this.ownDir = from.ownDir;
         this.outputDir = from.outputDir;
         this.home = from.home;
         this.cancelled = from.cancelled;
@@ -62,10 +69,16 @@ public final class ToolContext {
     /** The same, keeping the pictures a tool shows the model in {@code folder}. */
     @NonNull
     public ToolContext keepingImagesIn(@Nullable File folder) {
-        return new ToolContext(this, folder);
+        return new ToolContext(this, workDir, folder);
     }
 
-    /** The file a tool's {@code path} names: {@code ~} is home, a relative path starts at the chat's folder. */
+    /** The same, working in a folder of the user's: paths and commands start there, and it is not the chat's own. */
+    @NonNull
+    public ToolContext startingIn(@NonNull File folder) {
+        return new ToolContext(this, folder, imageDir);
+    }
+
+    /** The file a tool's {@code path} names: {@code ~} is home, a relative path starts at {@link #workDir}. */
     @NonNull
     public File resolve(@NonNull String path) {
         String p = path.trim();
@@ -81,12 +94,12 @@ public final class ToolContext {
         }
     }
 
-    /** Whether {@code file} lies in the chat's folder (or is it). */
-    public boolean inWorkDir(@NonNull File file) {
+    /** Whether {@code file} lies in the chat's own folder (or is it). */
+    public boolean inOwnDir(@NonNull File file) {
         String root;
         String path;
         try {
-            root = workDir.getCanonicalPath();
+            root = ownDir.getCanonicalPath();
             path = file.getCanonicalPath();
         } catch (IOException e) {
             return false;
