@@ -112,12 +112,30 @@ public class AgentTranscriptTest {
         t.addAssistant(long_('a'), List.of(), null);
         t.addUser("second");
         t.addAssistant(long_('b'), List.of(), null);
-        t.addSteered("steered");
+        t.addSteered("steered", List.of());
 
         AgentTranscript.Fit fit = t.fit(600, 0, "m");
 
         assertTrue(fit.turnsLeftOut);
         assertEquals("second", fit.messages.getJSONObject(0).getString("content"));
         assertEquals("steered", fit.messages.getJSONObject(2).getString("content"));
+    }
+
+    @Test
+    public void oldPicturesAreLeftOutBeforeAnyOutputIs() throws Exception {
+        AgentTranscript t = new AgentTranscript();
+        List<AgentImage> picture = List.of(new AgentImage("/p.png", "image/png"));
+        t.addUser("first", picture);
+        t.addAssistant("", List.of(call("a", "{}")), null);
+        t.addResult("a", long_('x'));
+        t.addAssistant("did one", List.of(), null);
+        t.addUser("second", picture);
+
+        AgentTranscript.Fit fit = t.fit(5000, 0, "m");
+
+        assertFalse(fit.messages.getJSONObject(0).has(AgentImage.IMAGES));
+        assertTrue(fit.messages.getJSONObject(0).getString("content").endsWith(AgentTranscript.OLD_IMAGE));
+        assertEquals(long_('x'), fit.messages.getJSONObject(2).getString("content"));
+        assertTrue(fit.messages.getJSONObject(4).has(AgentImage.IMAGES));
     }
 }

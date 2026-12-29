@@ -61,6 +61,9 @@ public final class UsageMeter {
         };
     }
 
+    /** A picture inside a request, as the body writes it (its slash escaped). */
+    private static final java.util.regex.Pattern PICTURE = java.util.regex.Pattern.compile("data:image[^\"]*+");
+
     private static final class Reply {
         @Nullable private TokenUsage told;
         private final StringBuilder said = new StringBuilder();
@@ -86,7 +89,8 @@ public final class UsageMeter {
             int sent;
             try {
                 JSONObject request = new JSONObject(body);
-                sent = ContextFitter.estimateTokens(String.valueOf(request.opt("messages")))
+                // A picture's bytes are not what it counts for.
+                sent = ContextFitter.estimateTokens(PICTURE.matcher(String.valueOf(request.opt("messages"))).replaceAll("picture"))
                     + (request.has("tools") ? ContextFitter.estimateTokens(String.valueOf(request.opt("tools"))) : 0);
             } catch (JSONException e) {
                 sent = ContextFitter.estimateTokens(body);

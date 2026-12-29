@@ -18,6 +18,8 @@ public final class ToolContext {
     @NonNull public final File workDir;
     /** Where a tool keeps the whole of what it returns cut, for the model to read a part of; null for nowhere. */
     @Nullable public final File outputDir;
+    /** Where the chat's pictures are kept ({@link AgentImage#copy}); null for nowhere. */
+    @Nullable public final File imageDir;
     /** The user's home, for {@code ~}. */
     @NonNull public final File home;
     /** True once the user stopped the answer: a long tool ends early. */
@@ -42,6 +44,25 @@ public final class ToolContext {
         this.cancelled = cancelled;
         this.progress = progress;
         this.activated = activated;
+        this.imageDir = null;
+    }
+
+    private ToolContext(ToolContext from, File imageDir) {
+        this.chatId = from.chatId;
+        this.answerId = from.answerId;
+        this.workDir = from.workDir;
+        this.outputDir = from.outputDir;
+        this.home = from.home;
+        this.cancelled = from.cancelled;
+        this.progress = from.progress;
+        this.activated = from.activated;
+        this.imageDir = imageDir;
+    }
+
+    /** The same, keeping the pictures a tool shows the model in {@code folder}. */
+    @NonNull
+    public ToolContext keepingImagesIn(@Nullable File folder) {
+        return new ToolContext(this, folder);
     }
 
     /** The file a tool's {@code path} names: {@code ~} is home, a relative path starts at the chat's folder. */

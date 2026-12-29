@@ -153,6 +153,15 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     out they leave out, up to the repository's top, and `.git`; a link to a folder is listed and never entered; a walk
     ends after 100 000 entries or on Stop. A file or folder named to search is searched, ignored or not.
 
+20. **Images reach a model that takes them.** `read` on a png, jpg, gif, webp or bmp shows it; a question may carry
+    picture files (`send` and `steer` with files). Whether the model takes images is asked before each request (the
+    probe or the user's word, `TaiRemoteSettings.understandsImages`); one that does not is told so. The chat keeps a
+    copy of its own in the app's folder, upright, at most 2000 px a side and 3 MB, decoded by samples so a large photo
+    does not fill memory, and keeps the path, never the bytes; the copies go with the chat. As pi's chat completions
+    provider does it, a result stays text and its pictures follow the step's results in a message of the user's;
+    Claude's format takes them from there. A picture counts 1200 tokens, and old pictures are the first thing left out
+    of a chat that no longer fits. The guided way sends words alone.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

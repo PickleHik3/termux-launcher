@@ -104,7 +104,7 @@ public final class AgentCompaction {
             String role = message.optString("role");
             String content = message.optString("content");
             if ("user".equals(role)) {
-                out.append("[User]\n").append(content).append("\n\n");
+                out.append("[User]\n").append(content).append(message.has(AgentImage.IMAGES) ? "\n[with an image]" : "").append("\n\n");
             } else if ("tool".equals(role)) {
                 out.append("[Tool result]\n").append(ToolOutput.headAndTail(content, RESULT_CHARS)).append("\n\n");
             } else {
@@ -121,8 +121,13 @@ public final class AgentCompaction {
         return out.toString();
     }
 
+    /** What a picture counts for, roughly, as pi has it: the bytes of its file say nothing of that. */
+    static final int IMAGE_TOKENS = 1200;
+
     static int tokens(@NonNull JSONObject message) {
         int tokens = ContextFitter.estimateTokens(message.optString("content"));
+        JSONArray images = message.optJSONArray(AgentImage.IMAGES);
+        if (images != null) tokens += IMAGE_TOKENS * images.length();
         JSONArray calls = message.optJSONArray("tool_calls");
         if (calls != null) tokens += ContextFitter.estimateTokens(calls.toString());
         for (String key : StreamReply.THOUGHT_KEYS) if (message.has(key)) tokens += ContextFitter.estimateTokens(message.optString(key));

@@ -23,6 +23,7 @@ import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -69,7 +70,7 @@ public final class AgentLoop {
      */
     public interface Steering {
         /** What came since the last call, oldest first; it is the loop's from then on. */
-        @NonNull List<String> take();
+        @NonNull List<AgentSteer> take();
     }
 
     /** What happens while an answer is made. Called on the loop's thread or the transport's. */
@@ -113,6 +114,15 @@ public final class AgentLoop {
         @NonNull public final Map<String, Object> options;
 
         @NonNull private Steering steering = java.util.Collections::emptyList;
+
+        @NonNull
+        public Request seeing(@NonNull BooleanSupplier takesImages) {
+            this.takesImages = takesImages;
+            return this;
+        }
+
+        /** Asked before each request, as the model is. */
+        @NonNull private BooleanSupplier takesImages = () -> false;
 
         @NonNull
         public Request steeredBy(@NonNull Steering steering) {
@@ -247,7 +257,7 @@ public final class AgentLoop {
             if (calls.isEmpty() || last) {
                 if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(model), measured);
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
-                List<String> more = context.cancelled.getAsBoolean() ? java.util.Collections.emptyList() : request.steering.take();
+                List<AgentSteer> more = context.cancelled.getAsBoolean() ? java.util.Collections.emptyList() : request.steering.take();
                 if (!more.isEmpty()) {
                     // The words are a step's: the answer goes on after them.
                     if (!said.trim().isEmpty()) listener.onStep(said);
@@ -288,7 +298,7 @@ public final class AgentLoop {
                         worked = true;
                         stopped = context.cancelled.getAsBoolean();
                     }
-                    transcript.addResult(made.id, result.text);
+                    transcript.addResult(made.id, result.text, result.images);
                     listener.onResult(made.id, result);
                 }
             }
@@ -296,8 +306,8 @@ public final class AgentLoop {
         }
     }
 
-    private static void deliver(List<String> steered, AgentTranscript transcript) {
-        for (String text : steered) transcript.addSteered(text);
+    private static void deliver(List<AgentSteer> steered, AgentTranscript transcript) {
+        for (AgentSteer steer : steered) transcript.addSteered(steer.text, steer.images);
     }
 
     /** A call looked at: what would run it, or why it will not run. */
@@ -428,7 +438,9 @@ public final class AgentLoop {
                 int at = done.take().get();
                 listener.onResult(calls.get(at).id, results[at]);
                 finished[at] = true;
-                while (kept < calls.size() && finished[kept]) transcript.addResult(calls.get(kept).id, results[kept++].text);
+                for (; kept < calls.size() && finished[kept]; kept++) {
+                    transcript.addResult(calls.get(kept).id, results[kept].text, results[kept].images);
+                }
             }
         } catch (InterruptedException | ExecutionException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
@@ -436,7 +448,7 @@ public final class AgentLoop {
             pool.shutdownNow();
             for (; kept < calls.size(); kept++) {
                 ToolResult result = finished[kept] ? results[kept] : ToolResult.error(STOPPED);
-                transcript.addResult(calls.get(kept).id, result.text);
+                transcript.addResult(calls.get(kept).id, result.text, result.images);
             }
         }
     }
@@ -553,7 +565,8 @@ public final class AgentLoop {
         JSONArray messages = new JSONArray();
         messages.put(new JSONObject().put("role", "system").put("content",
             fit.turnsLeftOut ? system + "\n\n(The start of this chat no longer fits and was left out.)" : system));
-        for (int i = 0; i < fit.messages.length(); i++) messages.put(fit.messages.get(i));
+        JSONArray kept = AgentImage.attach(fit.messages, request.takesImages.getAsBoolean());
+        for (int i = 0; i < kept.length(); i++) messages.put(kept.get(i));
         JSONObject body = new JSONObject().put("model", model).put("messages", messages).put("stream", true)
             .put("stream_options", new JSONObject().put("include_usage", true));
         if (schemas.length() > 0) body.put("tools", schemas);

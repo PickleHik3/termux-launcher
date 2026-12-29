@@ -14,7 +14,9 @@ import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiRemoteClient;
 import com.termux.ai.TaiRemoteProvider;
+import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentLoop;
+import com.termux.app.assistant.agent.AgentSteer;
 import com.termux.app.assistant.agent.AgentTranscript;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.mood.MoodTag;
@@ -33,6 +35,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -143,6 +146,7 @@ public final class AssistantEngine implements Conversation.Runner {
     /** The chats whose waiting questions take no turn, under {@link #lock}. */
     private final java.util.Set<Long> aside = new java.util.HashSet<>();
     private volatile boolean modelReady = true;
+    @Nullable private volatile File images;
 
     /** Where the running answer is, from the request's events. */
     public enum AnswerPhase { NONE, WAITING, LOADING, STARTED }
@@ -217,7 +221,11 @@ public final class AssistantEngine implements Conversation.Runner {
         /** Whether a question can still be sent into it. Guarded by the engine's lock. */
         boolean takesSteer;
         /** Questions sent into it that its model does not have yet; guarded by itself. */
-        final java.util.List<String> queued = new java.util.ArrayList<>();
+        final java.util.List<Waiting> queued = new java.util.ArrayList<>();
+        /** Those the loop has taken and not yet kept, in order; guarded by {@link #disk}. */
+        final java.util.ArrayDeque<Waiting> delivering = new java.util.ArrayDeque<>();
+        /** The picture files a question is sent with. */
+        @NonNull java.util.List<File> files = java.util.Collections.emptyList();
         /** Held while the store's copy of the queue changes, so none is written after it has left. */
         final Object disk = new Object();
 
@@ -286,6 +294,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setMeter(new UsageMeter(sInstance.usage(), new PriceFiles(app, new java.io.File(
                 com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/prices.json")), System::currentTimeMillis));
             sInstance.setMissed(new AssistantMissedSource(app));
+            sInstance.setImages(new File(app.getFilesDir(), "assistant/images"));
         }
         return sInstance;
     }
@@ -468,6 +477,7 @@ public final class AssistantEngine implements Conversation.Runner {
         approvals.forgetChat(chatId);
         AssistantAgent agent = this.agent;
         if (agent != null) agent.chatDeleted(chatId);
+        deleteImages(chatId);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endChat(chatId);
     }
@@ -481,6 +491,7 @@ public final class AssistantEngine implements Conversation.Runner {
         approvals.forgetAllChats();
         AssistantAgent agent = this.agent;
         if (agent != null) for (AssistantChat chat : gone) agent.chatDeleted(chat.id);
+        for (AssistantChat chat : gone) deleteImages(chat.id);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endAllChats();
         notifyChats();
@@ -527,71 +538,163 @@ public final class AssistantEngine implements Conversation.Runner {
      */
     @Override
     public boolean send(long chatId, @NonNull String text) {
-        if (text.trim().isEmpty()) return false;
+        return send(chatId, text, java.util.Collections.emptyList());
+    }
+
+    /**
+     * {@link #send(long, String)} with picture files: the chat keeps copies of its own. An agent's model that
+     * takes images sees them; any other is sent the words alone. A file that cannot be read hands the question
+     * back ({@link Listener#onSendRejected}).
+     */
+    public boolean send(long chatId, @NonNull String text, @NonNull List<File> images) {
+        if (text.trim().isEmpty() || !images.isEmpty() && this.images == null) return false;
         Generation g = new Generation(chatId, text, 0L);
+        g.files = new java.util.ArrayList<>(images);
         if (!begin(g)) return false;
         start(g);
         return true;
+    }
+
+    /** A question sent into an answer, until its model has it. */
+    private static final class Waiting {
+        @NonNull final String text;
+        @NonNull final java.util.List<File> files;
+        /** The chat's copies of {@link #files}; null until made. Guarded by the answer's disk lock, as {@link #row}. */
+        @Nullable java.util.List<AgentImage> images;
+        /** Its row in the store; 0 while it has none. */
+        long row;
+
+        Waiting(@NonNull String text, @NonNull java.util.List<File> files) {
+            this.text = text;
+            this.files = files;
+        }
+
+        @Nullable String imagesJson() {
+            return images == null || images.isEmpty() ? null : AgentImage.toJson(images).toString();
+        }
     }
 
     /**
      * Sends a question into the answer the chat is writing: the model gets it after the step it is at
      * and before its next request, and goes on with it if it has just answered in words. False when
      * there is no agent's answer to take it: {@link #send} or {@link #hold} it then. A taken one is never
-     * lost: an answer that ends first leaves it as a held question.
+     * lost: an answer that ends first leaves it as a held question. One whose picture cannot be read is
+     * handed back ({@link Listener#onSendRejected}).
      */
     public boolean steer(long chatId, @NonNull String text) {
-        if (text.trim().isEmpty()) return false;
+        return steer(chatId, text, java.util.Collections.emptyList());
+    }
+
+    /** {@link #steer(long, String)} with picture files. */
+    public boolean steer(long chatId, @NonNull String text, @NonNull List<File> images) {
+        if (text.trim().isEmpty() || !images.isEmpty() && this.images == null) return false;
+        Waiting waiting = new Waiting(text, new java.util.ArrayList<>(images));
         Generation g;
         synchronized (lock) {
             g = runningIn(chatId);
             if (g == null || !g.takesSteer) return false;
             synchronized (g.queued) {
-                g.queued.add(text);
+                g.queued.add(waiting);
             }
         }
         controlExecutor.execute(() -> {
             synchronized (g.disk) {
                 synchronized (g.queued) {
-                    if (!g.queued.contains(text)) return;
+                    if (!g.queued.contains(waiting)) return;
                 }
-                store.addSteer(chatId, text, clock.getAsLong());
+                if (pictured(g, waiting)) waiting.row = store.addSteer(chatId, text, waiting.imagesJson(), clock.getAsLong());
             }
         });
         notifyQueue(chatId);
         return true;
     }
 
+    /**
+     * Makes the chat's copies of its pictures. False, and it is handed back, when one cannot be read. Called
+     * with the disk lock held.
+     */
+    private boolean pictured(Generation g, Waiting waiting) {
+        if (waiting.images != null) return true;
+        waiting.images = copies(g.chatId, waiting.files);
+        if (waiting.images != null) return true;
+        synchronized (g.queued) {
+            g.queued.remove(waiting);
+        }
+        notifyRejected(g.chatId, waiting.text);
+        notifyQueue(g.chatId);
+        return false;
+    }
+
+    /** The chat's own copies of {@code files}; null when one cannot be read. */
+    @Nullable
+    private List<AgentImage> copies(long chatId, @NonNull List<File> files) {
+        List<AgentImage> out = new java.util.ArrayList<>();
+        File root = images;
+        for (File file : files) {
+            try {
+                if (root == null) return null;
+                out.add(AgentImage.copy(file, new File(root, String.valueOf(chatId))));
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                Log.w(LOG_TAG, "Image not attached: " + e);
+                return null;
+            }
+        }
+        return out;
+    }
+
+    /** Where chats keep their pictures, one folder each; null for no pictures. */
+    void setImages(@Nullable File folder) {
+        images = folder;
+    }
+
+    /** A chat's pictures go with it. */
+    private void deleteImages(long chatId) {
+        File root = images;
+        if (root == null) return;
+        controlExecutor.execute(() -> {
+            File folder = new File(root, String.valueOf(chatId));
+            File[] files = folder.listFiles();
+            //noinspection ResultOfMethodCallIgnored
+            if (files != null) for (File each : files) each.delete();
+            //noinspection ResultOfMethodCallIgnored
+            folder.delete();
+        });
+    }
+
     /** What was steered into the chat's answer and has not reached the model, oldest first. */
     @NonNull
     public List<String> queuedSteers(long chatId) {
+        List<String> out = new java.util.ArrayList<>();
         synchronized (lock) {
             Generation g = runningIn(chatId);
-            if (g == null) return new java.util.ArrayList<>();
+            if (g == null) return out;
             synchronized (g.queued) {
-                return new java.util.ArrayList<>(g.queued);
+                for (Waiting each : g.queued) out.add(each.text);
             }
         }
+        return out;
     }
 
     /** Takes back what has not reached the model, and returns it. */
     @NonNull
     public List<String> clearSteers(long chatId) {
+        List<String> texts = new java.util.ArrayList<>();
         Generation g;
-        List<String> gone;
+        List<Waiting> gone;
         synchronized (lock) {
             g = runningIn(chatId);
-            if (g == null) return new java.util.ArrayList<>();
+            if (g == null) return texts;
             gone = takeQueued(g);
         }
-        if (gone.isEmpty()) return gone;
+        if (gone.isEmpty()) return texts;
+        for (Waiting each : gone) texts.add(each.text);
         controlExecutor.execute(() -> {
             synchronized (g.disk) {
-                for (String text : gone) store.removeSteer(chatId, text);
+                for (Waiting each : gone) store.removeSteer(each.row);
             }
         });
         notifyQueue(chatId);
-        return gone;
+        return texts;
     }
 
     /** A question a model got in the middle of an answer. */
@@ -636,36 +739,54 @@ public final class AssistantEngine implements Conversation.Runner {
     /** What the answer's steps are about to forget was asked: it is asked again of the one made now. */
     private void queueAgain(Generation g, long messageId) {
         for (JSONObject step : userSteps(g.chatId, messageId)) {
-            String text = step.optString("content");
+            Waiting waiting = new Waiting(step.optString("content"), java.util.Collections.emptyList());
             synchronized (g.disk) {
-                store.addSteer(g.chatId, text, clock.getAsLong());
+                waiting.images = AgentImage.read(step.optJSONArray("_tai_images"));
+                waiting.row = store.addSteer(g.chatId, waiting.text, waiting.imagesJson(), clock.getAsLong());
                 synchronized (g.queued) {
-                    g.queued.add(text);
+                    g.queued.add(waiting);
                 }
             }
         }
     }
 
     @NonNull
-    private static List<String> takeQueued(Generation g) {
+    private static List<Waiting> takeQueued(Generation g) {
         synchronized (g.queued) {
-            List<String> taken = new java.util.ArrayList<>(g.queued);
+            List<Waiting> taken = new java.util.ArrayList<>(g.queued);
             g.queued.clear();
             return taken;
         }
     }
 
+    /** What the loop takes in before its next request. */
+    @NonNull
+    private List<AgentSteer> steered(Generation g) {
+        List<AgentSteer> out = new java.util.ArrayList<>();
+        List<Waiting> taken = takeQueued(g);
+        if (taken.isEmpty()) return out;
+        synchronized (g.disk) {
+            for (Waiting each : taken) {
+                if (!pictured(g, each)) continue;
+                g.delivering.add(each);
+                out.add(new AgentSteer(each.text, each.images));
+            }
+        }
+        return out;
+    }
+
     /** The answer will take nothing more: what its model did not get becomes held questions, in order. */
     private void holdUndelivered(Generation g) {
-        List<String> left;
+        List<Waiting> left;
         synchronized (lock) {
             g.takesSteer = false;
             left = takeQueued(g);
         }
         if (left.isEmpty()) return;
         synchronized (g.disk) {
-            for (String text : left) {
-                long waiting = store.holdSteer(g.chatId, text, clock.getAsLong());
+            for (Waiting each : left) {
+                if (!pictured(g, each)) continue;
+                long waiting = store.holdSteer(each.row, g.chatId, each.text, each.imagesJson(), clock.getAsLong());
                 if (waiting >= 0) notifyMessage(g.chatId, waiting);
             }
         }
@@ -687,7 +808,8 @@ public final class AssistantEngine implements Conversation.Runner {
             throw new IllegalStateException(e);
         }
         synchronized (g.disk) {
-            store.deliverSteer(g.chatId, g.messageId, text, message.toString());
+            Waiting waiting = g.delivering.poll();
+            store.deliverSteer(waiting == null ? 0L : waiting.row, g.chatId, g.messageId, message.toString());
         }
         notifier.execute(() -> {
             for (Listener l : listeners) l.onSteered(g.chatId, g.messageId, text);
@@ -894,9 +1016,19 @@ public final class AssistantEngine implements Conversation.Runner {
             placed = g.placed || g.stopped || place(g, modelId);
         }
         String state = placed ? AssistantMessage.STATE_STREAMING : AssistantMessage.STATE_WAITING;
+        List<AgentImage> pictures = copies(g.chatId, g.files);
+        if (pictures == null) {
+            holdUndelivered(g);
+            clear(g);
+            notifyRejected(g.chatId, g.userText);
+            notifyChats();
+            drainWaiting();
+            return;
+        }
         if (g.userText != null) {
             long userId = store.appendMessage(g.chatId, AssistantMessage.ROLE_USER, g.userText,
                 AssistantMessage.STATE_COMPLETE, now);
+            if (userId >= 0 && !pictures.isEmpty()) store.setImages(userId, AgentImage.toJson(pictures).toString());
             long answerId = userId < 0 ? -1L : store.appendMessage(g.chatId, AssistantMessage.ROLE_ASSISTANT, "", state, now);
             if (answerId < 0) {
                 clear(g);
@@ -1127,7 +1259,8 @@ public final class AssistantEngine implements Conversation.Runner {
             job -> onJob(g, job), () -> stepSaid(g), () -> made[0]);
         g.agent = turn;
         ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.outputs(g.chatId), agent.home, () -> g.stopped,
-            turn::onProgress, agent.activated(g.chatId));
+            turn::onProgress, agent.activated(g.chatId))
+            .keepingImagesIn(images == null ? null : new File(images, String.valueOf(g.chatId)));
         made[0] = context;
         String system = agent.system(g.chatId, name, moodLine(modelId));
         // Every request of the loop is this answer's: its events are read here as any answer's are.
@@ -1163,7 +1296,7 @@ public final class AssistantEngine implements Conversation.Runner {
                 String chosen = modelId();
                 return chosen == null ? modelId : chosen;
             }, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
-                agent.options()).steeredBy(() -> takeQueued(g)),
+                agent.options()).steeredBy(() -> steered(g)).seeing(agent::takesImages),
             transcript, context, turn, turn);
         turn.end();
         if (g.toolsRefused && !outcome.worked && !g.stopped && modelId.equals(modelId())) {

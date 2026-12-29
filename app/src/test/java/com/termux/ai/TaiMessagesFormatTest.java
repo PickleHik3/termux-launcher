@@ -199,6 +199,22 @@ public class TaiMessagesFormatTest {
         assertEquals(529, failed.getJSONObject("tai").getInt("_statusCode"));
     }
 
+    /** What an agent sends after a result that showed a picture. */
+    @Test
+    public void aPictureAfterAResultJoinsItsTurn() throws Exception {
+        JSONObject sent = request("{'model':'c','messages':[{'role':'user','content':'look'},"
+            + "{'role':'assistant','content':'','tool_calls':[{'id':'a','type':'function','function':{'name':'read','arguments':'{}'}}]},"
+            + "{'role':'tool','tool_call_id':'a','content':'Read image file'},"
+            + "{'role':'user','content':[{'type':'text','text':'Attached image(s) from tool result:'},"
+            + "{'type':'image_url','image_url':{'url':'data:image/png;base64,AAAA'}}]}],"
+            + "'tools':[{'type':'function','function':{'name':'read','parameters':{'type':'object'}}}]}");
+
+        assertEquals("user:text assistant:tool_use user:tool_result,text,image", outline(sent.getJSONArray("messages")));
+        JSONObject source = sent.getJSONArray("messages").getJSONObject(2).getJSONArray("content").getJSONObject(2).getJSONObject("source");
+        assertEquals("image/png", source.getString("media_type"));
+        assertEquals("AAAA", source.getString("data"));
+    }
+
     // ---------------------------------------------------------------- helpers
 
     @NonNull

@@ -121,7 +121,7 @@ public class AssistantSteeringTest extends AgentHarness {
     public void whatWaitedWhenTheProcessEndedIsAHeldQuestion() {
         replies.add(says("One."));
         engine.send(chat, "go");
-        store.addSteer(chat, "lost?", 2);
+        store.addSteer(chat, "lost?", null, 2);
         store.close();
 
         store = new AssistantChatStore(db);

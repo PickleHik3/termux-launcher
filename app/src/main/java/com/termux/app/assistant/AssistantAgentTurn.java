@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentLoop;
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.AgentTranscript;
@@ -75,7 +76,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AgentTranscript transcript = new AgentTranscript();
         for (AssistantMessage message : history) {
             if (message.isUser()) {
-                transcript.addUser(message.text);
+                transcript.addUser(message.text, AgentImage.read(message.images));
                 continue;
             }
             List<String> kept = steps.get(message.id);

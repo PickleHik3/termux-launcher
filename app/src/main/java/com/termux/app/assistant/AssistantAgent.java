@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.ai.AgentAnswers;
+import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.assistant.agent.AgentCompaction;
 import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
@@ -62,6 +63,8 @@ final class AssistantAgent {
     /** What the user set for the model, as a request carries it. */
     @NonNull private Supplier<Map<String, Object>> options = java.util.Collections::emptyMap;
     @NonNull private BooleanSupplier moods = () -> true;
+    /** Whether the served model takes images now. */
+    @NonNull private BooleanSupplier sees = () -> false;
     /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
     private final Map<Long, Set<String>> activated = new ConcurrentHashMap<>();
     /** What the prompt says besides the place: where the guide lies and how the launcher is driven. Null for nothing. */
@@ -88,7 +91,8 @@ final class AssistantAgent {
     @NonNull
     static AssistantAgent forApp(@NonNull Context app, @NonNull Supplier<SettingsRegistry> registry,
                                  @NonNull AssistantCards cards, @Nullable AssistantTerminal terminal) {
-        ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
+        BooleanSupplier sees = new TaiRemoteSettings(app)::understandsImages;
+        ToolRegistry tools = new ToolRegistry().add(new ReadTool(sees)).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
             .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool()).add(new FindTool())
             .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
         tools.add(new ToolSearchTool(tools));
@@ -105,7 +109,7 @@ final class AssistantAgent {
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
             model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
-            .asking(settings::compaction, settings::options).feeling(settings::moods)
+            .asking(settings::compaction, settings::options).feeling(settings::moods).seeing(sees)
             .with(() -> docs(guide), () -> {
                 try {
                     AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
@@ -171,6 +175,17 @@ final class AssistantAgent {
     AssistantAgent feeling(@NonNull BooleanSupplier moods) {
         this.moods = moods;
         return this;
+    }
+
+    /** {@code sees}: whether the served model takes images. */
+    @NonNull
+    AssistantAgent seeing(@NonNull BooleanSupplier sees) {
+        this.sees = sees;
+        return this;
+    }
+
+    boolean takesImages() {
+        return sees.getAsBoolean();
     }
 
     /** What asks an online model for its mood; null when the user wants none. */

@@ -30,9 +30,12 @@ import java.util.Set;
 public final class AssistantChatStore implements Conversation.Store {
     private static final String LOG_TAG = "AssistantChatStore";
     static final String DB_NAME = "assistant_chats.db";
-    static final int DB_VERSION = 7;
+    static final int DB_VERSION = 8;
     /** Longest chat title, ellipsis included. */
     public static final int TITLE_MAX_CHARS = 60;
+
+    private static final String COLUMNS = "id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, "
+        + "output_tokens, thinking, thinking_ms, card, guide, job, images";
 
     private static AssistantChatStore sInstance;
 
@@ -83,7 +86,7 @@ public final class AssistantChatStore implements Conversation.Store {
                     + "chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, "
                     + "role TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', state TEXT NOT NULL, "
                     + "error_code TEXT, created_ms INTEGER NOT NULL, "
-                    + "duration_ms INTEGER, ttft_ms INTEGER, output_tokens INTEGER, thinking TEXT, thinking_ms INTEGER, card TEXT, mood_tag TEXT, guide TEXT, job TEXT)");
+                    + "duration_ms INTEGER, ttft_ms INTEGER, output_tokens INTEGER, thinking TEXT, thinking_ms INTEGER, card TEXT, mood_tag TEXT, guide TEXT, job TEXT, images TEXT)");
                 opened.execSQL("CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat_id, id)");
                 opened.execSQL("CREATE INDEX IF NOT EXISTS chats_updated ON chats(updated_ms)");
                 opened.setVersion(DB_VERSION);
@@ -109,6 +112,9 @@ public final class AssistantChatStore implements Conversation.Store {
                 if (opened.getVersion() < 7) {
                     addColumn(opened, "job", "TEXT");
                 }
+                if (opened.getVersion() < 8) {
+                    addColumn(opened, "images", "TEXT");
+                }
                 opened.setVersion(DB_VERSION);
             }
             // Its own table, made whenever it is missing: an older build's visit leaves it alone.
@@ -117,7 +123,7 @@ public final class AssistantChatStore implements Conversation.Store {
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_steps_chat ON agent_steps(chat_id, id)");
             UsageLedger.create(opened);
             opened.execSQL("CREATE TABLE IF NOT EXISTS steers ("
-                + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, created_ms INTEGER NOT NULL)");
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, images TEXT, created_ms INTEGER NOT NULL)");
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
             opened.update("messages", stopped, "state = ?",
@@ -208,7 +214,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, guide, job FROM messages "
+            "SELECT " + COLUMNS + " FROM messages "
                 + "WHERE chat_id = ? ORDER BY id", new String[]{String.valueOf(chatId)})) {
             while (c.moveToNext()) out.add(readMessage(c));
         }
@@ -222,7 +228,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, guide, job FROM messages "
+            "SELECT " + COLUMNS + " FROM messages "
                 + "WHERE state = ? ORDER BY id", new String[]{AssistantMessage.STATE_WAITING})) {
             while (c.moveToNext()) out.add(readMessage(c));
         }
@@ -234,7 +240,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return null;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, guide, job FROM messages WHERE id = ?",
+            "SELECT " + COLUMNS + " FROM messages WHERE id = ?",
             new String[]{String.valueOf(messageId)})) {
             return c.moveToFirst() ? readMessage(c) : null;
         }
@@ -404,35 +410,41 @@ public final class AssistantChatStore implements Conversation.Store {
         if (database != null) database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
     }
 
-    /** Keeps a question sent into the chat's running answer until the model has it. */
-    public synchronized void addSteer(long chatId, @NonNull String text, long nowMs) {
+    /** Sets the pictures a question was sent with, as JSON (null or empty clears them). */
+    public synchronized boolean setImages(long messageId, @Nullable String imagesJson) {
         SQLiteDatabase database = getDb();
-        if (database == null) return;
+        if (database == null) return false;
+        ContentValues values = new ContentValues();
+        if (imagesJson == null || imagesJson.isEmpty()) values.putNull("images");
+        else values.put("images", imagesJson);
+        return database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) > 0;
+    }
+
+    /** Keeps a question sent into the chat's running answer until the model has it. Returns its row, or -1. */
+    public synchronized long addSteer(long chatId, @NonNull String text, @Nullable String imagesJson, long nowMs) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return -1L;
         ContentValues values = new ContentValues();
         values.put("chat_id", chatId);
         values.put("text", text);
+        values.put("images", imagesJson);
         values.put("created_ms", nowMs);
-        database.insert("steers", null, values);
+        return database.insert("steers", null, values);
     }
 
-    /** The oldest such question of this text is the chat's no longer: the user took it back. */
-    public synchronized void removeSteer(long chatId, @NonNull String text) {
+    /** Such a question waits no longer: the user took it back. */
+    public synchronized void removeSteer(long row) {
         SQLiteDatabase database = getDb();
-        if (database != null) removeSteer(database, chatId, text);
-    }
-
-    private static void removeSteer(SQLiteDatabase database, long chatId, String text) {
-        database.execSQL("DELETE FROM steers WHERE id = (SELECT MIN(id) FROM steers WHERE chat_id = ? AND text = ?)",
-            new Object[]{chatId, text});
+        if (database != null) database.delete("steers", "id = ?", new String[]{String.valueOf(row)});
     }
 
     /** The model has it: it leaves the queue and joins the answer's steps at once, or not at all. */
-    public synchronized void deliverSteer(long chatId, long messageId, @NonNull String text, @NonNull String json) {
+    public synchronized void deliverSteer(long row, long chatId, long messageId, @NonNull String json) {
         SQLiteDatabase database = getDb();
         if (database == null) return;
         database.beginTransaction();
         try {
-            removeSteer(database, chatId, text);
+            removeSteer(row);
             appendAgentStep(chatId, messageId, json);
             database.setTransactionSuccessful();
         } finally {
@@ -444,13 +456,15 @@ public final class AssistantChatStore implements Conversation.Store {
      * The answer ended before the model had it: it is a held question now, answered in its turn. Returns the
      * waiting answer's id, or -1 when the chat is gone.
      */
-    public synchronized long holdSteer(long chatId, @NonNull String text, long nowMs) {
+    public synchronized long holdSteer(long row, long chatId, @NonNull String text, @Nullable String imagesJson, long nowMs) {
         SQLiteDatabase database = getDb();
         if (database == null) return -1L;
         database.beginTransaction();
         try {
-            removeSteer(database, chatId, text);
-            long waiting = appendMessage(chatId, AssistantMessage.ROLE_USER, text, AssistantMessage.STATE_COMPLETE, nowMs) < 0 ? -1L
+            removeSteer(row);
+            long asked = appendMessage(chatId, AssistantMessage.ROLE_USER, text, AssistantMessage.STATE_COMPLETE, nowMs);
+            if (asked >= 0) setImages(asked, imagesJson);
+            long waiting = asked < 0 ? -1L
                 : appendMessage(chatId, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_WAITING, nowMs);
             database.setTransactionSuccessful();
             return waiting;
@@ -464,7 +478,7 @@ public final class AssistantChatStore implements Conversation.Store {
         database.beginTransaction();
         try {
             try (Cursor c = database.rawQuery(
-                "SELECT chat_id, text, created_ms FROM steers WHERE chat_id IN (SELECT id FROM chats) ORDER BY id", null)) {
+                "SELECT chat_id, text, created_ms, images FROM steers WHERE chat_id IN (SELECT id FROM chats) ORDER BY id", null)) {
                 while (c.moveToNext()) {
                     ContentValues values = new ContentValues();
                     values.put("chat_id", c.getLong(0));
@@ -472,7 +486,9 @@ public final class AssistantChatStore implements Conversation.Store {
                     values.put("text", c.getString(1));
                     values.put("state", AssistantMessage.STATE_COMPLETE);
                     values.put("created_ms", c.getLong(2));
+                    values.put("images", c.getString(3));
                     database.insert("messages", null, values);
+                    values.remove("images");
                     values.put("role", AssistantMessage.ROLE_ASSISTANT);
                     values.put("text", "");
                     values.put("state", AssistantMessage.STATE_WAITING);
@@ -546,6 +562,6 @@ public final class AssistantChatStore implements Conversation.Store {
             c.isNull(7) ? null : c.getLong(7), c.isNull(8) ? null : c.getLong(8),
             c.isNull(9) ? null : c.getInt(9), c.isNull(10) ? null : c.getString(10),
             c.isNull(11) ? null : c.getLong(11), c.isNull(12) ? null : c.getString(12), c.isNull(13) ? null : c.getString(13),
-            c.isNull(14) ? null : c.getString(14));
+            c.isNull(14) ? null : c.getString(14), c.isNull(15) ? null : c.getString(15));
     }
 }
