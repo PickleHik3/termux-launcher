@@ -133,6 +133,93 @@ final class TaiFunctionRows {
     }
 
     /**
+     * The word at the end of a feature's row on AI features. {@link #OFF} is only ever a choice (the
+     * user's, or a feature that stays off until asked for); a feature that is wanted and has nothing to
+     * run on says what it needs.
+     */
+    enum State { ONLINE, LOCAL, ANDROID, RULES, OFF, NEEDS_MODEL, NEEDS_VOICE }
+
+    /**
+     * @param switchedOff the feature's own switch is off
+     * @param android     Android's speech service does it, with no model of the launcher's
+     */
+    @NonNull
+    static State state(@NonNull TaiFunctionModels models, @NonNull TaiFeaturePlan plan, boolean switchedOff,
+                       boolean android) {
+        if (switchedOff) return State.OFF;
+        if (android) return State.ANDROID;
+        switch (runsOn(plan)) {
+            case ONLINE: return State.ONLINE;
+            case LOCAL: return State.LOCAL;
+            case RULES: return State.RULES;
+            default: break;
+        }
+        if (plan.without == TaiTierPolicy.WithoutModel.OFF) return State.OFF;
+        // Tidy dictation without a model passes the text on as it was said. That is "off" where it was
+        // chosen: by the user, or by this phone's tier with a model at hand it could have taken. A
+        // model would change nothing there, so the row does not ask for one.
+        if (plan.without == TaiTierPolicy.WithoutModel.RAW_TEXT) {
+            TaiFunctionModels.Source source = models.resolve(plan.feature).source;
+            if (source == TaiFunctionModels.Source.PICK) return State.OFF;
+            if (source == TaiFunctionModels.Source.AUTOMATIC && !models.candidates(plan.feature).isEmpty()) {
+                return State.OFF;
+            }
+        }
+        return plan.feature == TaiFunction.READ_ALOUD ? State.NEEDS_VOICE : State.NEEDS_MODEL;
+    }
+
+    /** How many models AI features lists by name before the rest go behind "All models". */
+    static final int HUB_MODELS = 5;
+
+    /** One model on AI features: its name, and where it is, its size and what uses it. */
+    static final class ModelLine {
+        @NonNull final String key;
+        @NonNull final String title;
+        @NonNull final String summary;
+        final boolean inUse;
+
+        ModelLine(@NonNull String key, @NonNull String title, @NonNull String summary, boolean inUse) {
+            this.key = key;
+            this.title = title;
+            this.summary = summary;
+            this.inUse = inUse;
+        }
+    }
+
+    /** "Local · 99 MB · Dictation": where the model is, its size when known, what uses it when anything does. */
+    @NonNull
+    static String modelSummary(@NonNull String where, @NonNull String size, @NonNull Collection<String> usedFor) {
+        StringBuilder out = new StringBuilder(where);
+        if (!size.isEmpty()) out.append(" · ").append(size);
+        if (!usedFor.isEmpty()) out.append(" · ").append(join(usedFor, ", "));
+        return out.toString();
+    }
+
+    /**
+     * The models AI features lists by name: all of them up to {@link #HUB_MODELS}. With more, the ones
+     * something uses come first and the list stops at five; the rest are behind "All models".
+     */
+    @NonNull
+    static List<ModelLine> hubModels(@NonNull List<ModelLine> all) {
+        if (all.size() <= HUB_MODELS) return all;
+        List<ModelLine> out = new ArrayList<>();
+        for (ModelLine line : all) if (line.inUse) out.add(line);
+        for (ModelLine line : all) if (!line.inUse) out.add(line);
+        return new ArrayList<>(out.subList(0, HUB_MODELS));
+    }
+
+    /**
+     * Whether "Use first" decides anything: some feature the online model may run also has a model on
+     * this phone that can. With an online model and only a speech model here, Local would change nothing.
+     */
+    static boolean bothCanAnswer(@NonNull TaiFunctionModels models) {
+        for (TaiFunction feature : ROW_FUNCTIONS) {
+            if (models.remoteModelFor(feature) != null && !models.candidates(feature).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /**
      * What a plan reads as: "Automatic (Gemma 4 E2B) · GPU", "Gemma 4 E4B · CPU · 1.6× faster" for a
      * pick, "Online · gpt-x", "Rules only", "Raw text", "Off", or "Not set · Add a model" when nothing
      * is usable. Where it runs is said for the chat functions; the others always run on the CPU.
@@ -265,7 +352,7 @@ final class TaiFunctionRows {
     }
 
     @NonNull
-    private static Set<String> functionNames(@NonNull Collection<TaiFunction> functions, @NonNull Labels labels) {
+    static Set<String> functionNames(@NonNull Collection<TaiFunction> functions, @NonNull Labels labels) {
         Set<String> names = new LinkedHashSet<>();
         for (TaiFunction function : functions) names.add(labels.functionName(function));
         return names;

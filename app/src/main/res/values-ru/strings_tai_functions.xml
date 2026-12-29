@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- AI features: where answers come from, and what uses them. -->
-    <string name="tai_sources_header">Откуда берутся ответы</string>
-    <string name="tai_features_header">Где используется ИИ</string>
-    <string name="tai_more_header">Ещё</string>
+    <string name="tai_sources_header">Модели</string>
+    <string name="tai_features_header">Функции</string>
     <string name="tai_use_first_title">Сначала</string>
     <string name="tai_answer_online">Онлайн</string>
     <string name="tai_answer_local">Локально</string>
-    <string name="tai_answer_not_set">Не задано</string>
+    <string name="tai_answer_needs_model">Нужна модель</string>
+    <string name="tai_answer_needs_voice">Нужен голос</string>
+    <string name="tai_add_model_title">Добавить модель</string>
+    <string name="tai_all_models_title">Все модели</string>
+    <string name="tai_add_own_header">Своя</string>
+    <string name="tai_add_online_summary">Ассистент, «Чистка диктовки» и «Категории приложений» работают через сервис, от которого у вас есть ключ. Скачивать ничего не нужно.</string>
     <string name="tai_local_none">Моделей пока нет</string>
     <string name="tai_local_downloading">скачивается: %1$d</string>
     <string name="tai_local_paused">приостановлено: %1$d</string>
@@ -19,14 +23,19 @@
         <item quantity="many">%d моделей</item>
         <item quantity="other">%d модели</item>
     </plurals>
-    <string name="tai_fn_segment_get">Скачать</string>
-    <string name="tai_fn_segments_desc">Показать установленные модели или доступные</string>
     <string name="tai_fn_name_assistant">Ассистент</string>
     <string name="tai_fn_name_voice_typing">Диктовка</string>
     <string name="tai_fn_name_tidy_dictation">Чистка диктовки</string>
     <string name="tai_fn_name_read_aloud">Чтение вслух</string>
     <string name="tai_fn_name_app_categories">Категории приложений</string>
     <string name="tai_fn_name_embeddings">Поиск по смыслу</string>
+    <string name="tai_fn_line_assistant">Страница чата слева от главного экрана</string>
+    <string name="tai_fn_line_voice_typing">Говорите вместо набора</string>
+    <string name="tai_fn_line_tidy_dictation">Приводит сказанное в порядок</string>
+    <string name="tai_fn_line_read_aloud">Читает текст вслух</string>
+    <string name="tai_fn_line_app_categories">Раскладывает меню приложений по категориям</string>
+    <string name="tai_fn_line_embeddings">Находит настройки по смыслу</string>
+    <string name="tai_fn_model_title">Модель</string>
     <string name="tai_fn_automatic">Автоматически (%1$s)</string>
     <string name="tai_fn_automatic_bare">Автоматически</string>
     <string name="tai_fn_rules_only">Только правила</string>
@@ -50,7 +59,7 @@
     <string name="tai_fn_use_for_title">Использовать %1$s для</string>
     <string name="tai_fn_use_for_none">На этом телефоне ни одна функция не может использовать эту модель.</string>
     <string name="tai_fn_delete_in_use">Используется: %1$s. Если удалить:</string>
-    <string name="tai_fn_empty_installed_summary">Скачайте модель в разделе «Скачать» или вставьте там ссылку.</string>
+    <string name="tai_fn_empty_installed_summary">Скачайте модель в разделе «Добавить модель» или вставьте там ссылку.</string>
     <string name="tai_fn_group_assistants">Ассистенты</string>
     <string name="tai_fn_group_speech">Речь</string>
     <string name="tai_fn_group_voice">Чтение вслух</string>

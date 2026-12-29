@@ -33,12 +33,12 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
    through `launcher`, which calls what `launcherctl` calls, so the tool and the command cannot
    differ. Help is the guide as files the model reads and searches like any others.
 5. **The Assistant's terminal stays, as the place for what needs a terminal**: a program that asks
-   questions, one that keeps running, a Workspace of panes. The page shows it as before. Its tools
+   questions, one that keeps running, a Workspace of panes. The page shows it as ADR 0075 (4) says. Its tools
    come through `tool_search`. What `bash` runs shows in it too, copied there as it prints: the
    program stays one of its own, the shell in the terminal knows nothing of it and gets an Enter
    after it, and the model is told what the program said, never what the screen shows. A shell that
-   is busy, not there or in a Workspace shows nothing of it, and the page shows its last lines. The
-   user can hide the terminal, and it stays as they left it. (Typing a wrapper at the shell was
+   is busy, not there or in a Workspace shows nothing of it, and the page shows its last lines.
+   (Typing a wrapper at the shell was
    tried on paper: the first command would wait for the shell, and its end would again be a guess
    from the prompt whenever the wrapper did not come back.)
 6. **The system prompt is short and the user's to change** (Settings), with a reset. The app adds
@@ -106,7 +106,10 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     says which chats work, and a dot on its button that one waits for the user.
 12. **Steps stand where they were taken**, between the words before and after them. A step keeps how
     long the answer was at that moment, so the order is the same while it is written, when the chat is
-    opened again and after the app was ended midway. Each step that ended is one quiet line with an icon
+    opened again and after the app was ended midway. While the answer works, its newest three are lines
+    too, a command's with how long it took at its end, and a tap on one opens the terminal: the terminal
+    stays closed by itself ([0075](0075-the-assistants-terminal-is-its-own.md) §4), so these lines are how
+    the work is followed. Each step that ended is one quiet line with an icon
     for its kind, which opens to all of it and what it printed. Three or more in one place are one line;
     so is all above an answer's last words, once it has ended with steps in three or more places (chosen
     by the developer from pictures, over leaving it all and over never folding). These lines look like

@@ -18,17 +18,18 @@ The short version:
 ## Where it lives
 <!-- asked: how do i find ai settings | i cannot open the ai settings page | ai settings -->
 
-Open **Settings → AI features**. The page asks two questions, and keeps the rest under **More**:
+Open **Settings → AI features**. The page has three parts:
 
-- **Where answers come from**: the [**Online model**](#online-model), the
-  [**Local model**](#local-model), and, once an online model is set up, **Use first**: which of the two
-  answers when both can.
-- **What uses it**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
-  and **Search by meaning**, each with where it runs now. See [What uses it](#what-uses-it).
-- **More**: **Benchmark**, **Local API** (**API base URL**, **Load models automatically**, **Require API
-  token**, **LAN access**), **Advanced** (**Parameters**, the global overrides such as **Idle unload**,
+- **Features**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
+  and **Search by meaning**, each with what it does and where it runs now. See [Features](#features).
+- **Models**: a row for each model you have, [the online one](#online-model) once it is set up and
+  [each one on this phone](#models-on-this-phone), with what uses it; **Add a model**; and **Use
+  first**: which answers when an online and a local model both can. It shows once an online model is
+  set up and a model on this phone can run something the online one also can.
+- **Advanced**: **Benchmark**, **Local API** (**API base URL**, **Load models automatically**,
+  **Require API token**, **LAN access**), **Parameters**, the global overrides such as **Idle unload**,
   10 minutes by default, **Memory limits**, **Runtime logs** and **Share diagnostics log**; see
-  [Memory](On_Device_AI_Models.md#memory)) and **Delete all chats**.
+  [Memory](On_Device_AI_Models.md#memory).
 
 The Assistant's face and mood are adapted from [Kindalive](https://github.com/smithandrewjohn/kindalive),
 an MIT-licensed project. With a model on the phone the face shows what the Assistant is doing: it
@@ -42,7 +43,7 @@ chat feels to the model, which says so in a short line at the end of its answer 
 Setup asks how the Assistant should run. Dictation, Read aloud, Depth effects and sorting apps each ask
 for their own model the first time you use them.
 
-To get models yourself, open **Settings → AI features → Local model → Get models**. The line at the top
+To get models yourself, open **Settings → AI features → Add a model**. The line at the top
 of that page names the phone, such as "Tier 2 · 12 GB · chip · Android 15"; the tier decides what the
 launcher picks for each feature ([Device tiers](#device-tiers-and-what-automatic-picks)).
 
@@ -58,7 +59,9 @@ own, with your own key. The app never ships a key.
 3. Tap **Your key** and paste it. The launcher picks a model, checks that it answers and says
    whether it understands images.
 
-- **Model** changes the model: it is picked from the service's list, or typed when there is none.
+- **Model** changes the model: it is picked from the service's list, or typed when there is none. The
+  model's name at the top of the Assistant changes it too: it lists the online models you used last and the
+  local ones.
 - **Custom** takes the address of a service or of a server on your network, such as Ollama. Plain
   `http://` is allowed only for this phone and your own network, and a server there usually needs no key.
 - **Format** is there for a **Custom** address. The launcher works with servers that are OpenAI compatible,
@@ -70,9 +73,6 @@ own, with your own key. The app never ships a key.
 - **Test connection** sends one short message and says what is wrong when it fails: the key, the
   plan's limit, or the connection.
 - **Remove** forgets the address, key and model. The key is stored encrypted on the phone.
-
-- **Notification summaries** lets the Assistant send your notifications there when you ask
-  [what you missed](#ask-what-you-missed).
 
 What you send to a feature that uses the online model goes to that service. These can use it:
 
@@ -98,34 +98,37 @@ To keep what you dictate on the phone, use the **On-device** speech engine, and 
 model under **Local** and keep it installed, set **Raw text**, or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
 [Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
-## Local model
+## Models on this phone
 <!-- asked: how do i import a model from hugging face | deleting a model broke voice typing | how do i unload a model -->
 
-**Settings → AI features → Local model** is where every model on this phone is got, installed and
-deleted. The header repeats the phone's tier line. While a model is in memory, a card under it says
-what the model is doing and has **Unload**, or **Stop** during a reply. Two segments follow:
+**Settings → AI features** lists every model on this phone under **Models**, each with its size and
+the features that use it. With more than five, it lists five, the ones in use first, and **All
+models** has the rest. A download's notification opens **All models** too, with the downloads on top.
 
-- **Installed**: every model on the phone. Each row shows a backend pill (**LiteRT** or **MNN**),
-  a "Used by:" line naming the features it serves, and an overflow menu.
-- **Get models**: the catalogue, grouped under **Assistants**, **Speech**, **Read aloud** and
-  **Search**. The import bar sits at the top, **Simultaneous downloads** and **Hugging Face token** at
-  the end.
+- **A model's row** opens its page: a backend pill (**LiteRT** or **MNN**), a "Used by:" line naming
+  the features it serves, delete, and an overflow menu. While the model is in memory, a card above
+  says what it is doing and has **Unload**, or **Stop** during a reply.
+- **Add a model** is where a model is got. The header repeats the phone's tier line. Downloads
+  that are running come next, then the **Online model** while none is set up, then the catalogue,
+  grouped under **Assistants**, **Speech**, **Read aloud** and **Search**. **Your own**, with the
+  import bar, **Simultaneous downloads** and **Hugging Face token** are at the end.
 
 The import bar takes a Hugging Face link: paste it into **Paste a Hugging Face link…** and tap
 **Add**, or tap **File** to pick a model file on the phone. **More ways to add a model → Add a
 model folder (MNN)** imports an MNN model folder. Details are in
 [Importing and downloading](On_Device_AI_Models.md#importing-and-downloading).
 
-On the Installed segment a chat model's overflow menu has **Load model**, **Use for…**,
+On its page a chat model's overflow menu has **Load model**, **Use for…**,
 **Parameters**, **Benchmark** and **Delete**. Speech, voice output, embedding and image models have
 a shorter menu. Deleting a model that a feature uses warns you first ("In use by …") and says what
 each feature falls back to.
 
-## What uses it
+## Features
 <!-- asked: how do i change the default ai model | read aloud reads too fast | default model -->
 
-**Settings → AI features** has one row per feature under **What uses it**. At its end stands where the
-feature runs now: **Local**, **Online**, **Off** or **Not set**.
+**Settings → AI features** has one row per feature under **Features**. At its end stands where the
+feature runs now: **Local**, **Online** or **Android**. **Off** means you switched it off, or it waits
+to be asked for. **Needs a model** and **Needs a voice** mean it is on and has nothing to run on yet.
 
 | Feature | What it does |
 | --- | --- |
@@ -136,8 +139,9 @@ feature runs now: **Local**, **Online**, **Off** or **Not set**.
 | **App categories** | Sorts the app drawer into categories |
 | **Search by meaning** | Lets the Assistant find settings by meaning, and programs search through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings) |
 
-**Dictation**, **Tidy dictation** and **Read aloud** open their own page, with the model and the
-settings together. The others open a picker with up to five sections:
+**Assistant**, **Dictation**, **Tidy dictation** and **Read aloud** open their own page, with the model
+and the settings together. **App categories** and **Search by meaning** open a picker, as the
+Assistant's **Model** row does, with up to five sections:
 
 - **Automatic**: the pick for this phone's tier, with "If it can't load:" naming the fallbacks.
 - **Local**: each installed model that can serve the feature.
@@ -149,7 +153,7 @@ On top the picker says how the feature runs now and why. **Runs on** chooses **G
 **Answers look wrong? Use the CPU** and **Try the GPU again**, and **Check how it runs on this phone**
 measures the feature's own work.
 
-From **Local model**, **Use for…** on an installed model does the same from the other side: it lists
+From a model's page, **Use for…** does the same from the other side: it lists
 the features that model can serve.
 
 ## Device tiers and what Automatic picks
@@ -174,7 +178,7 @@ EmbeddingGemma 300M.
 ## Connect an AI app
 <!-- asked: how do i connect another app to local ai | my ai client cannot connect to the endpoint | openai endpoint -->
 
-**Settings → AI features → Local API → API base URL** opens the **Endpoint & access** dialog: the
+**Settings → AI features → Advanced → Local API → API base URL** opens the **Endpoint & access** dialog: the
 **OpenAI base URL**, the **Bearer token** with **Copy** and **Reveal**, **Recreate token** and
 **Randomize port**. The same two values are written to files every time the launcher starts:
 
@@ -220,12 +224,12 @@ each app. Tap an app's line to open its notification.
   such as a running timer, are left out.
 - **A local model reads them on the phone.** Before the first summary by an online model the Assistant
   asks whether your notifications may go to its server, and keeps your answer. Change it with
-  **Settings → AI features → Online model → Notification summaries**.
+  **Settings → AI features → Assistant → Notification summaries**.
 - **Login codes are hidden**, on the card too.
 - The summary stays in the chat until you delete it.
 
 ## Let the Assistant run commands
-<!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | hide the assistant's terminal | change the assistant's instructions | set the temperature of the model | make the model think longer -->
+<!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | hide the assistant's terminal | open the assistant's terminal | change the assistant's instructions | set the temperature of the model | make the model think longer -->
 
 With an [online model](#online-model), the Assistant can run commands for you. Ask for what
 you want done, such as "build the project in ~/site and fix what fails". A local model answers
@@ -244,13 +248,14 @@ Workspace with a pane for each program, and goes there while it works.
   backup of what matters.
 - **It has its own terminal**, one for each chat. It reads or types in one of yours only when you
   share it (below).
-- **You see it work.** The terminal opens in the upper part of the AI page while a command runs. **Hide
-  terminal** closes it, and it stays closed for every chat until you tap **Show terminal**: the chat then
-  shows the command and the last lines it printed. On a phone turned on its side there is no room for the
-  terminal, and the chat does the same. In a Workspace it sets up, a small face at the upper right watches
-  along; tap it to go back to the chat.
+- **You see it work.** The chat names each command, and how long it took once it is done. Tap a running
+  one to open the terminal in the upper part of the AI page. The Assistant opens it by itself when there is
+  something to watch. **Hide terminal**, at its upper right, closes it, and so does scrolling the chat;
+  **Open in Workspace**, beside it, makes that terminal one of yours. On a phone turned on its side there is
+  no room for it, and the chat shows the last lines the command printed. In a Workspace it sets up, a small
+  card at the upper right says what it runs; tap it to go back to the chat.
 - **What a command prints is sent** to the model's server.
-- **Stop** in the message box, or beside the small face, ends the answer and the command.
+- **Stop** in the message box, or on that card, ends the answer and the command.
 - **A Workspace it set up is yours.** Its programs run on after the answer, and after you delete the
   chat. **Go to** under the answer takes you back there.
 - **What it did stands where it did it**, between what it said before and after. Tap a step to see
@@ -258,14 +263,18 @@ Workspace with a pane for each program, and goes there while it works.
   such as "7 steps": tap it to open them. **Open in Workspace** makes its terminal one of yours; that chat
   can still use it.
 
-**Settings › AI features › Assistant** has more to choose. A change counts from the next answer, and only
-for answers from an online model.
+**Settings › AI features › Assistant** has the rest: **AI page**, the same switch as on
+**Settings › Home**, and the **Model** it runs on. With an online model it also shows what the Assistant
+may do and how it answers. A change there counts from the next answer, and only for answers from an
+online model.
 
 - **Ask before** is what the Assistant checks with you first: every change, changes to your files and
   settings, or only deleting and moving your files.
   Whatever you choose, it always asks before it restarts the phone, removes an app or erases its data, or
   changes Android's settings through `rish`, `adb` or root. It never does a factory reset, flashes the phone
   or unlocks its bootloader: it gives you the command and a warning instead.
+- **Notification summaries** lets the Assistant send your notifications to the online model when you ask
+  [what you missed](#ask-what-you-missed).
 - **Instructions** is the text the Assistant gets at the start of every chat. Write your own, such as
   "Answer in Spanish"; **Reset** brings the app's text back.
 - **Moods on the face** has the model end each answer with its mood, which the face shows. It adds a few
@@ -322,7 +331,7 @@ the list opens the older ones.
 - **Delete the older ones**: tap the trash can on the **History** page. The 15 newest stay.
 - **Undo a delete**: tap the message that shows at the top for a few seconds.
 
-To delete every chat, use **Delete all chats** at the end of **Settings › AI features**.
+To delete every chat, use **Delete all chats** at the end of **Settings › AI features › Assistant**.
 
 ## Share a terminal with the Assistant
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal -->

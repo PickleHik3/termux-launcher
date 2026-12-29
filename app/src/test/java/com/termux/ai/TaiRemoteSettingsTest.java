@@ -93,6 +93,17 @@ public class TaiRemoteSettingsTest {
     }
 
     @Test
+    public void usedModels_areTheServersOwnNewestFirst() {
+        settings.setBaseUrl("https://api.example.com/v1");
+        for (String model : new String[] {"a", "b", "a", "c", "d", "e"}) settings.setModelId(model);
+        assertEquals(java.util.Arrays.asList("e", "d", "c", "a"), settings.usedModels());
+        settings.setBaseUrl("https://other.example.com/v1");
+        assertTrue(settings.usedModels().isEmpty());
+        settings.clearAll();
+        assertTrue(settings.usedModels().isEmpty());
+    }
+
+    @Test
     public void images_overrideWinsAndANewModelForgetsBoth() {
         settings.setModelId("a");
         settings.setProbedImages(false);

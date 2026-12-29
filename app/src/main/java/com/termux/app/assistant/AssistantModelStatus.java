@@ -217,9 +217,6 @@ public final class AssistantModelStatus {
 
         /** Loads the default assistant model. */
         @NonNull ActionResult load();
-
-        /** Unloads the chat model. */
-        @NonNull ActionResult unload();
     }
 
     private static AssistantModelStatus sInstance;
@@ -394,11 +391,6 @@ public final class AssistantModelStatus {
     /** Loads the default assistant model. */
     public void load(@Nullable Callback callback) {
         run(actions::load, callback);
-    }
-
-    /** Unloads the chat model. */
-    public void unload(@Nullable Callback callback) {
-        run(actions::unload, callback);
     }
 
     private void run(@NonNull java.util.function.Supplier<ActionResult> action, @Nullable Callback callback) {

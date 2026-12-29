@@ -107,7 +107,7 @@ public class AssistantShellsTest {
                 prompt(0);
                 return;
             }
-            if (command.contains("termux-launcher.bash")) {
+            if (command.equals(AssistantShells.FIRST_LINE.replace("\r", ""))) {
                 loaded = true;
                 print("\033[H\033[2J\033[3J");
             } else {
@@ -167,7 +167,10 @@ public class AssistantShellsTest {
     private final AssistantShells.Host host = new AssistantShells.Host() {
         @Override public boolean shellsReady() { return true; }
 
-        @Nullable @Override public TerminalSession createShell() {
+        @Override public boolean hasOwnBash() { return ownBash; }
+
+        @Nullable @Override public TerminalSession createShell(boolean own) {
+            asked.add(own);
             if (room == 0) {
                 refused++;
                 return null;
@@ -205,7 +208,6 @@ public class AssistantShellsTest {
 
         @Override public void openPage() { }
 
-        @Override public com.termux.app.notice.TerminalDress.Source dress() { return null; }
     };
     /** The shells to start, for a Workspace, and those started; and where each was put. */
     private final List<Bash> next = new ArrayList<>(), started = new ArrayList<>();
@@ -213,6 +215,9 @@ public class AssistantShellsTest {
     /** The user's terminals. */
     private final List<OpenTerminal> open = new ArrayList<>();
     private Runnable whenPlaced = () -> { };
+    /** Whether there is a bash for a chat of its own, and for each shell whether that was asked for. */
+    private boolean ownBash;
+    private final List<Boolean> asked = new ArrayList<>();
     private boolean closed;
     /** How many more terminals may be opened, and how often one was refused. */
     private int room = 99, refused;
@@ -234,9 +239,14 @@ public class AssistantShellsTest {
     private com.termux.app.assistant.agent.tools.BashTool.Shown program(long chatId, String command, String output) {
         com.termux.app.assistant.agent.tools.BashTool.Shown program = shells.screen().show(chatId, command);
         program.print(output);
-        program.end(false);
+        program.end(0);
         until(((AssistantShown) program)::isDone);
         return program;
+    }
+
+    /** The screen, with every time taken said as none. */
+    private String shown() {
+        return bash.shows().replaceAll("(?m) +$", "").replaceAll("\\d+\\.\\d s", "0 s").trim();
     }
 
     private static void until(java.util.function.BooleanSupplier done) {
@@ -251,13 +261,67 @@ public class AssistantShellsTest {
         }
     }
 
+    /** Seen with fish and autopair: a closed bracket too many kept the line open, and the command became its second line. */
+    @Test
+    public void theFirstLineHoldsNothingAPluginAnswers() {
+        assertTrue(AssistantShells.FIRST_LINE, AssistantShells.FIRST_LINE.matches(" \\. ~/[a-z./-]+\r"));
+        assertFalse(AssistantShells.FIRST_LINE.contains(".."));
+    }
+
+    @Test
+    public void theSetUpIsAFileTheAppBrings() throws Exception {
+        String home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH;
+        List<String> own = AssistantBash.terminal();
+        for (String file : new String[] {AssistantShells.FIRST_LINE.trim().substring(2).replace("~", home), own.get(own.indexOf("--rcfile") + 1)}) {
+            assertEquals(home + "/.termux/shell-integration", new java.io.File(file).getParent());
+            assertTrue(file, java.util.Arrays.asList(androidx.test.core.app.ApplicationProvider.getApplicationContext()
+                .getAssets().list("shell-integration")).contains(new java.io.File(file).getName()));
+        }
+    }
+
+    @Test
+    public void aChatsOwnBashIsTypedNothingButItsCommands() {
+        ownBash = true;
+        open(true);
+        assertEquals("ran ls", run("ls").output);
+        assertEquals(java.util.Collections.singletonList("ls"), bash.ran);
+        assertFalse(bash.shows(), bash.shows().contains("shell-integration"));
+        assertEquals(java.util.Collections.singletonList(true), asked);
+    }
+
+    @Test
+    public void aChatsOwnBashWithoutItsMarksIsStillUsed() {
+        ownBash = true;
+        open(false);
+        assertEquals("ran ls", shells.run(1, 0, "ls", 5_000, () -> false).output);
+    }
+
+    @Test
+    public void aPaneOpensTheShellTheUserHas() {
+        ownBash = true;
+        open(true);
+        next.add(new Bash(true, 0));
+        shells.build(1, "Site", java.util.Collections.singletonList("htop"), () -> false);
+        assertEquals(java.util.Collections.singletonList(false), asked);
+        assertEquals(java.util.Collections.singletonList("htop"), started.get(0).ran);
+    }
+
+    /** It says something and works on, and looks like a shell at its prompt: ctrl+c would end the user's own file half way. */
+    @Test
+    public void aStartThatSaysItIsLoadingIsNotInterrupted() {
+        open(true, 7_000L);
+        bash.print("Loading... ");
+        assertEquals("ran make", run("make").output);
+        assertFalse(bash.shows(), bash.shows().contains("^C"));
+    }
+
     @Test
     public void aProgramShowsInTheChatsShellWhichRunsNoneOfIt() {
         open(true);
         program(1, "git status", "\033[31mM a.txt\033[0m\n");
         program(1, "printf x", "x");
-        assertTrue(shells.showsPrograms(1));
-        assertEquals("~ $ git status\nM a.txt\n~ $ printf x\nx\n~ $", bash.shows().replaceAll("(?m) +$", ""));
+        assertTrue(shells.takesPrograms(1));
+        assertEquals("❯ git status\nM a.txt\n✓ 0 s\n\n❯ printf x\nx\n✓ 0 s\n~ $", shown());
         assertTrue(bash.ran.isEmpty());
         // What runs in the shell after it has its own output and end.
         AssistantTerminal.Result next = run("ls");
@@ -266,18 +330,31 @@ public class AssistantShellsTest {
     }
 
     @Test
+    public void aProgramSaysHowItEnded() {
+        open(true);
+        com.termux.app.assistant.agent.tools.BashTool.Shown failed = shells.screen().show(1, "cd site && npm test");
+        failed.print("1 failed\n");
+        failed.end(1);
+        until(((AssistantShown) failed)::isDone);
+        com.termux.app.assistant.agent.tools.BashTool.Shown cut = shells.screen().show(1, "sleep 99");
+        cut.end(null);
+        until(((AssistantShown) cut)::isDone);
+        assertEquals("site ❯ npm test\n1 failed\n✕ exit 1 · 0 s\n\n❯ sleep 99\n■ 0 s\n~ $", shown());
+    }
+
+    @Test
     public void aShellThatIsBusyOrTheUsersShowsNoProgram() {
         open(true);
         run("serve");
         program(1, "echo hidden", "hidden\n");
-        assertFalse(shells.showsPrograms(1));
+        assertFalse(shells.takesPrograms(1));
         assertFalse(bash.shows().contains("hidden"));
         bash.write(new byte[] {3}, 0, 1);
         program(1, "echo seen", "seen\n");
-        assertTrue(shells.showsPrograms(1));
+        assertTrue(shells.takesPrograms(1));
         shells.onMovedOut(bash);
         program(1, "echo hidden", "hidden\n");
-        assertFalse(shells.showsPrograms(1));
+        assertFalse(shells.takesPrograms(1));
         assertFalse(bash.shows().contains("hidden"));
     }
 
@@ -289,7 +366,7 @@ public class AssistantShellsTest {
         until(() -> bash.shows().contains("one"));
         bash.typedMs = 5L;
         program.print("two\n");
-        until(() -> !shells.showsPrograms(1));
+        until(() -> !shells.takesPrograms(1));
         assertFalse(bash.shows().contains("two"));
     }
 
@@ -308,7 +385,7 @@ public class AssistantShellsTest {
         AssistantTerminal.Result other = shells.run(2, 0, "ls", 300, () -> false);
         assertEquals("ran ls", other.output);
         assertFalse(first.killed);
-        program.end(false);
+        program.end(0);
         until(((AssistantShown) program)::isDone);
         shells.endChat(2);
         assertEquals("ran ls", shells.run(3, 0, "ls", 300, () -> false).output);
@@ -344,9 +421,9 @@ public class AssistantShellsTest {
         until(() -> bash.shows().contains("one"));
         bash.updateSize(80, 12, 10, 20);
         program.print("two\n");
-        program.end(false);
+        program.end(0);
         until(program::isDone);
-        assertEquals("~ $ make\none\ntwo\n~ $", bash.shows().trim());
+        assertEquals("❯ make\none\ntwo\n✓ 0 s\n~ $", shown());
         assertFalse("the shell hears of it afterwards", bash.waits || bash.sizeKept);
     }
 

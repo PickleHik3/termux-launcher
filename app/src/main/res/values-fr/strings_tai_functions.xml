@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- AI features: where answers come from, and what uses them. -->
-    <string name="tai_sources_header">D’où viennent les réponses</string>
-    <string name="tai_features_header">Ce qui utilise l’IA</string>
-    <string name="tai_more_header">Plus</string>
+    <string name="tai_sources_header">Modèles</string>
+    <string name="tai_features_header">Fonctions</string>
     <string name="tai_use_first_title">Utiliser en premier</string>
     <string name="tai_answer_online">En ligne</string>
     <string name="tai_answer_local">Local</string>
-    <string name="tai_answer_not_set">Non défini</string>
+    <string name="tai_answer_needs_model">Modèle requis</string>
+    <string name="tai_answer_needs_voice">Voix requise</string>
+    <string name="tai_add_model_title">Ajouter un modèle</string>
+    <string name="tai_all_models_title">Tous les modèles</string>
+    <string name="tai_add_own_header">Le vôtre</string>
+    <string name="tai_add_online_summary">Fait tourner l’Assistant, Nettoyer la dictée et Catégories d’applis via un service dont vous avez une clé. Rien à télécharger.</string>
     <string name="tai_local_none">Aucun modèle pour l’instant</string>
     <string name="tai_local_downloading">%1$d en téléchargement</string>
     <string name="tai_local_paused">%1$d en pause</string>
@@ -18,14 +22,19 @@
         <item quantity="many">%d modèles</item>
         <item quantity="other">%d modèles</item>
     </plurals>
-    <string name="tai_fn_segment_get">Obtenir</string>
-    <string name="tai_fn_segments_desc">Afficher les modèles installés ou ceux à obtenir</string>
     <string name="tai_fn_name_assistant">Assistant</string>
     <string name="tai_fn_name_voice_typing">Dictée</string>
     <string name="tai_fn_name_tidy_dictation">Nettoyer la dictée</string>
     <string name="tai_fn_name_read_aloud">Lire à voix haute</string>
     <string name="tai_fn_name_app_categories">Catégories d’applis</string>
     <string name="tai_fn_name_embeddings">Recherche par le sens</string>
+    <string name="tai_fn_line_assistant">Une page de discussion à gauche de l’accueil</string>
+    <string name="tai_fn_line_voice_typing">Parlez au lieu de taper</string>
+    <string name="tai_fn_line_tidy_dictation">Nettoie ce que vous avez dit</string>
+    <string name="tai_fn_line_read_aloud">Lit du texte à voix haute</string>
+    <string name="tai_fn_line_app_categories">Classe le tiroir d’applis par catégorie</string>
+    <string name="tai_fn_line_embeddings">Trouve des paramètres par le sens</string>
+    <string name="tai_fn_model_title">Modèle</string>
     <string name="tai_fn_automatic">Automatique (%1$s)</string>
     <string name="tai_fn_automatic_bare">Automatique</string>
     <string name="tai_fn_rules_only">Règles seules</string>
@@ -49,7 +58,7 @@
     <string name="tai_fn_use_for_title">Utiliser %1$s pour</string>
     <string name="tai_fn_use_for_none">Aucune fonctionnalité de ce téléphone ne peut utiliser ce modèle.</string>
     <string name="tai_fn_delete_in_use">Utilisé par %1$s. Si vous le supprimez :</string>
-    <string name="tai_fn_empty_installed_summary">Prenez un modèle sous Obtenir, ou collez-y un lien.</string>
+    <string name="tai_fn_empty_installed_summary">Prenez-en un sous Ajouter un modèle, ou collez-y un lien.</string>
     <string name="tai_fn_group_assistants">Assistants</string>
     <string name="tai_fn_group_speech">Parole</string>
     <string name="tai_fn_group_voice">Lire à voix haute</string>

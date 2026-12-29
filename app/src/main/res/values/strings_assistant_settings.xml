@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Settings › AI features › Assistant: what an online model's answers are made with. -->
 <resources>
+    <string name="assistant_set_may_header">What it may do</string>
+    <string name="assistant_set_answers_header">How it answers</string>
     <string name="assistant_set_default">Default</string>
     <string name="assistant_set_auto">Auto</string>
     <string name="assistant_set_ask_title">Ask before</string>

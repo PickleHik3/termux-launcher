@@ -271,15 +271,16 @@ public class TaiModelCentreRowsTest {
     }
 
     @Test
-    public void deepLinkSegmentsResolveAndAnUnknownOneOpensInstalled() {
-        int installed = TaiModelCentreFragment.segmentIndex(TaiModelCentreFragment.SEGMENT_INSTALLED);
-        int get = TaiModelCentreFragment.segmentIndex(TaiModelCentreFragment.SEGMENT_GET);
-        assertTrue(installed != get);
-        // The old Chat and Speech segments are Get models now; the old Functions list left this page.
-        assertEquals(get, TaiModelCentreFragment.segmentIndex("chat"));
-        assertEquals(get, TaiModelCentreFragment.segmentIndex("speech"));
-        assertEquals(installed, TaiModelCentreFragment.segmentIndex("functions"));
-        assertEquals(installed, TaiModelCentreFragment.segmentIndex(null));
+    public void aLinksPlaceNamesItsPageAndAnUnknownOneOpensAllModels() {
+        assertEquals(TaiModelCentreFragment.MODE_ALL, TaiModelCentreFragment.modeOf(TaiModelCentreFragment.SEGMENT_INSTALLED));
+        assertEquals(TaiModelCentreFragment.MODE_ADD, TaiModelCentreFragment.modeOf(TaiModelCentreFragment.SEGMENT_GET));
+        assertEquals(TaiModelCentreFragment.MODE_MODEL, TaiModelCentreFragment.modeOf(TaiModelCentreFragment.PLACE_MODEL));
+        // The old Chat and Speech segments are where a model is got.
+        assertEquals(TaiModelCentreFragment.MODE_ADD, TaiModelCentreFragment.modeOf("chat"));
+        assertEquals(TaiModelCentreFragment.MODE_ADD, TaiModelCentreFragment.modeOf("speech"));
+        // The old Functions list left this page, and no name is a plain open: what Installed was.
+        assertEquals(TaiModelCentreFragment.MODE_ALL, TaiModelCentreFragment.modeOf("functions"));
+        assertEquals(TaiModelCentreFragment.MODE_ALL, TaiModelCentreFragment.modeOf(null));
     }
 
     private static com.termux.ai.TaiModelSpec image(String id, String name, String type) {

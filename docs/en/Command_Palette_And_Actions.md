@@ -13,7 +13,7 @@ swipes, so this page also lists every action id you can use in those places.
 - Swipe up on the space bar of the [launcher keyboard](Keyboard.md).
 
 The palette opens on a card over the Dock and the keyboard. It closes on **Esc**, on a
-tap outside, or once the action is done. Leaving the page puts away the keyboard it raised.
+tap outside, on a swipe down on the card, or once the action is done. Leaving the page puts away the keyboard it raised.
 
 ## Use it
 <!-- asked: how do I filter to actions only | typing shows apps when I want actions | search actions -->

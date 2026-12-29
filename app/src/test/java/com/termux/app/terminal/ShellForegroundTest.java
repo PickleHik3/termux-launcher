@@ -60,6 +60,11 @@ public class ShellForegroundTest {
         assertNull(ShellForeground.readIsIdle(statFile("502", "S 1 502"), 502));
     }
 
+    @Test public void aStartUpFileIsNothingToRun() {
+        assertEquals("bash", ShellForeground.waitingShell(java.util.List.of("/usr/bin/bash", "--noprofile", "--rcfile", "/home/set-up.sh", "-i")));
+        assertNull(ShellForeground.waitingShell(java.util.List.of("bash", "--rcfile", "/home/set-up.sh", "build.sh")));
+    }
+
     /** "(make; make test)" at the user's prompt is their work: ctrl+c there would end it. */
     @Test(timeout = 20_000) public void aJobTheShellRunsInACopyOfItselfIsNoWaitingShell() throws IOException {
         Process shell = new ProcessBuilder("bash").redirectErrorStream(true).start();

@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Model Centre: Functions | Installed | Get models, and the function picker sheet
+<!-- AI features, Add a model, a model's page, and the function picker sheet
      (tai-device-tiers spec section 4). -->
 <resources>
-    <!-- AI features: where answers come from, and what uses them. -->
-    <string name="tai_sources_header">Where answers come from</string>
-    <string name="tai_features_header">What uses it</string>
-    <string name="tai_more_header">More</string>
+    <!-- AI features: what it can do, and the models it runs on. -->
+    <string name="tai_sources_header">Models</string>
+    <string name="tai_features_header">Features</string>
     <string name="tai_use_first_title">Use first</string>
     <string name="tai_answer_online">Online</string>
     <string name="tai_answer_local">Local</string>
-    <string name="tai_answer_not_set">Not set</string>
+    <string name="tai_answer_needs_model">Needs a model</string>
+    <string name="tai_answer_needs_voice">Needs a voice</string>
+    <string name="tai_add_model_title">Add a model</string>
+    <string name="tai_all_models_title">All models</string>
+    <string name="tai_add_own_header">Your own</string>
+    <string name="tai_add_online_summary">Runs the Assistant, Tidy dictation and App categories through a service you have a key for. Nothing to download.</string>
     <string name="tai_local_none">No models yet</string>
     <string name="tai_local_downloading">%1$d downloading</string>
     <string name="tai_local_paused">%1$d paused</string>
@@ -21,8 +25,6 @@
         <item quantity="one">%d model</item>
         <item quantity="other">%d models</item>
     </plurals>
-    <string name="tai_fn_segment_get">Get models</string>
-    <string name="tai_fn_segments_desc">Show the installed models, or models to get</string>
 
     <!-- Function names. -->
     <string name="tai_fn_name_assistant">Assistant</string>
@@ -31,6 +33,14 @@
     <string name="tai_fn_name_read_aloud">Read aloud</string>
     <string name="tai_fn_name_app_categories">App categories</string>
     <string name="tai_fn_name_embeddings">Search by meaning</string>
+    <!-- What you get from each, under its name on AI features. -->
+    <string name="tai_fn_line_assistant">A chat page to the left of Home</string>
+    <string name="tai_fn_line_voice_typing">Speak instead of typing</string>
+    <string name="tai_fn_line_tidy_dictation">Cleans up what you said</string>
+    <string name="tai_fn_line_read_aloud">Reads text out loud</string>
+    <string name="tai_fn_line_app_categories">Sorts the app drawer into categories</string>
+    <string name="tai_fn_line_embeddings">Finds settings by meaning</string>
+    <string name="tai_fn_model_title">Model</string>
 
     <!-- What a function row says. -->
     <string name="tai_fn_automatic">Automatic (%1$s)</string>
@@ -47,7 +57,7 @@
     <string name="tai_fn_level_polished">Polished</string>
     <string name="tai_fn_background_warning">May close apps running in the background</string>
 
-    <!-- Fit lines, used by the picker, Get models and Installed. -->
+    <!-- Fit lines, used by the picker and Add a model. -->
     <string name="tai_fn_fit_fits">Fits this phone</string>
     <string name="tai_fn_fit_room">When the phone has room</string>
     <string name="tai_fn_fit_bigger">Made for bigger phones</string>
@@ -61,9 +71,9 @@
     <string name="tai_fn_use_for_none">No feature on this phone can use this model.</string>
     <string name="tai_fn_delete_in_use">In use by %1$s. If you delete it:</string>
     <string name="tai_fn_delete_line">%1$s: %2$s</string>
-    <string name="tai_fn_empty_installed_summary">Get a model under Get models, or paste a link there.</string>
+    <string name="tai_fn_empty_installed_summary">Get one under Add a model, or paste a link there.</string>
 
-    <!-- Get models groups. -->
+    <!-- Add a model's groups. -->
     <string name="tai_fn_group_assistants">Assistants</string>
     <string name="tai_fn_group_speech">Speech</string>
     <string name="tai_fn_group_voice">Read aloud</string>

@@ -7,6 +7,10 @@ import android.net.Uri;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -18,6 +22,9 @@ import java.util.Objects;
  */
 public final class TaiRemoteSettings {
     public static final String KEY_BASE_URL = "tai_remote_base_url";
+    /** The models used with a server, newest first, a line each after the server's own. */
+    private static final String KEY_USED = "tai_remote_used_models";
+    private static final int USED_MOST = 4;
     public static final String KEY_MODEL = "tai_remote_model";
     /** The probe's answer; absent until a probe finished. */
     public static final String KEY_IMAGES_PROBED = "tai_remote_images_probed";
@@ -234,7 +241,21 @@ public final class TaiRemoteSettings {
     public void setModelId(@Nullable String model) {
         String value = model == null ? "" : model.trim();
         if (value.equals(modelId())) return;
-        prefs.edit().putString(KEY_MODEL, value).remove(KEY_IMAGES_PROBED).remove(KEY_IMAGES_OVERRIDE).apply();
+        List<String> used = new ArrayList<>(usedModels());
+        for (String each : new String[] {modelId(), value}) {
+            used.remove(each);
+            if (!each.isEmpty()) used.add(0, each);
+        }
+        prefs.edit().putString(KEY_MODEL, value).remove(KEY_IMAGES_PROBED).remove(KEY_IMAGES_OVERRIDE)
+            .putString(KEY_USED, serverOf(baseUrl()) + "\n" + String.join("\n", used.subList(0, Math.min(USED_MOST, used.size())))).apply();
+    }
+
+    /** The models used with the server in use, newest first. */
+    @NonNull
+    public List<String> usedModels() {
+        String[] lines = prefs.getString(KEY_USED, "").split("\n");
+        if (lines.length < 2 || !lines[0].equals(serverOf(baseUrl()))) return Collections.emptyList();
+        return Arrays.asList(lines).subList(1, lines.length);
     }
 
     /** The API key for the address in use, or {@code null} when it has none or it could not be decrypted. */
@@ -348,6 +369,7 @@ public final class TaiRemoteSettings {
             .remove(KEY_BASE_URL)
             .remove(KEY_KEY_SERVER)
             .remove(KEY_MODEL)
+            .remove(KEY_USED)
             .remove(KEY_IMAGES_PROBED)
             .remove(KEY_IMAGES_OVERRIDE)
             .remove(KEY_FORMAT)

@@ -9,6 +9,7 @@ import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
+import androidx.core.content.ContextCompat;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceViewHolder;
 
@@ -19,16 +20,27 @@ import com.termux.R;
 public final class SettingsValuePreference extends Preference {
 
     @Nullable private CharSequence value;
+    private boolean waiting;
 
     public SettingsValuePreference(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         setPersistent(false);
     }
 
-    public void setValue(@Nullable CharSequence value) {
-        if (TextUtils.equals(value, this.value)) return;
+    /**
+     * @param waiting the value is what the row waits for ("Needs a model"), not where it stands, and
+     *                is drawn in the warning colour
+     */
+    public void setValue(@Nullable CharSequence value, boolean waiting) {
+        if (TextUtils.equals(value, this.value) && waiting == this.waiting) return;
         this.value = value;
+        this.waiting = waiting;
         notifyChanged();
+    }
+
+    @VisibleForTesting
+    public boolean isWaiting() {
+        return waiting;
     }
 
     @VisibleForTesting
@@ -41,6 +53,10 @@ public final class SettingsValuePreference extends Preference {
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
         TextView view = (TextView) holder.findViewById(R.id.settings_row_value);
-        if (view != null) view.setText(value);
+        if (view == null) return;
+        view.setText(value);
+        // Set both ways: the list hands a row's views on to the next row.
+        view.setTextColor(ContextCompat.getColorStateList(view.getContext(),
+            waiting ? R.color.tai_chip_fg_warn : R.color.settings_row_summary));
     }
 }

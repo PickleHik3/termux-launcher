@@ -1,0 +1,113 @@
+package com.termux.app.assistant;
+
+import android.content.Context;
+import android.graphics.Rect;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.PopupWindow;
+import android.widget.ScrollView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.launcher.popup.ConfirmCard;
+import com.termux.app.launcher.popup.LayerPopupWindow;
+import com.termux.app.launcher.popup.PopupGlass;
+import com.termux.app.launcher.popup.PopupGlassPolicy;
+import com.termux.app.window.WindowLayers;
+
+/** A raised card of the page at what was tapped: over it in the page's lower half, else under it. One at a time. */
+final class AssistantPopupCard {
+    private static final float EDGE_DP = 16f, GAP_DP = 8f, CORNER_DP = 24f, MOST_DP = 424f;
+    /** Less room than this over what was tapped, and the card stands over that too. */
+    private static final float LEAST_DP = 180f;
+
+    @NonNull private final View owner;
+    @Nullable private PopupWindow popup;
+    @Nullable private View content, at;
+    private float widthDp;
+
+    /** {@code owner}: a view of the page. */
+    AssistantPopupCard(@NonNull View owner) {
+        this.owner = owner;
+    }
+
+    void dismiss() {
+        if (popup != null) popup.dismiss();
+        popup = null;
+    }
+
+    /** {@code gone} runs once it is closed, however. */
+    void show(@NonNull View content, @NonNull View at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
+              @Nullable Runnable gone) {
+        dismiss();
+        this.content = content;
+        this.at = at;
+        this.widthDp = widthDp;
+        Context context = owner.getContext();
+        boolean layered = isLayered();
+        PopupGlass.Look trmx = PopupGlass.trmxLook(context, p.surfaceHigh);
+        PopupGlass.Look look = trmx != null ? trmx
+            : new PopupGlass.Look(100, 0, 0, AssistantUi.dp(context, CORNER_DP), p.surfaceHigh);
+        FrameLayout slab = new PopupGlass(context, owner, look, PopupGlassPolicy.kind(layered, look.blurDp)).root();
+        ScrollView scroll = new ScrollView(context);
+        scroll.addView(content);
+        slab.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) slab.setAccessibilityPaneTitle(title);
+        Rect place = place();
+        PopupWindow card = layered ? new LayerPopupWindow(owner, slab, place.width(), place.height())
+            : new PopupWindow(slab, place.width(), place.height(), true);
+        if (layered) card.setBackgroundDrawable(null);
+        card.setFocusable(true);
+        card.setOutsideTouchable(true);
+        card.setOnDismissListener(() -> {
+            if (popup == card) popup = null;
+            if (gone != null) gone.run();
+        });
+        popup = card;
+        card.showAtLocation(owner, Gravity.TOP | Gravity.LEFT, place.left, place.top);
+    }
+
+    /** Its content has become taller or lower. */
+    void refit() {
+        if (popup == null) return;
+        Rect place = place();
+        popup.update(place.left, place.top, place.width(), place.height());
+    }
+
+    private boolean isLayered() {
+        return PopupGlassPolicy.hostedInLayer(WindowLayers.layerOf(owner));
+    }
+
+    @NonNull
+    private Rect place() {
+        Context context = owner.getContext();
+        ViewGroup host = isLayered() ? WindowLayers.host(owner.getRootView()::findViewById, PopupGlassPolicy.LAYER) : null;
+        int edge = AssistantUi.dp(context, EDGE_DP), gap = AssistantUi.dp(context, GAP_DP);
+        Rect room = ConfirmCard.viewport(owner, host);
+        int[] from = new int[2];
+        if (host != null) at.getLocationInWindow(from);
+        else at.getLocationOnScreen(from);
+        int width = Math.min(AssistantUi.dp(context, widthDp), room.width() - 2 * edge);
+        content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int wanted = Math.min(content.getMeasuredHeight(), AssistantUi.dp(context, MOST_DP)), top, bottom;
+        if (from[1] + at.getHeight() / 2 < room.centerY()) {
+            top = from[1] + at.getHeight() + gap;
+            bottom = Math.min(top + wanted, room.bottom - gap);
+        } else {
+            bottom = from[1] - gap;
+            // On its side with the keyboard up there is no room above: down over the composer and the launcher's keyboard then.
+            if (bottom - room.top - edge < Math.min(wanted, AssistantUi.dp(context, LEAST_DP))) {
+                bottom = Math.min(room.bottom - gap, room.top + edge + wanted);
+            }
+            top = Math.max(room.top + edge, bottom - wanted);
+        }
+        boolean rtl = owner.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int left = rtl ? from[0] + at.getWidth() - width : from[0];
+        left = Math.max(room.left + edge, Math.min(left, room.right - edge - width));
+        return new Rect(left, top, left + width, bottom);
+    }
+}

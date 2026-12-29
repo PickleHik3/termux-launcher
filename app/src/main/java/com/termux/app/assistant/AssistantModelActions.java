@@ -7,8 +7,6 @@ import androidx.annotation.NonNull;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
 import com.termux.ai.TaiManager;
-import com.termux.ai.TaiRuntimePresence;
-import com.termux.ai.TaiSettings;
 
 import org.json.JSONObject;
 
@@ -58,19 +56,6 @@ final class AssistantModelActions implements AssistantModelStatus.Actions {
         try {
             // No model in the body: the default assistant model.
             return result(TaiManager.getInstance(appContext).loadModel("{}"));
-        } catch (Exception e) {
-            return failure(e);
-        }
-    }
-
-    @NonNull
-    @Override
-    public AssistantModelStatus.ActionResult unload() {
-        try {
-            TaiRuntimePresence.Snapshot presence = TaiRuntimePresence.read(appContext);
-            String id = presence.modelId != null ? presence.modelId
-                : new TaiSettings(appContext).getDefaultAssistantModel();
-            return result(TaiManager.getInstance(appContext).unloadChatModel(id));
         } catch (Exception e) {
             return failure(e);
         }

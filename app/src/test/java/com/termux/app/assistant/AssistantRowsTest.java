@@ -83,7 +83,7 @@ public class AssistantRowsTest {
     }
 
     private static AssistantJob step(AssistantJob job, String command, int at) {
-        return job.with(command, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, at)
+        return job.with(command, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, at, false)
             .lastBecame(AssistantJob.State.DONE, 0, "");
     }
 

@@ -179,7 +179,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         become(job -> {
             stepOf.put(callId, job.steps.size());
             return job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
-                place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars);
+                place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars, args.optBoolean(BashTool.SHOW));
         });
     }
 

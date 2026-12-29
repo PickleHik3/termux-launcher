@@ -3,7 +3,6 @@
 <resources>
     <!-- The Online model page and its row on AI features -->
     <string name="tai_remote_screen_title">Online model</string>
-    <string name="tai_remote_row_summary_off">Not set up</string>
 
     <string name="tai_remote_service_header">Service</string>
     <string name="tai_remote_provider_custom">Custom</string>

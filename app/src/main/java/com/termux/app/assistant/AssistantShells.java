@@ -8,11 +8,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.tools.BashTool;
-import com.termux.app.notice.TerminalDress;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.ShellForeground;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
+import com.termux.terminal.TextStyle;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -36,8 +36,13 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     public interface Host {
         /** Whether shells may be started: the service is bound and the start has settled. */
         boolean shellsReady();
-        /** A new login shell with a size, so that it runs with nobody looking; null when none can start. */
-        @Nullable TerminalSession createShell();
+        /** Whether {@link #createShell} can start a bash that reads none of the user's files. */
+        boolean hasOwnBash();
+        /**
+         * A new shell with a size, so that it runs with nobody looking; null when none can start.
+         * {@code own}: that bash, set up as it starts; else the shell the user has, as their terminals start it.
+         */
+        @Nullable TerminalSession createShell(boolean own);
         void killShell(@NonNull TerminalSession shell);
         /** The process group in front in the shell's terminal, its own pid for the shell; null when that cannot be read. */
         @Nullable Integer inFront(@NonNull TerminalSession shell);
@@ -63,8 +68,6 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         boolean onScreen(@NonNull TerminalSession shell, @NonNull Rect text, @NonNull Rect corner);
         /** Goes to the AI page. */
         void openPage();
-        /** What a note over a terminal wears. */
-        @Nullable TerminalDress.Source dress();
     }
 
     private static final long LOOK_MS = 100L;
@@ -85,15 +88,19 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     private static final int REFUSAL_LINES = 8;
 
     /**
-     * The first line of a shell of its own: loads the app's prompt marks, which tell where a command
-     * ends and how, stops the shell from reading "!" as a word from its history, which the card could
-     * not show, and wipes the welcome and this line. The user's own shells load the marks only when
-     * their rc file asks for them. Leading space: shells set to leave such lines out of their history do.
+     * The first line of a shell the user has, for a pane of a Workspace: loads the app's prompt marks,
+     * which tell where a command ends and how, stops the shell from reading "!" as a word from its
+     * history, which the card could not show, and wipes the welcome and this line. Their shells load
+     * the marks only when their rc file asks for them; a chat's own bash is given the file as it starts.
+     * Leading space: shells set to leave such lines out of their history do.
+     *
+     * <p>What it does is in the file: the line itself is typed, so it holds nothing a plugin of the
+     * user's answers. One that closes brackets and quotes (autopair) once left it unfinished, and the
+     * command after it became a part of it.
      */
-    private static final String FIRST_LINE = " [ -n \"$BASH_VERSION\" ] && set +H && . ~/.termux/shell-integration/termux-launcher.bash; "
-        + "[ -n \"$ZSH_VERSION\" ] && setopt no_bang_hist && . ~/.termux/shell-integration/termux-launcher.zsh; printf '\\033[H\\033[2J\\033[3J'\r";
+    static final String FIRST_LINE = " . ~/.termux/shell-integration/assistant.sh\r";
     /** On the screen from the moment it is typed until it has run. */
-    private static final String FIRST_LINE_WORDS = "[ -n \"$BASH_VERSION\" ]";
+    private static final String FIRST_LINE_WORDS = ". ~/.termux/shell-";
     /** A shell that never shows it is ready once it sat at its prompt this long. */
     private static final long SETTLED_MS = 1_200L;
     /** One that shows it but never runs it, not knowing the words, is ready once it stood at a prompt this long. */
@@ -137,7 +144,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         @NonNull final TerminalSession session;
         /** The user took it to a Workspace: the chat still types in it, but it is the user's to close. */
         boolean moved;
-        /** It has run its first line. */
+        /** The bash that was set up as it started; false for a shell the user has, which gets {@link #FIRST_LINE}. */
+        final boolean own;
+        /** It has run its first line, or what it was set up with. */
         boolean ready;
         /**
          * The process group that is the shell: the one in front at the newest marked prompt that stood
@@ -168,7 +177,12 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         int number;
 
         Shell(@NonNull TerminalSession session) {
+            this(session, false);
+        }
+
+        Shell(@NonNull TerminalSession session, boolean own) {
             this.session = session;
+            this.own = own;
             front = session.getPid();
         }
 
@@ -264,12 +278,6 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     void openPage() {
         Host host = hostRef.get();
         if (host != null) host.openPage();
-    }
-
-    @Override @Nullable
-    public TerminalDress.Source dress() {
-        Host host = hostRef.get();
-        return host == null ? null : host.dress();
     }
 
     @Override @Nullable
@@ -476,6 +484,12 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         panes.clear();
     }
 
+    @Override
+    public boolean ownIsBash() {
+        Host host = hostRef.get();
+        return host == null || host.hasOwnBash();
+    }
+
     @NonNull
     @Override
     public String shellName() {
@@ -503,12 +517,6 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             thread.start();
             return next;
         };
-    }
-
-    @Override
-    public boolean showsPrograms(long chatId) {
-        AssistantShown last = shown.get(chatId);
-        return last != null && last.isInTerminal();
     }
 
     @Override
@@ -569,23 +577,39 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
         @Override
         public boolean print(@NonNull String text) {
-            byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             return Boolean.TRUE.equals(onMain(() -> {
                 if (!untouched()) return left();
-                shell.session.printToScreen(bytes, bytes.length);
+                lay(text);
                 return true;
             }));
         }
 
         @Override
-        public void close() {
-            boolean next = Boolean.TRUE.equals(onMain(() -> {
+        public boolean begin(@NonNull String command) {
+            return Boolean.TRUE.equals(onMain(() -> {
                 if (!untouched()) return left();
                 TerminalEmulator emulator = shell.session.getEmulator();
-                // The shell begins a new line itself: after a whole one it would leave an empty line.
-                boolean whole = emulator.getCursorCol() == 0 && emulator.getCursorRow() > 0;
-                byte[] end = (whole ? "\033[0m\033[A" : "\033[0m").getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                shell.session.printToScreen(end, end.length);
+                int[] colours = emulator.mColors.mCurrentColors;
+                // The prompt that waited here is no part of it, and its line is the space to the step before.
+                lay("\r\033[0m\033[K" + (emulator.getCursorRow() > 0 ? "\r\n" : "") + TerminalStep.head(command,
+                    new TerminalStep.Paper(emulator.mColumns, colours[TextStyle.COLOR_INDEX_BACKGROUND],
+                        colours[TextStyle.COLOR_INDEX_FOREGROUND], colours[TextStyle.COLOR_INDEX_CURSOR])));
+                return true;
+            }));
+        }
+
+        private void lay(@NonNull String text) {
+            byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            shell.session.printToScreen(bytes, bytes.length);
+        }
+
+        @Override
+        public void close(@Nullable Integer exit, long ms) {
+            boolean next = Boolean.TRUE.equals(onMain(() -> {
+                if (!untouched()) return left();
+                boolean whole = shell.session.getEmulator().getCursorCol() == 0;
+                // The shell begins the line of its next prompt itself.
+                lay("\033[0m" + (whole ? "" : "\r\n") + TerminalStep.foot(exit, ms));
                 shell.session.write("\r");
                 return true;
             }));
@@ -847,7 +871,11 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @Nullable
     private Shell open(long chatId, @NonNull BooleanSupplier cancelled) {
         Shell there = onMain(() -> running(chatId));
-        if (there == null) endUnused(chatId);
+        if (there == null) {
+            endUnused(chatId);
+            // Asked here, not on the main thread, which starts the shell.
+            AssistantBash.preload();
+        }
         full.remove(chatId);
         long until = now() + READY_MS;
         Shell shell = there;
@@ -858,7 +886,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         return waitReady(shell, until, cancelled) ? shell : null;
     }
 
-    /** Waits until {@code opened} has run its first line and stands at its prompt; false when it does not by {@code until}. */
+    /** Waits until {@code opened} has been set up and stands at its prompt; false when it does not by {@code until}. */
     private boolean waitReady(@NonNull Shell opened, long until, @NonNull BooleanSupplier cancelled) {
         boolean seen = false, stood = false;
         long idleSince = -1L;
@@ -874,8 +902,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             else if (idleSince < 0L) idleSince = now();
             stood = typed;
             // Its end is told by its words being gone: marks also come from the user's own rc file. While
-            // they stand, that file still runs, and looks like a shell at its prompt but for the cursor.
-            long enough = !seen ? SETTLED_MS : !typed ? is.midLine ? LOOK_MS : UNREAD_MS
+            // they stand, that file still runs, and looks like a shell at its prompt but for the cursor. It
+            // is never interrupted: ctrl+c would end the user's file half way, and what is typed waits for it.
+            long enough = opened.own ? is.midLine ? is.marks && is.prompts > 0 ? 0L : SETTLED_MS : UNREAD_MS
+                : !seen ? SETTLED_MS : !typed ? is.midLine ? LOOK_MS : UNREAD_MS
                 : is.midLine ? UNREAD_MS : Long.MAX_VALUE;
             if (idleSince >= 0L && now() - idleSince >= enough) {
                 settle(opened);
@@ -923,16 +953,17 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (shell != null) return shell;
         Host host = hostRef.get();
         if (host == null || !host.shellsReady()) return null;
-        TerminalSession session = host.createShell();
+        boolean own = host.hasOwnBash();
+        TerminalSession session = host.createShell(own);
         if (session == null) {
             full.add(chatId);
             return null;
         }
         // One that ended leaves the service too.
         endOwn(chatId);
-        shell = new Shell(session);
+        shell = new Shell(session, own);
         shells.put(chatId, shell);
-        session.write(FIRST_LINE);
+        if (!own) session.write(FIRST_LINE);
         if (opened != null) opened.run();
         return shell;
     }
@@ -1069,7 +1100,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (host == null || !host.shellsReady()) return null;
         List<Shell> made = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            TerminalSession session = host.createShell();
+            TerminalSession session = host.createShell(false);
             if (session == null) {
                 full.add(chatId);
                 for (Shell each : made) host.killShell(each.session);

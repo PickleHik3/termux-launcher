@@ -35,8 +35,10 @@ import com.termux.app.chrome.GlassTokens;
 import com.termux.app.chrome.RetroCase;
 import com.termux.app.chrome.RetroCaseSkin;
 import com.termux.app.launcher.icon.FocusOutlineRenderer;
+import com.termux.app.launcher.widget.HomeSwipePolicy;
 import com.termux.app.launcher.widget.builtin.GlanceReading;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
+import com.termux.app.wall.BorderDrag;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -74,8 +76,11 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         /** A long press landed on the row at {@code index}: the secondary action for that row. */
         void onRowLongPressed(int index);
 
-        /** A tap landed outside the palette. */
+        /** A tap landed outside the palette, or a swipe that began there was let go. */
         void onOutsideTapped();
+
+        /** The card was swiped down: far enough or fast enough to put it away. */
+        default void onSwipedDown() {}
 
         /**
          * A tap landed on the Glance line: on its item ({@code item}), or on the date and the
@@ -430,6 +435,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     private boolean mDragging;
     /** The finger went past the slop from a press on the card: its release is no tap. */
     private boolean mMovedOnCard;
+    /** The finger pulls the card down, with no results left above to scroll to. */
+    private boolean mPullingDown;
     /** Pending long-press callback, or null when none is armed. */
     @Nullable private Runnable mLongPress;
     /** Set once a long press has acted, so the following UP does not also tap the row. */
@@ -1631,6 +1638,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                 if (!isModalAt(event.getX(), event.getY())) return false;
                 abortFling();
                 mDragging = false;
+                mPullingDown = false;
                 mMovedOnCard = false;
                 mDownX = event.getX();
                 mDownY = event.getY();
@@ -1646,7 +1654,10 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                 float x = event.getX();
                 float y = event.getY();
                 noteMove(x, y);
-                if (!mDragging && Math.abs(y - mDownY) > mTouchSlop
+                // Back above where it was pressed, the finger may scroll the results after all.
+                if (y <= mDownY) mPullingDown = false;
+                notePullDown(x, y);
+                if (!mDragging && !mPullingDown && Math.abs(y - mDownY) > mTouchSlop
                     && Math.abs(y - mDownY) > Math.abs(x - mDownX)
                     && maxScroll() > 0f && inList(mDownX, mDownY))
                     mDragging = true;
@@ -1663,9 +1674,15 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                     startFling();
                     return true;
                 }
-                releaseVelocity();
                 // A quick flick can be let go far off with no move told in between.
                 noteMove(event.getX(), event.getY());
+                notePullDown(event.getX(), event.getY());
+                if (mPullingDown) {
+                    mPullingDown = false;
+                    if (isSwipedDown(event.getY() - mDownY)) mCallbacks.onSwipedDown();
+                    return true;
+                }
+                releaseVelocity();
                 // The long press already acted, and a drag that did not scroll was no tap: neither
                 // release launches the tile under it.
                 if (!mLongPressFired && !mMovedOnCard) handleTap(event.getX(), event.getY());
@@ -1676,6 +1693,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                 cancelPendingLongPress();
                 mLongPressFired = false;
                 mDragging = false;
+                mPullingDown = false;
                 releaseVelocity();
                 return true;
             default:
@@ -1688,6 +1706,30 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         if (Math.hypot(x - mDownX, y - mDownY) <= mTouchSlop) return;
         cancelPendingLongPress();
         if (isOnCard(mDownX, mDownY)) mMovedOnCard = true;
+    }
+
+    /**
+     * Whether the finger now at this point pulls the card down: from a press on it, more down than
+     * sideways. On the results that waits until they stand at their end, since a pull down brings
+     * in the lines above; the date and the search line have nothing to scroll.
+     */
+    private void notePullDown(float x, float y) {
+        if (mPullingDown || mDragging || mLongPressFired || !isOnCard(mDownX, mDownY)) return;
+        float down = y - mDownY;
+        if (down <= mTouchSlop || down <= Math.abs(x - mDownX)) return;
+        mPullingDown = !inList(mDownX, mDownY) || mScrollOffset >= maxScroll() - 1f;
+    }
+
+    /** Whether a pull let go {@code dy} px down puts the card away, by the rule of Home's own swipe. */
+    private boolean isSwipedDown(float dy) {
+        float velocityY = 0f;
+        if (mVelocity != null) {
+            mVelocity.computeCurrentVelocity(1000);
+            velocityY = mVelocity.getYVelocity();
+        }
+        releaseVelocity();
+        return HomeSwipePolicy.release(dy, velocityY, dp(BorderDrag.KEYBOARD_COMMIT_DP),
+            dp(BorderDrag.KEYBOARD_FLING_DP_PER_SEC)) > 0;
     }
 
     /**
@@ -1745,6 +1787,11 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
 
     private void handleTap(float x, float y) {
         if (mCallbacks == null) return;
+        // A swipe from above can end on the card: the tile it ends on was never pressed.
+        if (!isOnCard(mDownX, mDownY)) {
+            mCallbacks.onOutsideTapped();
+            return;
+        }
         if (inGlance(x, y)) {
             // The item's own rect, widened to the band's height by how it is drawn; the offer's
             // chip takes the same reach, since a chip alone is small for a thumb.
@@ -1762,10 +1809,6 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         int chipRow = actionRowAt(x, y);
         if (chipRow >= 0) {
             mCallbacks.onRowActionTapped(chipRow);
-            return;
-        }
-        if (!mFrame.contains(x, y)) {
-            mCallbacks.onOutsideTapped();
             return;
         }
         int index = rowIndexAt(x, y);

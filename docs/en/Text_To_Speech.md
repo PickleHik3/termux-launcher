@@ -10,7 +10,7 @@ from the OpenAI-compatible `/v1/audio/speech` route. No text leaves the phone.
 
 1. Long-press text in the terminal to select it, then tap **Read aloud** in the selection toolbar.
 2. The first time, the launcher asks **Read aloud on this phone?** **Download** gets the voice (90 MB)
-   and says when it is ready. It is also under **Settings → AI features → Local model → Get models → Read aloud**.
+   and says when it is ready. It is also under **Settings → AI features → Add a model → Read aloud**.
 3. Or, once the voice is there, in a shell:
 
    ```sh
@@ -28,7 +28,7 @@ It has four voices: **Bruno**, **Hugo** and **Jasper** (male; Jasper is the defa
 (female). Choose the voice and speed in any of these places; they share one setting:
 
 - **Settings → AI features → Read aloud**, which also has the voice model and a sample to hear.
-  **Voice settings** in the installed voice model's menu under **Local model** opens the same page.
+  **Voice settings** in the installed voice model's menu, on its page under **AI features → Models**, opens the same page.
 - The voice button on the Read aloud card, while it reads.
 
 **Speed** runs from 0.75× to 1.75×; 1.0× is the voice's own pace. **Play sample** plays the chosen
@@ -135,7 +135,7 @@ This route returns audio and plays nothing on the phone. To play on the phone fr
 ## Installing and removing the voice model
 <!-- asked: How do I remove the voice model if I don't need it anymore? | It says the voice model is not installed after I downloaded it. | remove voice model -->
 
-The voice model is in **Settings → AI features → Local model → Get models → Read aloud**. It downloads like any other
+The voice model is in **Settings → AI features → Add a model → Read aloud**. It downloads like any other
 model and can be paused and resumed. Deleting it removes **Read aloud** from the selection toolbar,
 and `tai speak` and `/v1/audio/speech` answer `tts_model_not_installed` until you download it again.
 

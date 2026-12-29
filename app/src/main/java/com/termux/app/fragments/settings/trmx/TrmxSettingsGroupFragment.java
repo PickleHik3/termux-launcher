@@ -18,11 +18,9 @@ import com.termux.R;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsMaterialDialogs;
-import com.termux.app.fragments.settings.StatusActionPreference;
 import com.termux.app.fragments.settings.termux.HomeGesturesRows;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.notice.AppNotice;
-import com.termux.app.settings.UseAsAdapter;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
@@ -186,7 +184,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         manager.setPreferenceDataStore(store);
         PreferenceScreen screen = manager.createPreferenceScreen(context);
         if (group() == TrmxSettingsTree.Group.HOME && TrmxSettings.homeIsOff(context)) {
-            screen.addPreference(homeOffLine(context, registry));
+            screen.addPreference(homeOffLine(context));
         } else {
             TrmxSettingRows.addRows(context, screen, group(), registry,
                 hasHomeRows() ? manager.inflateFromResource(context, R.xml.home_preferences, null) : null);
@@ -233,19 +231,8 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
 
     /** Under Use as Terminal only, Home's rows give way to one line, with Change. */
     @NonNull
-    private Preference homeOffLine(@NonNull Context context, @NonNull SettingsRegistry registry) {
-        StatusActionPreference line = new StatusActionPreference(context, null);
-        line.setKey(KEY_HOME_OFF);
-        line.setPersistent(false);
-        line.setState(context.getString(R.string.trmx_settings_home_off),
-            context.getString(R.string.trmx_settings_home_off_change), StatusActionPreference.Tone.NEUTRAL);
-        line.setOnPreferenceClickListener(row -> {
-            SettingsRegistry.Change change = registry.set(UseAsAdapter.ID, TERMUX_APP.USE_AS_HOME).change();
-            if (change != null) TrmxSettings.applier().apply(change);
-            build();
-            return true;
-        });
-        return line;
+    private Preference homeOffLine(@NonNull Context context) {
+        return TrmxSettings.homeOffLine(context, KEY_HOME_OFF, this::build);
     }
 
     /** Terminal was picked while Trmx is the phone's home app, which only Android can change. */

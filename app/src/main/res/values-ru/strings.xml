@@ -1587,7 +1587,6 @@
     <string name="termux_ai_openai_auto_load_title">Загружать модели автоматически</string>
     <string name="termux_ai_openai_auto_load_summary_off">Запросы получают model_not_loaded, пока вы сами не загрузите модель.</string>
     <string name="termux_ai_openai_auto_load_summary_on">Загружает модель, указанную в запросе, после проверки.</string>
-    <string name="tai_model_centre_title">Локальная модель</string>
     <string name="tai_centre_link_hint">Вставьте ссылку Hugging Face…</string>
     <string name="tai_centre_link_file">Файл</string>
     <string name="tai_centre_link_add">Добавить</string>
@@ -1598,7 +1597,6 @@
     <string name="tai_centre_free_space">свободно %1$s</string>
     <string name="tai_centre_slots">Занято мест: %1$d из %2$d</string>
     <string name="tai_centre_slots_waiting">Занято мест: %1$d из %2$d · в очереди: %3$d</string>
-    <string name="tai_centre_segment_installed">Мои</string>
     <string name="tai_centre_kind_chat">чат</string>
     <string name="tai_centre_kind_speech">речь</string>
     <string name="tai_centre_kind_from_link">по ссылке</string>
@@ -1746,7 +1744,7 @@
     <string name="tai_bench_row_desc">%1$s, открыть результат</string>
     <string name="tai_bench_section_installed">Установлено</string>
     <string name="tai_bench_section_downloads">Стоит скачать</string>
-    <string name="tai_bench_empty_installed">Моделей чата нет. Выберите в разделе «Стоит скачать» или скачайте в «Локальной модели».</string>
+    <string name="tai_bench_empty_installed">Моделей чата нет. Выберите в разделе «Стоит скачать» или скачайте в разделе «Добавить модель».</string>
     <string name="tai_bench_processors_cpu">CPU</string>
     <string name="tai_bench_processors_both">CPU + GPU</string>
     <string name="tai_bench_row_download">скачать</string>
@@ -1931,7 +1929,7 @@
     <string name="tai_bench_voice_fell_back">GPU недоступен, работало на CPU</string>
     <string name="tai_bench_voice_wrong_text">Неверный текст</string>
     <string name="tai_bench_voice_choose_hint">Каждая модель обрабатывает три записи (59 с речи) на CPU, а если телефон позволяет — и на GPU.</string>
-    <string name="tai_bench_voice_empty_installed">Речевых моделей нет. Скачайте в «Локальной модели», раздел «Речь».</string>
+    <string name="tai_bench_voice_empty_installed">Речевых моделей нет. Скачайте в разделе «Добавить модель», группа «Речь».</string>
     <string name="tai_bench_phase_voice">записи</string>
     <string name="tai_bench_voice_result_speed">Скорость</string>
     <string name="tai_bench_voice_result_wer">Ошибки в словах</string>
@@ -2455,7 +2453,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Звук в начале и в конце прослушивания.</string>
     <string name="settings_keyboard_voice_model_title">Речевая модель</string>
     <string name="speech_model_empty_title">Речевая модель не установлена</string>
-    <string name="speech_model_empty_summary">Диктовка использует распознавание Android, пока вы не скачаете модель в «Локальной модели».</string>
+    <string name="speech_model_empty_summary">Диктовка использует распознавание Android, пока вы не скачаете модель в разделе «Добавить модель».</string>
     <string name="speech_model_in_use">Используется</string>
     <string name="speech_model_window_summary">окно %1$d с</string>
     <string name="speech_model_size_label">Размер</string>
@@ -2496,7 +2494,7 @@
     <string name="speech_gpu_advice_recommended">Рекомендуется</string>
     <string name="speech_gpu_advice_slower">Медленнее на этом телефоне</string>
     <string name="speech_output_missing_title">Голоса пока нет</string>
-    <string name="speech_output_missing_summary">Скачайте голосовую модель в «Локальной модели», чтобы слушать тексты вслух</string>
+    <string name="speech_output_missing_summary">Скачайте голосовую модель в разделе «Добавить модель», чтобы слушать тексты вслух</string>
     <string name="speech_output_model_title">Голосовая модель</string>
     <string name="speech_output_voice_title">Голос</string>
     <string name="speech_output_speed_title">Скорость</string>
@@ -2898,9 +2896,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, магазин, установить, программы, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">ИИ на устройстве</string>
     <string name="help_topic_ai_summary">Модели работают на телефоне, а программы в терминале обращаются к ним как к любому сервису, совместимому с OpenAI.</string>
-    <string name="help_topic_ai_action">Откройте «Настройки», «Функции ИИ», «Локальная модель», чтобы скачать и загрузить модель.</string>
+    <string name="help_topic_ai_action">Откройте «Настройки», «Функции ИИ», «Добавить модель», чтобы скачать модель.</string>
     <string name="help_topic_ai_step1">Выполните tai в терминале, чтобы поговорить с загруженной моделью.</string>
-    <string name="help_topic_ai_step2">В «Локальной модели» видно, что скачано и что загружено.</string>
+    <string name="help_topic_ai_step2">В «Функциях ИИ» видны ваши модели. Откройте модель, чтобы увидеть, загружена ли она.</string>
     <string name="help_topic_ai_aliases">ии, ai, ии на устройстве, модель, llm, tai, локальный, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">Графические приложения</string>
     <string name="help_topic_gui_apps_summary">Графические приложения из репозитория termux-x11 открываются в окне дисплея.</string>

@@ -24563,6 +24563,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Nullable private TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName,
                                                         boolean failsafe, boolean welcome) {
+        return createTerminal(null, null, cwd, sessionName, failsafe, welcome);
+    }
+
+    /** {@code program}: null for the user's shell. */
+    @Nullable private TerminalSession createTerminal(@Nullable String program, @Nullable String[] arguments,
+                                                     @Nullable String cwd, @Nullable String sessionName,
+                                                     boolean failsafe, boolean welcome) {
         if (mTermuxService == null) return null;
         if (mTermuxService.getTermuxSessionsSize()
                 >= com.termux.app.terminal.TermuxTerminalSessionActivityClient.MAX_SESSIONS) {
@@ -24572,7 +24579,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (cwd == null) cwd = getProperties().getDefaultWorkingDirectory();
         com.termux.shared.shell.command.ExecutionCommand shell = new com.termux.shared.shell.command.ExecutionCommand(
-            com.termux.shared.termux.shell.TermuxShellManager.getNextShellId(), null, null, null, cwd,
+            com.termux.shared.termux.shell.TermuxShellManager.getNextShellId(), program, arguments, null, cwd,
             com.termux.shared.shell.command.ExecutionCommand.Runner.TERMINAL_SESSION.getName(), failsafe);
         shell.shellName = sessionName;
         com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
@@ -24644,10 +24651,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new TerminalWidgetHost(), new com.termux.app.assistant.AssistantShellRoom.Host() {
         @Override public boolean sizeLikeATerminal(@NonNull TerminalSession shell) { return seedTrmxPaneSize(shell); }
         @Override public com.termux.app.tiling.desktop.TilingDesktop desktop() { return mTilingDesktop; }
+        @Override public TerminalSession createTerminal(@NonNull String program, @NonNull String[] arguments) {
+            return TermuxActivity.this.createTerminal(program, arguments, null, null, false, false);
+        }
         @Override public void panesChanged() { rebuildDrawerSessions(); }
         @Override public boolean goTo(@NonNull TerminalSession shell) { return terminalHost().goToShell(shell); }
         @Override public com.termux.app.wall.AiPagePlace page() { return aiPagePlace(); }
-        @Override public TerminalDress.Source dress() { return terminalDressSource(); }
     });
 
     // ---- The tiling desktop (#418) ------------------------------------------

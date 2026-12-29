@@ -63,7 +63,6 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     private static final String KEY_API_KEY = "tai_remote_api_key";
     private static final String KEY_MODEL = "tai_remote_model";
     private static final String KEY_IMAGES = "tai_remote_images";
-    private static final String KEY_NOTIFICATIONS = "tai_remote_notifications";
     private static final String KEY_ACTIONS = "tai_remote_actions";
     private static final String KEY_TEST = "tai_remote_test";
     private static final String KEY_REMOVE = "tai_remote_remove";
@@ -112,12 +111,6 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         if (images != null) images.setOnPreferenceChangeListener((preference, value) -> {
             setImagesOverride(Boolean.TRUE.equals(value));
             return true;
-        });
-        SwitchPreferenceCompat notifications = findPreference(KEY_NOTIFICATIONS);
-        if (notifications != null) notifications.setOnPreferenceChangeListener((preference, value) -> {
-            TaiRemoteSettings settings = settings();
-            if (settings != null) settings.setSendsNotifications(Boolean.TRUE.equals(value));
-            return settings != null;
         });
         refresh();
     }
@@ -237,12 +230,6 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             images.setVisible(!model.isEmpty());
             images.setChecked(settings.understandsImages());
             images.setSummary(probing ? R.string.tai_remote_images_checking : R.string.tai_remote_images_summary);
-        }
-        SwitchPreferenceCompat notifications = findPreference(KEY_NOTIFICATIONS);
-        if (notifications != null) {
-            notifications.setVisible(!model.isEmpty());
-            notifications.setChecked(Boolean.TRUE.equals(settings.sendsNotifications()));
-            notifications.setSummary(getString(R.string.tai_remote_notifications_summary, settings.serviceName()));
         }
         Preference actions = findPreference(KEY_ACTIONS);
         if (actions != null) actions.setVisible(inUse);
@@ -651,14 +638,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         refresh();
         Context app = context.getApplicationContext();
         runInBackground(() -> {
-            TaiRemoteClient.ImageVerdict verdict = TaiRemoteProvider.clientFor(app, connection)
-                .probeImages(connection.modelId);
-            TaiRemoteSettings now = new TaiRemoteSettings(app);
-            // Something else was saved while the probe ran: its answer no longer applies.
-            if (connection.equals(now.connection())) {
-                now.setProbedImages(verdict == TaiRemoteClient.ImageVerdict.IMAGES ? Boolean.TRUE
-                    : verdict == TaiRemoteClient.ImageVerdict.TEXT_ONLY ? Boolean.FALSE : null);
-            }
+            TaiRemoteProvider.learnImages(app, connection);
             handler.post(() -> {
                 probing = false;
                 if (isAdded()) refresh();

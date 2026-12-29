@@ -1564,7 +1564,6 @@
     <string name="termux_ai_openai_auto_load_title">Charger les modèles automatiquement</string>
     <string name="termux_ai_openai_auto_load_summary_off">Les requêtes reçoivent model_not_loaded tant que vous n’avez pas chargé de modèle.</string>
     <string name="termux_ai_openai_auto_load_summary_on">Charge le modèle demandé par une requête, après vérification.</string>
-    <string name="tai_model_centre_title">Modèle local</string>
     <string name="tai_centre_link_hint">Collez un lien Hugging Face…</string>
     <string name="tai_centre_link_file">Fichier</string>
     <string name="tai_centre_link_add">Ajouter</string>
@@ -1575,7 +1574,6 @@
     <string name="tai_centre_free_space">%1$s libres</string>
     <string name="tai_centre_slots">%1$d emplacements sur %2$d utilisés</string>
     <string name="tai_centre_slots_waiting">%1$d emplacements sur %2$d utilisés · %3$d en attente</string>
-    <string name="tai_centre_segment_installed">Installé</string>
     <string name="tai_centre_kind_chat">chat</string>
     <string name="tai_centre_kind_speech">parole</string>
     <string name="tai_centre_kind_from_link">depuis un lien</string>
@@ -1722,7 +1720,7 @@
     <string name="tai_bench_row_desc">%1$s, ouvrir son résultat</string>
     <string name="tai_bench_section_installed">Installé</string>
     <string name="tai_bench_section_downloads">À télécharger</string>
-    <string name="tai_bench_empty_installed">Aucun modèle de chat installé. Choisissez-en un sous À télécharger ou dans Modèle local.</string>
+    <string name="tai_bench_empty_installed">Aucun modèle de chat installé. Choisissez-en un sous À télécharger ou sous Ajouter un modèle.</string>
     <string name="tai_bench_processors_cpu">CPU</string>
     <string name="tai_bench_processors_both">CPU + GPU</string>
     <string name="tai_bench_row_download">télécharger</string>
@@ -1901,7 +1899,7 @@
     <string name="tai_bench_voice_fell_back">GPU indisponible, exécuté sur CPU</string>
     <string name="tai_bench_voice_wrong_text">Texte erroné</string>
     <string name="tai_bench_voice_choose_hint">Chaque modèle s’exécute sur le CPU, et sur le GPU si ce téléphone le permet, avec trois enregistrements (59 s de parole).</string>
-    <string name="tai_bench_voice_empty_installed">Aucun modèle de parole installé. Prenez-en un dans Modèle local, sous Parole.</string>
+    <string name="tai_bench_voice_empty_installed">Aucun modèle de parole installé. Prenez-en un sous Ajouter un modèle, dans Parole.</string>
     <string name="tai_bench_phase_voice">extraits</string>
     <string name="tai_bench_voice_result_speed">Vitesse</string>
     <string name="tai_bench_voice_result_wer">Erreurs de mots</string>
@@ -2420,7 +2418,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Joue un son au début et à la fin de l’écoute.</string>
     <string name="settings_keyboard_voice_model_title">Modèle de parole</string>
     <string name="speech_model_empty_title">Aucun modèle de parole installé</string>
-    <string name="speech_model_empty_summary">La dictée utilise la reconnaissance d’Android tant que vous n’en prenez pas un dans Modèle local.</string>
+    <string name="speech_model_empty_summary">La dictée utilise la reconnaissance d’Android tant que vous n’en prenez pas un sous Ajouter un modèle.</string>
     <string name="speech_model_in_use">Utilisé</string>
     <string name="speech_model_window_summary">fenêtre de %1$d secondes</string>
     <string name="speech_model_size_label">Taille</string>
@@ -2461,7 +2459,7 @@
     <string name="speech_gpu_advice_recommended">Recommandé</string>
     <string name="speech_gpu_advice_slower">Plus lent sur ce téléphone</string>
     <string name="speech_output_missing_title">Pas encore de voix</string>
-    <string name="speech_output_missing_summary">Téléchargez le modèle vocal dans Modèle local pour écouter des textes</string>
+    <string name="speech_output_missing_summary">Téléchargez le modèle vocal sous Ajouter un modèle pour écouter des textes</string>
     <string name="speech_output_model_title">Modèle vocal</string>
     <string name="speech_output_voice_title">Voix</string>
     <string name="speech_output_speed_title">Vitesse</string>
@@ -2863,9 +2861,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, magasin, installer, programmes, binaires, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">IA sur l’appareil</string>
     <string name="help_topic_ai_summary">Les modèles tournent sur le téléphone, et les programmes du terminal y accèdent comme à tout service compatible OpenAI.</string>
-    <string name="help_topic_ai_action">Ouvrez Paramètres, Fonctions d’IA, Modèle local, pour télécharger un modèle et le charger.</string>
+    <string name="help_topic_ai_action">Ouvrez Paramètres, Fonctions d’IA, Ajouter un modèle, pour télécharger un modèle.</string>
     <string name="help_topic_ai_step1">Lancez tai dans un terminal pour parler au modèle chargé.</string>
-    <string name="help_topic_ai_step2">Modèle local liste ce qui est téléchargé et ce qui est chargé.</string>
+    <string name="help_topic_ai_step2">Fonctions d’IA liste vos modèles. Ouvrez-en un pour voir s’il est chargé.</string>
     <string name="help_topic_ai_aliases">ia, ia sur l’appareil, modèle, llm, tai, local, point d’accès, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">Applis graphiques</string>
     <string name="help_topic_gui_apps_summary">Les applis graphiques du dépôt termux-x11 s’ouvrent dans la fenêtre d’affichage.</string>

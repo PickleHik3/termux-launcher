@@ -14,7 +14,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.termux.R;
 
 /**
- * The TAI main screen's one "Local model" row: "Gemma 4 E2B · 2 models · 1 downloading", with a thin
+ * The TAI main screen's Add a model row: "1 downloading" while a model is on its way, with a thin
  * progress line under it while anything is on its way. The owning fragment feeds it from
  * {@link com.termux.ai.TaiDownloadHub}; a pure progress tick goes straight to the bound bar so
  * the row is not rebound five times a second (a rebind repaints the list, which flickers).

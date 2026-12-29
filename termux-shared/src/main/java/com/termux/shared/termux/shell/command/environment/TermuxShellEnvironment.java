@@ -186,6 +186,20 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
     }
 
     /**
+     * The library Termux's {@code login} loads into a shell, so that a script which starts with
+     * "#!/usr/bin/env" finds Termux's programs; null where it is not installed.
+     */
+    @Nullable
+    public static String execPreload() {
+        // Newest first, as login picks them.
+        for (String name : new String[] {"libtermux-exec-ld-preload.so", "libtermux-exec.so"}) {
+            java.io.File library = new java.io.File(TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH, name);
+            if (library.isFile()) return library.getPath();
+        }
+        return null;
+    }
+
+    /**
      * As {@link #getEnvironment}, and terminals, tasks and Linux apps
      * ({@link ExecutionCommand#setShellCommandShellEnvironment}) find {@link #withUserPrograms the
      * user's programs}. Installs and the sound server, which are not run as tasks, keep to Termux's,

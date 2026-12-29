@@ -15,50 +15,76 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.face.SmallFaceView;
-import com.termux.app.notice.TerminalDress;
+import com.termux.app.chrome.surface.PhysicalSurface;
+import com.termux.app.chrome.surface.PhysicalSurfaceViews;
 
-/** {@link AssistantAway}'s card, dressed like the notes that stand over a terminal: the face and Stop, and a line when it has one. */
-final class AssistantAwayCard extends LinearLayout {
+/**
+ * {@link AssistantAway}'s card, raised over the terminals as a menu is: the face, how it goes and with what, and Stop.
+ * Its bounds are larger than its surface by the shadow.
+ */
+final class AssistantAwayCard extends FrameLayout {
 
     enum Says { WORKS, ASKS, DONE, STOPPED }
 
-    private static final float HEIGHT_DP = 52f, BUTTON_DP = 44f;
-    private static final long FADE_MS = 120L;
+    /** The words keep their width, so the card stands still while one command follows another. */
+    private static final float HEIGHT_DP = 56f, BUTTON_DP = 44f, WORDS_DP = 148f;
+    private static final long FADE_MS = 120L, SLIDE_MS = 220L;
 
+    private final LinearLayout surface;
     private final SmallFaceView face;
-    private final TextView line;
+    private final TextView line, command;
     private final ImageButton stop;
-    private final TerminalDress dress;
+    /** What the shadow takes on each side: left, top, right, bottom. */
+    private final int[] shadow;
     @Nullable private Says says;
+    /** Beside {@link #animate}, which has the fade. */
+    @Nullable private android.animation.ObjectAnimator slide;
+    @NonNull private String runs = "";
 
-    AssistantAwayCard(@NonNull Context context, @Nullable TerminalDress.Source wears, @NonNull Runnable onStop, @NonNull Runnable onOpen) {
+    AssistantAwayCard(@NonNull Context context, @NonNull Runnable onStop, @NonNull Runnable onOpen) {
         super(context);
-        dress = TerminalDress.resolve(context, wears);
+        PhysicalSurface.Spec spec = PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED);
         AssistantUi.Palette palette = AssistantUi.Palette.read(this);
-        setOrientation(HORIZONTAL);
-        setGravity(Gravity.CENTER_VERTICAL);
-        setMinimumHeight(AssistantUi.dp(context, HEIGHT_DP));
-        setPadding(AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 4), 0);
+        shadow = PhysicalSurfaceViews.dress(this, spec, AssistantUi.dp(context, HEIGHT_DP / 2f), 0);
+        surface = new LinearLayout(context);
+        surface.setGravity(Gravity.CENTER_VERTICAL);
+        surface.setMinimumHeight(AssistantUi.dp(context, HEIGHT_DP));
+        surface.setPaddingRelative(AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 6), 0);
+        addView(surface, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         face = new SmallFaceView(context, palette.onSurfaceVariant, palette.primary);
-        addView(face, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        surface.addView(face, own());
 
+        LinearLayout words = new LinearLayout(context);
+        words.setOrientation(LinearLayout.VERTICAL);
         line = AssistantUi.text(context);
         line.setTextSize(14f);
         line.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        line.setTextColor(palette.primary);
-        line.setSingleLine(true);
+        line.setTextColor(palette.onSurface);
         line.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMarginStart(AssistantUi.dp(context, 8));
-        lp.setMarginEnd(AssistantUi.dp(context, 8));
-        addView(line, lp);
+        words.addView(line);
+        command = AssistantUi.text(context);
+        command.setTextSize(12f);
+        command.setTypeface(android.graphics.Typeface.MONOSPACE);
+        command.setTextColor(palette.onSurfaceVariant);
+        command.setSingleLine(true);
+        command.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        command.setTextDirection(TEXT_DIRECTION_LTR);
+        words.addView(command);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(AssistantUi.dp(context, WORDS_DP), ViewGroup.LayoutParams.WRAP_CONTENT);
+        wp.setMarginStart(AssistantUi.dp(context, 8));
+        wp.setMarginEnd(AssistantUi.dp(context, 8));
+        surface.addView(words, wp);
 
-        stop = AssistantUi.iconButton(context, R.drawable.ic_assistant_stop, R.string.assistant_stop, dress.textColor, 24f, BUTTON_DP);
+        stop = AssistantUi.iconButton(context, R.drawable.ic_assistant_stop, R.string.assistant_stop, palette.onSurface, 24f, BUTTON_DP);
         stop.setOnClickListener(v -> onStop.run());
-        addView(stop, new LayoutParams(AssistantUi.dp(context, BUTTON_DP), AssistantUi.dp(context, BUTTON_DP)));
-        setOnClickListener(v -> onOpen.run());
-        setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        surface.addView(stop, new LinearLayout.LayoutParams(AssistantUi.dp(context, BUTTON_DP), AssistantUi.dp(context, BUTTON_DP)));
+        surface.setOnClickListener(v -> onOpen.run());
+        surface.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         wear(Says.WORKS);
+    }
+
+    private static LinearLayout.LayoutParams own() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
     @NonNull
@@ -81,7 +107,14 @@ final class AssistantAwayCard extends LinearLayout {
         return at[axis];
     }
 
-    /** It takes another width with other words, so it fades over to them. */
+    /** What it does now, a line of it; seen while it works or asks. */
+    void runs(@NonNull String what) {
+        if (runs.equals(what)) return;
+        runs = what;
+        if (says != null) wear(says);
+    }
+
+    /** Other words fade in. */
     void say(@NonNull Says what) {
         if (what == says) return;
         if (getAlpha() < 1f || ReducedMotion.isEnabled(getContext())) {
@@ -100,26 +133,34 @@ final class AssistantAwayCard extends LinearLayout {
         int words = what == Says.WORKS ? R.string.assistant_away_working : what == Says.ASKS ? R.string.assistant_status_asking
             : what == Says.STOPPED ? R.string.assistant_stopped : R.string.assistant_away_done;
         line.setText(words);
-        // The face says that it works.
-        AssistantUi.setVisible(line, what != Says.WORKS);
-        AssistantUi.setVisible(stop, what == Says.WORKS || what == Says.ASKS);
-        setContentDescription(getContext().getString(R.string.assistant_title) + ". " + getContext().getString(words));
+        boolean works = what == Says.WORKS || what == Says.ASKS, named = works && !runs.isEmpty();
+        line.setMaxLines(named ? 1 : 2);
+        command.setText(runs);
+        AssistantUi.setVisible(command, named);
+        AssistantUi.setVisible(stop, works);
+        surface.setContentDescription(getContext().getString(R.string.assistant_title) + ". " + getContext().getString(words));
     }
 
-    /** Its upper right corner, in its layer. */
+    /** The upper right corner of its surface, in its layer. */
     void standAt(int right, int top) {
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
-        int side = ((View) getParent()).getWidth() - right;
-        if (lp.gravity == (Gravity.TOP | Gravity.RIGHT) && lp.rightMargin == side && lp.topMargin == top) return;
+        LayoutParams lp = (LayoutParams) getLayoutParams();
+        int side = ((View) getParent()).getWidth() - right, end = side - shadow[2], over = top - shadow[1];
+        boolean stood = lp.gravity == (Gravity.TOP | Gravity.RIGHT);
+        if (stood && lp.rightMargin == end && lp.topMargin == over) return;
+        // The panes under it moved: it goes along.
+        if (stood && getAlpha() > 0f && !ReducedMotion.isEnabled(getContext())) {
+            setTranslationX(getTranslationX() + end - lp.rightMargin);
+            setTranslationY(getTranslationY() + lp.topMargin - over);
+            if (slide != null) slide.cancel();
+            slide = android.animation.ObjectAnimator.ofPropertyValuesHolder(this,
+                android.animation.PropertyValuesHolder.ofFloat(TRANSLATION_X, 0f), android.animation.PropertyValuesHolder.ofFloat(TRANSLATION_Y, 0f));
+            slide.setDuration(SLIDE_MS).setInterpolator(new android.view.animation.DecelerateInterpolator());
+            slide.start();
+        }
         lp.gravity = Gravity.TOP | Gravity.RIGHT;
-        lp.leftMargin = lp.rightMargin = side;
-        lp.topMargin = top;
+        lp.leftMargin = side - shadow[0];
+        lp.rightMargin = end;
+        lp.topMargin = over;
         setLayoutParams(lp);
-    }
-
-    @Override
-    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        if (h != oldh) setBackground(dress.background(h));
     }
 }

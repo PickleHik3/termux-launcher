@@ -170,4 +170,32 @@ public class CommandPaletteEnterTest {
                     java.util.Collections.<String>emptyList(), true, null, false, risk)));
         }
     }
+
+    /** Typed letter by letter, a shell's plugin would close the bracket and leave the line open. */
+    @Test
+    public void aCommandForTheShellGoesInAsAPaste() {
+        StringBuilder written = new StringBuilder();
+        class Shell extends TerminalSession {
+            final com.termux.terminal.TerminalEmulator emulator =
+                new com.termux.terminal.TerminalEmulator(this, false, 40, 10, 10, 20, 100, null);
+
+            Shell() {
+                super("/bin/sh", "/", new String[0], new String[0], 100, null);
+            }
+
+            @Override public com.termux.terminal.TerminalEmulator getEmulator() { return emulator; }
+
+            @Override public void onColorsChanged() { }
+
+            @Override public void write(byte[] data, int offset, int count) {
+                written.append(new String(data, offset, count, java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
+        Shell shell = new Shell();
+        byte[] asks = "\033[?2004h".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        shell.emulator.append(asks, asks.length);
+        host.session = shell;
+        press(typed("!echo '["), KeyEvent.KEYCODE_ENTER);
+        assertEquals("\033[200~echo '[\033[201~\r", written.toString());
+    }
 }

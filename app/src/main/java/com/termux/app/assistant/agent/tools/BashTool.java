@@ -58,17 +58,22 @@ public final class BashTool implements AgentTool {
         /** What it prints, as it comes, colours included. Never waits. */
         void print(@NonNull String piece);
 
-        /** It has ended; {@code cut}: by the user or its time. */
-        void end(boolean cut);
+        /** It has ended with {@code exit}; null when the user or its time cut it short. */
+        void end(@Nullable Integer exit);
     }
 
     private static final Shown NOWHERE = new Shown() {
         @Override public void print(@NonNull String piece) {
         }
 
-        @Override public void end(boolean cut) {
+        @Override public void end(@Nullable Integer exit) {
         }
     };
+
+    /** The argument that opens the terminal window for a command, and what the model reads of it. */
+    public static final String SHOW = "show";
+    public static final String SHOW_SAYS = "true opens the terminal window for the user to watch: for what they asked to see, or a long "
+        + "job worth watching. Leave it out for all else: the chat names each command, and they can open the window themselves";
 
     static final long SCRIPT_MOST_BYTES = 64 * 1024;
     private static final int SCRIPT_LINES_SHOWN = 40;
@@ -98,7 +103,7 @@ public final class BashTool implements AgentTool {
 
     @NonNull @Override public JSONObject parameters() throws JSONException {
         return new Schema().string("command", "The command line", true)
-            .integer("timeout", "Timeout in seconds (optional, no default timeout)").build();
+            .integer("timeout", "Timeout in seconds (optional, no default timeout)").bool(SHOW, SHOW_SAYS).build();
     }
 
     /** The command itself: it is what the user is asked about. */
@@ -228,7 +233,7 @@ public final class BashTool implements AgentTool {
         try {
             reader.join(ended == null ? 2000 : 500);
         } finally {
-            shown.end(ended != null);
+            shown.end(ended != null ? null : (Integer) process.exitValue());
             kept.close();
         }
         String printed = kept.text();
@@ -243,7 +248,7 @@ public final class BashTool implements AgentTool {
         try {
             return process.waitFor(100, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
-            shown.end(true);
+            shown.end(null);
             throw e;
         }
     }

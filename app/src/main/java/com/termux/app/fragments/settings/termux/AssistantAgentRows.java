@@ -28,11 +28,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Settings › AI features › Assistant: the rows for what an online model's answers are made with. Most
- * save themselves through the registry; the two here do not fit a plain row.
+ * Settings › AI features › Assistant: the rows for what an online model may do and what its answers
+ * are made with. Most save themselves through the registry; the two here do not fit a plain row.
  */
 final class AssistantAgentRows {
     static final String CATEGORY = "tai_assistant_category";
+    static final String MAY_CATEGORY = "assistant_may_category";
     private static final String KEY_INSTRUCTIONS = "assistant_instructions_row";
     private static final String KEY_TEMPERATURE = "assistant_temperature_row";
     private static final int EDITOR_LINES_LEAST = 5, EDITOR_LINES_MOST = 12;
@@ -67,7 +68,10 @@ final class AssistantAgentRows {
         Context context = page.getContext();
         Preference group = page.findPreference(CATEGORY);
         if (context == null || group == null) return;
-        group.setVisible(AgentAnswers.configurable(context));
+        boolean agent = AgentAnswers.configurable(context);
+        group.setVisible(agent);
+        Preference may = page.findPreference(MAY_CATEGORY);
+        if (may != null) may.setVisible(agent);
         Preference instructions = page.findPreference(KEY_INSTRUCTIONS);
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         String own = prefs == null ? null : prefs.getAssistantInstructions();

@@ -207,13 +207,15 @@ public final class SettingsTree {
 
         String ai = PAGES + "TaiPreferencesFragment";
         section(Section.AI, ai, R.string.trmx_settings_group_ai, R.xml.termux_ai_preferences);
-        page(ai, PAGES + "TaiApiPreferencesFragment", R.string.termux_ai_local_api_title, R.xml.tai_api_preferences);
-        page(ai, PAGES + "TaiAdvancedPreferencesFragment", R.string.termux_ai_zone_advanced_title,
-            R.xml.tai_advanced_preferences);
+        page(ai, PAGES + "AssistantPreferencesFragment", R.string.tai_fn_name_assistant, R.xml.assistant_preferences);
+        String aiAdvanced = PAGES + "TaiAdvancedPreferencesFragment";
+        page(ai, aiAdvanced, R.string.termux_ai_zone_advanced_title, R.xml.tai_advanced_preferences);
+        page(aiAdvanced, PAGES + "TaiApiPreferencesFragment", R.string.termux_ai_local_api_title,
+            R.xml.tai_api_preferences);
         page(ai, PAGES + "TaiRemotePreferencesFragment", R.string.tai_remote_screen_title,
             R.xml.tai_remote_preferences);
         page(ai, PAGES + "ReadAloudPreferencesFragment", R.string.read_aloud_title, R.xml.read_aloud_preferences);
-        page(ai, PAGES + "TaiModelCentreFragment", R.string.tai_model_centre_title, 0);
+        page(ai, PAGES + "TaiModelCentreFragment", R.string.tai_all_models_title, 0);
 
         // System
         String general = PAGES + "GeneralPreferencesFragment";
@@ -457,6 +459,9 @@ public final class SettingsTree {
                 return VOICE_FINE_TUNING_KEYS.contains(key) ? "KeyboardVoiceDetailsPreferencesFragment" : null;
             case "SpeechModelPreferencesFragment":
                 return key.startsWith("speech_output_") ? "ReadAloudPreferencesFragment" : null;
+            case "TaiRemotePreferencesFragment":
+                // What the Assistant may send is with the Assistant's other permissions.
+                return key.equals("tai_remote_notifications") ? "AssistantPreferencesFragment" : null;
             case "TaiPreferencesFragment":
                 switch (key) {
                     case "tai_runtime_actions": case "tai_runtime_stop": case "tai_runtime_unload":
@@ -466,7 +471,13 @@ public final class SettingsTree {
                         return "TaiApiPreferencesFragment";
                     case "tai_advanced_category": case "tai_parameters_defaults": case "tai_runtime_overrides":
                     case "tai_memory_limits": case "tai_share_diagnostics": case "tai_runtime_logs":
+                    case "tai_benchmark": case "tai_local_api":
                         return "TaiAdvancedPreferencesFragment";
+                    case "tai_assistant_category": case "tai_delete_all_chats": case "assistant_ask_before":
+                    case "assistant_instructions_row": case "assistant_moods": case "assistant_temperature_row":
+                    case "assistant_thinking": case "assistant_context_window": case "assistant_summarise":
+                    case "assistant_summarise_at":
+                        return "AssistantPreferencesFragment";
                     default:
                         return null; // tai_remote_category and tai_remote_provider stay on the overview.
                 }

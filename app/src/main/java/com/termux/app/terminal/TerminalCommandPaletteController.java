@@ -2502,7 +2502,11 @@ public final class TerminalCommandPaletteController
             AppNotice.show(mUiContext, R.string.palette_unavailable_no_session, false);
             return;
         }
-        session.write(command + "\r");
+        com.termux.terminal.TerminalEmulator emulator = session.getEmulator();
+        // As a paste: typed, a plugin of the user's that closes brackets and quotes would add its own.
+        if (emulator == null) session.write(command);
+        else emulator.paste(command);
+        session.write("\r");
     }
 
     @NonNull
@@ -2573,6 +2577,11 @@ public final class TerminalCommandPaletteController
 
     @Override
     public void onOutsideTapped() {
+        collapse();
+    }
+
+    @Override
+    public void onSwipedDown() {
         collapse();
     }
 

@@ -201,14 +201,17 @@ final class AssistantTerminalTools {
             }
 
             @NonNull @Override public String description() {
-                return "Run one command in a real terminal of your own, which the user watches, and get what it printed and its "
+                return "Run one command in a real terminal of your own, which the user can look into, and get what it printed and its "
                     + "exit code. It keeps its directory and variables between commands. Returns after a minute at most, with "
                     + "\"still running\" for a program that goes on: look again with " + READ + ", answer it with " + TYPE
-                    + ". Use bash instead for anything that just runs and ends." + syntax(terminal.shellName());
+                    + ". Use bash instead for anything that just runs and ends."
+                    + syntax(terminal.ownIsBash() ? "The shell of a pane" : "Its shell", terminal.shellName());
             }
 
             @NonNull @Override public JSONObject parameters() throws JSONException {
-                return schema("command", "string", "the command line", true);
+                JSONObject schema = schema("command", "string", "the command line", true);
+                schema.getJSONObject("properties").put(BashTool.SHOW, new JSONObject().put("type", "boolean").put("description", BashTool.SHOW_SAYS));
+                return schema;
             }
 
             @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
@@ -315,7 +318,8 @@ final class AssistantTerminalTools {
             @NonNull @Override public String description() {
                 return "Open a new Workspace on the user's screen with one terminal pane for each command, started in it: a "
                     + "dashboard, or programs side by side. The user keeps it. Two or three panes suit a phone. Returns what "
-                    + "each pane shows and how large it came out; reach a pane afterwards by its number." + syntax(terminal.shellName());
+                    + "each pane shows and how large it came out; reach a pane afterwards by its number."
+                    + syntax("Its shell", terminal.shellName());
             }
 
             @NonNull @Override public JSONObject parameters() throws JSONException {
@@ -380,9 +384,9 @@ final class AssistantTerminalTools {
 
     /** Said of a shell that does not take what {@code bash} takes; "" for one that does. */
     @NonNull
-    private static String syntax(@NonNull String shell) {
+    private static String syntax(@NonNull String whose, @NonNull String shell) {
         return List.of("bash", "zsh", "sh", "dash", "mksh", "ksh").contains(shell) ? ""
-            : " Its shell is " + shell + ", not bash: write commands in " + shell + " syntax, and give bash's own as bash -c '...'.";
+            : " " + whose + " is " + shell + ", not bash: write its commands in " + shell + " syntax, and give bash's own as bash -c '...'.";
     }
 
     /** Whether a shell that expands its history would read {@code typed} as another command than it says. */

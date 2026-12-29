@@ -155,7 +155,7 @@ final class SoundFiles {
      * client configuration: a {@code default-server} in one makes PulseAudio take itself for a
      * client of somebody else's server.
      *
-     * @param preload the first of {@link SoundPaths#EXEC_PRELOADS} that exists, or null
+     * @param preload what {@code TermuxShellEnvironment.execPreload} found, or null
      */
     @NonNull
     static Map<String, String> processEnvironment(@NonNull Map<String, String> termux,
