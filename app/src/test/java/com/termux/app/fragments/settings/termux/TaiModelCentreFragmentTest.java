@@ -52,7 +52,7 @@ public class TaiModelCentreFragmentTest {
 
     private TaiModelCentreFragment launch(String segment) {
         Intent intent = SettingsActivity.createFragmentIntent(context, TaiModelCentreFragment.class,
-            R.string.tai_model_centre_title, segment, null);
+            R.string.tai_add_model_title, segment, null);
         ActivityController<SettingsActivity> controller =
             Robolectric.buildActivity(SettingsActivity.class, intent).create().start().resume();
         SettingsActivity activity = controller.get();
@@ -64,36 +64,42 @@ public class TaiModelCentreFragmentTest {
     }
 
     @Test
-    public void thePageOpensOnWhatIsInstalledAndADeepLinkOpensTheNamedSegment() {
-        assertEquals(TaiModelCentreFragment.SEGMENT_INSTALLED, launch(null).currentSegment());
-        assertEquals(TaiModelCentreFragment.SEGMENT_GET, launch(TaiModelCentreFragment.SEGMENT_GET).currentSegment());
-        // The old segment names land on Get models.
-        assertEquals(TaiModelCentreFragment.SEGMENT_GET, launch(TaiModelCentreFragment.SEGMENT_SPEECH).currentSegment());
+    public void aLinkOpensThePageItNamesAndAnOldOneStillLands() {
+        assertEquals("no name: where a model is got", TaiModelCentreFragment.MODE_ADD, launch(null).mode());
+        assertEquals(TaiModelCentreFragment.MODE_ADD, launch(TaiModelCentreFragment.SEGMENT_GET).mode());
+        // The old segment names.
+        assertEquals(TaiModelCentreFragment.MODE_ADD, launch(TaiModelCentreFragment.SEGMENT_SPEECH).mode());
+        assertEquals(TaiModelCentreFragment.MODE_ALL, launch(TaiModelCentreFragment.SEGMENT_INSTALLED).mode());
+        assertEquals("a model's page needs its model", TaiModelCentreFragment.MODE_ALL,
+            launch(TaiModelCentreFragment.PLACE_MODEL).mode());
     }
 
     @Test
-    public void getModelsLeadsWithTheImportBarAndEndsWithHowToDownload() {
+    public void addAModelLeadsWithTheOnlineModelAndEndsWithYourOwnAndHowToDownload() {
         TaiModelCentreFragment fragment = launch(TaiModelCentreFragment.SEGMENT_GET);
         RecyclerView list = (RecyclerView) fragment.getView();
         assertNotNull(list);
         RecyclerView.Adapter<?> adapter = list.getAdapter();
         assertNotNull(adapter);
+        int count = adapter.getItemCount();
         assertEquals(TaiModelCentreAdapter.TYPE_HEADER, adapter.getItemViewType(0));
-        assertEquals(TaiModelCentreAdapter.TYPE_SEGMENTS, adapter.getItemViewType(1));
-        assertEquals(TaiModelCentreAdapter.TYPE_LINK, adapter.getItemViewType(2));
-        assertEquals(TaiModelCentreAdapter.TYPE_SETTING, adapter.getItemViewType(adapter.getItemCount() - 2));
-        assertEquals("the token", TaiModelCentreAdapter.TYPE_ACTION, adapter.getItemViewType(adapter.getItemCount() - 1));
+        assertEquals("the online model, while none is set up", TaiModelCentreAdapter.TYPE_ACTION, adapter.getItemViewType(1));
+        assertEquals("Your own", TaiModelCentreAdapter.TYPE_SECTION, adapter.getItemViewType(count - 4));
+        assertEquals(TaiModelCentreAdapter.TYPE_LINK, adapter.getItemViewType(count - 3));
+        assertEquals(TaiModelCentreAdapter.TYPE_SETTING, adapter.getItemViewType(count - 2));
+        assertEquals("the token", TaiModelCentreAdapter.TYPE_ACTION, adapter.getItemViewType(count - 1));
     }
 
     @Test
-    public void withNothingInstalledTheInstalledSegmentSaysWhereToGetOne() {
+    public void withNothingInstalledAllModelsSaysWhereToGetOne() {
         TaiModelCentreFragment fragment = launch(TaiModelCentreFragment.SEGMENT_INSTALLED);
         RecyclerView list = (RecyclerView) fragment.getView();
         assertNotNull(list);
         RecyclerView.Adapter<?> adapter = list.getAdapter();
         assertNotNull(adapter);
         assertEquals(TaiModelCentreAdapter.TYPE_HEADER, adapter.getItemViewType(0));
-        assertEquals(TaiModelCentreAdapter.TYPE_EMPTY, adapter.getItemViewType(2));
+        assertEquals(TaiModelCentreAdapter.TYPE_EMPTY, adapter.getItemViewType(1));
+        assertEquals("nothing to get on this page", 2, adapter.getItemCount());
     }
 
     private static com.termux.ai.TaiTierPolicy.Env env(com.termux.ai.TaiPlatformCaps.GpuPath path) {

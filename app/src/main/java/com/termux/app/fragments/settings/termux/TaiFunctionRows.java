@@ -172,20 +172,51 @@ final class TaiFunctionRows {
      * Whether "Use first" decides anything: some feature the online model may run also has a model on
      * this phone that can. With an online model and only a speech model here, Local would change nothing.
      */
+    /** How many models AI features lists by name before the rest go behind "All models". */
+    static final int HUB_MODELS = 5;
+
+    /** One model on AI features: its name, and where it is, its size and what uses it. */
+    static final class ModelLine {
+        @NonNull final String key;
+        @NonNull final String title;
+        @NonNull final String summary;
+        final boolean inUse;
+
+        ModelLine(@NonNull String key, @NonNull String title, @NonNull String summary, boolean inUse) {
+            this.key = key;
+            this.title = title;
+            this.summary = summary;
+            this.inUse = inUse;
+        }
+    }
+
+    /** "Local · 99 MB · Dictation": where the model is, its size when known, what uses it when anything does. */
+    @NonNull
+    static String modelSummary(@NonNull String where, @NonNull String size, @NonNull Collection<String> usedFor) {
+        StringBuilder out = new StringBuilder(where);
+        if (!size.isEmpty()) out.append(" · ").append(size);
+        if (!usedFor.isEmpty()) out.append(" · ").append(join(usedFor, ", "));
+        return out.toString();
+    }
+
+    /**
+     * The models AI features lists by name: all of them up to {@link #HUB_MODELS}. With more, the ones
+     * something uses come first and the list stops at five; the rest are behind "All models".
+     */
+    @NonNull
+    static List<ModelLine> hubModels(@NonNull List<ModelLine> all) {
+        if (all.size() <= HUB_MODELS) return all;
+        List<ModelLine> out = new ArrayList<>();
+        for (ModelLine line : all) if (line.inUse) out.add(line);
+        for (ModelLine line : all) if (!line.inUse) out.add(line);
+        return new ArrayList<>(out.subList(0, HUB_MODELS));
+    }
+
     static boolean bothCanAnswer(@NonNull TaiFunctionModels models) {
         for (TaiFunction feature : ROW_FUNCTIONS) {
             if (models.remoteModelFor(feature) != null && !models.candidates(feature).isEmpty()) return true;
         }
         return false;
-    }
-
-    /**
-     * The names the Local model row prints: all of up to three, or the first two when there are more,
-     * and the row then counts them too, "Gemma 4 E2B, Whisper Base · 5 models".
-     */
-    @NonNull
-    static List<String> namesOnRow(@NonNull List<String> names) {
-        return names.size() <= 3 ? names : names.subList(0, 2);
     }
 
     /**
@@ -321,7 +352,7 @@ final class TaiFunctionRows {
     }
 
     @NonNull
-    private static Set<String> functionNames(@NonNull Collection<TaiFunction> functions, @NonNull Labels labels) {
+    static Set<String> functionNames(@NonNull Collection<TaiFunction> functions, @NonNull Labels labels) {
         Set<String> names = new LinkedHashSet<>();
         for (TaiFunction function : functions) names.add(labels.functionName(function));
         return names;

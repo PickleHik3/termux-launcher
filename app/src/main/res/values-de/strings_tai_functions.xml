@@ -8,6 +8,10 @@
     <string name="tai_answer_local">Lokal</string>
     <string name="tai_answer_needs_model">Braucht ein Modell</string>
     <string name="tai_answer_needs_voice">Braucht eine Stimme</string>
+    <string name="tai_add_model_title">Modell hinzufügen</string>
+    <string name="tai_all_models_title">Alle Modelle</string>
+    <string name="tai_add_own_header">Dein eigenes</string>
+    <string name="tai_add_online_summary">Lässt den Assistenten, „Diktat glätten“ und die App-Kategorien über einen Dienst laufen, für den du einen Schlüssel hast. Kein Download nötig.</string>
     <string name="tai_local_none">Noch keine Modelle</string>
     <string name="tai_local_downloading">%1$d werden geladen</string>
     <string name="tai_local_paused">%1$d pausiert</string>
@@ -17,8 +21,6 @@
         <item quantity="one">%d Modell</item>
         <item quantity="other">%d Modelle</item>
     </plurals>
-    <string name="tai_fn_segment_get">Holen</string>
-    <string name="tai_fn_segments_desc">Zeigt die installierten Modelle oder weitere zum Holen</string>
     <string name="tai_fn_name_assistant">Assistent</string>
     <string name="tai_fn_name_voice_typing">Diktat</string>
     <string name="tai_fn_name_tidy_dictation">Diktat glätten</string>
@@ -55,7 +57,7 @@
     <string name="tai_fn_use_for_title">%1$s verwenden für</string>
     <string name="tai_fn_use_for_none">Keine Funktion auf diesem Handy kann dieses Modell nutzen.</string>
     <string name="tai_fn_delete_in_use">Verwendet von %1$s. Wenn du es löschst:</string>
-    <string name="tai_fn_empty_installed_summary">Hol dir ein Modell unter „Holen“ oder füge dort einen Link ein.</string>
+    <string name="tai_fn_empty_installed_summary">Hol dir eines unter „Modell hinzufügen“ oder füge dort einen Link ein.</string>
     <string name="tai_fn_group_assistants">Assistenten</string>
     <string name="tai_fn_group_speech">Sprache</string>
     <string name="tai_fn_group_voice">Vorlesen</string>

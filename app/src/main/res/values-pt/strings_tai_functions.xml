@@ -8,6 +8,10 @@
     <string name="tai_answer_local">Local</string>
     <string name="tai_answer_needs_model">Precisa de um modelo</string>
     <string name="tai_answer_needs_voice">Precisa de uma voz</string>
+    <string name="tai_add_model_title">Adicionar um modelo</string>
+    <string name="tai_all_models_title">Todos os modelos</string>
+    <string name="tai_add_own_header">O seu</string>
+    <string name="tai_add_online_summary">Roda o Assistente, Limpar ditado e Categorias de apps por um serviço do qual você tem uma chave. Nada para baixar.</string>
     <string name="tai_local_none">Nenhum modelo ainda</string>
     <string name="tai_local_downloading">%1$d baixando</string>
     <string name="tai_local_paused">%1$d em pausa</string>
@@ -18,8 +22,6 @@
         <item quantity="many">%d modelos</item>
         <item quantity="other">%d modelos</item>
     </plurals>
-    <string name="tai_fn_segment_get">Obter</string>
-    <string name="tai_fn_segments_desc">Mostra os modelos instalados ou os que você pode obter</string>
     <string name="tai_fn_name_assistant">Assistente</string>
     <string name="tai_fn_name_voice_typing">Ditado</string>
     <string name="tai_fn_name_tidy_dictation">Limpar ditado</string>
@@ -56,7 +58,7 @@
     <string name="tai_fn_use_for_title">Usar %1$s para</string>
     <string name="tai_fn_use_for_none">Nenhum recurso neste celular pode usar este modelo.</string>
     <string name="tai_fn_delete_in_use">Em uso por %1$s. Se você excluir:</string>
-    <string name="tai_fn_empty_installed_summary">Obtenha um modelo em Obter ou cole um link lá.</string>
+    <string name="tai_fn_empty_installed_summary">Obtenha um em Adicionar um modelo ou cole um link lá.</string>
     <string name="tai_fn_group_assistants">Assistentes</string>
     <string name="tai_fn_group_speech">Fala</string>
     <string name="tai_fn_group_voice">Ler em voz alta</string>

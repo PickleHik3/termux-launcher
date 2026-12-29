@@ -291,7 +291,7 @@ final class CategorySortDialogs {
         String link = null;
         Runnable onSuggestion = null;
         if (missingModel) {
-            link = context.getString(R.string.tai_model_centre_title);
+            link = context.getString(R.string.tai_add_model_title);
             suggestion = context.getString(R.string.settings_app_drawer_category_sort_get_model_hint, link);
             onSuggestion = () -> {
                 dialog.dismiss();

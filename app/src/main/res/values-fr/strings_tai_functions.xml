@@ -8,6 +8,10 @@
     <string name="tai_answer_local">Local</string>
     <string name="tai_answer_needs_model">Modèle requis</string>
     <string name="tai_answer_needs_voice">Voix requise</string>
+    <string name="tai_add_model_title">Ajouter un modèle</string>
+    <string name="tai_all_models_title">Tous les modèles</string>
+    <string name="tai_add_own_header">Le vôtre</string>
+    <string name="tai_add_online_summary">Fait tourner l’Assistant, Nettoyer la dictée et Catégories d’applis via un service dont vous avez une clé. Rien à télécharger.</string>
     <string name="tai_local_none">Aucun modèle pour l’instant</string>
     <string name="tai_local_downloading">%1$d en téléchargement</string>
     <string name="tai_local_paused">%1$d en pause</string>
@@ -18,8 +22,6 @@
         <item quantity="many">%d modèles</item>
         <item quantity="other">%d modèles</item>
     </plurals>
-    <string name="tai_fn_segment_get">Obtenir</string>
-    <string name="tai_fn_segments_desc">Afficher les modèles installés ou ceux à obtenir</string>
     <string name="tai_fn_name_assistant">Assistant</string>
     <string name="tai_fn_name_voice_typing">Dictée</string>
     <string name="tai_fn_name_tidy_dictation">Nettoyer la dictée</string>
@@ -56,7 +58,7 @@
     <string name="tai_fn_use_for_title">Utiliser %1$s pour</string>
     <string name="tai_fn_use_for_none">Aucune fonctionnalité de ce téléphone ne peut utiliser ce modèle.</string>
     <string name="tai_fn_delete_in_use">Utilisé par %1$s. Si vous le supprimez :</string>
-    <string name="tai_fn_empty_installed_summary">Prenez un modèle sous Obtenir, ou collez-y un lien.</string>
+    <string name="tai_fn_empty_installed_summary">Prenez-en un sous Ajouter un modèle, ou collez-y un lien.</string>
     <string name="tai_fn_group_assistants">Assistants</string>
     <string name="tai_fn_group_speech">Parole</string>
     <string name="tai_fn_group_voice">Lire à voix haute</string>

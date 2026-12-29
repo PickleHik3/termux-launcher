@@ -1707,7 +1707,6 @@
         <string name="termux_ai_openai_auto_load_summary_on">Load the model a request asks for, after a clean check.</string>
 
         <!-- Model centre (D2): one screen that gets, downloads and manages every model. -->
-        <string name="tai_model_centre_title">Local model</string>
         <string name="tai_centre_link_hint">Paste a Hugging Face link…</string>
         <string name="tai_centre_link_file">File</string>
         <string name="tai_centre_link_add">Add</string>
@@ -1718,7 +1717,6 @@
         <string name="tai_centre_free_space">%1$s free</string>
         <string name="tai_centre_slots">%1$d of %2$d slots busy</string>
         <string name="tai_centre_slots_waiting">%1$d of %2$d slots busy · %3$d waiting</string>
-        <string name="tai_centre_segment_installed">Installed</string>
         <string name="tai_centre_kind_chat">chat</string>
         <string name="tai_centre_kind_speech">speech</string>
         <string name="tai_centre_kind_from_link">from link</string>
@@ -1873,7 +1871,7 @@
         <!-- Choose -->
         <string name="tai_bench_section_installed">Installed</string>
         <string name="tai_bench_section_downloads">Worth a download</string>
-        <string name="tai_bench_empty_installed">No chat model is installed. Pick one under Worth a download, or get one in Local model.</string>
+        <string name="tai_bench_empty_installed">No chat model is installed. Pick one under Worth a download, or get one under Add a model.</string>
         <string name="tai_bench_processors_cpu">CPU</string>
         <string name="tai_bench_processors_both">CPU + GPU</string>
         <string name="tai_bench_row_download">download</string>
@@ -2054,7 +2052,7 @@
         <string name="tai_bench_voice_fell_back">GPU unavailable, ran on CPU</string>
         <string name="tai_bench_voice_wrong_text">Wrong text</string>
         <string name="tai_bench_voice_choose_hint">Each model runs on the CPU, and on the GPU where this phone offers it, over three recorded clips (59 s of speech).</string>
-        <string name="tai_bench_voice_empty_installed">No speech model is installed. Get one in Local model under Speech.</string>
+        <string name="tai_bench_voice_empty_installed">No speech model is installed. Get one under Add a model, in Speech.</string>
         <string name="tai_bench_phase_voice">clips</string>
         <string name="tai_bench_voice_result_speed">Speed</string>
         <string name="tai_bench_voice_result_wer">Word errors</string>
@@ -2644,7 +2642,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Play a sound when listening starts or stops.</string>
     <string name="settings_keyboard_voice_model_title">Speech model</string>
     <string name="speech_model_empty_title">No speech model installed</string>
-    <string name="speech_model_empty_summary">Dictation uses the Android recognizer until you get one in Local model.</string>
+    <string name="speech_model_empty_summary">Dictation uses the Android recognizer until you get one under Add a model.</string>
     <string name="speech_model_in_use">In use</string>
     <string name="speech_model_window_summary">%1$d-second window</string>
     <string name="speech_model_size_label">Size</string>
@@ -2685,7 +2683,7 @@
     <string name="speech_gpu_advice_recommended">Recommended</string>
     <string name="speech_gpu_advice_slower">Slower on this phone</string>
     <string name="speech_output_missing_title">No voice yet</string>
-    <string name="speech_output_missing_summary">Get the voice model in Local model to hear text read aloud</string>
+    <string name="speech_output_missing_summary">Get the voice model under Add a model to hear text read aloud</string>
     <string name="speech_output_model_title">Voice model</string>
     <string name="speech_output_voice_title">Voice</string>
     <string name="speech_output_speed_title">Speed</string>
@@ -3130,9 +3128,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, store, install, binaries, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">On-device AI</string>
     <string name="help_topic_ai_summary">Models run on the phone, and programs in the terminal reach them like any OpenAI-compatible service.</string>
-    <string name="help_topic_ai_action">Open Settings, AI features, Local model, to download a model and load it.</string>
+    <string name="help_topic_ai_action">Open Settings, AI features, Add a model, to download a model.</string>
     <string name="help_topic_ai_step1">Run tai in a terminal to talk to the model that is loaded.</string>
-    <string name="help_topic_ai_step2">Local model lists what is downloaded and what is loaded.</string>
+    <string name="help_topic_ai_step2">AI features lists your models. Open one to see whether it is loaded.</string>
     <string name="help_topic_ai_aliases">ai, on-device ai, model, llm, tai, local, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">GUI apps</string>
     <string name="help_topic_gui_apps_summary">Graphical apps from the termux-x11 repository open in the display window.</string>

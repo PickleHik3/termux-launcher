@@ -22,9 +22,10 @@ Open **Settings → AI features**. The page has three parts:
 
 - **Features**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
   and **Search by meaning**, each with what it does and where it runs now. See [Features](#features).
-- **Models**: the [**Online model**](#online-model), the [**Local model**](#local-model), which names
-  the models on this phone, and **Use first**: which of the two answers when both can. It shows once
-  an online model is set up and a model on this phone can run something the online one also can.
+- **Models**: a row for each model you have, [the online one](#online-model) once it is set up and
+  [each one on this phone](#models-on-this-phone), with what uses it; **Add a model**; and **Use
+  first**: which answers when an online and a local model both can. It shows once an online model is
+  set up and a model on this phone can run something the online one also can.
 - **Advanced**: **Benchmark**, **Local API** (**API base URL**, **Load models automatically**,
   **Require API token**, **LAN access**), **Parameters**, the global overrides such as **Idle unload**,
   10 minutes by default, **Memory limits**, **Runtime logs** and **Share diagnostics log**; see
@@ -42,7 +43,7 @@ chat feels to the model, which says so in a short line at the end of its answer 
 Setup asks how the Assistant should run. Dictation, Read aloud, Depth effects and sorting apps each ask
 for their own model the first time you use them.
 
-To get models yourself, open **Settings → AI features → Local model → Get models**. The line at the top
+To get models yourself, open **Settings → AI features → Add a model**. The line at the top
 of that page names the phone, such as "Tier 2 · 12 GB · chip · Android 15"; the tier decides what the
 launcher picks for each feature ([Device tiers](#device-tiers-and-what-automatic-picks)).
 
@@ -92,18 +93,20 @@ To keep what you dictate on the phone, use the **On-device** speech engine, and 
 model under **Local** and keep it installed, set **Raw text**, or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
 [Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
-## Local model
+## Models on this phone
 <!-- asked: how do i import a model from hugging face | deleting a model broke voice typing | how do i unload a model -->
 
-**Settings → AI features → Local model** is where every model on this phone is got, installed and
-deleted. The header repeats the phone's tier line. While a model is in memory, a card under it says
-what the model is doing and has **Unload**, or **Stop** during a reply. Two segments follow:
+**Settings → AI features** lists every model on this phone under **Models**, each with its size and
+the features that use it. With more than five, it lists five, the ones in use first, and **All
+models** has the rest.
 
-- **Installed**: every model on the phone. Each row shows a backend pill (**LiteRT** or **MNN**),
-  a "Used by:" line naming the features it serves, and an overflow menu.
-- **Get models**: the catalogue, grouped under **Assistants**, **Speech**, **Read aloud** and
-  **Search**. The import bar sits at the top, **Simultaneous downloads** and **Hugging Face token** at
-  the end.
+- **A model's row** opens its page: a backend pill (**LiteRT** or **MNN**), a "Used by:" line naming
+  the features it serves, delete, and an overflow menu. While the model is in memory, a card above
+  says what it is doing and has **Unload**, or **Stop** during a reply.
+- **Add a model** is where a model is got. The header repeats the phone's tier line. Downloads
+  that are running come next, then the **Online model** while none is set up, then the catalogue,
+  grouped under **Assistants**, **Speech**, **Read aloud** and **Search**. **Your own**, with the
+  import bar, **Simultaneous downloads** and **Hugging Face token** are at the end.
 
 The import bar takes a Hugging Face link: paste it into **Paste a Hugging Face link…** and tap
 **Add**, or tap **File** to pick a model file on the phone. **More ways to add a model → Add a
@@ -145,7 +148,7 @@ On top the picker says how the feature runs now and why. **Runs on** chooses **G
 **Answers look wrong? Use the CPU** and **Try the GPU again**, and **Check how it runs on this phone**
 measures the feature's own work.
 
-From **Local model**, **Use for…** on an installed model does the same from the other side: it lists
+From a model's page, **Use for…** does the same from the other side: it lists
 the features that model can serve.
 
 ## Device tiers and what Automatic picks

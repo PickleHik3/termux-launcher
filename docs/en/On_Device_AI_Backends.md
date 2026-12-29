@@ -536,7 +536,7 @@ Supported models:
 Not supported yet: Wan video and Stable Diffusion 3.5 (the 3.6.1 build does not wire them into the model
 type the bridge uses).
 
-**Importing.** The Local model page imports an image package like any model: paste a Hugging Face repository link
+**Importing.** The Add a model page imports an image package like any model: paste a Hugging Face repository link
 (for example `https://huggingface.co/taobao-mnn/stable-diffusion-v1-5-mnn-opencl` or
 `https://huggingface.co/taobao-mnn/MNN-Sana-Edit-V2`), or pick the package folder from the link bar's overflow
 menu, or run `tai import <folder or any file in it> [model-id]`. The importer recognises the package by its

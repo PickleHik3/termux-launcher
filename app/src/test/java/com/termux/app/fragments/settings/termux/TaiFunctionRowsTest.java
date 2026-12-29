@@ -207,12 +207,28 @@ public class TaiFunctionRowsTest {
             TaiFunctionRows.runsOn(plan(models, TaiFunction.APP_CATEGORIES)));
     }
 
-    /** The Local model row names its models while a line holds them, and counts them past that. */
+    /** A model's line on AI features: where it is, its size when known, what uses it when anything does. */
     @Test
-    public void theLocalModelRowNamesWhatALineHolds() {
-        assertEquals(Arrays.asList("A", "B", "C"), TaiFunctionRows.namesOnRow(Arrays.asList("A", "B", "C")));
-        assertEquals(Arrays.asList("A", "B"), TaiFunctionRows.namesOnRow(Arrays.asList("A", "B", "C", "D")));
-        assertTrue(TaiFunctionRows.namesOnRow(Arrays.<String>asList()).isEmpty());
+    public void aModelsLineSaysWhereItIsItsSizeAndWhatUsesIt() {
+        assertEquals("Local · 99 MB · Dictation",
+            TaiFunctionRows.modelSummary("Local", "99 MB", Arrays.asList("Dictation")));
+        assertEquals("Local · 2.4 GB", TaiFunctionRows.modelSummary("Local", "2.4 GB", Arrays.<String>asList()));
+        assertEquals("Online · Assistant, Tidy dictation",
+            TaiFunctionRows.modelSummary("Online", "", Arrays.asList("Assistant", "Tidy dictation")));
+        assertEquals("Online", TaiFunctionRows.modelSummary("Online", "", Arrays.<String>asList()));
+    }
+
+    /** AI features lists up to five models as they come; past that, the ones in use and no more than five. */
+    @Test
+    public void theHubListsFiveModelsAndPutsTheOnesInUseFirst() {
+        List<TaiFunctionRows.ModelLine> all = new ArrayList<>();
+        for (String key : Arrays.asList("a", "b", "c", "d", "e")) all.add(new TaiFunctionRows.ModelLine(key, key, "", false));
+        assertEquals("five: as they come", all, TaiFunctionRows.hubModels(all));
+        all.add(new TaiFunctionRows.ModelLine("f", "f", "", true));
+        List<TaiFunctionRows.ModelLine> shown = TaiFunctionRows.hubModels(all);
+        assertEquals(TaiFunctionRows.HUB_MODELS, shown.size());
+        assertEquals("the one in use is not the one left out", "f", shown.get(0).key);
+        assertEquals("a", shown.get(1).key);
     }
 
     /** The hub's word: Off is a choice; a feature that is on with nothing to run on says what it needs. */

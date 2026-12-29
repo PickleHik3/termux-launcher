@@ -244,11 +244,11 @@ public final class SetupProgress {
         if (settings != null && settings.getSupportFragmentManager().isStateSaved()) return;
         if (status != null && status.about == SetupStatus.About.MODELS) {
             if (settings != null) {
-                settings.openScreen(TaiModelCentreFragment.class, R.string.tai_model_centre_title, null);
+                settings.openScreen(TaiModelCentreFragment.class, R.string.tai_add_model_title, null);
                 return;
             }
             intent = SettingsActivity.createFragmentIntent(context, TaiModelCentreFragment.class,
-                R.string.tai_model_centre_title);
+                R.string.tai_add_model_title);
         } else if (status != null && status.about == SetupStatus.About.FONT) {
             if (settings != null) {
                 settings.openScreen(TermuxFontsPreferencesFragment.class,

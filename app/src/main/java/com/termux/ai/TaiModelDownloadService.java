@@ -337,7 +337,7 @@ public final class TaiModelDownloadService extends Service implements TaiDownloa
     public static PendingIntent openModelCentre(@NonNull Context context) {
         Intent intent = com.termux.app.activities.SettingsDoor.plain(context);
         intent.putExtra(SettingsActivity.EXTRA_INITIAL_FRAGMENT, MODEL_CENTRE_FRAGMENT);
-        intent.putExtra(SettingsActivity.EXTRA_INITIAL_TITLE_RES, R.string.tai_model_centre_title);
+        intent.putExtra(SettingsActivity.EXTRA_INITIAL_TITLE_RES, R.string.tai_add_model_title);
         return PendingIntent.getActivity(context, com.termux.app.notice.NotificationTap.MODEL_DOWNLOAD.code(), intent,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
