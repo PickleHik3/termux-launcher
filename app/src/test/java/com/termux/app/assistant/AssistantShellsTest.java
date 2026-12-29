@@ -339,7 +339,7 @@ public class AssistantShellsTest {
         com.termux.app.assistant.agent.tools.BashTool.Shown cut = shells.screen().show(1, "sleep 99");
         cut.end(null);
         until(((AssistantShown) cut)::isDone);
-        assertEquals("site ❯ npm test\n1 failed\n✕ 1 · 0 s\n\n❯ sleep 99\n■ 0 s\n~ $", shown());
+        assertEquals("site ❯ npm test\n1 failed\n✕ exit 1 · 0 s\n\n❯ sleep 99\n■ 0 s\n~ $", shown());
     }
 
     @Test

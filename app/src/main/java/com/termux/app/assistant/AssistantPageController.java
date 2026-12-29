@@ -74,7 +74,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     AssistantChatsView.ImeListener, AssistantModelMenu.Host {
 
     static final String PREFS = com.termux.ai.AgentAnswers.PREFS;
-    /** The user hid the page's terminal. */
+    /** The microphone's permission was asked for before. */
     private static final String KEY_MIC_ASKED = "mic_asked";
     private static final int REQUEST_MIC = 0x4153;
     /** How long a delete can be undone: as long as its notice holds, and it may first wait for another to end. */
@@ -1243,7 +1243,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             modelName(snap.defaultModel.modelId, true));
     }
 
-    /** A remote model by the server's id; a local one by its full or short name. */
+    /** A remote model by its readable name; a local one by its full or short name. */
     @NonNull
     private String modelName(@NonNull String modelId, boolean shortForm) {
         if (AssistantModelPresenter.isRemote(modelId)) return AssistantModelPresenter.remoteName(modelId);

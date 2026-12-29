@@ -196,9 +196,10 @@ public final class AssistantJob {
         long now = System.currentTimeMillis();
         // What the user took to answer is no part of its time.
         long started = state == State.RUNNING && step.state != State.RUNNING ? now : step.startedMs;
-        boolean ended = step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
+        // Of one read back from the store nobody knows when it began.
+        boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
         next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at,
-            step.shown, started, ended ? Math.max(0L, now - started) : -1L));
+            step.shown, started, timed ? Math.max(0L, now - started) : -1L));
         return new AssistantJob(next);
     }
 
@@ -244,7 +245,7 @@ public final class AssistantJob {
                     each.has("exit") ? each.getInt("exit") : null, each.optString("output", ""),
                     each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, false,
                     each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND, each.optInt("at", -1),
-                    false, 0L, each.optLong("ms", -1L)));
+                    false, -1L, each.optLong("ms", -1L)));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

@@ -60,7 +60,7 @@ final class AssistantTerminalStage {
     private final Runnable close = this::closeLater;
 
     private boolean shown, wasShown;
-    /** What {@link #shows} last said of the window. */
+    /** What {@link #canShow} last found of the window. */
     private boolean toldInView;
     private long chatId, messageId;
     /** The answer the user closed the window in; and whether the user opened the one that is. */
@@ -144,6 +144,8 @@ final class AssistantTerminalStage {
         AssistantJob.Step step = answer == 0L || job == null ? null : job.last();
         if (step == null) {
             if (working) end();
+            // The wish was for that window; the next answer's is its own.
+            if (!sheet.isWindowOpen()) usersWish = false;
             return;
         }
         messageId = answer;
@@ -198,8 +200,8 @@ final class AssistantTerminalStage {
     /** The user is done with it, or reads on in the chat: the face takes it back. */
     void dismiss() {
         usersWish = false;
-        dismissed = messageId;
         if (!sheet.isWindowOpen()) return;
+        dismissed = messageId;
         main.removeCallbacks(close);
         bot.setBearing(null);
         watch.forget();

@@ -127,6 +127,30 @@ public class AssistantTerminalStageTest {
     }
 
     @Test
+    public void readingOnWithTheTerminalClosedDoesNotKeepTheModelFromShowingIt() {
+        stage.render(1, 2, runs);
+        stage.dismiss();
+        stage.render(1, 2, runs.lastBecame(AssistantJob.State.DONE, 0, "ok").with("make test", AssistantJob.State.RUNNING, null, 0, false,
+            AssistantJob.Kind.PROGRAM, -1, true));
+        assertEquals("open", seen(2));
+    }
+
+    @Test
+    public void whatTheUserOpenedBeforeLeavingThePageIsNotOpenedInTheNextAnswer() {
+        stage.render(1, 2, runs);
+        stage.show();
+        stage.onHidden();
+        stage.onShown();
+        stage.render(1, 2, runs);
+        assertEquals("open", seen(2));
+        stage.onHidden();
+        stage.onShown();
+        stage.render(1, 0, null);
+        stage.render(1, 4, runs);
+        assertEquals("closed, opens", seen(4));
+    }
+
+    @Test
     public void whatTheModelOpenedClosesAfterTheAnswer() {
         stage.render(1, 2, shown);
         stage.render(1, 0, null);

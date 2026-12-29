@@ -64,8 +64,17 @@ public class TaiModelNamesTest {
         for (Iterator<String> ids = windows.keys(); ids.hasNext(); ) {
             String id = ids.next(), name = TaiModelNames.of(id);
             assertFalse(id, name.trim().isEmpty() || name.contains("  ") || name.contains("Claude") || name.contains("Anthropic"));
-            if (Boolean.getBoolean("names.print")) System.out.println(id + " = " + name);
         }
+    }
+
+    @Test
+    public void aModelNamedByItsFileHasTheNameWithoutTheEnding() {
+        assertEquals("Mistral 7B Instruct", TaiModelNames.of("mistral-7b-instruct.gguf"));
+        assertEquals("Gemma 3 4B IT", TaiModelNames.of("/models/gemma-3-4b-it-Q4_K_M.gguf"));
+        assertEquals("Llama 3 Instruct", TaiModelNames.of("Llama-3-Instruct.Q4_K_M.gguf"));
+        assertEquals("Qwen3 8B", TaiModelNames.of("qwen3-8b-f16.gguf"));
+        assertEquals(Arrays.asList("qwen3-8b-q4_0.gguf", "qwen3-8b-q8_0.gguf"),
+            TaiModelNames.of(Arrays.asList("qwen3-8b-q4_0.gguf", "qwen3-8b-q8_0.gguf")));
     }
 
     @Test

@@ -12,6 +12,7 @@ import android.widget.TextView;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.view.ViewCompat;
 import androidx.core.widget.ImageViewCompat;
 
@@ -19,6 +20,8 @@ import com.termux.R;
 import com.termux.ai.TaiModelNames;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +108,10 @@ final class AssistantModelMenu {
     @Nullable private Online online;
     /** All of the service's models are shown. */
     private boolean whole;
+    /** The rows' lines that count a download, by model; and what the rows were made for. */
+    @NonNull private final Map<String, TextView> counts = new HashMap<>();
+    @Nullable private AssistantModelStatus.Snapshot made;
+    @NonNull private Map<String, AssistantModelPresenter.Failure> madeWith = Collections.emptyMap();
 
     AssistantModelMenu(@NonNull AssistantPopupCard card, @NonNull Host host) {
         this.card = card;
@@ -133,7 +140,35 @@ final class AssistantModelMenu {
     /** The phone's models, or what went wrong with one, have changed. */
     void onModels(@NonNull AssistantModelStatus.Snapshot models) {
         this.models = models;
+        // A download counts every second: the rows stay, under a finger and under TalkBack.
+        if (list != null && made != null && countsOnly(made, models) && madeWith.equals(host.failures())) {
+            made = models;
+            count(models.gemmaE2b);
+            count(models.gemmaE4b);
+            return;
+        }
         refill();
+    }
+
+    /** Whether nothing but how far a download is differs. */
+    @VisibleForTesting
+    static boolean countsOnly(@NonNull AssistantModelStatus.Snapshot before, @NonNull AssistantModelStatus.Snapshot now) {
+        return alike(before.defaultModel, now.defaultModel) && alike(before.gemmaE2b, now.gemmaE2b) && alike(before.gemmaE4b, now.gemmaE4b);
+    }
+
+    private static boolean alike(@NonNull AssistantModelStatus.Entry a, @NonNull AssistantModelStatus.Entry b) {
+        return a.modelId.equals(b.modelId) && a.state.kind == b.state.kind;
+    }
+
+    private void count(@NonNull AssistantModelStatus.Entry model) {
+        TextView line = counts.get(model.modelId);
+        if (line != null) line.setText(downloading(line.getContext(), model.state));
+    }
+
+    @NonNull
+    private static String downloading(@NonNull Context c, @NonNull AssistantModelStatus.State state) {
+        return state.percent < 0 ? c.getString(R.string.assistant_model_state_downloading_unknown)
+            : c.getString(R.string.assistant_model_state_downloading, state.percent);
     }
 
     void onOnline(@NonNull Online online) {
@@ -150,6 +185,9 @@ final class AssistantModelMenu {
     private void fill() {
         Context c = list.getContext();
         list.removeAllViews();
+        counts.clear();
+        made = models;
+        madeWith = new HashMap<>(host.failures());
         String chosen = models.defaultModel.modelId;
         boolean remote = AssistantModelPresenter.isRemote(chosen);
         heading(R.string.tai_answer_online);
@@ -209,9 +247,8 @@ final class AssistantModelMenu {
             }
         }
         if (kind == AssistantModelStatus.Kind.DOWNLOADING) {
-            row(name, model.state.percent < 0 ? c.getString(R.string.assistant_model_state_downloading_unknown)
-                    : c.getString(R.string.assistant_model_state_downloading, model.state.percent), false, R.drawable.ic_assistant_close, R.string.assistant_cancel,
-                false, chosen, () -> host.cancelDownload(id));
+            counts.put(id, row(name, downloading(c, model.state), false, R.drawable.ic_assistant_close, R.string.assistant_cancel, false, chosen,
+                () -> host.cancelDownload(id)));
         } else if (AssistantModelPresenter.selectable(model.state)) {
             row(name, null, false, chosen ? R.drawable.ic_rl_check : 0, 0, false, chosen, () -> host.choose(id));
         } else {
@@ -233,8 +270,10 @@ final class AssistantModelMenu {
      * @param told the second line, in the colour of an error for {@code wrong}
      * @param does what the icon at the end stands for, where that is what a tap does; 0 for nothing to say
      * @param quiet it is no model
+     * @return the second line, null without one
      */
-    private void row(@NonNull String name, @Nullable String told, boolean wrong, @DrawableRes int icon, int does, boolean quiet, boolean chosen,
+    @Nullable
+    private TextView row(@NonNull String name, @Nullable String told, boolean wrong, @DrawableRes int icon, int does, boolean quiet, boolean chosen,
                      @Nullable Runnable tap) {
         Context c = list.getContext();
         LinearLayout row = new LinearLayout(c);
@@ -250,8 +289,8 @@ final class AssistantModelMenu {
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setText(name);
         words.addView(title);
-        if (told != null) {
-            TextView second = AssistantUi.text(c);
+        TextView second = told == null ? null : AssistantUi.text(c);
+        if (second != null) {
             AssistantUi.bodySmall(second, wrong ? palette.error : palette.onSurfaceVariant);
             second.setText(told);
             words.addView(second);
@@ -281,5 +320,6 @@ final class AssistantModelMenu {
                 androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK, c.getString(does), null);
         }
         list.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return second;
     }
 }

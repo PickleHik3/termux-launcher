@@ -33,6 +33,18 @@ public class AssistantModelMenuTest {
     }
 
     @Test
+    public void aDownloadThatGoesOnKeepsTheRows() {
+        assertTrue(AssistantModelMenu.countsOnly(at(AssistantModelStatus.Kind.DOWNLOADING, 3), at(AssistantModelStatus.Kind.DOWNLOADING, 4)));
+        assertFalse(AssistantModelMenu.countsOnly(at(AssistantModelStatus.Kind.DOWNLOADING, 99), at(AssistantModelStatus.Kind.DOWNLOADED, -1)));
+    }
+
+    private static AssistantModelStatus.Snapshot at(AssistantModelStatus.Kind kind, int percent) {
+        AssistantModelStatus.Entry two = new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E2B, new AssistantModelStatus.State(kind, percent));
+        return new AssistantModelStatus.Snapshot(two, two, new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E4B,
+            new AssistantModelStatus.State(AssistantModelStatus.Kind.NOT_DOWNLOADED, -1)));
+    }
+
+    @Test
     public void aServiceThatDoesNotSayStillHasWhatWasUsed() {
         assertEquals(Arrays.asList("e", "b"), online("e", Arrays.asList("e", "b"), NONE).shown(false));
         assertTrue(online("e", NONE, NONE).hasMore());

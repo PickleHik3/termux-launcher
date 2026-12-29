@@ -87,7 +87,7 @@ final class TerminalStep {
     static String foot(@Nullable Integer exit, long ms) {
         String time = time(ms);
         if (exit == null) return "\033[33m■ " + time + PLAIN;
-        return exit == 0 ? "\033[32m✓ " + time + PLAIN : "\033[31m✕ " + exit + " · " + time + PLAIN;
+        return exit == 0 ? "\033[32m✓ " + time + PLAIN : "\033[31m✕ exit " + exit + " · " + time + PLAIN;
     }
 
     @NonNull

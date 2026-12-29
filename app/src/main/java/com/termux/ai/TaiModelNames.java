@@ -24,6 +24,8 @@ public final class TaiModelNames {
     /** {@code us.anthropic.}, {@code global.openai.}, {@code moonshotai.}: where a cloud gets the model. */
     private static final Pattern PLACE = Pattern.compile("^(?:(?:us-gov|us|eu|apac|global|in|jp|au|ca)\\.)?[a-z][a-z0-9-]*[a-z]\\.(?=[a-z])",
         Pattern.CASE_INSENSITIVE);
+    /** {@code .gguf}, {@code .Q4_K_M.gguf}: a server of the user's own may name a model by its file. */
+    private static final Pattern FILE = Pattern.compile("(?:[-.](?:i?q\\d\\w*|b?f(?:16|32)))?\\.(?:gguf|ggml|safetensors|onnx|bin|task|litertlm)$");
     /** A day: {@code -20251001}, {@code @20251001}, {@code -2024-08-06}; and a cloud's own {@code -v1:0}. */
     private static final Pattern RELEASE = Pattern.compile("[-@](?:20\\d{6}|20\\d\\d-\\d\\d-\\d\\d)(?=$|[-:@])|-v1$|-v\\d+:\\d+$");
     /** {@code 4-5} and {@code 4p1}, where a version could not carry its point. */
@@ -89,7 +91,7 @@ public final class TaiModelNames {
     @NonNull
     private static String served(@NonNull String id) {
         String rest = id.trim().toLowerCase(Locale.ROOT);
-        rest = rest.substring(rest.lastIndexOf('/') + 1);
+        rest = FILE.matcher(rest.substring(rest.lastIndexOf('/') + 1)).replaceFirst("");
         Matcher place = PLACE.matcher(rest);
         return place.find() ? rest.substring(place.end()) : rest;
     }
