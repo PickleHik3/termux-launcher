@@ -1,16 +1,25 @@
 #!/usr/bin/env bash
-# Cases for scripts/merge-gated.sh, in throwaway repos with a stub for the checks: no Gradle, no
-# network. Each case has its own repo, so they run side by side.
+# Cases for scripts/merge-gated.sh and what it leaves to CI (unit-tests-start.sh, full-suite.sh), in
+# throwaway repos with stubs for the checks, gh and gradle-slot: no Gradle, no network. Each case has its own repo, so they run side by side.
 #   scripts/test_merge_gated.sh
 set -u
 SCRIPTS=$(cd "$(dirname "$0")" && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+# gh answers a list with $GH_RUN ("fail": it cannot) and writes down every other call.
+mkdir "$T/bin" "$T/home"; export PATH=$T/bin:$PATH HOME=$T/home GH_RUN=
+cat > "$T/bin/gh" <<'S'
+#!/bin/sh
+[ "$GH_RUN" != fail ] || exit 1
+case "$1 $2" in "run list") [ -z "$GH_RUN" ] || echo "$GH_RUN" ;; *) echo "$*" >> gh-calls ;; esac
+S
+printf '#!/bin/sh\necho "$*"\n' > "$T/bin/gradle-slot"; chmod +x "$T/bin/"*
+unset EARLY CI SUITE_EVERY_HOURS
 
 setup() { # a repo on `main` with an origin and the branches a, b, bad (own files) and c1, c2 (one file)
     R=$T/$1/repo; C=$T/$1/wt-merge-check; mkdir -p "$R/scripts"; git init -q -b main "$R"; git init -q --bare "$R.git"; cd "$R" || exit 1
-    cp "$SCRIPTS/merge-gated.sh" scripts/
+    cp "$SCRIPTS/merge-gated.sh" "$SCRIPTS/unit-tests-start.sh" "$SCRIPTS/full-suite.sh" scripts/; echo > scripts/suite-summary.py
     # The stub fails when the tree holds a file "bad", and when the tree changes while it runs.
     cat > scripts/contract-tests.sh <<'S'
 #!/usr/bin/env bash
@@ -21,7 +30,7 @@ sleep "${STUB_SLEEP:-0}"
 [ ! -e bad ]
 S
     printf '#!/bin/sh\necho none\n' > scripts/unit-tests-status.sh
-    chmod +x scripts/*.sh; echo build > .gitignore; echo 0 > shared; git add -A; git commit -qm base
+    chmod +x scripts/*.sh; printf 'build\ngh-calls\n' > .gitignore; echo 0 > shared; git add -A; git commit -qm base
     local b; for b in a b bad; do git checkout -q -b "$b" main; echo "$b" > "$b"; git add -A; git commit -qm "$b"; done
     for b in c1 c2; do git checkout -q -b "$b" main; echo "$b" > shared; git commit -qam "$b"; done
     git checkout -q main; git remote add origin "$R.git"; git push -q origin main; git fetch -q
@@ -140,6 +149,31 @@ case_review_stamp() {
     echo '{"kind": "review", "verdict": "fix-first"}' > "$CX_STATE/stamps/$(at a)"; out=$(mg a); is "fix-first: exit" $? 5
     echo '{"kind": "review", "verdict": "merge"}' > "$CX_STATE/stamps/$(at a)"; out=$(mg a); is "merge: exit" $? 0
     out=$(mg b); is "a branch that needs none" $? 0
+}
+started() { cat gh-calls 2> /dev/null | grep -c '^workflow run unit_tests.yml .*--ref main$'; rm -f gh-calls; }
+case_suite_in_ci() {
+    out=$(mg a); is "not the main working branch: none started" "$(started)" 0
+    git config claude.mainBranch main; git config claude.noReviewBranch b
+    out=$(mg --no-push b); is "not pushed: none started" "$(started)" 0
+    git push -q origin main; git config --add claude.noReviewBranch c1
+    out=$(mg c1); is "exit" $? 0; has "says so" "$out" "started CI's unit tests and lint on main"; is "started" "$(started)" 1
+}
+case_suite_start() {
+    local s=scripts/unit-tests-start.sh
+    out=$(GH_RUN="completed 239" $s main); is "a run under 4 hours old" "$(started)$out" 0
+    out=$(GH_RUN="completed 240" $s main); is "4 hours old" "$(started)" 1
+    out=$(GH_RUN="in_progress 500" $s main); is "one still going" "$(started)$out" 0
+    out=$(GH_RUN="completed 60" SUITE_EVERY_HOURS=1 $s main); is "another interval" "$(started)" 1
+    out=$(GH_RUN=fail $s main); is "GitHub unreachable: exit" $? 0; is "GitHub unreachable: none started" "$(started)" 0; has "GitHub unreachable: says so" "$out" "could not ask"
+}
+case_full_suite() {
+    local s=scripts/full-suite.sh
+    git checkout -q a; out=$($s 2>&1); is "no main working branch named: exit" $? 0
+    git config claude.mainBranch main; out=$($s 2>&1); is "unmerged: exit" $? 5; has "unmerged: says why" "$out" "CI runs the suite after the merge"
+    out=$(EARLY=1 $s 2>&1); is "EARLY=1: exit" $? 0; has "EARLY=1: it ran" "$(cat build/full-suite.log)" "testDebugUnitTest --continue"
+    git checkout -q -b new main; out=$($s 2>&1); is "merged: exit" $? 0
+    echo edit >> shared; out=$($s 2>&1); is "edits before the first commit: exit" $? 5; git checkout -q shared
+    git checkout -q b; git config --add claude.noReviewBranch b; out=$($s 2>&1); is "a branch that needs no review: exit" $? 0
 }
 case_detached() { git checkout -q --detach; out=$(mg a); is "exit" $? 64; is "no branch called HEAD" "$(git ls-remote origin refs/heads/HEAD)" ""; }
 
