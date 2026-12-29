@@ -33,6 +33,7 @@ Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the lo
 ### Fixes
 The app drawer
 - The app drawer no longer flickers as it opens together with the keyboard, and your panes and floating windows no longer jump behind it.
+- With Live blur on, your widgets no longer show blurred in the app drawer and then vanish a moment after it has opened.
 - With a Docked Dock, the keyboard no longer flashes as the app drawer opens together with it.
 - The keyboard no longer comes back for a moment after you pin an app or add it to Home from the app drawer.
 - Terminal, Assistant and Display are readable inside app drawer folders in light mode, and a folder with nothing to show no longer leaves an empty tile.
