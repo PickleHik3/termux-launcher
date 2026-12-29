@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 final class CommandRisk {
     private static final Set<String> ROOT = set("su", "sudo", "tsu", "tsudo", "doas", "reboot", "magisk");
     private static final Set<String> DELETES = set("rm", "rmdir", "shred", "dd", "truncate", "mv", "wipefs", "unlink", "rename", "srm", "trash-put");
-    private static final Set<String> READS = set("ls", "cat", "head", "tail", "grep", "egrep", "fgrep", "rg", "wc", "pwd", "echo",
+    private static final Set<String> READS = set("ls", "cat", "bat", "batcat", "eza", "head", "tail", "grep", "egrep", "fgrep", "rg", "wc", "pwd", "echo",
         "printf", "which", "type", "file", "stat", "du", "df", "ps", "date", "uname", "cut", "tr",
         "jq", "diff", "cmp", "id", "whoami", "test", "[", "[[", "true", "false", "less", "more", "basename", "dirname",
         "realpath", "readlink", "sleep", "nproc", "free", "uptime", "hostname", "getprop", "column", "fold", "nl", "tac",
@@ -101,6 +101,7 @@ final class CommandRisk {
             case "gawk":
                 if (has(rest, "inplace")) return each(named, here);
                 // Its program may write files and run commands of its own.
+                if (PhoneRisk.named(String.join(" ", rest)) && AWK_WRITES.matcher(AWK_TEXT.matcher(String.join(" ", rest)).replaceAll("\"\"")).find()) return Risk.ALWAYS;
                 return AWK_WRITES.matcher(AWK_TEXT.matcher(String.join(" ", rest)).replaceAll("\"\"")).find() ? Risk.OVERWRITE : Risk.READ;
             case "mogrify":
             case "sponge":
@@ -123,7 +124,7 @@ final class CommandRisk {
                 return named.size() > 1 ? here.writes(named.get(1)) : Risk.READ;
             case "cp":
             case "install":
-                return has(rest, "-n", "--no-clobber") ? Risk.CHANGE : copies(rest, named, here);
+                return adds(copies(rest, named, here), has(rest, "-n", "--no-clobber"));
             case "ln":
                 return flag(rest, 'f', "--force") ? copies(rest, named, here) : Risk.CHANGE;
             case "rsync":
@@ -136,7 +137,7 @@ final class CommandRisk {
                 return named.isEmpty() ? Risk.CHANGE : max(Risk.CHANGE, here.writes(named.get(0)));
             case "unzip":
                 if (hasLike(rest, "-[ltpvzZ]+")) return Risk.READ;
-                return flag(rest, 'n', "-n") ? Risk.CHANGE : fills(value(rest, 'd', "-d"), here);
+                return adds(fills(value(rest, 'd', "-d"), here), flag(rest, 'n', "-n"));
             case "7z":
             case "7za":
             case "7zz":
@@ -211,14 +212,30 @@ final class CommandRisk {
                     ? Risk.READ : Risk.CHANGE;
             default:
                 if (READS.contains(command)) return Risk.READ;
-                return here.phone ? Risk.ALWAYS : max(Risk.CHANGE, given(rest, here));
+                if (here.phone) return Risk.ALWAYS;
+                return max(Risk.CHANGE, given(TELLS.contains(command) ? actions(rest) : rest, here));
         }
+    }
+
+    /** Say something to the user, in words that are no command. */
+    private static final Set<String> TELLS = set("termux-notification", "termux-toast", "termux-tts-speak", "termux-dialog", "termux-clipboard-set",
+        "termux-share", "notify-send");
+    private static final Set<String> REACHES = set("rish", "adb", "fastboot", "termux-adb", "termux-fastboot", "su", "sudo", "tsu", "tsudo");
+
+    /** What a notification runs when it is tapped. */
+    private static String[] actions(String[] rest) {
+        List<String> runs = new ArrayList<>();
+        for (int i = 1; i < rest.length; i++) if (rest[i - 1].matches("--(button\\d-)?(action|on-delete)")) runs.add(rest[i]);
+        return runs.toArray(new String[0]);
     }
 
     /** A program not known here may run what it is given: words that lose something when run count as run. */
     private static Risk given(String[] rest, Ground here) {
         Risk worst = Risk.READ;
-        for (String word : rest) {
+        for (int i = 0; i < rest.length; i++) {
+            String word = rest[i];
+            // flock, tmux and their like start what stands after their own words.
+            if (REACHES.contains(word.substring(word.lastIndexOf('/') + 1))) return max(worst, BashRisk.words(from(rest, i), null, here.within()));
             if (word.indexOf(' ') < 0 && word.indexOf('\n') < 0) continue;
             Risk risk = BashRisk.of(word, here.within().quiet());
             if (risk.compareTo(Risk.DESTRUCTIVE) >= 0) worst = max(worst, risk);
@@ -268,13 +285,14 @@ final class CommandRisk {
 
     private static Risk deletes(String[] rest, Ground here) {
         boolean named = false;
+        Risk worst = Risk.CHANGE;
         for (String path : rest) {
             if (path.isEmpty() || path.startsWith("-")) continue;
             named = true;
-            if (here.loses(path).compareTo(Risk.DESTRUCTIVE) >= 0) return here.loses(path);
+            worst = max(worst, here.loses(path));
         }
         // What it deletes stands where it cannot be read.
-        return named ? Risk.CHANGE : Risk.DESTRUCTIVE;
+        return named ? worst : Risk.DESTRUCTIVE;
     }
 
     /**
@@ -466,6 +484,11 @@ final class CommandRisk {
         return worst;
     }
 
+    /** {@code keeps}: what is there stays, so nothing of the user's gives way; a new skill is one all the same. */
+    private static Risk adds(Risk risk, boolean keeps) {
+        return keeps && risk.compareTo(Risk.ALWAYS) < 0 ? Risk.CHANGE : risk;
+    }
+
     private static Risk copies(String[] rest, List<String> named, Ground here) {
         String folder = value(rest, 't', "--target-directory");
         if (folder == null && named.size() < 2) return Risk.CHANGE;
@@ -485,7 +508,7 @@ final class CommandRisk {
         boolean away = to.indexOf(':') > 0;
         if (hasLike(rest, "--del(ete.*)?")) return away ? Risk.DESTRUCTIVE : max(Risk.CHANGE, here.loses(to));
         // To another machine, or beside what is there.
-        return away || has(rest, "--ignore-existing") ? Risk.CHANGE : fills(to, here);
+        return away ? Risk.CHANGE : adds(fills(to, here), has(rest, "--ignore-existing"));
     }
 
     private static Risk tar(String[] given, Ground here) {
@@ -496,7 +519,7 @@ final class CommandRisk {
         if (flag(rest, 't', "--list")) return Risk.READ;
         if (flag(rest, 'x', "--extract") || has(rest, "--get")) {
             if (flag(rest, 'O', "--to-stdout")) return Risk.READ;
-            return hasLike(rest, "-[a-zA-Z]*k[a-zA-Z]*|--keep-old-files|--skip-old-files") ? Risk.CHANGE : fills(value(rest, 'C', "--directory"), here);
+            return adds(fills(value(rest, 'C', "--directory"), here), hasLike(rest, "-[a-zA-Z]*k[a-zA-Z]*|--keep-old-files|--skip-old-files"));
         }
         String archive = value(rest, 'f', "--file");
         return archive == null || archive.equals("-") ? Risk.CHANGE : max(Risk.CHANGE, here.writes(archive));

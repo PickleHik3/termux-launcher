@@ -104,6 +104,32 @@ public final class BashRisk {
         return lines;
     }
 
+    /**
+     * The risk of typing {@code text} at a program that runs, which may be a shell or Python: the worse of the two.
+     * {@code reaching}: a shell of adb's or root's is open there.
+     */
+    @NonNull
+    public static Risk typed(@NonNull String text, boolean reaching, @NonNull ToolContext context) {
+        Ground from = Ground.start(Ground.look(context), false, null);
+        Risk worst = guess(text, reaching ? from.phone() : from);
+        if (reaching) worst = max(worst, Risk.ALWAYS);
+        try {
+            Risk python = PythonRisk.of("import os, shutil, subprocess\n" + text, Ground.start(Ground.look(context), false, null));
+            if (python.compareTo(Risk.OVERWRITE) >= 0) worst = max(worst, python);
+        } catch (RuntimeException | StackOverflowError e) {
+            worst = max(worst, Risk.DESTRUCTIVE);
+        }
+        return worst;
+    }
+
+    /** Whether {@code text} leaves a shell of adb's or root's open to be typed into. */
+    public static boolean opensReaching(@NonNull String text) {
+        return REACHING.matcher(text).find();
+    }
+
+    private static final Pattern REACHING = Pattern.compile("(^|[;&|\\n])[ \\t]*(\\S*/)?(rish|tsu|su( +-| +\\w+)?|sudo +(-[is]|su)"
+        + "|(termux-)?adb( +-s +\\S+)? +shell( +su)?)[ \\t]*(\\n|$)");
+
     /** Whether it changes a setting or the look of the launcher, which the launcher tool does with Undo. */
     public static boolean setsLauncher(@NonNull String command) {
         return SETS_LAUNCHER.matcher(command.replaceAll("[\"'\\\\]", "")).find();
@@ -397,6 +423,12 @@ public final class BashRisk {
         for (int i = 0; i < words.length; i++) {
             if (ASSIGNS.matcher(words[i]).matches()) continue;
             String name = name(words[i]);
+            if (name.startsWith("$")) {
+                Risk held = held(words[i], from(words, i + 1), input, here);
+                if (held != null) return held;
+            }
+            // Termux has the two under names of its own as well.
+            if (name.matches("termux-(adb|fastboot)")) name = name.substring(7);
             if (LEADS.contains(name)) {
                 int options = options(name, words, i + 1);
                 // Only asks what the name stands for.
@@ -441,7 +473,7 @@ public final class BashRisk {
                     continue;
                 case "source":
                 case ".":
-                    return rest.length == 0 ? Risk.READ : max(Risk.CHANGE, script(rest[0], true, here));
+                    return rest.length == 0 ? Risk.READ : max(unseen(rest[0], here), script(rest[0], true, here));
                 case "eval":
                     return of(String.join(" ", rest), here.within());
                 case "trap":
@@ -464,6 +496,27 @@ public final class BashRisk {
             return max(scripts, risk);
         }
         return Risk.READ;
+    }
+
+    /** A program the command holds under a name, as {@code $ADB}: judged for each value it was given. Null when it was given none. */
+    @Nullable
+    private static Risk held(String word, String[] rest, @Nullable Supplier<String> input, Ground here) {
+        Risk worst = null;
+        for (String value : here.filled(word)) {
+            if (value.equals(word) || value.startsWith("$")) continue;
+            String[] program = value.trim().split("\\s+");
+            String[] all = Arrays.copyOf(program, program.length + rest.length);
+            System.arraycopy(rest, 0, all, program.length, rest.length);
+            Risk risk = words(all, input, here.within());
+            worst = worst == null ? risk : max(worst, risk);
+        }
+        // It could be any the command names.
+        return worst == null && PhoneRisk.named(here.told) ? Risk.ALWAYS : worst;
+    }
+
+    /** The least a script does that is run by its name: in a shell of adb's or root's, one nobody can read asks. */
+    private static Risk unseen(String named, Ground here) {
+        return here.phone && here.text(named) == null ? Risk.ALWAYS : Risk.CHANGE;
     }
 
     /** Their words go where their output does, or they only read them: what they write is judged where it lands. */
@@ -493,6 +546,10 @@ public final class BashRisk {
         }
         // A package of skills writes them.
         if (name.matches("tlstore|tl") && CommandRisk.has(rest, "install") && CommandRisk.hasLike(rest, ".*skill.*")) return here.hit("skill");
+        // One that works in a folder of theirs may change anything there; a download lands there.
+        if ((!LANDS.contains(name) || name.matches("curl|wget")) && !name.matches("true|cd|export|set|kill|pkill|killall") && here.lasting(".", false, null)) {
+            return here.hit(".");
+        }
         if (LANDS.contains(name)) return Risk.READ;
         boolean makes = name.matches("mkdir|touch|mkfifo|mknod|sponge|ln");
         boolean runs = programmed && !name.matches("vim|nvim|vi|ex|ed|emacs|nano");
@@ -516,34 +573,56 @@ public final class BashRisk {
         for (int i = 0; i + 1 < rest.length && told == null; i++) if (rest[i].matches("-[a-z]*c")) told = rest[i + 1];
         if (told == null && rest.length == 0 && input != null) told = input.get();
         // Open to be typed into, or given a script nobody sees here.
-        return told == null ? Risk.ALWAYS : of(told, here.phone());
+        return told == null ? Risk.ALWAYS : there(told, input, here);
     }
+
+    /** What a shell of adb's or root's is told, and what is written into a shell started in it. */
+    private static Risk there(String told, @Nullable Supplier<String> input, Ground here) {
+        Risk risk = of(told, here.phone());
+        if (!OPENS.matcher(told).matches()) return risk;
+        String given = input == null ? null : input.get();
+        return max(Risk.ALWAYS, given == null ? risk : max(risk, of(given, here.phone())));
+    }
+
+    /** Only a shell, to be told more. */
+    private static final Pattern OPENS = Pattern.compile("\\s*(\\S*/)?(su|sh|bash|mksh)(\\s+-[a-z]*)?\\s*");
 
     private static Risk adb(String[] rest, @Nullable Supplier<String> input, Ground here) {
         int at = 0;
         while (at < rest.length && rest[at].startsWith("-")) at += rest[at].matches("-[sHPtL]") ? 2 : 1;
+        // It waits first, and then does the rest.
+        while (at < rest.length && rest[at].startsWith("wait-for-") && at + 1 < rest.length) at++;
         String[] told = from(rest, at);
         if (told.length == 0 || !told[0].matches("shell|exec-out|exec-in")) return PhoneRisk.adb(told, here);
         int from = 1;
         while (from < told.length && told[from].startsWith("-")) from += told[from].equals("-e") ? 2 : 1;
-        if (from < told.length) return of(String.join(" ", from(told, from)), here.phone());
+        if (from < told.length) return there(String.join(" ", from(told, from)), input, here);
         return phone(new String[0], input, here);
     }
 
     /** Root asks whatever it is for, and does not do what is never done. */
     private static Risk root(String name, String[] rest, @Nullable Supplier<String> input, Ground here) {
-        Risk told;
-        String text = CommandRisk.value(rest, 'c', "--command");
-        if (text != null) told = of(text, here.phone());
-        else if (name.matches("sudo|tsudo|doas")) {
+        Risk told = Risk.ALWAYS;
+        if (name.matches("sudo|tsudo|doas")) {
             int at = 0;
             while (at < rest.length && rest[at].startsWith("-")) at += rest[at].matches("-[ugpCDhRrTt]") ? 2 : 1;
-            told = words(from(rest, at), input, here.phone());
-        } else {
-            String given = input == null ? null : input.get();
-            told = given == null ? Risk.ALWAYS : of(given, here.phone());
+            return max(told, words(from(rest, at), input, here.phone()));
         }
-        return max(told, Risk.ALWAYS);
+        int user = 0;
+        while (user < rest.length && rest[user].startsWith("-") && !rest[user].matches("-[a-z]*c|--command")) user++;
+        if (user < rest.length && !rest[user].startsWith("-")) {
+            // su USER command: the words after the user's name.
+            if (user + 1 < rest.length) told = max(told, words(from(rest, user + 1), input, here.phone()));
+        }
+        for (int i = 0; i + 1 < rest.length; i++) {
+            if (!rest[i].matches("-[a-z]*c|--command")) continue;
+            told = max(told, of(rest[i + 1], here.phone()));
+            // Through adb its quotes are gone, and the command is all that follows.
+            if (i + 2 < rest.length) told = max(told, words(from(rest, i + 1), input, here.phone()));
+            return told;
+        }
+        String given = input == null ? null : input.get();
+        return given == null ? told : max(told, of(given, here.phone()));
     }
 
     /** Whether the program in {@code rest}, a file or written out, names what reaches past the app. */
@@ -590,9 +669,9 @@ public final class BashRisk {
         }
         if (text) return at < rest.length ? of(rest[at], here.within()) : Risk.READ;
         if (at < rest.length && name(rest[at]).equals("rish")) return phone(from(rest, at + 1), input, here);
-        if (at < rest.length && !reads && !rest[at].equals("-")) return max(Risk.CHANGE, script(rest[at], true, here));
+        if (at < rest.length && !reads && !rest[at].equals("-")) return max(unseen(rest[at], here), script(rest[at], true, here));
         String given = input == null ? null : input.get();
-        return given == null ? Risk.CHANGE : max(Risk.CHANGE, of(given, here.within()));
+        return given == null ? here.phone ? Risk.ALWAYS : Risk.CHANGE : max(Risk.CHANGE, of(given, here.within()));
     }
 
     /** {@code xargs} and {@code parallel}: a command and what it is handed, which nobody sees here. */
@@ -626,11 +705,12 @@ public final class BashRisk {
     /** What the script {@code named} does, READ when it is none that can be read. */
     private static Risk script(String named, boolean byShell, Ground here) {
         String text = here.tooDeep() ? null : here.text(named);
-        if (text == null) return Risk.READ;
+        // Too long or too deep to be followed, it is still looked through for those names.
+        if (text == null) return here.look.reaches(here.whole(named)) ? Risk.ALWAYS : Risk.READ;
         String first = text.startsWith("#!") ? text.substring(0, Math.max(0, text.indexOf('\n'))) : "";
         if (!byShell && (named.endsWith(".py") || first.contains("python"))) return PythonRisk.of(text, here.script(named));
         if (!byShell && !named.endsWith(".sh") && !named.endsWith(".bash") && !named.endsWith(".zsh")
-            && !first.endsWith("sh") && !first.contains("sh ")) return Risk.READ;
+            && !first.endsWith("sh") && !first.contains("sh ")) return first.isEmpty() ? Risk.READ : script(Risk.READ, text, here.script(named));
         int slash = named.lastIndexOf('/');
         Ground within = here.script(named);
         within.told = within.told + "\n" + text;
@@ -659,7 +739,7 @@ public final class BashRisk {
 
     private static Risk program(String named, Ground here) {
         String text = here.tooDeep() ? null : here.text(named);
-        return text == null ? Risk.CHANGE : max(Risk.CHANGE, PythonRisk.of(text, here.script(named)));
+        return text == null ? here.look.reaches(here.whole(named)) ? Risk.ALWAYS : Risk.CHANGE : max(Risk.CHANGE, PythonRisk.of(text, here.script(named)));
     }
 
     /** {@code /usr/bin/rm} is {@code rm}. */

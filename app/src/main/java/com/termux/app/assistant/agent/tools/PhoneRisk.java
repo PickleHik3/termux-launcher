@@ -20,11 +20,13 @@ final class PhoneRisk {
     private static final Set<String> ANDROID = CommandRisk.set("am", "pm", "cmd", "svc", "settings", "setprop", "dumpsys", "wm", "input", "content",
         "service", "device_config", "dpm", "appops", "ime", "sm", "logcat", "screencap", "app_process", "monkey", "recovery", "resetprop",
         "bootctl", "shutdown", "halt", "poweroff", "setenforce", "wipe", "flash_image", "heimdall", "fastboot", "mke2fs", "make_f2fs");
+    /** Change how the phone's storage is divided, or empty it. */
+    private static final Set<String> PARTS = CommandRisk.set("sgdisk", "gdisk", "fdisk", "sfdisk", "parted", "blkdiscard", "wipefs", "tune2fs", "resize2fs");
     /** Reach past what the app itself may do. */
     private static final Pattern REACHES = Pattern.compile(
-        "(?<![\\w$.-])(rish|adb|fastboot|su|tsu|sudo|tsudo|doas)(?![\\w-]|\\.[A-Za-z])");
+        "(?<![\\w$.-])((?:termux-)?adb|rish|(?:termux-)?fastboot|su|tsu|sudo|tsudo|doas)(?![\\w-]|\\.[A-Za-z])");
     /** A program that is itself to be worked out: {@code $R -c reboot}. */
-    private static final Pattern HELD = Pattern.compile("(^|[;&|\\n(])\\s*\"?\\$[({\\w]");
+    private static final Pattern HELD = Pattern.compile("(^|[;&|\\n(])[ \\t]*+\"?\\$[({\\w]");
     /** Erases all of the phone, however it is asked for. */
     private static final Pattern ERASES = Pattern.compile("MASTER_CLEAR|FACTORY_RESET|--wipe[_-]data", Pattern.CASE_INSENSITIVE);
     /** Something a screen is opened for that is more than to look. */
@@ -55,16 +57,18 @@ final class PhoneRisk {
         if (program.startsWith("mkfs") || program.equals("mke2fs") || program.equals("make_f2fs")) {
             for (String word : rest) if (partition(word)) return never(here);
         }
-        if (!ANDROID.contains(program)) return null;
-        if (ERASES.matcher(words(rest)).find()) {
-            return never(here);
+        if (PARTS.contains(program) && !CommandRisk.has(rest, "-l", "--list", "-p", "--print", "print")) {
+            for (String word : rest) for (String each : here.filled(word)) if (partition(each)) return never(here);
         }
+        if (!ANDROID.contains(program)) return null;
+        // A name may hold the half of it that tells.
+        for (String word : rest) for (String each : here.filled(word)) if (ERASES.matcher(each).find()) return never(here);
         List<String> named = CommandRisk.named(rest);
         String verb = named.isEmpty() ? "" : named.get(0);
         String next = named.size() > 1 ? named.get(1) : "";
         switch (program) {
             case "fastboot":
-                return fastboot(rest, verb, here);
+                return fastboot(rest, here);
             case "heimdall":
             case "flash_image":
             case "wipe":
@@ -73,7 +77,15 @@ final class PhoneRisk {
             case "dumpsys":
                 // What it prints goes to the model's service.
                 return verb.matches("notification|account|clipboard|telephony.*|sms|content") ? Risk.ALWAYS
+                    : verb.equals("deviceidle") && named.size() > 1 && !next.equals("get") ? Risk.ALWAYS
                     : CommandRisk.has(rest, "set", "reset", "unplug", "disable", "enable", "force-idle", "whitelist", "--reset") ? Risk.ALWAYS : Risk.READ;
+            case "appops":
+                return verb.matches("get|query-op") ? Risk.READ : asks(here, "Changes what an app may do: " + words(rest));
+            case "service":
+                return verb.matches("list|check") ? Risk.READ : asks(here, null);
+            case "monkey":
+                // One tap on an app's own first screen is how it is opened from here; more of them press anything.
+                return rest.length > 0 && rest[rest.length - 1].equals("1") && CommandRisk.has(rest, "-p") ? Risk.CHANGE : asks(here, null);
             case "logcat":
                 return CommandRisk.has(rest, "-c", "--clear") ? Risk.CHANGE : Risk.READ;
             case "settings":
@@ -145,8 +157,11 @@ final class PhoneRisk {
         }
     }
 
-    private static Risk fastboot(String[] rest, String verb, Ground here) {
-        if (CommandRisk.has(rest, "-w")) return never(here);
+    private static Risk fastboot(String[] rest, Ground here) {
+        if (CommandRisk.has(rest, "-w") || CommandRisk.hasLike(rest, "--(set-active|wipe).*|-a")) return never(here);
+        int at = 0;
+        while (at < rest.length && rest[at].startsWith("-")) at += rest[at].matches("-[sSbcikt]|--slot") ? 2 : 1;
+        String verb = at < rest.length ? rest[at] : "";
         if (verb.isEmpty() || verb.matches("devices|getvar|help")) return Risk.READ;
         return verb.matches("reboot.*|continue") ? asks(here, RESTARTS) : never(here);
     }
@@ -181,7 +196,8 @@ final class PhoneRisk {
 
     /** Opening something to look at is what a user asks for all day; the rest asks. */
     private static Risk activity(String[] rest, String verb, Ground here) {
-        if (verb.matches("|help|get-current-user|stack|to-uri|to-intent-uri")) return Risk.READ;
+        if (verb.matches("|help|get-current-user|to-uri|to-intent-uri")) return Risk.READ;
+        if (verb.equals("stack") && CommandRisk.has(rest, "list", "info")) return Risk.READ;
         if (!verb.matches("start|start-activity")) {
             return asks(here, verb.matches("force-stop|kill") ? "Ends the app " + rest[rest.length - 1] : null);
         }

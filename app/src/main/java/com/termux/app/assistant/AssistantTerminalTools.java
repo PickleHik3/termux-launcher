@@ -78,6 +78,8 @@ final class AssistantTerminalTools {
 
     /** A tool of this class: the page is told where each call works. */
     abstract static class Tool implements AgentTool {
+        /** The terminals with a shell of adb's or root's open in them; it ends with the process, as they do. */
+        private static final java.util.Set<String> REACHING = java.util.concurrent.ConcurrentHashMap.newKeySet();
         @NonNull final AssistantTerminal terminal;
 
         Tool(@NonNull AssistantTerminal terminal) {
@@ -111,8 +113,24 @@ final class AssistantTerminalTools {
         @NonNull
         Risk typed(@NonNull String text, @NonNull JSONObject args, @NonNull ToolContext context) {
             int pane = pane(args);
-            Risk risk = BashRisk.of(text, false, context);
+            Risk risk = judged(text, args, context);
             return pane != 0 && terminal.isShared(context.chatId, pane) && risk != Risk.NEVER ? Risk.ALWAYS : risk;
+        }
+
+        /** What the words would do, whoever's terminal it is. */
+        @NonNull
+        private Risk judged(@NonNull String text, @NonNull JSONObject args, @NonNull ToolContext context) {
+            return BashRisk.typed(text, REACHING.contains(where(pane(args), context)), context);
+        }
+
+        private static String where(int pane, ToolContext context) {
+            return context.chatId + ":" + pane;
+        }
+
+        /** What was typed may have opened a shell that reaches past the app, or left it. */
+        void typedInto(@NonNull String text, @NonNull JSONObject args, @NonNull ToolContext context) {
+            if (BashRisk.opensReaching(text)) REACHING.add(where(pane(args), context));
+            else if (text.trim().matches("(?i)exit|logout|ctrl\\+d")) REACHING.remove(where(pane(args), context));
         }
 
         /** What is typed, for {@link #asksEachTime}; empty where nothing is. */
@@ -125,7 +143,7 @@ final class AssistantTerminalTools {
         @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
             String text = typed(args);
             return BashRisk.setsLauncher(text) || BashTool.savesLasting(text, false, context) || place(args, context).usersOwn
-                && BashRisk.of(text, false, context).compareTo(Risk.DESTRUCTIVE) >= 0;
+                && judged(text, args, context).compareTo(Risk.DESTRUCTIVE) >= 0;
         }
 
         /** Why it cannot be done in the pane it names, for the model; null when it can. */
@@ -216,6 +234,7 @@ final class AssistantTerminalTools {
             @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
                 int pane = pane(args);
                 boolean own = pane == 0 || terminal.isShared(context.chatId, pane);
+                typedInto(command(args), args, context);
                 return told(terminal.run(context.chatId, pane, command(args),
                     own ? COMMAND_WAIT_MS : PANE_WAIT_MS, context.cancelled), context);
             }
@@ -246,6 +265,7 @@ final class AssistantTerminalTools {
             }
 
             @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
+                typedInto(text(args), args, context);
                 return told(terminal.type(context.chatId, pane(args), keys(text(args)), context.cancelled), context);
             }
 

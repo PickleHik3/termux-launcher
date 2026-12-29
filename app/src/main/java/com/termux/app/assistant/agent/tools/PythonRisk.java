@@ -47,13 +47,13 @@ final class PythonRisk {
     /** Takes a file apart into a list, which may be one of the user's files. */
     private static final Pattern LISTS = Pattern.compile("\\b(json|pickle|yaml)\\s*\\.\\s*(load|loads|safe_load)\\s*\\(|\\b(DictReader|reader|readlines|splitlines)\\s*\\("
         + "|\\bread(_text)?\\(\\)(\\s*\\.\\s*r?strip\\(\\))?\\s*\\.\\s*split\\(|\\bin\\s+open\\s*\\(");
-    private static final Pattern OPENED = Pattern.compile("\\bopen\\b[^\\n]*\\)\\s*as\\s+(\\w+)");
+    private static final Pattern OPENED = Pattern.compile("\\bopen\\b[^\\n]{0,300}\\)\\s*as\\s+(\\w+)");
     private static final Pattern GOES_THROUGH = Pattern.compile("\\bin\\s+(\\w+)");
     private static final int DEEP = 6;
     /** A call that changes a file, or starts something that may. */
     private static final Pattern WRITES = Pattern.compile("(?<!stdout\\.)(?<!stderr\\.)\\b(write\\w*|unlink|rmdir|rmtree|remove\\w*|rename\\w*"
         + "|os\\.replace|move|copy\\w*|symlink\\w*|link|hardlink_to|mkdir|makedirs|touch|truncate|dump|extractall|unpack_archive|system|popen|run"
-        + "|Popen|call|check_call|check_output|chmod|execute\\w*|commit)\\s*\\(|\\bopen\\s*\\([^\\n]*?[\"'][rbt+]*[wax+][rbt+]*[\"']");
+        + "|Popen|call|check_call|check_output|chmod|urlretrieve|extract|execute\\w*|commit)\\s*\\(|\\bopen\\s*\\([^\\n]{0,300}?[\"'][rbt+]*[wax+][rbt+]*[\"']");
 
     private final String code;
     /** The code with the inside of its strings and its comments blotted out, every sign where it was. */
@@ -113,6 +113,8 @@ final class PythonRisk {
         for (Matcher call = CALL.matcher(shape); call.find(); ) {
             int open = call.end() - 1;
             if (fellow[open] < 0 || defines(call.start())) continue;
+            // Too much to look through while somebody waits: it asks.
+            if (here.lost(1)) return Risk.DESTRUCTIVE;
             int before = here.why == null ? 0 : here.why.size();
             shown = null;
             Risk risk = call(call.start(1), call.group(1), open);
@@ -190,6 +192,8 @@ final class PythonRisk {
 
     /** A command it runs, given as one text or as a list of words. */
     private Risk runs(int[] what) {
+        // cmd = [...], and then run(cmd).
+        for (int i = 0; i < DEEP && values.containsKey(shape.substring(what[0], what[1]).trim()); i++) what = values.get(shape.substring(what[0], what[1]).trim());
         int start = skip(what[0]);
         if (here.tooDeep() || start >= what[1]) return Risk.CHANGE;
         char first = shape.charAt(start);
