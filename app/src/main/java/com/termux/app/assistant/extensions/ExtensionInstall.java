@@ -140,7 +140,7 @@ public final class ExtensionInstall {
             + " && { " + check + " || { echo \"Node.js is still older than " + NODE_MAJOR + "." + NODE_MINOR
             + ": run pkg upgrade, then try again.\"; false; }; }"
             + " && " + InstallScript.sayWhichIfFails("npm install --prefix " + ExtensionScripts.quoted(folder.getPath())
-            + " --ignore-scripts --no-audit --no-fund --save-exact " + PI + "@" + PI_VERSION, "pi " + PI_VERSION);
+            + " --git=git --ignore-scripts --no-audit --no-fund --save-exact " + PI + "@" + PI_VERSION, "pi " + PI_VERSION);
     }
 
     /**
