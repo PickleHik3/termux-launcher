@@ -175,6 +175,15 @@ and in the source files' own headers. The same texts are in the app's
   - [Tokyo Night](https://github.com/folke/tokyonight.nvim) — Apache-2.0
     (`LICENSES/Apache-2.0.txt`) — Copyright Folke Lemaitre.
 
+## Downloaded on request
+
+Not part of the APK: fetched only when the user asks for it.
+
+- **[pi](https://pi.dev)** (`@earendil-works/pi-coding-agent` 1.12.0) — MIT — Copyright Mario
+  Zechner and contributors. What the Assistant's extension host loads pi's extensions with, installed
+  by npm into `~/.assistant/extension-host` with its dependencies, each under its own license. The
+  host (`app/src/main/assets/assistant/extension-host/host.mjs`) is this project's own.
+
 ## Runtime libraries
 
 The Android application also uses these independently maintained libraries:
