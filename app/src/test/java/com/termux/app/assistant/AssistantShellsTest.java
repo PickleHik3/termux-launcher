@@ -44,6 +44,8 @@ public class AssistantShellsTest {
         private final StringBuilder waiting = new StringBuilder();
         /** It leaves a line it refuses standing at the new prompt, and drops one without a mark. */
         private boolean fish;
+        /** Something of the user's leaves the first line it is given unfinished. */
+        private boolean leavesOpen;
         private String prompt = "~ $ ";
 
         Bash(boolean ownMarks, long startMs) {
@@ -91,7 +93,7 @@ public class AssistantShellsTest {
                     print(String.valueOf(c));
                 } else if (fish && line.indexOf("; do ") > 0) {
                     print("\r\nfish: 'do' is no command\r\n\033]133;A\007~ $ " + line);
-                } else if (line.chars().filter(q -> q == '\'').count() % 2 == 1) {
+                } else if (leavesOpen && line.indexOf("shell-integration") > 0 || line.chars().filter(q -> q == '\'').count() % 2 == 1) {
                     line.append('\n');
                     print("\r\n> ");
                 } else {
@@ -107,7 +109,7 @@ public class AssistantShellsTest {
                 prompt(0);
                 return;
             }
-            if (command.contains("termux-launcher.bash")) {
+            if (command.equals(AssistantShells.FIRST_LINE.replace("\r", ""))) {
                 loaded = true;
                 print("\033[H\033[2J\033[3J");
             } else {
@@ -249,6 +251,23 @@ public class AssistantShellsTest {
                 throw new AssertionError(e);
             }
         }
+    }
+
+    /** Seen with fish and autopair: a closed bracket too many kept the line open, and the command became its second line. */
+    @Test
+    public void theFirstLineHoldsNothingAPluginAnswers() {
+        assertTrue(AssistantShells.FIRST_LINE, AssistantShells.FIRST_LINE.matches(" \\. ~/[a-z./-]+\r"));
+        assertFalse(AssistantShells.FIRST_LINE.contains(".."));
+    }
+
+    @Test
+    public void aFirstLineLeftOpenDoesNotTakeTheCommandIn() {
+        open(true);
+        bash.leavesOpen = true;
+        AssistantTerminal.Result result = shells.run(1, 0, "ls", 300, () -> false);
+        assertEquals("ran ls", result.output);
+        assertEquals(java.util.Collections.singletonList("ls"), bash.ran);
+        assertFalse(bash.shows(), bash.shows().contains("shell-integration"));
     }
 
     @Test

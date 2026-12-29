@@ -25,11 +25,11 @@ import org.robolectric.annotation.Config;
 public class TermuxShellIntegrationInstallerTest {
 
     @Test
-    public void installCreatesBothScriptsAndDoesNotRewriteMatchingFiles() throws Exception {
+    public void installCreatesTheScriptsAndDoesNotRewriteMatchingFiles() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         File destination = new File(context.getCacheDir(), "shell-integration-" + System.nanoTime());
 
-        assertEquals(2, TermuxShellIntegrationInstaller.install(context, destination));
+        assertEquals(3, TermuxShellIntegrationInstaller.install(context, destination));
 
         File bash = new File(destination, "termux-launcher.bash");
         File zsh = new File(destination, "termux-launcher.zsh");
@@ -57,7 +57,7 @@ public class TermuxShellIntegrationInstallerTest {
         writeFile(bash, "stale");
         writeFile(custom, "user-owned");
 
-        assertEquals(2, TermuxShellIntegrationInstaller.install(context, destination));
+        assertEquals(3, TermuxShellIntegrationInstaller.install(context, destination));
 
         assertTrue(readFile(bash).contains("PROMPT_COMMAND"));
         assertEquals("user-owned", readFile(custom));

@@ -89,11 +89,14 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
      * ends and how, stops the shell from reading "!" as a word from its history, which the card could
      * not show, and wipes the welcome and this line. The user's own shells load the marks only when
      * their rc file asks for them. Leading space: shells set to leave such lines out of their history do.
+     *
+     * <p>What it does is in the file: the line itself is typed, so it holds nothing a plugin of the
+     * user's answers. One that closes brackets and quotes (autopair) once left it unfinished, and the
+     * command after it became a part of it.
      */
-    private static final String FIRST_LINE = " [ -n \"$BASH_VERSION\" ] && set +H && . ~/.termux/shell-integration/termux-launcher.bash; "
-        + "[ -n \"$ZSH_VERSION\" ] && setopt no_bang_hist && . ~/.termux/shell-integration/termux-launcher.zsh; printf '\\033[H\\033[2J\\033[3J'\r";
+    static final String FIRST_LINE = " . ~/.termux/shell-integration/assistant.sh\r";
     /** On the screen from the moment it is typed until it has run. */
-    private static final String FIRST_LINE_WORDS = "[ -n \"$BASH_VERSION\" ]";
+    private static final String FIRST_LINE_WORDS = ". ~/.termux/shell-";
     /** A shell that never shows it is ready once it sat at its prompt this long. */
     private static final long SETTLED_MS = 1_200L;
     /** One that shows it but never runs it, not knowing the words, is ready once it stood at a prompt this long. */
@@ -809,6 +812,20 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         ended(shell);
     }
 
+    /** Its first line stands there and never ran: what is typed next would join it. */
+    private void dropFirstLine(@NonNull Shell shell) {
+        AssistantCommandEnd.Look at = look(shell);
+        if (at == null || !at.alive || freshPrompt(shell, at) == null) return;
+        onMain(() -> {
+            byte[] wipe = "\033[H\033[2J\033[3J".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            shell.session.printToScreen(wipe, wipe.length);
+            // For a prompt on the empty screen.
+            shell.session.write("\r");
+            return true;
+        });
+        sleep(LOOK_MS);
+    }
+
     /** Waits until the prompt after an ended command is drawn, and keeps what it looks like. */
     private void settle(@NonNull Shell shell) {
         AssistantCommandEnd.Look last = null;
@@ -878,6 +895,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             long enough = !seen ? SETTLED_MS : !typed ? is.midLine ? LOOK_MS : UNREAD_MS
                 : is.midLine ? UNREAD_MS : Long.MAX_VALUE;
             if (idleSince >= 0L && now() - idleSince >= enough) {
+                if (typed) dropFirstLine(opened);
                 settle(opened);
                 opened.ready = true;
             } else if (now() >= until || !sleep(LOOK_MS)) {
