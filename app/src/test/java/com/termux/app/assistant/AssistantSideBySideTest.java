@@ -27,13 +27,17 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -50,6 +54,8 @@ public class AssistantSideBySideTest {
     private final AssistantApprovals approvals = new AssistantApprovals();
     private final ExecutorService stream = Executors.newCachedThreadPool(), control = Executors.newSingleThreadExecutor(),
         main = Executors.newSingleThreadExecutor();
+    /** Work handed to the three and not yet ended: a thread of the engine's hands on more before it ends. */
+    private final AtomicInteger owed = new AtomicInteger();
     private volatile String model = "remote/one";
     private File home;
     private File db;
@@ -63,7 +69,7 @@ public class AssistantSideBySideTest {
         home = new File(cache, "side_home_" + System.nanoTime()).getCanonicalFile();
         assertTrue(home.mkdirs());
         store = new AssistantChatStore(db);
-        engine = new AssistantEngine(store, this::start, () -> 4096, stream, control, main, System::currentTimeMillis, null,
+        engine = new AssistantEngine(store, this::start, () -> 4096, counted(stream), counted(control), counted(main), System::currentTimeMillis, null,
             new AssistantCards(), () -> model);
         engine.setTerminal(null, approvals);
         engine.setAgent(new AssistantAgent(new ToolRegistry().add(new WriteTool()), home, () -> ApprovalMode.AUTO, () -> null,
@@ -71,14 +77,35 @@ public class AssistantSideBySideTest {
             model -> 100_000));
     }
 
+    /**
+     * A stopped answer's threads go on for a moment, and tell `main` what they did: the three close once none
+     * of them owes anything, or that work would meet a closed executor and a closed store.
+     */
     @After
-    public void tearDown() {
-        for (long chat : engine.generatingChats()) engine.stop(chat);
-        for (CountDownLatch gate : gates.values()) gate.countDown();
+    public void tearDown() throws Exception {
+        Set<Long> stopped = new HashSet<>();
+        until("the engine rests", () -> {
+            for (long chat : engine.generatingChats()) if (stopped.add(engine.generatingMessageId(chat))) engine.stop(chat);
+            for (CountDownLatch gate : gates.values()) gate.countDown();
+            return owed.get() == 0 && engine.generatingChats().isEmpty();
+        });
         for (ExecutorService each : new ExecutorService[] {stream, control, main}) each.shutdownNow();
         store.close();
         //noinspection ResultOfMethodCallIgnored
         db.delete();
+    }
+
+    private Executor counted(Executor to) {
+        return work -> {
+            owed.incrementAndGet();
+            to.execute(() -> {
+                try {
+                    work.run();
+                } finally {
+                    owed.decrementAndGet();
+                }
+            });
+        };
     }
 
     private CountDownLatch gate(String name) {
