@@ -61,9 +61,11 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     @NonNull private DockAssistant now = DockAssistant.REST;
 
     @Nullable private Asked asked;
-    /** The question answered last and the one put off last, by message and step. */
-    private long answered = -1L, putOff = -1L;
-    private int answeredStep, putOffStep;
+    /** The question answered last, by message and step. */
+    private long answered = -1L;
+    private int answeredStep;
+    /** The questions put off, by message, with their step. */
+    private final Map<Long, Integer> putOff = new HashMap<>();
     /** Answers the user refused a step of, by message, with how many steps they had: they rest until they do more. */
     private final Map<Long, Integer> refused = new HashMap<>();
     /** How the last answer ended, until the user has seen it; null for none. */
@@ -120,12 +122,8 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     /** The question's card opened over the widget, or closed; {@code later}: with no answer. */
     void setCardOpen(boolean open, boolean later) {
         looks = open;
-        if (later && asked != null) {
-            putOff = asked.messageId;
-            putOffStep = asked.step;
-        } else if (open) {
-            putOff = -1L;
-        }
+        if (later && asked != null) putOff.put(asked.messageId, asked.step);
+        else if (open && asked != null) putOff.remove(asked.messageId);
         read();
     }
 
@@ -154,6 +152,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     @Override
     public void onEnded(long chatId, long messageId, @NonNull String state) {
         boolean rests = refused.remove(messageId) != null;
+        putOff.remove(messageId);
         end = AssistantMessage.STATE_ERROR.equals(state) ? DockAssistant.State.FAILED
             : AssistantMessage.STATE_COMPLETE.equals(state) && !rests ? DockAssistant.State.DONE : null;
         if (end != null) chat = chatId;
@@ -197,6 +196,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     }
 
     private boolean isPutOff(@NonNull Asked question) {
-        return question.is(putOff, putOffStep);
+        Integer step = putOff.get(question.messageId);
+        return step != null && step == question.step;
     }
 }

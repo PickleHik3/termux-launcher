@@ -56,7 +56,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     }
 
     public void stop() {
-        card.dismiss();
+        close();
         status.dropListener(listener);
     }
 
@@ -98,12 +98,13 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         view.setVisibility(View.VISIBLE);
         card.dismiss();
         open = asks;
+        int turned = context.getResources().getConfiguration().orientation;
         status.setCardOpen(true, false);
         card.show(new Fitted(context, view), at, beside, WIDTH_DP, context.getString(R.string.dock_assistant_asks), palette, () -> {
-            // Closed with no answer: it waits on.
+            // Closed with no answer: it waits on. Closed because the phone was turned it was not put off.
             if (open != asks) return;
             open = null;
-            status.setCardOpen(false, true);
+            status.setCardOpen(false, turned == context.getResources().getConfiguration().orientation);
         });
     }
 

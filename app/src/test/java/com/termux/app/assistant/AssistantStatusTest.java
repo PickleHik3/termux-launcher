@@ -17,6 +17,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
 /** What the Dock's widget is told the Assistant is doing. */
@@ -164,6 +165,126 @@ public class AssistantStatusTest {
         status.setCardOpen(false, true);
         assertEquals(State.WORKS, now().state);
         assertTrue(now().waits);
+    }
+
+    @Test
+    public void oneQuestionPutOffStaysSoWhenAnotherIsAnswered() {
+        asks();
+        status.setCardOpen(true, false);
+        status.setCardOpen(false, true);
+        runner.alsoAnswering(5L, 50L, job(AssistantJob.State.ASKING));
+        approvals.open(50L, 1);
+        status.onChatsChanged();
+        assertEquals("the new one goes first", State.ASKS, now().state);
+        assertEquals(5L, status.chat());
+        status.setCardOpen(true, false);
+        assertTrue(status.answer(50L, 1, AssistantApprovals.Answer.REFUSE));
+        status.setCardOpen(false, false);
+        assertEquals(State.REST, now().state);
+        assertTrue(now().waits);
+    }
+
+    /** One chat of {@link #anyOrderOfStepsLeavesItTrue}, as the user would tell it. */
+    private static final class Told {
+        final long chat, message;
+        boolean runs, asks, later, rests;
+        int steps;
+
+        Told(long chat, long message) {
+            this.chat = chat;
+            this.message = message;
+        }
+    }
+
+    @Test
+    public void anyOrderOfStepsLeavesItTrue() {
+        for (int seed = 0; seed < 300; seed++) {
+            ConversationFakes.Runner engine = new ConversationFakes.Runner();
+            AssistantApprovals word = new AssistantApprovals();
+            AssistantStatus told = new AssistantStatus(() -> engine, word);
+            List<DockAssistant> heard = new ArrayList<>();
+            told.setListener(heard::add);
+            Random random = new Random(seed);
+            long next = 100L;
+            int yes = 0;
+            Told one = new Told(3L, 0L), two = new Told(5L, 0L);
+            StringBuilder how = new StringBuilder("seed " + seed + ":");
+            for (int i = 0; i < 40; i++) {
+                boolean first = random.nextBoolean();
+                Told it = first ? one : two;
+                switch (random.nextInt(6)) {
+                    case 0:
+                        if (it.runs) break;
+                        it = new Told(it.chat, next++);
+                        it.runs = true;
+                        how.append(" start ").append(it.chat);
+                        break;
+                    case 1:
+                        if (!it.runs || it.asks) break;
+                        it.steps++;
+                        it.asks = random.nextBoolean();
+                        it.rests = it.later = false;
+                        if (it.asks) word.open(it.message, it.steps);
+                        how.append(it.asks ? " asks " : " works ").append(it.chat);
+                        break;
+                    case 2:
+                    case 3:
+                        AssistantStatus.Asked open = told.asked();
+                        if (open == null) break;
+                        Told of = open.chatId == 3L ? one : two;
+                        boolean run = random.nextBoolean();
+                        told.setCardOpen(true, false);
+                        assertTrue(how.toString(), told.answer(open.messageId, open.step,
+                            run ? AssistantApprovals.Answer.RUN : AssistantApprovals.Answer.REFUSE));
+                        told.setCardOpen(false, false);
+                        of.asks = of.later = false;
+                        of.rests = !run;
+                        if (run) yes++;
+                        how.append(run ? " yes " : " no ").append(of.chat);
+                        break;
+                    case 4:
+                        open = told.asked();
+                        if (open == null) break;
+                        told.setCardOpen(true, false);
+                        told.setCardOpen(false, true);
+                        (open.chatId == 3L ? one : two).later = true;
+                        how.append(" later ").append(open.chatId);
+                        break;
+                    default:
+                        if (!it.runs || it.asks) break;
+                        it.runs = false;
+                        how.append(" ends ").append(it.chat);
+                        break;
+                }
+                if (first) one = it;
+                else two = it;
+                if (one.runs) engine.answering(one.chat, one.message);
+                else engine.ends();
+                engine.job = jobOf(one);
+                engine.alsoAnswering(two.runs ? two.chat : -1L, two.message, jobOf(two));
+                if (it.message > 0L && !it.runs) told.onEnded(it.chat, it.message, AssistantMessage.STATE_STOPPED);
+                told.onChatsChanged();
+
+                DockAssistant now = heard.get(heard.size() - 1);
+                boolean asked = one.asks && !one.later || two.asks && !two.later;
+                boolean works = one.runs && !one.asks && !one.rests || two.runs && !two.asks && !two.rests;
+                assertEquals(how.toString(), asked ? State.ASKS : works ? State.WORKS : State.REST, now.state);
+                assertEquals(how.toString(), !asked && (one.asks || two.asks), now.waits);
+                assertEquals(how.toString(), one.asks || two.asks, told.asked() != null);
+                assertEquals(how.toString(), yes, now.cheers);
+                assertFalse(how.toString(), now.looks);
+            }
+            for (int i = 1; i < heard.size(); i++) assertFalse("said twice", heard.get(i).equals(heard.get(i - 1)));
+            told.dropListener(heard::add);
+        }
+    }
+
+    private static AssistantJob jobOf(Told it) {
+        AssistantJob job = AssistantJob.NONE;
+        for (int i = 1; i <= it.steps; i++) {
+            job = job.with("ls", i < it.steps || !it.asks ? AssistantJob.State.RUNNING : AssistantJob.State.ASKING, null, 0, false);
+        }
+        return job;
     }
 
     @Test
