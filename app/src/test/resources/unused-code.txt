@@ -1980,7 +1980,6 @@ com.termux.privileged.lane.PrivilegedLaneBinding.isBinding()
 com.termux.privileged.lane.RootLaneCommands.spawnArgv(String, String[], String[])
 # What the Assistant's harness offers a page that is still to be made (ADR 0078, 0079; the developer, 2026-12-29).
 # A line goes once the page uses it, like any other here.
-com.termux.app.assistant.AssistantAgent.knowledge()
 com.termux.app.assistant.AssistantChatExport
 com.termux.app.assistant.AssistantChatStore.copyChat(long, long, long, LongFunction)
 com.termux.app.assistant.AssistantChatStore.copyExtensionEntries(SQLiteDatabase, long, long, long, long)
@@ -2010,7 +2009,6 @@ com.termux.app.assistant.AssistantEngine.steer(long, String, List)
 com.termux.app.assistant.AssistantEngine.steered(long)
 com.termux.app.assistant.agent.knowledge.AgentCommand.argumentHint
 com.termux.app.assistant.agent.knowledge.AgentCommand.description
-com.termux.app.assistant.agent.knowledge.AgentCommand.source
 com.termux.app.assistant.agent.knowledge.AgentKnowledge.trust()
 com.termux.app.assistant.agent.knowledge.ProjectTrust.Store.setProjectTrust(String, Boolean)
 com.termux.app.assistant.agent.knowledge.ProjectTrust.set(File, Trust)
