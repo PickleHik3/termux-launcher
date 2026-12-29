@@ -13,8 +13,9 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 /**
  * Tidy dictation on Automatic no longer goes to the online model by itself
  * ({@link TaiFunctionModels#automaticGoesOnline}). An install where it did keeps that: once, the online
- * model becomes Tidy dictation's own pick, which shows on its page and is the user's to change. An
- * update changes nobody's options.
+ * model becomes Tidy dictation's own pick, which shows on its page and is the user's to change.
+ * Where it only stood in for a model on the phone that had no room, it keeps standing in
+ * ({@link TaiFunctionModels#onlineStandsIn}). An update changes nobody's options.
  */
 public final class TidyOnlineCarryOver {
     private static final String LOG_TAG = "TidyOnlineCarryOver";
@@ -32,6 +33,12 @@ public final class TidyOnlineCarryOver {
     @VisibleForTesting
     static boolean wentOnline(boolean automatic, boolean onlineFirst, boolean aLocalModelTidies) {
         return automatic && (onlineFirst || !aLocalModelTidies);
+    }
+
+    /** Whether the online model only stood in, for a model on the phone that Automatic chose. */
+    @VisibleForTesting
+    static boolean keepsStandIn(boolean automatic, boolean onlineFirst, boolean aLocalModelTidies) {
+        return automatic && !onlineFirst && aLocalModelTidies;
     }
 
     /** Once per install, at start-up. Never throws. */
@@ -73,6 +80,13 @@ public final class TidyOnlineCarryOver {
         // A picked model that is gone was read as Automatic, and still is.
         boolean automatic = pick.isEmpty() || now.source != TaiFunctionModels.Source.PICK;
         boolean went = wentOnline(automatic, online.prefersRemote(), now.modelId != null);
+        // Local first with a model on the phone: the online model only stood in when that one had no
+        // room, and keeps doing so.
+        if (keepsStandIn(automatic, online.prefersRemote(), now.modelId != null) && pick.equals(pick(prefs))) {
+            new TaiSettings(app).setFunctionValue(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN,
+                TaiFunctionModels.STAND_IN_KEPT);
+            Logger.logInfo(LOG_TAG, "Tidy dictation keeps the online model as its stand-in");
+        }
         finish(prefs, pick, went ? online.modelId() : null);
     }
 

@@ -272,6 +272,19 @@ public class TaiFunctionModelsTest {
     }
 
     @Test
+    public void aKeptOnlineStandInForTidyDictationEndsWithTheNextChoice() {
+        TaiFunctionModels models = pong();
+        assertTrue("other features: by the routing", models.onlineStandsIn(TaiFunction.ASSISTANT));
+        assertFalse(models.onlineStandsIn(TaiFunction.TIDY_DICTATION));
+        prefs.put(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN, TaiFunctionModels.STAND_IN_KEPT);
+        assertTrue(models.onlineStandsIn(TaiFunction.TIDY_DICTATION));
+        models.set(TaiFunction.ASSISTANT, E4B);
+        assertTrue("another feature's choice says nothing about it", models.onlineStandsIn(TaiFunction.TIDY_DICTATION));
+        models.set(TaiFunction.TIDY_DICTATION, E2B);
+        assertFalse(models.onlineStandsIn(TaiFunction.TIDY_DICTATION));
+    }
+
+    @Test
     public void preferRemoteMakesAutomaticTheRemoteModelButKeepsLocalPicks() {
         installGemma();
         remoteConfigured = true;

@@ -191,7 +191,10 @@ final class TaiFunctionPickerModel {
             boolean gpu = gpuOffered && TaiTierPolicy.ACCEL_GPU.equals(plan.accelerator);
             accelerator = new Accelerator(gpuOffered, gpu, gpuOffered ? TaiTierPolicy.gpuNote(env) : null);
         }
-        return new Model(function, sections, accelerator, TaiFunctionRows.chainLine(reachable(resolution, here), labels),
+        // Tidy dictation's cleaner is the one reader of a plan's stand-in, so only its line names it.
+        boolean standIn = function == TaiFunction.TIDY_DICTATION && plan.remoteFallback != null;
+        return new Model(function, sections, accelerator,
+            TaiFunctionRows.chainLine(reachable(resolution, here), labels, standIn),
             planLine(plan, labels));
     }
 

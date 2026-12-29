@@ -470,7 +470,14 @@ final class TaiFunctionRows {
     /** "If it can't load: Gemma 4 E2B → rules only", or empty when the function has no chain. */
     @NonNull
     static String chainLine(@NonNull List<TaiTierPolicy.Choice> chain, @NonNull Labels labels) {
+        return chainLine(chain, labels, false);
+    }
+
+    /** @param onlineFirst the online model stands in before the rest (Tidy dictation, where that was kept) */
+    @NonNull
+    static String chainLine(@NonNull List<TaiTierPolicy.Choice> chain, @NonNull Labels labels, boolean onlineFirst) {
         List<String> links = new ArrayList<>();
+        if (onlineFirst) links.add(lower(labels.text(Msg.ONLINE)));
         for (TaiTierPolicy.Choice link : chain) {
             if (link.isModel()) {
                 links.add(labels.modelName(link.modelId));

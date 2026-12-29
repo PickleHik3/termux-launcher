@@ -137,6 +137,26 @@ public class LocalTaiVoiceTextPolisherPlanTest {
     }
 
     @Test
+    public void anInstallThatHadTheOnlineStandInKeepsItUntilTheNextChoice() {
+        installE2b();
+        remoteConfigured = true;
+        remotePrefers = false;
+        prefs.put(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN, TaiFunctionModels.STAND_IN_KEPT);
+        LocalTaiVoiceTextPolisher.Plan kept = plan(12);
+        assertFalse("the phone's model still tidies", kept.remote);
+        assertEquals("and the online one stands in when it has no room", "remote/tidy-1", kept.remoteFallback);
+        // Standing in is not taking over: with the model gone, the text stays as heard.
+        installed.clear();
+        LocalTaiVoiceTextPolisher.Plan gone = plan(12);
+        assertFalse(gone.remote);
+        assertNull(gone.remoteFallback);
+        // Without the mark there is none.
+        installE2b();
+        prefs.remove(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN);
+        assertNull(plan(12).remoteFallback);
+    }
+
+    @Test
     public void anOffPickStaysRawTextWhateverTheProvider() {
         installE2b();
         remoteConfigured = true;

@@ -136,7 +136,10 @@ an [online model](On_Device_AI.md#online-model) the text does not either. With a
 sent to its service only when you pick it under **Runs on**. **Automatic**, a local model, **Raw text**, or
 **Tidy dictation** off keep it on the phone: when the local model has no room in memory, the text is left as
 heard. If Tidy dictation already used your online model before this was so, the app picked it for you once
-when it updated, and the tick under **Runs on** shows it.
+when it updated, and the tick under **Runs on** shows it. Where the online model only stood in for a model
+on the phone that had no room, it still does, and the line under **Runs on** says "If it can't load: online";
+any choice under **Runs on** ends that. **Remove** on the online model's page puts Tidy dictation back on
+**Automatic**.
 
 The phone's own recognizer is different: it gets the sound itself, and its maker decides whether that goes
 online. You use it:
