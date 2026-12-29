@@ -25,6 +25,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.ReducedMotion;
 import com.termux.R;
 import com.termux.app.page.PageDock;
 
@@ -255,8 +256,27 @@ final class AssistantComposer extends FrameLayout {
     void setAlone(boolean alone) {
         if (this.alone == alone) return;
         this.alone = alone;
+        boolean shared = share.getVisibility() == VISIBLE, named = model.getVisibility() == VISIBLE;
         refreshLine();
+        if (!isShown() || !isLaidOut() || ReducedMotion.isEnabled(getContext())) return;
+        // The words make room for the icon, and what is new comes in over them.
+        boolean shares = share.getVisibility() == VISIBLE;
+        if (shares != shared) {
+            field.setTranslationX(AssistantUi.dp(this, shares ? -SHARE_ROOM_DP : SHARE_ROOM_DP));
+            field.animate().translationX(0f).setDuration(LINE_MS).start();
+            if (shares) comeIn(share);
+        }
+        if (model.getVisibility() == VISIBLE && !named) comeIn(model);
     }
+
+    private static void comeIn(@NonNull View view) {
+        view.setAlpha(0f);
+        view.animate().alpha(1f).setDuration(LINE_MS).start();
+    }
+
+    private static final long LINE_MS = 160L;
+    /** How much further in the words stand after the share icon: its width, less the start the line has without it. */
+    private static final float SHARE_ROOM_DP = 44f - 12f;
 
     /** Runs {@code reparent}, which moves this view to another parent; what is typed goes on through it. */
     void move(@NonNull Runnable reparent) {

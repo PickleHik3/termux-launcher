@@ -2,8 +2,11 @@ package com.termux.app.controlbar;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.RelativeLayout;
 
@@ -157,8 +160,70 @@ final class DockFieldHolder extends FrameLayout implements ControlBarView.FieldO
     }
 
     @Override
-    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+    public boolean dispatchTouchEvent(MotionEvent event) {
         // Faded out it is not there for a finger either.
         return stands && !aside && super.dispatchTouchEvent(event);
+    }
+
+    /** Where the finger went down, until its way is clear. */
+    @androidx.annotation.Nullable private MotionEvent down;
+
+    /**
+     * A swipe is the Dock's from its field too ({@link DockSwipePolicy}): the bar gets it from where it began,
+     * unless what it began on scrolls that way or is text being edited, where a finger moves the caret.
+     */
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            forget();
+            down = MotionEvent.obtain(event);
+            return false;
+        }
+        if (down == null) return false;
+        if (action != MotionEvent.ACTION_MOVE) {
+            forget();
+            return false;
+        }
+        float dx = event.getX() - down.getX(), dy = event.getY() - down.getY();
+        JoystickSteps.Dir way = DockSwipePolicy.intentOf(dx, dy, ViewConfiguration.get(getContext()).getScaledTouchSlop());
+        if (way == JoystickSteps.Dir.NONE) return false;
+        boolean sideways = DockSwipePolicy.sideways(way);
+        boolean bars = !keeps(this, down.getX(), down.getY(), sideways, (sideways ? dx : dy) < 0 ? 1 : -1);
+        if (bars) toBar(down);
+        forget();
+        return bars;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        // Only what was taken above comes here past the press.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) return true;
+        toBar(event);
+        return true;
+    }
+
+    private void toBar(@NonNull MotionEvent event) {
+        float dx = getX() - view.getX(), dy = getY() - view.getY();
+        event.offsetLocation(dx, dy);
+        view.onTouchEvent(event);
+        event.offsetLocation(-dx, -dy);
+    }
+
+    private void forget() {
+        if (down != null) down.recycle();
+        down = null;
+    }
+
+    private static boolean keeps(@NonNull ViewGroup in, float x, float y, boolean sideways, int toward) {
+        for (int i = in.getChildCount() - 1; i >= 0; i--) {
+            View child = in.getChildAt(i);
+            float cx = x + in.getScrollX() - child.getX(), cy = y + in.getScrollY() - child.getY();
+            if (child.getVisibility() != VISIBLE || cx < 0 || cy < 0 || cx >= child.getWidth() || cy >= child.getHeight()) continue;
+            if (sideways ? child.canScrollHorizontally(toward) : child.canScrollVertically(toward)) return true;
+            if (child instanceof EditText && child.isFocused() && ((EditText) child).length() > 0) return true;
+            if (child instanceof ViewGroup && keeps((ViewGroup) child, cx, cy, sideways, toward)) return true;
+        }
+        return false;
     }
 }
