@@ -53,6 +53,23 @@ public class EditPlacesTest {
         assertEquals(EditPlaces.STAY, EditPlaces.target(Card.BAR, EditPlaces.HOME, 2, 3, only(2), only(2)));
     }
 
+    /** The Assistant's page has a Dock of its own; what else is edited there is Home's or a Workspace's. */
+    @Test
+    public void theAssistantsPageKeepsOnlyTheDocksCard() {
+        int at = EditPlaces.ASSISTANT;
+        assertEquals(EditPlaces.STAY, EditPlaces.target(Card.BAR, at, 2, 3, only(2), only(2)));
+        assertEquals(EditPlaces.STAY, EditPlaces.target(Card.GLOBAL, at, 2, 3, only(2), only(2)));
+        assertEquals(EditPlaces.HOME, EditPlaces.target(Card.HOME, at, 2, 3, only(2), only(2)));
+        assertEquals(2, EditPlaces.target(Card.WINDOWS, at, 2, 3, only(2), only(2)));
+    }
+
+    @Test
+    public void leavingGoesBackToTheAssistantsPageAndFromIt() {
+        assertEquals(EditPlaces.ASSISTANT, EditPlaces.back(EditPlaces.ASSISTANT, EditPlaces.HOME, EditPlaces.HOME, 3));
+        assertEquals(EditPlaces.HOME, EditPlaces.back(EditPlaces.HOME, EditPlaces.ASSISTANT, EditPlaces.ASSISTANT, 3));
+        assertEquals("the user moved on", EditPlaces.STAY, EditPlaces.back(EditPlaces.ASSISTANT, EditPlaces.HOME, 1, 3));
+    }
+
     @Test
     public void workspaceChipStaysOnAWorkspaceWithPanes() {
         assertEquals(EditPlaces.STAY, EditPlaces.target(Card.WINDOWS, 2, 1, 3, only(1, 2), NONE));

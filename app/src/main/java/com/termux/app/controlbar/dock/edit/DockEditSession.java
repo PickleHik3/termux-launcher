@@ -351,7 +351,7 @@ public final class DockEditSession {
             ? into.ownLinuxApps() : live.ownLinuxApps();
         java.util.Map<String, com.termux.app.controlbar.dock.DockButton> buttons =
             known.buttons().equals(live.buttons()) ? into.buttons() : live.buttons();
-        DockLayouts out = new DockLayouts(home, terminal, linuxApps, buttons);
+        DockLayouts out = new DockLayouts(home, terminal, linuxApps, pick(into, known, live, DockLayoutKind.ASSISTANT), buttons);
         return out.equals(into) ? into : out;
     }
 

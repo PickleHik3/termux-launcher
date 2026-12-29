@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
-/** The Assistant's notice card, laid out with real letters. */
+/** What the Assistant says over its text field, laid out with real letters. */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class)
@@ -35,11 +35,11 @@ public class AssistantNoticeViewTest {
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         card.layout(0, 0, width, card.getMeasuredHeight());
 
-        TextView title = (TextView) card.getChildAt(0);
+        TextView title = (TextView) ((android.view.ViewGroup) card.getChildAt(0)).getChildAt(1);
         TextView body = (TextView) card.getChildAt(1);
         assertEquals(2, title.getLineCount());
         int inTitle = title.getLayout().getLineBaseline(1) - title.getLayout().getLineBaseline(0);
-        int toBody = body.getTop() + body.getBaseline() - title.getTop() - title.getLayout().getLineBaseline(1);
+        int toBody = body.getTop() + body.getBaseline() - card.getChildAt(0).getTop() - title.getTop() - title.getTotalPaddingTop() - title.getLayout().getLineBaseline(1);
         assertTrue(inTitle + " between the title's lines, " + toBody + " to the text", inTitle < toBody);
     }
 

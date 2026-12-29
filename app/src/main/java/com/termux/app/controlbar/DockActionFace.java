@@ -37,6 +37,8 @@ public final class DockActionFace {
         // The Text field is no longer offered; one already placed keeps its glyph.
         if (act.kind() == DockAct.Kind.TEXT_FIELD) return com.termux.R.drawable.ic_dk_text_field;
         if (listed != null && listed.glyph != 0) return listed.glyph;
+        // The table offers the model as an item that says it; as a button, from a file, it has that item's glyph.
+        if (act.kind() == DockAct.Kind.ACTION && ControlBarView.MODEL_ACTION.equals(act.value())) return com.termux.R.drawable.ic_ms_smart_toy;
         ControlBarTool tool = DockButtonLook.toolOf(act);
         if (tool != null) {
             int glyph = ControlBarView.toolGlyphRes(tool);
@@ -96,6 +98,7 @@ public final class DockActionFace {
         if (base.equals(ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL))) {
             return com.termux.R.string.dock_caption_new_terminal;
         }
+        if (base.equals(LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL)) return com.termux.R.string.dock_caption_share_terminal;
         return base.equals("pane.float") ? com.termux.R.string.dock_caption_float : 0;
     }
 

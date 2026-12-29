@@ -1112,6 +1112,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         };
         fadeAside(mView, aside ? 0f : 1f, whole, fadeMs);
         if (mAzRow != null) fadeAside(mAzRow, aside ? 0f : azRestingAlpha(mAzRow), null, fadeMs);
+        if (mField != null) mField.stepAside(aside, fadeMs);
     }
 
     /**
@@ -1412,6 +1413,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mSearchShown && rail != form.isRail()) stepAside(wasAside, null, PALETTE_ASIDE_MS);
         // An item's room, and so the form it wears and the sources that form reads, turns with the rail.
         if (rail != form.isRail()) syncStatusItems();
+        if (rail != form.isRail() && mFieldForm != null) mFieldForm.run();
         syncAzRow();
         // Whether the keyboard's handle stands follows the form (a rail does not ride it).
         showForState();
@@ -1686,6 +1688,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         followFolder();
         // Home's letters, a row of the card, move with it.
         syncAzRowPosition();
+        if (mField != null) mField.place();
         // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
         mView.invalidate();
     }
@@ -2053,14 +2056,102 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return restRows(DockLayoutKind.TERMINAL).railDp(typing, mRailScale);
     }
 
-    /** How thick Home's Dock stands while {@code typing}, dp, whichever place is in front: Home's pages end on it. */
-    float homeLayoutDp(boolean typing) {
-        return restRows(DockLayoutKind.HOME).layoutDp(typing);
+    /** How thick the Dock of {@code kind} stands while {@code typing}, dp, whichever is in front: a row, or beside the pages. */
+    float restDp(@NonNull DockLayoutKind kind, boolean rail, boolean typing) {
+        DockButtonRows rows = restRows(kind);
+        return rail ? rows.railDp(typing, mRailScale) : rows.layoutDp(typing);
     }
 
-    /** {@link #homeLayoutDp}, beside Home's pages in landscape: the side Dock's width at its size. */
-    float homeRailDp(boolean typing) {
-        return restRows(DockLayoutKind.HOME).railDp(typing, mRailScale);
+    /** The layout in front. */
+    @NonNull
+    DockLayoutKind dockKind() {
+        return mDockKind;
+    }
+
+    // ---- a page's field over the rows (PageDock) --------------------------------------------------
+
+    @Nullable private DockFieldHolder mField;
+    @Nullable private Runnable mFieldForm;
+
+    /** Runs when the card's edge moved by itself while a page's field stands in it; the layout's. */
+    @Nullable private Runnable mEdgeMoved;
+
+    void setEdgeListener(@NonNull Runnable moved) {
+        mEdgeMoved = moved;
+    }
+
+    /** What the field was told last; null for nothing yet. */
+    @Nullable private Boolean mFieldAlone;
+    @Nullable private java.util.function.Consumer<Boolean> mFieldAloneTold;
+
+    /**
+     * {@code form} runs when the field's place may be another: a side Dock has none ({@link #takesField});
+     * {@code alone} hears whether the Dock shows no button under it.
+     */
+    void setField(@NonNull DockFieldHolder field, @NonNull Runnable form, @NonNull java.util.function.Consumer<Boolean> alone) {
+        mField = field;
+        mFieldForm = form;
+        mFieldAlone = null;
+        mFieldAloneTold = alone;
+        mView.setField(new ControlBarView.FieldOver() {
+            @Override public void edgeMoved() {
+                field.edgeMoved();
+                // The page over the bar ends on that edge.
+                if (mEdgeMoved != null && mField != null && field.shown() > 0f) mEdgeMoved.run();
+            }
+
+            @Override public int heightPx() { return field.heightPx(); }
+            @Override public float shown() { return field.shown(); }
+        });
+        syncField();
+    }
+
+    @NonNull
+    ControlBarView barView() {
+        return mView;
+    }
+
+    boolean takesField() {
+        return !mView.form().isRail();
+    }
+
+    /** The field came, went or asks for another height. */
+    void fieldSized() {
+        syncButtonRows();
+        syncField();
+    }
+
+    private float fieldDp(@NonNull DockLayoutKind kind) {
+        return mField == null || kind != DockLayoutKind.ASSISTANT ? 0f : mField.roomDp();
+    }
+
+    private void syncField() {
+        if (mField == null) return;
+        boolean here = (mStageKind == null ? mDockKind : mStageKind) == DockLayoutKind.ASSISTANT;
+        // In the editor it only shows its place: a finger there is the board's.
+        mField.setStaged(mStageKind != null);
+        mField.show(here && takesField(), mView.getVisibility(), asideAsked());
+        // In another place's Dock it keeps the dress it left in, while it fades.
+        if (!here || mFieldAloneTold == null) return;
+        boolean alone = mView.fieldAlone();
+        if (mFieldAlone != null && mFieldAlone == alone) return;
+        mFieldAlone = alone;
+        mFieldAloneTold.accept(alone);
+    }
+
+    void setDockModel(@NonNull DockModel model) {
+        mFeed.dockModel.set(model);
+    }
+
+    /** A chat of the Assistant's waits for the user: its button says so. */
+    void setChatsWait(boolean wait) {
+        mFeed.chatsWait.set(wait);
+    }
+
+    /** Where the button, tool or item of {@code action} stands in the window; false when the Dock has none. */
+    boolean actionInWindow(@NonNull String action, @NonNull android.graphics.Rect out) {
+        return ControlBarView.MODEL_ACTION.equals(action) && mView.itemInWindow(com.termux.app.controlbar.dock.DockBlock.MODEL, out)
+            || mView.buttonInWindow(DockAct.action(action), out);
     }
 
     /** {@code kind}'s layout as {@link #syncButtonRows} would give it to the view, measured without it. */
@@ -2068,7 +2159,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private DockButtonRows restRows(@NonNull DockLayoutKind kind) {
         DockLayout layout = drawnLayout(kind);
         return DockButtonRows.of(layout == null ? null : layout.atRest(),
-            ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME));
+            ControlBarPlacement.Place.of(kind.onHome())).withField(fieldDp(kind));
     }
 
     /** Whether a Workspace's Dock in {@code form} has the keyboard's handle under it, Home in front or not. */
@@ -2098,6 +2189,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.modifierLooks.set(looks);
     }
 
+    /** The kind the rows were last set for. */
+    @Nullable private DockLayoutKind mStoodKind;
+
     /** The layout in front's button rows to the view, and its App buttons' icons. */
     private void syncButtonRows() {
         syncFrequentApps(false);
@@ -2114,7 +2208,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setPinnedLook(layout == null ? PinnedLook.DEFAULT : layout.look());
         mView.setFrequentKind(mDockKind);
         DockButtonRows rows = DockButtonRows.of(layout,
-            ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
+            ControlBarPlacement.Place.of(mDockKind.onHome())).withField(fieldDp(mDockKind));
         if (mItemMove != null) {
             // Asked again with nothing changed (a window's mark, another front): the carry goes on.
             if (mDockKind == mMoveKind && mItemMove.before().equals(mDockLayouts) && rows.equals(mMoveRows)) return;
@@ -2125,6 +2219,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
         int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
         sDockPages[mDockKind.ordinal()] = page;
+        DockLayoutKind stood = mStoodKind;
+        mStoodKind = mDockKind;
+        // From Home's Dock to the Assistant's and back; with a Workspace the whole place changes.
+        if (stood != null && stood != mDockKind && stood.onHome() && mDockKind.onHome()) mView.changeHomeLayout();
         if (!rows.equals(mView.buttonRows())) {
             // The App buttons' icons follow what the view places (DockButtonArt).
             if (mPlayerMoves) mView.moveButtonRows(rows);
@@ -2186,7 +2284,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         // The top bar draws the top row of the layout in front: Home's over Home, a Workspace's over
         // its panes.
-        List<DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(front);
+        DockLayout above = mDockKind.hasTop() ? front : home;
+        List<DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(above);
         java.util.Set<com.termux.app.controlbar.dock.DockBlock> placed = java.util.EnumSet.copyOf(dock);
         boolean topReadings = false;
         for (DockItem item : top) {
@@ -2222,7 +2321,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mTopReadings = topReadings;
         boolean topHeld = !com.termux.app.controlbar.dock.StatusItems.top(home).isEmpty();
         // A Workspace's panes start under its bar: the layout in front off Home, else Terminal's.
-        DockLayout workspace = mDockKind == DockLayoutKind.HOME ? drawnLayout(DockLayoutKind.TERMINAL) : front;
+        DockLayout workspace = mDockKind.onHome() ? drawnLayout(DockLayoutKind.TERMINAL) : front;
         boolean workspaceHeld = !com.termux.app.controlbar.dock.StatusItems.top(workspace).isEmpty();
         // Turned on its side the phone is wide and low: its rows on top share their lines, two to each.
         boolean sideways = mView.form().isRail();
@@ -2238,7 +2337,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int sheetBefore = topSheetBottomPx();
         mFrontTopHeld = !top.isEmpty();
         // With no top row in front the bar leaves as it stands: a new height would be a layout for nothing.
-        if (mFrontTopHeld) sizeTopBar(StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.topRows(front, sideways)));
+        if (mFrontTopHeld) sizeTopBar(StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.topRows(above, sideways)));
         // A rail starts under it.
         if (sheetBefore != topSheetBottomPx() && mAzRowListener != null) mAzRowListener.run();
         mReadingsOff.clear();
@@ -2255,10 +2354,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // With no layout read there is no Dock: status reads as in the Dock, so the top bar asks nothing.
         setStatusInDock(home == null || homeStatus);
         // The top spot draws the top row as the Dock draws any row.
-        if (mTopBar != null) mTopBar.setFrequentKind(mDockKind);
-        mFeed.topPinnedLook.set(front == null ? PinnedLook.DEFAULT : front.look());
-        mFeed.topButtonRows.set(DockButtonRows.ofTop(com.termux.app.controlbar.dock.StatusItems.topAsDock(front, sideways),
-            ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME)));
+        if (mTopBar != null) mTopBar.setFrequentKind(mDockKind.hasTop() ? mDockKind : DockLayoutKind.HOME);
+        mFeed.topPinnedLook.set(above == null ? PinnedLook.DEFAULT : above.look());
+        mFeed.topButtonRows.set(DockButtonRows.ofTop(com.termux.app.controlbar.dock.StatusItems.topAsDock(above, sideways),
+            ControlBarPlacement.Place.of(mDockKind.onHome())));
         if (mTopBar != null) mTopBar.syncFrequentKind();
         // The top bar came or went: Home's pages start under it.
         if (topMoved && mTopHeldListener != null) mTopHeldListener.run();
@@ -2351,6 +2450,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // and clear() puts it back as it was.
         if (!mStageRaised) mStageRaised = raise();
         syncStage();
+        syncField();
         // On the grid the letters are not the bar's: the joined row goes while staged.
         syncAzRow();
     }
@@ -2372,6 +2472,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         mView.setStaged(false, null);
         syncButtonRows();
+        syncField();
         syncAzRow();
     }
 
@@ -2385,7 +2486,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
         DockLayout staged = mStagePreview != null ? mStagePreview : dockLayout(kind);
-        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
+        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind.onHome());
         // A steady layout stands keyboard-down: the rows it shows at rest, at their stored indices
         // (the editor's spots name the stored rows, so the miniature is not built from atRest()).
         boolean typing = mStageTyping && (staged == null || !staged.steady());
@@ -2404,8 +2505,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private DockButtonRows stagedRows(@Nullable DockLayout layout, boolean typing,
                                       @NonNull ControlBarPlacement.Place place) {
-        return mStageBoard || layout == null ? DockButtonRows.staged(layout, typing, place)
-            : DockButtonRows.stagedInUse(layout, layout, typing, place);
+        return (mStageBoard || layout == null ? DockButtonRows.staged(layout, typing, place)
+            : DockButtonRows.stagedInUse(layout, layout, typing, place)).withField(mStageKind == null ? 0f : fieldDp(mStageKind));
     }
 
     /**
@@ -2416,7 +2517,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     @Nullable
     private ControlBarRows stageRows(@NonNull DockLayoutKind kind) {
-        boolean home = kind == DockLayoutKind.HOME;
+        boolean home = kind.onHome();
         if (mRows == null || mRows.home == home) return null;
         ControlBarFront front;
         if (home) {
@@ -3053,6 +3154,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncPillsHidden();
         syncStatusOnScreen();
         syncAzRow();
+        syncField();
         // The keyboard's handle stands on a Workspace under a bottom bar that rides the keyboard.
         boolean workspace = mRows != null && !mRows.home;
         boolean handle = workspace && mFull.barShown() && !mUnderSheet && mView.form().ridesKeyboard();
@@ -3154,7 +3256,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
         // Home shows no handle: it keeps what it wore.
-        if (frontKindChanged && kind != DockLayoutKind.HOME) dressHandle();
+        if (frontKindChanged && !kind.onHome()) dressHandle();
+        if (frontKindChanged) syncField();
         if (frontKindChanged && mStageFrontListener != null && isStaged()) mStageFrontListener.run();
         mKeyFront = front;
         syncKeyTarget();
@@ -4251,7 +4354,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         place = TitleLine.besideDock(place, mLineLeftClearPx, mLineRightClearPx, layer.getWidth());
         // Only over a Workspace: Home in front hides a window's line, which the desktop still holds.
         boolean shown = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom
-            && mDockKind != DockLayoutKind.HOME;
+            && !mDockKind.onHome();
         // On its way out it stays where it stood, whatever stands there next.
         if (shown || !line.leaving()) standTitleLine(line, bar.inkColour(), place);
         line.show(shown, mTitleLineAtOnce);
@@ -4263,7 +4366,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Workspaces', so the one their row gives on the way back is told whenever it differs. Before
         // any was in front it is worked out for the row they will have, or a lone pane is laid out
         // without its line and takes it, two rows shorter, in the middle of the first slide.
-        if (mDockKind == DockLayoutKind.HOME) {
+        if (mDockKind.onHome()) {
             if (mTitleLineSeen) return;
             place = workspaceLineAhead(bar, layer, density);
             if (place == null) return;
@@ -4417,7 +4520,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return;
         }
         boolean stands = dock.getVisibility() == View.VISIBLE && dock.getWidth() > 0
-            && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged()
+            && !mDockKind.onHome() && !mView.paletteOpen() && !isStaged()
             && !mView.form().isRail() && !mView.foldRowStands();
         TitleLine.Place place = !stands ? null : TitleLine.onDock(dock.getLeft(),
             dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() - raiseDownPx() + mView.outlineTopPx()),
@@ -5062,7 +5165,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 }
             }
         }
-        if (mDockKind == DockLayoutKind.HOME) for (DockItem item : top) wanted |= listsNotes(item, null, 1);
+        if (mDockKind.onHome()) for (DockItem item : top) wanted |= listsNotes(item, null, 1);
         if (wanted && mNotesFeed == null) {
             mNotesFeed = new DockNotesFeed(mView.getContext(), notes -> {
                 DockNotes last = mFeed.notes.value();
@@ -5097,7 +5200,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // band height the view places columns by (a one-line column is as thick as its tallest item).
         DockLayout front = dockLayout(mDockKind);
         if (row != null && front != null && mView.form().isRail()) {
-            return DockBands.bandDp(row, front, ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
+            return DockBands.bandDp(row, front, ControlBarPlacement.Place.of(mDockKind.onHome()));
         }
         return DockItemForm.widthDp(item.width(), mView.getResources().getConfiguration().screenWidthDp);
     }
@@ -5619,7 +5722,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mItemMove = DockItemMove.lift(layouts, mDockKind, shown.atRest(), drawn.atRest(), geometry, item, x);
         mMovedItem = item;
         mMoveKind = mDockKind;
-        mMoveRows = DockButtonRows.of(drawn.atRest(), ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
+        mMoveRows = DockButtonRows.of(drawn.atRest(), ControlBarPlacement.Place.of(mDockKind.onHome())).withField(fieldDp(mDockKind));
         return mItemMove != null;
     }
 
@@ -5633,7 +5736,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockButtonRows stored = mMoveRows;
         if (stored == null) return;
         DockButtonRows rows = DockButtonRows.within(stored, drawn(move.shown()).atRest(),
-            ControlBarPlacement.Place.of(mMoveKind == DockLayoutKind.HOME));
+            ControlBarPlacement.Place.of(mMoveKind.onHome()));
         mView.setCarriedRows(rows != null ? rows : stored);
         mView.setItemHole(rows != null || mMovedItem == null ? null : mMovedItem.bounds);
     }

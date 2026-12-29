@@ -3,6 +3,7 @@
     <string name="dock_editor_home">Главный экран</string>
     <string name="dock_editor_terminal">Терминал</string>
     <string name="dock_editor_linux_apps">Дисплей</string>
+    <string name="dock_editor_assistant">Ассистент</string>
     <plurals name="dock_editor_selected">
         <item quantity="one">Выбрано: %d</item>
         <item quantity="few">Выбрано: %d</item>
@@ -63,6 +64,7 @@
     <string name="dock_item_notifications">Уведомления</string>
     <string name="dock_item_text_size">Размер текста</string>
     <string name="dock_item_clock">Часы</string>
+    <string name="dock_item_model">Модель</string>
     <string name="dock_item_media">Сейчас играет</string>
     <string name="dock_editor_card_text">Новый текст</string>
     <string name="dock_editor_text">Текст</string>
@@ -191,7 +193,7 @@
     <string name="dock_editor_pick_first">Коснитесь элемента в Dock, затем здесь, чтобы переместить его в новый ряд.</string>
     <string name="dock_editor_new_row_above">Переместить в новый ряд выше</string>
     <string name="dock_editor_new_row_below">Переместить в новый ряд ниже</string>
-    <string name="dock_board_home">Главный экран</string>
+    <string name="dock_board_home">Главная</string>
     <string name="dock_board_terminal">Терминал</string>
     <string name="dock_board_display">Дисплей</string>
     <string name="dock_board_top">Верхняя панель</string>

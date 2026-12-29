@@ -14,18 +14,15 @@ final class AssistantScreen {
     /** Idle (empty thread, nothing typed), Composing (empty thread, typing or dictating), Conversation. */
     enum Screen { IDLE, COMPOSING, CONVERSATION }
 
-    /** What the views read: the screen, and the two things they derive from it. */
+    /** What the views read: the screen, and what they derive from it. */
     static final class State {
         final Screen screen;
         /** The chat steps its empty block aside and drops New chat. */
         final boolean composing;
-        /** The header shows the chat's title; otherwise the page's. */
-        final boolean chatTitle;
 
         private State(@NonNull Screen screen) {
             this.screen = screen;
             this.composing = screen == Screen.COMPOSING;
-            this.chatTitle = screen == Screen.CONVERSATION;
         }
     }
 

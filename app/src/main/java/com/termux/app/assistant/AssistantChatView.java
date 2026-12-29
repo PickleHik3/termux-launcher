@@ -26,9 +26,10 @@ import com.termux.app.assistant.face.DotSheetView;
 import java.util.List;
 
 /**
- * The chat half of the page (sheet 01.0): the top bar, the bot's band, the thread with its empty
- * state and Jump to latest, the notice and the composer, top to bottom. The composer is pinned to
- * the bottom; the thread takes what is left and keeps its newest message at the bottom. The band
+ * The chat half of the page: the bot's band, the thread with its empty state and Jump to latest, a quiet line
+ * for an answer that has no word yet, and, where no Dock has room for it, the text field, top to bottom. What
+ * leads elsewhere (the chats, a new one, the model) is in the page's Dock. The thread takes what the rest
+ * leaves and keeps its newest message at the bottom. The band
  * never scrolls and only keeps the face's room: the face itself is part of the sheet of dots behind
  * the whole page ({@link #sheet}). The band's height and the face's pitch are {@link BotBand}'s
  * answer, written in this view's measure when it changes.
@@ -36,12 +37,6 @@ import java.util.List;
 final class AssistantChatView extends LinearLayout {
 
     interface Listener {
-        void onChats();
-
-        void onNewChat();
-
-        void onChip();
-
         void onOpenRecent(long chatId);
 
         /** Summarise, on the offer over the recent chats. */
@@ -67,11 +62,6 @@ final class AssistantChatView extends LinearLayout {
         }
     }
 
-    private final ImageButton chatsButton;
-    private boolean chatsAsk;
-    private final TextView title;
-    private final TextView chip;
-    private final ImageButton newChat;
     private final RecyclerView thread;
     private final LinearLayoutManager layout;
     private final AssistantThreadAdapter adapter;
@@ -90,9 +80,9 @@ final class AssistantChatView extends LinearLayout {
     private boolean composing;
     private boolean onDevice;
     private final ImageButton jump;
-    private final AssistantOffersView offers;
-    private final AssistantNoticeView notice;
     private final AssistantComposer composer;
+    /** Where the field stands while no Dock holds it. */
+    private final Foot foot;
     private final LinearLayout answerStatus;
     private final ProgressBar answerSpinner;
     private final TextView answerStatusText;
@@ -100,8 +90,6 @@ final class AssistantChatView extends LinearLayout {
     private String answerModelName = "";
     private AssistantUi.Palette palette;
     @Nullable private Listener listener;
-    private AssistantModelPresenter.Chip chipState = AssistantModelPresenter.Chip.NO_MODEL;
-    private String chipName = "";
     private List<Recent> recent = java.util.Collections.emptyList();
 
     AssistantChatView(@NonNull Context context, @NonNull AssistantUi.Palette palette,
@@ -110,38 +98,6 @@ final class AssistantChatView extends LinearLayout {
         this.palette = palette;
         setOrientation(VERTICAL);
         int size = AssistantUi.dp(context, 44);
-
-        LinearLayout bar = new LinearLayout(context);
-        bar.setOrientation(HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        int barPad = AssistantUi.dp(context, 6);
-        bar.setPadding(barPad, 0, barPad, 0);
-        int gap8 = AssistantUi.dp(context, 8);
-        chatsButton = AssistantUi.iconButton(context, R.drawable.ic_assistant_chats, R.string.assistant_chats_button, 0, 22f, 44f);
-        bar.addView(chatsButton, new LayoutParams(size, size));
-        title = AssistantUi.text(context);
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        LayoutParams tp = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tp.setMargins(gap8, 0, gap8, 0);
-        bar.addView(title, tp);
-        FrameLayout chipTouch = new FrameLayout(context);
-        chip = AssistantUi.text(context);
-        chip.setGravity(Gravity.CENTER_VERTICAL);
-        chip.setSingleLine(true);
-        chip.setCompoundDrawablePadding(gap8);
-        chip.setPaddingRelative(AssistantUi.dp(context, 12), 0, AssistantUi.dp(context, 12), 0);
-        chip.setMinHeight(AssistantUi.dp(context, 36));
-        chipTouch.addView(chip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            AssistantUi.dp(context, 36), Gravity.CENTER));
-        chipTouch.setMinimumHeight(size);
-        chipTouch.setClickable(true);
-        bar.addView(chipTouch, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, size));
-        newChat = AssistantUi.iconButton(context, R.drawable.ic_assistant_add, R.string.assistant_new_chat, 0, 22f, 44f);
-        LayoutParams np = new LayoutParams(size, size);
-        np.setMarginStart(gap8);
-        bar.addView(newChat, np);
-        addView(bar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(context, 56)));
 
         density = context.getResources().getDisplayMetrics().density;
         // The band is 0 high until the first measure. The face it keeps room for is drawn by the sheet.
@@ -186,6 +142,8 @@ final class AssistantChatView extends LinearLayout {
             }
         }
         thread = new Thread(context);
+        // Focused by a hardware keyboard it would be lit from edge to edge.
+        thread.setDefaultFocusHighlightEnabled(false);
         thread.setVerticalFadingEdgeEnabled(true);
         thread.setFadingEdgeLength(AssistantUi.dp(context, 32));
         layout = new LinearLayoutManager(context) {
@@ -274,10 +232,6 @@ final class AssistantChatView extends LinearLayout {
         addView(threadFrame, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         int inset = AssistantUi.dp(context, 8);
-        offers = new AssistantOffersView(context, palette);
-        addView(offers, stripParams(inset));
-        notice = new AssistantNoticeView(context, palette);
-        addView(notice, stripParams(inset));
         answerStatus = new LinearLayout(context);
         answerStatus.setOrientation(LinearLayout.HORIZONTAL);
         answerStatus.setGravity(Gravity.CENTER_VERTICAL);
@@ -293,22 +247,15 @@ final class AssistantChatView extends LinearLayout {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         answerStatus.setVisibility(GONE);
         LayoutParams ap = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ap.setMargins(inset * 2, 0, inset * 2, AssistantUi.dp(context, 6));
+        ap.setMargins(inset * 2, 0, inset * 2, AssistantUi.dp(context, 14));
         addView(answerStatus, ap);
         composer = new AssistantComposer(context, palette);
-        LayoutParams cp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cp.setMargins(inset, 0, inset, inset);
-        addView(composer, cp);
+        foot = new Foot(context);
+        foot.setPadding(inset, 0, inset, inset);
+        addView(foot, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        takeField();
+        composer.setOnSized(this::fieldSized);
 
-        chatsButton.setOnClickListener(v -> {
-            if (listener != null) listener.onChats();
-        });
-        newChat.setOnClickListener(v -> {
-            if (listener != null) listener.onNewChat();
-        });
-        chipTouch.setOnClickListener(v -> {
-            if (listener != null) listener.onChip();
-        });
         jump.setOnClickListener(v -> {
             int last = adapter.getItemCount() - 1;
             View starts = layout.findViewByPosition(adapter.readFrom());
@@ -344,11 +291,39 @@ final class AssistantChatView extends LinearLayout {
         this.listener = listener;
     }
 
-    /** The strips over the composer in the order they give way when the room is short. */
+    /** Holds the field no taller than the page has room for. */
+    private static final class Foot extends FrameLayout {
+        int most = Integer.MAX_VALUE;
+
+        Foot(@NonNull Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int room = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED ? most : Math.min(most, MeasureSpec.getSize(heightSpec));
+            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(Math.min(room, (1 << 30) - 1), MeasureSpec.AT_MOST));
+        }
+    }
+
+    /** Stands the field at the page's foot: no Dock takes it. */
+    void takeField() {
+        if (composer.getParent() == foot) return;
+        foot.addView(composer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        AssistantUi.setVisible(foot, true);
+    }
+
+    /** The Dock takes it. */
+    void giveUpField() {
+        foot.removeView(composer);
+        AssistantUi.setVisible(foot, false);
+    }
+
+    /** What gives way over the foot when the room is short. */
     @Nullable private View[] strips;
-    private final int[] stripBottomMarginsPx = new int[3];
-    private final int[] stripPx = new int[3];
-    private final boolean[] stripShown = new boolean[3];
+    private final int[] stripBottomMarginsPx = new int[1];
+    private final int[] stripPx = new int[1];
+    private final boolean[] stripShown = new boolean[1];
     /** Further than any thread is long: the list stops at its end, whose place it only guesses while it is not laid out. */
     private static final int PAST_THE_END_PX = 1 << 24;
     /** Whether the thread was read to its end when this pass began. */
@@ -360,9 +335,9 @@ final class AssistantChatView extends LinearLayout {
     private static final int STRIP_FADE_DP = 48;
 
     /**
-     * The composer keeps its full height in any room (landscape with the keyboard up, emulator
-     * 12-03: squeezed to 10 px): the thread takes only what is left, and the strips that do not
-     * fit stand at no height this measure ({@link AssistantFootFit}). Their params are written in
+     * The field keeps its full height in any room (landscape with the keyboard up, emulator
+     * 12-03: squeezed to 10 px): the thread takes only what is left, and the line over it that does not
+     * fit stands at no height this measure ({@link AssistantFootFit}). Their params are written in
      * place, inside the measure that reads them, so no layout is asked for.
      */
     @Override
@@ -370,15 +345,14 @@ final class AssistantChatView extends LinearLayout {
         // Asked before the list has its new height; a second measure in the same pass is too late.
         if (layout.getHeight() == thread.getHeight()) stoodAtEnd = atBottom();
         if (strips == null) {
-            strips = new View[] {offers, notice, answerStatus};
+            strips = new View[] {answerStatus};
             for (int i = 0; i < strips.length; i++)
                 stripBottomMarginsPx[i] = ((LayoutParams) strips[i].getLayoutParams()).bottomMargin;
         }
         if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
             int width = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
             applyBand(width, MeasureSpec.getSize(heightMeasureSpec));
-            int fixed = getPaddingTop() + getPaddingBottom() + desiredPx(getChildAt(0), width, -1)
-                + desiredPx(band, width, -1) + desiredPx(composer, width, -1);
+            int fixed = getPaddingTop() + getPaddingBottom() + desiredPx(band, width, -1) + footPx;
             for (int i = 0; i < strips.length; i++)
                 stripPx[i] = desiredPx(strips[i], width, stripBottomMarginsPx[i]);
             roomPx = MeasureSpec.getSize(heightMeasureSpec);
@@ -396,9 +370,16 @@ final class AssistantChatView extends LinearLayout {
     }
 
     private final float density;
-    private final BotBand.Result bandWanted = new BotBand.Result();
-    private final BotBand.Result bandOther = new BotBand.Result();
+    /** The face's band with the keyboard down and up. */
+    private final BotBand.Result bandDown = new BotBand.Result();
+    private final BotBand.Result bandUp = new BotBand.Result();
     private boolean keyboardUp;
+    /** The field took so much of the page that the face stands in its smaller place, as over a keyboard. */
+    private boolean drawnIn;
+    /** The least the face leaves of the page between itself and the field, dp. */
+    private static final int LEAST_THREAD_DP = 72;
+    /** The foot's height at this measure, with its margins, px. */
+    private int footPx;
     /** The chat's height at rest with the keyboard down, as last measured, and its width then, px (0 unknown). */
     private int downHeightPx;
     private int downWidthPx;
@@ -423,7 +404,7 @@ final class AssistantChatView extends LinearLayout {
     @Nullable private android.animation.ValueAnimator windowEase;
     private final Runnable settleFace = () -> {
         stopSettling();
-        standFace(keyboardUp ? 1f : 0f);
+        standFace(small() ? 1f : 0f);
     };
     /** The {@link AssistantThreadAdapter#readAtEnd()} the user has scrolled. */
     @Nullable private String scrolledPast;
@@ -445,12 +426,18 @@ final class AssistantChatView extends LinearLayout {
         keyboardUp = up;
     }
 
+    /** Whether the face's smaller place is its rest. */
+    private boolean small() {
+        return keyboardUp || drawnIn;
+    }
+
     /**
      * Writes the band's height and the bot's pitch when {@link BotBand}'s answer for this room
      * differs from the last one written; params in place and the pitch before the children
      * measure, so no second pass is asked for. The keyboard-down height is the one last measured at
      * rest: a ride may lay the page out taller (a Dock row that is hidden while typing), which must
-     * not move the face. Before there is one it is this room's.
+     * not move the face, and a field that grew in the Dock takes its height from the page for a while. Before
+     * there is one it is this room's.
      */
     private void applyBand(int widthPx, int heightPx) {
         if (downWidthPx != widthPx) {
@@ -458,15 +445,37 @@ final class AssistantChatView extends LinearLayout {
             upHeightPx = 0;
             downWidthPx = widthPx;
         }
-        if (!keyboardUp && !riding) downHeightPx = heightPx;
+        if (!keyboardUp && !riding && (heightPx >= downHeightPx || !composer.grew())) downHeightPx = heightPx;
         facePx = downHeightPx > 0 ? downHeightPx : heightPx;
         int downPx = facePx;
-        BotBand.compute(widthPx / density, downPx / density, keyboardUp, bandWanted);
-        BotBand.compute(widthPx / density, downPx / density, !keyboardUp, bandOther);
-        BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
-        ((LayoutParams) band.getLayoutParams()).height = Math.round((keyboardUp ? up.bandDp : down.bandDp) * density);
-        if (riding || (ease != null && ease.isRunning())) standFace(faceUp);
+        BotBand.compute(widthPx / density, downPx / density, false, bandDown);
+        BotBand.compute(widthPx / density, downPx / density, true, bandUp);
+        int room = heightPx - getPaddingTop() - getPaddingBottom();
+        foot.most = Math.max(0, room - Math.round(bandUp.bandDp * density));
+        footPx = desiredPx(foot, widthPx, -1);
+        boolean was = drawnIn;
+        // On the Dock's way back the thread keeps the room it has, which the face takes once it is there.
+        drawnIn = needsDrawIn(room) || riding && drawnIn;
+        ((LayoutParams) band.getLayoutParams()).height = Math.round((small() ? bandUp : bandDown).bandDp * density);
+        // In the Dock the field takes the page's room with the Dock's edge, which carries the face.
+        if (was != drawnIn && facePlaced && !riding && isShown() && !composer.isDocked()) {
+            float from = faceUp;
+            stopSettling();
+            standFace(small() ? 1f : 0f);
+            if (from != faceUp) easeFace(from);
+        } else if (riding || (ease != null && ease.isRunning())) standFace(faceUp);
         else settleFace(heightPx);
+    }
+
+    /** Whether a page of {@code room} px has too little left for the thread, now or once the Dock is as tall as its field. */
+    private boolean needsDrawIn(int room) {
+        int left = composer.isDocked() && !keyboardUp ? Math.min(room, facePx - composer.grownPx()) : room;
+        return left - footPx - bandDown.bandDp * density < LEAST_THREAD_DP * density;
+    }
+
+    /** The field in the Dock is as tall as it asks now; the page follows with the Dock's edge. */
+    private void fieldSized() {
+        if (facePx > 0 && !keyboardUp && needsDrawIn(roomPx) && !drawnIn) post(this::requestLayout);
     }
 
     /**
@@ -475,9 +484,9 @@ final class AssistantChatView extends LinearLayout {
      */
     private void placeSheet() {
         if (facePx == 0) return;
-        BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
+        BotBand.Result down = bandDown, up = bandUp;
         sheet.setPage(getWidth(), facePx, faceYPx(down), down.cellDp * density, faceYPx(up), up.cellDp * density,
-            BotBand.HEADER_DP * density, windowBandDp(down, facePx / density) * density, windowBandDp(up, upPageDp()) * density);
+            0f, windowBandDp(down, facePx / density) * density, windowBandDp(up, upPageDp()) * density);
         sheet.standAt(faceUp);
     }
 
@@ -488,9 +497,9 @@ final class AssistantChatView extends LinearLayout {
 
     /** The room a window gets on a page {@code pageDp} high where the face has {@code face}'s; 0 on one too low for it. */
     private static float windowBandDp(@NonNull BotBand.Result face, float pageDp) {
-        float most = pageDp - BotBand.HEADER_DP - UNDER_WINDOW_DP;
+        float most = pageDp - UNDER_WINDOW_DP;
         if (!face.visible() || most < WINDOW_BAND_DP) return 0f;
-        return Math.min(most, Math.max(WINDOW_BAND_DP, WINDOW_SHARE * pageDp - BotBand.HEADER_DP));
+        return Math.min(most, Math.max(WINDOW_BAND_DP, WINDOW_SHARE * pageDp));
     }
 
     /**
@@ -525,7 +534,7 @@ final class AssistantChatView extends LinearLayout {
     }
 
     private float faceYPx(@NonNull BotBand.Result r) {
-        return (BotBand.HEADER_DP + r.bandDp / 2f) * density;
+        return r.bandDp / 2f * density;
     }
 
     /**
@@ -533,7 +542,7 @@ final class AssistantChatView extends LinearLayout {
      * to ride, or has landed and the page has yet to hear that it is gone: the face waits for that.
      */
     private void settleFace(int heightPx) {
-        float rest = keyboardUp ? 1f : 0f;
+        float rest = small() ? 1f : 0f;
         if (!facePlaced || Math.abs(faceUp - rest) < 0.5f || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
             facePlaced = true;
             stopSettling();
@@ -592,6 +601,8 @@ final class AssistantChatView extends LinearLayout {
             float landed = faceUp;
             settleFace(roomPx);
             if (faceUp != landed) easeFace(landed);
+            // What it kept on the way.
+            if (drawnIn && !needsDrawIn(roomPx)) requestLayout();
             return;
         }
         riding = true;
@@ -599,7 +610,7 @@ final class AssistantChatView extends LinearLayout {
         easeEnd();
         int down = facePx;
         float span = upHeightPx > 0 && upHeightPx < down ? down - upHeightPx : FIRST_RIDE_FRACTION * down;
-        standFace(Math.max(0f, Math.min(1f, (down - roomPx + cutPx) / span)));
+        standFace(drawnIn && !composer.isDocked() ? 1f : Math.max(0f, Math.min(1f, (down - roomPx + cutPx) / span)));
     }
 
     @Override
@@ -611,7 +622,7 @@ final class AssistantChatView extends LinearLayout {
 
     int bandHeightPx() { return ((LayoutParams) band.getLayoutParams()).height; }
 
-    float botCellDp() { return bandWanted.cellDp; }
+    float botCellDp() { return (small() ? bandUp : bandDown).cellDp; }
 
     /** The page's ground: the sheet of dots with the face in it, for the page to put behind this view. */
     @NonNull DotSheetView sheet() { return sheet; }
@@ -633,7 +644,7 @@ final class AssistantChatView extends LinearLayout {
         return child.getMeasuredHeight() + lp.topMargin + (strip ? stripBottomPx : lp.bottomMargin);
     }
 
-    /** How far the foot (offers, notice, answer line, composer) is lifted over the thread, px. */
+    /** How far the foot (the answer's line and the field) is lifted over the thread, px. */
     private int footLiftPx;
     private final android.graphics.Rect threadShown = new android.graphics.Rect();
 
@@ -682,12 +693,12 @@ final class AssistantChatView extends LinearLayout {
 
     /** How far below its room's top the thread starts: while the face is still larger than its band, and under a window, px. */
     private int threadTopPx() {
-        if (density == 0f || bandWanted == null) return 0;
-        BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
+        if (density == 0f || bandDown == null) return 0;
+        BotBand.Result down = bandDown, up = bandUp;
         float face = mix(down.bandDp, up.bandDp, faceUp);
         float window = windowRoom == 0f ? 0f : mix(windowBandDp(down, facePx / density), windowBandDp(up, upPageDp()), faceUp);
         float wanted = window > face ? mix(face, window, windowRoom) : face;
-        return Math.max(0, Math.round((wanted - (keyboardUp ? up.bandDp : down.bandDp)) * density));
+        return Math.max(0, Math.round((wanted - (small() ? up.bandDp : down.bandDp)) * density));
     }
 
     private static float mix(float a, float b, float t) {
@@ -760,54 +771,34 @@ final class AssistantChatView extends LinearLayout {
     @androidx.annotation.VisibleForTesting
     @NonNull RecyclerView thread() { return thread; }
 
+    @androidx.annotation.VisibleForTesting
+    @NonNull View answerStatus() { return answerStatus; }
+
     @NonNull AssistantComposer composer() { return composer; }
 
-    /** The place of a strip above the composer (the offers, the notice): full width, an inset each side and below. */
-    @NonNull
-    private static LayoutParams stripParams(int inset) {
-        LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(inset, 0, inset, inset);
-        return lp;
-    }
-
-    @NonNull AssistantNoticeView notice() { return notice; }
-
-    /** The app's own offers, between the thread and the notice. */
-    @NonNull AssistantOffersView offers() { return offers; }
-
-    /** The one line above the composer naming the stage of an answer in progress; gone when there is none. */
+    /** The quiet line under the thread while an answer has no word or step yet to show; gone after that. */
     void setAnswerStatus(@NonNull AssistantModelPresenter.Stage stage, @NonNull String modelName) {
         boolean sameName = stage != AssistantModelPresenter.Stage.LOADING_MODEL || answerModelName.equals(modelName);
         if (stage == answerStage && sameName) return;
         answerStage = stage;
         answerModelName = modelName;
-        if (stage == AssistantModelPresenter.Stage.NONE) {
-            AssistantUi.setVisible(answerStatus, false);
-            return;
-        }
         Context c = getContext();
         String line;
         switch (stage) {
             case LOADING_MODEL: line = c.getString(R.string.assistant_status_loading, modelName); break;
             case WAITING: line = c.getString(R.string.assistant_status_waiting); break;
             case THINKING: line = c.getString(R.string.assistant_status_thinking); break;
-            case ASKING: line = c.getString(R.string.assistant_status_asking); break;
-            case WORKING: line = c.getString(R.string.assistant_status_working); break;
-            case DOING: line = c.getString(R.string.assistant_away_working); break;
-            default: line = c.getString(R.string.assistant_status_responding); break;
+            // Its words, its steps and the field say the rest.
+            default:
+                AssistantUi.setVisible(answerStatus, false);
+                return;
         }
         AssistantUi.setText(answerStatusText, line);
-        // While it waits for the user nothing goes round.
-        AssistantUi.setVisible(answerSpinner, stage != AssistantModelPresenter.Stage.ASKING);
         AssistantUi.setVisible(answerStatus, true);
     }
 
     void applyPalette(@NonNull AssistantUi.Palette p) {
         palette = p;
-        AssistantUi.tint(chatsButton, p.onSurface);
-        markChats();
-        AssistantUi.tint(newChat, newChat.isEnabled() ? p.onSurface : AssistantUi.disabledInk(p));
-        AssistantUi.typeWeight(title, 17f, 24f, 600, p.onSurface);
         AssistantUi.typeWeight(heading, 26f, 32f, 600, p.onSurface);
         heading.setLetterSpacing(-0.01f);
         AssistantUi.bodySmall(subline, p.onSurfaceVariant);
@@ -824,46 +815,10 @@ final class AssistantChatView extends LinearLayout {
         disc.setSize(AssistantUi.dp(this, 40), AssistantUi.dp(this, 40));
         jump.setBackground(new android.graphics.drawable.InsetDrawable(disc, AssistantUi.dp(this, 4)));
         adapter.setPalette(p);
-        composer.applyPalette(p);
-        notice.setPalette(p);
-        offers.setPalette(p);
         AssistantUi.bodySmall(answerStatusText, p.onSurfaceVariant);
         answerSpinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(p.primary));
-        applyChip();
         setRecent(recent);
         fillMissed();
-    }
-
-    /** Another chat waits for the user's word: a dot on the button that leads there. */
-    void setChatsAsk(boolean ask) {
-        if (ask == chatsAsk) return;
-        chatsAsk = ask;
-        markChats();
-    }
-
-    private void markChats() {
-        Context context = getContext();
-        chatsButton.setContentDescription(context.getString(chatsAsk ? R.string.assistant_chats_button_asks : R.string.assistant_chats_button));
-        if (!chatsAsk) {
-            chatsButton.setForeground(null);
-            return;
-        }
-        int size = AssistantUi.dp(context, 8), in = AssistantUi.dp(context, 9);
-        android.graphics.drawable.LayerDrawable dot = new android.graphics.drawable.LayerDrawable(
-            new android.graphics.drawable.Drawable[] {AssistantUi.fill(palette.primary, size / 2)});
-        dot.setLayerSize(0, size, size);
-        dot.setLayerGravity(0, Gravity.TOP | Gravity.END);
-        dot.setLayerInset(0, 0, in, in, 0);
-        chatsButton.setForeground(dot);
-    }
-
-    void setTitle(@NonNull String text) {
-        AssistantUi.setText(title, text);
-    }
-
-    void setNewChatEnabled(boolean enabled) {
-        newChat.setEnabled(enabled);
-        AssistantUi.tint(newChat, enabled ? palette.onSurface : AssistantUi.disabledInk(palette));
     }
 
     void showEmpty(boolean show) {
@@ -878,14 +833,14 @@ final class AssistantChatView extends LinearLayout {
 
     /**
      * True on the Composing screen (empty thread, typing or dictating): the empty block steps
-     * aside and New chat goes; false (Idle): the block shows when the thread is empty.
+     * aside; false (Idle): the block shows when the thread is empty.
      */
     void setComposing(boolean composing) {
         this.composing = composing;
         applyEmptyState();
     }
 
-    /** Whether the chosen model runs on the phone: shows the Idle subline and the chip's suffix. */
+    /** Whether the chosen model runs on the phone: the empty chat says so. */
     void setOnDevice(boolean onDevice) {
         this.onDevice = onDevice;
         applyEmptyState();
@@ -898,9 +853,6 @@ final class AssistantChatView extends LinearLayout {
     private void applyEmptyState() {
         AssistantUi.setVisible(emptyScroll, idle());
         AssistantUi.setVisible(subline, onDevice);
-        // Composing is the empty thread with the keyboard up: no New chat there.
-        AssistantUi.setVisible(newChat, !(emptyWanted && composing));
-        applyChip();
     }
 
     boolean isEmptyShown() { return emptyScroll.getVisibility() == VISIBLE; }
@@ -908,92 +860,6 @@ final class AssistantChatView extends LinearLayout {
     boolean isSublineShown() { return emptyScroll.getVisibility() == VISIBLE && subline.getVisibility() == VISIBLE; }
 
     int recentRowCount() { return recentRows.getChildCount(); }
-
-    @NonNull CharSequence chipText() { return chip.getText(); }
-
-    /** What the menu of models opens at. */
-    @NonNull
-    View modelAnchor() {
-        return chip;
-    }
-
-    // ------------------------------------------------------------------------------- chip
-
-    void setChip(@NonNull AssistantModelPresenter.Chip state, @NonNull String name) {
-        if (chipState == state && chipName.equals(name)) return;
-        chipState = state;
-        chipName = name;
-        applyChip();
-    }
-
-    private void applyChip() {
-        Context context = getContext();
-        AssistantUi.type(chip, 14f, 20f, true, palette.onSurface);
-        boolean none = chipState == AssistantModelPresenter.Chip.NO_MODEL;
-        GradientDrawable bg = AssistantUi.fill(none ? 0 : palette.surfaceHighest, AssistantUi.dp(this, 18));
-        if (none) bg.setStroke(AssistantUi.dp(this, 1), palette.outline);
-        chip.setBackground(bg);
-        CharSequence label = none ? context.getString(R.string.assistant_chip_no_model) : chipName;
-        if (!none && idle() && onDevice) {
-            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(chipName);
-            sb.append(' ');
-            int from = sb.length();
-            sb.append("\u00B7 ").append(context.getString(R.string.assistant_chip_on_phone));
-            sb.setSpan(new android.text.style.TypefaceSpan("sans-serif"), from, sb.length(),
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.setSpan(new android.text.style.ForegroundColorSpan(palette.onSurfaceVariant), from, sb.length(),
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            label = sb;
-        }
-        if (!chip.getText().toString().contentEquals(label) || label instanceof android.text.Spanned) chip.setText(label);
-        chip.setTextColor(none ? palette.onSurfaceVariant : palette.onSurface);
-        android.graphics.drawable.Drawable start = null;
-        int d8 = AssistantUi.dp(this, 8);
-        switch (chipState) {
-            case READY: {
-                GradientDrawable dot = AssistantUi.disc(palette.success);
-                dot.setSize(d8, d8);
-                start = dot;
-                break;
-            }
-            case LOADING: {
-                GradientDrawable r = new GradientDrawable();
-                r.setShape(GradientDrawable.OVAL);
-                r.setStroke(AssistantUi.dp(this, 2), palette.primary);
-                r.setSize(AssistantUi.dp(this, 14), AssistantUi.dp(this, 14));
-                start = r;
-                break;
-            }
-            case NOT_LOADED: {
-                GradientDrawable r = new GradientDrawable();
-                r.setShape(GradientDrawable.OVAL);
-                r.setStroke(Math.max(1, AssistantUi.dp(this, 1)), palette.onSurfaceVariant);
-                r.setSize(d8, d8);
-                start = r;
-                break;
-            }
-            default:
-                break;
-        }
-        android.graphics.drawable.Drawable chevron = none ? null
-            : androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_assistant_chevron);
-        if (chevron != null) {
-            chevron = chevron.mutate();
-            androidx.core.graphics.drawable.DrawableCompat.setTint(chevron, palette.onSurfaceVariant);
-            chevron.setBounds(0, 0, AssistantUi.dp(this, 14), AssistantUi.dp(this, 14));
-        }
-        chip.setCompoundDrawablesRelativeWithIntrinsicBounds(start, null, chevron, null);
-        chip.setPaddingRelative(AssistantUi.dp(this, 12), 0, AssistantUi.dp(this, 12), 0);
-        int descRes;
-        switch (chipState) {
-            case READY: descRes = R.string.assistant_chip_ready; break;
-            case LOADING: descRes = R.string.assistant_chip_loading; break;
-            case NOT_LOADED: descRes = R.string.assistant_chip_not_loaded; break;
-            default: descRes = 0; break;
-        }
-        chip.setContentDescription(descRes == 0 ? context.getString(R.string.assistant_chip_none)
-            : context.getString(descRes, chipName));
-    }
 
     // ------------------------------------------------------------------------------ recent
 

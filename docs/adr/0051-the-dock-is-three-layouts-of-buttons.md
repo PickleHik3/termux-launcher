@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-03
 amends: 0038 (the extra-keys row's place, the bar-wide quick reply swipe)
-amended-by: 0052 (one door to the Dock editor)
+amended-by: 0052 (one door to the Dock editor); 0079 (a fourth layout, the Assistant's, which holds its text field)
 ---
 
 # The Dock is three layouts of buttons

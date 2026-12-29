@@ -21,6 +21,8 @@ final class AssistantAnswerRow extends ViewGroup {
 
     private final int gap;
     private int first;
+    /** The last of three has a row of its own under the other two, whatever the room. */
+    private boolean lastApart;
 
     AssistantAnswerRow(@NonNull Context context) {
         super(context);
@@ -41,10 +43,16 @@ final class AssistantAnswerRow extends ViewGroup {
         return shown;
     }
 
+    void setLastApart(boolean apart) {
+        if (lastApart == apart) return;
+        lastApart = apart;
+        requestLayout();
+    }
+
     /** Buttons in the first row, by the widest of them. */
     private int inFirstRow(List<View> shown, int width) {
         int none = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-        for (int count = shown.size(); count > 1; count--) {
+        for (int count = lastApart ? Math.min(2, shown.size()) : shown.size(); count > 1; count--) {
             boolean fits = true;
             for (int i = 0; i < count && fits; i++) {
                 shown.get(i).measure(none, none);

@@ -64,7 +64,10 @@
     <string name="tai_fn_fit_room">When the phone has room</string>
     <string name="tai_fn_fit_bigger">Made for bigger phones</string>
     <string name="tai_fn_used_by">Used by: %1$s</string>
-    <string name="tai_fn_for">For: %1$s</string>
+    <string name="tai_model_used_for">Used for</string>
+    <string name="tai_fn_turns_on">Turns on %1$s</string>
+    <string name="tai_add_suggested_header">Suggested for this phone</string>
+    <string name="tai_add_also_header">Also available</string>
     <string name="tai_fn_chain">If it can’t load: %1$s</string>
 
     <!-- Installed: Use for... and delete. -->
@@ -75,13 +78,8 @@
     <string name="tai_fn_delete_line">%1$s: %2$s</string>
     <string name="tai_fn_empty_installed_summary">Get one under Add a model, or paste a link there.</string>
 
-    <!-- Add a model's groups. -->
-    <string name="tai_fn_group_assistants">Assistants</string>
-    <string name="tai_fn_group_speech">Speech</string>
-    <string name="tai_fn_group_voice">Read aloud</string>
-    <string name="tai_fn_group_search">Search</string>
+    <!-- Add a model's lists. -->
     <string name="tai_fn_get_empty">Every model in the catalogue is installed or on its way. Paste a link above to add any other.</string>
-    <string name="tai_fn_pill_suggested">Suggested</string>
 
     <!-- The picker sheet. -->
     <string name="tai_fn_section_extras">Settings</string>
@@ -98,7 +96,6 @@
     <string name="tai_fn_gpu_check">Check the GPU</string>
     <string name="tai_fn_gpu_check_summary">It may run models 3 to 4 times faster than the CPU. The check takes a few minutes.</string>
     <string name="tai_fn_speed_value">%1$s×</string>
-    <string name="tai_fn_window_title">Dictation window</string>
     <string name="tai_fn_window_value">%1$d seconds</string>
     <string name="tai_fn_device_tier">Tier %1$d</string>
 </resources>

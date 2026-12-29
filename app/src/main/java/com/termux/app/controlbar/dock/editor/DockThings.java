@@ -396,7 +396,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller == null || host == null || !controller.isOpen()) return false;
         mFollowedLinked = controller.linked();
         DockLayoutKind front = host.frontKind();
-        if (front != DockLayoutKind.HOME && mChosen != null) front = mChosen;
+        if (!front.onHome() && mChosen != null) front = mChosen;
         if (front == DockLayoutKind.LINUX_APPS && mFollowedLinked) front = DockLayoutKind.TERMINAL;
         if (front == controller.kind()) return false;
         if (mOverlay != null) mOverlay.endDriven(true);
@@ -1451,7 +1451,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public int linkState() {
         DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen() || controller.kind() == DockLayoutKind.HOME) return LINK_NONE;
+        if (controller == null || !controller.isOpen() || controller.kind().onHome()) return LINK_NONE;
         if (workspaceLayout() != LAYOUT_DISPLAY) return LINK_NONE;
         return controller.linked() ? LINK_ON : LINK_OFF;
     }
@@ -2079,6 +2079,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @NonNull
     static String layoutWords(@NonNull Context context, @NonNull DockLayoutKind kind) {
         int name = kind == DockLayoutKind.HOME ? R.string.dock_editor_home
+            : kind == DockLayoutKind.ASSISTANT ? R.string.dock_editor_assistant
             : kind == DockLayoutKind.TERMINAL ? R.string.dock_editor_terminal : R.string.dock_editor_linux_apps;
         return context.getString(R.string.dock_things_layout, context.getString(name));
     }

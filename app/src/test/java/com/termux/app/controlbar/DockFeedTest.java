@@ -118,6 +118,8 @@ public class DockFeedTest {
         Map<DockFeed.Slot<?>, Object> values = new IdentityHashMap<>();
         values.put(feed.readingDetails, new ReadingDetails());
         values.put(feed.dockWeather, DockWeather.NONE);
+        values.put(feed.dockModel, new DockModel("Fable 5.2", DockModel.State.READY));
+        values.put(feed.chatsWait, true);
         values.put(feed.topPinnedLook, com.termux.app.controlbar.dock.PinnedLook.of(false, false));
         values.put(feed.topButtonRows, DockButtonRows.of(null, ControlBarPlacement.Place.HOME));
         values.put(feed.inks, new DockFeed.Inks(0xFF000000, 0xFFFFFFFF, 0xFF00FF00));

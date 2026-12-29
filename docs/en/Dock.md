@@ -10,15 +10,17 @@ In landscape the Dock is a rail down one side of the screen, at a side and size
 [of your choice](Layout_And_Full_Screen.md#landscape). On phones with three-button navigation
 it sits above Android's buttons.
 
-## Three layouts
-<!-- asked: how do I set a different dock for terminal | dock changes when I open a terminal | dock layout types -->
+## Four layouts
+<!-- asked: how do I set a different dock for terminal | dock changes when I open a terminal | dock layout types | change the buttons under the assistant -->
 
-The Dock has three layouts you arrange yourself:
+The Dock has four layouts you arrange yourself:
 
 - **Home**: shown on every Home page, a floating terminal over Home included.
 - **Terminal**: shown when a terminal pane is in front.
 - **Display**: shown when a Linux app or a whole Linux desktop is in front, on the X11 or the
   Wayland Display.
+- **Assistant**: shown on the [Assistant's page](On_Device_AI.md#the-assistants-dock). Its first line is the text
+  field, which always stays; everything under it is yours to arrange.
 
 Terminal and Display start linked as one arrangement; turn off **Same as
 Terminal** on Edit Dock's **Display** page to give each its own. The first start of a 2.0 build gives every Dock a new default for how you
@@ -176,8 +178,8 @@ pane at a time, and every pane has a pill in a row above the Dock; a tap brings 
 
 In [edit mode](Edit_Mode.md), tap the Dock, then **Edit Dock** on its card, or tap an item on the
 small Dock to open it straight away. **Settings → Keyboard & input → Dock layout** opens the same page. Your Dock stands at the bottom, and everything it can hold
-is in the list above it. **Home**, **Terminal** and **Display** at the top choose which Dock you
-edit.
+is in the list above it. **Home**, **Terminal**, **Display** and, while the Assistant has its page, **Assistant**
+at the top choose which Dock you edit.
 
 - **Add.** Tap something in the list, or hold it and drag it down to where you want it. The Dock then
   shows the places it can go. What cannot go in again is greyed; a tap on it shows you

@@ -130,7 +130,7 @@ public final class AssistantRows {
                 && cardSignature.equals(r.cardSignature) && inFold == r.inFold;
         }
 
-        /** It is the step the user is asked about, on a card of its own. */
+        /** Its last step waits for the user's word, which the field asks for. */
         boolean asks() {
             return jobLive && job != null && job.asks();
         }
@@ -247,6 +247,8 @@ public final class AssistantRows {
         @Nullable public String liveText;
         /** Questions just handed to the engine that the store does not hold yet, oldest first. */
         @NonNull public List<String> sending = Collections.emptyList();
+        /** The answer whose failure or question stands in the field, which has no row then; 0 for none. */
+        public long saidInField;
         /** Gemma E2B is on the phone and the chat model is not it: memory errors offer it. */
         public boolean offerE2b;
         /** The message whose error still plays its UNSURE face in a status row above the error card, or 0. */
@@ -330,6 +332,7 @@ public final class AssistantRows {
                     if (m.id == context.unsureRowId) {
                         rows.add(new Row(Type.UNSURE, m.id, "", false, false, false, false, null, false, "u" + m.id));
                     }
+                    if (m.id == context.saidInField) break;
                     ErrorKind kind = errorKind(m.errorCode);
                     // An error row's text is its code, for what a kind's words need (a limit's time).
                     rows.add(new Row(Type.ERROR, m.id, m.errorCode == null ? "" : m.errorCode, false, false,
@@ -371,8 +374,8 @@ public final class AssistantRows {
                 }
             }
             if (job.isAmongWords()) placeSteps(rows, before, m.id, text, job, live, context);
-            else if (!job.isEmpty()) rows.add(Row.ofJob(m.id, job, 0, job.steps.size(), live, context));
-            if (missed != null && missed.shows(newest)) rows.add(Row.ofMissed(m.id, missed, text, live, newest));
+            else if (!job.isEmpty() && !onlyAsks(job, 0, live)) rows.add(Row.ofJob(m.id, job, 0, job.steps.size(), live, context));
+            if (missed != null && missed.shows(newest) && m.id != context.saidInField) rows.add(Row.ofMissed(m.id, missed, text, live, newest));
         }
         for (int i = 0; i < context.sending.size(); i++) {
             rows.add(new Row(Type.USER, 0, context.sending.get(i), false, false, false, false, null, false, "s" + i));
@@ -399,6 +402,7 @@ public final class AssistantRows {
             if (whole != null && (!words.isEmpty() || from == 0 && whole.hasThinking())) {
                 placed.add(whole.part(words, wordsKey(messageId, from), from == 0, false));
             }
+            if (onlyAsks(job, from, live)) continue;
             Row steps = Row.ofJob(messageId, job, from, to, live && to == job.steps.size(), context);
             steps.goesOn = !placed.isEmpty();
             placed.add(steps);
@@ -416,6 +420,11 @@ public final class AssistantRows {
             placed.add(whole.part(words, wordsKey(messageId, job.steps.size()), false, true));
         }
         rows.addAll(at, placed);
+    }
+
+    /** The one step from {@code from} on is what the user is asked about: the field has it, and the chat no line. */
+    private static boolean onlyAsks(@NonNull AssistantJob job, int from, boolean live) {
+        return live && from == job.steps.size() - 1 && job.asks();
     }
 
     private static String wordsKey(long messageId, int nextStep) {
@@ -476,7 +485,7 @@ public final class AssistantRows {
 
     /**
      * A second line for the errors that have one, or 0. A free limit's line takes the time it lifts
-     * when {@link #freeLimitLiftsAt} knows it ({@code assistant_error_free_limit_body_at}); a
+     * when {@link AssistantMessage#freeLimitLiftsAt} knows it ({@code assistant_error_free_limit_body_at}); a
      * {@link ErrorKind#SAID} one's line is {@link AssistantMessage#serverWords}.
      */
     @StringRes
@@ -491,11 +500,6 @@ public final class AssistantRows {
             case OFFLINE: return R.string.assistant_error_offline_body;
             default: return 0;
         }
-    }
-
-    /** When an error row's free limit lifts, in epoch ms; 0 for another error or an unnamed time. */
-    public static long freeLimitLiftsAt(@NonNull Row row) {
-        return row.error == ErrorKind.FREE_LIMIT ? AssistantMessage.freeLimitLiftsAt(row.text) : 0L;
     }
 
     /** What the row's main button does: choosing a model when there is none, else another try. */

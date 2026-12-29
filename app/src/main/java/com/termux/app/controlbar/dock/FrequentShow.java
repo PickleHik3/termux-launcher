@@ -27,7 +27,7 @@ public enum FrequentShow {
     /** What {@code kind}'s Dock shows when nothing was chosen: every app on Home, Linux apps where Linux runs. */
     @NonNull
     public static FrequentShow usual(@NonNull DockLayoutKind kind) {
-        return kind == DockLayoutKind.HOME ? ALL : LINUX;
+        return kind.onHome() ? ALL : LINUX;
     }
 
     /** {@code chosen}, or {@code kind}'s usual when nothing was. */

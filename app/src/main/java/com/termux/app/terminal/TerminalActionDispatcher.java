@@ -295,6 +295,10 @@ public final class TerminalActionDispatcher {
             case TOOL_WALL_TERMINAL:
             case TOOL_WALL_DISPLAY:
             case TOOL_WALL_ASSISTANT:
+            case TOOL_ASSISTANT_CHATS:
+            case TOOL_ASSISTANT_NEW_CHAT:
+            case TOOL_ASSISTANT_SHARE_TERMINAL:
+            case TOOL_ASSISTANT_MODEL:
             case TOOL_MOUSE_TOGGLE:
             case TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD:
             case TOOL_KEYBOARD_CYCLE_LAYOUT:
@@ -553,6 +557,12 @@ public final class TerminalActionDispatcher {
                     }
                     return ok().put("page", page);
                 }
+                case TOOL_ASSISTANT_CHATS:
+                case TOOL_ASSISTANT_NEW_CHAT:
+                case TOOL_ASSISTANT_SHARE_TERMINAL:
+                case TOOL_ASSISTANT_MODEL:
+                    return host.assistant(toolName) ? ok()
+                        : error(400, "bad_request", "The Assistant is not on this install's wall");
                 case TOOL_MOUSE_TOGGLE: {
                     Boolean on = host.toggleMouseMode();
                     return on == null

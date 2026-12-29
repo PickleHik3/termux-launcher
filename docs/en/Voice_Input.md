@@ -203,9 +203,10 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
   quietest moment and carries on as the next.
 - Whisper opens an install sheet for the size, the language and the window; Parakeet installs as it
   is. The first speech model to finish becomes the one in use. With several installed, choose with
-  **Use for…** on the model's page under **AI → Models**, or under **Runs on** on the Dictation page.
-  **Advanced** at that page's end has **Dictation window**, and **Unload after**, which is how long the
-  model stays in memory (2 minutes by default).
+  the **Dictation** switch under **Used for** on the model's page (**AI → Models**), or under **Runs on** on the Dictation page.
+  A Whisper model's page there has **Window**, which downloads it again with the other window.
+  **Advanced** at the Dictation page's end has **Unload after**, which is how long the model stays in
+  memory (2 minutes by default).
 - **Processor** (Advanced) chooses **Auto**, **CPU** or, where the phone can, **GPU**. The GPU uses less
   battery and may be slower.
 - **Voice language** (Settings) applies to the multilingual Whisper models only.

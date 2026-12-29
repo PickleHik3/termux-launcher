@@ -101,7 +101,8 @@ public class DockLayoutTextTest {
 
     private static final DockLayoutText.Names NAMES = new DockLayoutText.Names() {
         private final Set<String> mKeys = new HashSet<>(Arrays.asList("esc", "tab", "c", "f5", "up", "enter"));
-        private final Set<String> mActions = new HashSet<>(Collections.singletonList("palette.open"));
+        private final Set<String> mActions = new HashSet<>(Arrays.asList("palette.open",
+            "assistant.chats", "assistant.new_chat", "assistant.share_terminal"));
 
         @Override
         public boolean isKey(String name) {
@@ -688,6 +689,35 @@ public class DockLayoutTextTest {
         assertTrue(action.ok());
         assertEquals(DockAct.action("palette.open"),
             action.layouts().of(DockLayoutKind.HOME).itemsOf(0, 0).get(0).button().tap());
+    }
+
+    /** A Dock stored before the Assistant had one has no line for it: the shipped one stands. */
+    @Test
+    public void theAssistantsDockIsWrittenReadBackAndShippedWhereNoLineNamesIt() {
+        Map<String, String> before = lines("bar.home.row.1", "esc");
+        DockLayoutText.Result old = DockLayoutText.parse(before, null, NAMES);
+        assertTrue(old.problems().toString(), old.ok());
+        assertEquals(DockLayoutDefaults.assistant(), old.layouts().of(DockLayoutKind.ASSISTANT));
+        Map<String, String> text = DockLayoutText.format(old.layouts(), NAMES);
+        assertTrue(text.toString(), text.get("bar.assistant.row.1").contains("assistant:model"));
+        assertEquals(old.layouts(), DockLayoutText.parse(text, null, NAMES).layouts());
+        text.put("bar.assistant.row.1", "tab");
+        DockLayoutText.Result own = DockLayoutText.parse(text, null, NAMES);
+        assertTrue(own.problems().toString(), own.ok());
+        assertEquals(DockAct.key("tab"), own.layouts().of(DockLayoutKind.ASSISTANT).itemsOf(0, 0).get(0).button().tap());
+        assertEquals(old.layouts().of(DockLayoutKind.HOME), own.layouts().of(DockLayoutKind.HOME));
+    }
+
+    /** A stored Dock with a button of the user's own called "search" is still read, and theirs stands in the new one. */
+    @Test
+    public void aWordTheUserGaveAButtonIsThatButtonInTheAssistantsShippedDock() {
+        DockLayouts layouts = parsed(lines("bar.home.row.1", "search", "bar.button.search", "type \"s\""));
+        int own = 0;
+        for (DockItem item : layouts.of(DockLayoutKind.ASSISTANT).itemsOf(0, 0)) {
+            if (item.button() != null && "search".equals(item.button().name())) own++;
+        }
+        assertEquals(1, own);
+        assertEquals(layouts, parsed(DockLayoutText.format(layouts, null)));
     }
 
     @Test

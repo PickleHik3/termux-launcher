@@ -15,6 +15,8 @@ import com.termux.app.controlbar.dock.MediaLook;
 final class DockItemForm {
 
     enum Form {
+        /** The Assistant's model: its dot, its name and a chevron on one line. */
+        MODEL_LINE,
         /** The item's one-line drawing as it was: the clock's time, the note and title, the bell and count. */
         PLAIN,
         /** One line: the glyph and the value side by side. */
@@ -122,6 +124,8 @@ final class DockItemForm {
         lines = Math.max(1, lines);
         boolean narrow = widthDp < NARROW_DP;
         switch (block) {
+            case MODEL:
+                return narrow ? Form.PLAIN : Form.MODEL_LINE;
             case WEATHER:
                 if (lines == 1) return widthDp >= WORDS_DP ? Form.WEATHER_LINE : Form.GLYPH_LINE;
                 if (narrow) return Form.STACK;

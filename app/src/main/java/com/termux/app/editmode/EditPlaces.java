@@ -9,7 +9,7 @@ import java.util.function.IntPredicate;
  * on a Workspace, so their chips move edit mode to one with real panes (the Keyboard's to one
  * with a terminal where there is one); the Wallpaper and Home chips bring Home back. The Global
  * card stays where it was opened, so a Look is judged against the Workspace in front, and the Dock
- * card stays too: the Dock edited is the one of the page in front (Home, Terminal, Linux apps).
+ * card stays too: the Dock edited is the one of the page in front (Home, the Assistant, Terminal, Linux apps).
  * Leaving goes back to the place edit mode was opened on, when it is still where edit mode put it.
  *
  * <p>A place is a number: {@link #HOME} for Home, a Workspace's number (from 1) for a Workspace.
@@ -22,6 +22,8 @@ public final class EditPlaces {
     public static final int HOME = 0;
     /** Stay on the place in front. */
     public static final int STAY = -1;
+    /** The Assistant's page, left of Home: Home to every card but the Dock's, whose Dock it has its own of. */
+    public static final int ASSISTANT = -2;
 
     private EditPlaces() {}
 

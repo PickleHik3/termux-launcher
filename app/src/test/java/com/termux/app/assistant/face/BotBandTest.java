@@ -16,14 +16,14 @@ public class BotBandTest {
 
     @Test
     public void canvasFrame() {
-        check(358, 760, false, 248f, 7.75f);
-        check(358, 760, true, 120f, 3.75f);
+        check(358, 760, false, 304f, 8f);
+        check(358, 760, true, 128f, 4f);
     }
 
     @Test
     public void shortScreen() {
-        check(358, 600, false, 184f, 5.75f);
-        check(358, 600, true, 88f, 2.75f);
+        check(358, 600, false, 240f, 7.5f);
+        check(358, 600, true, 120f, 3.75f);
     }
 
     @Test

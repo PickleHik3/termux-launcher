@@ -168,14 +168,14 @@ public final class StatusItems {
     }
 
     /**
-     * Every layout as it is always held: each with one top row, last ({@link #withTopRow}); a linked
+     * Every layout as it is always held: each that has a top ({@link DockLayoutKind#hasTop}) with one top row, last ({@link #withTopRow}); a linked
      * Linux apps follows Terminal's. The same layouts when they already are so.
      */
     @NonNull
     public static DockLayouts withTopRows(@NonNull DockLayouts layouts) {
         DockLayouts out = layouts;
         for (DockLayoutKind kind : DockLayoutKind.values()) {
-            if (kind == DockLayoutKind.LINUX_APPS && out.isLinked()) continue;
+            if (!kind.hasTop() || kind == DockLayoutKind.LINUX_APPS && out.isLinked()) continue;
             DockLayout layout = out.of(kind);
             DockLayout topped = withTopRow(layout);
             if (topped != layout) out = out.with(kind, topped);

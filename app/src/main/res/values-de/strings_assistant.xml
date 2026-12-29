@@ -20,7 +20,6 @@
     <string name="assistant_status_loading">%1$s wird geladen</string>
     <string name="assistant_status_waiting">Wartet in der Schlange</string>
     <string name="assistant_status_thinking">Denkt nach</string>
-    <string name="assistant_status_responding">Antwortet</string>
     <string name="assistant_waiting">Wartet auf das Modell</string>
     <string name="assistant_waiting_elsewhere">Ein anderer Chat wartet auf deine Antwort</string>
     <string name="assistant_waiting_chat">Wartet, bis ein anderer Chat fertig ist</string>
@@ -48,7 +47,6 @@
     <string name="assistant_card_not_now">Nicht jetzt</string>
     <string name="assistant_card_not_applied">Nicht angewendet</string>
     <string name="assistant_idle_subline">Läuft auf diesem Handy. Nichts verlässt es.</string>
-    <string name="assistant_chip_on_phone">auf dem Handy</string>
     <string name="assistant_card_apply">Anwenden</string>
     <string name="assistant_card_applied">Angewendet</string>
     <string name="assistant_card_undo">Rückgängig</string>
@@ -89,7 +87,6 @@
         <item quantity="other">%1$d Schritte</item>
     </plurals>
     <string name="assistant_status_asking">Wartet auf deine Antwort</string>
-    <string name="assistant_status_working">Arbeitet im Terminal</string>
     <string name="assistant_away_working">Bin dabei</string>
     <string name="assistant_away_done">Antwort ansehen</string>
     <string name="assistant_code">Code</string>
@@ -147,8 +144,6 @@
     <string name="assistant_notice_remote_title">Das Online-Modell ist nicht eingerichtet.</string>
     <string name="assistant_notice_remote_body">Gib Adresse und Schlüssel ein oder wähle ein Modell auf diesem Handy.</string>
     <string name="assistant_notice_downloading_title">%1$s wird heruntergeladen</string>
-    <string name="assistant_notice_loading_title">%1$s wird geladen</string>
-    <string name="assistant_notice_loading_body">Einen Moment</string>
     <string name="assistant_notice_failed_title">Download fehlgeschlagen.</string>
     <string name="assistant_notice_failed_body">Die Verbindung ist abgebrochen. Der Download macht dort weiter, wo er aufgehört hat.</string>
     <string name="assistant_notice_space_title">Nicht genug Platz für %1$s.</string>

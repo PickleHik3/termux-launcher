@@ -302,6 +302,14 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     boolean goToWallPage(@NonNull String page);
 
+    /**
+     * Brings the Assistant's page forward and does one of its {@code assistant.*} actions there; false when this
+     * install has no such page.
+     */
+    default boolean assistant(@NonNull String tool) {
+        return false;
+    }
+
     // --- Panes opened through the local API ---
 
     /**

@@ -1516,6 +1516,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public boolean launcherKeyboard() { return isInAppKeyboardEnabled(); }
         @Override public com.termux.app.window.FramePipeline frames() { return mFrames; }
+        @Override public com.termux.app.page.PageDock dock() { return mPageDock; }
         @Override public com.termux.app.chrome.DeclaredSlabs glassSlabs() {
             // Null before the pages and the glass service exist: the page then draws the stored frame.
             final com.termux.app.page.Pages pages = mPages;
@@ -12400,6 +12401,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : front.workspaceNumber();
         }
 
+        @Override public boolean hasAssistant() {
+            return aiPagePlace().shows();
+        }
+
+        @Override public int frontPage() {
+            int place = frontPlace();
+            return place == com.termux.app.editmode.EditPlaces.HOME && aiPagePlace().inFront()
+                ? com.termux.app.editmode.EditPlaces.ASSISTANT : place;
+        }
+
         @Override public int lastWorkspace() {
             return mTilingDesktop == null ? com.termux.app.editmode.EditPlaces.HOME : mTilingDesktop.lastWorkspace();
         }
@@ -12415,7 +12426,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean goToPlace(int place) {
             com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
             if (desktop == null) return false;
+            if (place == com.termux.app.editmode.EditPlaces.ASSISTANT) return aiPagePlace().show();
             if (place == com.termux.app.editmode.EditPlaces.HOME) {
+                // From a Workspace the wall is turned under it first, so the Assistant's page and Dock never pass by.
+                if (aiPagePlace().inFront() && mPaneWallController != null)
+                    mPaneWallController.goToHomePageAt(homePage(), !desktop.isWorkspaceInFront() && !isReducedMotionEnabled());
                 desktop.home();
                 return !desktop.isWorkspaceInFront();
             }
@@ -15046,8 +15061,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 && mLastWallPage == com.termux.app.page.PageKind.ASSISTANT;
         }
         @Override public boolean crossing() { return mPageSlide.running(); }
-        @Override public boolean ridingKeyboard() { return mControlBarLayout.ridingKeyboard(); }
-        @Override public int rideFloorPx() { return mControlBarLayout.rideFloorAbovePx(); }
+        @Override public boolean ridingKeyboard() { return mControlBarLayout.carriesPage(); }
+        @Override public int rideFloorPx() { return mControlBarLayout.pageFloorAbovePx(); }
         @Override public float drawnOutlineTopAbovePx() {
             return mControlBarLayout.drawnOutlineTopAbovePx();
         }
@@ -15062,6 +15077,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** {@link #controlBarTopInsetPx}, made once: the pages' rooms read it on every rest. */
     private final com.termux.app.controlbar.ControlBarPlacement.BarTop mControlBarTopOfStack =
         this::controlBarTopInsetPx;
+    /** The same over the Assistant's own Dock. */
+    private final com.termux.app.controlbar.ControlBarPlacement.BarTop mAssistantDockTop =
+        this::assistantDockTopInsetPx;
+    /** What the Assistant's page stands in its Dock. */
+    private final com.termux.app.controlbar.PageDockLink mPageDock = new com.termux.app.controlbar.PageDockLink();
+
+    private int assistantDockTopInsetPx(int stackPx, boolean keyboardUp) {
+        return mControlBarLayout == null ? controlBarTopInsetPx(stackPx, keyboardUp) : mControlBarLayout.pageTopInsetPx(stackPx,
+            keyboardUp, com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT);
+    }
 
     /** {@code place}'s wall inset at its own rest, under the bar where it stands under one. */
     private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind place) {
@@ -15073,7 +15098,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : mControlBarLayout.besideHomePages()))
             return com.termux.app.place.PageRoom.wallInsetPx(room, mBottomKeptPx);
         return com.termux.app.controlbar.ControlBarPlacement.wallPageInsetPx(room, mBottomKeptPx,
-            keyboardUp, mControlBarTopOfStack);
+            keyboardUp, place == com.termux.app.page.PageKind.ASSISTANT ? mAssistantDockTop : mControlBarTopOfStack);
     }
 
     /**
@@ -25381,6 +25406,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.pairKeyboardGrip(keyboardGrip());
         syncKeyboardGrip();
         installAzJoinedRow(host);
+        mPageDock.attach(mControlBar, host);
         mControlBar.setFullScreenHost(new com.termux.app.controlbar.ControlBar.FullScreenHost() {
             @Override public void onFullScreenChanged(boolean fullScreen) {
                 // In the pass the desktop rendered it: the Workspaces are given or lose the bar's room
@@ -25967,9 +25993,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return trmxCutoutClearPx(cutoutPx);
         }
 
-        @Override public void pagesBesideBar(int leftPx, int rightPx) {
+        @Override public void pagesBesideBar(int leftPx, int rightPx, int assistantLeftPx, int assistantRightPx) {
             if (mPaneWallController == null) return;
             com.termux.app.wall.PaneWallLayout wall = mPaneWallController.wall();
+            wall.setAssistantSideInsetPx(assistantLeftPx, assistantRightPx);
             wall.setPagesSideInsetPx(leftPx, rightPx);
             // The bottom insets are written at rest only; a crossing's landing writes them anyway.
             if (mPageSlide.running()) return;
@@ -28109,6 +28136,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             }
             return mPaneWallController != null && mPaneWallController.goTo(page);
+        }
+
+        @Override public boolean assistant(@NonNull String tool) {
+            if (mPaneWallController == null) return false;
+            openAssistant();
+            // With its page off it asks to have it on, which is what this does there, as wall.assistant does.
+            if (mPreferences == null || !mPreferences.isTrmxAiPageEnabled()) return true;
+            View page = mPaneWallController.assistantView();
+            return page instanceof com.termux.app.assistant.AssistantPageView
+                && ((com.termux.app.assistant.AssistantPageView) page).dockAction(tool);
         }
 
         @Override @Nullable public TerminalSession openCommandPane(

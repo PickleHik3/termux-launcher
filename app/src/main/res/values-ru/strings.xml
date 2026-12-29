@@ -2171,6 +2171,10 @@
     <string name="tool_wall_terminal">Перейти в терминал</string>
     <string name="tool_wall_display">Перейти к дисплею</string>
     <string name="tool_wall_assistant">Перейти к ассистенту</string>
+    <string name="tool_assistant_chats">Чаты с ассистентом</string>
+    <string name="tool_assistant_new_chat">Новый чат с ассистентом</string>
+    <string name="tool_assistant_share_terminal">Поделиться терминалом с ассистентом</string>
+    <string name="tool_assistant_model">Модель ассистента</string>
     <string name="tool_wall_go">Перейти к месту</string>
     <string name="tool_mouse_toggle">Тачпад</string>
     <string name="display_touchpad_exit_description">Закрыть тачпад</string>
@@ -2355,6 +2359,10 @@
     <string name="tool_desc_wall_terminal">Показывает терминал.</string>
     <string name="tool_desc_wall_display">Показывает дисплей Linux.</string>
     <string name="tool_desc_wall_assistant">Показывает страницу ассистента, добавляя её, если её нет.</string>
+    <string name="tool_desc_assistant_chats">Показывает ваши чаты с ассистентом.</string>
+    <string name="tool_desc_assistant_new_chat">Показывает страницу ассистента с пустым чатом.</string>
+    <string name="tool_desc_assistant_share_terminal">Выберите терминал, который ассистент может читать и в котором может печатать.</string>
+    <string name="tool_desc_assistant_model">Выберите модель, которая отвечает за ассистента.</string>
     <string name="tool_desc_wall_go">Показывает выбранное место либо соседнее слева или справа.</string>
     <string name="tool_desc_mouse_toggle">Один палец двигает указатель мыши по панелям. На дисплее тачпад занимает место клавиатуры.</string>
     <string name="tool_desc_window_new">Открывает новое окно с новой оболочкой.</string>

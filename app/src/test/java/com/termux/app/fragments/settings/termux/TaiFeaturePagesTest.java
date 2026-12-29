@@ -162,10 +162,19 @@ public class TaiFeaturePagesTest {
         assertEquals(list(ANDROID), ticked(page));
         assertFalse(page.findPreference(VoiceSpeechModelRows.KEY_ACCELERATOR).isVisible());
         assertFalse(page.findPreference(VoiceSpeechModelRows.KEY_IDLE_UNLOAD).isVisible());
-        assertFalse(page.findPreference(VoiceSpeechModelRows.KEY_WINDOW).isVisible());
+        assertNull("a model's window is set on the model's page", page.findPreference("speech_model_window"));
         assertFalse("a heading over nothing is not shown", page.findPreference(TaiRunsOn.KEY_ADVANCED).isVisible());
         assertNotNull(page.findPreference("keyboard_voice_tidy"));
         assertNull("the Speech engine row became the list", page.findPreference("keyboard_voice_engine"));
+    }
+
+    /** With the last speech model deleted, Android's service is what there is, though a model was chosen before. */
+    @Test
+    public void dictationIsAndroidsOnceNoSpeechModelIsLeft() {
+        TermuxAppSharedPreferences.build(context).setInAppKeyboardVoiceEngine("on_device");
+        PreferenceFragmentCompat page = open(KeyboardVoicePreferencesFragment.class, R.string.settings_keyboard_sub_voice_title);
+        assertEquals(list(ANDROID, ADD), keys(page));
+        assertEquals("one line is the one in use", list(ANDROID), ticked(page));
     }
 
     /** App categories can be switched off in its list; Search by meaning and Read aloud have Automatic alone. */

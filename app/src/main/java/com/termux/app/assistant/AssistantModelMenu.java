@@ -122,17 +122,17 @@ final class AssistantModelMenu {
         return list != null;
     }
 
-    void show(@NonNull View at, @NonNull AssistantModelStatus.Snapshot models, @NonNull Online online, @NonNull AssistantUi.Palette p) {
-        LinearLayout list = new LinearLayout(at.getContext());
+    void show(@NonNull Context context, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantModelStatus.Snapshot models, @NonNull Online online, @NonNull AssistantUi.Palette p) {
+        LinearLayout list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(0, AssistantUi.dp(at.getContext(), 8), 0, AssistantUi.dp(at.getContext(), 8));
+        list.setPadding(0, AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 8));
         palette = p;
         this.models = models;
         this.online = online;
         this.list = list;
         whole = false;
         fill();
-        card.show(list, at, WIDTH_DP, at.getContext().getString(R.string.assistant_model_sheet_title), p, () -> {
+        card.show(list, at, WIDTH_DP, context.getString(R.string.assistant_model_sheet_title), p, () -> {
             if (this.list == list) this.list = null;
         });
     }

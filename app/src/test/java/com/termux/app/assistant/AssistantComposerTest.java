@@ -1,6 +1,9 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -9,8 +12,13 @@ import android.content.Context;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import androidx.test.core.app.ApplicationProvider;
+
+import com.termux.R;
+import com.termux.app.page.PageDock;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -18,11 +26,25 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
-/** The composer's per-screen layout: which buttons, their sizes, the focus border, setScreen. */
+import java.util.Collections;
+
+/** The text field: what its one line holds in the Dock with buttons under it and without, and what opens over it. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class AssistantComposerTest {
+
+    private static final AssistantComposer.Listener LISTENER = new Heard();
+
+    /** Notes nothing; a test overrides what it asks about. */
+    private static class Heard implements AssistantComposer.Listener {
+        @Override public void onSend(String text) { }
+        @Override public void onStop() { }
+        @Override public void onMic() { }
+        @Override public void onCancelDictation() { }
+        @Override public void onDoneDictation() { }
+        @Override public void onFieldFocused(boolean focused) { }
+    }
 
     private static Context themed() {
         return new ContextThemeWrapper(ApplicationProvider.getApplicationContext(),
@@ -32,7 +54,8 @@ public class AssistantComposerTest {
     private static AssistantComposer composer() {
         Context c = themed();
         AssistantComposer composer = new AssistantComposer(c, AssistantUi.Palette.read(new View(c)));
-        composer.setScreen(AssistantComposer.Screen.IDLE);
+        composer.setListener(LISTENER);
+        composer.applyPalette(AssistantUi.Palette.read(new View(c)), true, null);
         return composer;
     }
 
@@ -58,82 +81,96 @@ public class AssistantComposerTest {
         return null;
     }
 
+    private static boolean shows(AssistantComposer composer, int description) {
+        View view = button(composer, description);
+        return view != null && view.getVisibility() == View.VISIBLE;
+    }
+
     private static int dp(View v, float dp) {
         return AssistantUi.dp(v, dp);
     }
 
     @Test
-    public void idleHasTheFieldOnTopAndAnAccentDictateUnderIt() {
+    public void overTheDocksButtonsItIsTheFieldAndTheMicrophone() {
         AssistantComposer c = composer();
+        c.setShares(true, Collections.emptyList());
+        c.setModel("Fable 5.2", PageDock.Model.READY);
         layout(c, dp(c, 358));
-        View mic = button(c, com.termux.R.string.assistant_dictate);
-        View send = button(c, com.termux.R.string.assistant_send);
+        View mic = button(c, R.string.assistant_dictate);
         assertEquals(dp(c, 48), mic.getWidth());
-        assertEquals(dp(c, 48), mic.getHeight());
-        org.junit.Assert.assertNull("Idle has no Send", send);
-        assertTrue("Dictate sits under the field", ((View) mic.getParent()).getTop() >= c.field().getBottom());
-        assertEquals("Dictate is on the right", mic.getParent() == null ? -1 : ((View) mic.getParent()).getRight(), mic.getRight());
+        assertEquals("one line high", dp(c, 48), c.getHeight());
+        assertTrue("one line", c.field().getRight() <= mic.getLeft());
+        assertFalse("the Dock has its button", shows(c, R.string.assistant_share_terminal));
+        assertNull("the Dock says the model", text(c, "Fable 5.2"));
     }
 
+    /** While typing the Dock has no button: the line has what they would, the model until something is written. */
     @Test
-    public void composingHasFieldDictateAndSendInOneRow() {
+    public void aloneItAlsoSharesATerminalAndNamesTheModelUntilSomethingIsWritten() {
         AssistantComposer c = composer();
-        c.setScreen(AssistantComposer.Screen.COMPOSING);
+        c.setModel("Fable 5.2", PageDock.Model.READY);
+        c.setShares(true, Collections.emptyList());
+        c.setAlone(true);
         layout(c, dp(c, 358));
-        View mic = button(c, com.termux.R.string.assistant_dictate);
-        View send = button(c, com.termux.R.string.assistant_send);
-        assertEquals(dp(c, 44), mic.getWidth());
-        assertEquals(dp(c, 48), send.getWidth());
-        assertEquals(dp(c, 48), send.getHeight());
-        assertEquals(View.VISIBLE, send.getVisibility());
-        assertTrue("one row", c.field().getRight() <= mic.getLeft() && mic.getRight() <= send.getLeft());
-        assertTrue("two rows showing", c.field().getMinLines() >= 2);
+        View share = button(c, R.string.assistant_share_terminal), model = text(c, "Fable 5.2");
+        assertEquals(dp(c, 44), share.getWidth());
+        assertNotNull(model);
+        assertTrue(share.getRight() <= c.field().getLeft() && c.field().getRight() <= model.getLeft());
+        c.setText("hello");
+        assertNull("the words have its room", text(c, "Fable 5.2"));
+        assertTrue(shows(c, R.string.assistant_share_terminal));
+        c.setText("");
+        assertNotNull(text(c, "Fable 5.2"));
+        c.setShares(false, Collections.emptyList());
+        assertFalse("no model that could see it", shows(c, R.string.assistant_share_terminal));
     }
 
     @Test
-    public void conversationHasFieldAndOneButtonThatStopsWhileStreaming() {
+    public void theRoundButtonSpeaksThenSendsThenStops() {
         AssistantComposer c = composer();
-        c.setScreen(AssistantComposer.Screen.CONVERSATION);
+        String[] did = {""};
+        c.setListener(new Heard() {
+            @Override public void onSend(String text) { did[0] = "send " + text; }
+            @Override public void onStop() { did[0] = "stop"; }
+            @Override public void onMic() { did[0] = "mic"; }
+        });
+        button(c, R.string.assistant_dictate).performClick();
+        assertEquals("mic", did[0]);
+        c.setText("  ");
+        assertTrue("blank is nothing to send", shows(c, R.string.assistant_dictate));
+        c.setText(" hello ");
+        button(c, R.string.assistant_send).performClick();
+        assertEquals("send hello", did[0]);
         c.setGenerating(true);
-        layout(c, dp(c, 358));
-        View stop = button(c, com.termux.R.string.assistant_stop);
-        assertEquals(dp(c, 48), stop.getWidth());
-        assertEquals(dp(c, 48), stop.getHeight());
-        assertEquals(View.GONE, button(c, com.termux.R.string.assistant_dictate).getVisibility());
-        assertTrue(stop.isEnabled());
+        did[0] = "";
+        c.submit();
+        assertEquals("one answer at a time", "", did[0]);
+        button(c, R.string.assistant_stop).performClick();
+        assertEquals("stop", did[0]);
     }
 
     @Test
     public void aSharedTerminalStandsOverTheFieldAndIsTakenBackThere() {
         AssistantComposer c = composer();
         int[] taken = {-1};
-        c.setListener(new AssistantComposer.Listener() {
-            @Override public void onSend(String text) { }
-            @Override public void onStop() { }
-            @Override public void onMic() { }
-            @Override public void onCancelDictation() { }
-            @Override public void onDoneDictation() { }
-            @Override public void onFieldFocused(boolean focused) { }
+        c.setListener(new Heard() {
             @Override public void onUnshare(int index) { taken[0] = index; }
         });
-        String stop = c.getContext().getString(com.termux.R.string.assistant_share_stop, "~/site");
-        java.util.List<OpenTerminal> shared = java.util.Collections.singletonList(new OpenTerminal(
+        String stop = c.getContext().getString(R.string.assistant_share_stop, "~/site");
+        java.util.List<OpenTerminal> shared = Collections.singletonList(new OpenTerminal(
             new com.termux.terminal.TerminalSession("/bin/bash", "/", new String[0], new String[0], 10, null), "~/site", 2, null));
         c.setShares(false, shared);
-        org.junit.Assert.assertNull("No model that could see it", button(c, com.termux.R.string.assistant_share_terminal));
-        org.junit.Assert.assertNull(find(c, stop));
-        for (AssistantComposer.Screen screen : AssistantComposer.Screen.values()) {
-            c.setScreen(screen);
+        assertNull(find(c, stop));
+        for (boolean alone : new boolean[] {false, true}) {
+            c.setAlone(alone);
             c.setShares(true, shared);
             layout(c, dp(c, 358));
-            View share = button(c, com.termux.R.string.assistant_share_terminal);
-            assertEquals(dp(c, 44), share.getWidth());
             assertTrue(onScreenTop(c, find(c, stop)) < onScreenTop(c, c.field()));
         }
         find(c, stop).performClick();
         assertEquals(0, taken[0]);
-        c.setShares(true, java.util.Collections.emptyList());
-        org.junit.Assert.assertNull(find(c, stop));
+        c.setShares(true, Collections.emptyList());
+        assertNull(find(c, stop));
     }
 
     private static int onScreenTop(View root, View v) {
@@ -142,61 +179,112 @@ public class AssistantComposerTest {
         return top;
     }
 
-    @Test
-    public void sendIsEnabledOnlyWithText() {
-        AssistantComposer c = composer();
-        c.setScreen(AssistantComposer.Screen.COMPOSING);
-        View send = button(c, com.termux.R.string.assistant_send);
-        assertTrue(!send.isEnabled());
-        c.setText("hello");
-        assertTrue(send.isEnabled());
-    }
-
-    @Test
-    public void focusDrawsTheAccentBorderOnlyWhileComposing() {
-        AssistantComposer c = composer();
-        c.setScreen(AssistantComposer.Screen.COMPOSING);
-        layout(c, dp(c, 358));
-        // The stroke is the background's own, so the composer's size does not change with focus.
-        int before = c.getMeasuredHeight();
-        c.field().requestFocus();
-        layout(c, dp(c, 358));
-        assertEquals(before, c.getMeasuredHeight());
-    }
-
-    @Test
-    public void theFieldKeepsItsParentAndFocusThroughEverySwitch() {
-        AssistantComposer c = composer();
-        android.widget.FrameLayout host = new android.widget.FrameLayout(c.getContext());
-        host.addView(c);
-        android.widget.EditText field = c.field();
-        ViewGroup parent = (ViewGroup) field.getParent();
-        field.requestFocus();
-        assertTrue(field.hasFocus());
-        c.setScreen(AssistantComposer.Screen.COMPOSING);
-        c.setScreen(AssistantComposer.Screen.CONVERSATION);
-        c.setScreen(AssistantComposer.Screen.IDLE);
-        assertSame(parent, field.getParent());
-        assertTrue(field.hasFocus());
-    }
-
-    @Test
-    public void focusingTheFieldWhileIdleEndsComposingWithFocus() {
-        AssistantComposer c = composer();
-        android.widget.FrameLayout host = new android.widget.FrameLayout(c.getContext());
-        host.addView(c);
-        c.setListener(new AssistantComposer.Listener() {
-            @Override public void onSend(String text) { }
-            @Override public void onStop() { }
-            @Override public void onMic() { }
-            @Override public void onCancelDictation() { }
-            @Override public void onDoneDictation() { }
-            @Override public void onFieldFocused(boolean focused) {
-                c.setScreen(focused ? AssistantComposer.Screen.COMPOSING : AssistantComposer.Screen.IDLE);
+    private static View text(View v, String words) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof TextView && words.contentEquals(((TextView) v).getText())) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View found = text(g.getChildAt(i), words);
+                if (found != null) return found;
             }
+        }
+        return null;
+    }
+
+    private static AssistantNoticeView.Content notice(String title) {
+        return new AssistantNoticeView.Content(title, "", -1, false, null, null, null, null, false);
+    }
+
+    /** What went wrong is said before what is offered, and a question before both. */
+    @Test
+    public void oneThingAtATimeOpensOverTheLine() {
+        AssistantComposer c = composer();
+        c.setOffer(notice("An offer"));
+        assertNotNull(text(c, "An offer"));
+        c.setNotice(notice("No answer"));
+        assertNotNull(text(c, "No answer"));
+        assertNull(text(c, "An offer"));
+        c.setNotice(null);
+        assertNotNull("it waited", text(c, "An offer"));
+        c.setOffer(null);
+        layout(c, dp(c, 358));
+        assertEquals(View.GONE, c.notice().getVisibility());
+        assertEquals("one line again", dp(c, 48), c.getHeight());
+    }
+
+    private static AssistantAskView.Question question(String command) {
+        AssistantJob job = AssistantJob.NONE.with(command, AssistantJob.State.ASKING, null, 0, false);
+        return new AssistantAskView.Question(2, 0, job.steps.get(0), "Fable 5.2");
+    }
+
+    /** Seen on a phone: a script's lines filled the page, and "Run" was somewhere below with nothing to say so. */
+    @Test
+    public void aLongCommandGivesUpItsRoomToItsButtonsAndTheField() {
+        AssistantComposer c = composer();
+        StringBuilder command = new StringBuilder("rm -r site");
+        for (int i = 0; i < 60; i++) command.append("\necho ").append(i);
+        c.setOffer(notice("An offer"));
+        c.setQuestion(question(command.toString()));
+        for (boolean alone : new boolean[] {false, true, false}) {
+            c.setAlone(alone);
+            layout(c, dp(c, 358));
+            assertTrue("it leaves room for the page", c.getHeight() < c.getResources().getDisplayMetrics().heightPixels * .7f);
+            View run = text(c, c.getContext().getString(R.string.assistant_job_run));
+            assertNotNull(run);
+            assertTrue("its buttons are in it", onScreenTop(c, run) + run.getHeight() <= onScreenTop(c, c.field()));
+            assertTrue(onScreenTop(c, c.field()) + c.field().getHeight() <= c.getHeight());
+            assertTrue("the rest of the command is a scroll away", scrolls(c));
+            assertNull(text(c, "An offer"));
+        }
+        c.setQuestion(null);
+        assertNotNull(text(c, "An offer"));
+    }
+
+    private static boolean scrolls(View v) {
+        if (v instanceof android.widget.ScrollView && v.canScrollVertically(1)) return true;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (scrolls(((ViewGroup) v).getChildAt(i))) return true;
+        return false;
+    }
+
+    /** It goes between the Dock and the page: the launcher's keyboard types into it before and after. */
+    @Test
+    public void whatIsTypedGoesOnThroughAMoveToAnotherParent() {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+        FrameLayout root = new FrameLayout(activity), dock = new FrameLayout(activity), page = new FrameLayout(activity);
+        root.addView(dock);
+        root.addView(page);
+        activity.setContentView(root);
+        AssistantComposer c = new AssistantComposer(activity, AssistantUi.Palette.read(root));
+        int[] told = {0};
+        c.setListener(new Heard() {
+            @Override public void onFieldFocused(boolean focused) { told[0]++; }
         });
-        c.field().requestFocus();
-        assertEquals(AssistantComposer.Screen.COMPOSING, c.screen());
+        page.addView(c);
+        c.setText("half a sen");
+        assertTrue(c.field().requestFocus());
+        assertEquals(1, told[0]);
+        c.move(() -> {
+            page.removeView(c);
+            dock.addView(c);
+        });
+        assertSame(dock, c.getParent());
         assertTrue(c.field().hasFocus());
+        assertEquals("half a sen", c.text());
+        assertEquals("the user did nothing", 1, told[0]);
+    }
+
+    @Test
+    public void listeningKeepsTheLinesHeight() {
+        AssistantComposer c = composer();
+        layout(c, dp(c, 358));
+        int before = c.getHeight();
+        c.setListening(true);
+        layout(c, dp(c, 358));
+        assertEquals(before, c.getHeight());
+        assertTrue(shows(c, R.string.assistant_cancel_dictation));
+        c.setListening(false);
+        assertTrue(shows(c, R.string.assistant_dictate));
     }
 }

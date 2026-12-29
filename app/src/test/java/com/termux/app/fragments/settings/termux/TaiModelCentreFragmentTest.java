@@ -17,6 +17,8 @@ import com.termux.R;
 import com.termux.ai.TaiSettings;
 import com.termux.app.activities.SettingsActivity;
 
+import java.util.List;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -76,7 +78,10 @@ public class TaiModelCentreFragmentTest {
         assertEquals("All models", String.valueOf(gone.settingsPageTitle()));
     }
 
-    /** A model's page is that model alone, named after it. */
+    /**
+     * A model's page is named after the model and is rows of the settings pages' kind: a line about it,
+     * a switch per feature it can run, what it has to set, and Delete last.
+     */
     @Test
     public void aModelsPageShowsItsModelAndIsNamedAfterIt() throws Exception {
         java.io.File file = new java.io.File(context.getFilesDir(), "tai/models/page-chat/model.litertlm");
@@ -92,17 +97,41 @@ public class TaiModelCentreFragmentTest {
         assertEquals("Page Chat", String.valueOf(fragment.settingsPageTitle()));
         RecyclerView.Adapter<?> adapter = ((RecyclerView) fragment.getView()).getAdapter();
         assertNotNull(adapter);
-        int models = 0;
-        for (int i = 0; i < adapter.getItemCount(); i++) {
-            assertFalse("no header, no catalogue", adapter.getItemViewType(i) == TaiModelCentreAdapter.TYPE_HEADER
-                || adapter.getItemViewType(i) == TaiModelCentreAdapter.TYPE_LINK);
-            if (adapter.getItemViewType(i) == TaiModelCentreAdapter.TYPE_MODEL) models++;
+        // What the model can run is read off the main thread; the rows come once it has been.
+        long deadline = System.currentTimeMillis() + 5_000L;
+        while (adapter.getItemCount() < 2) {
+            assertTrue("timed out", System.currentTimeMillis() < deadline);
+            Thread.sleep(20L);
+            ShadowLooper.idleMainLooper();
         }
-        assertEquals(1, models);
+        int count = adapter.getItemCount();
+        assertEquals(TaiModelCentreAdapter.TYPE_PAGE_LINE, adapter.getItemViewType(0));
+        for (int i = 0; i < count; i++) {
+            int type = adapter.getItemViewType(i);
+            assertTrue("only the page's own rows: " + type, type == TaiModelCentreAdapter.TYPE_PAGE_LINE
+                || type == TaiModelCentreAdapter.TYPE_PAGE_HEADING || type == TaiModelCentreAdapter.TYPE_PAGE_ROW);
+        }
+        // What a chat model has to set or open, and Delete last. Its "Used for" switches are
+        // TaiModelUsesTest's: this phone (no memory to speak of) runs no feature on a model.
+        TaiModelCentreAdapter rows = (TaiModelCentreAdapter) adapter;
+        List<String> settings = new java.util.ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            TaiModelCentreAdapter.PageRow row = rows.pageRowAt(i);
+            if (row != null && row.checked == null) settings.add(row.title);
+        }
+        assertEquals(java.util.Arrays.asList("Load model", "Parameters", "Benchmark", "Delete"), settings);
+        assertTrue("Delete is in the error colour", rows.pageRowAt(count - 1).danger);
+        // The rows of a section share a card, as on every settings page; Delete is a card of its own.
+        assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Shape.FIRST,
+            com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, count - 4));
+        assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Shape.LAST,
+            com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, count - 2));
+        assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Shape.SOLO,
+            com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, count - 1));
     }
 
     @Test
-    public void addAModelLeadsWithTheOnlineModelAndEndsWithYourOwnAndHowToDownload() {
+    public void addAModelLeadsWithWhatIsSuggestedAndEndsWithYourOwnAndHowToDownload() {
         TaiModelCentreFragment fragment = launch(TaiModelCentreFragment.SEGMENT_GET);
         RecyclerView list = (RecyclerView) fragment.getView();
         assertNotNull(list);
@@ -110,7 +139,14 @@ public class TaiModelCentreFragmentTest {
         assertNotNull(adapter);
         int count = adapter.getItemCount();
         assertEquals(TaiModelCentreAdapter.TYPE_HEADER, adapter.getItemViewType(0));
-        assertEquals("the online model, while none is set up", TaiModelCentreAdapter.TYPE_ACTION, adapter.getItemViewType(1));
+        assertEquals("Suggested for this phone", TaiModelCentreAdapter.TYPE_SECTION, adapter.getItemViewType(1));
+        assertEquals("the online model leads it, while none is set up", TaiModelCentreAdapter.TYPE_ACTION, adapter.getItemViewType(2));
+        // A list is one card, as a settings page's section is; what stands under "Your own" keeps its own cards.
+        com.termux.app.fragments.settings.SettingsRowGroups.Rows rows = (TaiModelCentreAdapter) adapter;
+        assertTrue("the online model opens the card", com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, 2).opens());
+        assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Kind.HEADER, rows.kindAt(1));
+        assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Shape.NONE,
+            com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, count - 1));
         assertEquals("Your own", TaiModelCentreAdapter.TYPE_SECTION, adapter.getItemViewType(count - 4));
         assertEquals(TaiModelCentreAdapter.TYPE_LINK, adapter.getItemViewType(count - 3));
         assertEquals(TaiModelCentreAdapter.TYPE_SETTING, adapter.getItemViewType(count - 2));

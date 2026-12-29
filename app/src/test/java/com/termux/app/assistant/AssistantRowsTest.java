@@ -306,7 +306,7 @@ public class AssistantRowsTest {
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "q"),
             answer(2, "", AssistantMessage.STATE_ERROR, "free_limit@1539000")), -1, new AssistantRows.Context());
         assertEquals(AssistantRows.ErrorKind.FREE_LIMIT, rows.get(1).error);
-        assertEquals(1_539_000L, AssistantRows.freeLimitLiftsAt(rows.get(1)));
+        assertEquals(1_539_000L, AssistantMessage.freeLimitLiftsAt(rows.get(1).text));
         assertTrue(AssistantRows.errorBody(AssistantRows.ErrorKind.FREE_LIMIT, false) != 0);
     }
 

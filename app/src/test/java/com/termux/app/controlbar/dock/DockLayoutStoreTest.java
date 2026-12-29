@@ -99,6 +99,26 @@ public class DockLayoutStoreTest {
         assertTrue(next.isStored(DockLayoutKind.TERMINAL));
     }
 
+    /** From before the Assistant's page had a Dock: a word it uses may be the name of a button of the user's own. */
+    @Test
+    public void aStoredDockWithAButtonNamedAsTheAssistantsDockNamesThingsIsStillTheUsers() {
+        for (String name : new String[] {"search", "model"}) {
+            file.clear();
+            file.put("bar.button." + name, "type \"s\" enter, label \"Mine\"");
+            file.put("bar.home.row.1", name + " esc");
+            file.put("bar.terminal.row.1", "tab " + name);
+            DockLayoutStore store = store();
+            assertTrue(name + ": " + store.problems(), store.problems().isEmpty());
+            assertTrue(name, store.isStored(DockLayoutKind.HOME));
+            assertEquals(name, "Mine", store.current().of(DockLayoutKind.HOME).itemsOf(0, 0).get(0).button().label());
+            assertEquals(name, DockAct.key("tab"), store.current().of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().tap());
+            assertFalse(name, store.current().of(DockLayoutKind.ASSISTANT).itemsOf(0, 0).isEmpty());
+            // And an edit after the update writes them again as they were.
+            store.update(store.current().with(DockLayoutKind.TERMINAL, withSecondRow(store.current().of(DockLayoutKind.TERMINAL))));
+            assertEquals(name, "Mine", store().current().of(DockLayoutKind.HOME).itemsOf(0, 0).get(0).button().label());
+        }
+    }
+
     @Test
     public void aFreshInstallAdoptsWithNothingToDrop() {
         Adopting source = new Adopting();

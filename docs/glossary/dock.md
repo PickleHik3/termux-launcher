@@ -26,7 +26,7 @@ calls the bar. The code keeps the older identifier (`controlbar/`, `ControlBarVi
 `TrmxSurface.CONTROL_BAR`, `terl_settings_heading_…`); a rename is a later cleanup.
 _Avoid_: status bar, taskbar, waybar (but not Dock: that is the user-facing name)
 _The Dock card's Form decides the bar's flushness. Docked runs it flush to the screen's sides and bottom, square at rest; Floating keeps Margin's air. Margin still sets the gap round the panes._
-_Dock layouts (ADR 0051): the bar shows one of three **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them._
+_Dock layouts (ADR 0051): the bar shows one of four **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them._
 _App icons carry a notification dot (no count) here, on Home and in the drawer; holding a pinned icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
 
 **Button hint** (decided 2026-12-22, setting `gestures.dock_hints`, on by default):
@@ -83,7 +83,7 @@ _Avoid_: extra key, Dock item, tool (the
 action kind only), tile, macro (say a Text button)
 
 **Dock editor** (retired 2026-12-05, ADR 0052):
-No longer a screen of its own: the three **Dock layouts** are arranged in **edit mode** on the live
+No longer a screen of its own: the four **Dock layouts** are arranged in **edit mode** on the live
 Dock, the way widgets are. The layout edited is the one of the page in front, or the one the bar
 of **Edit Dock** picks (Home | Terminal | Display); Display can share Terminal's. Settings > Dock
 layout opens that page, and that is still the way back for anything a user removed.
@@ -119,7 +119,7 @@ _Avoid_: Rows of apps, two-row dock, double dock
 
 **Dock size in landscape** (decided 2026-12-23):
 How big the side Dock is: a slider with no percentage on the Dock card, under Dock side in landscape. One
-size for all three layouts, apart from **Icon size**, which is the upright Dock's.
+size for all four layouts, apart from **Icon size**, which is the upright Dock's.
 Everything on the side Dock is drawn at that scale and its width follows, the windows taking what it
 gives up. A column of apps gives up the air beside its icons first; the Dock's length and the air at its
 ends stay, and the A–Z letters stop at 80%. Stored as `bar.rail_size`, 60 to 150 percent, 100 as
@@ -158,11 +158,11 @@ or as the page in the Apps item's name, `apps:frequent`, and
 `FrequentApps`, `FrequentDeck`, `FrequentAppsSource`.
 _Avoid_: recent apps, most used row, suggestions
 
-**Dock layout** (decided 2026-12-03, ADR 0051):
-One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the X11 and Wayland
+**Dock layout** (decided 2026-12-03, ADR 0051; the fourth 2026-12-29, ADR 0079):
+One of the four arrangements of the **Dock**: Home, the Assistant's, Terminal, and Linux apps (the X11 and Wayland
 Displays and full desktops included; the editor's head and the docs call it **Display**, the code
 `LINUX_APPS`). The Dock shows the layout of the pane in front; on a **Home page** it is
-always Home's, a floating terminal included. Terminal and Linux apps ship linked as one arrangement
+always Home's, a floating terminal included, and on the Assistant's page the Assistant's. Terminal and Linux apps ship linked as one arrangement
 and can be split. A layout is rows on a grid of cells; each row says when it shows (always,
 keyboard down, typing) and whether it stays on every page, and holds **Dock buttons** and blocks
 (the pinned apps, the A–Z strip, the place chip, the readings). At most four rows
@@ -171,6 +171,12 @@ empty Dock included, and the Dock never rearranges itself. What ships equals the
 decision.
 _Avoid_: Home layout, profile,
 mode, key set, target
+
+**Assistant's text field** (ADR 0079):
+The first line of the Assistant's Dock: a view its page lends the Dock (`PageDock`, `DockFieldHolder`), never an
+item of the layout. A question, an error or an offer opens in it, and the Dock grows by that. Beside a side
+Dock it stands at the foot of the page. In code the view is `AssistantComposer`.
+_Avoid_: message box, composer, input pill
 
 **Folded tabs**, or **capsules** (#487; a mode since 2026-12-16, spec
 dock-folders-workspace-view-2026-12-16): with Settings › Workspace › Fold panes into tabs on (also

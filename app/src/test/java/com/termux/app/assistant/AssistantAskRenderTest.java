@@ -1,10 +1,14 @@
 package com.termux.app.assistant;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
 import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -75,13 +79,8 @@ public class AssistantAskRenderTest {
             @Override public void copy(@NonNull String text) { }
             @Override public void share(@NonNull String text) { }
             @Override public void retry(long messageId) { }
-            @Override public void errorAction(@NonNull AssistantRows.Row row) { }
-            @Override public void useE2b(@NonNull AssistantRows.Row row) { }
         });
         chat.setBackgroundColor(palette.surface);
-        chat.setTitle("Rename photos");
-        // As the page dresses it once a chat has a question.
-        chat.composer().setScreen(AssistantComposer.Screen.CONVERSATION);
         activity.setContentView(chat);
         AssistantRows.Context context = new AssistantRows.Context();
         List<AssistantMessage> messages = Arrays.asList(
@@ -95,6 +94,10 @@ public class AssistantAskRenderTest {
             context.job = job;
         }
         chat.adapter().submit(AssistantRows.build(messages, -1, context));
+        // As the page does: the field asks about the step, the thread does not.
+        chat.composer().setGenerating(running);
+        chat.composer().setQuestion(running && job.asks()
+            ? new AssistantAskView.Question(2, job.steps.size(), job.last(), "Fable 5.2") : null);
         settle();
     }
 
@@ -132,7 +135,7 @@ public class AssistantAskRenderTest {
     /** The finger moved to the text's end: it scrolls, and the buttons stay. */
     @Test public void scrolled() throws Exception {
         shoot(String.format(PORTRAIT, "night"), 1.5f, asking(), true);
-        AssistantAskFrame.Command block = find(chat, AssistantAskFrame.Command.class);
+        ScrollView block = find(chat.composer().ask(), ScrollView.class);
         block.fullScroll(View.FOCUS_DOWN);
         block.scrollTo(0, block.getChildAt(0).getHeight());
         settle();
@@ -179,19 +182,19 @@ public class AssistantAskRenderTest {
         return out;
     }
 
-    /** The activity turns without being made again: the card that asks fits the screen it is on then. */
-    @Test public void aCardThatAsksIsFittedAgainWhenThePhoneIsTurned() throws Exception {
+    /** The activity turns without being made again: the question fits the screen it is on then. */
+    @Test public void aQuestionIsFittedAgainWhenThePhoneIsTurned() throws Exception {
         show(String.format(PORTRAIT, "notnight"), 1f, asking(), true);
-        AssistantAskFrame frame = find(chat, AssistantAskFrame.class);
-        View card = (View) find(chat, AssistantAskFrame.Command.class).getParent();
+        AssistantAskView card = chat.composer().ask();
+        assertTrue(card.isShown());
         int upright = card.getPaddingBottom();
         for (int heightDp : new int[]{411, 891}) {
             android.content.res.Configuration turned = new android.content.res.Configuration(activity.getResources().getConfiguration());
             turned.screenHeightDp = heightDp;
             turned.screenWidthDp = heightDp == 411 ? 891 : 411;
             activity.getResources().updateConfiguration(turned, activity.getResources().getDisplayMetrics());
-            frame.dispatchConfigurationChanged(turned);
-            org.junit.Assert.assertEquals(heightDp == 411 ? AssistantUi.dp(activity, 8) : upright, card.getPaddingBottom());
+            card.dispatchConfigurationChanged(turned);
+            assertEquals(heightDp == 411 ? AssistantUi.dp(activity, 5) : upright, card.getPaddingBottom());
         }
     }
 }

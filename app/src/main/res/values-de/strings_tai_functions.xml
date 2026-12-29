@@ -53,19 +53,17 @@
     <string name="tai_fn_fit_room">Wenn das Handy Platz hat</string>
     <string name="tai_fn_fit_bigger">Für größere Handys gemacht</string>
     <string name="tai_fn_used_by">Verwendet von: %1$s</string>
-    <string name="tai_fn_for">Für: %1$s</string>
+    <string name="tai_model_used_for">Verwendet für</string>
+    <string name="tai_fn_turns_on">Aktiviert %1$s</string>
+    <string name="tai_add_suggested_header">Für dieses Handy empfohlen</string>
+    <string name="tai_add_also_header">Auch verfügbar</string>
     <string name="tai_fn_chain">Falls es nicht lädt: %1$s</string>
     <string name="tai_fn_use_for">Verwenden für…</string>
     <string name="tai_fn_use_for_title">%1$s verwenden für</string>
     <string name="tai_fn_use_for_none">Keine Funktion auf diesem Handy kann dieses Modell nutzen.</string>
     <string name="tai_fn_delete_in_use">Verwendet von %1$s. Wenn du es löschst:</string>
     <string name="tai_fn_empty_installed_summary">Hol dir eines unter „Modell hinzufügen“ oder füge dort einen Link ein.</string>
-    <string name="tai_fn_group_assistants">Assistenten</string>
-    <string name="tai_fn_group_speech">Sprache</string>
-    <string name="tai_fn_group_voice">Vorlesen</string>
-    <string name="tai_fn_group_search">Suche</string>
     <string name="tai_fn_get_empty">Jedes Modell im Katalog ist installiert oder unterwegs. Füge oben einen Link ein, um ein anderes hinzuzufügen.</string>
-    <string name="tai_fn_pill_suggested">Empfohlen</string>
     <string name="tai_fn_section_extras">Einstellungen</string>
     <string name="tai_fn_runs_on">Läuft auf</string>
     <string name="tai_fn_plan_faster">%1$s× schneller</string>
@@ -78,7 +76,6 @@
     <string name="tai_fn_gpu_retry">GPU erneut versuchen</string>
     <string name="tai_fn_gpu_check">GPU prüfen</string>
     <string name="tai_fn_gpu_check_summary">Sie führt Modelle eventuell 3- bis 4-mal schneller aus als die CPU. Die Prüfung dauert ein paar Minuten.</string>
-    <string name="tai_fn_window_title">Diktatfenster</string>
     <string name="tai_fn_window_value">%1$d Sekunden</string>
     <string name="tai_fn_device_tier">Stufe %1$d</string>
 </resources>

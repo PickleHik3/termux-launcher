@@ -12,7 +12,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Linked, split and joined again: the three layouts as the Dock asks for them. */
+/** Linked, split and joined again: the four layouts as the Dock asks for them. */
 public class DockLayoutsTest {
 
     /** One cell of the shipped ten-cell grid, in units. */
@@ -71,6 +71,22 @@ public class DockLayoutsTest {
         assertEquals(linked.hashCode(), DockLayouts.linked(mHome, mTerminal).hashCode());
     }
 
+    /** Its Dock is its own: linking, splitting and the others' changes leave it. */
+    @Test
+    public void theAssistantsStandsApartFromTheOthers() {
+        DockLayouts shipped = DockLayouts.linked(mHome, mTerminal);
+        assertEquals(DockLayoutDefaults.assistant(), shipped.of(DockLayoutKind.ASSISTANT));
+        DockLayout own = layout(always(key("a", 0)));
+        DockLayouts layouts = shipped.with(DockLayoutKind.ASSISTANT, own);
+        assertNotEquals(shipped, layouts);
+        assertSame(mHome, layouts.of(DockLayoutKind.HOME));
+        assertSame(own, layouts.split().of(DockLayoutKind.ASSISTANT));
+        assertSame(own, layouts.split().link().of(DockLayoutKind.ASSISTANT));
+        for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.HOME, DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS}) {
+            assertSame(kind.name(), own, layouts.with(kind, mHome).of(DockLayoutKind.ASSISTANT));
+        }
+    }
+
     @Test
     public void namedButtonsAreKeptInTheOrderTheyWereAdded() {
         DockButton gs = new DockButton(DockAct.text("git status", true), null, null, "gs");
@@ -93,7 +109,7 @@ public class DockLayoutsTest {
         DockLayout home = layout(always(DockItem.button(old, 2 * C, 2 * C)));
         java.util.Map<String, DockButton> defined = new java.util.LinkedHashMap<>();
         defined.put("a", old);
-        DockLayouts layouts = new DockLayouts(home, home, home, defined).withButton(next);
+        DockLayouts layouts = new DockLayouts(home, home, home, home, defined).withButton(next);
         for (DockLayoutKind kind : DockLayoutKind.values()) {
             DockItem item = layouts.of(kind).itemsOf(0, 0).get(0);
             assertEquals(next, item.button());
