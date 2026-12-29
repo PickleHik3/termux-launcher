@@ -1,9 +1,9 @@
-<!-- Settings › AI features › Assistant: whether it has a page, the model it runs on, what it may do
+<!-- Settings › AI › Assistant: whether it has a page, the model it runs on, what it may do
      and how it answers. The last two groups show while an online model answers as an agent. -->
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory app:key="assistant_page_category">
-        <!-- The same setting as Settings › Home › AI page. -->
+        <!-- The AI page switch (home.ai_page): this is its only row. -->
         <SwitchPreferenceCompat
             app:key="terl_ai_page"
             app:title="@string/setting_home_ai_page_name"

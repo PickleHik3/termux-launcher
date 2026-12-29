@@ -36,7 +36,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
-/** AI features › Assistant: the rows that are the Assistant's alone. */
+/** AI › Assistant: the rows that are the Assistant's alone. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class AssistantPreferencesFragmentTest {
@@ -121,7 +121,7 @@ public class AssistantPreferencesFragmentTest {
         }
     }
 
-    /** The switch here is Settings › Home's AI page setting, not a second one. */
+    /** The switch here is the AI page setting itself (home.ai_page), which has no other row. */
     @Test
     public void thePageSwitchIsHomesAiPageSetting() {
         TwoStatePreference page = open().findPreference("terl_ai_page");

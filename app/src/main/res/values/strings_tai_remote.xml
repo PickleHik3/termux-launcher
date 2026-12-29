@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings › AI features › Online model: a service with the user's own key, or an address of their own. -->
+<!-- Settings › AI › Online model: a service with the user's own key, or an address of their own. -->
 <resources>
-    <!-- The Online model page and its row on AI features -->
+    <!-- The Online model page and its row on Settings › AI -->
     <string name="tai_remote_screen_title">Online model</string>
 
     <string name="tai_remote_service_header">Service</string>

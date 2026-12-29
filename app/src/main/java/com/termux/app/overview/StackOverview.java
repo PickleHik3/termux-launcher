@@ -80,7 +80,7 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         @NonNull com.termux.app.page.AiPageReach aiPage();
         /** Whether the wall would lay the AI page out here once it is on (Trmx, Home shown). */
         default boolean aiPageOffered() { return false; }
-        /** Turns the AI page on or off (the Home setting "AI page"); the wall follows at once. */
+        /** Turns the AI page on or off (the setting "AI page"); the wall follows at once. */
         default void setAiPage(boolean on) {}
     }
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- AI features: where answers come from, and what uses them. -->
+    <!-- Settings › AI: where answers come from, and what uses them. -->
     <string name="tai_sources_header">Modelle</string>
     <string name="tai_features_header">Funktionen</string>
     <string name="tai_use_first_title">Zuerst nutzen</string>

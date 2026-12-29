@@ -2861,9 +2861,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, loja, instalar, programas, binários, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">IA no aparelho</string>
     <string name="help_topic_ai_summary">Os modelos rodam no celular, e os programas do terminal os usam como qualquer serviço compatível com OpenAI.</string>
-    <string name="help_topic_ai_action">Abra Configurações, Recursos de IA, Adicionar um modelo, para baixar um modelo.</string>
+    <string name="help_topic_ai_action">Abra Configurações, IA, Adicionar um modelo, para baixar um modelo.</string>
     <string name="help_topic_ai_step1">Execute tai em um terminal para conversar com o modelo carregado.</string>
-    <string name="help_topic_ai_step2">Recursos de IA lista seus modelos. Abra um para ver se está carregado.</string>
+    <string name="help_topic_ai_step2">Configurações › IA lista seus modelos. Abra um para ver se está carregado.</string>
     <string name="help_topic_ai_aliases">ia, ia no aparelho, modelo, llm, tai, local, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">Apps gráficos</string>
     <string name="help_topic_gui_apps_summary">Apps gráficos do repositório termux-x11 abrem na janela do display.</string>

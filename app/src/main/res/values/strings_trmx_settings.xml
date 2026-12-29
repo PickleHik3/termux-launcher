@@ -4,7 +4,7 @@
 <resources>
     <!-- Groups: each place and everything about it (decided 2026-11-28, round 3). -->
     <string name="trmx_settings_group_home">Home</string>
-    <string name="trmx_settings_group_home_summary">Home pages, icons, drawer, notifications and AI page</string>
+    <string name="trmx_settings_group_home_summary">Home pages, icons, drawer and notifications</string>
     <string name="trmx_settings_group_gestures">Gestures</string>
     <string name="trmx_settings_group_gestures_summary">Swipes and taps on the Dock, Home and terminal</string>
     <string name="trmx_settings_heading_gestures_dock">Dock</string>
@@ -12,7 +12,7 @@
     <string name="trmx_settings_heading_gestures_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Windows, terminals and Linux apps</string>
-    <string name="trmx_settings_group_ai">AI features</string>
+    <string name="trmx_settings_group_ai">AI</string>
     <string name="trmx_settings_group_ai_summary">Online and local models, and what uses them</string>
     <string name="trmx_settings_group_keyboard">Keyboard &amp; input</string>
     <string name="trmx_settings_group_keyboard_summary">Keyboards, extra keys and dictation</string>

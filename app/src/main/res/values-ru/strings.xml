@@ -2896,9 +2896,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, магазин, установить, программы, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">ИИ на устройстве</string>
     <string name="help_topic_ai_summary">Модели работают на телефоне, а программы в терминале обращаются к ним как к любому сервису, совместимому с OpenAI.</string>
-    <string name="help_topic_ai_action">Откройте «Настройки», «Функции ИИ», «Добавить модель», чтобы скачать модель.</string>
+    <string name="help_topic_ai_action">Откройте «Настройки», «ИИ», «Добавить модель», чтобы скачать модель.</string>
     <string name="help_topic_ai_step1">Выполните tai в терминале, чтобы поговорить с загруженной моделью.</string>
-    <string name="help_topic_ai_step2">В «Функциях ИИ» видны ваши модели. Откройте модель, чтобы увидеть, загружена ли она.</string>
+    <string name="help_topic_ai_step2">В разделе «ИИ» настроек видны ваши модели. Откройте модель, чтобы увидеть, загружена ли она.</string>
     <string name="help_topic_ai_aliases">ии, ai, ии на устройстве, модель, llm, tai, локальный, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">Графические приложения</string>
     <string name="help_topic_gui_apps_summary">Графические приложения из репозитория termux-x11 открываются в окне дисплея.</string>
