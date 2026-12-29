@@ -24,6 +24,7 @@ unmerged() { # true on a branch still to be merged; false on a machine without t
     branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD)
     case "$branch" in main | pre | pre-nix | pre-vaj | pre-trmx | nix-edition | io-vaj-package | trmx-edition) return 1 ;; esac  # never reviewed
     git -C "$ROOT" config --get-all claude.noReviewBranch | grep -qxF "${branch:-HEAD}" && return 1
+    [ "$branch" != "$main" ] || return 1
     # A merged commit, a base or a release, may run; with edits on it, it is a branch before its first commit.
     ! git -C "$ROOT" merge-base --is-ancestor "$head" "$main" 2> /dev/null \
         || [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]

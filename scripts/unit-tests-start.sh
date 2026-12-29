@@ -20,10 +20,11 @@ REPO_SLUG="PickleHik3/termux-launcher"
 EVERY=${SUITE_EVERY_HOURS:-4}
 BY_HAND="gh workflow run unit_tests.yml --repo $REPO_SLUG --ref $BRANCH"
 command -v gh > /dev/null || exit 0
-# The newest run that was not cancelled: its status and its age in minutes. Nothing when there is none.
-if ! line=$(timeout 20 gh run list --repo "$REPO_SLUG" --workflow unit_tests.yml --branch "$BRANCH" --limit 10 \
-    --json status,conclusion,createdAt \
-    --jq 'map(select(.conclusion != "cancelled"))[0] // empty | "\(.status) \((now - (.createdAt | fromdateiso8601)) / 60 | floor)"' 2> /dev/null); then
+# The newest run: its status and its age in minutes. Nothing when there is none. A cancelled one counts,
+# for it used runner time too.
+if ! line=$(timeout 20 gh run list --repo "$REPO_SLUG" --workflow unit_tests.yml --branch "$BRANCH" --limit 1 \
+    --json status,createdAt \
+    --jq '.[0] // empty | "\(.status) \((now - (.createdAt | fromdateiso8601)) / 60 | floor)"' 2> /dev/null); then
     echo "could not ask GitHub when CI's unit tests last ran on $BRANCH, so none were started"
     exit 0
 fi

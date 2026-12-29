@@ -173,6 +173,7 @@ case_full_suite() {
     out=$(EARLY=1 $s 2>&1); is "EARLY=1: exit" $? 0; has "EARLY=1: it ran" "$(cat build/full-suite.log)" "testDebugUnitTest --continue"
     git checkout -q -b new main; out=$($s 2>&1); is "merged: exit" $? 0
     echo edit >> shared; out=$($s 2>&1); is "edits before the first commit: exit" $? 5; git checkout -q shared
+    git checkout -q main; echo edit >> shared; out=$($s 2>&1); is "edits on the main working branch: exit" $? 0; git checkout -q shared
     git checkout -q b; git config --add claude.noReviewBranch b; out=$($s 2>&1); is "a branch that needs no review: exit" $? 0
 }
 case_detached() { git checkout -q --detach; out=$(mg a); is "exit" $? 64; is "no branch called HEAD" "$(git ls-remote origin refs/heads/HEAD)" ""; }
