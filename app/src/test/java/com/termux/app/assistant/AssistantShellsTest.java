@@ -240,9 +240,14 @@ public class AssistantShellsTest {
     private com.termux.app.assistant.agent.tools.BashTool.Shown program(long chatId, String command, String output) {
         com.termux.app.assistant.agent.tools.BashTool.Shown program = shells.screen().show(chatId, command);
         program.print(output);
-        program.end(false);
+        program.end(0);
         until(((AssistantShown) program)::isDone);
         return program;
+    }
+
+    /** The screen, with every time taken said as none. */
+    private String shown() {
+        return bash.shows().replaceAll("(?m) +$", "").replaceAll("\\d+\\.\\d s", "0 s").trim();
     }
 
     private static void until(java.util.function.BooleanSupplier done) {
@@ -317,12 +322,25 @@ public class AssistantShellsTest {
         program(1, "git status", "\033[31mM a.txt\033[0m\n");
         program(1, "printf x", "x");
         assertTrue(shells.showsPrograms(1));
-        assertEquals("~ $ git status\nM a.txt\n~ $ printf x\nx\n~ $", bash.shows().replaceAll("(?m) +$", ""));
+        assertEquals("❯ git status\nM a.txt\n✓ 0 s\n\n❯ printf x\nx\n✓ 0 s\n~ $", shown());
         assertTrue(bash.ran.isEmpty());
         // What runs in the shell after it has its own output and end.
         AssistantTerminal.Result next = run("ls");
         assertEquals("ran ls", next.output);
         assertEquals(Integer.valueOf(0), next.exitCode);
+    }
+
+    @Test
+    public void aProgramSaysHowItEnded() {
+        open(true);
+        com.termux.app.assistant.agent.tools.BashTool.Shown failed = shells.screen().show(1, "cd site && npm test");
+        failed.print("1 failed\n");
+        failed.end(1);
+        until(((AssistantShown) failed)::isDone);
+        com.termux.app.assistant.agent.tools.BashTool.Shown cut = shells.screen().show(1, "sleep 99");
+        cut.end(null);
+        until(((AssistantShown) cut)::isDone);
+        assertEquals("site ❯ npm test\n1 failed\n✕ 1 · 0 s\n\n❯ sleep 99\n■ 0 s\n~ $", shown());
     }
 
     @Test
@@ -368,7 +386,7 @@ public class AssistantShellsTest {
         AssistantTerminal.Result other = shells.run(2, 0, "ls", 300, () -> false);
         assertEquals("ran ls", other.output);
         assertFalse(first.killed);
-        program.end(false);
+        program.end(0);
         until(((AssistantShown) program)::isDone);
         shells.endChat(2);
         assertEquals("ran ls", shells.run(3, 0, "ls", 300, () -> false).output);
@@ -404,9 +422,9 @@ public class AssistantShellsTest {
         until(() -> bash.shows().contains("one"));
         bash.updateSize(80, 12, 10, 20);
         program.print("two\n");
-        program.end(false);
+        program.end(0);
         until(program::isDone);
-        assertEquals("~ $ make\none\ntwo\n~ $", bash.shows().trim());
+        assertEquals("❯ make\none\ntwo\n✓ 0 s\n~ $", shown());
         assertFalse("the shell hears of it afterwards", bash.waits || bash.sizeKept);
     }
 

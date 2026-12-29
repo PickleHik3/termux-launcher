@@ -21,11 +21,14 @@ final class AssistantShown implements BashTool.Shown {
         /** Waits until it can take a command; false when it cannot. */
         boolean open();
 
+        /** The command's own line, in the place of the shell's waiting prompt; false as {@link #print}. */
+        boolean begin(@NonNull String command);
+
         /** False once it is no longer the chat's to print on. */
         boolean print(@NonNull String text);
 
-        /** The program ended: the shell's next prompt comes. */
-        void close();
+        /** The program ended with {@code exit}, null when it was cut short: that is said, and the shell's next prompt comes. */
+        void close(@Nullable Integer exit, long ms);
     }
 
     /** What is held of the output; what a screen's history would drop soon anyway. */
@@ -37,13 +40,18 @@ final class AssistantShown implements BashTool.Shown {
     private final StringBuilder held = new StringBuilder();
     private final CountDownLatch done = new CountDownLatch(1);
     private final Runnable changed;
+    private final String command;
+    private final long startedMs = now();
+    private long tookMs;
+    @Nullable private Integer exit;
     private boolean over;
     private volatile boolean begun, refused, dropped;
 
     /** {@code changed}: {@link #isInTerminal()} is no longer what it was. */
     AssistantShown(@NonNull String command, @NonNull Runnable changed) {
         this.changed = changed;
-        held.append(PrintedText.forTerminal().take(command.trim() + "\n"));
+        // Nothing in it acts on the terminal: a line's end is all that is left of what is no text.
+        this.command = PrintedText.forTerminal().take(command.trim());
     }
 
     /** Whether its terminal shows it; until then, and when it never does, what it prints is seen elsewhere. */
@@ -85,10 +93,10 @@ final class AssistantShown implements BashTool.Shown {
     }
 
     @Override
-    public synchronized void end(boolean cut) {
+    public synchronized void end(@Nullable Integer exit) {
         if (over) return;
-        // As a terminal shows that a program was interrupted.
-        if (cut && !refused) hold("^C");
+        this.exit = exit;
+        tookMs = now() - startedMs;
         over = true;
         notifyAll();
     }
@@ -112,16 +120,19 @@ final class AssistantShown implements BashTool.Shown {
                 refuse();
                 return;
             }
+            if (!paper.begin(command)) {
+                refuse();
+                return;
+            }
+            begun = true;
+            changed.run();
             for (String next; (next = next()) != null; Thread.sleep(TURN_MS)) {
                 if (!paper.print(next)) {
                     refuse();
                     return;
                 }
-                if (begun) continue;
-                begun = true;
-                changed.run();
             }
-            paper.close();
+            if (!dropped) paper.close(exit, tookMs);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {
@@ -132,6 +143,10 @@ final class AssistantShown implements BashTool.Shown {
             }
             done.countDown();
         }
+    }
+
+    private static long now() {
+        return System.nanoTime() / 1_000_000L;
     }
 
     private void refuse() {

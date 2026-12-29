@@ -13,6 +13,7 @@ import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.ShellForeground;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
+import com.termux.terminal.TextStyle;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -591,23 +592,39 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
         @Override
         public boolean print(@NonNull String text) {
-            byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             return Boolean.TRUE.equals(onMain(() -> {
                 if (!untouched()) return left();
-                shell.session.printToScreen(bytes, bytes.length);
+                lay(text);
                 return true;
             }));
         }
 
         @Override
-        public void close() {
-            boolean next = Boolean.TRUE.equals(onMain(() -> {
+        public boolean begin(@NonNull String command) {
+            return Boolean.TRUE.equals(onMain(() -> {
                 if (!untouched()) return left();
                 TerminalEmulator emulator = shell.session.getEmulator();
-                // The shell begins a new line itself: after a whole one it would leave an empty line.
-                boolean whole = emulator.getCursorCol() == 0 && emulator.getCursorRow() > 0;
-                byte[] end = (whole ? "\033[0m\033[A" : "\033[0m").getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                shell.session.printToScreen(end, end.length);
+                int[] colours = emulator.mColors.mCurrentColors;
+                // The prompt that waited here is no part of it, and its line is the space to the step before.
+                lay("\r\033[0m\033[K" + (emulator.getCursorRow() > 0 ? "\r\n" : "") + TerminalStep.head(command,
+                    new TerminalStep.Paper(emulator.mColumns, colours[TextStyle.COLOR_INDEX_BACKGROUND],
+                        colours[TextStyle.COLOR_INDEX_FOREGROUND], colours[TextStyle.COLOR_INDEX_CURSOR])));
+                return true;
+            }));
+        }
+
+        private void lay(@NonNull String text) {
+            byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            shell.session.printToScreen(bytes, bytes.length);
+        }
+
+        @Override
+        public void close(@Nullable Integer exit, long ms) {
+            boolean next = Boolean.TRUE.equals(onMain(() -> {
+                if (!untouched()) return left();
+                boolean whole = shell.session.getEmulator().getCursorCol() == 0;
+                // The shell begins the line of its next prompt itself.
+                lay("\033[0m" + (whole ? "" : "\r\n") + TerminalStep.foot(exit, ms));
                 shell.session.write("\r");
                 return true;
             }));

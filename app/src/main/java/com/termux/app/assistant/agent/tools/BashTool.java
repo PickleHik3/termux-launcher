@@ -55,15 +55,15 @@ public final class BashTool implements AgentTool {
         /** What it prints, as it comes, colours included. Never waits. */
         void print(@NonNull String piece);
 
-        /** It has ended; {@code cut}: by the user or its time. */
-        void end(boolean cut);
+        /** It has ended with {@code exit}; null when the user or its time cut it short. */
+        void end(@Nullable Integer exit);
     }
 
     private static final Shown NOWHERE = new Shown() {
         @Override public void print(@NonNull String piece) {
         }
 
-        @Override public void end(boolean cut) {
+        @Override public void end(@Nullable Integer exit) {
         }
     };
 
@@ -181,7 +181,7 @@ public final class BashTool implements AgentTool {
         try {
             reader.join(ended == null ? 2000 : 500);
         } finally {
-            shown.end(ended != null);
+            shown.end(ended != null ? null : (Integer) process.exitValue());
         }
         String printed = kept.text();
         if (ended != null) return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + ended);
@@ -195,7 +195,7 @@ public final class BashTool implements AgentTool {
         try {
             return process.waitFor(100, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
-            shown.end(true);
+            shown.end(null);
             throw e;
         }
     }
