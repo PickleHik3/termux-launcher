@@ -315,6 +315,8 @@ final class Conversation {
     private Map<Long, Work> toldWork = Collections.emptyMap();
     /** The answer last seen being written here, until the store was read after its end. */
     private long wroteId;
+    /** The stale answer the store was last read again for ({@link #rereadStale}); 0 for none. */
+    private long rereadFor;
     /** The chat a waiting question names, and its title. */
     private long waitsChatId = -1L;
     private String waitsTitle = "";
@@ -563,6 +565,23 @@ final class Conversation {
                 changed(Change.THREAD);
             });
         });
+    }
+
+    /**
+     * The page has drawn the snapshot: an answer the store calls streaming that nobody writes is read again,
+     * once. One whose end could not be stored stays so, and every reading is drawn; asked at each drawing
+     * without this, it was read without end.
+     */
+    void rereadStale(@NonNull Snapshot drawn) {
+        if (drawn.generatingId != 0L) {
+            rereadFor = 0L;
+            return;
+        }
+        if (!drawn.staleStreaming()) return;
+        long stale = drawn.messages.get(drawn.messages.size() - 1).id;
+        if (stale == rereadFor) return;
+        rereadFor = stale;
+        reload();
     }
 
     // ------------------------------------------------------------------------- sending
