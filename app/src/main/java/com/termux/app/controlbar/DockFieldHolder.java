@@ -113,7 +113,8 @@ final class DockFieldHolder extends FrameLayout implements ControlBarView.FieldO
 
     /** Its Dock came in front or went ({@code stands}); {@code barShown}: what the bar's own visibility is. */
     void show(boolean stands, int barShown, boolean aside) {
-        boolean moved = stands != this.stands;
+        // Both ways: a search may end after the page came in front, with the bar out of sight until then.
+        boolean moved = stands != this.stands || stands && aside != this.aside;
         this.stands = stands;
         this.aside = aside;
         if (barShown != VISIBLE) {

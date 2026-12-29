@@ -151,24 +151,32 @@ public final class DockLayouts {
         return changed ? layout.withRows(rows) : layout;
     }
 
-    /**
-     * The Assistant's Dock as it ships beside the user's {@code defined} buttons: a word they gave to a button of
-     * their own means that button here too, as it does in every row they wrote.
-     */
+    /** The Assistant's Dock as it ships beside the user's {@code defined} buttons. */
     @NonNull
     static DockLayout shippedAssistant(@NonNull Map<String, DockButton> defined) {
-        DockLayout shipped = DockLayoutDefaults.assistant();
+        return beside(DockLayoutDefaults.assistant(), defined);
+    }
+
+    /**
+     * {@code layout}, which none of the lines being read names, beside the {@code defined} buttons they do name: a
+     * word they gave to a button of their own means that button here too, as it does in every row they wrote.
+     */
+    @NonNull
+    static DockLayout beside(@NonNull DockLayout layout, @NonNull Map<String, DockButton> defined) {
         List<DockRow> rows = new ArrayList<>();
-        for (DockRow row : shipped.rows()) {
-            List<DockItem> items = new ArrayList<>();
-            for (DockItem item : row.itemsOf(0)) {
-                DockButton button = item.button();
-                DockButton own = button == null ? null : defined.get(button.tap().value());
-                items.add(own == null ? item : item.withButton(own));
+        for (DockRow row : refresh(layout, defined).rows()) {
+            for (int p = 0; p < row.pages().size(); p++) {
+                List<DockItem> items = new ArrayList<>();
+                for (DockItem item : row.pages().get(p)) {
+                    DockButton button = item.button();
+                    DockButton own = button == null || button.name() != null ? null : defined.get(button.tap().value());
+                    items.add(own == null ? item : item.withButton(own));
+                }
+                row = row.withPage(p, items);
             }
-            rows.add(row.withPage(0, items));
+            rows.add(row);
         }
-        return shipped.withRows(rows);
+        return layout.withRows(rows);
     }
 
     @Override

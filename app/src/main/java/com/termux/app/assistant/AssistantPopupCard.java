@@ -121,6 +121,16 @@ final class AssistantPopupCard {
         content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int wanted = Math.min(content.getMeasuredHeight(), AssistantUi.dp(context, MOST_DP)), top, bottom;
+        // Opened from a Dock at the page's side it stands beside the Dock, over the page.
+        int[] corner = new int[2];
+        if (host == null) owner.getLocationOnScreen(corner);
+        else owner.getLocationInWindow(corner);
+        int pageLeft = corner[0], pageRight = corner[0] + owner.getWidth();
+        if (owner.getWidth() > 0 && (from.left >= pageRight || from.right <= pageLeft)) {
+            top = Math.max(room.top + edge, Math.min(from.centerY() - wanted / 2, room.bottom - gap - wanted));
+            int beside = from.left >= pageRight ? pageRight - gap - width : pageLeft + gap;
+            return new Rect(beside, top, beside + width, Math.min(top + wanted, room.bottom - gap));
+        }
         if (from.centerY() < room.centerY()) {
             top = from.bottom + gap;
             bottom = Math.min(top + wanted, room.bottom - gap);

@@ -12428,8 +12428,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (desktop == null) return false;
             if (place == com.termux.app.editmode.EditPlaces.ASSISTANT) return aiPagePlace().show();
             if (place == com.termux.app.editmode.EditPlaces.HOME) {
+                // From a Workspace the wall is turned under it first, so the Assistant's page and Dock never pass by.
+                if (aiPagePlace().inFront() && mPaneWallController != null)
+                    mPaneWallController.goToHomePageAt(homePage(), !desktop.isWorkspaceInFront() && !isReducedMotionEnabled());
                 desktop.home();
-                if (aiPagePlace().inFront()) goToHomePage(homePage());
                 return !desktop.isWorkspaceInFront();
             }
             return place > 0 && desktop.goTo(com.termux.app.tiling.Place.workspace(place));
@@ -28139,6 +28141,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean assistant(@NonNull String tool) {
             if (mPaneWallController == null) return false;
             openAssistant();
+            // With its page off it asks to have it on, which is what this does there, as wall.assistant does.
+            if (mPreferences == null || !mPreferences.isTrmxAiPageEnabled()) return true;
             View page = mPaneWallController.assistantView();
             return page instanceof com.termux.app.assistant.AssistantPageView
                 && ((com.termux.app.assistant.AssistantPageView) page).dockAction(tool);

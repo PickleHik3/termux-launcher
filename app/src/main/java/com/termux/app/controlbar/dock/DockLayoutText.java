@@ -612,13 +612,15 @@ public final class DockLayoutText {
                 linux = readLayout(DockLayoutKind.LINUX_APPS);
             } else if (mFallback != null) {
                 DockLayout own = mFallback.ownLinuxApps();
-                linux = own == null ? null : DockLayouts.refresh(own, mDefined);
+                linux = own == null ? null : DockLayouts.beside(own, mDefined);
             } else {
                 problem(linuxKey, "Missing: write \"follow\" to share Terminal's arrangement, or its own lines.");
             }
             // A file from before the Assistant's page had a Dock says nothing of it: it stands as it ships.
-            boolean stated = mFallback != null || hasLinesUnder(PREFIX + DockLayoutKind.ASSISTANT.id() + ".");
-            DockLayout assistant = stated ? readLayout(DockLayoutKind.ASSISTANT) : DockLayouts.shippedAssistant(mDefined);
+            boolean stated = hasLinesUnder(PREFIX + DockLayoutKind.ASSISTANT.id() + ".");
+            DockLayout assistant = stated ? readLayout(DockLayoutKind.ASSISTANT)
+                : mFallback == null ? DockLayouts.shippedAssistant(mDefined)
+                : DockLayouts.beside(mFallback.of(DockLayoutKind.ASSISTANT), mDefined);
             reportUnused();
             if (!mProblems.isEmpty() || assistant == null || home == null || terminal == null || (!linked && linux == null && mFallback == null)) {
                 return new Result(null, mProblems);
@@ -682,7 +684,7 @@ public final class DockLayoutText {
         private DockLayout readLayout(@NonNull DockLayoutKind kind) {
             String prefix = PREFIX + kind.id();
             if (!hasLinesUnder(prefix + ".")) {
-                if (mFallback != null) return DockLayouts.refresh(mFallback.of(kind), mDefined);
+                if (mFallback != null) return DockLayouts.beside(mFallback.of(kind), mDefined);
                 problem(prefix, "Missing: there are no lines for this layout.");
                 return null;
             }

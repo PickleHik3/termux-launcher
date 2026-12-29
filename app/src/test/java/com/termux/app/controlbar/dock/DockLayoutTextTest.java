@@ -699,7 +699,7 @@ public class DockLayoutTextTest {
         assertTrue(old.problems().toString(), old.ok());
         assertEquals(DockLayoutDefaults.assistant(), old.layouts().of(DockLayoutKind.ASSISTANT));
         Map<String, String> text = DockLayoutText.format(old.layouts(), NAMES);
-        assertTrue(text.toString(), text.get("bar.assistant.row.1").contains("model"));
+        assertTrue(text.toString(), text.get("bar.assistant.row.1").contains("assistant:model"));
         assertEquals(old.layouts(), DockLayoutText.parse(text, null, NAMES).layouts());
         text.put("bar.assistant.row.1", "tab");
         DockLayoutText.Result own = DockLayoutText.parse(text, null, NAMES);
