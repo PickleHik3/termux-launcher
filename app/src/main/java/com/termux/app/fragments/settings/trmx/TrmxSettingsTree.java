@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.settings.InputMethodAdapter;
 import com.termux.app.settings.EffectsPresetAdapter;
@@ -113,7 +114,11 @@ public final class TrmxSettingsTree {
         @NonNull public final Group group;
         /** A setting's registry id, or a Home row's v1 key; null otherwise. */
         @Nullable public final String id;
-        /** A link's page, by class name, a card row's card ({@code EditModeController.Card}) or an action's name; null otherwise. */
+        /**
+         * A link's page, by class name, a card row's card ({@code EditModeController.Card}) or an
+         * action's name. For a setting, the page under its group that holds its row, when the group's
+         * own page does not ({@link #rowKey} is that row); null otherwise.
+         */
         @Nullable public final String page;
         /** A heading's, a link's or a card row's title; 0 for a setting, which {@link TrmxSettingWords} names. */
         @StringRes public final int titleRes;
@@ -227,6 +232,25 @@ public final class TrmxSettingsTree {
         sGroup.add(new Item(Item.Kind.SETTING, sCurrent, id, null, 0, 0, labelsRes, need(need)));
     }
 
+    /**
+     * A setting of this group whose row stands on {@code page}, one of the group's older pages. It is
+     * a setting like any other (search finds it by its words, Changed settings lists and resets it);
+     * only its row is drawn there.
+     */
+    private static void rowOn(@NonNull String id, @NonNull String page) {
+        sGroup.add(new Item(Item.Kind.SETTING, sCurrent, id, page, 0, 0, 0, need(Need.NOTHING)));
+    }
+
+    /** The key of the row that holds {@code setting} on its {@link Item#page}; null for a group page's own row. */
+    @Nullable
+    public static String rowKey(@NonNull Item setting) {
+        if (setting.kind != Item.Kind.SETTING || setting.page == null) return null;
+        for (Map.Entry<String, String> row : RegistryPreferenceDataStore.ROWS.entrySet()) {
+            if (row.getValue().equals(setting.id)) return row.getKey();
+        }
+        return null;
+    }
+
     /** A link titled as v1 titles the page. */
     private static void link(@NonNull String page, @StringRes int summaryRes) {
         SettingsTree.Screen screen = SettingsTree.find(page);
@@ -277,7 +301,7 @@ public final class TrmxSettingsTree {
 
     static {
         // Home: what Home is and holds. Home pages are arranged in edit mode (the Home card).
-        // The AI page, left of Home 1 (ADR 0043), is switched on Settings › AI › Assistant.
+        // The AI page, left of Home 1 (ADR 0043), is a setting of the AI group.
         group(Group.HOME);
         // Home is chosen in Overview ("Set as home" on a Home page or Workspace 1); no row here.
         heading(R.string.trmx_settings_heading_home_pages);
@@ -364,8 +388,10 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.CUTOUT_MODE.id, R.array.trmx_settings_cutout_labels);
         row(SettingDeclarations.CUTOUT_INSET.id);
 
-        // AI: the group is Settings › AI itself.
+        // AI: the group is Settings › AI itself. The AI page, left of Home 1, is the Assistant's page:
+        // its switch is the first row of Settings › AI › Assistant (decided 2026-12-29).
         group(Group.AI);
+        rowOn(SettingDeclarations.HOME_AI_PAGE.id, PAGES + "AssistantPreferencesFragment");
 
         // Keyboard & input: every keyboard setting, the shortcuts and the keyboard over the display.
         group(Group.KEYBOARD);
@@ -442,7 +468,10 @@ public final class TrmxSettingsTree {
         return Collections.unmodifiableList(Arrays.asList(Group.values()));
     }
 
-    /** A group's page, top to bottom; empty for a group v1 hosts ({@link #hostedPage}). */
+    /**
+     * A group's page, top to bottom. A group v1 hosts ({@link #hostedPage}) has no page of rows: it
+     * holds only the settings whose rows stand on its older pages ({@link Item#page}).
+     */
     @NonNull
     public static List<Item> items(@NonNull Group group) {
         List<Item> items = ITEMS.get(group);
@@ -459,7 +488,7 @@ public final class TrmxSettingsTree {
         return new ArrayList<>(ids);
     }
 
-    /** The setting row for {@code id}, or null for an id no row holds. */
+    /** The setting item for {@code id}, wherever its row stands; null for an id that is no setting of any group. */
     @Nullable
     public static Item setting(@Nullable String id) {
         if (id == null) return null;

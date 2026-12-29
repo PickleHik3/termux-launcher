@@ -115,7 +115,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
             : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
         become(job.with(tool.summary(args, context.get()), AssistantJob.State.RUNNING, place == null ? null : place.workspace,
-            place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars));
+            place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars, args.optBoolean(BashTool.SHOW)));
     }
 
     @Override

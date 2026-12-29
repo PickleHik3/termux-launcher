@@ -208,15 +208,16 @@ public class ToolsTest {
                 return new BashTool.Shown() {
                     @Override public void print(String piece) { seen.append(piece); }
 
-                    @Override public void end(boolean cut) { seen.append(cut ? "[cut]" : "[end]"); }
+                    @Override public void end(Integer exit) { seen.append(exit == null ? "[cut]" : "[end " + exit + "]"); }
                 };
             });
         String red = "printf '\\033[31mred\\033[0m\\n'";
         assertEquals("red\n", run(watched, "command", red).text);
         assertEquals("red\n", progress.toString());
-        assertEquals(context.chatId + " $ " + red + "\n\033[31mred\033[0m\n[end]", seen.toString());
+        assertEquals(context.chatId + " $ " + red + "\n\033[31mred\033[0m\n[end 0]", seen.toString());
         assertEquals("red\n", run(bash(), "command", red).text);
-        seen.setLength(0);
+        run(watched, "command", "exit 3");
+        assertTrue(seen.toString().endsWith("[end 3]"));
         run(watched, "command", "exec sleep 30", "timeout", 1);
         assertTrue(seen.toString().endsWith("[cut]"));
     }

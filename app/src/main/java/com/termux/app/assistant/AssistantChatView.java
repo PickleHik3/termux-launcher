@@ -46,6 +46,9 @@ final class AssistantChatView extends LinearLayout {
 
         /** Summarise, on the offer over the recent chats. */
         void onSumUp();
+
+        /** The user reads up or down in the chat. */
+        void onThreadDragged();
     }
 
     /** The most Recent chats rows the empty state shows. */
@@ -150,7 +153,19 @@ final class AssistantChatView extends LinearLayout {
         threadFrame = new FrameLayout(context);
         adapter = new AssistantThreadAdapter(actions, palette, this::keepInPlace);
         // What scrolls out under the face or the composer fades into the sheet, the thread's own padding too.
-        thread = new RecyclerView(context) {
+        class Thread extends RecyclerView implements Covered {
+            Thread(@NonNull Context context) {
+                super(context);
+            }
+
+            @Override public int coveredPx() { return threadTopPx(); }
+
+            /** What is under the window is not there to be touched. */
+            @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+                if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && ev.getY() < threadTopPx()) return false;
+                return super.dispatchTouchEvent(ev);
+            }
+
             @Override protected boolean isPaddingOffsetRequired() { return true; }
             // Lifted with the foot, it fades where its room starts, not at its own top above that.
             @Override protected int getTopPaddingOffset() { return footLiftPx + threadTopPx() - getPaddingTop(); }
@@ -169,7 +184,8 @@ final class AssistantChatView extends LinearLayout {
             private float hidden(int px) {
                 return Math.max(0f, Math.min(1f, px / (float) getVerticalFadingEdgeLength()));
             }
-        };
+        }
+        thread = new Thread(context);
         thread.setVerticalFadingEdgeEnabled(true);
         thread.setFadingEdgeLength(AssistantUi.dp(context, 32));
         layout = new LinearLayoutManager(context) {
@@ -312,7 +328,10 @@ final class AssistantChatView extends LinearLayout {
             }
 
             @Override public void onScrollStateChanged(@NonNull RecyclerView rv, int state) {
-                if (state == RecyclerView.SCROLL_STATE_DRAGGING) headsForEnd = false;
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    headsForEnd = false;
+                    if (listener != null) listener.onThreadDragged();
+                }
                 if (state == RecyclerView.SCROLL_STATE_DRAGGING && layout.findViewByPosition(adapter.getItemCount() - 1) != null) {
                     scrolledPast = adapter.readAtEnd();
                 }
@@ -393,10 +412,15 @@ final class AssistantChatView extends LinearLayout {
     private int upHeightPx;
     /** The share of the page's height a keyboard is taken to cover before one was seen. */
     private static final float FIRST_RIDE_FRACTION = 0.42f;
-    /** The band an open window has over the keyboard, about four lines of text, and what must stay under it, dp. */
-    private static final float WINDOW_BAND_DP = 122f, UNDER_WINDOW_DP = 190f;
-    /** How much more room the face has with the keyboard down than in the band as laid out, px. */
-    private int bandMorePx;
+    /**
+     * An open window's room: this share of the page, and at least its header and about four lines of text, dp,
+     * as long as this much stays under it.
+     */
+    private static final float WINDOW_SHARE = .5f, WINDOW_BAND_DP = 158f, UNDER_WINDOW_DP = 190f;
+    private static final long WINDOW_ROOM_MS = 420L;
+    /** How far the thread has made room for the window: 0 it reaches up to the face, 1 the window stands over its top. */
+    private float windowRoom;
+    @Nullable private android.animation.ValueAnimator windowEase;
     private final Runnable settleFace = () -> {
         stopSettling();
         standFace(keyboardUp ? 1f : 0f);
@@ -440,9 +464,7 @@ final class AssistantChatView extends LinearLayout {
         BotBand.compute(widthPx / density, downPx / density, keyboardUp, bandWanted);
         BotBand.compute(widthPx / density, downPx / density, !keyboardUp, bandOther);
         BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
-        float upDp = sheet.isWindowOpen() ? Math.max(up.bandDp, windowBandDp(up)) : up.bandDp;
-        bandMorePx = down.visible() && keyboardUp ? Math.round((down.bandDp - upDp) * density) : 0;
-        ((LayoutParams) band.getLayoutParams()).height = Math.round((keyboardUp ? upDp : down.bandDp) * density);
+        ((LayoutParams) band.getLayoutParams()).height = Math.round((keyboardUp ? up.bandDp : down.bandDp) * density);
         if (riding || (ease != null && ease.isRunning())) standFace(faceUp);
         else settleFace(heightPx);
     }
@@ -455,20 +477,51 @@ final class AssistantChatView extends LinearLayout {
         if (facePx == 0) return;
         BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
         sheet.setPage(getWidth(), facePx, faceYPx(down), down.cellDp * density, faceYPx(up), up.cellDp * density,
-            BotBand.HEADER_DP * density, down.bandDp * density, windowBandDp(up) * density);
+            BotBand.HEADER_DP * density, windowBandDp(down, facePx / density) * density, windowBandDp(up, upPageDp()) * density);
         sheet.standAt(faceUp);
     }
 
-    /** The band a window gets over the keyboard; 0 on a page too low for one there. */
-    private float windowBandDp(@NonNull BotBand.Result up) {
-        float page = (upHeightPx > 0 ? upHeightPx : (1f - FIRST_RIDE_FRACTION) * facePx) / density;
-        boolean fits = up.visible() && page >= BotBand.HEADER_DP + WINDOW_BAND_DP + UNDER_WINDOW_DP;
-        return fits ? Math.max(up.bandDp, WINDOW_BAND_DP) : 0f;
+    /** The page's height over the keyboard. */
+    private float upPageDp() {
+        return (upHeightPx > 0 ? upHeightPx : (1f - FIRST_RIDE_FRACTION) * facePx) / density;
     }
 
-    /** The sheet's window opened or closed: over the keyboard it has more room than the face. */
+    /** The room a window gets on a page {@code pageDp} high where the face has {@code face}'s; 0 on one too low for it. */
+    private static float windowBandDp(@NonNull BotBand.Result face, float pageDp) {
+        float most = pageDp - BotBand.HEADER_DP - UNDER_WINDOW_DP;
+        if (!face.visible() || most < WINDOW_BAND_DP) return 0f;
+        return Math.min(most, Math.max(WINDOW_BAND_DP, WINDOW_SHARE * pageDp - BotBand.HEADER_DP));
+    }
+
+    /**
+     * The sheet's window opened or closed: the thread gives it the room over its top, or takes that back. It is cut there
+     * and laid out no lower, so what is read stays where it is.
+     */
     void onWindowChanged() {
-        if (keyboardUp) requestLayout();
+        float to = sheet.isWindowOpen() ? 1f : 0f;
+        if (windowEase != null) {
+            windowEase.cancel();
+            windowEase = null;
+        }
+        if (windowRoom == to) return;
+        if (!isShown() || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            setWindowRoom(to);
+            return;
+        }
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(windowRoom, to).setDuration(WINDOW_ROOM_MS);
+        a.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        a.addUpdateListener(v -> setWindowRoom((float) v.getAnimatedValue()));
+        // Not over a window that is still seen.
+        if (to == 0f) a.setStartDelay(DotSheetView.WINDOW_COVERED_MS);
+        windowEase = a;
+        a.start();
+    }
+
+    private void setWindowRoom(float room) {
+        windowRoom = room;
+        cutThread();
+        // A question is measured for the room it is read in.
+        if ((room == 0f || room == 1f) && adapter.readAtEnd() != null) thread.requestLayout();
     }
 
     private float faceYPx(@NonNull BotBand.Result r) {
@@ -627,9 +680,23 @@ final class AssistantChatView extends LinearLayout {
         thread.invalidate();
     }
 
-    /** How far below its room's top the thread starts while the face is still larger than its band, px. */
+    /** How far below its room's top the thread starts: while the face is still larger than its band, and under a window, px. */
     private int threadTopPx() {
-        return Math.round((1f - faceUp) * bandMorePx);
+        if (density == 0f || bandWanted == null) return 0;
+        BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
+        float face = mix(down.bandDp, up.bandDp, faceUp);
+        float window = windowRoom == 0f ? 0f : mix(windowBandDp(down, facePx / density), windowBandDp(up, upPageDp()), faceUp);
+        float wanted = window > face ? mix(face, window, windowRoom) : face;
+        return Math.max(0, Math.round((wanted - (keyboardUp ? up.bandDp : down.bandDp)) * density));
+    }
+
+    private static float mix(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    /** What stands over a thread's top. */
+    private interface Covered {
+        int coveredPx();
     }
 
     @Override
@@ -670,7 +737,7 @@ final class AssistantChatView extends LinearLayout {
     }
 
     private static int readTopPx(@NonNull RecyclerView thread) {
-        return thread.getVerticalFadingEdgeLength() * 3 / 4;
+        return ((Covered) thread).coveredPx() + thread.getVerticalFadingEdgeLength() * 3 / 4;
     }
 
     /** How tall a row may be and still be seen whole, clear of the fade at the thread's top. */
@@ -843,6 +910,12 @@ final class AssistantChatView extends LinearLayout {
     int recentRowCount() { return recentRows.getChildCount(); }
 
     @NonNull CharSequence chipText() { return chip.getText(); }
+
+    /** What the menu of models opens at. */
+    @NonNull
+    View modelAnchor() {
+        return chip;
+    }
 
     // ------------------------------------------------------------------------------- chip
 

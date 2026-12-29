@@ -18,7 +18,7 @@ import androidx.annotation.Nullable;
  * places it goes with the keyboard and lays nothing out.
  *
  * <p>A window can open in it ({@link #openWindow}): the dots move aside like water ({@link DotWater})
- * and what lies under the sheet ({@link SheetWindow}) shows, with the face, small, in its corner.
+ * and what lies under the sheet ({@link SheetWindow}) shows, with the face, small, in its header.
  */
 public final class DotSheetView extends FrameLayout {
 
@@ -48,12 +48,16 @@ public final class DotSheetView extends FrameLayout {
     private static final float WINDOW_SIDE_DP = 14f, WINDOW_TOP_DP = 10f, WINDOW_UNDER_DP = 16f, WINDOW_CORNER_DP = 20f;
     /** Under this there is no window, dp. */
     private static final float WINDOW_LEAST_DP = 80f;
-    /** The small face: its pitch at most, and how far it stands from the window's side and top, dp. */
-    private static final float SMALL_CELL_DP = 2.55f, SMALL_SIDE_DP = 12f, SMALL_TOP_DP = 14f;
+    /** The window's header: the small face stands at its start, and what it covers is no part of the terminal. */
+    public static final float WINDOW_HEADER_DP = 44f, FACE_ROOM_DP = 52f;
+    /** So long after it began to close, the dots have covered the window. */
+    public static final long WINDOW_COVERED_MS = 1000L;
+    /** The small face's pitch: its head is a little lower than the header. */
+    static final float SMALL_CELL_DP = 1.4f;
     /** The middle of the head: its dots' radius in cells, how much brighter than the sheet they are, and the accent's share. */
     private static final float HEAD_RADIUS_CELLS = .29f, HEAD_ALPHA = 3.1f, HEAD_TINT = .55f;
-    /** How bright the small face's unlit dots are, and the outline's and the mist's. */
-    private static final float SMALL_ALPHA = .24f, RIM_LEAST = .12f, RIM_ALPHA = .55f, MIST_ALPHA = .22f;
+    /** How bright the small face's unlit dots are, and the outline's. */
+    private static final float SMALL_ALPHA = .24f, RIM_LEAST = .12f, RIM_ALPHA = .55f;
 
     /** Told when the window has opened, or closed, and everything stands still. */
     public interface WindowListener {
@@ -339,9 +343,12 @@ public final class DotSheetView extends FrameLayout {
     /** The window and the small face as the keyboard stands. */
     private void placeWindow() {
         window.between(windowDown, windowUp, stoodAt);
-        float cell = Math.min(SMALL_CELL_DP * density, (window.h - 1.3f * SMALL_TOP_DP * density) / BotRaster.ROWS);
-        small.set(window.x + window.w - SMALL_SIDE_DP * density - cell * BotRaster.COLS / 2f,
-            window.y + SMALL_TOP_DP * density + cell * BotRaster.ROWS / 2f, cell);
+        float from = FACE_ROOM_DP / 2f * density;
+        small.set(isRightToLeft() ? window.x + window.w - from : window.x + from, window.y + WINDOW_HEADER_DP / 2f * density, SMALL_CELL_DP * density);
+    }
+
+    private boolean isRightToLeft() {
+        return getLayoutDirection() == LAYOUT_DIRECTION_RTL;
     }
 
     private void showWindow() {
@@ -350,7 +357,7 @@ public final class DotSheetView extends FrameLayout {
         if (v == null || w == null) return;
         v.setVisibility(VISIBLE);
         v.setAlpha(bot.shade() * bot.light());
-        v.place(window, small, w.gathered());
+        v.place(window);
         v.showThrough(w.moving() ? w : null);
     }
 
@@ -388,8 +395,10 @@ public final class DotSheetView extends FrameLayout {
     public void lookTo(float x, float y, @NonNull float[] out) {
         if (under == null) return;
         float dx = (under.getLeft() + x - small.cx) / density, dy = (under.getTop() + y - under.slide() - small.cy) / density;
-        out[0] = Math.max(-2.7f, Math.min(-1.7f, dx / 82f));
-        out[1] = Math.max(-.8f, Math.min(2.7f, (dy - 60f) / 52f));
+        // It stands in a corner over the text: always inwards and down, further for what is further.
+        float inwards = Math.max(.6f, Math.min(2.7f, Math.abs(dx) / 82f));
+        out[0] = isRightToLeft() ? -inwards : inwards;
+        out[1] = Math.max(.8f, Math.min(2.7f, dy / 52f));
     }
 
     @Nullable DotWater water() { return water; }
@@ -464,13 +473,10 @@ public final class DotSheetView extends FrameLayout {
             float radius = restRadius(dots, k), alpha = restAlpha(dots, k) + .16f * fast;
             boolean lit = fast > .45f;
             if (w.hasSlot(i)) {
-                float near = still ? look : look * w.nearSlot(i, x, y), mist = w.mistOf(i), rim = w.rimOf(i);
+                float near = still ? look : look * w.nearSlot(i, x, y), rim = w.rimOf(i);
                 if (w.melts[i]) {
                     alpha *= 1f - near;
                     radius *= 1f - .4f * near;
-                } else if (mist > 0f) {
-                    alpha = mix(alpha, mist * MIST_ALPHA * shade, near);
-                    radius = mix(radius, .85f * density, near);
                 } else {
                     alpha = mix(alpha, (RIM_LEAST + rim * RIM_ALPHA) * shade, near);
                     radius = mix(radius, (1.5f + .65f * rim) * density, near);

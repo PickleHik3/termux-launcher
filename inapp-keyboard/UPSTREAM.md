@@ -106,6 +106,11 @@ fails when the catalogue has gone stale.
   space-bar cursor slide. A sliding pointer ends as on release (no key).
   A host that takes the stream for its own popup calls `dropPresses` first,
   so a hold on the frame inside a strip types nothing either.
+- A long swipe down is the host's (local addition, 2026-12-29): `Keyboard2View.SwipeDownHost`. A lone
+  press that went straight down by 1.5 rows (`LONG_SWIPE_ROWS`, `Pointers.isLongSwipeDown`) is offered
+  to it before its key is sent; taken, the press is dropped and the rest of the touch goes to the host.
+  The launcher puts the keyboard away with it. A held, sliding or gesture-locked press is never offered.
+  Test: `Keyboard2ViewLongSwipeDownTest`.
 - `Theme.Palette` accepts resolved ARGB roles, upstream label-dimming factors,
   palette opacity, and border geometry; static keyboard styles remain a
   fallback. `Keyboard2View` exposes its resolved keyboard and label colors for

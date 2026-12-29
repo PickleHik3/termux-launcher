@@ -84,8 +84,11 @@ public final class TrmxChangedFragment extends PreferenceFragmentCompat {
             TrmxSettingsTree.Item item = TrmxSettingsTree.setting(mId);
             setOnPreferenceClickListener(row -> {
                 if (item != null && getContext() instanceof androidx.fragment.app.FragmentActivity) {
-                    TrmxSettingsNavigator.openGroup((androidx.fragment.app.FragmentActivity) getContext(),
-                        item.group, mId);
+                    androidx.fragment.app.FragmentActivity activity =
+                        (androidx.fragment.app.FragmentActivity) getContext();
+                    // A setting whose row is on one of its group's older pages opens there.
+                    if (item.page != null) TrmxSettingsNavigator.openPage(activity, item.page, TrmxSettingsTree.rowKey(item));
+                    else TrmxSettingsNavigator.openGroup(activity, item.group, mId);
                 }
                 return true;
             });

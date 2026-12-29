@@ -634,14 +634,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         refresh();
         Context app = context.getApplicationContext();
         runInBackground(() -> {
-            TaiRemoteClient.ImageVerdict verdict = TaiRemoteProvider.clientFor(app, connection)
-                .probeImages(connection.modelId);
-            TaiRemoteSettings now = new TaiRemoteSettings(app);
-            // Something else was saved while the probe ran: its answer no longer applies.
-            if (connection.equals(now.connection())) {
-                now.setProbedImages(verdict == TaiRemoteClient.ImageVerdict.IMAGES ? Boolean.TRUE
-                    : verdict == TaiRemoteClient.ImageVerdict.TEXT_ONLY ? Boolean.FALSE : null);
-            }
+            TaiRemoteProvider.learnImages(app, connection);
             handler.post(() -> {
                 probing = false;
                 if (isAdded()) refresh();
