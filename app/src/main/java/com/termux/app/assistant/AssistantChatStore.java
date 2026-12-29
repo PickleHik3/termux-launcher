@@ -9,6 +9,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.agent.knowledge.ProjectTrust;
 import com.termux.app.assistant.usage.UsageLedger;
 
 import java.io.File;
@@ -27,7 +28,7 @@ import java.util.Set;
  * file is opened, keeping whatever text had been saved. A {@code waiting} answer (a question held
  * for the model) stays waiting.
  */
-public final class AssistantChatStore implements Conversation.Store {
+public final class AssistantChatStore implements Conversation.Store, ProjectTrust.Store {
     private static final String LOG_TAG = "AssistantChatStore";
     static final String DB_NAME = "assistant_chats.db";
     static final int DB_VERSION = 9;
@@ -124,6 +125,9 @@ public final class AssistantChatStore implements Conversation.Store {
             opened.execSQL("CREATE TABLE IF NOT EXISTS agent_steps ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_steps_chat ON agent_steps(chat_id, id)");
+            // What each chat was given of the memory, and the folders the user trusts. Tables of their own, as above.
+            opened.execSQL("CREATE TABLE IF NOT EXISTS chat_memory (chat_id INTEGER PRIMARY KEY, memory TEXT NOT NULL)");
+            opened.execSQL("CREATE TABLE IF NOT EXISTS project_trust (folder TEXT PRIMARY KEY, trusted INTEGER NOT NULL)");
             UsageLedger.create(opened);
             opened.execSQL("CREATE TABLE IF NOT EXISTS steers ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, images TEXT, created_ms INTEGER NOT NULL)");
@@ -473,6 +477,50 @@ public final class AssistantChatStore implements Conversation.Store {
         }
     }
 
+    /** The memory as the chat's first answer had it; null before that. */
+    @Nullable
+    public synchronized String chatMemory(long chatId) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return null;
+        try (Cursor c = database.rawQuery("SELECT memory FROM chat_memory WHERE chat_id = ?", new String[]{String.valueOf(chatId)})) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        }
+    }
+
+    /** Keeps {@code memory} as the chat's, unless it has one already. */
+    public synchronized void keepChatMemory(long chatId, @NonNull String memory) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("chat_id", chatId);
+        values.put("memory", memory);
+        database.insertWithOnConflict("chat_memory", null, values, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    @Nullable
+    @Override
+    public synchronized Boolean projectTrust(@NonNull String folder) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return null;
+        try (Cursor c = database.rawQuery("SELECT trusted FROM project_trust WHERE folder = ?", new String[]{folder})) {
+            return c.moveToFirst() ? c.getInt(0) != 0 : null;
+        }
+    }
+
+    @Override
+    public synchronized void setProjectTrust(@NonNull String folder, @Nullable Boolean trusted) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        if (trusted == null) {
+            database.delete("project_trust", "folder = ?", new String[]{folder});
+            return;
+        }
+        ContentValues values = new ContentValues();
+        values.put("folder", folder);
+        values.put("trusted", trusted ? 1 : 0);
+        database.insertWithOnConflict("project_trust", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
     /**
      * The answer ended before the model had it: it is a held question now, answered in its turn. Returns the
      * waiting answer's id, or -1 when the chat is gone.
@@ -612,6 +660,7 @@ public final class AssistantChatStore implements Conversation.Store {
         database.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("agent_steps", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("steers", "chat_id = ?", new String[]{String.valueOf(chatId)});
+        database.delete("chat_memory", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
     }
 
@@ -622,6 +671,7 @@ public final class AssistantChatStore implements Conversation.Store {
         database.delete("messages", null, null);
         database.delete("agent_steps", null, null);
         database.delete("steers", null, null);
+        database.delete("chat_memory", null, null);
         database.delete("chats", null, null);
     }
 

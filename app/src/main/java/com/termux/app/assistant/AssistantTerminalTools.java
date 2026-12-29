@@ -124,7 +124,7 @@ final class AssistantTerminalTools {
         /** In a terminal of the user's, a yes to one command is none to one that loses something, or to root. */
         @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
             String text = typed(args);
-            return BashRisk.setsLauncher(text) || place(args, context).usersOwn
+            return BashRisk.setsLauncher(text) || BashTool.savesLasting(text, false, context) || place(args, context).usersOwn
                 && BashRisk.of(text, false, context).compareTo(Risk.DESTRUCTIVE) >= 0;
         }
 
@@ -147,6 +147,8 @@ final class AssistantTerminalTools {
             String gone = where(args, context);
             if (gone != null) return gone;
             if (text.isEmpty()) return "Nothing to run: it was empty.";
+            String sealed = BashTool.sealed(text, false, context);
+            if (sealed != null) return sealed;
             if (terminal.isShared(context.chatId, pane) && mayCallUpHistory(text)
                 && terminal.callsUpHistory(context.chatId, pane)) {
                 return "Nothing ran: in the user's shell a word that begins with !, or a line that begins with ^, calls up "
@@ -336,6 +338,8 @@ final class AssistantTerminalTools {
                     if (command.isEmpty() || command.indexOf('\n') >= 0) return "Nothing was opened: each command must be one line.";
                 }
                 String all = String.join("\n", commands);
+                String sealed = BashTool.sealed(all, false, context);
+                if (sealed != null) return sealed;
                 String hidden = (name + all).indexOf('\t') >= 0 ? "a tab"
                     : BashTool.hiddenCharacter(name.replace('\n', '\u0001') + all);
                 return hidden == null ? null : "Nothing was opened: " + hidden + " cannot be shown to the user. Leave it out.";

@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -37,9 +38,15 @@ final class CommandRisk {
     /** A text in an awk program or what it prints in parentheses, and what writes a file or runs a command once those are out of the way. */
     private static final Pattern AWK_TEXT = Pattern.compile("(?<=\\bprintf?)\\s*\\([^()]*\\)|\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"", Pattern.DOTALL);
     private static final Pattern AWK_WRITES = Pattern.compile("\\bsystem\\s*\\(|\\bprintf?\\b[^;}\n]*(>|(?<!\\|)\\|(?!\\|))|\\|\\s*getline");
+    private static final Pattern SED_WRITES = Pattern.compile("(?:^|[;/}0-9$\\s])[wW]\\s+([^\\s;]+)");
+    private static final Pattern JOINED = Pattern.compile("-[a-zA-Z]*?[oOP]([~/.$].*)");
     private static final String VERSION = "v?[0-9][0-9.]*";
 
     private CommandRisk() {
+    }
+
+    static boolean writesSql(String text) {
+        return text.matches(SQL_WRITES);
     }
 
     static Set<String> set(String... words) {
@@ -54,6 +61,7 @@ final class CommandRisk {
         if (ROOT.contains(command) || PRIVATE.contains(command)) return Risk.ALWAYS;
         if (rest.length == 1 && rest[0].matches("--help|--version")) return Risk.READ;
         if (SENDS.contains(command) || command.startsWith("mkfs")) return Risk.DESTRUCTIVE;
+        if (command.equals("mv")) return moves(rest, here);
         if (DELETES.contains(command)) return command.equals("dd") ? images(rest, here) : deletes(rest, here);
         List<String> named = named(rest);
         switch (command) {
@@ -80,6 +88,11 @@ final class CommandRisk {
                 if (first(named, "remove", "reset", "restore")) return Risk.DESTRUCTIVE;
                 return max(Risk.CHANGE, BashRisk.words(from(rest, after(rest, "--")), null, here.away()));
             case "sed":
+                // Its w writes a file of its own.
+                for (String word : rest) {
+                    Matcher into = SED_WRITES.matcher(word);
+                    while (into.find()) if (here.lasting(into.group(1), false, null)) return here.hit(into.group(1));
+                }
                 return hasLike(rest, "--in-place.*|-[nErsuz]*i.*") ? inPlace(rest, "-[nErsuzi]*[ef]", here) : Risk.READ;
             case "perl":
             case "ruby":
@@ -119,7 +132,8 @@ final class CommandRisk {
             case "bsdtar":
                 return tar(rest, here);
             case "zip":
-                return flag(rest, 'm', "--move") ? Risk.DESTRUCTIVE : named.isEmpty() ? Risk.CHANGE : max(Risk.CHANGE, here.writes(named.get(0)));
+                if (flag(rest, 'm', "--move")) return max(Risk.DESTRUCTIVE, takes(named, here));
+                return named.isEmpty() ? Risk.CHANGE : max(Risk.CHANGE, here.writes(named.get(0)));
             case "unzip":
                 if (hasLike(rest, "-[ltpvzZ]+")) return Risk.READ;
                 return flag(rest, 'n', "-n") ? Risk.CHANGE : fills(value(rest, 'd', "-d"), here);
@@ -144,7 +158,8 @@ final class CommandRisk {
             case "ffmpeg":
                 return has(rest, "-y") && !named.isEmpty() ? max(Risk.CHANGE, here.writes(named.get(named.size() - 1))) : Risk.CHANGE;
             case "sqlite3":
-                return !named.isEmpty() && String.join(" ", rest).matches(SQL_WRITES) ? max(Risk.CHANGE, here.writes(named.get(0))) : Risk.CHANGE;
+                return !named.isEmpty() && (String.join(" ", rest).matches(SQL_WRITES) || hasLike(rest, "(?s).*\\.(restore|read|import|clone|save)\\b.*"))
+                    ? max(Risk.CHANGE, here.writes(named.get(0))) : Risk.CHANGE;
             case "tee":
                 return each(named, here);
             case "chmod":
@@ -232,6 +247,25 @@ final class CommandRisk {
         return Risk.READ;
     }
 
+    /** {@code mv}: what goes is lost where it was, and what comes is judged where it lands. */
+    private static Risk moves(String[] rest, Ground here) {
+        String folder = value(rest, 't', "--target-directory");
+        List<String> named = named(rest);
+        if (folder == null && named.size() < 2) return deletes(rest, here);
+        String to = folder != null ? folder : named.get(named.size() - 1);
+        List<String> from = new ArrayList<>(folder != null ? named : named.subList(0, named.size() - 1));
+        from.remove(to);
+        Risk worst = Risk.CHANGE;
+        for (String each : from) {
+            worst = max(worst, here.loses(each));
+            Risk lands = here.puts(each, to);
+            if (lands == Risk.ALWAYS || lands == Risk.NEVER) worst = max(worst, lands);
+        }
+        // Outside the chat's folder, the move is a loss to what stood there.
+        Risk there = PhoneRisk.partition(to) ? Risk.NEVER : here.own(to) ? Risk.CHANGE : Risk.DESTRUCTIVE;
+        return max(worst, there);
+    }
+
     private static Risk deletes(String[] rest, Ground here) {
         boolean named = false;
         for (String path : rest) {
@@ -304,7 +338,19 @@ final class CommandRisk {
         if (at >= all.length) return Risk.READ;
         String[] rest = from(all, at + 1);
         List<String> named = named(rest);
-        switch (all[at]) {
+        Risk risk = git(all[at], rest, named, here);
+        return risk == Risk.READ || risk == Risk.NEVER ? risk : max(risk, rewrites(all[at], named, here));
+    }
+
+    /** Whether a git command changes a lasting file: one it names, or any where it works in their folder. */
+    private static Risk rewrites(String verb, List<String> named, Ground here) {
+        if (verb.matches("add|commit|push|tag|branch|fetch|remote|config|reflog|notes")) return Risk.READ;
+        for (String word : named) if (LastingFiles.named(word) || LastingFiles.named(here.whole(word))) return here.hit(word);
+        return here.lasting(".", false, null) ? here.hit(".") : Risk.READ;
+    }
+
+    private static Risk git(String verb, String[] rest, List<String> named, Ground here) {
+        switch (verb) {
             case "reset":
                 return has(rest, "--hard", "--merge") ? Risk.DESTRUCTIVE : Risk.CHANGE;
             case "clean":
@@ -348,7 +394,7 @@ final class CommandRisk {
                 if (named.size() < 2 && !hasLike(rest, "--unset.*|--edit|-e|--remove-section")) return Risk.READ;
                 return has(rest, "--global", "--system") ? max(Risk.CHANGE, here.writes("~/.gitconfig")) : Risk.CHANGE;
             default:
-                return GIT_READS.contains(all[at]) ? Risk.READ : Risk.CHANGE;
+                return GIT_READS.contains(verb) ? Risk.READ : Risk.CHANGE;
         }
     }
 
@@ -363,17 +409,32 @@ final class CommandRisk {
         boolean own = findsOwn(words, here);
         for (int i = 0; i < words.length; i++) {
             if (words[i].equals("-delete")) {
-                worst = max(worst, own ? Risk.CHANGE : Risk.DESTRUCTIVE);
+                worst = max(worst, max(own ? Risk.CHANGE : Risk.DESTRUCTIVE, reaches(words, here)));
             } else if (words[i].matches("-(exec|ok)(dir)?")) {
                 int end = i + 1;
                 while (end < words.length && !words[end].equals(";") && !(words[end].equals("+") && words[end - 1].equals("{}"))) end++;
-                worst = max(worst, found(Arrays.copyOfRange(words, i + 1, end), here.fed(own)));
+                Risk run = found(Arrays.copyOfRange(words, i + 1, end), here.fed(own));
+                worst = max(worst, run == Risk.READ ? run : max(run, reaches(words, here)));
                 i = end;
             } else if (words[i].matches("-fprint[0f]?|-fls") && i + 1 < words.length) {
                 worst = max(worst, here.writes(words[++i]));
             }
         }
         return worst;
+    }
+
+    /** Whether what {@code find} finds, and then changes, may be a lasting file. */
+    private static Risk reaches(String[] words, Ground here) {
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i + 1 < words.length; i++) if (words[i].matches("-i?name")) names.add(words[i + 1]);
+        // Several names, or one of them denied: any may be meant.
+        Pattern only = names.size() == 1 && !has(words, "!", "-not", "-o") ? Ground.glob(names.get(0)) : null;
+        for (String word : words) {
+            if (word.matches("-[HLP]")) continue;
+            if (word.startsWith("-") || word.equals("(") || word.equals("!")) break;
+            if (here.lasting(word, true, only)) return here.hit(word);
+        }
+        return words.length > 0 && words[0].startsWith("-") && here.lasting(".", true, only) ? here.hit(".") : Risk.READ;
     }
 
     /** Whether {@code find} with these words looks nowhere but in the chat's own folder. */
@@ -431,7 +492,7 @@ final class CommandRisk {
         String[] rest = given.clone();
         // Its first word may be options without their dash.
         if (rest.length > 0 && rest[0].matches("[a-zA-Z]+")) rest[0] = "-" + rest[0];
-        if (has(rest, "--remove-files")) return Risk.DESTRUCTIVE;
+        if (has(rest, "--remove-files")) return max(Risk.DESTRUCTIVE, takes(named(rest), here));
         if (flag(rest, 't', "--list")) return Risk.READ;
         if (flag(rest, 'x', "--extract") || has(rest, "--get")) {
             if (flag(rest, 'O', "--to-stdout")) return Risk.READ;
@@ -453,11 +514,32 @@ final class CommandRisk {
         return here.fills(folder == null ? "." : folder);
     }
 
+    /** An archive that takes its files with it: lasting ones are changed by that. */
+    private static Risk takes(List<String> named, Ground here) {
+        for (String path : named) if (here.lasting(path, true, null)) return here.hit(path);
+        return Risk.READ;
+    }
+
     private static Risk fetches(String command, String[] rest, Ground here) {
         Risk worst = Risk.CHANGE;
+        // Saved under the name the address ends in, in the folder it is told.
+        String folder = command.equals("curl") ? value(rest, '\0', "--output-dir") : value(rest, 'P', "--directory-prefix");
+        if (command.equals("curl") ? hasLike(rest, "-[a-zA-Z#]*O[a-zA-Z#]*|--remote-name(-all)?")
+            : !hasLike(rest, "-[a-zA-Z]*O.*|--output-document.*|--spider")) {
+            for (String word : rest) {
+                if (!word.contains("://")) continue;
+                String name = word.substring(word.lastIndexOf('/') + 1).replaceAll("[?#].*", "");
+                worst = max(worst, here.writes(folder == null ? name : folder + "/" + name));
+            }
+        }
         for (int i = 0; i + 1 < rest.length; i++) {
             boolean names = rest[i].matches(command.equals("curl") ? "-[a-zA-Z#]*o|--output" : "-[a-zA-Z]*[oO]|--output-document|--output-file");
             if (names && !rest[i + 1].equals("-")) worst = max(worst, here.writes(rest[i + 1]));
+        }
+        // The file joined to its letter.
+        for (String word : rest) {
+            Matcher joined = JOINED.matcher(word);
+            if (joined.matches() && LastingFiles.named(joined.group(1))) worst = max(worst, here.writes(joined.group(1)));
         }
         for (String word : rest) if (word.matches("--output(-document|-file)?=[^-].*")) worst = max(worst, here.writes(word.substring(word.indexOf('=') + 1)));
         return worst;

@@ -18,7 +18,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -117,7 +119,46 @@ public final class BashTool implements AgentTool {
         }
         int more = why.size() - SCRIPT_LINES_SHOWN;
         if (more > 0) out.append("\n# … and ").append(more).append(more == 1 ? " more line" : " more lines");
+        if (BashRisk.lasting(command, inChatFolder, context).lasting) out.append(sources(command, context));
         return out.toString();
+    }
+
+    /**
+     * What stands in the files {@code command} names, but the lasting ones it changes: a script that writes
+     * there, or a file copied there, holds the text that is saved, which the command does not show.
+     */
+    @NonNull
+    private static String sources(@NonNull String command, @NonNull ToolContext context) {
+        Set<String> words = new LinkedHashSet<>();
+        named(ShellLine.read(command).commands, words);
+        StringBuilder out = new StringBuilder();
+        for (String word : words) {
+            if (out.length() >= Preview.LASTING_CHARS) break;
+            if (word.isEmpty() || word.startsWith("-") || LastingFiles.changes(word, context)) continue;
+            String text = Ground.look(context).text(word);
+            if (text != null) out.append("\n# what stands in ").append(word).append(":\n").append(Preview.all("# ", text));
+        }
+        return out.length() == 0 ? "" : Preview.lasting(out.toString());
+    }
+
+    private static void named(List<ShellLine.Command> commands, Set<String> into) {
+        for (ShellLine.Command command : commands) {
+            into.addAll(command.words);
+            if (command.reads != null) into.add(command.reads);
+            if (command.group != null) named(command.group, into);
+            for (List<ShellLine.Command> inner : command.inner) named(inner, into);
+        }
+    }
+
+    /** Why a command that would change what no tool may is not run; null for any other. */
+    @Nullable
+    public static String sealed(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        return BashRisk.lasting(command, inChatFolder, context).sealed ? "Nothing ran. " + WriteTool.SEALED : null;
+    }
+
+    /** Whether {@code command} changes what every later chat is given, and so is asked about each time. */
+    public static boolean savesLasting(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        return BashRisk.lasting(command, inChatFolder, context).lasting;
     }
 
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
@@ -127,12 +168,14 @@ public final class BashTool implements AgentTool {
 
     /** A setting changed from here has no Undo, and a yes to files is none to it. */
     @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
-        return BashRisk.setsLauncher(args.optString("command"));
+        String command = args.optString("command");
+        return BashRisk.setsLauncher(command) || savesLasting(command, true, context);
     }
 
     @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
         String hidden = hiddenCharacter(args.optString("command"));
-        return hidden == null ? null : "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out, or write it as an escape.";
+        return hidden == null ? sealed(args.optString("command"), true, context)
+            : "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out, or write it as an escape.";
     }
 
     /**

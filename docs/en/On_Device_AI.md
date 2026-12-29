@@ -275,6 +275,26 @@ for answers from an online model.
 - **Summarise long chats** sums up the older part of a chat instead of leaving it out, and **Summarise
   at** is how long the chat gets first.
 
+## Teach the Assistant and let it remember
+<!-- asked: does the assistant remember things about me | make the assistant remember something | make it forget what it remembers | where do I put skills for the assistant | give the assistant standing instructions | make my own slash command -->
+
+This works with an [online model](#online-model) that can use tools. All of it is plain text files under
+your home folder, in `~/.assistant`.
+
+- **Memory**: say "remember that I use metric units", or ask it to forget that. It keeps one short fact a
+  line in `~/.assistant/memory.md`, which you can also edit yourself, and every new chat gets them. A chat
+  you already have keeps what it started with. Longer notes go in `~/.assistant/memory/`.
+- **Instructions**: what you write in `~/.assistant/AGENTS.md` goes to the Assistant with every question.
+- **Skills**: a folder with a `SKILL.md` in `~/.agents/skills` or `~/.assistant/skills` teaches it one
+  kind of work. It reads the file when the work calls for it, or when you type `/skill:` and its name. The
+  launcher's own [agent skills](Agent_Skills.md) are found by themselves.
+- **Your own commands**: `~/.assistant/prompts/review.md` makes `/review`. What the file says is sent in
+  its place; `$1` stands for the first word you type after it, and `$@` for all of them.
+
+It asks every time before it changes any of these, also with **Ask before** set to its loosest, and shows
+what would be saved. Read it: a web page or a file can try to talk the model into keeping an order for
+later.
+
 ## Ask in several chats at once
 <!-- asked: can the assistant answer two chats at the same time | why does my question wait | what does waiting for another chat mean | how many chats can work at once -->
 

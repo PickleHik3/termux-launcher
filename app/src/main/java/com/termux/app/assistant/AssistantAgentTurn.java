@@ -30,6 +30,7 @@ import java.util.function.Supplier;
 final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** A place nothing is ever looked up under: a yes to what asks in every mode is for that once. */
     private static final int NEVER_KEPT = -1;
+    private static final String EXPANSION = "expansion";
     /** Under a tool's own place: what loses something of the user's. A yes to changing files is no yes to deleting them. */
     private static final int LOSES = 100;
     /** How often a running step's output reaches the page. */
@@ -77,7 +78,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AgentTranscript transcript = new AgentTranscript();
         for (AssistantMessage message : history) {
             if (message.isUser()) {
-                transcript.addUser(message.text, AgentImage.read(message.images));
+                transcript.addUser(expanded(message, steps.get(message.id)), AgentImage.read(message.images));
                 continue;
             }
             List<String> kept = steps.get(message.id);
@@ -110,6 +111,28 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             }
         }
         return false;
+    }
+
+    /** What is kept with a question that was a command: the text the model is sent in its place. */
+    @NonNull
+    static String expansion(@NonNull String text) {
+        try {
+            return new JSONObject().put("role", EXPANSION).put("content", text).toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String expanded(AssistantMessage question, @Nullable List<String> kept) {
+        for (int i = 0; kept != null && i < kept.size(); i++) {
+            try {
+                JSONObject each = new JSONObject(kept.get(i));
+                if (EXPANSION.equals(each.optString("role"))) return each.optString("content", question.text);
+            } catch (JSONException ignored) {
+                // What cannot be read leaves what was typed.
+            }
+        }
+        return question.text;
     }
 
     @NonNull
