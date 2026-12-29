@@ -137,6 +137,13 @@ public class ExtensionFilesTest {
         // A result dropped by a handler is stood in for, so the call still has one.
         pi.remove(2);
         assertEquals("(left out)", PiMessages.toChat(pi, chat, "m").getJSONObject(2).getString("content"));
+        // A message a handler rewrote keeps its pictures.
+        org.json.JSONArray pictured = new org.json.JSONArray("[{\"role\":\"user\",\"content\":\"a\",\"_tai_images\":[{\"path\":\"/p\",\"mime\":\"image/png\"}]}]");
+        org.json.JSONArray rewritten = PiMessages.toPi(pictured, "m");
+        rewritten.getJSONObject(0).put("content", "b");
+        JSONObject made = PiMessages.toChat(rewritten, pictured, "m").getJSONObject(0);
+        assertEquals("b", made.getString("content"));
+        assertEquals("/p", made.getJSONArray("_tai_images").getJSONObject(0).getString("path"));
         // A call dropped takes its result with it.
         org.json.JSONArray without = PiMessages.toPi(chat, "m");
         without.remove(1);

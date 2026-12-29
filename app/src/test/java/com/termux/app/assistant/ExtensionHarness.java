@@ -82,6 +82,10 @@ public abstract class ExtensionHarness {
 
                 @Override public void await() throws Exception {
                     Object reply = replies.remove(0);
+                    if (reply instanceof Runnable) {
+                        ((Runnable) reply).run();
+                        reply = replies.remove(0);
+                    }
                     if (reply instanceof String) {
                         sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("content", reply))));
                     } else {

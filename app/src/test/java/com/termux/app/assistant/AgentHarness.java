@@ -39,6 +39,8 @@ abstract class AgentHarness {
         /** Each {@code {tool, arguments}}. */
         final List<String[]> calls = new ArrayList<>();
         Runnable during;
+        /** Run once the words are out, before what ends the reply. */
+        Runnable after;
         FeatureRequest.Event error;
 
         Reply during(Runnable during) {
@@ -110,10 +112,12 @@ abstract class AgentHarness {
 
                 @Override public void await() throws Exception {
                     if (reply.during != null) reply.during.run();
-                    if (reply.error != null) {
+                    if (reply.error != null && reply.after == null) {
                         sink.onEvent(reply.error);
                     } else {
                         if (!reply.words.isEmpty()) sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("content", reply.words))));
+                        if (reply.after != null) reply.after.run();
+                        if (reply.error != null) sink.onEvent(reply.error);
                         for (int i = 0; i < reply.calls.size(); i++) {
                             sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("tool_calls", new JSONArray().put(
                                 new JSONObject().put("index", i).put("id", "call" + bodies.size() + "_" + i).put("function",

@@ -106,6 +106,22 @@ public class AssistantSteeringTest extends AgentHarness {
     }
 
     @Test
+    public void wordsStoppedAfterAStepStayForTheNextQuestion() throws Exception {
+        Reply last = says("Half a thought");
+        last.after = () -> engine.stop(chat);
+        last.error = com.termux.ai.FeatureRequest.Event.error("generation_cancelled", "The generation was cancelled.");
+        replies.add(calls("bash", "{\"command\":\"echo one\"}"));
+        replies.add(last);
+        engine.send(chat, "go");
+        assertEquals("assistant stopped Half a thought", rows().get(1));
+
+        replies.add(says("Yes."));
+        engine.send(chat, "go on");
+        assertEquals(List.of("user: go", "assistant:  [bash]", "tool: one", "assistant: Half a thought", "user: go on"),
+            trimmed(sent(2)));
+    }
+
+    @Test
     public void aStoppedAnswerTakesNothingMore() {
         replies.add(says("Words.").during(() -> {
             engine.stop(chat);

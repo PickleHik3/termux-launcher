@@ -136,6 +136,10 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE TABLE IF NOT EXISTS extension_entries ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS extension_entries_chat ON extension_entries(chat_id, id)");
+            // An older build's delete knew nothing of these tables, and a chat deleted keeps nothing.
+            for (String table : new String[] {"agent_steps", "chat_memory", "extension_entries"}) {
+                opened.execSQL("DELETE FROM " + table + " WHERE chat_id NOT IN (SELECT id FROM chats)");
+            }
             UsageLedger.create(opened);
             opened.execSQL("CREATE TABLE IF NOT EXISTS steers ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, images TEXT, created_ms INTEGER NOT NULL)");
@@ -398,7 +402,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
      */
     public synchronized boolean appendAgentStep(long chatId, long messageId, @NonNull String json) {
         SQLiteDatabase database = getDb();
-        if (database == null) return false;
+        // A call that ends after its chat was deleted leaves nothing of it behind.
+        if (database == null || chat(chatId) == null) return false;
         ContentValues values = new ContentValues();
         values.put("chat_id", chatId);
         values.put("message_id", messageId);
@@ -558,7 +563,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
     /** Keeps {@code memory} as the chat's, unless it has one already. */
     public synchronized void keepChatMemory(long chatId, @NonNull String memory) {
         SQLiteDatabase database = getDb();
-        if (database == null) return;
+        if (database == null || chat(chatId) == null) return;
         ContentValues values = new ContentValues();
         values.put("chat_id", chatId);
         values.put("memory", memory);

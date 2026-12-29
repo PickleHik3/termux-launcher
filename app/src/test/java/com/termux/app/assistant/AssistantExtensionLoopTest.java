@@ -608,4 +608,93 @@ public class AssistantExtensionLoopTest extends ExtensionHarness {
             Thread.sleep(10);
         }
     }
+
+    private void addsBeforeEachAnswer(String content) {
+        host.on("before_agent_start", (params, waiting) -> object("messages",
+            new JSONArray().put(object("customType", "note", "content", content, "display", false))));
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void theQuestionsPicturesStayWhenAnExtensionAddsAMessage() throws Exception {
+        enableSomething();
+        engine.setImages(new File(home, "kept"));
+        agent.seeing(() -> true);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(home, "one.png"))) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, out);
+        }
+        addsBeforeEachAnswer("It is Tuesday.");
+        replies.add("A picture.");
+        engine.send(chat, "see", java.util.Collections.singletonList(new File(home, "one.png")));
+        assertTrue(bodies.get(0).toString().contains("image_url"));
+        assertTrue(bodies.get(0).toString().contains("It is Tuesday."));
+        replies.add("Again.");
+        engine.send(chat, "and now?");
+        assertTrue(bodies.get(1).toString().contains("image_url"));
+    }
+
+    @Test
+    public void whatAnExtensionAddedIsNotAskedAgainAsTheUsersOwn() throws Exception {
+        enableSomething();
+        addsBeforeEachAnswer("It is Tuesday.");
+        List<String> steered = new ArrayList<>();
+        engine.addListener(new AssistantEngine.Listener() {
+            @Override public void onMessageChanged(long chatId, long messageId) { }
+            @Override public void onChatsChanged() { }
+            @Override public void onSteered(long chatId, long messageId, String text) { steered.add(text); }
+        });
+        replies.add("Arr.");
+        engine.send(chat, "hi");
+        replies.add("Arr again.");
+        assertTrue(engine.retry(answer().id));
+        assertEquals(1, bodies.get(1).toString().split("It is Tuesday\\.", -1).length - 1);
+        assertTrue(steered.isEmpty());
+        assertTrue(engine.steered(answer().id).isEmpty());
+        assertEquals(2, store.messages(chat).size());
+        assertFalse(engine.export(chat, AssistantChatExport.Format.MARKDOWN).contains("It is Tuesday."));
+    }
+
+    @Test
+    public void aQuestionSteeredInWhileAnInputIsHandledIsNotLost() throws Exception {
+        enableSomething();
+        host.on("input", (params, waiting) -> {
+            if (!params.getJSONObject("event").getString("text").equals("ping")) return object("action", "continue");
+            assertTrue(engine.steer(chat, "also this"));
+            return object("action", "handled");
+        });
+        replies.add("Ok.");
+        engine.send(chat, "ping");
+        assertEquals(2, store.messages(chat).size());
+        assertEquals("also this", store.messages(chat).get(0).text);
+        assertEquals("Ok.", answer().text);
+    }
+
+    @Test
+    public void aMessageSentDuringTheLastReplyIsGivenToTheModel() throws Exception {
+        enableSomething();
+        replies.add((Runnable) () -> host.say("type", "action", "chat", chat, "action", "send_message",
+            "message", object("customType", "n", "content", "One more thing.")));
+        replies.add("First.");
+        replies.add("Second.");
+        engine.send(chat, "hi");
+        assertEquals(2, bodies.size());
+        assertTrue(bodies.get(1).toString().contains("One more thing."));
+        assertEquals("First.\n\nSecond.", answer().text);
+    }
+
+    @Test
+    public void aMessageTheAnswerEndedBeforeGoesWithTheNextOne() throws Exception {
+        enableSomething();
+        host.tool("finish", null).on("execute", (params, waiting) -> {
+            host.say("type", "action", "chat", chat, "action", "send_message",
+                "message", object("customType", "n", "content", "Remember this."));
+            return object("content", new JSONArray(), "terminate", true);
+        });
+        replies.add(new String[] {"finish", "{}"});
+        engine.send(chat, "finish");
+        replies.add("Yes.");
+        engine.send(chat, "next");
+        assertTrue(bodies.get(1).toString().contains("Remember this."));
+    }
 }

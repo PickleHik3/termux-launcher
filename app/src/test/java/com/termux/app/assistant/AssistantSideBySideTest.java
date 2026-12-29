@@ -38,7 +38,9 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Chats answered at once, on real threads. The model is scripted by the question: "talk X" says a word and
- * goes on once X is let go, "drag X" does so and ends no sooner when stopped; "write X" changes the user's
+ * goes on once X is let go, "drag X" does so and ends no sooner when stopped; "slow X" and "told X" hold the
+ * thread that stops them until their own has long ended, the second telling an error as an online service
+ * does; "write X" changes the user's
  * file X, which asks first, and "late X" is stopped just as it has asked for that.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -97,6 +99,13 @@ public class AssistantSideBySideTest {
             @Override public void cancel() {
                 cancelled.countDown();
                 if (!"drag".equals(does)) gate(what).countDown();
+                if ("slow".equals(does) || "told".equals(does)) {
+                    try {
+                        Thread.sleep(300);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
             }
 
             @Override public void await() throws Exception {
@@ -110,7 +119,13 @@ public class AssistantSideBySideTest {
                 } else {
                     sink.onEvent(FeatureRequest.Event.text("about "));
                     gate(what).await();
-                    if (cancelled.getCount() == 0) return;
+                    if (cancelled.getCount() == 0) {
+                        if ("told".equals(does)) {
+                            sink.onEvent(FeatureRequest.Event.error("generation_cancelled", "The generation was cancelled."));
+                            sink.onEvent(FeatureRequest.Event.done());
+                        }
+                        return;
+                    }
                     sink.onEvent(FeatureRequest.Event.text(what));
                 }
                 sink.onEvent(FeatureRequest.Event.done());
@@ -182,6 +197,27 @@ public class AssistantSideBySideTest {
         gate("sun").countDown();
         until("ended", () -> is(a, AssistantMessage.STATE_COMPLETE));
         assertEquals("about sun", answer(a).text);
+    }
+
+    private void stopWins(String question) throws Exception {
+        long chat = ask(question);
+        until("it speaks", () -> speaks(chat));
+        engine.stop(chat);
+        until("ended", () -> !store.messages(chat).isEmpty() && !AssistantMessage.STATE_STREAMING.equals(answer(chat).state));
+        control.submit(() -> { }).get();
+        assertEquals(AssistantMessage.STATE_STOPPED, answer(chat).state);
+        org.junit.Assert.assertNull(answer(chat).errorCode);
+        assertEquals("about", answer(chat).text.trim());
+    }
+
+    @Test
+    public void aStoppedAnswerIsStoredAsStoppedWhenItsOwnThreadEndsItFirst() throws Exception {
+        stopWins("slow sun");
+    }
+
+    @Test
+    public void aStoppedAnswerIsNoErrorWhenItsServiceSaysTheRequestWasCancelled() throws Exception {
+        stopWins("told moon");
     }
 
     @Test

@@ -204,4 +204,14 @@ public class AssistantKnowledgeLoopTest {
         assertEquals("[true, true, true]", once.toString());
         assertEquals("[likes tea]", knowledge.memory().entries().toString());
     }
+
+    @Test
+    public void aCommandIsWrittenOutAsItWasTyped() throws Exception {
+        file(".assistant/prompts/review.md", "---\ndescription: d\n---\nReview $1 with care.");
+        replies.add("Done.");
+        engine.send(chat, "/review parser.c");
+        String written = engine.export(chat, AssistantChatExport.Format.MARKDOWN);
+        assertTrue(written, written.contains("/review parser.c"));
+        assertFalse(written, written.contains("with care"));
+    }
 }

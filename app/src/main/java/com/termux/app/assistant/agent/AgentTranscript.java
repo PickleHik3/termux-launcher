@@ -245,9 +245,13 @@ public final class AgentTranscript {
         addAssistant(text, calls, thought, 0);
     }
 
-    /** A message an extension adds while an answer is made; kept as the answer's own. */
+    /**
+     * A message an extension adds while an answer is made; kept as the answer's own, marked as the
+     * extension's. It stands where a steered one would: it never begins a turn.
+     */
     void addInjected(@NonNull JSONObject message) {
-        added(message);
+        joinSteered(message.optString("content"), AgentImage.read(message.optJSONArray(AgentImage.IMAGES)));
+        if (onAppend != null) onAppend.accept(message);
     }
 
     /** Messages of one role that stand together go as one: a chat never has two questions in a row. */

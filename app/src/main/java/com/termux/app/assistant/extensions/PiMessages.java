@@ -130,7 +130,13 @@ final class PiMessages {
             if (at >= 0 && at < originals.length() && same(message, sent.opt(at))) out.put(originals.opt(at));
             else {
                 JSONObject made = fromPi(message);
-                if (made != null) out.put(made);
+                if (made == null) continue;
+                // A rewritten message keeps its pictures: pi's form here names none.
+                JSONObject was = at < 0 ? null : originals.optJSONObject(at);
+                if (was != null && was.has("_tai_images") && was.optString("role").equals(made.optString("role"))) {
+                    put(made, "_tai_images", was.opt("_tai_images"));
+                }
+                out.put(made);
             }
         }
         return paired(out);

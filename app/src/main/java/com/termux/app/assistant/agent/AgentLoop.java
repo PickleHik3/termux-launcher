@@ -157,6 +157,8 @@ public final class AgentLoop {
     static final int SIDE_BY_SIDE = 4;
     /** How often a request that failed in passing is sent again, as pi does it. */
     static final int RETRIES_MOST = 3;
+    /** How often an answer that has ended in words goes on for what an extension added meanwhile. */
+    private static final int ADDED_TURNS_MOST = 20;
 
     @NonNull private final ChatTransport transport;
     /** For a request whose reply is no part of the answer: the summary of a chat grown too long. */
@@ -212,6 +214,7 @@ public final class AgentLoop {
         boolean recovered = false;
         int retries = 0;
         int cuts = 0;
+        int addedTurns = 0;
         for (int step = 1; ; step++) {
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             // Past its steps it is asked once more with no tools, so the work ends in words on where it stands.
@@ -268,6 +271,11 @@ public final class AgentLoop {
                 }
                 return new Outcome(End.FAILED, worked);
             }
+            // A cancelled request need not throw: an online one says it was cancelled, or just ends.
+            if (context.cancelled.getAsBoolean() && (failed.get() || reply.calls().isEmpty())) {
+                keepWords(transcript, reply);
+                return new Outcome(End.STOPPED, worked);
+            }
             // With nothing done yet, a phone that is offline hears so at once.
             boolean again = passing.get() || worked && unreached.get()
                 || !failed.get() && reply.calls().isEmpty() && isLeakedCall(reply.text);
@@ -297,10 +305,15 @@ public final class AgentLoop {
                 }
                 hooks.turnEnd(step);
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
-                List<AgentSteer> more = context.cancelled.getAsBoolean() ? java.util.Collections.emptyList() : request.steering.take();
-                if (!more.isEmpty()) {
+                boolean stopping = context.cancelled.getAsBoolean();
+                List<AgentSteer> more = stopping ? java.util.Collections.emptyList() : request.steering.take();
+                // Each turn an extension asks for is paid by the user: past the most, what it added waits.
+                List<JSONObject> added = stopping || addedTurns >= ADDED_TURNS_MOST ? java.util.Collections.emptyList() : hooks.injected();
+                if (!added.isEmpty()) addedTurns++;
+                if (!more.isEmpty() || !added.isEmpty()) {
                     // The words are a step's: the answer goes on after them.
                     if (!said.trim().isEmpty()) listener.onStep(said);
+                    for (JSONObject message : added) transcript.addInjected(message);
                     deliver(more, transcript);
                     continue;
                 }

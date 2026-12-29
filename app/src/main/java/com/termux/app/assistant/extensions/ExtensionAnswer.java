@@ -137,7 +137,15 @@ public final class ExtensionAnswer implements AgentHooks {
             note("agent_settled", "aborted", aborted);
         }
         session.answerId = 0;
-        session.injected.clear();
+        // What the answer ended before it could take goes with the next one, unless the user stopped it.
+        for (JSONObject left; (left = session.injected.poll()) != null; ) {
+            if (aborted) continue;
+            JSONObject custom = left.optJSONObject("_tai_custom");
+            extensions.keep(session.chatId, messageId, object("kind", "pending", "message", object(
+                "customType", custom == null ? "" : custom.optString("type"), "content", left.optString("content"),
+                "display", custom != null && custom.optBoolean("display"), "details", custom == null ? null : custom.opt("details")))
+                .toString());
+        }
         extensions.ended(session, aborted);
     }
 

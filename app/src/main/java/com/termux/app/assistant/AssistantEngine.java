@@ -781,7 +781,7 @@ public final class AssistantEngine implements Conversation.Runner {
         for (String json : steps) {
             try {
                 JSONObject step = new JSONObject(json);
-                if (AssistantMessage.ROLE_USER.equals(step.optString("role"))) out.add(step);
+                if (AssistantMessage.ROLE_USER.equals(step.optString("role")) && !step.has("_tai_custom")) out.add(step);
             } catch (JSONException ignored) {
                 // A step that cannot be read is none.
             }
@@ -848,7 +848,8 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** Keeps one message of an agent's answer; a steered question leaves the queue with it. */
     private void keepStep(Generation g, @NonNull JSONObject message) {
-        if (!AssistantMessage.ROLE_USER.equals(message.optString("role"))) {
+        // What an extension added is kept with the answer too, and is no question of the user's.
+        if (!AssistantMessage.ROLE_USER.equals(message.optString("role")) || message.has("_tai_custom")) {
             store.appendAgentStep(g.chatId, g.messageId, message.toString());
             return;
         }
@@ -1100,6 +1101,7 @@ public final class AssistantEngine implements Conversation.Runner {
         if (asked != null && extensions != null && agent != null && TaiCallerRequests.isRemoteModel(serving) && !toolless(serving)) {
             AssistantExtensions.Input input = extensions.input(g.chatId, asked, () -> g.stopped);
             if (input.handled) {
+                holdUndelivered(g);
                 clear(g);
                 notifyChats();
                 drainWaiting();
@@ -2170,7 +2172,10 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** Ends the answer once: saves it in its final state and lets the next one start. */
+    /**
+     * Ends the answer once: saves it in its final state and lets the next one start. One the user stopped is
+     * stored as stopped whichever thread ends it, and whatever that thread was told.
+     */
     private void finish(Generation g, String state, @Nullable String errorCode) {
         String text;
         String thinking = null;
@@ -2180,6 +2185,10 @@ public final class AssistantEngine implements Conversation.Runner {
         synchronized (g) {
             if (g.done || g.messageId <= 0L) return;
             g.done = true;
+            if (g.stopped) {
+                state = AssistantMessage.STATE_STOPPED;
+                errorCode = null;
+            }
             text = whole(g);
             if (g.thinkStartMs >= 0L) {
                 if (g.thinkEndMs < 0L) g.thinkEndMs = now;

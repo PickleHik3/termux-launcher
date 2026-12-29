@@ -507,6 +507,8 @@ public class AssistantTerminalLoopTest {
         assertFalse(ConversationFakes.answers(engine));
         assertEquals(java.util.Collections.singletonList("end all"), typed);
         assertTrue(store.listChats(null).isEmpty());
+        // What the stopped command came to is kept nowhere.
+        assertTrue(store.agentSteps(chat).isEmpty());
     }
 
     @Test

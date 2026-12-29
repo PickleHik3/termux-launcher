@@ -138,4 +138,29 @@ public class AgentTranscriptTest {
         assertEquals(long_('x'), fit.messages.getJSONObject(2).getString("content"));
         assertTrue(fit.messages.getJSONObject(4).has(AgentImage.IMAGES));
     }
+
+    private static JSONObject injected(String content) throws Exception {
+        return new JSONObject().put("role", "user").put("content", content).put("_tai_custom", new JSONObject().put("type", "note"));
+    }
+
+    @Test
+    public void aMessageAnExtensionAddsIsNeverTakenForTheQuestion() throws Exception {
+        AgentTranscript t = new AgentTranscript();
+        t.addUser("real question " + long_('q'));
+        List<JSONObject> kept = new java.util.ArrayList<>();
+        t.keepWith(kept::add);
+        t.addAssistant("", List.of(call("a", "{}")), null);
+        t.addResult("a", long_('x'));
+        t.addInjected(injected("by the way " + long_('n')));
+        // No room for it all: the question of this turn stays all the same.
+        String sent = t.fit(3000, 0, "m").messages.toString();
+        assertTrue(sent.contains("real question"));
+        assertFalse(t.fit(3000, 0, "m").turnsLeftOut);
+        assertTrue("kept as the extension's", kept.get(2).has("_tai_custom"));
+        // Read again, it stands as it stood live.
+        AgentTranscript read = new AgentTranscript();
+        read.addUser("real question " + long_('q'));
+        for (JSONObject each : kept) read.addKept(each);
+        assertEquals(t.fit(3000, 0, "m").messages.toString(), read.fit(3000, 0, "m").messages.toString());
+    }
 }
