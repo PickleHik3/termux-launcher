@@ -175,6 +175,26 @@ public class AssistantProjectAskTest {
         assertFalse(ask.content().body.contains(inside));
         ask.content().primary.run();
         assertTrue(ask.content().body.contains(inside));
+        assertTrue("a repository above the project holds it too", new File(work, ".git").mkdirs());
+        ask = ask();
+        ask.folder(app.getPath());
+        assertTrue(ask.content().body.contains(inside));
+    }
+
+    /** The shared storage is reached through a link in home. */
+    @Test
+    public void aNoHoldsForAFolderReachedThroughALink() throws Exception {
+        File shared = disk.newFolder("shared").getCanonicalFile(), project = new File(shared, "proj"), sub = new File(project, "sub");
+        assertTrue(new File(project, ".git").mkdirs() && sub.mkdirs());
+        file(project, "AGENTS.md", "Project's.");
+        file(sub, "AGENTS.md", "Sub's.");
+        Files.createSymbolicLink(new File(home, "storage").toPath(), shared.toPath());
+        AssistantProjectAsk ask = ask();
+        ask.folder(new File(home, "storage/proj/sub").getPath());
+        assertTrue(ask.content().title, ask.content().title.contains("/proj?"));
+        ask.content().secondary.run();
+        assertNull(ask.content());
+        assertEquals(Boolean.FALSE, said.get(project.getPath()));
     }
 
     @Test

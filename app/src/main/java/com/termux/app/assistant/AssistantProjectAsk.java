@@ -11,6 +11,7 @@ import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.knowledge.ProjectTrust;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,13 +31,13 @@ final class AssistantProjectAsk {
         @NonNull final File folder;
         /** The files by name; {@link #SKILLS} and {@link #PROMPTS} for a folder of those. */
         @NonNull final List<String> names;
-        /** Whether the folder is one project, and not a place that may hold some. */
+        /** Whether the folder is the chat's one project, and not a place that may hold others. */
         final boolean project;
 
-        Found(@NonNull File folder, @NonNull List<String> names) {
+        Found(@NonNull File folder, @NonNull List<String> names, boolean project) {
             this.folder = folder;
             this.names = names;
-            project = new File(folder, ".git").exists();
+            this.project = project;
         }
     }
 
@@ -111,14 +112,15 @@ final class AssistantProjectAsk {
     }
 
     /**
-     * What {@code folder} has that waits for the user's word: of its project first, then of a folder above
+     * What the {@code chosen} folder has that waits for the user's word: of its project first, then of a folder above
      * that. Never of home or above it: a yes holds for every folder inside, so all of home's projects would be
      * trusted with it, and the user's own instructions have a place of their own.
      */
     @VisibleForTesting
     @Nullable
-    static Found find(@NonNull AgentKnowledge known, @NonNull File folder, @NonNull File home) {
-        File project = folder;
+    static Found find(@NonNull AgentKnowledge known, @NonNull File chosen, @NonNull File itsHome) {
+        // What is found comes by its real path, and a folder of the shared storage is often reached through a link.
+        File folder = real(chosen), home = real(itsHome), project = folder;
         for (File at = folder; at != null && !holds(at, home); at = at.getParentFile()) {
             if (!new File(at, ".git").exists()) continue;
             project = at;
@@ -139,7 +141,16 @@ final class AssistantProjectAsk {
             about = asks;
             names.add(file.isDirectory() ? path.endsWith(PROMPTS) ? PROMPTS : SKILLS : file.getName());
         }
-        return about == null ? null : new Found(about, new ArrayList<>(names));
+        return about == null ? null : new Found(about, new ArrayList<>(names), about.equals(project) && new File(about, ".git").exists());
+    }
+
+    @NonNull
+    private static File real(@NonNull File folder) {
+        try {
+            return folder.getCanonicalFile();
+        } catch (IOException e) {
+            return folder;
+        }
     }
 
     /** The folder {@code found} speaks for: where the file is, or where the hidden folder of the skills or prompts is. */
