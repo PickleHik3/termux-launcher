@@ -217,4 +217,14 @@ public class BashRiskTest {
             "echo 'rish -c getprop' > a.sh; bash a.sh", "printf 'x = \"tsu\"' > a.py; python3 a.py");
         is(Risk.CHANGE, "python3 -c \"print(sum([1]))\"", "node -e \"console.log('result')\"", "echo 'echo issue' > a.sh; bash a.sh");
     }
+
+    /** What the extension host loads runs as the app itself: to change it is to change what every chat may do. */
+    @Test
+    public void whatTheExtensionHostLoadsIsAskedAboutEachTime() {
+        is(Risk.ALWAYS, "echo x >> ~/.assistant/extension-host/node_modules/a/index.js", "rm -rf ~/.assistant/extension-host",
+            "cp a.ts ~/.assistant/extensions/a.ts", "sed -i s/a/b/ ~/.assistant/extension-packages/node_modules/x/index.ts",
+            "echo '{}' > ~/.assistant/mcp.json", "cd ~/.assistant && echo '{}' > mcp.json", "mv x.js ~/.assistant/extension-host/host.mjs",
+            "cd ~/.assistant/extension-packages && npm install evil");
+        is(Risk.READ, "cat ~/.assistant/mcp.json", "ls ~/.assistant/extension-host");
+    }
 }

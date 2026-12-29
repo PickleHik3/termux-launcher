@@ -180,16 +180,17 @@ public final class AssistantJob {
     }
 
     private AssistantJob lastBecame(State state, Integer exitCode, String output, boolean once) {
-        return steps.isEmpty() ? this : became(steps.size() - 1, state, exitCode, output, once);
+        return became(steps.size() - 1, state, exitCode, output, once);
     }
 
-    /** Step {@code index} moved on. */
+    /** Step {@code index} moved on: a tool that calls a tool has its step before the newest. */
     @NonNull
     AssistantJob became(int index, @NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
         return became(index, state, exitCode, output, false);
     }
 
     private AssistantJob became(int index, State state, Integer exitCode, String output, boolean once) {
+        if (index < 0 || index >= steps.size()) return this;
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         String kept = output.length() <= KEPT_OUTPUT_CHARS ? output

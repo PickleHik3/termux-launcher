@@ -47,7 +47,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** What the tools of this answer are given; asked for when a call needs it. */
     @NonNull private final Supplier<ToolContext> context;
     @NonNull private volatile AssistantJob job = AssistantJob.NONE;
-    /** Which step of the job each call is: several that only read run at once. */
+    /** Which step of the job each call is: several that only read run at once, and a tool that calls a tool ends after it. */
     private final Map<String, Integer> stepOf = new java.util.concurrent.ConcurrentHashMap<>();
     private final StringBuilder printed = new StringBuilder();
     private long lastProgressMs;
@@ -56,6 +56,10 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** The call at hand works in a terminal, and does not only look. */
     private boolean types;
     private volatile boolean leftRunning;
+    /** Where a yes to one extension's tool is kept, far below the other places. */
+    private static final Map<String, Integer> EXTENSION_PLACES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.atomic.AtomicInteger NEXT_EXTENSION_PLACE =
+        new java.util.concurrent.atomic.AtomicInteger(-1000);
 
     AssistantAgentTurn(@NonNull AssistantApprovals approvals, long chatId, long messageId, @NonNull BooleanSupplier stopped,
                        @NonNull Consumer<AssistantJob> onChange, @NonNull IntSupplier onStep,
@@ -191,7 +195,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             case "terminal":
                 return -4;
             default:
-                return -5;
+                if (!consent.startsWith("extension:")) return -5;
+                return EXTENSION_PLACES.computeIfAbsent(consent, name -> NEXT_EXTENSION_PLACE.getAndAdd(-1000));
         }
     }
 
@@ -206,13 +211,16 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             lastProgressMs = now;
             shown = printed.toString();
         }
-        AssistantJob.Step last = job.last();
-        if (last != null && last.state == AssistantJob.State.RUNNING) become(job.lastBecame(AssistantJob.State.RUNNING, null, shown));
+        for (int i = job.steps.size() - 1; i >= 0; i--) {
+            if (job.steps.get(i).state != AssistantJob.State.RUNNING) continue;
+            become(job.became(i, AssistantJob.State.RUNNING, null, shown));
+            return;
+        }
     }
 
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
-        Integer at = stepOf.get(callId);
+        Integer at = stepOf.remove(callId);
         AssistantJob.Step last = at == null || at >= job.steps.size() ? null : job.steps.get(at);
         // A call that was refused, or never begun, has no step that runs.
         if (last == null || last.state != AssistantJob.State.RUNNING) return;

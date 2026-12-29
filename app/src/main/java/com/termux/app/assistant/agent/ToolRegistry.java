@@ -24,6 +24,21 @@ public final class ToolRegistry {
         return this;
     }
 
+    /** A chat's own list: these tools, and {@code more} after them. One whose name is taken is left out. */
+    @NonNull
+    public ToolRegistry view(@NonNull List<? extends AgentTool> more, @NonNull java.util.function.Predicate<String> kept) {
+        ToolRegistry view = new ToolRegistry();
+        for (AgentTool tool : tools.values()) if (kept.test(tool.name())) view.tools.put(tool.name(), tool);
+        for (AgentTool tool : more) if (!tools.containsKey(tool.name()) && kept.test(tool.name())) view.tools.put(tool.name(), tool);
+        return view;
+    }
+
+    /** All of them, in order. */
+    @NonNull
+    public List<AgentTool> all() {
+        return new ArrayList<>(tools.values());
+    }
+
     @Nullable
     public AgentTool find(@Nullable String name) {
         return name == null ? null : tools.get(name);

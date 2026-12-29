@@ -128,6 +128,10 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             // What each chat was given of the memory, and the folders the user trusts. Tables of their own, as above.
             opened.execSQL("CREATE TABLE IF NOT EXISTS chat_memory (chat_id INTEGER PRIMARY KEY, memory TEXT NOT NULL)");
             opened.execSQL("CREATE TABLE IF NOT EXISTS project_trust (folder TEXT PRIMARY KEY, trusted INTEGER NOT NULL)");
+            // What the chat's extensions keep (ADR 0079), beside the steps and made like them.
+            opened.execSQL("CREATE TABLE IF NOT EXISTS extension_entries ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
+            opened.execSQL("CREATE INDEX IF NOT EXISTS extension_entries_chat ON extension_entries(chat_id, id)");
             UsageLedger.create(opened);
             opened.execSQL("CREATE TABLE IF NOT EXISTS steers ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, images TEXT, created_ms INTEGER NOT NULL)");
@@ -414,7 +418,60 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
     /** An answer is made again: what the one before it did is no part of the chat any more. */
     public synchronized void deleteAgentSteps(long messageId) {
         SQLiteDatabase database = getDb();
-        if (database != null) database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
+        if (database == null) return;
+        database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
+        database.delete("extension_entries", "message_id = ?", new String[]{String.valueOf(messageId)});
+    }
+
+    /** One thing an extension had kept, and the message it was kept at. */
+    public static final class ExtensionEntry {
+        public final long id;
+        public final long messageId;
+        @NonNull public final String json;
+
+        public ExtensionEntry(long id, long messageId, @NonNull String json) {
+            this.id = id;
+            this.messageId = messageId;
+            this.json = json;
+        }
+    }
+
+    public synchronized void appendExtensionEntry(long chatId, long messageId, @NonNull String json) {
+        SQLiteDatabase database = getDb();
+        // A chat deleted meanwhile keeps nothing.
+        if (database == null || chat(chatId) == null) return;
+        ContentValues values = new ContentValues();
+        values.put("chat_id", chatId);
+        values.put("message_id", messageId);
+        values.put("json", json);
+        database.insert("extension_entries", null, values);
+    }
+
+    /** All of the chat's, in the order made. */
+    @NonNull
+    public synchronized List<ExtensionEntry> extensionEntries(long chatId) {
+        List<ExtensionEntry> out = new ArrayList<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT id, message_id, json FROM extension_entries WHERE chat_id = ? ORDER BY id",
+            new String[]{String.valueOf(chatId)})) {
+            while (c.moveToNext()) out.add(new ExtensionEntry(c.getLong(0), c.getLong(1), c.getString(2)));
+        }
+        return out;
+    }
+
+    public synchronized void deleteExtensionEntry(long id) {
+        SQLiteDatabase database = getDb();
+        if (database != null) database.delete("extension_entries", "id = ?", new String[]{String.valueOf(id)});
+    }
+
+    /** The name an extension gave the chat. */
+    public synchronized void renameChat(long chatId, @NonNull String title) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("title", titleFrom(title));
+        database.update("chats", values, "id = ?", new String[]{String.valueOf(chatId)});
     }
 
     /** The folder of the user's the chat was given to work in; null for its own. */
@@ -602,6 +659,10 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             setFolder(copy, folder(chatId));
             List<ContentValues> messages = rows(database, "SELECT * FROM messages WHERE chat_id = ? AND id < ? ORDER BY id", chatId, beforeId);
             java.util.Map<Long, List<String>> steps = agentSteps(chatId);
+            // It goes on with the prompt it had, and with what its extensions knew by then.
+            String memory = chatMemory(chatId);
+            if (memory != null && !messages.isEmpty()) keepChatMemory(copy, memory);
+            List<ExtensionEntry> entries = extensionEntries(chatId);
             for (ContentValues message : messages) {
                 long old = message.getAsLong("id");
                 message.remove("id");
@@ -616,6 +677,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
                 if (id < 0) return -1L;
                 List<String> kept = steps.get(old);
                 if (kept != null) for (String json : kept) if (!appendAgentStep(copy, id, withPictures(json, pictures.apply(copy)))) return -1L;
+                for (ExtensionEntry entry : entries) if (entry.messageId == old) appendExtensionEntry(copy, id, entry.json);
             }
             if (!messages.isEmpty()) {
                 ContentValues title = new ContentValues();
@@ -661,6 +723,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         database.delete("agent_steps", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("steers", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chat_memory", "chat_id = ?", new String[]{String.valueOf(chatId)});
+        database.delete("extension_entries", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
     }
 
@@ -672,6 +735,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         database.delete("agent_steps", null, null);
         database.delete("steers", null, null);
         database.delete("chat_memory", null, null);
+        database.delete("extension_entries", null, null);
         database.delete("chats", null, null);
     }
 

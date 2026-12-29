@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -15,11 +16,14 @@ import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiRemoteClient;
 import com.termux.ai.TaiRemoteProvider;
 import com.termux.app.assistant.agent.AgentImage;
+import com.termux.app.assistant.agent.AgentHooks;
 import com.termux.app.assistant.agent.AgentLoop;
 import com.termux.app.assistant.agent.AgentSteer;
 import com.termux.app.assistant.agent.AgentTranscript;
 import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.ToolContext;
+import com.termux.app.assistant.extensions.AssistantExtensions;
+import com.termux.app.assistant.extensions.ExtensionAnswer;
 import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.assistant.mood.MoodTagFilter;
 import com.termux.app.settings.LauncherSettings;
@@ -138,6 +142,8 @@ public final class AssistantEngine implements Conversation.Runner {
     private AssistantApprovals approvals = AssistantApprovals.shared();
     /** How an online model that takes tools is answered (ADR 0078); null means every model is guided. */
     @Nullable private volatile AssistantAgent agent;
+    /** The user's extensions (ADR 0079); null for none. */
+    @Nullable private volatile AssistantExtensions extensions;
     /** Writes down what online requests take; null for nobody. */
     @Nullable private volatile UsageMeter meter;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -302,8 +308,44 @@ public final class AssistantEngine implements Conversation.Runner {
                 com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/prices.json")), System::currentTimeMillis));
             sInstance.setMissed(new AssistantMissedSource(app));
             sInstance.setImages(new File(app.getFilesDir(), "assistant/images"));
+            sInstance.setExtensions(AssistantExtensions.forApp(app, sInstance.store, sInstance.extensionsApp()));
         }
         return sInstance;
+    }
+
+    void setExtensions(@Nullable AssistantExtensions extensions) {
+        this.extensions = extensions;
+    }
+
+    /** The extensions, to list, enable and answer them; null for none. */
+    @Keep
+    @Nullable
+    public AssistantExtensions extensions() {
+        return extensions;
+    }
+
+    /** What extensions may have the engine do. */
+    @NonNull
+    AssistantExtensions.App extensionsApp() {
+        return new AssistantExtensions.App() {
+            @NonNull @Override public java.io.File folder(long chatId) {
+                AssistantAgent agent = AssistantEngine.this.agent;
+                return agent != null ? agent.workingFolder(chatId) : new java.io.File(
+                    com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/chats/" + chatId);
+            }
+
+            @Override public boolean send(long chatId, @NonNull String text) {
+                return AssistantEngine.this.send(chatId, text);
+            }
+
+            @Override public void stop(long chatId) {
+                AssistantEngine.this.stop(chatId);
+            }
+
+            @Override public void chatsChanged() {
+                notifyChats();
+            }
+        };
     }
 
     void setMeter(@Nullable UsageMeter meter) {
@@ -485,6 +527,8 @@ public final class AssistantEngine implements Conversation.Runner {
         AssistantAgent agent = this.agent;
         if (agent != null) agent.chatDeleted(chatId);
         deleteImages(chatId);
+        AssistantExtensions extensions = this.extensions;
+        if (extensions != null) extensions.chatDeleted(chatId);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endChat(chatId);
     }
@@ -501,6 +545,8 @@ public final class AssistantEngine implements Conversation.Runner {
         for (AssistantChat chat : gone) deleteImages(chat.id);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endAllChats();
+        AssistantExtensions extensions = this.extensions;
+        if (extensions != null) extensions.allChatsDeleted();
         notifyChats();
     }
 
@@ -993,6 +1039,8 @@ public final class AssistantEngine implements Conversation.Runner {
             if (g == null) return;
             g.stopped = true;
         }
+        AssistantExtensions extensions = this.extensions;
+        if (extensions != null) extensions.stopped(chatId);
         controlExecutor.execute(() -> {
             cancelCall(g);
             finish(g, AssistantMessage.STATE_STOPPED, null);
@@ -1027,6 +1075,20 @@ public final class AssistantEngine implements Conversation.Runner {
             placed = g.placed || g.stopped || place(g, modelId);
         }
         String state = placed ? AssistantMessage.STATE_STREAMING : AssistantMessage.STATE_WAITING;
+        String asked = g.userText;
+        AssistantExtensions extensions = this.extensions;
+        String serving = g.placed ? g.modelId : modelId;
+        // An extension may rewrite a question for an agent, or deal with it itself.
+        if (asked != null && extensions != null && agent != null && TaiCallerRequests.isRemoteModel(serving) && !toolless(serving)) {
+            AssistantExtensions.Input input = extensions.input(g.chatId, asked, () -> g.stopped);
+            if (input.handled) {
+                clear(g);
+                notifyChats();
+                drainWaiting();
+                return;
+            }
+            asked = input.text;
+        }
         List<AgentImage> pictures = copies(g.chatId, g.files);
         if (pictures == null) {
             holdUndelivered(g);
@@ -1036,8 +1098,8 @@ public final class AssistantEngine implements Conversation.Runner {
             drainWaiting();
             return;
         }
-        if (g.userText != null) {
-            long userId = store.appendMessage(g.chatId, AssistantMessage.ROLE_USER, g.userText,
+        if (asked != null) {
+            long userId = store.appendMessage(g.chatId, AssistantMessage.ROLE_USER, asked,
                 AssistantMessage.STATE_COMPLETE, now);
             if (userId >= 0 && !pictures.isEmpty()) store.setImages(userId, AgentImage.toJson(pictures).toString());
             long answerId = userId < 0 ? -1L : store.appendMessage(g.chatId, AssistantMessage.ROLE_ASSISTANT, "", state, now);
@@ -1506,15 +1568,28 @@ public final class AssistantEngine implements Conversation.Runner {
             return call;
         };
         g.startMs = clock.getAsLong();
+        java.util.function.Supplier<String> chosenModel = () -> {
+            // Another service may have been chosen, which knows nothing of the old one's model.
+            String chosen = modelId();
+            return chosen == null ? modelId : chosen;
+        };
+        AssistantExtensions extensions = this.extensions;
+        ExtensionAnswer more = null;
+        if (extensions != null) {
+            String prompt = system;
+            int window = agent.window(name);
+            java.util.Set<String> activated = context.activated;
+            more = extensions.answer(g.chatId, g.messageId, new ExtensionAnswer.About(agent.tools, activated,
+                () -> nameOf(chosenModel.get()), window, () -> AgentLoop.contextOf(transcript, prompt, agent.tools, activated,
+                    window, agent.compaction())), () -> g.stopped);
+            if (more != null) system = more.start(lastUserText(withoutCards(stored, tells)), system);
+        }
         AgentLoop.Outcome outcome = new AgentLoop(watched, aside(g), agent.tools).run(
-            new AgentLoop.Request(() -> {
-                // Another service may have been chosen, which knows nothing of the old one's model.
-                String chosen = modelId();
-                return chosen == null ? modelId : chosen;
-            }, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
+            new AgentLoop.Request(chosenModel, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
                 agent.options()).steeredBy(() -> steered(g)).seeing(agent::takesImages),
-            transcript, context, turn, turn);
+            transcript, context, turn, turn, more != null ? more : AgentHooks.NONE);
         turn.end();
+        if (more != null) more.end(outcome.end == AgentLoop.End.STOPPED);
         if (g.toolsRefused && !outcome.worked && !g.stopped && modelId.equals(modelId())) {
             // The server takes no tools after all: this model is answered the guided way.
             Log.i(LOG_TAG, "The model takes no tools; asking again without");
@@ -1532,6 +1607,10 @@ public final class AssistantEngine implements Conversation.Runner {
         switch (outcome.end) {
             case STOPPED:
                 finish(g, AssistantMessage.STATE_STOPPED, null);
+                return;
+            case ENDED_BY_TOOL:
+                // The tool's result was the answer: there may be no words.
+                finish(g, AssistantMessage.STATE_COMPLETE, null);
                 return;
             case FAILED:
                 finish(g, AssistantMessage.STATE_ERROR, g.errorCode != null ? g.errorCode : AssistantMessage.ERROR_OTHER);

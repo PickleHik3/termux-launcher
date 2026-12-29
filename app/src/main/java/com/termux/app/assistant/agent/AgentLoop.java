@@ -40,6 +40,8 @@ public final class AgentLoop {
         STOPPED,
         /** A request failed: the transport's events said why. */
         FAILED,
+        /** An extension's tool said the answer ends with its result. */
+        ENDED_BY_TOOL,
         /** It used all its steps and was still working: the user may let it go on. */
         OUT_OF_STEPS,
         /** The service cut the answer off at the most its model may write: its words are kept, and are not all of it. */
@@ -160,6 +162,9 @@ public final class AgentLoop {
     /** For a request whose reply is no part of the answer: the summary of a chat grown too long. */
     @NonNull private final ChatTransport aside;
     @NonNull private final ToolRegistry tools;
+    /** How deep a tool may call a tool that calls a tool. */
+    private static final int NESTED_MOST = 5;
+
     /** The wait before the first of them, doubled for each after it. */
     @VisibleForTesting long retryMs = 2000;
 
@@ -174,9 +179,35 @@ public final class AgentLoop {
      * gains the answer and all that led to it, and holds its rule whenever this returns, so the
      * caller may save it after every {@link Listener} call and at the end.
      */
+    @VisibleForTesting
     @NonNull
     public Outcome run(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
                        @NonNull Gate gate, @NonNull Listener listener) {
+        return run(request, transcript, context, gate, listener, AgentHooks.NONE);
+    }
+
+    /** As {@link #run}, with {@code hooks} listening and changing. */
+    @NonNull
+    public Outcome run(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
+                       @NonNull Gate gate, @NonNull Listener listener, @NonNull AgentHooks hooks) {
+        int[] depth = new int[1];
+        int[] nestedCalls = new int[1];
+        hooks.nested((name, args) -> {
+            if (depth[0] >= NESTED_MOST) return ToolResult.error("Tools are calling each other too deeply.");
+            if (context.cancelled.getAsBoolean()) return ToolResult.error(STOPPED);
+            StreamReply.Call inner = new StreamReply.Call();
+            inner.id = "nested_" + ++nestedCalls[0];
+            inner.name = name;
+            inner.arguments.append(args);
+            depth[0]++;
+            try {
+                ToolResult result = call(inner, hooks.tools(tools), request.mode, context, gate, listener, hooks);
+                listener.onResult(inner.id, result);
+                return result;
+            } finally {
+                depth[0]--;
+            }
+        });
         boolean worked = false;
         boolean recovered = false;
         int retries = 0;
@@ -185,7 +216,9 @@ public final class AgentLoop {
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             // Past its steps it is asked once more with no tools, so the work ends in words on where it stands.
             boolean last = step > request.maxSteps;
-            sumUpIfDue(request, transcript, context, listener);
+            for (JSONObject message : hooks.injected()) transcript.addInjected(message);
+            ToolRegistry offered = hooks.tools(tools);
+            sumUpIfDue(request, offered, transcript, context, listener, hooks);
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
             // Past its steps nothing more is taken in: what still waits is the caller's.
             if (!last) deliver(request.steering.take(), transcript);
@@ -198,7 +231,8 @@ public final class AgentLoop {
             ChatTransport.Call call;
             boolean[] whole = new boolean[1];
             try {
-                call = transport.start(body(request, model, transcript, context, last, whole).toString(), event -> {
+                hooks.turnStart(step);
+                call = transport.start(body(request, offered, model, transcript, context, last, whole, hooks).toString(), event -> {
                     switch (event.type) {
                         case WAITING:
                         case LOADING:
@@ -222,6 +256,7 @@ public final class AgentLoop {
                     if (!event.text.isEmpty()) {
                         reply.text.append(event.text);
                         listener.onText(event.text);
+                        hooks.text(event.text);
                     }
                 });
                 call.await();
@@ -243,7 +278,7 @@ public final class AgentLoop {
             if (failed.get()) {
                 // The window was guessed too large: the chat is summed up to half of what was sent, and sent once more.
                 if (tooLong.get() && !recovered && request.compaction.enabled && reply.text.length() == 0
-                    && sumUp(request, transcript, context, listener, Math.max(2000, transcript.tokens() / 4))) {
+                    && sumUp(request, transcript, context, listener, hooks, Math.max(2000, transcript.tokens() / 4), null)) {
                     recovered = true;
                     step--;
                     continue;
@@ -255,7 +290,11 @@ public final class AgentLoop {
             int measured = whole[0] && reply.usage != null ? reply.usage.total() : 0;
             List<StreamReply.Call> calls = reply.calls();
             if (calls.isEmpty() || last) {
-                if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(model), measured);
+                if (!said.trim().isEmpty()) {
+                    transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(model), measured);
+                    hooks.message(transcript.last());
+                }
+                hooks.turnEnd(step);
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
                 List<AgentSteer> more = context.cancelled.getAsBoolean() ? java.util.Collections.emptyList() : request.steering.take();
                 if (!more.isEmpty()) {
@@ -274,15 +313,17 @@ public final class AgentLoop {
                 while (!ids.add(made.id)) made.id += "_" + i;
             }
             transcript.addAssistant(said, calls, reply.thought(model), measured);
+            hooks.message(transcript.last());
             listener.onStep(said);
             cuts = reply.cutOff ? cuts + 1 : 0;
             if (reply.cutOff) {
                 for (StreamReply.Call made : calls) transcript.addResult(made.id, CUT_OFF);
+                hooks.turnEnd(step);
                 if (cuts >= CUTS_MOST) return new Outcome(End.CUT_OFF, worked);
                 continue;
             }
             boolean stopped = false;
-            List<Ready> together = sideBySide(calls, context);
+            List<Ready> together = hooks == AgentHooks.NONE ? sideBySide(calls, context) : null;
             if (together != null) {
                 worked |= together.stream().anyMatch(each -> each.refused == null) && !context.cancelled.getAsBoolean();
                 runTogether(calls, together, transcript, context, listener);
@@ -294,15 +335,20 @@ public final class AgentLoop {
                         stopped = true;
                         result = ToolResult.error(STOPPED);
                     } else {
-                        result = call(made, request.mode, context, gate, listener);
+                        result = call(made, hooks.tools(tools), request.mode, context, gate, listener, hooks);
                         worked = true;
                         stopped = context.cancelled.getAsBoolean();
                     }
                     transcript.addResult(made.id, result.text, result.images);
+                    hooks.message(transcript.last());
                     listener.onResult(made.id, result);
                 }
             }
+            hooks.turnEnd(step);
             if (stopped) return new Outcome(End.STOPPED, worked);
+            List<String> called = new java.util.ArrayList<>(calls.size());
+            for (StreamReply.Call made : calls) called.add(made.id);
+            if (hooks.endsAfter(called)) return new Outcome(End.ENDED_BY_TOOL, worked);
         }
     }
 
@@ -333,54 +379,83 @@ public final class AgentLoop {
     }
 
     @NonNull
-    private Ready ready(StreamReply.Call made, ToolContext context) {
+    private Ready found(StreamReply.Call made, ToolRegistry tools, ToolContext context) {
         AgentTool tool = tools.find(made.name);
         if (tool == null || !ToolRegistry.offered(tool, context.activated)) {
             return new Ready("There is no tool named " + made.name + ". You have: "
                 + String.join(", ", tools.offeredNames(context.activated)) + ".");
         }
-        JSONObject args;
         try {
             String written = made.arguments.toString().trim();
-            args = written.isEmpty() ? new JSONObject() : new JSONObject(written);
+            return new Ready(tool, written.isEmpty() ? new JSONObject() : new JSONObject(written), null);
         } catch (JSONException e) {
             return new Ready("The arguments were not valid JSON (" + e.getMessage() + "). Call it again.");
         }
+    }
+
+    /** What the call would do, judged on the arguments it will run with. Every way to run a tool comes through here. */
+    @NonNull
+    private static Ready judge(AgentTool tool, JSONObject args, ToolContext context) {
         String refusal = tool.refusal(args, context);
         if (refusal != null) return new Ready(refusal);
         Risk risk;
         try {
             risk = tool.risk(args, context);
         } catch (RuntimeException e) {
-            // What cannot be judged is asked about in every mode but Full.
+            // What cannot be judged is asked about in every mode.
             risk = Risk.DESTRUCTIVE;
         }
         // Before the card: no yes of the user's lets it run.
-        if (risk == Risk.NEVER) return new Ready(NEVER);
-        return new Ready(tool, args, risk);
+        return risk == Risk.NEVER ? new Ready(NEVER) : new Ready(tool, args, risk);
     }
 
     @NonNull
-    private ToolResult call(StreamReply.Call made, ApprovalMode mode, ToolContext context, Gate gate, Listener listener) {
-        Ready ready = ready(made, context);
+    private ToolResult call(StreamReply.Call made, ToolRegistry tools, ApprovalMode mode, ToolContext context, Gate gate,
+                            Listener listener, AgentHooks hooks) {
+        Ready found = found(made, tools, context);
+        hooks.callStarted(made.id, made.name, found.args == null ? new JSONObject() : found.args);
+        ToolResult result = found.refused != null ? found.refused
+            : judged(made.id, found.tool, found.args, mode, context, gate, listener, hooks);
+        hooks.callEnded(made.id, made.name, result);
+        return result;
+    }
+
+    /** The hook first; then what it left is refused, judged and asked about like any call; then it runs. */
+    @NonNull
+    private ToolResult judged(String id, AgentTool tool, JSONObject written, ApprovalMode mode, ToolContext context, Gate gate,
+                              Listener listener, AgentHooks hooks) {
+        AgentHooks.Verdict verdict;
+        try {
+            // A copy: what the model wrote stays in the chat as it wrote it.
+            verdict = hooks.beforeCall(id, tool, new JSONObject(written.toString()));
+        } catch (JSONException | RuntimeException e) {
+            verdict = AgentHooks.Verdict.block("Not run: a check before it failed (" + e.getMessage() + ").");
+        }
+        if (context.cancelled.getAsBoolean()) return ToolResult.error(STOPPED);
+        if (verdict.blocked != null) return ToolResult.error(verdict.blocked);
+        Ready ready = judge(tool, verdict.args, context);
         if (ready.refused != null) return ready.refused;
-        listener.onCall(made.id, ready.tool, ready.args, ready.risk);
-        if (mode.asks(ready.risk) && !gate.allows(ready.tool, ready.args, ready.risk)) {
+        listener.onCall(id, tool, ready.args, ready.risk);
+        if (mode.asks(ready.risk) && !gate.allows(tool, ready.args, ready.risk)) {
             return ToolResult.error(context.cancelled.getAsBoolean() ? STOPPED : DENIED);
         }
-        return run(ready, context);
+        return cut(hooks.afterCall(id, tool, ready.args, run(ready, context)));
     }
 
     @NonNull
     private static ToolResult run(Ready ready, ToolContext context) {
         try {
-            ToolResult result = ready.tool.run(ready.args, context);
-            return result.text.length() <= ToolOutput.MOST_CHARS ? result
-                : result.withText(ToolOutput.headAndTail(result.text, ToolOutput.MOST_CHARS));
+            return cut(ready.tool.run(ready.args, context));
         } catch (Exception | OutOfMemoryError e) {
             String message = e.getMessage();
             return ToolResult.error(message == null || message.isEmpty() ? e.getClass().getSimpleName() : message);
         }
+    }
+
+    @NonNull
+    private static ToolResult cut(ToolResult result) {
+        return result.text.length() <= ToolOutput.MOST_CHARS ? result
+            : result.withText(ToolOutput.headAndTail(result.text, ToolOutput.MOST_CHARS));
     }
 
     /**
@@ -392,7 +467,8 @@ public final class AgentLoop {
         if (calls.size() < 2 || context.cancelled.getAsBoolean()) return null;
         List<Ready> out = new java.util.ArrayList<>();
         for (StreamReply.Call made : calls) {
-            Ready ready = ready(made, context);
+            Ready ready = found(made, tools, context);
+            if (ready.refused == null) ready = judge(ready.tool, ready.args, context);
             if (ready.refused == null && (ready.risk != Risk.READ || !ready.tool.parallelSafe())) return null;
             out.add(ready);
         }
@@ -515,16 +591,17 @@ public final class AgentLoop {
      */
     public boolean compact(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
                            @Nullable String instructions) {
-        return sumUp(request, transcript, context, new Listener() { },
+        return sumUp(request, transcript, context, new Listener() { }, AgentHooks.NONE,
             request.compaction.keep(request.compaction.threshold(request.windowTokens)), instructions);
     }
 
     /** When the chat has outgrown the window, or the length the user set, its older part is summed up. */
-    private void sumUpIfDue(Request request, AgentTranscript transcript, ToolContext context, Listener listener) {
+    private void sumUpIfDue(Request request, ToolRegistry tools, AgentTranscript transcript, ToolContext context, Listener listener,
+                            AgentHooks hooks) {
         int length = length(transcript, request.system, tools, context.activated);
-        if (!AgentCompaction.due(length, request.windowTokens, request.compaction)) return;
-        sumUp(request, transcript, context, listener,
-            request.compaction.keep(request.compaction.threshold(request.windowTokens)));
+        if (!hooks.sumUpNow() && !AgentCompaction.due(length, request.windowTokens, request.compaction)) return;
+        sumUp(request, transcript, context, listener, hooks,
+            request.compaction.keep(request.compaction.threshold(request.windowTokens)), null);
     }
 
     /**
@@ -532,14 +609,17 @@ public final class AgentLoop {
      * its place. False when there was nothing to sum up or the summary failed: nothing changed then,
      * and the request leaves the oldest out instead.
      */
-    private boolean sumUp(Request request, AgentTranscript transcript, ToolContext context, Listener listener, int keepTokens) {
-        return sumUp(request, transcript, context, listener, keepTokens, null);
-    }
-
-    private boolean sumUp(Request request, AgentTranscript transcript, ToolContext context, Listener listener, int keepTokens,
-                          @Nullable String instructions) {
+    private boolean sumUp(Request request, AgentTranscript transcript, ToolContext context, Listener listener, AgentHooks hooks,
+                          int keepTokens, @Nullable String instructions) {
         AgentTranscript.Older older = transcript.olderPart(keepTokens);
         if (older == null) return false;
+        AgentHooks.Summary own = hooks.beforeSumUp(older.previous == null ? older.conversation : AgentCompaction.SUMMARY + older.previous + "\n\n" + older.conversation, transcript.tokens());
+        if (own != null) {
+            if (own.text == null || own.text.trim().isEmpty()) return false;
+            transcript.sumUp(own.text.trim(), keepTokens);
+            hooks.summedUp(own.text.trim(), true);
+            return true;
+        }
         listener.onSummingUp();
         StringBuilder summary = new StringBuilder();
         AtomicBoolean failed = new AtomicBoolean();
@@ -560,6 +640,7 @@ public final class AgentLoop {
         }
         if (failed.get() || summary.toString().trim().isEmpty() || context.cancelled.getAsBoolean()) return false;
         transcript.sumUp(summary.toString().trim(), keepTokens);
+        hooks.summedUp(summary.toString().trim(), false);
         return true;
     }
 
@@ -570,8 +651,8 @@ public final class AgentLoop {
     }
 
     @NonNull
-    private JSONObject body(Request request, String model, AgentTranscript transcript, ToolContext context, boolean last,
-                            boolean[] whole) throws JSONException {
+    private JSONObject body(Request request, ToolRegistry tools, String model, AgentTranscript transcript, ToolContext context,
+                            boolean last, boolean[] whole, AgentHooks hooks) throws JSONException {
         JSONArray schemas = last ? new JSONArray() : tools.schemas(context.activated);
         String system = last ? request.system + "\n\nYou have used all the steps of this answer. Call nothing more: "
             + "say in a few sentences what is done and what is left." : request.system;
@@ -581,12 +662,17 @@ public final class AgentLoop {
         JSONArray messages = new JSONArray();
         messages.put(new JSONObject().put("role", "system").put("content",
             fit.turnsLeftOut ? system + "\n\n(The start of this chat no longer fits and was left out.)" : system));
-        JSONArray kept = AgentImage.attach(fit.messages, request.takesImages.getAsBoolean());
+        JSONArray chat = hooks.context(fit.messages);
+        // What an extension changed is no longer what the service will count.
+        whole[0] &= chat == fit.messages;
+        JSONArray kept = AgentImage.attach(chat, request.takesImages.getAsBoolean());
         for (int i = 0; i < kept.length(); i++) messages.put(kept.get(i));
         JSONObject body = new JSONObject().put("model", model).put("messages", messages).put("stream", true)
             .put("stream_options", new JSONObject().put("include_usage", true));
         if (schemas.length() > 0) body.put("tools", schemas);
         for (Map.Entry<String, Object> option : request.options.entrySet()) body.put(option.getKey(), option.getValue());
-        return body;
+        JSONObject sent = hooks.payload(body);
+        // What may be in the chat was decided by the model it goes to.
+        return sent == body ? body : sent.put("model", model).put("stream", true);
     }
 }
