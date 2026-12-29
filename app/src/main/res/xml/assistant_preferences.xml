@@ -1,0 +1,92 @@
+<!-- Settings › AI features › Assistant: whether it has a page, the model it runs on, what it may do
+     and how it answers. The last two groups show while an online model answers as an agent. -->
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory app:key="assistant_page_category">
+        <!-- The same setting as Settings › Home › AI page. -->
+        <SwitchPreferenceCompat
+            app:key="assistant_page"
+            app:title="@string/setting_home_ai_page_name"
+            app:summary="@string/setting_home_ai_page_line"/>
+        <Preference
+            app:key="assistant_model"
+            app:title="@string/tai_fn_model_title"
+            app:persistent="false"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="assistant_may_category"
+        app:title="@string/assistant_set_may_header">
+        <ListPreference
+            app:key="assistant_ask_before"
+            app:title="@string/assistant_set_ask_title"
+            app:dialogTitle="@string/assistant_set_ask_title"
+            app:entries="@array/assistant_set_ask_entries"
+            app:entryValues="@array/assistant_set_ask_values"
+            app:useSimpleSummaryProvider="true"
+            app:defaultValue="files_and_settings"/>
+        <SwitchPreferenceCompat
+            app:key="tai_remote_notifications"
+            app:title="@string/tai_remote_notifications_title"
+            app:persistent="false"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="tai_assistant_category"
+        app:title="@string/assistant_set_answers_header">
+        <Preference
+            app:key="assistant_instructions_row"
+            app:title="@string/assistant_set_instructions_title"
+            app:summary="@string/assistant_set_instructions_line"
+            app:persistent="false"/>
+        <SwitchPreferenceCompat
+            app:key="assistant_moods"
+            app:title="@string/assistant_set_moods_title"
+            app:summary="@string/assistant_set_moods_line"
+            app:defaultValue="true"/>
+        <com.termux.app.fragments.settings.SliderPreference
+            app:key="assistant_temperature_row"
+            app:title="@string/assistant_set_temperature_title"
+            app:summary="@string/assistant_set_temperature_line"
+            app:showSeekBarValue="true"
+            app:persistent="false"/>
+        <com.termux.app.fragments.settings.SegmentedPillPreference
+            app:key="assistant_thinking"
+            app:title="@string/assistant_set_thinking_title"
+            app:summary="@string/assistant_set_thinking_line"
+            app:entries="@array/assistant_set_thinking_entries"
+            app:entryValues="@array/assistant_set_thinking_values"
+            app:defaultValue="default"/>
+        <com.termux.app.fragments.settings.SettingsChoicePreference
+            app:key="assistant_context_window"
+            app:title="@string/assistant_set_window_title"
+            app:summary="@string/assistant_set_window_line"
+            app:dialogTitle="@string/assistant_set_window_title"
+            app:entries="@array/assistant_set_window_entries"
+            app:entryValues="@array/assistant_set_window_values"
+            app:defaultValue="auto"/>
+        <SwitchPreferenceCompat
+            app:key="assistant_summarise"
+            app:title="@string/assistant_set_summarise_title"
+            app:summary="@string/assistant_set_summarise_line"
+            app:defaultValue="true"/>
+        <com.termux.app.fragments.settings.SettingsChoicePreference
+            app:key="assistant_summarise_at"
+            app:title="@string/assistant_set_summarise_at_title"
+            app:summary="@string/assistant_set_summarise_at_line"
+            app:dialogTitle="@string/assistant_set_summarise_at_title"
+            app:dependency="assistant_summarise"
+            app:entries="@array/assistant_set_summarise_at_entries"
+            app:entryValues="@array/assistant_set_summarise_at_values"
+            app:defaultValue="auto"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory app:key="assistant_chats_category">
+        <Preference
+            app:key="tai_delete_all_chats"
+            app:title="@string/tai_delete_all_chats_title"
+            app:summary="@string/tai_chats_none"
+            app:enabled="false"
+            app:persistent="false"/>
+    </PreferenceCategory>
+</PreferenceScreen>

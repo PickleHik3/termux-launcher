@@ -212,7 +212,7 @@ and the apps you are using.
 ## Benchmark
 <!-- asked: how do I test my AI model speed | the speed test will not start because my phone is warm | ai speed test -->
 
-**Settings → AI features → Benchmark** ("Which models this phone runs well") measures how chat
+**Settings → AI features → Advanced → Benchmark** ("Which models this phone runs well") measures how chat
 models actually run on this phone: choose models, check the battery, heat and screen, run, with a
 cool-down between models and a result for each. An installed chat model also has **Benchmark** in
 its overflow menu, which picks it for you. Once you have run one, installed chat rows show a speed

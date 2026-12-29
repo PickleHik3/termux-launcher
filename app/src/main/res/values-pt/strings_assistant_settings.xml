@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="assistant_set_may_header">O que ele pode fazer</string>
+    <string name="assistant_set_answers_header">Como ele responde</string>
     <string name="assistant_set_default">Padrão</string>
     <string name="assistant_set_auto">Automático</string>
     <string name="assistant_set_ask_title">Perguntar antes de</string>

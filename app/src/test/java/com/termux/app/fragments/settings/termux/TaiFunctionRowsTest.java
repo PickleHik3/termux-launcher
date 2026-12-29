@@ -207,6 +207,33 @@ public class TaiFunctionRowsTest {
             TaiFunctionRows.runsOn(plan(models, TaiFunction.APP_CATEGORIES)));
     }
 
+    /** The Local model row names its models while a line holds them, and counts them past that. */
+    @Test
+    public void theLocalModelRowNamesWhatALineHolds() {
+        assertEquals(Arrays.asList("A", "B", "C"), TaiFunctionRows.namesOnRow(Arrays.asList("A", "B", "C")));
+        assertEquals(Arrays.asList("A", "B"), TaiFunctionRows.namesOnRow(Arrays.asList("A", "B", "C", "D")));
+        assertTrue(TaiFunctionRows.namesOnRow(Arrays.<String>asList()).isEmpty());
+    }
+
+    /** The hub's word: Off is a choice; a feature that is on with nothing to run on says what it needs. */
+    @Test
+    public void aFeatureWithNothingToRunOnSaysWhatItNeeds() {
+        TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
+        assertEquals(TaiFunctionRows.State.NEEDS_MODEL, TaiFunctionRows.state(plan(models, TaiFunction.ASSISTANT), false, false));
+        assertEquals("on, and passing the text on as it was said", TaiFunctionRows.State.NEEDS_MODEL,
+            TaiFunctionRows.state(plan(models, TaiFunction.TIDY_DICTATION), false, false));
+        assertEquals(TaiFunctionRows.State.NEEDS_VOICE, TaiFunctionRows.state(plan(models, TaiFunction.READ_ALOUD), false, false));
+        assertEquals("stays off until there is a model", TaiFunctionRows.State.OFF,
+            TaiFunctionRows.state(plan(models, TaiFunction.APP_CATEGORIES), false, false));
+        assertEquals("its own switch", TaiFunctionRows.State.OFF,
+            TaiFunctionRows.state(plan(models, TaiFunction.TIDY_DICTATION), true, false));
+        assertEquals(TaiFunctionRows.State.ANDROID, TaiFunctionRows.state(plan(models, TaiFunction.VOICE_TYPING), false, true));
+        installGemma();
+        assertEquals(TaiFunctionRows.State.LOCAL, TaiFunctionRows.state(plan(models, TaiFunction.ASSISTANT), false, false));
+        assertEquals("a switch that is off says so over any model", TaiFunctionRows.State.OFF,
+            TaiFunctionRows.state(plan(models, TaiFunction.ASSISTANT), true, false));
+    }
+
     /**
      * The words follow what a load does: the plan's accelerator and its reason, so a measurement on
      * this phone shows, not the tier's default.

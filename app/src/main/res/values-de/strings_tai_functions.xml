@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- AI features: where answers come from, and what uses them. -->
-    <string name="tai_sources_header">Woher Antworten kommen</string>
-    <string name="tai_features_header">Was KI nutzt</string>
-    <string name="tai_more_header">Mehr</string>
+    <string name="tai_sources_header">Modelle</string>
+    <string name="tai_features_header">Funktionen</string>
     <string name="tai_use_first_title">Zuerst nutzen</string>
     <string name="tai_answer_online">Online</string>
     <string name="tai_answer_local">Lokal</string>
-    <string name="tai_answer_not_set">Nicht festgelegt</string>
+    <string name="tai_answer_needs_model">Braucht ein Modell</string>
+    <string name="tai_answer_needs_voice">Braucht eine Stimme</string>
     <string name="tai_local_none">Noch keine Modelle</string>
     <string name="tai_local_downloading">%1$d werden geladen</string>
     <string name="tai_local_paused">%1$d pausiert</string>
@@ -25,6 +25,13 @@
     <string name="tai_fn_name_read_aloud">Vorlesen</string>
     <string name="tai_fn_name_app_categories">App-Kategorien</string>
     <string name="tai_fn_name_embeddings">Suche nach Bedeutung</string>
+    <string name="tai_fn_line_assistant">Eine Chat-Seite links von Home</string>
+    <string name="tai_fn_line_voice_typing">Sprechen statt tippen</string>
+    <string name="tai_fn_line_tidy_dictation">Korrigiert die Zeichensetzung</string>
+    <string name="tai_fn_line_read_aloud">Liest Text vor</string>
+    <string name="tai_fn_line_app_categories">Sortiert den App-Drawer in Kategorien</string>
+    <string name="tai_fn_line_embeddings">Findet Einstellungen nach Bedeutung</string>
+    <string name="tai_fn_model_title">Modell</string>
     <string name="tai_fn_automatic">Automatisch (%1$s)</string>
     <string name="tai_fn_automatic_bare">Automatisch</string>
     <string name="tai_fn_rules_only">Nur Regeln</string>

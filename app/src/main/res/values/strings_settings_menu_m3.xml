@@ -153,7 +153,7 @@
     <!-- On-device AI: overview -->
     <string name="termux_ai_local_api_title">Local API</string>
     <string name="termux_ai_local_api_summary">Endpoint, token and network access</string>
-    <string name="termux_ai_advanced_summary">Model parameters, overrides and memory</string>
+    <string name="termux_ai_advanced_summary">Benchmark, local API, parameters and logs</string>
 
     <!-- On-device AI: Runtime page -->
     <string name="termux_ai_runtime_row_logs_title">Runtime logs</string>

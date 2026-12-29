@@ -45,6 +45,7 @@ public class TaiPreferencesFragmentTest {
     public void setUp() {
         context.getSharedPreferences(TaiSettings.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit();
         context.getSharedPreferences(AgentAnswers.PREFS, Context.MODE_PRIVATE).edit().clear().commit();
+        TermuxAppSharedPreferences.build(context).setTrmxAiPageEnabled(false);
     }
 
     private PreferenceFragmentCompat open() {
@@ -72,55 +73,18 @@ public class TaiPreferencesFragmentTest {
         Preference online = page.findPreference("tai_remote_provider");
         assertEquals("Not set up", String.valueOf(online.getSummary()));
         assertFalse(page.findPreference("tai_remote_routing_row").isVisible());
-        assertEquals("Not set", value(page, "tai_feature_assistant"));
         assertEquals("Android", value(page, "tai_voice_input"));
+        assertEquals("Needs a voice", value(page, "tai_read_aloud"));
+        assertEquals("Needs a model", value(page, "tai_feature_dawn_notes"));
+        assertEquals("its page is off", "Off", value(page, "tai_feature_assistant"));
+        assertEquals("No models yet", String.valueOf(page.findPreference("tai_model_centre").getSummary()));
     }
 
-    /** What an online model's answers are made with is offered only while something reads it. */
+    /** Off is the user's choice alone: the Assistant with its page on and no model says what it waits for. */
     @Test
-    public void theAssistantsSettingsStandThereWhileAnOnlineModelIsItsAgent() {
-        assertFalse(open().findPreference(AssistantAgentRows.CATEGORY).isVisible());
-        TaiRemoteSettings settings = new TaiRemoteSettings(context);
-        settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
-        settings.setModelId("openai/gpt-oss-120b");
-        assertTrue(open().findPreference(AssistantAgentRows.CATEGORY).isVisible());
-    }
-
-    @Test
-    public void theAssistantsSettingsAreKeptAsChosen() {
-        SettingsRegistry registry = TrmxSettings.registry(context);
-        PreferenceFragmentCompat page = open();
-        SliderPreference temperature = page.findPreference("assistant_temperature_row");
-        assertEquals("Default", temperature.getReadout());
-        temperature.getOnPreferenceChangeListener().onPreferenceChange(temperature, 8);
-        assertEquals("0.7", registry.get(SettingDeclarations.ASSISTANT_TEMPERATURE.id));
-        ((ListPreference) page.findPreference("assistant_ask_before")).setValue("every_change");
-        assertEquals("every_change", registry.get(SettingDeclarations.ASSISTANT_ASK_BEFORE.id));
-        ((ListPreference) page.findPreference("assistant_context_window")).setValue("64k");
-        ((TwoStatePreference) page.findPreference("assistant_summarise")).setChecked(false);
-        assertFalse(page.findPreference("assistant_summarise_at").isEnabled());
-        TermuxAppSharedPreferences.build(context).setAssistantInstructions("Answer in rhymes.\nAlways.");
-        PreferenceFragmentCompat again = open();
-        assertEquals("0.7", ((SliderPreference) again.findPreference("assistant_temperature_row")).getReadout());
-        assertEquals("64k", ((ListPreference) again.findPreference("assistant_context_window")).getValue());
-        assertEquals("Answer in rhymes. Always.", String.valueOf(again.findPreference("assistant_instructions_row").getSummary()));
-    }
-
-    /** The user sees what the switch adds, beside their own words and apart from them. */
-    @Test
-    public void theInstructionsShowWhatMoodsOnTheFaceAdds() {
-        PreferenceFragmentCompat page = open();
-        for (boolean on : new boolean[] {true, false}) {
-            ((TwoStatePreference) page.findPreference("assistant_moods")).setChecked(on);
-            page.findPreference("assistant_instructions_row").performClick();
-            ShadowLooper.idleMainLooper();
-            android.app.Dialog dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-            java.util.ArrayList<android.view.View> found = new java.util.ArrayList<>();
-            dialog.getWindow().getDecorView().findViewsWithText(found, "[[mood:", android.view.View.FIND_VIEWS_WITH_TEXT);
-            assertEquals(on ? 1 : 0, found.size());
-            if (on) assertFalse(found.get(0) instanceof android.widget.EditText);
-            dialog.dismiss();
-        }
+    public void aFeatureThatIsOnWithNoModelSaysWhatItNeeds() throws Exception {
+        TermuxAppSharedPreferences.build(context).setTrmxAiPageEnabled(true);
+        assertEquals("Needs a model", value(open(), "tai_feature_assistant"));
     }
 
     @Test
@@ -128,6 +92,7 @@ public class TaiPreferencesFragmentTest {
         TaiRemoteSettings settings = new TaiRemoteSettings(context);
         settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
         settings.setModelId("openai/gpt-oss-120b");
+        TermuxAppSharedPreferences.build(context).setTrmxAiPageEnabled(true);
         PreferenceFragmentCompat page = open();
         Preference online = page.findPreference("tai_remote_provider");
         assertEquals("Groq · gpt-oss-120b", String.valueOf(online.getSummary()));

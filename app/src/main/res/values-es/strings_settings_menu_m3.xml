@@ -115,7 +115,7 @@
     <string name="termux_ai_status_loaded">Modelo cargado</string>
     <string name="termux_ai_local_api_title">API local</string>
     <string name="termux_ai_local_api_summary">Endpoint, token y acceso por red</string>
-    <string name="termux_ai_advanced_summary">Parámetros del modelo, valores propios y memoria</string>
+    <string name="termux_ai_advanced_summary">Prueba de rendimiento, API local, parámetros y registros</string>
     <string name="termux_ai_runtime_row_logs_title">Registros del motor</string>
     <string name="termux_ai_runtime_row_logs_summary">Consulta el diagnóstico del motor</string>
     <string name="termux_ai_endpoint_header">Endpoint</string>

@@ -33,7 +33,7 @@ default without being loaded)
 
 **Feature** (AI feature):
 A launcher task that uses a model: the assistant, cleanup, app sorting, search by meaning, chat in
-programs, voice typing, read aloud. Each has its own row under AI features › What uses it, except chat in
+programs, voice typing, read aloud. Each has its own row under AI features › Features, except chat in
 programs, which follows the Assistant's. In code it is a `TaiFunction`.
 _Avoid_: function (in prose), role, task
 

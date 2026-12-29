@@ -223,7 +223,7 @@ tai models
   file, and run `tai status`.
 - **401 Unauthorized.** Refresh your client with the current value from `~/.launcherctl/token`, or
   turn off **Require API token** for localhost use. LAN access always requires the token. If the
-  token leaked, tap **Settings → AI features → Local API → API base URL**, then **Recreate token**.
+  token leaked, tap **Settings → AI features → Advanced → Local API → API base URL**, then **Recreate token**.
 - **The model is not found.** Finish downloading or importing it, then check `tai models`; the
   request must use the exact id.
 - **`model_not_loaded`.** Turn on **Local API → Load models automatically**, or run `tai load MODEL_ID`.

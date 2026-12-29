@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- AI features: where answers come from, and what uses them. -->
-    <string name="tai_sources_header">Откуда берутся ответы</string>
-    <string name="tai_features_header">Где используется ИИ</string>
-    <string name="tai_more_header">Ещё</string>
+    <string name="tai_sources_header">Модели</string>
+    <string name="tai_features_header">Функции</string>
     <string name="tai_use_first_title">Сначала</string>
     <string name="tai_answer_online">Онлайн</string>
     <string name="tai_answer_local">Локально</string>
-    <string name="tai_answer_not_set">Не задано</string>
+    <string name="tai_answer_needs_model">Нужна модель</string>
+    <string name="tai_answer_needs_voice">Нужен голос</string>
     <string name="tai_local_none">Моделей пока нет</string>
     <string name="tai_local_downloading">скачивается: %1$d</string>
     <string name="tai_local_paused">приостановлено: %1$d</string>
@@ -27,6 +27,13 @@
     <string name="tai_fn_name_read_aloud">Чтение вслух</string>
     <string name="tai_fn_name_app_categories">Категории приложений</string>
     <string name="tai_fn_name_embeddings">Поиск по смыслу</string>
+    <string name="tai_fn_line_assistant">Страница чата слева от главного экрана</string>
+    <string name="tai_fn_line_voice_typing">Говорите вместо набора</string>
+    <string name="tai_fn_line_tidy_dictation">Исправляет пунктуацию</string>
+    <string name="tai_fn_line_read_aloud">Читает текст вслух</string>
+    <string name="tai_fn_line_app_categories">Раскладывает меню приложений по категориям</string>
+    <string name="tai_fn_line_embeddings">Находит настройки по смыслу</string>
+    <string name="tai_fn_model_title">Модель</string>
     <string name="tai_fn_automatic">Автоматически (%1$s)</string>
     <string name="tai_fn_automatic_bare">Автоматически</string>
     <string name="tai_fn_rules_only">Только правила</string>
