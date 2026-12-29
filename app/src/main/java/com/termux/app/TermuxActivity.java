@@ -21587,11 +21587,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether the keyboard is up for the open drawer's search alone. It takes no room from what the
-     * drawer covers: panes and Home's floats laid out over it jumped as the drawer opened.
+     * Whether the keyboard is up for the drawer's search alone, whose close lowers it. It takes no
+     * room from what the drawer covers: panes and Home's floats laid out over it jumped as the drawer
+     * opened.
      */
     private boolean drawerSearchHasKeyboard() {
-        return mSheets.isAppDrawerEngaged() && mInAppKeyboard != null
+        return mInAppKeyboard != null
             && mInAppKeyboard.owner().owner() == KeyboardOwner.Raiser.DRAWER_SEARCH;
     }
 

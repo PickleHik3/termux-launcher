@@ -10,7 +10,8 @@ import androidx.annotation.NonNull;
  * <p>Every person's or screen's ask moves: a tap on a terminal, the keyboard key and the pill, a
  * tool or chord, a field taking focus, a field that needs typing, the drawer's search, a keyboard
  * coming back with its place. What stays
- * at once: the first enable and the height editor (they lay the keyboard out, nothing to watch),
+ * at once: the drawer's search ending (its close has slid the keyboard out by then),
+ * the first enable and the height editor (they lay the keyboard out, nothing to watch),
  * a page change (the crossing carries the keyboard on its own seam), the setting switched off,
  * the keyboard torn down, a hardware keyboard arriving. Reduced motion shows and hides at once
  * (the board's rule). A floating keyboard is a card of its own, not a band of the stack the dock
@@ -53,7 +54,6 @@ public final class KeyboardMoveRoute {
             case USER_EVENT:
             case TOOL:
             case FOCUS:
-            case DRAWER_SEARCH:
             case PARKED:
                 return Way.MOVE;
             default:
