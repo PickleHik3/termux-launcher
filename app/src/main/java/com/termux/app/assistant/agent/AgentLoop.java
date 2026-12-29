@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.ai.FeatureRequest;
@@ -16,6 +17,11 @@ import org.json.JSONObject;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
@@ -135,6 +141,8 @@ public final class AgentLoop {
         + "Call again with less, for example a long file in several parts.";
     /** How often in a row a reply with calls may be cut off before the answer ends there. */
     private static final int CUTS_MOST = 3;
+    /** The most calls of one reply that run at once. */
+    static final int SIDE_BY_SIDE = 4;
     /** How often a request that failed in passing is sent again, as pi does it. */
     static final int RETRIES_MOST = 3;
 
@@ -248,7 +256,13 @@ public final class AgentLoop {
                 }
                 return new Outcome(reply.cutOff ? End.CUT_OFF : said.trim().isEmpty() ? End.EMPTY : End.ANSWERED, worked);
             }
-            for (int i = 0; i < calls.size(); i++) if (calls.get(i).id.isEmpty()) calls.get(i).id = "call_" + step + "_" + i;
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            for (int i = 0; i < calls.size(); i++) {
+                StreamReply.Call made = calls.get(i);
+                if (made.id.isEmpty()) made.id = "call_" + step + "_" + i;
+                // Each result is told by its call's id.
+                while (!ids.add(made.id)) made.id += "_" + i;
+            }
             transcript.addAssistant(said, calls, reply.thought(model), measured);
             listener.onStep(said);
             cuts = reply.cutOff ? cuts + 1 : 0;
@@ -258,18 +272,25 @@ public final class AgentLoop {
                 continue;
             }
             boolean stopped = false;
-            for (StreamReply.Call made : calls) {
-                ToolResult result;
-                if (stopped || context.cancelled.getAsBoolean()) {
-                    stopped = true;
-                    result = ToolResult.error(STOPPED);
-                } else {
-                    result = call(made, request.mode, context, gate, listener);
-                    worked = true;
-                    stopped = context.cancelled.getAsBoolean();
+            List<Ready> together = sideBySide(calls, context);
+            if (together != null) {
+                worked |= together.stream().anyMatch(each -> each.refused == null) && !context.cancelled.getAsBoolean();
+                runTogether(calls, together, transcript, context, listener);
+                stopped = context.cancelled.getAsBoolean();
+            } else {
+                for (StreamReply.Call made : calls) {
+                    ToolResult result;
+                    if (stopped || context.cancelled.getAsBoolean()) {
+                        stopped = true;
+                        result = ToolResult.error(STOPPED);
+                    } else {
+                        result = call(made, request.mode, context, gate, listener);
+                        worked = true;
+                        stopped = context.cancelled.getAsBoolean();
+                    }
+                    transcript.addResult(made.id, result.text);
+                    listener.onResult(made.id, result);
                 }
-                transcript.addResult(made.id, result.text);
-                listener.onResult(made.id, result);
             }
             if (stopped) return new Outcome(End.STOPPED, worked);
         }
@@ -279,11 +300,33 @@ public final class AgentLoop {
         for (String text : steered) transcript.addSteered(text);
     }
 
+    /** A call looked at: what would run it, or why it will not run. */
+    private static final class Ready {
+        final AgentTool tool;
+        final JSONObject args;
+        final Risk risk;
+        @Nullable final ToolResult refused;
+
+        Ready(AgentTool tool, JSONObject args, Risk risk) {
+            this.tool = tool;
+            this.args = args;
+            this.risk = risk;
+            this.refused = null;
+        }
+
+        Ready(String why) {
+            this.tool = null;
+            this.args = null;
+            this.risk = null;
+            this.refused = ToolResult.error(why);
+        }
+    }
+
     @NonNull
-    private ToolResult call(StreamReply.Call made, ApprovalMode mode, ToolContext context, Gate gate, Listener listener) {
+    private Ready ready(StreamReply.Call made, ToolContext context) {
         AgentTool tool = tools.find(made.name);
         if (tool == null || !ToolRegistry.offered(tool, context.activated)) {
-            return ToolResult.error("There is no tool named " + made.name + ". You have: "
+            return new Ready("There is no tool named " + made.name + ". You have: "
                 + String.join(", ", tools.offeredNames(context.activated)) + ".");
         }
         JSONObject args;
@@ -291,10 +334,10 @@ public final class AgentLoop {
             String written = made.arguments.toString().trim();
             args = written.isEmpty() ? new JSONObject() : new JSONObject(written);
         } catch (JSONException e) {
-            return ToolResult.error("The arguments were not valid JSON (" + e.getMessage() + "). Call it again.");
+            return new Ready("The arguments were not valid JSON (" + e.getMessage() + "). Call it again.");
         }
         String refusal = tool.refusal(args, context);
-        if (refusal != null) return ToolResult.error(refusal);
+        if (refusal != null) return new Ready(refusal);
         Risk risk;
         try {
             risk = tool.risk(args, context);
@@ -303,18 +346,98 @@ public final class AgentLoop {
             risk = Risk.DESTRUCTIVE;
         }
         // Before the card: no yes of the user's lets it run.
-        if (risk == Risk.NEVER) return ToolResult.error(NEVER);
-        listener.onCall(made.id, tool, args, risk);
-        if (mode.asks(risk) && !gate.allows(tool, args, risk)) {
+        if (risk == Risk.NEVER) return new Ready(NEVER);
+        return new Ready(tool, args, risk);
+    }
+
+    @NonNull
+    private ToolResult call(StreamReply.Call made, ApprovalMode mode, ToolContext context, Gate gate, Listener listener) {
+        Ready ready = ready(made, context);
+        if (ready.refused != null) return ready.refused;
+        listener.onCall(made.id, ready.tool, ready.args, ready.risk);
+        if (mode.asks(ready.risk) && !gate.allows(ready.tool, ready.args, ready.risk)) {
             return ToolResult.error(context.cancelled.getAsBoolean() ? STOPPED : DENIED);
         }
+        return run(ready, context);
+    }
+
+    @NonNull
+    private static ToolResult run(Ready ready, ToolContext context) {
         try {
-            ToolResult result = tool.run(args, context);
+            ToolResult result = ready.tool.run(ready.args, context);
             return result.text.length() <= ToolOutput.MOST_CHARS ? result
                 : result.withText(ToolOutput.headAndTail(result.text, ToolOutput.MOST_CHARS));
         } catch (Exception | OutOfMemoryError e) {
             String message = e.getMessage();
             return ToolResult.error(message == null || message.isEmpty() ? e.getClass().getSimpleName() : message);
+        }
+    }
+
+    /**
+     * The calls of a reply that may all run at once: several, and each only reads with a tool that says it
+     * can run beside others, or will not run anyway. Null where one asks or changes: then one after another.
+     */
+    @Nullable
+    private List<Ready> sideBySide(List<StreamReply.Call> calls, ToolContext context) {
+        if (calls.size() < 2 || context.cancelled.getAsBoolean()) return null;
+        List<Ready> out = new java.util.ArrayList<>();
+        for (StreamReply.Call made : calls) {
+            Ready ready = ready(made, context);
+            if (ready.refused == null && (ready.risk != Risk.READ || !ready.tool.parallelSafe())) return null;
+            out.add(ready);
+        }
+        return out;
+    }
+
+    /**
+     * Runs them on a few threads. Each result is told as it comes, and joins the transcript in the order of
+     * the calls; every call gets one, a stopped one too.
+     */
+    private void runTogether(List<StreamReply.Call> calls, List<Ready> ready, AgentTranscript transcript, ToolContext context,
+                             Listener listener) {
+        ToolResult[] results = new ToolResult[calls.size()];
+        ExecutorService pool = Executors.newFixedThreadPool(Math.min(SIDE_BY_SIDE, calls.size()), run -> {
+            Thread thread = new Thread(run, "assistant-tool");
+            thread.setDaemon(true);
+            return thread;
+        });
+        boolean[] finished = new boolean[calls.size()];
+        int kept = 0;
+        try {
+            CompletionService<Integer> done = new ExecutorCompletionService<>(pool);
+            // Every step stands before the first runs.
+            for (int i = 0; i < calls.size(); i++) {
+                Ready each = ready.get(i);
+                if (each.refused == null) listener.onCall(calls.get(i).id, each.tool, each.args, each.risk);
+            }
+            for (int i = 0; i < calls.size(); i++) {
+                int at = i;
+                Ready each = ready.get(i);
+                done.submit(() -> {
+                    try {
+                        results[at] = each.refused != null ? each.refused
+                            : context.cancelled.getAsBoolean() ? ToolResult.error(STOPPED) : run(each, context);
+                    } catch (Throwable e) {
+                        results[at] = ToolResult.error(e.getClass().getSimpleName());
+                    }
+                    return at;
+                });
+            }
+            for (int i = 0; i < calls.size(); i++) {
+                // The future's get is what makes the result this thread's to read.
+                int at = done.take().get();
+                listener.onResult(calls.get(at).id, results[at]);
+                finished[at] = true;
+                while (kept < calls.size() && finished[kept]) transcript.addResult(calls.get(kept).id, results[kept++].text);
+            }
+        } catch (InterruptedException | ExecutionException e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+        } finally {
+            pool.shutdownNow();
+            for (; kept < calls.size(); kept++) {
+                ToolResult result = finished[kept] ? results[kept] : ToolResult.error(STOPPED);
+                transcript.addResult(calls.get(kept).id, result.text);
+            }
         }
     }
 

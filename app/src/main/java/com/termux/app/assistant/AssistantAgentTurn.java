@@ -44,6 +44,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** What the tools of this answer are given; asked for when a call needs it. */
     @NonNull private final Supplier<ToolContext> context;
     @NonNull private volatile AssistantJob job = AssistantJob.NONE;
+    /** Which step of the job each call is: several that only read run at once. */
+    private final Map<String, Integer> stepOf = new java.util.concurrent.ConcurrentHashMap<>();
     private final StringBuilder printed = new StringBuilder();
     private long lastProgressMs;
     /** Where the calls of the step at hand stand in the answer's words. */
@@ -114,6 +116,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
             : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
+        stepOf.put(callId, job.steps.size());
         become(job.with(tool.summary(args, context.get()), AssistantJob.State.RUNNING, place == null ? null : place.workspace,
             place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars));
     }
@@ -169,7 +172,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
-        AssistantJob.Step last = job.last();
+        Integer at = stepOf.get(callId);
+        AssistantJob.Step last = at == null || at >= job.steps.size() ? null : job.steps.get(at);
         // A call that was refused, or never begun, has no step that runs.
         if (last == null || last.state != AssistantJob.State.RUNNING) return;
         leftRunning |= types && result.ran == ToolResult.Ran.YES;
@@ -178,7 +182,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.State state = stopped.getAsBoolean() || result.ran == ToolResult.Ran.UNSEEN ? AssistantJob.State.STOPPED
             : result.ran == ToolResult.Ran.NO ? AssistantJob.State.REFUSED : AssistantJob.State.DONE;
         boolean failed = result.error && result.ran == ToolResult.Ran.YES;
-        become(job.lastBecame(state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
+        become(job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
             !shown ? "" : result.printed != null ? result.printed : result.text));
     }
 

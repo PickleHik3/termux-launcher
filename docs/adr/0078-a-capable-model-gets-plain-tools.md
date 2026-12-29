@@ -144,6 +144,11 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     question, answered in its turn, as a follow-up held today is after Stop: it is not handed back, since no page may
     be there to take it. Making an answer again asks what was steered into the old one again.
 
+18. **Calls that only read run side by side.** When every call of one reply only reads, with a tool that says it can
+    run beside others (`read`, `ls`, `grep`, `find`), up to four run at once; their results go back in the order of the
+    calls, and each step of the page is told its own by the call's id. One call that asks or changes, and all of that
+    reply run one after another as before. Stop ends them all, and each call still has one result.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

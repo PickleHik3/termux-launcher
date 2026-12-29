@@ -139,11 +139,18 @@ public final class AssistantJob {
         return new AssistantJob(steps.subList(from, to));
     }
 
+    /** The steps that still ask or run. */
+    private int open() {
+        int n = 0;
+        for (Step step : steps) if (step.state == State.ASKING || step.state == State.RUNNING) n++;
+        return n;
+    }
+
     /** What the page shows of it, so that a change reads as one. */
     @NonNull
     String signature() {
         Step last = last();
-        return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode + " " + last.output.length();
+        return last == null ? "" : steps.size() + " " + open() + " " + last.state + " " + last.exitCode + " " + last.output.length();
     }
 
     @VisibleForTesting
@@ -173,21 +180,34 @@ public final class AssistantJob {
     }
 
     private AssistantJob lastBecame(State state, Integer exitCode, String output, boolean once) {
-        if (steps.isEmpty()) return this;
+        return steps.isEmpty() ? this : became(steps.size() - 1, state, exitCode, output, once);
+    }
+
+    /** Step {@code index} moved on. */
+    @NonNull
+    AssistantJob became(int index, @NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
+        return became(index, state, exitCode, output, false);
+    }
+
+    private AssistantJob became(int index, State state, Integer exitCode, String output, boolean once) {
         List<Step> next = new ArrayList<>(steps);
-        Step step = next.remove(next.size() - 1);
+        Step step = next.get(index);
         String kept = output.length() <= KEPT_OUTPUT_CHARS ? output
             : output.substring(output.length() - KEPT_OUTPUT_CHARS);
-        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at));
+        next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at));
         return new AssistantJob(next);
     }
 
     /** The job as an ended answer leaves it: nothing still asks or runs. */
     @NonNull
     AssistantJob ended() {
-        Step last = last();
-        if (last == null || (last.state != State.ASKING && last.state != State.RUNNING)) return this;
-        return lastBecame(last.state == State.ASKING ? State.REFUSED : State.STOPPED, null, last.output);
+        AssistantJob job = this;
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            if (step.state != State.ASKING && step.state != State.RUNNING) continue;
+            job = job.became(i, step.state == State.ASKING ? State.REFUSED : State.STOPPED, null, step.output);
+        }
+        return job;
     }
 
     @Nullable

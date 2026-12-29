@@ -19,6 +19,10 @@ public final class ReadTool implements AgentTool {
         return "read";
     }
 
+    @Override public boolean parallelSafe() {
+        return true;
+    }
+
     @NonNull @Override public String description() {
         return "Read a text file. Long files come in parts of " + ToolOutput.MOST_LINES
             + " lines: continue with offset. Paths are absolute, start with ~, or are relative to the chat's folder.";

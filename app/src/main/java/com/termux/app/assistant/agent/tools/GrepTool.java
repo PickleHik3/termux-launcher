@@ -36,6 +36,10 @@ public final class GrepTool implements AgentTool {
         return "grep";
     }
 
+    @Override public boolean parallelSafe() {
+        return true;
+    }
+
     @NonNull @Override public String description() {
         return "Search a file or a folder and all below it for a regular expression. Returns path:line: text. "
             + "Skips .git, files that are not text and files over 2 MB.";
