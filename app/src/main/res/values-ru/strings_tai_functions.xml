@@ -41,6 +41,7 @@
     <string name="tai_fn_raw_text">Необработанный текст</string>
     <string name="tai_fn_raw_text_line">Слова вставляются так, как вы их произнесли</string>
     <string name="tai_runs_on_android_summary">Собственная служба распознавания речи Android</string>
+    <string name="tai_runs_on_online_speech_summary">Онлайн · отправляет ваш голос</string>
     <string name="tai_runs_on_search_terms">модель</string>
     <string name="tai_runs_on_search_terms_dictation">модель речевой движок</string>
     <string name="tai_fn_off">Выкл.</string>

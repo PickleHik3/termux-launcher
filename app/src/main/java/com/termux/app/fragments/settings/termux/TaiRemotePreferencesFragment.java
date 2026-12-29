@@ -69,6 +69,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     private static final String KEY_GET_KEY = "tai_remote_get_key";
     private static final String KEY_BASE_URL = "tai_remote_base_url";
     private static final String KEY_FORMAT = "tai_remote_format_row";
+    private static final String KEY_SPEECH_MODEL = "tai_remote_speech_model";
     private static final String KEY_API_KEY = "tai_remote_api_key";
     private static final String KEY_MODEL = "tai_remote_model";
     private static final String KEY_IMAGES = "tai_remote_images";
@@ -155,6 +156,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         onClick(KEY_GET_KEY, this::openKeyPage);
         onClick(KEY_BASE_URL, this::showBaseUrlDialog);
         onClick(KEY_FORMAT, this::showFormatDialog);
+        onClick(KEY_SPEECH_MODEL, this::showSpeechModelDialog);
         onClick(KEY_API_KEY, this::showApiKeyDialog);
         onClick(KEY_MODEL, ui -> fetchModels(ui, false));
         onClick(KEY_TEST, this::testConnection);
@@ -312,7 +314,9 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         }
         Preference format = findPreference(KEY_FORMAT);
         if (format != null) {
-            format.setVisible(custom && inUse);
+            // Also for a named service whose format was set by hand, while its address was a Custom one:
+            // what the user set stays theirs to see and change.
+            format.setVisible((custom || settings.chosenFormat() != null) && inUse);
             format.setSummary(formatSummary(settings));
         }
         Preference key = findPreference(KEY_API_KEY);
@@ -329,6 +333,13 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
                 : R.string.tai_remote_model_needs_key);
             else if (fetchingModels) modelRow.setSummary(R.string.tai_remote_model_loading);
             else modelRow.setSummary(model.isEmpty() ? getString(R.string.tai_remote_model_summary_none) : model);
+        }
+        Preference speech = findPreference(KEY_SPEECH_MODEL);
+        if (speech != null) {
+            // An address of the user's own: only they know whether it turns speech into text, and with which model.
+            speech.setVisible(custom && inUse && settings.format() == TaiRemoteFormat.OPENAI);
+            String named = settings.speechModel();
+            speech.setSummary(named.isEmpty() ? getString(R.string.tai_remote_speech_model_summary_none) : named);
         }
         SwitchPreferenceCompat images = findPreference(KEY_IMAGES);
         if (images != null) {
@@ -623,9 +634,9 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
 
     private void offerModels(@NonNull Context context, @NonNull TaiRemoteClient.ModelList list) {
         if (!list.ids.isEmpty()) showModelPicker(context, list.ids);
-        else if (list.freeText) showModelNameDialog(context, !list.keyRefused ? R.string.tai_remote_model_free_text_message
-            : new TaiRemoteSettings(context).apiKey() == null ? R.string.tai_remote_model_key_needed
-            : R.string.tai_remote_model_key_refused);
+        else if (list.freeText) showModelNameDialog(context, !list.keyRefused ? getString(R.string.tai_remote_model_free_text_message)
+            : new TaiRemoteSettings(context).apiKey() == null ? getString(R.string.tai_remote_model_key_needed)
+            : getString(R.string.tai_remote_model_key_refused, new TaiRemoteSettings(context).serviceName()));
         else AppNotice.show(context, getString(R.string.tai_remote_model_list_failed,
             list.error == null ? "" : list.error), true);
     }
@@ -701,7 +712,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.tai_remote_model_title)
             .setView(layout)
-            .setNeutralButton(R.string.tai_remote_model_type_instead, (d, w) -> showModelNameDialog(context, 0))
+            .setNeutralButton(R.string.tai_remote_model_type_instead, (d, w) -> showModelNameDialog(context, null))
             .setNegativeButton(android.R.string.cancel, null)
             .create();
         list.setOnItemClickListener((parent, view, position, id) -> {
@@ -713,9 +724,9 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     }
 
     /** Types the id the server expects. {@code why} says why there is no list to pick from, or is 0. */
-    private void showModelNameDialog(@NonNull Context context, @StringRes int why) {
+    private void showModelNameDialog(@NonNull Context context, @Nullable CharSequence why) {
         LinearLayout layout = dialogLayout(context);
-        if (why != 0) {
+        if (why != null) {
             TextView message = new TextView(context);
             message.setText(why);
             layout.addView(message);
@@ -735,6 +746,29 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             .setPositiveButton(R.string.termux_ai_dialog_save, (d, w) -> {
                 String model = input.getText().toString().trim();
                 if (!model.isEmpty()) pickModel(context, model);
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
+    /** Custom only: the model at the user's address that turns speech into text, which Dictation then offers. */
+    private void showSpeechModelDialog(@NonNull Context context) {
+        LinearLayout layout = dialogLayout(context);
+        TextView message = new TextView(context);
+        message.setText(R.string.tai_remote_speech_model_message);
+        layout.addView(message);
+        EditText input = new EditText(context);
+        input.setSingleLine(true);
+        input.setHint("whisper-1");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        fill(input, new TaiRemoteSettings(context).speechModel());
+        layout.addView(input);
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.tai_remote_speech_model_title)
+            .setView(scroll(context, layout))
+            .setPositiveButton(R.string.termux_ai_dialog_save, (d, w) -> {
+                new TaiRemoteSettings(context).setSpeechModel(input.getText().toString());
+                refresh();
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();

@@ -255,7 +255,7 @@ public class TaiRemoteSettingsTest {
         assertNotEquals(before, settings.connection());
     }
 
-    private static final class PlainKeys implements TaiSecretStore.KeySource {
+    static final class PlainKeys implements TaiSecretStore.KeySource {
         @Nullable private SecretKey key;
         /** The keystore refuses: no secret can be stored. */
         boolean refuse;
@@ -278,7 +278,7 @@ public class TaiRemoteSettingsTest {
         }
     }
 
-    private static final class MapStorage implements TaiSecretStore.Storage {
+    static final class MapStorage implements TaiSecretStore.Storage {
         private final Map<String, String> values = new HashMap<>();
 
         @Nullable

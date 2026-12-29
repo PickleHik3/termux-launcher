@@ -151,17 +151,26 @@ final class TaiRunsOn {
         TaiFeaturePlan plan = plans.plan(function);
         TaiFunctionPickerModel.Model model = TaiFunctionPickerModel.build(function, models, remoteOf(app), labels, plan);
         TaiRunsOnLines.Android android = null;
+        TaiRunsOnLines.Android onlineSpeech = null;
         String inUse = null;
         if (function == TaiFunction.VOICE_TYPING) {
             android = new TaiRunsOnLines.Android(app.getString(R.string.tai_answer_android),
                 app.getString(R.string.tai_runs_on_android_summary), TaiSpeechModels.androidDictates(app));
+            com.termux.ai.TaiRemoteSpeech.Service service = com.termux.ai.TaiRemoteSpeech.available(app);
+            if (service != null) {
+                onlineSpeech = new TaiRunsOnLines.Android(service.name + " · " + shortName(service.model),
+                    app.getString(R.string.tai_runs_on_online_speech_summary),
+                    TaiSpeechModels.onlineDictates(app));
+            }
             TaiModelSpec active = TaiSpeechModels.resolveActive(app);
             if (active != null) inUse = active.id;
         }
         State state = new State();
-        state.lines = TaiRunsOnLines.of(model, labels, TaiRemotePreferencesFragment.rowSummary(app), android, inUse);
-        // Android's service loads no model, so there is nothing that could fail to load.
-        state.chain = android != null && android.inUse ? "" : model.chainLine;
+        state.lines = TaiRunsOnLines.of(model, labels, TaiRemotePreferencesFragment.rowSummary(app), android,
+            onlineSpeech, inUse);
+        // A service loads no model here, so there is nothing that could fail to load.
+        boolean elsewhere = (android != null && android.inUse) || (onlineSpeech != null && onlineSpeech.inUse);
+        state.chain = elsewhere ? "" : model.chainLine;
         // The processor is a question for a chat model the user picked, on a phone with a GPU path;
         // on Automatic the plan decides it.
         TaiFunctionPickerModel.Accelerator accelerator = model.accelerator;
@@ -174,6 +183,12 @@ final class TaiRunsOn {
         state.checkable = TaiFeatureCheckRunner.featuresInUse(plans).contains(function);
         state.plan = model.plan.reason.isEmpty() ? model.plan.line : model.plan.line + " · " + model.plan.reason;
         return state;
+    }
+
+    /** A service's ids lead with their maker ("openai/whisper-large-v3"), which a line has no room for. */
+    @NonNull
+    private static String shortName(@NonNull String model) {
+        return model.substring(model.lastIndexOf('/') + 1);
     }
 
     @NonNull
@@ -285,6 +300,7 @@ final class TaiRunsOn {
         WORKER.execute(() -> {
             if (function == TaiFunction.VOICE_TYPING) {
                 if (line.kind == TaiRunsOnLines.Kind.ANDROID) dictateWithAndroid(app);
+                else if (line.kind == TaiRunsOnLines.Kind.ONLINE_SPEECH) dictateOnline(app);
                 else dictateWith(app, line.value);
             } else {
                 TaiFunctionModels.forContext(app).set(function, line.value);
@@ -308,6 +324,11 @@ final class TaiRunsOn {
     static void dictateWithAndroid(@NonNull Context app) {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
         if (prefs != null) prefs.setInAppKeyboardVoiceEngine(TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM);
+    }
+
+    /** The online model's service chosen for Dictation: from now on what is said is sent to it. */
+    static void dictateOnline(@NonNull Context app) {
+        com.termux.ai.TaiRemoteSpeech.pick(app);
     }
 
     /** Stored as the feature's own pick, which a load reads for a model the user picked. */

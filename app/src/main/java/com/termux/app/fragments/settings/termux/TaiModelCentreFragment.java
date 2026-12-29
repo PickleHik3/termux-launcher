@@ -195,7 +195,7 @@ public class TaiModelCentreFragment extends Fragment
     /** "Used by: ..." per installed model id, empty text for a model no function uses. */
     @NonNull private Map<String, String> usedBy = Collections.emptyMap();
     /** Android's speech service takes dictation, whichever speech models are here. */
-    private boolean androidDictates;
+    private boolean aServiceDictates;
     /** The model whose page this is, as its rows were last made. */
     @Nullable private TaiModelCentreAdapter.ModelRow modelRow;
     /** What deleting each installed model would leave each function on; see {@link TaiFunctionRows#deleteWarning}. */
@@ -469,7 +469,8 @@ public class TaiModelCentreFragment extends Fragment
         // The model a dictation loads, as the voice key and the Dictation page resolve it.
         String active = TaiSpeechModels.activeModelId(context);
         voiceId = active.isEmpty() ? null : active;
-        androidDictates = TaiSpeechModels.androidDictates(context.getApplicationContext());
+        // Android's service or the online model's: either way no speech model here is the one in use.
+        aServiceDictates = !TaiSpeechModels.dictatesHere(context.getApplicationContext());
         parallel = settings.getDownloadParallel();
         tokenSet = !settings.getHuggingFaceToken().trim().isEmpty();
         loadFunctions(context);
@@ -721,7 +722,7 @@ public class TaiModelCentreFragment extends Fragment
                             @NonNull TaiModelSpec spec) {
         TaiFunctionModels models = functionModels;
         if (models == null) return;
-        List<TaiModelUses.Use> uses = TaiModelUses.of(models, modelInfo(spec), androidDictates ? null : voiceId);
+        List<TaiModelUses.Use> uses = TaiModelUses.of(models, modelInfo(spec), aServiceDictates ? null : voiceId);
         if (uses.isEmpty()) return;
         addHeading(items, GROUP_USED_FOR, R.string.tai_model_used_for);
         TaiFunctionLabels labels = new TaiFunctionLabels(context, installedAll);
@@ -813,7 +814,7 @@ public class TaiModelCentreFragment extends Fragment
     private void toggleUse(@NonNull Context context, @NonNull TaiModelSpec spec, @NonNull String functionName) {
         TaiFunctionModels models = functionModels;
         if (models == null) return;
-        for (TaiModelUses.Use use : TaiModelUses.of(models, modelInfo(spec), androidDictates ? null : voiceId)) {
+        for (TaiModelUses.Use use : TaiModelUses.of(models, modelInfo(spec), aServiceDictates ? null : voiceId)) {
             if (!use.function.name().equals(functionName)) continue;
             Context app = context.getApplicationContext();
             if (use.function == TaiFunction.VOICE_TYPING) {

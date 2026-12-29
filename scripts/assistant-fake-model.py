@@ -3,8 +3,11 @@
 
 The newest user message picks a script (its first word); each request plays the script's next step,
 counted by the tool results since that message. Every request body is appended to requests.jsonl.
+
+It also stands in for a service's speech-to-text: an upload to /audio/transcriptions is kept beside
+requests.jsonl as a .wav, and the answer says how long it was and which model was asked for.
 """
-import json, sys, time
+import email, email.policy, json, os, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 def call(name, **args):
@@ -107,8 +110,31 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._json({"object": "list", "data": [{"id": "fake-agent", "object": "model"}]})
 
+    def _speech(self, raw):
+        """A dictated phrase: keeps the uploaded file beside requests.jsonl and answers with what arrived."""
+        message = email.message_from_bytes(b"Content-Type: " + self.headers.get("Content-Type", "").encode()
+                                           + b"\r\n\r\n" + raw, policy=email.policy.HTTP)
+        fields, audio = {}, b""
+        for part in message.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            if name == "file":
+                audio = part.get_payload(decode=True)
+            else:
+                fields[name] = part.get_content().strip()
+        count = sum(1 for _ in open(sys.argv[2])) if os.path.exists(sys.argv[2]) else 0
+        with open("%s.phrase-%d.wav" % (sys.argv[2], count), "wb") as f:
+            f.write(audio)
+        seconds = max(0, len(audio) - 44) / 32000.0
+        with open(sys.argv[2], "a") as f:
+            f.write(json.dumps({"speech": fields, "bytes": len(audio), "seconds": round(seconds, 2),
+                                "authorization": bool(self.headers.get("Authorization"))}) + "\n")
+        self._json({"text": "Heard %.1f seconds as %s." % (seconds, fields.get("model", "no model"))})
+
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
+        raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        if self.path.endswith("/audio/transcriptions"):
+            return self._speech(raw)
+        body = json.loads(raw or b"{}")
         with open(sys.argv[2], "a") as f:
             f.write(json.dumps(body) + "\n")
         messages = body.get("messages", [])

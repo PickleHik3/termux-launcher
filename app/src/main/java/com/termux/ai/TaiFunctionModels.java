@@ -312,8 +312,9 @@ public final class TaiFunctionModels {
     }
 
     /**
-     * The online model was removed: Tidy dictation is back on Automatic if it was picked for it, and
-     * nothing stands in. Another service set up later is not picked for the user.
+     * The online model was removed: Tidy dictation is back on Automatic if it was picked for it,
+     * nothing stands in, and Dictation set to the service is as never picked. Another service set up
+     * later is not picked for the user.
      */
     public static void onlineModelRemoved(@NonNull Context context) {
         Context app = context.getApplicationContext();
@@ -321,6 +322,7 @@ public final class TaiFunctionModels {
         if (prefs != null && isRemote(prefs.getInAppKeyboardVoicePolishModelId())) {
             prefs.setInAppKeyboardVoicePolishModelId("");
         }
+        if (prefs != null && prefs.isInAppKeyboardVoiceOnline()) prefs.forgetInAppKeyboardVoiceEngine();
         new TaiSettings(app).setFunctionValue(KEY_TIDY_ONLINE_STAND_IN, null);
     }
 

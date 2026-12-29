@@ -1,7 +1,7 @@
 # Dictation
 <!-- asked: how do i make my speech turn into text | i spoke but nothing got typed | switch speech engine -->
 
-Dictation turns speech into text on the phone. What you say collects in a small card, at the top
+Dictation turns speech into text. What you say collects in a small card, at the top
 right until you move it; nothing is typed while you speak. When you stop, you decide what happens to
 the text: type it once at the cursor, copy it, or throw it away.
 
@@ -10,8 +10,34 @@ What takes your speech is the list under **Runs on** in **Settings → Keyboard 
 line changes it. A speech model you download (Whisper or Parakeet) runs in the launcher's own AI
 runtime, and the audio never leaves the phone. (The text can, if you have set up an online model: see
 [Cleanup](#cleanup).) **Android** hands the microphone to the
-phone's own recognizer, which types its result straight away. **Add a model** opens the models to get. The first time you dictate, the
+phone's own recognizer, which types its result straight away. With an
+[online model](On_Device_AI.md#online-model) from a service that also turns speech into text, the list has
+that service too: see [Dictating through the online service](#dictating-through-the-online-service).
+**Add a model** opens the models to get. The first time you dictate, the
 launcher asks which one you want.
+
+## Dictating through the online service
+<!-- asked: can dictation use groq or openai whisper | use my api key for speech to text | dictate without downloading a model -->
+
+Once an [online model](On_Device_AI.md#online-model) is set up with **Groq**, **OpenAI**, **Mistral** or
+**OpenRouter**, **Runs on** lists the service with its speech model, such as **Groq · whisper-large-v3-turbo**,
+marked **Online · sends your voice**. It uses the key you already gave; nothing is downloaded. Setting the
+service up does not choose it: dictation goes there only after you tap that line.
+
+- Each phrase is sent as you finish it, as sound, and comes back as text in the same card. It needs a
+  connection: when the service cannot be reached or refuses, the dictation stops and says why, and from
+  the keyboard's voice key the phone's own recognizer opens instead.
+- **Voice language** set to a language is passed on; **Auto-detect** lets the service hear which it is.
+- **Google**, **NVIDIA** and **Anthropic** take no speech, so the line is not there with them.
+- Your choice is of that one service. With another service in use, dictation is as it was before you
+  picked (a speech model on the phone when there is one), also when the new one takes speech: its line
+  is there for you to tap. Back on the service you picked, dictation goes to it again.
+- A service that says you are sending too fast is waited for, as long as it asks and the phrase's time
+  allows, and the card reads "Transcribing…" meanwhile; a free plan allows only a few phrases a minute.
+- With a **Custom** address, name its speech model in **Speech model** on the online model's page (for
+  example `whisper-1`); the line appears once it is named. The address has to answer
+  `/audio/transcriptions` the way OpenAI's does.
+- **Remove** on the online model's page ends it. A service set up later is not chosen for you.
 
 ## Quick start
 <!-- asked: how do i start speaking to type | i swiped enter but the mic never turned on | install speech model -->
@@ -131,7 +157,8 @@ natural pauses while you talk, so your cleaned text is ready a moment after you 
 shows what you said until then.
 Both levels use the cleanup model.
 
-**When your words go online.** With a speech model on the phone the sound never leaves it, and without
+**When your words go online.** With a speech model on the phone the sound never leaves it (with the
+online service picked under Dictation's **Runs on** it is the sound that is sent), and without
 an [online model](On_Device_AI.md#online-model) the text does not either. With an online model, the text is
 sent to its service only when you pick it under **Runs on**. **Automatic**, a local model, **Raw text**, or
 **Tidy dictation** off keep it on the phone: when the local model has no room in memory, the text is left as

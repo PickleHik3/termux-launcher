@@ -50,9 +50,12 @@
     <string name="tai_remote_model_loading">Buscando modelos…</string>
     <string name="tai_remote_model_search_hint">Buscar modelos</string>
     <string name="tai_remote_model_free_text_title">Nombre del modelo</string>
+    <string name="tai_remote_speech_model_title">Modelo de voz</string>
+    <string name="tai_remote_speech_model_summary_none">Ninguno</string>
+    <string name="tai_remote_speech_model_message">El modelo de esta dirección que convierte la voz en texto. Con uno indicado, el dictado puede usar esta dirección. Déjalo vacío para ninguno.</string>
     <string name="tai_remote_model_free_text_message">Este servidor no muestra sus modelos. Escribe el nombre que espera.</string>
     <string name="tai_remote_model_key_needed">Esta dirección pide una clave. Añádela primero o escribe el nombre del modelo.</string>
-    <string name="tai_remote_model_key_refused">Esta dirección no aceptó tu clave. Revisa la clave o escribe el nombre del modelo.</string>
+    <string name="tai_remote_model_key_refused">%1$s no aceptó tu clave. Revisa la clave o escribe el nombre del modelo.</string>
     <string name="tai_remote_model_free_text_hint">gpt-4o-mini</string>
     <string name="tai_remote_model_type_instead">Escribir un nombre</string>
     <string name="tai_remote_model_list_failed">No se pudieron obtener los modelos: %1$s</string>
