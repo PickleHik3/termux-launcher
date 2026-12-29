@@ -126,6 +126,24 @@ public class TaiRemotePreferencesFragmentTest {
     }
 
     @Test
+    public void removePutsTidyDictationBackOnAutomatic() {
+        TaiRemoteSettings settings = new TaiRemoteSettings(context);
+        settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
+        settings.setModelId("openai/gpt-oss-120b");
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
+        prefs.setInAppKeyboardVoicePolishModelId("remote/openai/gpt-oss-120b");
+        PreferenceFragmentCompat page = open();
+        tap(page, "tai_remote_remove");
+        androidx.appcompat.app.AlertDialog asked =
+            (androidx.appcompat.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        asked.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        assertEquals("", new TaiRemoteSettings(context).baseUrl());
+        assertEquals("a service set up later is not picked for the user", "", prefs.getInAppKeyboardVoicePolishModelId());
+    }
+
+    @Test
     public void backFromTheListOpenedOnAnotherServiceIsTheServiceInUse() {
         TaiRemoteSettings settings = new TaiRemoteSettings(context);
         settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);

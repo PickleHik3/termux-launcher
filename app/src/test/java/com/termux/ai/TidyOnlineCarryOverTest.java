@@ -64,6 +64,25 @@ public class TidyOnlineCarryOverTest {
     }
 
     @Test
+    public void localFirstWithAModelOnThePhoneKeepsTheStandInAndNoPick() {
+        TaiRemoteSettings online = anOnlineModel();
+        online.setRouting(TaiRemoteSettings.ROUTING_LOCAL_FIRST);
+        TidyOnlineCarryOver.keep(context, prefs, online, "", true, true);
+        assertEquals(TaiFunctionModels.STAND_IN_KEPT,
+            new TaiSettings(context).getFunctionValue(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN));
+        assertEquals("the phone's model stays the one that tidies", "", pick());
+        assertTrue(looked());
+    }
+
+    @Test
+    public void onlineFirstKeepsThePickAndNoStandIn() {
+        TaiRemoteSettings online = anOnlineModel();
+        TidyOnlineCarryOver.keep(context, prefs, online, "", true, true);
+        assertEquals("remote/gpt-x", pick());
+        assertEquals("", new TaiSettings(context).getFunctionValue(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN));
+    }
+
+    @Test
     public void removingTheOnlineModelPutsTidyDictationBackOnAutomatic() {
         prefs.setInAppKeyboardVoicePolishModelId("remote/gpt-x");
         new TaiSettings(context).setFunctionValue(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN, TaiFunctionModels.STAND_IN_KEPT);

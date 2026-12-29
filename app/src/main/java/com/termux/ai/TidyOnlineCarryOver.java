@@ -79,10 +79,17 @@ public final class TidyOnlineCarryOver {
         TaiFunctionModels.Resolution now = TaiFunctionModels.forContext(app).resolve(TaiFunction.TIDY_DICTATION);
         // A picked model that is gone was read as Automatic, and still is.
         boolean automatic = pick.isEmpty() || now.source != TaiFunctionModels.Source.PICK;
-        boolean went = wentOnline(automatic, online.prefersRemote(), now.modelId != null);
+        keep(app, prefs, online, pick, automatic, now.modelId != null);
+    }
+
+    /** Stores what the old rule gave this install: the online model as the pick, or as the stand-in. */
+    @VisibleForTesting
+    static void keep(@NonNull Context app, @NonNull TermuxAppSharedPreferences prefs, @NonNull TaiRemoteSettings online,
+                     @NonNull String pick, boolean automatic, boolean aLocalModelTidies) {
+        boolean went = wentOnline(automatic, online.prefersRemote(), aLocalModelTidies);
         // Local first with a model on the phone: the online model only stood in when that one had no
         // room, and keeps doing so.
-        if (keepsStandIn(automatic, online.prefersRemote(), now.modelId != null) && pick.equals(pick(prefs))) {
+        if (keepsStandIn(automatic, online.prefersRemote(), aLocalModelTidies) && pick.equals(pick(prefs))) {
             new TaiSettings(app).setFunctionValue(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN,
                 TaiFunctionModels.STAND_IN_KEPT);
             Logger.logInfo(LOG_TAG, "Tidy dictation keeps the online model as its stand-in");

@@ -138,7 +138,7 @@ sent to its service only when you pick it under **Runs on**. **Automatic**, a lo
 heard. If Tidy dictation already used your online model before this was so, the app picked it for you once
 when it updated, and the tick under **Runs on** shows it. Where the online model only stood in for a model
 on the phone that had no room, it still does, and the line under **Runs on** says "If it can't load: online";
-any choice under **Runs on** ends that. **Remove** on the online model's page puts Tidy dictation back on
+picking another line under **Runs on** ends that. **Remove** on the online model's page puts Tidy dictation back on
 **Automatic**.
 
 The phone's own recognizer is different: it gets the sound itself, and its maker decides whether that goes

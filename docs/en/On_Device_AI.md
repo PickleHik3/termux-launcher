@@ -83,7 +83,8 @@ What you send to a feature that uses the online model goes to that service. Thes
   program sends goes online too; to keep it on the phone, have the program name a model on the phone;
 - **App categories**, which sends your app list;
 - **Tidy dictation**, only when you pick the online model under its **Runs on**. It sends the text, never the
-  sound. **Automatic** never sends it.
+  sound. **Automatic** does not send it, with one exception kept from before: see
+  [When your words go online](Voice_Input.md#cleanup).
 
 **Read aloud**, Dictation with a speech model on the phone and search by meaning (embeddings) always run on the
 phone. With Dictation's **Runs on** set to **Android**, your voice goes to the phone's own recognizer, and its
@@ -96,10 +97,11 @@ maker decides whether that sends it online.
   [its own](#device-tiers-and-what-automatic-picks), and on a phone with 6 GB of RAM or less none, so there
   it always goes online;
 - **Tidy dictation** stays on the phone unless you pick the online model for it. When its local model has no
-  room in memory, the text is left as heard.
+  room in memory, the text is left as heard. Only where the online model already stood in at such moments
+  before this was so does it still: the line under **Runs on** then says "If it can't load: online".
 
 To keep what you dictate on the phone, have Dictation run on a speech model of the phone's, and leave Tidy
-dictation on **Automatic**, a model that says **Local**, or **Raw text**. When that engine cannot start, the phone's own recognizer takes over; see
+dictation on **Automatic** (without that line under it), a model that says **Local**, or **Raw text**. When that engine cannot start, the phone's own recognizer takes over; see
 [Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
 ## Models on this phone
