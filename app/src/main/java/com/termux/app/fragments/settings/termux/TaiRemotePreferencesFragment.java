@@ -809,6 +809,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             .setMessage(R.string.tai_remote_remove_confirm_message)
             .setPositiveButton(R.string.tai_remote_remove_title, (d, w) -> {
                 new TaiRemoteSettings(context).clearAll();
+                com.termux.ai.TaiFunctionModels.onlineModelRemoved(context);
                 AppNotice.show(context, R.string.tai_remote_removed, false);
                 saved();
             })

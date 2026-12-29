@@ -56,6 +56,45 @@ public class TidyOnlineCarryOverTest {
     }
 
     @Test
+    public void theOnlineModelKeepsStandingInOnlyWhereLocalWentFirstWithAModelOnThePhone() {
+        assertTrue(TidyOnlineCarryOver.keepsStandIn(true, false, true));
+        assertFalse("online went first: it is the pick now", TidyOnlineCarryOver.keepsStandIn(true, true, true));
+        assertFalse("no model on the phone: it is the pick now", TidyOnlineCarryOver.keepsStandIn(true, false, false));
+        assertFalse("a model picked by name never had a stand-in", TidyOnlineCarryOver.keepsStandIn(false, false, true));
+    }
+
+    @Test
+    public void localFirstWithAModelOnThePhoneKeepsTheStandInAndNoPick() {
+        TaiRemoteSettings online = anOnlineModel();
+        online.setRouting(TaiRemoteSettings.ROUTING_LOCAL_FIRST);
+        TidyOnlineCarryOver.keep(context, prefs, online, "", true, true);
+        assertEquals(TaiFunctionModels.STAND_IN_KEPT,
+            new TaiSettings(context).getFunctionValue(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN));
+        assertEquals("the phone's model stays the one that tidies", "", pick());
+        assertTrue(looked());
+    }
+
+    @Test
+    public void onlineFirstKeepsThePickAndNoStandIn() {
+        TaiRemoteSettings online = anOnlineModel();
+        TidyOnlineCarryOver.keep(context, prefs, online, "", true, true);
+        assertEquals("remote/gpt-x", pick());
+        assertEquals("", new TaiSettings(context).getFunctionValue(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN));
+    }
+
+    @Test
+    public void removingTheOnlineModelPutsTidyDictationBackOnAutomatic() {
+        prefs.setInAppKeyboardVoicePolishModelId("remote/gpt-x");
+        new TaiSettings(context).setFunctionValue(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN, TaiFunctionModels.STAND_IN_KEPT);
+        TaiFunctionModels.onlineModelRemoved(context);
+        assertEquals("another service set up later is not picked for the user", "", pick());
+        assertEquals("", new TaiSettings(context).getFunctionValue(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN));
+        prefs.setInAppKeyboardVoicePolishModelId("gemma-on-the-phone");
+        TaiFunctionModels.onlineModelRemoved(context);
+        assertEquals("a model on the phone stays picked", "gemma-on-the-phone", pick());
+    }
+
+    @Test
     public void aSwitchThatIsOffKeepsNothing() {
         prefs.setInAppKeyboardVoicePolishEnabled(false);
         anOnlineModel();

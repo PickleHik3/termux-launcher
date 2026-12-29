@@ -35,7 +35,9 @@ import org.json.JSONObject;
  * dictation in ~10 s and keeps the speaker's words, E4B is three times slower), and raw text on
  * Tier 1. A remote plan never loads a model; a raw-text plan skips polishing. With nothing
  * installed the session stays as heard and the log says {@code fallback:no_model}. A local model
- * that cannot load leaves the session as heard too: the plan gives Tidy dictation no online stand-in.
+ * that cannot load leaves the session as heard too: the plan gives Tidy dictation an online stand-in
+ * only on an install that had one before ({@link com.termux.ai.TaiFunctionModels#onlineStandsIn}),
+ * and then a model with no room hands the session to the provider.
  * Resolution happens in {@link #warm}, off the main thread, because the plan reads files.
  *
  * <p><b>While listening.</b> Parts are cleaned during the dictation only with a remote model or a

@@ -33,6 +33,9 @@ public final class TaiFunctionModels {
     public static final String VALUE_OFF = "off";
     /** The stored-value prefix reserved for the remote provider. */
     public static final String REMOTE_PREFIX = "remote/";
+    /** Stored with {@link #STAND_IN_KEPT} on an install whose Tidy dictation keeps the online stand-in. */
+    public static final String KEY_TIDY_ONLINE_STAND_IN = "tai_fn_tidy_online_stand_in";
+    public static final String STAND_IN_KEPT = "kept";
 
     /** True for a stored value that names a remote model ({@code remote/<id>}). */
     public static boolean isRemote(@Nullable String value) {
@@ -293,6 +296,32 @@ public final class TaiFunctionModels {
      */
     public void set(@NonNull TaiFunction function, @Nullable String value) {
         store.put(function.modelKey, normalizePick(function, value));
+        // A choice made under Tidy dictation's "Runs on" is the whole answer: nothing kept from before it.
+        if (function == TaiFunction.TIDY_DICTATION) store.put(KEY_TIDY_ONLINE_STAND_IN, "");
+    }
+
+    /**
+     * Whether the online model stands in for {@code function} on Automatic when the phone's model has
+     * no room. For Tidy dictation that is only an install where it did before Automatic stopped going
+     * online ({@link TidyOnlineCarryOver}); it ends with the next choice under "Runs on", or when the
+     * online model is removed.
+     */
+    public boolean onlineStandsIn(@NonNull TaiFunction function) {
+        return automaticGoesOnline(function)
+            || (function == TaiFunction.TIDY_DICTATION && STAND_IN_KEPT.equals(store.get(KEY_TIDY_ONLINE_STAND_IN)));
+    }
+
+    /**
+     * The online model was removed: Tidy dictation is back on Automatic if it was picked for it, and
+     * nothing stands in. Another service set up later is not picked for the user.
+     */
+    public static void onlineModelRemoved(@NonNull Context context) {
+        Context app = context.getApplicationContext();
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
+        if (prefs != null && isRemote(prefs.getInAppKeyboardVoicePolishModelId())) {
+            prefs.setInAppKeyboardVoicePolishModelId("");
+        }
+        new TaiSettings(app).setFunctionValue(KEY_TIDY_ONLINE_STAND_IN, null);
     }
 
     /** The stored accelerator pick for a chat function: {@code ""} (Automatic), {@code cpu} or {@code gpu}. */
