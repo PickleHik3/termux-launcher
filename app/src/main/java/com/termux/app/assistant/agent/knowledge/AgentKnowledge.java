@@ -13,38 +13,62 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What an agent knows besides the chat: the user's skills. The engine asks once for each answer, so every
- * request of it has the same prompt. All of it reads the disk: never on the main thread.
+ * What an agent knows besides the chat: the skills of the user and of a project. The engine asks once for
+ * each answer, so every request of it has the same prompt. All of it reads the disk: never on the main thread.
  */
 public final class AgentKnowledge {
     /** The most room the list of skills takes in the prompt. */
     static final int MOST_SKILLS_CHARS = 16_000;
+    private static final int DEEP = 32;
     /** What was found for one working folder. */
     public static final class Loaded {
         @NonNull public final List<Skill> skills = new ArrayList<>();
         /** What was skipped or cut, and why, one line each. */
         @NonNull public final List<String> diagnostics = new ArrayList<>();
+        /** The folders and files of a project that are there and were not loaded, for no one trusted them. */
+        @NonNull public final List<String> untrusted = new ArrayList<>();
     }
 
     @NonNull private final File home;
+    @NonNull private final ProjectTrust trust;
     private final TextFiles files = new TextFiles();
     private final SkillLibrary skills = new SkillLibrary(files);
-    public AgentKnowledge(@NonNull File home) {
+    public AgentKnowledge(@NonNull File home, @NonNull ProjectTrust trust) {
         this.home = home;
+        this.trust = trust;
+    }
+
+    @NonNull
+    public ProjectTrust trust() {
+        return trust;
     }
 
     // --- Loading
 
-    /** All there is of the user's own. */
+    /** All there is for {@code folder}, the chat's working one; null for the user's own alone. */
     @NonNull
-    public Loaded load() {
+    public Loaded load(@Nullable File folder) {
         Loaded out = new Loaded();
+        Set<String> seen = new HashSet<>();
         File assistant = new File(home, ".assistant");
         List<File> roots = Arrays.asList(new File(assistant, "skills"), new File(home, ".agents/skills"));
         Map<String, Skill> named = new LinkedHashMap<>();
         Set<String> skillFiles = new HashSet<>();
         for (File root : roots) {
+            seen.add(TextFiles.canonical(root));
             skills.load(root, false, named, skillFiles, out.diagnostics);
+        }
+        if (folder != null) {
+            List<File> up = new ArrayList<>();
+            for (File at = new File(TextFiles.canonical(folder)); at != null && up.size() < DEEP; at = at.getParentFile()) up.add(at);
+            // Skills, nearest first, up to where the repository begins.
+            for (File at : up) {
+                File root = new File(at, ".agents/skills");
+                if (root.isDirectory() && seen.add(TextFiles.canonical(root))) {
+                    if (trusted(at, root, out)) skills.load(root, true, named, skillFiles, out.diagnostics);
+                }
+                if (new File(at, ".git").exists()) break;
+            }
         }
         out.skills.addAll(named.values());
         int list = 0;
@@ -57,12 +81,20 @@ public final class AgentKnowledge {
         return out;
     }
 
+    private boolean trusted(File folder, File found, Loaded out) {
+        if (trust.of(folder) == ProjectTrust.Trust.TRUSTED) return true;
+        out.untrusted.add(found.getPath());
+        out.diagnostics.add(found.getPath() + ": found, not loaded: the folder is not trusted");
+        return false;
+    }
+
     // --- The prompt
 
     /** What the prompt says of the skills; null for nothing. */
     @Nullable
-    public String prompt() {
-        return skillList(load().skills);
+    public String prompt(@Nullable File folder) {
+        Loaded loaded = load(folder);
+        return skillList(loaded.skills);
     }
 
     /** pi's list of skills: name, description and path; the model reads the file when the task calls for it. */

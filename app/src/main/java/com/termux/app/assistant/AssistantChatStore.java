@@ -9,6 +9,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.agent.knowledge.ProjectTrust;
 import com.termux.app.assistant.usage.UsageLedger;
 
 import java.io.File;
@@ -27,7 +28,7 @@ import java.util.Set;
  * file is opened, keeping whatever text had been saved. A {@code waiting} answer (a question held
  * for the model) stays waiting.
  */
-public final class AssistantChatStore implements Conversation.Store {
+public final class AssistantChatStore implements Conversation.Store, ProjectTrust.Store {
     private static final String LOG_TAG = "AssistantChatStore";
     static final String DB_NAME = "assistant_chats.db";
     static final int DB_VERSION = 7;
@@ -115,6 +116,8 @@ public final class AssistantChatStore implements Conversation.Store {
             opened.execSQL("CREATE TABLE IF NOT EXISTS agent_steps ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_steps_chat ON agent_steps(chat_id, id)");
+            // The folders the user trusts. A table of its own, as above.
+            opened.execSQL("CREATE TABLE IF NOT EXISTS project_trust (folder TEXT PRIMARY KEY, trusted INTEGER NOT NULL)");
             UsageLedger.create(opened);
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
@@ -399,6 +402,30 @@ public final class AssistantChatStore implements Conversation.Store {
     public synchronized void deleteAgentSteps(long messageId) {
         SQLiteDatabase database = getDb();
         if (database != null) database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
+    }
+
+    @Nullable
+    @Override
+    public synchronized Boolean projectTrust(@NonNull String folder) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return null;
+        try (Cursor c = database.rawQuery("SELECT trusted FROM project_trust WHERE folder = ?", new String[]{folder})) {
+            return c.moveToFirst() ? c.getInt(0) != 0 : null;
+        }
+    }
+
+    @Override
+    public synchronized void setProjectTrust(@NonNull String folder, @Nullable Boolean trusted) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        if (trusted == null) {
+            database.delete("project_trust", "folder = ?", new String[]{folder});
+            return;
+        }
+        ContentValues values = new ContentValues();
+        values.put("folder", folder);
+        values.put("trusted", trusted ? 1 : 0);
+        database.insertWithOnConflict("project_trust", null, values, SQLiteDatabase.CONFLICT_REPLACE);
     }
 
     /**

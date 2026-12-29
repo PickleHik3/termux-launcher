@@ -2,9 +2,12 @@ package com.termux.app.assistant.agent.knowledge;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -16,17 +19,34 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class AgentKnowledgeTest {
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
     private File home;
+    private File repo;
+    private File work;
     private AgentKnowledge knowledge;
 
     @Before
     public void setUp() throws Exception {
         home = folder.newFolder("home").getCanonicalFile();
-        knowledge = new AgentKnowledge(home);
+        repo = new File(folder.getRoot().getCanonicalFile(), "repo");
+        work = new File(repo, "src");
+        assertTrue(work.mkdirs() && new File(repo, ".git").mkdirs());
+        Map<String, Boolean> said = new HashMap<>();
+        knowledge = new AgentKnowledge(home, new ProjectTrust(new ProjectTrust.Store() {
+            @Nullable @Override public Boolean projectTrust(@NonNull String path) {
+                return said.get(path);
+            }
+
+            @Override public void setProjectTrust(@NonNull String path, @Nullable Boolean trusted) {
+                if (trusted == null) said.remove(path);
+                else said.put(path, trusted);
+            }
+        }));
     }
 
     private static File file(File dir, String name, String text) throws Exception {
@@ -76,12 +96,12 @@ public class AgentKnowledgeTest {
         file(home, ".agents/skills/bad/SKILL.md", "---\nname: bad\n---\n");
         file(home, ".agents/skills/worse/SKILL.md", "---\ndescription: a: b\n---\n");
 
-        AgentKnowledge.Loaded loaded = knowledge.load();
+        AgentKnowledge.Loaded loaded = knowledge.load(null);
 
         assertEquals(Arrays.asList("pdf", "web"), names(loaded));
         assertEquals("Mine", loaded.skills.get(0).description);
         assertEquals(loaded.diagnostics.toString(), 4, loaded.diagnostics.size());
-        String prompt = knowledge.prompt();
+        String prompt = knowledge.prompt(null);
         assertTrue(prompt.startsWith("<skills>\n"));
         assertTrue(prompt.contains("<name>pdf</name>\n    <description>Mine</description>\n    <location>"
             + home + "/.assistant/skills/pdf/SKILL.md</location>"));
@@ -99,22 +119,42 @@ public class AgentKnowledgeTest {
         Files.createSymbolicLink(new File(skills, "again").toPath(), kept.getParentFile().toPath());
         Files.createSymbolicLink(new File(skills, "loop").toPath(), skills.toPath());
 
-        assertEquals("first", knowledge.load().skills.get(0).description);
-        assertEquals(1, knowledge.load().skills.size());
+        assertEquals("first", knowledge.load(null).skills.get(0).description);
+        assertEquals(1, knowledge.load(null).skills.size());
 
         file(kept.getParentFile(), "SKILL.md", skill("s", "second one"));
-        assertEquals("second one", knowledge.load().skills.get(0).description);
+        assertEquals("second one", knowledge.load(null).skills.get(0).description);
         file(skills, "new/SKILL.md", skill("new", "added"));
-        assertEquals(2, knowledge.load().skills.size());
+        assertEquals(2, knowledge.load(null).skills.size());
     }
 
     @Test
     public void theListOfSkillsIsBounded() throws Exception {
         String long_ = new String(new char[900]).replace('\0', 'd');
         for (int i = 0; i < 120; i++) file(home, ".agents/skills/s" + i + "/SKILL.md", skill("s" + i, long_));
-        AgentKnowledge.Loaded loaded = knowledge.load();
+        AgentKnowledge.Loaded loaded = knowledge.load(null);
         assertEquals(SkillLibrary.MOST_SKILLS, loaded.skills.size());
-        assertTrue(knowledge.prompt().length() < AgentKnowledge.MOST_SKILLS_CHARS + 1000);
+        assertTrue(knowledge.prompt(null).length() < AgentKnowledge.MOST_SKILLS_CHARS + 1000);
         assertTrue(loaded.diagnostics.toString().contains("left out of the prompt"));
+    }
+
+    @Test
+    public void aProjectSaysNothingUntilTheUserTrustsIt() throws Exception {
+        file(repo, ".agents/skills/deploy/SKILL.md", skill("deploy", "Ship it"));
+        file(repo.getParentFile(), ".agents/skills/above/SKILL.md", skill("above", "outside the repository"));
+
+        AgentKnowledge.Loaded loaded = knowledge.load(work);
+        assertTrue(loaded.skills.isEmpty());
+        assertNull(knowledge.prompt(work));
+        assertEquals(1, loaded.untrusted.size());
+        assertEquals(ProjectTrust.Trust.ASKS, knowledge.trust().of(work));
+
+        knowledge.trust().set(repo, ProjectTrust.Trust.TRUSTED);
+        assertEquals(ProjectTrust.Trust.TRUSTED, knowledge.trust().of(work));
+        loaded = knowledge.load(work);
+        assertEquals(Arrays.asList("deploy"), names(loaded));
+
+        knowledge.trust().set(work, ProjectTrust.Trust.UNTRUSTED);
+        assertTrue(knowledge.load(work).skills.size() == 1);
     }
 }

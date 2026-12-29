@@ -908,7 +908,7 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** The skills an agent is given; null without an agent. */
+    /** The skills, instructions an agent is given; null without an agent. */
     @Nullable
     public AgentKnowledge knowledge() {
         AssistantAgent agent = this.agent;

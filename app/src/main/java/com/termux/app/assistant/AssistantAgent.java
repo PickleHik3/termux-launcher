@@ -13,6 +13,7 @@ import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.AgentWindow;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
+import com.termux.app.assistant.agent.knowledge.ProjectTrust;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EditTool;
 import com.termux.app.assistant.agent.tools.GrepTool;
@@ -96,7 +97,8 @@ final class AssistantAgent {
             .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool())
             .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
         File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
-        AgentKnowledge knowledge = new AgentKnowledge(home);
+        AssistantChatStore chats = AssistantChatStore.getInstance(app);
+        AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats));
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
         File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");
@@ -239,6 +241,12 @@ final class AssistantAgent {
         return activated.computeIfAbsent(chatId, id -> ConcurrentHashMap.newKeySet());
     }
 
+    /** The folder the chat works in, whose project's skills it is given. */
+    @NonNull
+    File workingFolder(long chatId) {
+        return folder(chatId);
+    }
+
     /** Reads the disk: never on the main thread. An answer asks once, so all its requests have the same prompt. */
     @NonNull
     String system(long chatId, @Nullable String model, @Nullable String more) {
@@ -247,7 +255,7 @@ final class AssistantAgent {
         if (docs != null) parts.add(docs.get());
         AgentKnowledge knowledge = this.knowledge;
         if (knowledge != null) {
-            parts.add(knowledge.prompt());
+            parts.add(knowledge.prompt(workingFolder(chatId)));
         }
         parts.add(more);
         parts.removeIf(part -> part == null || part.isEmpty());
