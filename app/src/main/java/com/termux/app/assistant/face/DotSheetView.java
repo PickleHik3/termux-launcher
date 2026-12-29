@@ -111,6 +111,78 @@ public final class DotSheetView extends FrameLayout {
         if (water != null) ground.invalidate();
     }
 
+    // ---- the screen effect ----------------------------------------------------------------
+
+    /** The stars under everything, and the lines over the dots and the face; null until an effect needs them. */
+    @Nullable private SheetSkyView sky;
+    @Nullable private SheetLinesView lines;
+    private boolean square;
+    /** A square covers more than the round dot it stands for. */
+    static final float SQUARE_SIZE = .89f;
+
+    /** Prints the sheet as {@code style}'s screen shows it, {@code amount} of it: lined, in square cells, or before a night of stars. */
+    public void setEffect(@NonNull com.termux.app.terminal.PaneRetroStyle style, float amount) {
+        boolean stars = style == com.termux.app.terminal.PaneRetroStyle.STARFIELD, lined = style.wearsVeil();
+        if (stars && sky == null) {
+            sky = new SheetSkyView(getContext());
+            addView(sky, 0, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            sky.slide(slid);
+        } else if (!stars && sky != null) {
+            removeView(sky);
+            sky = null;
+        }
+        if (sky != null) sky.setAmount(amount);
+        if (lined && lines == null) {
+            lines = new SheetLinesView(getContext());
+            addView(lines, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else if (!lined && lines != null) {
+            removeView(lines);
+            lines = null;
+        }
+        if (lines != null) {
+            lines.setLook(style, amount);
+            lineWindow();
+        }
+        boolean cells = style == com.termux.app.terminal.PaneRetroStyle.TFT;
+        if (cells == square) return;
+        square = cells;
+        paint.setStrokeCap(capOf());
+        bot.setCap(capOf());
+        if (batch != null) batch.setCap(capOf());
+        redraw();
+    }
+
+    @NonNull
+    private Paint.Cap capOf() {
+        return square ? Paint.Cap.SQUARE : Paint.Cap.ROUND;
+    }
+
+    boolean isSquare() { return square; }
+
+    private float slid;
+
+    /** The page stands {@code x} px from its place on the wall: the stars stay behind by their depth. */
+    public void slide(float x) {
+        slid = x;
+        if (sky != null) sky.slide(x);
+    }
+
+    /** The lines leave the window out as far as it has opened: the terminal there has its own. */
+    private void lineWindow() {
+        if (lines != null) lines.setWindow(window, water == null || under == null ? 0f : openShare());
+    }
+
+    /** How far the water has the window open now, 0 to 1. */
+    private float openShare() {
+        DotWater w = water;
+        if (w == null) return 0f;
+        if (!w.moving()) return w.isOpen() ? 1f : 0f;
+        float gone = Math.min(1f, stepsDone * DotWater.STEP_S / (w.isOpen() ? DotWater.OPEN_S : DotWater.CLOSE_S));
+        return DotWater.ease(w.isOpen() ? gone : 1f - gone);
+    }
+
+    // ---------------------------------------------------------------------------------------
+
     /** Takes the face from {@code d}; null lets it go. */
     public void bind(@Nullable BotDirector d) {
         bot.bind(d);
@@ -198,7 +270,7 @@ public final class DotSheetView extends FrameLayout {
         if (under != null) removeView(under);
         under = view;
         view.setVisibility(INVISIBLE);
-        addView(view, 0, new LayoutParams(0, 0));
+        addView(view, sky == null ? 0 : 1, new LayoutParams(0, 0));
         sizeWindow();
     }
 
@@ -267,7 +339,10 @@ public final class DotSheetView extends FrameLayout {
         water = new DotWater(sheet, pageWidth, pageHeight, windowDown.length(), density);
         water.setPlaces(now, window, small);
         water.settle(false);
-        if (batch == null) batch = new DotBatch(density);
+        if (batch == null) {
+            batch = new DotBatch(density);
+            batch.setCap(capOf());
+        }
     }
 
     private void water(boolean opens) {
@@ -324,6 +399,7 @@ public final class DotSheetView extends FrameLayout {
             under.setVisibility(INVISIBLE);
             under.showThrough(null);
         }
+        lineWindow();
         bot.setBottom(faceBottom());
     }
 
@@ -359,6 +435,7 @@ public final class DotSheetView extends FrameLayout {
         v.setAlpha(bot.shade() * bot.light());
         v.place(window);
         v.showThrough(w.moving() ? w : null);
+        lineWindow();
     }
 
     /**
@@ -586,7 +663,7 @@ public final class DotSheetView extends FrameLayout {
             }
             if (n == 0) continue;
             float least = FAR_RADIUS_DP * density;
-            paint.setStrokeWidth(2f * mix(face ? nearRadius() : least, least, far));
+            paint.setStrokeWidth(2f * mix(face ? nearRadius() : least, least, far) * (square ? SQUARE_SIZE : 1f));
             paint.setColor(off);
             paint.setAlpha(Math.min(255, Math.round((off >>> 24) * alpha)));
             canvas.drawPoints(points, 0, n, paint);

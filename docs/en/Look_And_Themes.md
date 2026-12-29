@@ -133,7 +133,7 @@ source ~/.termux/shell-integration/termux-launcher.zsh
 Fonts are on [Terminal fonts](Terminal_Fonts.md).
 
 ## The screen effect
-<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go | make the CRT keyboard see-through | change the CRT to green or amber | make the Dock match the CRT -->
+<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go | make the CRT keyboard see-through | change the CRT to green or amber | make the Dock match the CRT | make the Assistant look like a CRT -->
 
 First on the Workspace card's **Look** tab. Each effect is shown on a small terminal; tap one to use
 it.
@@ -142,6 +142,8 @@ it.
   palette change to match it on a Workspace; their own opacity, blur and tint come back with
   **None**, and on Home. To let some of the wallpaper through the keyboard, set **Opacity** on edit
   mode's Keyboard card. Needs Android 13 or newer.
+- **On the Assistant's page**: the page, its Dock and the keyboard there wear the effect too. On for new
+  installs; an updated one keeps the page as it was until you turn this on.
 - **CRT colour** (CRT only): **None** keeps your terminal's colours; **Material**, **Green** and
   **Amber** make the whole picture one colour.
 - **Control style** (CRT only): what the Dock, bars, keyboard and command palette are made of.

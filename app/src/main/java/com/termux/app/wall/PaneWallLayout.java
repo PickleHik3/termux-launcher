@@ -812,6 +812,17 @@ public final class PaneWallLayout extends ViewGroup
         return mOffsetPx;
     }
 
+    /**
+     * How much of {@code page}'s width stands on the screen now, 0 to 1; 0 for one the wall has not. Pulled past the
+     * wall's end it is whole: no other page comes in.
+     */
+    public float shownShare(@NonNull PageKind page) {
+        View view = mPageViews.get(page);
+        if (view == null || view.getVisibility() != VISIBLE || getWidth() <= 0) return 0f;
+        if (page == mCurrent && mOffsetPx != 0f && !canStep(mOffsetPx > 0f ? -1 : 1)) return 1f;
+        return Math.max(0f, 1f - Math.abs(view.getTranslationX()) / getWidth());
+    }
+
     /** True while the wall is at rest but not where its record says: a slide was cut short. */
     public boolean isRestingOffPage() {
         return !isMoving() && mOffsetPx != 0f;

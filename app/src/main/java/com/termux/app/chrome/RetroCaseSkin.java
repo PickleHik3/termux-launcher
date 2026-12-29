@@ -271,10 +271,13 @@ public final class RetroCaseSkin {
         return askedPx <= most ? askedPx : most + (askedPx - most) * (1f - mShare);
     }
 
+    /** What a TFT's pieces are rounded by at the most, dp. */
+    public static final float TFT_CORNER_DP = 2.5f;
+
     private static float mostCornerDp(@NonNull RetroCase c) {
         switch (c.finish) {
             case INK: return 4f;
-            case TFT: return 2.5f;
+            case TFT: return TFT_CORNER_DP;
             case STARFIELD: return 9f;
             default: return 6f;
         }

@@ -689,6 +689,12 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mLinux.applyStyle(style);
     }
 
+    /** The Assistant's page wears another effect: it alone is dressed again. */
+    public void redressAssistant() {
+        View view = mAssistant.view();
+        if (view instanceof DressedPage) ((DressedPage) view).applyStyle(mStyle);
+    }
+
     /** The kind of the page the wall is on. */
     @NonNull
     public PageKind currentPage() {

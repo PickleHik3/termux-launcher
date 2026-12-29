@@ -110,6 +110,18 @@ public class AppDrawerSharedPreferencesTest {
         assertFalse(preferences.isTrmxDockNames());
     }
 
+    /** An effect worn before it reached the Assistant leaves that page as it was; the switch holds once it was touched. */
+    @Test public void anUpgradeKeepsTheAssistantOutOfTheEffectAndAFreshInstallHasItIn() {
+        preferences.pinAssistantEffect(true);
+        assertTrue(preferences.isTerminalRetroOnAssistant());
+        raw.edit().clear().commit();
+        preferences.pinAssistantEffect(false);
+        assertFalse(preferences.isTerminalRetroOnAssistant());
+        preferences.setTerminalRetroOnAssistant(true);
+        preferences.pinAssistantEffect(false);
+        assertTrue(preferences.isTerminalRetroOnAssistant());
+    }
+
     @Test public void anUpgradeKeepsItsLinuxAppsTilingAndAFreshInstallOpensThemAlone() {
         preferences.pinLinuxAppsAlone(true);
         assertTrue(preferences.isLinuxAppsAlone());

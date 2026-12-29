@@ -18,6 +18,7 @@ public final class EffectSettings {
             case EditSession.Keyed.CONTROL_STYLE: return settings.getTerminalRetroControls();
             case EditSession.Keyed.EFFECT_STRENGTH: return settings.getTerminalRetroStrength();
             case EditSession.Keyed.EFFECT_CURVE: return settings.getTerminalRetroCurve();
+            case EditSession.Keyed.EFFECT_ASSISTANT: return settings.isTerminalRetroOnAssistant() ? 1 : 0;
             default: throw new IllegalArgumentException(key);
         }
     }
@@ -29,6 +30,7 @@ public final class EffectSettings {
             case EditSession.Keyed.CONTROL_STYLE: settings.setTerminalRetroControls((String) value); break;
             case EditSession.Keyed.EFFECT_STRENGTH: settings.setTerminalRetroStrength((Integer) value); break;
             case EditSession.Keyed.EFFECT_CURVE: settings.setTerminalRetroCurve((Integer) value); break;
+            case EditSession.Keyed.EFFECT_ASSISTANT: settings.setTerminalRetroOnAssistant((Integer) value != 0); break;
             default: throw new IllegalArgumentException(key);
         }
     }
@@ -38,6 +40,7 @@ public final class EffectSettings {
         return key.equals(SettingDeclarations.TERMINAL_CONTROL_STYLE.key)
             || key.equals(SettingDeclarations.TERMINAL_EFFECT_STRENGTH.key)
             || key.equals(SettingDeclarations.TERMINAL_EFFECT_CURVE.key)
+            || key.equals(SettingDeclarations.TERMINAL_EFFECT_ASSISTANT.key)
             || key.equals(SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.key);
     }
 }

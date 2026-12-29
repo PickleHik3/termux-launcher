@@ -134,6 +134,8 @@ public class TermuxApplication extends Application {
             surfacePreferences.pinDrawerViewType(freshInstall);
             // An upgrade keeps its Dock without names under the icons.
             surfacePreferences.pinDockNames(freshInstall);
+            // An upgrade keeps the Assistant's page without the terminal effect.
+            surfacePreferences.pinAssistantEffect(freshInstall);
             // An upgrade with Rows of apps off keeps its bigger Dock icons.
             surfacePreferences.foldBarAppRows();
             // An upgrade's Linux apps keep opening as they did.

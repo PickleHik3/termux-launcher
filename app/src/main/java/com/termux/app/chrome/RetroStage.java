@@ -26,11 +26,17 @@ public final class RetroStage {
         /** How far the stack stands from Home toward a Workspace ({@link WorkspaceGround#share}). */
         float workspaceShare();
 
+        /** How far the Assistant's page stands on the screen, 0 to 1. */
+        float assistantShare();
+
         /** How far the window in front stands bare, 0 to 1. */
         float bareAmount();
 
         /** The effect was worn again; {@code changed}, with another case or none. */
         void onWorn(boolean changed);
+
+        /** What the Assistant's page wears is another ({@link #assistant}). */
+        void onAssistantWears();
 
         /** The case came in front of the glass or went behind it: what is not drawn on each frame changes its ink. */
         void onCaseTurned();
@@ -42,6 +48,7 @@ public final class RetroStage {
     @NonNull private final Activity mActivity;
     @NonNull private final Host mHost;
     @NonNull private PaneRetroStyle mStyle = PaneRetroStyle.NONE;
+    @NonNull private PageEffect mAssistant = PageEffect.NONE;
     @Nullable private RetroCaseSkin mSkin;
     @Nullable private RetroVeilView mLines;
     @Nullable private RetroVeilView mGround;
@@ -95,15 +102,33 @@ public final class RetroStage {
         if (ground() != null) mGround.setLook(mStyle, amount);
         boolean changed = skin().setCase(RetroCase.of(mStyle,
             RetroCase.Finish.ofControls(settings.getTerminalRetroControls()), primary));
+        PageEffect before = mAssistant;
+        mAssistant = mStyle == PaneRetroStyle.NONE || !settings.isTerminalRetroOnAssistant() ? PageEffect.NONE
+            : new PageEffect(mStyle, amount, skin().worn(), skin());
         sync();
         mHost.onWorn(changed);
+        if (!before.equals(mAssistant)) mHost.onAssistantWears();
     }
 
-    /** The effect comes in with the Workspace as the stack leaves Home; per frame of a move. */
+    /** What the Assistant's page wears: the effect while its switch is on, else none. */
+    @NonNull
+    public PageEffect assistant() {
+        return mAssistant;
+    }
+
+    /** Whether the Assistant's page is in front in the effect, so what stands by it is the case's too. */
+    public boolean isAssistantInFront() {
+        return !mAssistant.isNone() && mHost.assistantShare() >= 0.5f;
+    }
+
+    /**
+     * The effect comes in with the Workspace as the stack leaves Home, and with the Assistant's page where that
+     * wears it; per frame of a move.
+     */
     public void sync() {
         if (ground() == null) return;
         RetroCaseSkin skin = skin();
-        float share = mHost.workspaceShare();
+        float share = Math.max(mHost.workspaceShare(), mAssistant.isNone() ? 0f : mHost.assistantShare());
         RetroCase before = skin.inFront();
         skin.setShare(share);
         if (skin.inFront() != before) mHost.onCaseTurned();
@@ -114,7 +139,8 @@ public final class RetroStage {
     /** The lines round a bare window show as far as it stands bare; per frame as a window gains or loses its edge. */
     public void syncBare() {
         if (ground() == null) return;
-        mGround.setShare(skin().worn() == null ? 0f : mSkin.share() * mHost.bareAmount());
+        // The Workspace's own share: no window stands bare on the Assistant's page.
+        mGround.setShare(skin().worn() == null ? 0f : mHost.workspaceShare() * mHost.bareAmount());
     }
 
     /**

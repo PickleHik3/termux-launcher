@@ -333,6 +333,8 @@ public final class EditSession {
         String EFFECT_STRENGTH = "effect_strength";
         /** How far a CRT's picture bends, 0 to 100 (number). */
         String EFFECT_CURVE = "effect_curve";
+        /** Whether the screen effect is on the Assistant's page too, 1 or 0 (number, a switch). */
+        String EFFECT_ASSISTANT = "effect_assistant";
         /** The terminal font family's catalog id; empty is the font the user's own config names (choice). */
         String FONT = "font";
         /** Whether the focused pane wears its rim, 1 or 0 (number, a switch). */

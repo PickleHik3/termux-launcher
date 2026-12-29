@@ -46,10 +46,11 @@ _Avoid_: bars layer, lower chrome
 
 **Case**:
 What the Dock, bars, keyboard and command palette are made of on a Workspace while a screen effect
-is on, so they belong with the panes (`RetroCase`, painted by `RetroCaseSkin`). A CRT's comes in
+is on, so they belong with the panes, and by the Assistant's page while that wears the effect
+(`RetroCase`, painted by `RetroCaseSkin`). A CRT's comes in
 three **Control styles** and frames the panes too; TFT and Starfield have one each. Only the
 keyboard's lets anything through, and only at an Opacity the person set. Its pieces are the slab, the
-well, the key, the display and the cabinet. _ADR 0074, 0077._
+well, the key, the display and the cabinet. _ADR 0074, 0077, 0080._
 _Avoid_: deck look, bezel, skin (the painter, not the look)
 
 **Content layer**:

@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-12-28
+amended-by: 0080 (§3: the Assistant's page is a screen too)
 ---
 
 # Every screen effect dresses the controls, and a CRT's have a style of their own

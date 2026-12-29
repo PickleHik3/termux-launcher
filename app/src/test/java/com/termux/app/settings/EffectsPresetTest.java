@@ -87,7 +87,9 @@ public class EffectsPresetTest {
         // Off until asked for, and asked for in edit mode beside what they belong to.
         "motion.idle_animations", "motion.idle_tear_rate",
         // How the terminal effect looks once it is on.
-        "terminal.effect_strength", "terminal.effect_curve", "terminal.effect_composite"));
+        "terminal.effect_strength", "terminal.effect_curve", "terminal.effect_composite",
+        // Where it is worn, not whether.
+        "terminal.effect_assistant"));
 
     @Test
     public void everyGlassBatteryAndMotionSettingIsInThePresetsOrLeftOutOnPurpose() {

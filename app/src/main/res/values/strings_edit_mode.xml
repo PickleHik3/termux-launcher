@@ -204,6 +204,7 @@
     <string name="edit_mode_cursor_animation">Cursor animation</string>
     <string name="edit_mode_effect_strength">Effect strength</string>
     <string name="edit_mode_effect_curve">Screen curve</string>
+    <string name="edit_mode_effect_assistant">On the Assistant’s page</string>
     <string name="edit_mode_effects">Effects</string>
     <string name="edit_mode_effects_show">Show effects</string>
     <string name="edit_mode_effects_hide">Hide effects</string>

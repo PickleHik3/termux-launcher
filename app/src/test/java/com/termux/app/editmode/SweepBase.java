@@ -247,6 +247,7 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.CONTROL_STYLE, "graphite");
             keyedOthers.put(EditSession.Keyed.EFFECT_STRENGTH, 50);
             keyedOthers.put(EditSession.Keyed.EFFECT_CURVE, 35);
+            keyedOthers.put(EditSession.Keyed.EFFECT_ASSISTANT, 1);
             keyedOthers.put(EditSession.Keyed.FONT, "");
             keyedOthers.put(EditSession.Keyed.RIM, 1);
             keyedOthers.put(EditSession.Keyed.FONT_SIZE, 12);
