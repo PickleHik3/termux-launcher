@@ -183,6 +183,14 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         default void setHomeContentAlpha(float alpha) {}
 
         /**
+         * What the drawer covers is drawn down to {@code bottomPx} (the drawer host's px) and no
+         * further: where the card's bottom corners begin while the drawer's own keyboard stands under
+         * it, NaN for all of it. It keeps the size it has with the keyboard down, and showed between
+         * the two cards.
+         */
+        default void endCoveredContentAt(float bottomPx) {}
+
+        /**
          * The gap the terminal pane leaves above the keyboard on the Terminal, in px: the plane
          * ends this far above the built-in keyboard the search raised. Negative keeps the gap
          * measured at the pull. See {@link AppDrawerKeyboardSeparation}.
@@ -2841,6 +2849,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         plane.setFrame(frame, mCurrentRadiusPx, p);
         if (mGlass != null) mGlass.invalidateOutline();
         applyRopeVisibleBottom(frame, k);
+        // Above the card's bottom corners, or a pane behind filled the notch beside each.
+        mHost.endCoveredContentAt(keyboardSlides ? frame.bottom - mCurrentRadiusPx : Float.NaN);
 
         // Inverted standardized dim: the scene behind the drawer (terminal, dock) darkens with
         // the drawer's own spring while the glass keeps its opacity. setBackgroundColor reuses
@@ -3159,6 +3169,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /** The scrub's layers and the keyboard's band, as the drawer found them. */
     private void handBandsBack() {
+        mHost.endCoveredContentAt(Float.NaN);
         applyGroupAlpha(mLettersFadeGroup, 1f);
         if (mKeyboardBandGone && mKeyboardView != null) {
             // Down and cut by the stack's writer: only what the drawer wrote goes back, its

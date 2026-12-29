@@ -133,6 +133,11 @@ public final class ControlBarLayout {
             return false;
         }
 
+        /** Whether it is up for the open app drawer's search alone, over Workspaces the drawer covers. */
+        default boolean drawerSearchHasKeyboard() {
+            return false;
+        }
+
         /**
          * Whether another surface holds the stack's transforms (the app drawer, an editor): its
          * writer draws nothing new until it lets go, so the bar stands at the stack's rest for the
@@ -1624,11 +1629,20 @@ public final class ControlBarLayout {
         return mBar.homeInFront() || mBar.desktopHomeInFront();
     }
 
+    /**
+     * Whether the Workspaces stay as they lie through this pass: Home holds them, or the keyboard is
+     * up for the app drawer's search, which goes with the drawer. Laid out over that keyboard the
+     * panes jumped behind the opening drawer, and their shells were resized twice for nothing.
+     */
+    private boolean workspacesStay() {
+        return workspacesHeld() || mWorkspacesLaidOut && mLauncher.stack().drawerSearchHasKeyboard();
+    }
+
     /** The Workspaces end above a row, or beside a rail and above the stack's rest. */
     private void syncWorkspaces(@NonNull ControlBarForm form) {
         if (mWorkspaces == null || !(mWorkspaces.getLayoutParams() instanceof RelativeLayout.LayoutParams))
             return;
-        if (workspacesHeld()) return;
+        if (workspacesStay()) return;
         // Only a layout made with a Workspace in front is held; until then the room is told ahead.
         boolean ahead = homeAnywhere();
         if (ahead) {
@@ -1728,7 +1742,7 @@ public final class ControlBarLayout {
         // The rows of the rest the keyboard is going to, as the bottom below.
         boolean typing = typingFor(mTypingSeen && !keyboardGoingDown());
         mRestRoomPx = form.isRail() ? 0 : thicknessPx(form, typing);
-        if (workspacesHeld()) return;
+        if (workspacesStay()) return;
         boolean ahead = homeAnywhere();
         if (ahead) form = workspaceForm();
         int height = form.isRail() ? 0 : ahead ? px(mBar.workspaceLayoutDp(typing)) : rowRoomPx(form, typing);

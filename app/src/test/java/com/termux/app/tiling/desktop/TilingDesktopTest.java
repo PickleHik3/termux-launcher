@@ -607,6 +607,22 @@ public class TilingDesktopTest {
         assertEquals(room[1] + 1200, outlines[3], 1f);
     }
 
+    /** Emulator, 12-29: between the app drawer and its keyboard the wallpaper stood bare where a cut window was. */
+    @Test public void theTintIsWholeBelowWhereTheDrawerCutsTheWindows() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        View view = desktop.view();
+        int[] room = new int[2];
+        view.getLocationOnScreen(room);
+        view.setClipBounds(new android.graphics.Rect(0, 0, view.getWidth(), 900));
+
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        assertEquals(1, desktop.windowOutlinesOnScreen(outlines));
+
+        assertEquals(room[1] + 900, outlines[3], 1f);
+    }
+
     /** Emulator, 12-28: sharp wallpaper flashed beside the Dock as the keyboard closed over a folded window. */
     @Test public void aLoneWindowsTintClosesUpToTheKeyboardOnItsWay() {
         host.motion = true;
