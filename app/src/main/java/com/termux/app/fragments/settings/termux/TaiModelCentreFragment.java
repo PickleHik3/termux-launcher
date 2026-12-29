@@ -79,8 +79,8 @@ import java.util.concurrent.Executors;
  * AI › Models: gets, downloads and manages every model on this phone (tai-device-tiers
  * spec §4), as one of three pages. <b>Add a model</b>: the device line, the live Downloads with pause,
  * resume, "start now", retry and cancel, the online model while none is set up, what the catalogue
- * offers, and the link bar for any other model. <b>One model's page</b>, opened from its row on AI
- * features: the model with the functions that use it and its controls, and Stop or Unload while it
+ * offers, and the link bar for any other model. <b>One model's page</b>, opened from its row on
+ * Settings › AI: the model with the functions that use it and its controls, and Stop or Unload while it
  * is in memory. <b>All models</b>: every installed one with the downloads and the model in memory, for
  * a phone with more than the hub lists, and where a download's notification lands.
  * Which function uses what is chosen on Settings › AI.

@@ -468,7 +468,10 @@ public final class TrmxSettingsTree {
         return Collections.unmodifiableList(Arrays.asList(Group.values()));
     }
 
-    /** A group's page, top to bottom; empty for a group v1 hosts ({@link #hostedPage}). */
+    /**
+     * A group's page, top to bottom. A group v1 hosts ({@link #hostedPage}) has no page of rows: it
+     * holds only the settings whose rows stand on its older pages ({@link Item#page}).
+     */
     @NonNull
     public static List<Item> items(@NonNull Group group) {
         List<Item> items = ITEMS.get(group);
@@ -485,7 +488,7 @@ public final class TrmxSettingsTree {
         return new ArrayList<>(ids);
     }
 
-    /** The setting row for {@code id}, or null for an id no row holds. */
+    /** The setting item for {@code id}, wherever its row stands; null for an id that is no setting of any group. */
     @Nullable
     public static Item setting(@Nullable String id) {
         if (id == null) return null;
