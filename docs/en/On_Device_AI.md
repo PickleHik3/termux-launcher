@@ -78,8 +78,8 @@ What you send to a feature that uses the online model goes to that service. Thes
 - **Tidy dictation**, which sends the text, never the sound;
 - **App categories**, which sends your app list.
 
-**Read aloud**, the **On-device** speech engine and search by meaning (embeddings) always run on the
-phone. With **Speech engine** on **Android system**, your voice goes to the phone's own recognizer, and its
+**Read aloud**, Dictation with a speech model on the phone and search by meaning (embeddings) always run on the
+phone. With Dictation's **Runs on** set to **Android**, your voice goes to the phone's own recognizer, and its
 maker decides whether that sends it online.
 
 **Use first: Local does not keep everything on the phone.** Once an online model is set up:
@@ -91,8 +91,8 @@ maker decides whether that sends it online.
 - **Tidy dictation** on **Automatic** also sends the text there when its local model has no room in memory.
   With a local model you picked, the text stays on the phone and is left as heard at those times.
 
-To keep what you dictate on the phone, use the **On-device** speech engine, and for Tidy dictation pick a
-model under **Local** and keep it installed, set **Raw text**, or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
+To keep what you dictate on the phone, have Dictation run on a speech model of the phone's, and for Tidy dictation pick a
+model that says **Local** and keep it installed, pick **Raw text**, or turn it off. When that engine cannot start, the phone's own recognizer takes over; see
 [Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
 ## Models on this phone
@@ -124,9 +124,10 @@ each feature falls back to.
 <!-- asked: how do i change the default ai model | read aloud reads too fast | default model -->
 
 **Settings → AI** has one row per feature under **Features**. At its end stands where the
-feature runs now: **Local**, **Online** or **Android**. **Off** means you switched it off, it waits
-to be asked for, or (Tidy dictation) no model is set for it and your words go in as you said them.
-**Needs a model** and **Needs a voice** mean it is on and has nothing to run on yet.
+feature runs now: **Local**, **Online** or **Android**. **Off** means you switched it off or it waits
+to be asked for. **Raw text** (Tidy dictation) means nothing tidies yet and your words go in as you said
+them; the row never asks for a model. **Needs a model** and **Needs a voice** mean it is on and has nothing
+to run on yet.
 
 | Feature | What it does |
 | --- | --- |
@@ -137,22 +138,27 @@ to be asked for, or (Tidy dictation) no model is set for it and your words go in
 | **App categories** | Sorts the app drawer into categories |
 | **Search by meaning** | Lets the Assistant find settings by meaning, and programs search through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings) |
 
-**Assistant**, **Dictation**, **Tidy dictation** and **Read aloud** open their own page, with the model
-and the settings together. **App categories** and **Search by meaning** open a picker, as the
-Assistant's **Model** row does, with up to five sections:
+Every feature opens a page of its own, and every page has the same shape: a line saying what the feature
+does, **Runs on**, then the feature's settings. **Runs on** is one list with a tick before the choice in
+use; a tap on another line is the change:
 
-- **Automatic**: the pick for this phone's tier, with "If it can't load:" naming the fallbacks.
-- **Local**: each installed model that can serve the feature.
-- **Online**: the online model, shown as "Online · model name", or **Set up an online model**.
-- **Without a model**: **Raw text** for Tidy dictation, **Off** for App categories.
-- **Get a model**: catalogue models that would serve it, with a **Get** button.
+- **Automatic**: the pick for this phone's tier, named under it. "If it can't load:" under the list names
+  the fallbacks. Dictation has no Automatic: its list is its speech models and **Android**.
+- each installed model that can serve the feature, marked **Local** with how it fits this phone;
+- the online model, by its service and name, marked **Online**, once one is set up;
+- **Android** (Dictation): Android's own speech service;
+- **Raw text** for Tidy dictation and **Off** for App categories: the feature without a model;
+- **Add a model**, which opens the list of models to get and the online model's set-up.
 
-On top the picker says how the feature runs now and why. **Runs on** chooses **GPU** or **CPU**, with
-**Answers look wrong? Use the CPU** and **Try the GPU again**, and **Check how it runs on this phone**
-measures the feature's own work.
+Nothing is chosen for you beyond Automatic, and Tidy dictation never asks for a model.
 
-From a model's page, **Use for…** does the same from the other side: it lists
-the features that model can serve.
+Where it applies, **Advanced** at the page's end has **Processor**, which chooses **GPU** or **CPU** for a
+chat model on the phone, with **Answers look wrong? Use the CPU** and **Try the GPU again**, and **Check how
+it runs on this phone**, which measures the feature's own work and says under it how the feature runs now
+and why.
+
+From a model's page, **Use for…** sets the same from the other side: it lists
+the features that model can serve, and the one you tap uses that model from then on.
 
 ## Device tiers and what Automatic picks
 <!-- asked: how do i check my phone ai tier | my phone is fast but ai feels slow | device tier -->
@@ -262,7 +268,7 @@ Workspace with a pane for each program, and goes there while it works.
   can still use it.
 
 **Settings › AI › Assistant** has the rest: the **AI page** switch, which adds the Assistant as a
-page left of Home's first page, and the **Model** it runs on. With an online model it also shows what the Assistant
+page left of Home's first page, and what it **Runs on**. With an online model it also shows what the Assistant
 may do and how it answers. A change there counts from the next answer, and only for answers from an
 online model.
 

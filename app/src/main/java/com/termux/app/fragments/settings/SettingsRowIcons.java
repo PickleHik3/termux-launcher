@@ -59,7 +59,7 @@ public final class SettingsRowIcons {
         // Notes: a row that only explains.
         key(R.drawable.ic_ms_info, "gui_apps_hint", "tai_lan_note", "terminal_dynamic_colors_hint", "x11_window_manager_hint",
             "linux_display_backend_hint",
-            "speech_model_empty", "speech_output_missing", "about", "about_support");
+            "about", "about_support");
 
         // About & help
         key(R.drawable.ic_ms_menu_book, "documentation", "keyboard_docs_layouts");
@@ -202,9 +202,8 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_tv, "terminal_retro_effect");
 
         // Voice output and speech models
-        key(R.drawable.ic_ms_record_voice_over, "speech_model_pick", "keyboard_voice_model");
         key(R.drawable.ic_ms_timer, "speech_model_idle_unload", "keyboard_voice_silence_timeout_ms");
-        key(R.drawable.ic_ms_developer_board, "speech_model_accelerator", "keyboard_voice_polish_accelerator");
+        key(R.drawable.ic_ms_developer_board, "speech_model_accelerator", "tai_runs_on_processor");
         key(R.drawable.ic_ms_graphic_eq, "speech_output_voice", "keyboard_voice_mic_sensitivity");
         key(R.drawable.ic_ms_play_arrow, "speech_output_sample");
         key(R.drawable.ic_ms_record_voice_over, "tai_read_aloud");
@@ -223,7 +222,7 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_wifi, "tai_lan_enabled");
         key(R.drawable.ic_ms_cloud, "tai_remote_provider");
         key(R.drawable.ic_ms_open_in_new, "tai_remote_get_key");
-        key(R.drawable.ic_ms_smart_toy, "tai_remote_model", "keyboard_voice_polish_model");
+        key(R.drawable.ic_ms_smart_toy, "tai_remote_model");
         key(R.drawable.ic_ms_image, "tai_remote_images");
         key(R.drawable.ic_ms_notifications, "tai_remote_notifications");
         key(R.drawable.ic_ms_alt_route, "tai_remote_routing_row");
@@ -268,7 +267,6 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_visibility, "in_app_keyboard_key_popup");
         key(R.drawable.ic_ms_auto_fix_high, "keyboard_voice_details_cleanup", "keyboard_voice_polish");
         key(R.drawable.ic_ms_block, "keyboard_voice_details_off");
-        key(R.drawable.ic_ms_settings_voice, "keyboard_voice_engine");
         key(R.drawable.ic_ms_description, "keyboard_voice_details");
         key(R.drawable.ic_ms_pause, "keyboard_voice_pause_ms");
 

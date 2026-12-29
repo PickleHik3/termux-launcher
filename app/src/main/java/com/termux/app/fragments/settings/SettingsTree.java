@@ -215,6 +215,13 @@ public final class SettingsTree {
         page(ai, PAGES + "TaiRemotePreferencesFragment", R.string.tai_remote_screen_title,
             R.xml.tai_remote_preferences);
         page(ai, PAGES + "ReadAloudPreferencesFragment", R.string.read_aloud_title, R.xml.read_aloud_preferences);
+        // A page per feature. Dictation's is the keyboard's Dictation page, which both lead to.
+        page(ai, PAGES + "TidyDictationPreferencesFragment", R.string.tai_fn_name_tidy_dictation,
+            R.xml.tai_tidy_dictation_preferences);
+        page(ai, PAGES + "AppCategoriesAiPreferencesFragment", R.string.tai_fn_name_app_categories,
+            R.xml.tai_app_categories_preferences);
+        page(ai, PAGES + "SearchByMeaningPreferencesFragment", R.string.tai_fn_name_embeddings,
+            R.xml.tai_search_by_meaning_preferences);
         page(ai, PAGES + "TaiModelCentreFragment", R.string.tai_all_models_title, 0);
 
         // System
@@ -357,6 +364,8 @@ public final class SettingsTree {
         switch (name) {
             case "KeyboardPreferencesFragment":
                 if (VOICE_FINE_TUNING_KEYS.contains(key)) return "KeyboardVoiceDetailsPreferencesFragment";
+                // Tidy dictation has a page of its own under AI.
+                if (key.startsWith("keyboard_voice_polish")) return "TidyDictationPreferencesFragment";
                 if (key.startsWith("keyboard_voice") || key.equals("keyboard_docs_voice"))
                     return "KeyboardVoicePreferencesFragment";
                 if (key.equals("in_app_keyboard_hide_on_hardware") || key.equals("pass_ctrl_space_to_android"))
@@ -456,6 +465,7 @@ public final class SettingsTree {
                         return null;
                 }
             case "KeyboardVoicePreferencesFragment":
+                if (key.startsWith("keyboard_voice_polish")) return "TidyDictationPreferencesFragment";
                 return VOICE_FINE_TUNING_KEYS.contains(key) ? "KeyboardVoiceDetailsPreferencesFragment" : null;
             case "SpeechModelPreferencesFragment":
                 return key.startsWith("speech_output_") ? "ReadAloudPreferencesFragment" : null;

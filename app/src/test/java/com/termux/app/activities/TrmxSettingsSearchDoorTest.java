@@ -74,6 +74,17 @@ public class TrmxSettingsSearchDoorTest {
         assertEquals("scrollback", shown.getArguments().getString(TrmxSettingsSearchFragment.ARG_QUERY));
     }
 
+    /** A page the palette lists keeps the words of the row that opens it (Settings › AI's "Read aloud"). */
+    @Test
+    public void aPaletteSettingThatIsAPageIsFoundByItsRowsWords() {
+        PaletteSettings.Setting readAloud = null;
+        for (PaletteSettings.Setting setting : PaletteSettings.load(
+                new ContextThemeWrapper(context, R.style.Theme_TermuxApp_DayNight_NoActionBar)))
+            if (setting.title.equals(context.getString(R.string.read_aloud_title))) readAloud = setting;
+        assertNotNull(readAloud);
+        assertTrue(readAloud.summary, readAloud.summary.contains("out loud"));
+    }
+
     @Test
     public void aPaletteSettingOpensThePageThatHoldsIt() {
         PaletteSettings.Setting scrollback = null;

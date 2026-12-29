@@ -27,7 +27,7 @@ first asks it to speak, and never waits behind a chat generation.
 It has four voices: **Bruno**, **Hugo** and **Jasper** (male; Jasper is the default) and **Rosie**
 (female). Choose the voice and speed in any of these places; they share one setting:
 
-- **Settings → AI → Read aloud**, which also has the voice model and a sample to hear.
+- **Settings → AI → Read aloud**, which also has what it runs on and a sample to hear.
   **Voice settings** in the installed voice model's menu, on its page under **AI → Models**, opens the same page.
 - The voice button on the Read aloud card, while it reads.
 

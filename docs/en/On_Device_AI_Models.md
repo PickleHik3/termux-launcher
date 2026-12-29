@@ -186,7 +186,7 @@ One chat model is loaded at a time: loading another replaces it. Speech, voice o
 embedding models are separate; they load on demand beside the chat model and never replace it.
 
 Automatic loads try the GPU first and use the CPU after a GPU load has failed on this phone. Pick
-one yourself with `tai load <model> --gpu` or `--cpu`, or with **Runs on** in a function's picker.
+one yourself with `tai load <model> --gpu` or `--cpu`, or with **Processor** under **Advanced** on a feature's page.
 
 ## Memory
 <!-- asked: how do I give the AI more memory | the AI says there is not enough memory | ai memory -->

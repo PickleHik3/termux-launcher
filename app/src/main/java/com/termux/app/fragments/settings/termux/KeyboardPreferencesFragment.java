@@ -52,10 +52,9 @@ public class KeyboardPreferencesFragment extends MaterialPreferenceFragment {
     private static final String LOG_TAG = "KeyboardPreferences";
     private static final String KEY_TAP_CORRECTION_STATUS = "in_app_keyboard_tap_correction_status";
     private static final String KEY_TAP_CORRECTION_RESET = "in_app_keyboard_tap_correction_reset";
-    private static final String KEY_VOICE_ENGINE = "keyboard_voice_engine";
-    /** The Dictation page's Speech model rows; null on every other keyboard page. */
+    /** The Dictation page's "Runs on" list and its rows about the speech model; null on every other keyboard page. */
+    @Nullable private TaiRunsOn runsOn;
     @Nullable private VoiceSpeechModelRows voiceSpeechModelRows;
-    @Nullable private VoiceCleanupRows voiceCleanupRows;
 
     private static final String UPSTREAM_GITHUB_URL =
         "https://github.com/Julow/Unexpected-Keyboard";
@@ -152,29 +151,12 @@ public class KeyboardPreferencesFragment extends MaterialPreferenceFragment {
             });
         }
 
-        SegmentedPillPreference voiceEngine = findPreference(KEY_VOICE_ENGINE);
-        if (voiceEngine != null) {
-            voiceEngine.setOnPreferenceChangeListener((preference, newValue) -> {
-                // On-device needs a speech model; without one the choice would only ever fall
-                // back, so the screen that downloads one opens instead and the row stays as it was.
-                if (TermuxPreferenceConstants.TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ON_DEVICE.equals(newValue)
-                    && TaiSpeechModels.resolveActive(context) == null) {
-                    TaiModelCentreFragment.open(getActivity(), TaiModelCentreFragment.SEGMENT_SPEECH);
-                    return false;
-                }
-                return true;
-            });
-        }
-        // The Dictation page holds the speech model rows; the other keyboard pages do not.
-        if (findPreference(VoiceSpeechModelRows.KEY_PICK) != null) {
+        // The Dictation page: what it runs on, and the rows about the speech model in use.
+        if (findPreference(TaiRunsOn.KEY_GROUP) != null) {
             voiceSpeechModelRows = new VoiceSpeechModelRows(this);
-            voiceSpeechModelRows.bind(context);
-        }
-
-        // The Dictation page holds the cleanup model rows too.
-        if (findPreference(VoiceCleanupRows.KEY_MODEL) != null) {
-            voiceCleanupRows = new VoiceCleanupRows(this);
-            voiceCleanupRows.bind(context);
+            runsOn = new TaiRunsOn(this, com.termux.ai.TaiFunction.VOICE_TYPING,
+                () -> voiceSpeechModelRows.refresh(context));
+            voiceSpeechModelRows.bind(context, runsOn::refresh);
         }
 
         SettingsLayoutUtils.applyScreenLayout(this);
@@ -260,7 +242,7 @@ public class KeyboardPreferencesFragment extends MaterialPreferenceFragment {
         }
         if (getContext() != null) {
             if (voiceSpeechModelRows != null) voiceSpeechModelRows.refresh(getContext());
-            if (voiceCleanupRows != null) voiceCleanupRows.refresh(getContext());
+            if (runsOn != null) runsOn.refresh();
             // The keyboard may have learned more, or paused itself, while the screen was away.
             refreshTapCorrectionRows();
         }
@@ -402,9 +384,6 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
             case "keyboard_voice_sounds":
                 mPreferences.setInAppKeyboardVoiceSoundsEnabled(value);
                 break;
-            case "keyboard_voice_polish":
-                mPreferences.setInAppKeyboardVoicePolishEnabled(value);
-                break;
             default:
                 break;
         }
@@ -431,8 +410,6 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
                 return mPreferences.isInAppKeyboardTapCorrectionEnabled();
             case "keyboard_voice_sounds":
                 return mPreferences.isInAppKeyboardVoiceSoundsEnabled();
-            case "keyboard_voice_polish":
-                return mPreferences.isInAppKeyboardVoicePolishEnabled();
             default:
                 return defValue;
         }
@@ -487,9 +464,6 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
                 mPreferences.setInAppKeyboardTheme(value);
                 break;
 
-            case "keyboard_voice_engine":
-                mPreferences.setInAppKeyboardVoiceEngine(value);
-                break;
             case "keyboard_voice_language":
                 mPreferences.setInAppKeyboardVoiceLanguage(value);
                 break;
@@ -512,9 +486,6 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
                 }
                 mPreferences.setInAppKeyboardVoiceSilenceTimeoutMs(silenceMs);
                 break;
-            case "keyboard_voice_polish_level":
-                mPreferences.setInAppKeyboardVoicePolishLevel(value);
-                break;
             case "keyboard_voice_mic_sensitivity":
                 mPreferences.setInAppKeyboardVoiceMicSensitivity(value);
                 break;
@@ -522,6 +493,9 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
                 // Remembered for the model in use; another model keeps its own.
                 new com.termux.ai.TaiSettings(mContext).setSttAccelerator(
                     com.termux.ai.TaiSpeechModels.activeModelId(mContext), value);
+                break;
+            case VoiceSpeechModelRows.KEY_IDLE_UNLOAD:
+                if (value != null) new com.termux.ai.TaiSettings(mContext).setSttIdleUnloadMinutes(Integer.parseInt(value));
                 break;
             default:
                 break;
@@ -541,26 +515,19 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
             case "in_app_keyboard_theme":
                 return mPreferences.getInAppKeyboardTheme();
 
-            case "keyboard_voice_engine":
-                // Never picked: show what the voice key will use (on-device once a speech model is in).
-                if (!mPreferences.isInAppKeyboardVoiceEngineChosen()
-                    && com.termux.ai.TaiSpeechModels.resolveActive(mContext) != null) {
-                    return TermuxPreferenceConstants.TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ON_DEVICE;
-                }
-                return mPreferences.getInAppKeyboardVoiceEngine();
             case "keyboard_voice_language":
                 return mPreferences.getInAppKeyboardVoiceLanguage();
             case "keyboard_voice_pause_ms":
                 return String.valueOf(mPreferences.getInAppKeyboardVoicePauseMs());
             case "keyboard_voice_silence_timeout_ms":
                 return String.valueOf(mPreferences.getInAppKeyboardVoiceSilenceTimeoutMs());
-            case "keyboard_voice_polish_level":
-                return mPreferences.getInAppKeyboardVoicePolishLevel();
             case "keyboard_voice_mic_sensitivity":
                 return mPreferences.getInAppKeyboardVoiceMicSensitivity();
             case VoiceSpeechModelRows.KEY_ACCELERATOR:
                 return new com.termux.ai.TaiSettings(mContext).getSttAccelerator(
                     com.termux.ai.TaiSpeechModels.activeModelId(mContext));
+            case VoiceSpeechModelRows.KEY_IDLE_UNLOAD:
+                return String.valueOf(new com.termux.ai.TaiSettings(mContext).getSttIdleUnloadMinutes());
             default:
                 return defValue;
         }

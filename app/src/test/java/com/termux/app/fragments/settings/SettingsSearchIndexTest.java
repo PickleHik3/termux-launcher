@@ -84,6 +84,70 @@ public class SettingsSearchIndexTest {
         assertTrue(found);
     }
 
+    /** Settings › AI's row for a feature and the feature's page are one result: the page, found by the row's words. */
+    @Test
+    public void aFeaturesRowAndItsPageAreOneResult() {
+        SettingsSearchIndex index = index();
+        int named = 0;
+        for (SettingsSearchIndex.Entry entry : index.entries()) {
+            if (entry.title.equals("Read aloud") && entry.breadcrumb.equals("AI")) named++;
+            assertFalse("the row gave way to the page", "tai_read_aloud".equals(entry.key));
+            assertFalse("tai_feature_tidy_dictation".equals(entry.key));
+        }
+        assertEquals(1, named);
+        assertFirst(index, "reads text out loud", PAGES + "ReadAloudPreferencesFragment", null);
+        assertFirst(index, "cleans up what you said", PAGES + "TidyDictationPreferencesFragment", null);
+    }
+
+    /**
+     * What a feature runs on is a list its page makes: found by its heading and by "model", and
+     * Dictation's by the name of the Speech engine row it took over.
+     */
+    @Test
+    public void aFeaturesListIsFoundThoughItsRowsAreMadeOnThePage() {
+        SettingsSearchIndex index = index();
+        assertFirst(index, "speech engine", PAGES + "KeyboardVoicePreferencesFragment", "tai_runs_on");
+        Set<String> pages = new HashSet<>();
+        for (SettingsSearchIndex.Entry hit : search(index, "model")) {
+            if ("tai_runs_on".equals(hit.key)) pages.add(hit.screenClass.substring(PAGES.length()));
+        }
+        assertEquals(new HashSet<>(java.util.Arrays.asList("AssistantPreferencesFragment", "KeyboardVoicePreferencesFragment",
+            "TidyDictationPreferencesFragment", "ReadAloudPreferencesFragment", "AppCategoriesAiPreferencesFragment",
+            "SearchByMeaningPreferencesFragment")), pages);
+        // The rows under it that are there only at times start hidden, so no result points at nothing.
+        for (SettingsSearchIndex.Entry entry : index.entries()) {
+            assertFalse("tai_runs_on_processor".equals(entry.key));
+            assertFalse("tai_runs_on_check".equals(entry.key));
+        }
+    }
+
+    /**
+     * Rows a page shows only at times are results only then: Dictation's rows about a model of the
+     * phone's while one takes dictation, Tidy dictation's list and level while its switch is on.
+     */
+    @Test
+    public void rowsAPageShowsOnlyAtTimesAreResultsOnlyThen() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication());
+        prefs.setInAppKeyboardVoicePolishEnabled(false);
+        Set<String> off = new HashSet<>();
+        for (SettingsSearchIndex.Entry entry : index().entries()) off.add(entry.screenClass.substring(entry.screenClass.lastIndexOf('.') + 1) + '#' + entry.key);
+        // No speech model is here: Android takes dictation.
+        assertFalse(off.contains("KeyboardVoicePreferencesFragment#speech_model_accelerator"));
+        assertFalse(off.contains("KeyboardVoicePreferencesFragment#speech_model_idle_unload"));
+        assertFalse(off.contains("KeyboardVoicePreferencesFragment#speech_model_window"));
+        assertTrue("the list is always there", off.contains("KeyboardVoicePreferencesFragment#tai_runs_on"));
+        assertTrue(off.contains("TidyDictationPreferencesFragment#keyboard_voice_polish"));
+        assertFalse(off.contains("TidyDictationPreferencesFragment#keyboard_voice_polish_level"));
+        assertFalse(off.contains("TidyDictationPreferencesFragment#tai_runs_on"));
+
+        prefs.setInAppKeyboardVoicePolishEnabled(true);
+        Set<String> on = new HashSet<>();
+        for (SettingsSearchIndex.Entry entry : index().entries()) on.add(entry.screenClass.substring(entry.screenClass.lastIndexOf('.') + 1) + '#' + entry.key);
+        assertTrue(on.contains("TidyDictationPreferencesFragment#keyboard_voice_polish_level"));
+        assertTrue(on.contains("TidyDictationPreferencesFragment#tai_runs_on"));
+    }
+
     /** A switch that says what it gives on and gives up off is found by the words of either. */
     @Test
     public void aSwitchIsFoundByWhatItGivesAndWhatItGivesUp() {

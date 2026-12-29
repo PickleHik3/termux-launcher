@@ -90,24 +90,8 @@ public class TaiFunctionPickerModelTest {
         install(E4B, E4B_BYTES, TaiModelSpec.CAPABILITY_TEXT_CHAT, TaiModelSpec.CAPABILITY_IMAGE_INPUT);
     }
 
-    private static TaiFunctionRows.CatalogItem item(String id, long bytes, String... capabilities) {
-        return new TaiFunctionRows.CatalogItem(new ModelInfo(id, bytes, caps(capabilities), TaiModelSpec.BACKEND_LITERT_LM), true);
-    }
-
-    private static List<TaiFunctionRows.CatalogItem> catalogue() {
-        return Arrays.asList(
-            item(E2B, E2B_BYTES, TaiModelSpec.CAPABILITY_TEXT_CHAT, TaiModelSpec.CAPABILITY_IMAGE_INPUT),
-            item(E4B, E4B_BYTES, TaiModelSpec.CAPABILITY_TEXT_CHAT, TaiModelSpec.CAPABILITY_IMAGE_INPUT),
-            item(TaiTierPolicy.WHISPER_SMALL, 300L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT),
-            item(TaiModelCatalog.KITTEN_TTS_NANO_ID, 90L << 20, TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH),
-            item(TaiModelCatalog.EMBEDDING_GEMMA_300M_ID, 175L << 20, TaiModelSpec.CAPABILITY_TEXT_EMBEDDINGS),
-            // Retired vision tools: never offered to any function.
-            item("depth-anything-3-small", 55L << 20, TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION),
-            item("u2net", 170L << 20, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION));
-    }
-
     private TaiFunctionPickerModel.Model build(TaiFunction function, Env env) {
-        return TaiFunctionPickerModel.build(function, models(env), remote, catalogue(), Collections.<String>emptySet(), LABELS);
+        return TaiFunctionPickerModel.build(function, models(env), remote, LABELS);
     }
 
     private static List<String> values(List<TaiFunctionPickerModel.Entry> entries) {
@@ -128,20 +112,10 @@ public class TaiFunctionPickerModelTest {
         };
         Env env = env(12, 34, GpuPath.YES);
         String gpu = TaiModelCatalog.WHISPER_BASE_GPU_ID;
-        List<TaiFunctionRows.CatalogItem> catalogue = Arrays.asList(
-            item(gpu, 200L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT),
-            item(TaiTierPolicy.WHISPER_SMALL, 300L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT));
-
-        TaiFunctionPickerModel.Model get = TaiFunctionPickerModel.build(TaiFunction.VOICE_TYPING, models(env),
-            remote, catalogue, Collections.<String>emptySet(), advising);
-        for (TaiFunctionPickerModel.Entry entry : get.entries(Section.GET)) {
-            if (entry.value.equals(gpu)) assertEquals("GPU ADVICE", entry.detail);
-            else assertFalse("GPU ADVICE".equals(entry.detail));
-        }
-
         install(gpu, 200L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
+        install(TaiTierPolicy.WHISPER_SMALL, 300L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
         TaiFunctionPickerModel.Model onPhone = TaiFunctionPickerModel.build(TaiFunction.VOICE_TYPING, models(env),
-            remote, catalogue, Collections.<String>emptySet(), advising);
+            remote, advising);
         TaiFunctionPickerModel.Entry installedGpu = null;
         for (TaiFunctionPickerModel.Entry entry : onPhone.entries(Section.ON_PHONE)) {
             if (entry.value.equals(gpu)) installedGpu = entry;
@@ -158,6 +132,7 @@ public class TaiFunctionPickerModelTest {
         TaiFunctionPickerModel.Model model = build(TaiFunction.ASSISTANT, env(12, 34, GpuPath.YES));
         TaiFunctionPickerModel.Entry automatic = model.entries(Section.AUTOMATIC).get(0);
         assertEquals("AUTOMATIC[" + E2B + "]", automatic.title);
+        assertEquals("what it would load now, by itself, for a list that names it under Automatic", E2B, automatic.detail);
         assertEquals("", automatic.value);
         assertTrue(automatic.selected);
         // Tier 3 names E4B.
@@ -179,15 +154,13 @@ public class TaiFunctionPickerModelTest {
         installGemma();
         TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
         models.set(TaiFunction.APP_CATEGORIES, E4B);
-        TaiFunctionPickerModel.Model picked = TaiFunctionPickerModel.build(TaiFunction.APP_CATEGORIES, models, remote,
-            catalogue(), Collections.<String>emptySet(), LABELS);
+        TaiFunctionPickerModel.Model picked = TaiFunctionPickerModel.build(TaiFunction.APP_CATEGORIES, models, remote, LABELS);
         assertFalse(picked.entries(Section.AUTOMATIC).get(0).selected);
         assertTrue(picked.entries(Section.ON_PHONE).get(1).selected);
         assertFalse(picked.entries(Section.ON_PHONE).get(0).selected);
 
         models.set(TaiFunction.APP_CATEGORIES, TaiFunctionModels.VALUE_OFF);
-        TaiFunctionPickerModel.Model off = TaiFunctionPickerModel.build(TaiFunction.APP_CATEGORIES, models, remote,
-            catalogue(), Collections.<String>emptySet(), LABELS);
+        TaiFunctionPickerModel.Model off = TaiFunctionPickerModel.build(TaiFunction.APP_CATEGORIES, models, remote, LABELS);
         assertTrue(off.entries(Section.WITHOUT).get(0).selected);
         assertFalse(off.entries(Section.AUTOMATIC).get(0).selected);
     }
@@ -232,8 +205,7 @@ public class TaiFunctionPickerModelTest {
         installGemma();
         TaiFunctionModels models = models(env(12, 34, GpuPath.UNKNOWN));
         models.set(TaiFunction.ASSISTANT, E4B);
-        TaiFunctionPickerModel.Accelerator accelerator = TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote,
-            catalogue(), Collections.<String>emptySet(), LABELS).accelerator;
+        TaiFunctionPickerModel.Accelerator accelerator = TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote, LABELS).accelerator;
         assertNotNull(accelerator);
         assertTrue(accelerator.gpuOffered);
         assertFalse(accelerator.gpuSelected);
@@ -245,8 +217,7 @@ public class TaiFunctionPickerModelTest {
         installGemma();
         TaiFunctionModels models = models(env(12, 34, GpuPath.CPU_FIRST));
         models.set(TaiFunction.ASSISTANT, E4B);
-        TaiFunctionPickerModel.Accelerator accelerator = TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote,
-            catalogue(), Collections.<String>emptySet(), LABELS).accelerator;
+        TaiFunctionPickerModel.Accelerator accelerator = TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote, LABELS).accelerator;
         assertNotNull(accelerator);
         assertFalse(accelerator.gpuSelected);
         assertEquals(TaiTierPolicy.NOTE_GPU_OFTEN_FAILS, accelerator.note);
@@ -257,8 +228,7 @@ public class TaiFunctionPickerModelTest {
         installGemma();
         TaiFunctionModels models = models(env(12, 34, GpuPath.NO));
         models.set(TaiFunction.ASSISTANT, E2B);
-        TaiFunctionPickerModel.Accelerator accelerator = TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote,
-            catalogue(), Collections.<String>emptySet(), LABELS).accelerator;
+        TaiFunctionPickerModel.Accelerator accelerator = TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote, LABELS).accelerator;
         assertNotNull(accelerator);
         assertFalse(accelerator.gpuOffered);
         assertFalse(accelerator.gpuSelected);
@@ -272,18 +242,15 @@ public class TaiFunctionPickerModelTest {
         assertNull(build(TaiFunction.ASSISTANT, env(12, 34, GpuPath.YES)).accelerator);
         TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
         models.set(TaiFunction.VOICE_TYPING, TaiTierPolicy.WHISPER_SMALL);
-        assertNull(TaiFunctionPickerModel.build(TaiFunction.VOICE_TYPING, models, remote, catalogue(),
-            Collections.<String>emptySet(), LABELS).accelerator);
+        assertNull(TaiFunctionPickerModel.build(TaiFunction.VOICE_TYPING, models, remote, LABELS).accelerator);
     }
 
     // ----------------------------------------------------------------------------- remote
 
     @Test
-    public void remoteIsAJustASetupLinkWhileNotConfigured() {
-        List<TaiFunctionPickerModel.Entry> remoteEntries = build(TaiFunction.ASSISTANT, env(12, 34, GpuPath.YES)).entries(Section.REMOTE);
-        assertEquals(1, remoteEntries.size());
-        assertTrue(remoteEntries.get(0).setupLink);
-        assertEquals("REMOTE_SETUP", remoteEntries.get(0).title);
+    public void remoteIsNoChoiceWhileNotConfigured() {
+        // Setting one up is Add a model's first row.
+        assertTrue(build(TaiFunction.ASSISTANT, env(12, 34, GpuPath.YES)).entries(Section.REMOTE).isEmpty());
     }
 
     @Test
@@ -291,7 +258,6 @@ public class TaiFunctionPickerModelTest {
         remoteConfigured = true;
         List<TaiFunctionPickerModel.Entry> remoteEntries = build(TaiFunction.APP_CATEGORIES, env(12, 34, GpuPath.YES)).entries(Section.REMOTE);
         assertEquals(1, remoteEntries.size());
-        assertFalse(remoteEntries.get(0).setupLink);
         assertEquals("remote/gpt-x", remoteEntries.get(0).value);
         assertEquals("REMOTE[gpt-x]", remoteEntries.get(0).title);
     }
@@ -313,16 +279,14 @@ public class TaiFunctionPickerModelTest {
         remoteConfigured = true;
         TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
         models.set(TaiFunction.ASSISTANT, "remote/gpt-x");
-        TaiFunctionPickerModel.Model picked = TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote, catalogue(),
-            Collections.<String>emptySet(), LABELS);
+        TaiFunctionPickerModel.Model picked = TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote, LABELS);
         assertTrue(picked.entries(Section.REMOTE).get(0).selected);
         assertFalse(picked.entries(Section.AUTOMATIC).get(0).selected);
         assertNull(picked.accelerator);
 
         models.set(TaiFunction.ASSISTANT, "");
         remotePrefers = true;
-        assertEquals("AUTOMATIC[REMOTE[gpt-x]]", TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote, catalogue(),
-            Collections.<String>emptySet(), LABELS).entries(Section.AUTOMATIC).get(0).title);
+        assertEquals("AUTOMATIC[REMOTE[gpt-x]]", TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models, remote, LABELS).entries(Section.AUTOMATIC).get(0).title);
     }
 
     // ----------------------------------------------------------------------------- without a model
@@ -337,43 +301,6 @@ public class TaiFunctionPickerModelTest {
         assertTrue(build(TaiFunction.ASSISTANT, pong).entries(Section.WITHOUT).isEmpty());
         assertTrue(build(TaiFunction.VOICE_TYPING, pong).entries(Section.WITHOUT).isEmpty());
         assertTrue(build(TaiFunction.EMBEDDINGS, pong).entries(Section.WITHOUT).isEmpty());
-    }
-
-    // ----------------------------------------------------------------------------- get a model
-
-    @Test
-    public void getAModelListsCompatibleCatalogueEntriesNotInstalled() {
-        install(E2B, E2B_BYTES, TaiModelSpec.CAPABILITY_TEXT_CHAT, TaiModelSpec.CAPABILITY_IMAGE_INPUT);
-        List<TaiFunctionPickerModel.Entry> get = build(TaiFunction.ASSISTANT, env(12, 34, GpuPath.YES)).entries(Section.GET);
-        // E2B is here already; speech, voice and search entries are not assistants.
-        assertEquals(Collections.singletonList(E4B), values(get));
-        assertEquals(E4B_BYTES, get.get(0).sizeBytes);
-        assertEquals("FIT_ROOM", get.get(0).detail);
-        assertTrue(get.get(0).warnBackground);
-        assertEquals(Collections.singletonList(TaiTierPolicy.WHISPER_SMALL),
-            values(build(TaiFunction.VOICE_TYPING, env(12, 34, GpuPath.YES)).entries(Section.GET)));
-    }
-
-    @Test
-    public void aBusyDownloadIsLeftOutOfGetAModel() {
-        List<TaiFunctionPickerModel.Entry> get = TaiFunctionPickerModel.build(TaiFunction.ASSISTANT, models(env(12, 34, GpuPath.YES)),
-            remote, catalogue(), Collections.singleton(E4B), LABELS).entries(Section.GET);
-        assertEquals(Collections.singletonList(E2B), values(get));
-    }
-
-    @Test
-    public void tierOneRecommendsNoLlm() {
-        for (TaiFunctionPickerModel.Entry entry : build(TaiFunction.ASSISTANT, env(6, 34, GpuPath.YES)).entries(Section.GET)) {
-            assertFalse(entry.suggested);
-            assertEquals("FIT_BIGGER", entry.detail);
-        }
-    }
-
-    @Test
-    public void aVisionToolIsNeverPickable() {
-        List<TaiFunctionPickerModel.Entry> get = build(TaiFunction.ASSISTANT, env(12, 34, GpuPath.YES)).entries(Section.GET);
-        assertFalse(values(get).contains("u2net"));
-        assertFalse(values(get).contains("depth-anything-3-small"));
     }
 
     // ------------------------------------------------------------------------- the plan's line
@@ -413,7 +340,6 @@ public class TaiFunctionPickerModelTest {
         assertEquals(E2B + " · CPU", line.line);
         assertEquals("PLAN_REASON_PICK", line.reason);
         assertEquals("PLAN_OFFER[GPU, 1.5]", line.offer);
-        assertEquals("gpu", line.offerAccelerator);
     }
 
     @Test
@@ -452,29 +378,5 @@ public class TaiFunctionPickerModelTest {
         install(link, 140L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
         models(env).set(TaiFunction.VOICE_TYPING, gpu);
         assertEquals("CHAIN[" + link + "]", build(TaiFunction.VOICE_TYPING, env).chainLine);
-    }
-
-    private static TaiFunctionModels.Resolution resolution(TaiFunctionModels.Source source, String backend) {
-        ModelInfo info = new ModelInfo("m", 1L, Collections.emptySet(), backend);
-        return new TaiFunctionModels.Resolution("m", "cpu", source, TaiTierPolicy.WithoutModel.NONE,
-            Collections.emptyList(), false, null, info);
-    }
-
-    @Test
-    public void acceleratorTapFollowsTheResolutionSource() {
-        TaiFunctionPickerModel.AcceleratorWrite picked = TaiFunctionPickerModel.acceleratorWrite(
-            resolution(TaiFunctionModels.Source.PICK, TaiModelSpec.BACKEND_MNN_LLM), TaiTierPolicy.ACCEL_GPU);
-        assertNull(picked.modelId);
-        assertEquals(TaiTierPolicy.ACCEL_GPU, picked.value);
-
-        TaiFunctionPickerModel.AcceleratorWrite mnn = TaiFunctionPickerModel.acceleratorWrite(
-            resolution(TaiFunctionModels.Source.AUTOMATIC, TaiModelSpec.BACKEND_MNN_LLM), TaiTierPolicy.ACCEL_GPU);
-        assertEquals("m", mnn.modelId);
-        assertEquals("OpenCL", mnn.value);
-
-        assertEquals("GPU", TaiFunctionPickerModel.acceleratorWrite(
-            resolution(TaiFunctionModels.Source.AUTOMATIC, TaiModelSpec.BACKEND_LITERT_LM), TaiTierPolicy.ACCEL_GPU).value);
-        assertEquals("CPU", TaiFunctionPickerModel.acceleratorWrite(
-            resolution(TaiFunctionModels.Source.AUTOMATIC, TaiModelSpec.BACKEND_LITERT_LM), TaiTierPolicy.ACCEL_CPU).value);
     }
 }

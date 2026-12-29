@@ -100,7 +100,6 @@
     <string name="settings_about_app_header">Приложение</string>
     <string name="settings_about_project_header">Проект</string>
     <string name="settings_accessibility_optional_summary">Только для жестов на главном экране, например блокировки экрана. Shizuku умеет то же без них.</string>
-    <string name="settings_voice_group_speech">Речь</string>
     <string name="settings_voice_group_listening">Прослушивание</string>
     <string name="settings_voice_details_title">Тонкая настройка</string>
     <string name="settings_voice_details_cleanup_title">Когда выполняется</string>

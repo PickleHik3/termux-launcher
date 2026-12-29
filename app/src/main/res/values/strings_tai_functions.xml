@@ -40,17 +40,19 @@
     <string name="tai_fn_line_read_aloud">Reads text out loud</string>
     <string name="tai_fn_line_app_categories">Sorts the app drawer into categories</string>
     <string name="tai_fn_line_embeddings">Finds settings by meaning</string>
-    <string name="tai_fn_model_title">Model</string>
 
     <!-- What a function row says. -->
     <string name="tai_fn_automatic">Automatic (%1$s)</string>
     <string name="tai_fn_automatic_bare">Automatic</string>
     <string name="tai_fn_rules_only">Rules only</string>
     <string name="tai_fn_raw_text">Raw text</string>
+    <string name="tai_fn_raw_text_line">Your words go in as you said them</string>
+    <string name="tai_runs_on_android_summary">Android’s own speech service</string>
+    <string name="tai_runs_on_search_terms">model</string>
+    <string name="tai_runs_on_search_terms_dictation">model speech engine</string>
     <string name="tai_fn_off">Off</string>
     <string name="tai_fn_not_set">Not set · Add a model</string>
     <string name="tai_fn_remote">Online · %1$s</string>
-    <string name="tai_fn_remote_setup">Set up an online model</string>
     <string name="tai_fn_gpu">GPU</string>
     <string name="tai_fn_cpu">CPU</string>
     <string name="tai_fn_level_light">Light</string>
@@ -82,15 +84,9 @@
     <string name="tai_fn_pill_suggested">Suggested</string>
 
     <!-- The picker sheet. -->
-    <string name="tai_fn_sheet_subtitle">Choose the model this feature uses.</string>
-    <string name="tai_fn_section_automatic">Automatic</string>
-    <string name="tai_fn_section_without">Without a model</string>
-    <string name="tai_fn_section_get">Get a model</string>
     <string name="tai_fn_section_extras">Settings</string>
-    <string name="tai_fn_nothing_on_phone">No installed model serves this yet.</string>
     <string name="tai_fn_runs_on">Runs on</string>
     <!-- The feature load plan: how this function runs now, and why. -->
-    <string name="tai_fn_plan_header">How it runs</string>
     <string name="tai_fn_plan_faster">%1$s× faster</string>
     <string name="tai_fn_plan_reason_pick">Your choice</string>
     <string name="tai_fn_plan_reason_measured">Measured on this phone</string>
@@ -101,14 +97,8 @@
     <string name="tai_fn_gpu_retry">Try the GPU again</string>
     <string name="tai_fn_gpu_check">Check the GPU</string>
     <string name="tai_fn_gpu_check_summary">It may run models 3 to 4 times faster than the CPU. The check takes a few minutes.</string>
-    <string name="tai_fn_get_action">Get</string>
-    <string name="tai_fn_get_starting">Starting…</string>
-    <string name="tai_fn_get_started">Downloading</string>
-    <string name="tai_fn_get_size">%1$s · %2$s</string>
-    <string name="tai_fn_voice_title">Voice</string>
-    <string name="tai_fn_speed_title">Speed</string>
     <string name="tai_fn_speed_value">%1$s×</string>
     <string name="tai_fn_window_title">Dictation window</string>
-    <string name="tai_fn_window_value">%1$d seconds · Change</string>
+    <string name="tai_fn_window_value">%1$d seconds</string>
     <string name="tai_fn_device_tier">Tier %1$d</string>
 </resources>
