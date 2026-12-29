@@ -2,7 +2,7 @@
 <!-- Model Centre: Functions | Installed | Get models, and the function picker sheet
      (tai-device-tiers spec section 4). -->
 <resources>
-    <!-- AI features: where answers come from, and what uses them. -->
+    <!-- AI features: what it can do, and the models it runs on. -->
     <string name="tai_sources_header">Models</string>
     <string name="tai_features_header">Features</string>
     <string name="tai_use_first_title">Use first</string>

@@ -39,6 +39,8 @@ public class SettingsRegistryScreensTest {
     static {
         MIGRATED.put("notifications_preferences.xml",
             "app/fragments/settings/termux/NotificationsPreferencesFragment.java");
+        MIGRATED.put("assistant_preferences.xml",
+            "app/fragments/settings/termux/AssistantPreferencesFragment.java");
     }
 
     /** Screens still on their old data store. It only shrinks. */
@@ -197,15 +199,22 @@ public class SettingsRegistryScreensTest {
     }
 
     /** The items of the string array {@code @array/name} in res/values/arrays.xml. */
+    /** The items of a string array, in whichever file of {@code values} declares it. */
     private static List<String> arrayItems(String reference) throws IOException {
         String name = reference.substring(reference.indexOf('/') + 1);
-        String arrays = read(xmlDir().resolveSibling("values").resolve("arrays.xml"));
-        Matcher body = Pattern.compile("<string-array name=\"" + Pattern.quote(name)
-            + "\">(.*?)</string-array>", Pattern.DOTALL).matcher(arrays);
+        Pattern array = Pattern.compile("<string-array name=\"" + Pattern.quote(name)
+            + "\"[^>]*>(.*?)</string-array>", Pattern.DOTALL);
         List<String> items = new ArrayList<>();
-        if (!body.find()) return items;
-        Matcher item = Pattern.compile("<item>(.*?)</item>").matcher(body.group(1));
-        while (item.find()) items.add(item.group(1));
+        try (java.util.stream.Stream<Path> files = Files.list(xmlDir().resolveSibling("values"))) {
+            for (Path file : (Iterable<Path>) files.sorted()::iterator) {
+                if (!file.toString().endsWith(".xml")) continue;
+                Matcher body = array.matcher(read(file));
+                if (!body.find()) continue;
+                Matcher item = Pattern.compile("<item>(.*?)</item>").matcher(body.group(1));
+                while (item.find()) items.add(item.group(1));
+                return items;
+            }
+        }
         return items;
     }
 

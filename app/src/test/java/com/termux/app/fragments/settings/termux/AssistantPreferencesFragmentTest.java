@@ -113,11 +113,11 @@ public class AssistantPreferencesFragmentTest {
     public void thePageSwitchIsHomesAiPageSetting() {
         SettingsRegistry registry = TrmxSettings.registry(context);
         registry.set(SettingDeclarations.HOME_AI_PAGE.id, "false");
-        TwoStatePreference page = open().findPreference("assistant_page");
+        TwoStatePreference page = open().findPreference("terl_ai_page");
         assertFalse(page.isChecked());
         page.setChecked(true);
         assertEquals("true", registry.get(SettingDeclarations.HOME_AI_PAGE.id));
-        assertTrue(((TwoStatePreference) open().findPreference("assistant_page")).isChecked());
+        assertTrue(((TwoStatePreference) open().findPreference("terl_ai_page")).isChecked());
         registry.set(SettingDeclarations.HOME_AI_PAGE.id, "false");
     }
 

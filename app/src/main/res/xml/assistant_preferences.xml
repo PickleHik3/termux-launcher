@@ -5,9 +5,10 @@
     <PreferenceCategory app:key="assistant_page_category">
         <!-- The same setting as Settings › Home › AI page. -->
         <SwitchPreferenceCompat
-            app:key="assistant_page"
+            app:key="terl_ai_page"
             app:title="@string/setting_home_ai_page_name"
-            app:summary="@string/setting_home_ai_page_line"/>
+            app:summary="@string/setting_home_ai_page_line"
+            app:defaultValue="false"/>
         <Preference
             app:key="assistant_model"
             app:title="@string/tai_fn_model_title"
