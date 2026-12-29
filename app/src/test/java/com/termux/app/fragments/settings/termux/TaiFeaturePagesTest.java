@@ -1,0 +1,164 @@
+package com.termux.app.fragments.settings.termux;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.Context;
+
+import androidx.preference.Preference;
+import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.PreferenceGroup;
+import androidx.preference.SwitchPreferenceCompat;
+import androidx.test.core.app.ApplicationProvider;
+
+import com.termux.R;
+import com.termux.ai.TaiFunction;
+import com.termux.ai.TaiFunctionModels;
+import com.termux.ai.TaiSettings;
+import com.termux.app.activities.SettingsActivity;
+import com.termux.app.fragments.settings.SegmentedPillPreference;
+import com.termux.app.fragments.settings.SettingsPickPreference;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+
+/**
+ * The feature pages under Settings › AI on a phone with no model: each has the one "Runs on" list,
+ * with one tick, and what a tap on a line stores.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class TaiFeaturePagesTest {
+    private static final String AUTOMATIC = "tai_runs_on_line:PICK:";
+    private static final String WITHOUT = "tai_runs_on_line:PICK:off";
+    private static final String ANDROID = "tai_runs_on_line:ANDROID:";
+    private static final String ADD = "tai_runs_on_add";
+
+    private final Context context = ApplicationProvider.getApplicationContext();
+
+    @Before
+    public void setUp() {
+        context.getSharedPreferences(TaiSettings.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit();
+        TermuxAppSharedPreferences.build(context).setInAppKeyboardVoicePolishEnabled(false);
+    }
+
+    private PreferenceFragmentCompat open(Class<? extends PreferenceFragmentCompat> page, int title) {
+        SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class,
+            SettingsActivity.createFragmentIntent(context, page, title)).create().start().resume().get();
+        activity.getSupportFragmentManager().executePendingTransactions();
+        PreferenceFragmentCompat fragment =
+            (PreferenceFragmentCompat) activity.getSupportFragmentManager().findFragmentById(R.id.settings);
+        assertEquals(page, fragment.getClass());
+        PreferenceGroup list = fragment.findPreference(TaiRunsOn.KEY_GROUP);
+        assertNotNull("every feature page has the list", list);
+        await(() -> list.getPreferenceCount() > 0);
+        return fragment;
+    }
+
+    /** The list is read and written off the main thread. */
+    private static void await(Callable<Boolean> done) {
+        long deadline = System.currentTimeMillis() + 5_000L;
+        try {
+            while (!done.call()) {
+                assertTrue("timed out", System.currentTimeMillis() < deadline);
+                Thread.sleep(20L);
+                ShadowLooper.idleMainLooper();
+            }
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static List<String> keys(PreferenceFragmentCompat page) {
+        PreferenceGroup list = page.findPreference(TaiRunsOn.KEY_GROUP);
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < list.getPreferenceCount(); i++) out.add(list.getPreference(i).getKey());
+        return out;
+    }
+
+    private static List<String> ticked(PreferenceFragmentCompat page) {
+        PreferenceGroup list = page.findPreference(TaiRunsOn.KEY_GROUP);
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < list.getPreferenceCount(); i++) {
+            Preference row = list.getPreference(i);
+            if (row instanceof SettingsPickPreference && ((SettingsPickPreference) row).isPicked()) out.add(row.getKey());
+        }
+        return out;
+    }
+
+    private static List<String> list(String... keys) {
+        return java.util.Arrays.asList(keys);
+    }
+
+    /** Off, Tidy dictation's page is its switch; on, it lists what can run it, and a tap on a line is the choice. */
+    @Test
+    public void tidyDictationIsASwitchThenAListThatStoresATap() {
+        PreferenceFragmentCompat page = open(TidyDictationPreferencesFragment.class, R.string.tai_fn_name_tidy_dictation);
+        SwitchPreferenceCompat on = page.findPreference(TidyDictationPreferencesFragment.KEY_SWITCH);
+        assertFalse(on.isChecked());
+        assertFalse(page.findPreference(TaiRunsOn.KEY_GROUP).isVisible());
+        assertFalse(page.findPreference("tidy_settings_category").isVisible());
+        assertFalse(page.findPreference(TaiRunsOn.KEY_ADVANCED).isVisible());
+
+        assertTrue(on.callChangeListener(true));
+        assertTrue(TermuxAppSharedPreferences.build(context).isInAppKeyboardVoicePolishEnabled());
+        assertTrue(page.findPreference(TaiRunsOn.KEY_GROUP).isVisible());
+        assertTrue(page.findPreference("tidy_settings_category").isVisible());
+        // Nothing was chosen for the user: Automatic stands, and with no model that is their own words.
+        assertEquals(list(AUTOMATIC, WITHOUT, ADD), keys(page));
+        assertEquals(list(AUTOMATIC), ticked(page));
+
+        page.findPreference(WITHOUT).performClick();
+        await(() -> ticked(page).equals(list(WITHOUT)));
+        assertEquals(TaiFunctionModels.VALUE_OFF, TaiFunctionModels.forContext(context).pick(TaiFunction.TIDY_DICTATION));
+        page.findPreference(AUTOMATIC).performClick();
+        await(() -> ticked(page).equals(list(AUTOMATIC)));
+        assertEquals("", TaiFunctionModels.forContext(context).pick(TaiFunction.TIDY_DICTATION));
+
+        SegmentedPillPreference level = page.findPreference(TidyDictationPreferencesFragment.KEY_LEVEL);
+        assertTrue(level.callChangeListener("light"));
+        assertEquals("light", TermuxAppSharedPreferences.build(context).getInAppKeyboardVoicePolishLevel());
+    }
+
+    /** With no speech model, Dictation is Android's, and the rows about a model of the phone's are not there. */
+    @Test
+    public void dictationWithNoSpeechModelRunsOnAndroid() {
+        PreferenceFragmentCompat page = open(KeyboardVoicePreferencesFragment.class, R.string.settings_keyboard_sub_voice_title);
+        assertEquals(list(ANDROID, ADD), keys(page));
+        assertEquals(list(ANDROID), ticked(page));
+        assertFalse(page.findPreference(VoiceSpeechModelRows.KEY_ACCELERATOR).isVisible());
+        assertFalse(page.findPreference(VoiceSpeechModelRows.KEY_IDLE_UNLOAD).isVisible());
+        assertFalse(page.findPreference(VoiceSpeechModelRows.KEY_WINDOW).isVisible());
+        assertFalse("a heading over nothing is not shown", page.findPreference(TaiRunsOn.KEY_ADVANCED).isVisible());
+        assertNotNull(page.findPreference("keyboard_voice_tidy"));
+        assertNull("the Speech engine row became the list", page.findPreference("keyboard_voice_engine"));
+    }
+
+    /** App categories can be switched off in its list; Search by meaning and Read aloud have Automatic alone. */
+    @Test
+    public void theOtherFeaturePagesListWhatTheyHave() {
+        PreferenceFragmentCompat categories = open(AppCategoriesAiPreferencesFragment.class, R.string.tai_fn_name_app_categories);
+        assertEquals(list(AUTOMATIC, WITHOUT, ADD), keys(categories));
+        assertEquals(1, ticked(categories).size());
+        assertEquals(list(AUTOMATIC, ADD),
+            keys(open(SearchByMeaningPreferencesFragment.class, R.string.tai_fn_name_embeddings)));
+        PreferenceFragmentCompat readAloud = open(ReadAloudPreferencesFragment.class, R.string.read_aloud_title);
+        assertEquals(list(AUTOMATIC, ADD), keys(readAloud));
+        assertEquals(list(AUTOMATIC), ticked(readAloud));
+        assertEquals(list(AUTOMATIC, ADD), keys(open(AssistantPreferencesFragment.class, R.string.tai_fn_name_assistant)));
+    }
+}

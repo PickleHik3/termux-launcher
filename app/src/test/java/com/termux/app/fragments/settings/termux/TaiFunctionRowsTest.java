@@ -236,7 +236,7 @@ public class TaiFunctionRowsTest {
     public void aFeatureWithNothingToRunOnSaysWhatItNeeds() {
         TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
         assertEquals(TaiFunctionRows.State.NEEDS_MODEL, TaiFunctionRows.state(models, plan(models, TaiFunction.ASSISTANT), false, false));
-        assertEquals("the text goes in as it was said: dictation works, so nothing is asked for", TaiFunctionRows.State.OFF,
+        assertEquals("the text goes in as it was said: dictation works, so nothing is asked for", TaiFunctionRows.State.RAW_TEXT,
             TaiFunctionRows.state(models, plan(models, TaiFunction.TIDY_DICTATION), false, false));
         assertEquals(TaiFunctionRows.State.NEEDS_VOICE, TaiFunctionRows.state(models, plan(models, TaiFunction.READ_ALOUD), false, false));
         assertEquals("stays off until there is a model", TaiFunctionRows.State.OFF,
@@ -255,15 +255,17 @@ public class TaiFunctionRowsTest {
     public void tidyDictationNeverAsksForAModel() {
         TaiFunctionModels small = models(env(4, 34, GpuPath.YES));
         assertEquals("a small phone with nothing on it: text goes in as heard, and nothing is asked for",
-            TaiFunctionRows.State.OFF,
+            TaiFunctionRows.State.RAW_TEXT,
             TaiFunctionRows.state(small, plan(small, TaiFunction.TIDY_DICTATION), false, false));
         installGemma();
-        assertEquals("its tier leaves the model at hand alone", TaiFunctionRows.State.OFF,
+        assertEquals("its tier leaves the model at hand alone", TaiFunctionRows.State.RAW_TEXT,
             TaiFunctionRows.state(small, plan(small, TaiFunction.TIDY_DICTATION), false, false));
         TaiFunctionModels big = models(env(12, 34, GpuPath.YES));
         big.set(TaiFunction.TIDY_DICTATION, TaiFunctionModels.VALUE_OFF);
-        assertEquals("the user's own pick", TaiFunctionRows.State.OFF,
+        assertEquals("the user's own pick", TaiFunctionRows.State.RAW_TEXT,
             TaiFunctionRows.state(big, plan(big, TaiFunction.TIDY_DICTATION), false, false));
+        assertEquals("its own switch off is off", TaiFunctionRows.State.OFF,
+            TaiFunctionRows.state(big, plan(big, TaiFunction.TIDY_DICTATION), true, false));
     }
 
     /** Use first is a question only while an online and a local model can both answer something. */

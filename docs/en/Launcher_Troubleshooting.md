@@ -228,8 +228,8 @@ tai models
   request must use the exact id.
 - **`model_not_loaded`.** Turn on **Local API → Load models automatically**, or run `tai load MODEL_ID`.
 - **The model does not load, or the GPU load crashes.** Check `tai runtime` and `tai logs`, then
-  try `tai load MODEL_ID --cpu`. In a function's picker, **Answers look wrong? Use the CPU** does the
-  same for that function.
+  try `tai load MODEL_ID --cpu`. Under **Advanced** on a feature's page, **Answers look wrong? Use the CPU** does the
+  same for that feature.
 - **Not enough memory.** Close other apps, choose the CPU, or use a smaller model.
 - **An MNN model replies with repeated characters.** Run `tai load MODEL_ID --fresh`.
 - **Tools are ignored.** Check that the model lists `tool_use` in `tai models`.
@@ -244,8 +244,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 ## Dictation does not hear or type
 <!-- asked: how do I enable voice dictation | the microphone permission is missing for voice input | install speech model -->
 
-- **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
-  system**: you chose it, there or when the first dictation asked. Choose **On-device** in
+- **The voice key opens Google's (or another) recognizer.** Dictation's **Runs on** is set to
+  **Android**: you chose it, there or when the first dictation asked. Tap a speech model under **Runs on** in
   **Settings → Keyboard & input → Dictation**.
 - **"No speech model installed".** Install one from **Settings → AI → Add a model →
   Speech**.
@@ -265,8 +265,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
   the dictation stops with **Dictation stopped: …**. Close other apps, use a **Base** Whisper
   model, or turn **Tidy dictation** off. A shorter **Unload after** frees the speech model sooner
   between dictations.
-- **The text is "Kept as heard" every time.** Check that **Tidy dictation** is on and that the
-  **Model** picker has a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
+- **The text is "Kept as heard" every time.** Check that **Tidy dictation** is on and that the tick under
+  **Runs on** on its page is before a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
   text**). Dictations under four words are always kept as heard, and commands follow fixed rules.
 
 More in [Dictation](Voice_Input.md).

@@ -126,7 +126,34 @@ public final class SettingsSearchIndex {
                 // One XML that cannot inflate here costs its rows, not the whole search.
             }
         }
-        return new SettingsSearchIndex(entries);
+        return new SettingsSearchIndex(withoutDoors(entries));
+    }
+
+    /**
+     * A row with the title of a page under its own page is that page's door (Settings › AI's "Read
+     * aloud" row, set from code): the two are one result, the page, found by the row's words too.
+     */
+    @NonNull
+    private static List<Entry> withoutDoors(@NonNull List<Entry> entries) {
+        java.util.Map<String, Integer> pages = new java.util.HashMap<>();
+        for (int i = 0; i < entries.size(); i++) {
+            Entry entry = entries.get(i);
+            if (entry.key != null) continue;
+            List<SettingsTree.Screen> path = SettingsTree.path(entry.screenClass);
+            if (path.size() > 1) pages.put(path.get(path.size() - 2).className + '\n' + entry.title, i);
+        }
+        List<Entry> out = new ArrayList<>(entries);
+        java.util.Set<Entry> doors = new java.util.HashSet<>();
+        for (Entry entry : entries) {
+            Integer at = entry.key == null ? null : pages.get(entry.screenClass + '\n' + entry.title);
+            if (at == null) continue;
+            Entry page = out.get(at);
+            String words = page.summaryLower.isEmpty() ? entry.summaryLower : page.summaryLower + " " + entry.summaryLower;
+            out.set(at, new Entry(page.title, words, page.breadcrumb, page.screenClass, null, page.section));
+            doors.add(entry);
+        }
+        out.removeAll(doors);
+        return out;
     }
 
     /**
@@ -183,7 +210,13 @@ public final class SettingsSearchIndex {
             if (row instanceof PreferenceGroup) {
                 // A section hidden in the XML is not offered, so neither are its rows.
                 if (!row.isVisible() || !hasRowsNow(row)) continue;
-                // A section header is not a destination; its rows are.
+                // A section header is not a destination; its rows are. One with search terms of its
+                // own is: a list its page fills in, found by those words and by its heading.
+                String listTerms = row.peekExtras() == null ? null : row.peekExtras().getString("search_terms");
+                if (listTerms != null && row.getTitle() != null && row.getKey() != null) {
+                    out.add(new Entry(row.getTitle().toString(), listTerms, breadcrumb, screen.className, row.getKey(),
+                        screen.section));
+                }
                 collect((PreferenceGroup) row, breadcrumb, screen, out);
                 continue;
             }

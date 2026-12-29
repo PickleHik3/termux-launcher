@@ -1508,8 +1508,8 @@ public class TaiModelCentreFragment extends Fragment
 
     /**
      * The one "Use for..." item: a small chooser of the functions the model can serve. The choice is
-     * written at once and the function's picker sheet opens on it, to adjust GPU or CPU, the extras or
-     * to undo.
+     * written at once, and the model's "Used by" line follows; the feature's page under Settings › AI is
+     * where it is changed back.
      */
     private void showUseFor(@NonNull Context context, @NonNull TaiModelSpec spec) {
         TaiFunctionModels models = functionModels;
@@ -1525,22 +1525,13 @@ public class TaiModelCentreFragment extends Fragment
             .setTitle(getString(R.string.tai_fn_use_for_title, labels.modelName(spec.id)))
             .setItems(names, (dialog, which) -> {
                 TaiFunction function = functions.get(which);
-                models.set(function, spec.id);
-                if (function == TaiFunction.VOICE_TYPING) TaiSpeechModels.activate(new TaiSettings(context), spec.id);
+                if (function == TaiFunction.VOICE_TYPING) TaiRunsOn.dictateWith(context.getApplicationContext(), spec.id);
+                else models.set(function, spec.id);
                 loadInstalled(context);
                 rebuild();
-                TaiFunctionPickerSheet.show(this, function, changed -> onFunctionChanged());
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
-    }
-
-    /** A pick changed in the sheet: the "Used by" lines follow. */
-    private void onFunctionChanged() {
-        Context context = getContext();
-        if (context == null || !isAdded()) return;
-        loadInstalled(context);
-        rebuild();
     }
 
     @Override

@@ -14,7 +14,6 @@ import com.termux.ai.TaiResidency;
 import com.termux.ai.TaiTierPolicy;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -23,11 +22,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What the function picker sheet lists for one function (tai-device-tiers spec §4.3): Automatic,
- * the models on the phone, Remote, the without-a-model choice and the catalogue downloads, with
- * the current choice marked, the GPU or CPU choice for the chat functions and the fallback chain,
- * and on top how the function runs now: its {@link TaiFeaturePlan} in one line, with why.
- * Pure: the sheet only draws it, and a tap writes the entry's {@link Entry#value}.
+ * What a function can run on (tai-device-tiers spec §4.3): Automatic, the models on the phone,
+ * Remote and the without-a-model choice, with the current choice marked, the GPU or CPU choice for
+ * the chat functions, the fallback chain, and how the function runs now: its {@link TaiFeaturePlan}
+ * in one line, with why. Pure: a feature's page draws it as its "Runs on" list
+ * ({@link TaiRunsOnLines}), and a tap writes the entry's {@link Entry#value}. Models that are not
+ * here yet are on Add a model.
  */
 final class TaiFunctionPickerModel {
     private TaiFunctionPickerModel() {}
@@ -59,41 +59,32 @@ final class TaiFunctionPickerModel {
         return new AcceleratorWrite(resolution.modelId, value);
     }
 
-    /** The five sections of the sheet, in order. */
-    enum Section { AUTOMATIC, ON_PHONE, REMOTE, WITHOUT, GET }
+    /** The four kinds of choice, in order. */
+    enum Section { AUTOMATIC, ON_PHONE, REMOTE, WITHOUT }
 
     /** One tappable line. */
     static final class Entry {
         @NonNull final Section section;
         /**
          * What a tap writes with {@link TaiFunctionModels#set}: {@code ""}, a model id, {@code remote/<id>}
-         * or {@code off}. For a {@link Section#GET} entry, the catalogue id to download. Empty for the
-         * remote set-up link.
+         * or {@code off}.
          */
         @NonNull final String value;
         @NonNull final String title;
-        /** The fit line ("Fits this phone"), or a note; may be empty. */
+        /** The fit line ("Fits this phone"), a note, or for Automatic what it would load now; may be empty. */
         @NonNull final String detail;
         final boolean selected;
         /** "May close apps running in the background" belongs beside this model. */
         final boolean warnBackground;
-        final boolean suggested;
-        /** File size, for a download entry; 0 elsewhere. */
-        final long sizeBytes;
-        /** The Remote section's "Set up an online model" link rather than a pick. */
-        final boolean setupLink;
 
         Entry(@NonNull Section section, @NonNull String value, @NonNull String title, @NonNull String detail,
-              boolean selected, boolean warnBackground, boolean suggested, long sizeBytes, boolean setupLink) {
+              boolean selected, boolean warnBackground) {
             this.section = section;
             this.value = value;
             this.title = title;
             this.detail = detail;
             this.selected = selected;
             this.warnBackground = warnBackground;
-            this.suggested = suggested;
-            this.sizeBytes = sizeBytes;
-            this.setupLink = setupLink;
         }
     }
 
@@ -133,7 +124,7 @@ final class TaiFunctionPickerModel {
         }
     }
 
-    /** The whole sheet body for one function. */
+    /** Everything about what one function can run on. */
     static final class Model {
         @NonNull final TaiFunction function;
         @NonNull final Map<Section, List<Entry>> sections;
@@ -160,24 +151,20 @@ final class TaiFunctionPickerModel {
         }
     }
 
-    /**
-     * Builds the sheet for {@code function}. {@code busy} are catalogue ids whose download is already
-     * on its way (left out of Get a model); installed ones are left out by themselves.
-     */
+    /** What {@code function} can run on, with a plan made from the picks alone. */
     @NonNull
     static Model build(@NonNull TaiFunction function, @NonNull TaiFunctionModels models,
-                       @NonNull TaiFunctionModels.Remote remote, @NonNull Collection<TaiFunctionRows.CatalogItem> catalogue,
-                       @NonNull Set<String> busy, @NonNull TaiFunctionRows.Labels labels) {
+                       @NonNull TaiFunctionModels.Remote remote, @NonNull TaiFunctionRows.Labels labels) {
         TaiFeaturePlan plan = TaiFeaturePlan.of(function, models, TaiEvidence.NONE,
             Collections.<TaiResidency.Entry>emptyList(), 0L, false);
-        return build(function, models, remote, catalogue, busy, labels, plan);
+        return build(function, models, remote, labels, plan);
     }
 
     /** As above, with the function's feature load plan as this phone's evidence has it. */
     @NonNull
     static Model build(@NonNull TaiFunction function, @NonNull TaiFunctionModels models,
-                       @NonNull TaiFunctionModels.Remote remote, @NonNull Collection<TaiFunctionRows.CatalogItem> catalogue,
-                       @NonNull Set<String> busy, @NonNull TaiFunctionRows.Labels labels, @NonNull TaiFeaturePlan plan) {
+                       @NonNull TaiFunctionModels.Remote remote, @NonNull TaiFunctionRows.Labels labels,
+                       @NonNull TaiFeaturePlan plan) {
         TaiTierPolicy.Env env = models.env();
         Resolution resolution = models.resolve(function);
         boolean pickIsRemote = resolution.modelId != null && TaiFunctionModels.isRemote(resolution.modelId)
@@ -193,31 +180,28 @@ final class TaiFunctionPickerModel {
         boolean remoteUsable = remote.configured() && !remote.modelId().isEmpty();
 
         // 1. Automatic, with the tier's choice named.
-        sections.put(Section.AUTOMATIC, single(new Entry(Section.AUTOMATIC, "",
-            automaticTitle(models.resolveAutomatic(function), labels), "", automaticSelected, false, false, 0L, false)));
+        Resolution automatic = models.resolveAutomatic(function);
+        sections.put(Section.AUTOMATIC, single(new Entry(Section.AUTOMATIC, "", automaticTitle(automatic, labels),
+            automaticChoice(automatic, labels), automaticSelected, false)));
 
         // 2. On this phone: what is installed and can serve the function.
         List<Entry> onPhone = new ArrayList<>();
         Set<String> here = new HashSet<>();
-        Set<String> skip = new HashSet<>(busy);
         for (ModelInfo info : models.candidates(function)) {
             String base = TaiFunctionRows.stripVision(info.id);
             here.add(base);
-            skip.add(base);
             TaiFunctionRows.Fit fit = TaiFunctionRows.fit(env, base, info.sizeBytes);
             onPhone.add(new Entry(Section.ON_PHONE, base, labels.modelName(base), detail(base, fit, labels),
-                base.equals(pickedBase), TaiTierPolicy.warnsBackground(env, info.sizeBytes), false, info.sizeBytes, false));
+                base.equals(pickedBase), TaiTierPolicy.warnsBackground(env, info.sizeBytes)));
         }
         sections.put(Section.ON_PHONE, onPhone);
 
-        // 3. Remote: one entry when set up (and able), else the set-up link; none for the local-only functions.
+        // 3. Remote: one entry once it is set up (and able); none for the local-only functions. Setting
+        // one up is Add a model's first row.
         List<Entry> remoteEntries = new ArrayList<>();
         if (remoteUsable && TaiFunctionModels.remoteAllowed(function, remote.understandsImages())) {
             remoteEntries.add(new Entry(Section.REMOTE, TaiFunctionModels.REMOTE_PREFIX + remote.modelId(),
-                labels.text(TaiFunctionRows.Msg.REMOTE, remote.modelId()), "", pickIsRemote, false, false, 0L, false));
-        } else if (!remote.configured() && TaiFunctionModels.remoteAllowed(function, true)) {
-            remoteEntries.add(new Entry(Section.REMOTE, "", labels.text(TaiFunctionRows.Msg.REMOTE_SETUP), "",
-                false, false, false, 0L, true));
+                labels.text(TaiFunctionRows.Msg.REMOTE, remote.modelId()), "", pickIsRemote, false));
         }
         sections.put(Section.REMOTE, remoteEntries);
 
@@ -226,24 +210,9 @@ final class TaiFunctionPickerModel {
         TaiFunctionRows.Msg withoutMsg = withoutMessage(function.withoutModel);
         if (withoutMsg != null) {
             without.add(new Entry(Section.WITHOUT, TaiFunctionModels.VALUE_OFF, labels.text(withoutMsg), "",
-                pickIsOff, false, false, 0L, false));
+                pickIsOff, false));
         }
         sections.put(Section.WITHOUT, without);
-
-        // 5. Get a model: compatible catalogue entries that are not here yet.
-        List<Entry> get = new ArrayList<>();
-        if (TaiTierPolicy.platformAllows(env, function)) {
-            for (TaiFunctionRows.CatalogItem item : catalogue) {
-                ModelInfo info = item.info;
-                if (!item.downloadAvailable || skip.contains(info.id) || !TaiFunctionModels.canServe(function, info)) continue;
-                TaiFunctionRows.Fit fit = TaiFunctionRows.fit(env, info.id, info.sizeBytes);
-                boolean chat = function.usesChatModel();
-                get.add(new Entry(Section.GET, info.id, labels.modelName(info.id), detail(info.id, fit, labels),
-                    false, TaiTierPolicy.warnsBackground(env, info.sizeBytes),
-                    TaiFunctionRows.suggested(env, info.id, chat), info.sizeBytes, false));
-            }
-        }
-        sections.put(Section.GET, get);
 
         Accelerator accelerator = null;
         if (function.usesChatModel() && pickIsLocal) {
@@ -319,16 +288,21 @@ final class TaiFunctionPickerModel {
     /** Automatic, with what it would load now named: a model on this phone, the remote model, or the without-model choice. */
     @NonNull
     private static String automaticTitle(@NonNull Resolution automatic, @NonNull TaiFunctionRows.Labels labels) {
+        String choice = automaticChoice(automatic, labels);
+        return choice.isEmpty() ? labels.text(TaiFunctionRows.Msg.AUTOMATIC_BARE)
+            : labels.text(TaiFunctionRows.Msg.AUTOMATIC, choice);
+    }
+
+    /** What Automatic would load now, by itself: the Automatic entry's detail. Empty when the tier names nothing. */
+    @NonNull
+    private static String automaticChoice(@NonNull Resolution automatic, @NonNull TaiFunctionRows.Labels labels) {
         if (automatic.isRemote() && automatic.modelId != null) {
-            return labels.text(TaiFunctionRows.Msg.AUTOMATIC, labels.text(TaiFunctionRows.Msg.REMOTE,
-                automatic.modelId.substring(TaiFunctionModels.REMOTE_PREFIX.length())));
+            return labels.text(TaiFunctionRows.Msg.REMOTE,
+                automatic.modelId.substring(TaiFunctionModels.REMOTE_PREFIX.length()));
         }
-        if (automatic.modelId != null) {
-            return labels.text(TaiFunctionRows.Msg.AUTOMATIC, labels.modelName(TaiFunctionRows.stripVision(automatic.modelId)));
-        }
+        if (automatic.modelId != null) return labels.modelName(TaiFunctionRows.stripVision(automatic.modelId));
         TaiFunctionRows.Msg without = withoutMessage(automatic.without);
-        return without == null ? labels.text(TaiFunctionRows.Msg.AUTOMATIC_BARE)
-            : labels.text(TaiFunctionRows.Msg.AUTOMATIC, labels.text(without));
+        return without == null ? "" : labels.text(without);
     }
 
     @Nullable

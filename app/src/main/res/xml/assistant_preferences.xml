@@ -1,6 +1,7 @@
-<!-- Settings › AI › Assistant: whether it has a page, the model it runs on, what it may do
+<!-- Settings › AI › Assistant: whether it has a page, what it runs on, what it may do
      and how it answers. The last two groups show while an online model answers as an agent. -->
-<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory app:key="assistant_page_category">
         <!-- The AI page switch (home.ai_page): this is its only row. -->
@@ -9,10 +10,14 @@
             app:title="@string/setting_home_ai_page_name"
             app:summary="@string/setting_home_ai_page_line"
             app:defaultValue="false"/>
-        <Preference
-            app:key="assistant_model"
-            app:title="@string/tai_fn_model_title"
-            app:persistent="false"/>
+    </PreferenceCategory>
+
+    <!-- The rows are TaiRunsOn's. -->
+    <PreferenceCategory
+        app:key="tai_runs_on"
+        app:title="@string/tai_fn_runs_on">
+        <!-- Its rows are made on the page (TaiRunsOn); search finds the list by these words. -->
+        <extra android:name="search_terms" android:value="@string/tai_runs_on_search_terms" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -80,6 +85,25 @@
             app:entries="@array/assistant_set_summarise_at_entries"
             app:entryValues="@array/assistant_set_summarise_at_values"
             app:defaultValue="auto"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="tai_runs_on_advanced"
+        app:title="@string/termux_ai_zone_advanced_title">
+        <com.termux.app.fragments.settings.SegmentedPillPreference
+            app:key="tai_runs_on_processor"
+            app:isPreferenceVisible="false"
+            app:title="@string/speech_model_accelerator_title"
+            app:persistent="false"/>
+        <Preference
+            app:key="tai_runs_on_gpu_verdict"
+            app:isPreferenceVisible="false"
+            app:persistent="false"/>
+        <Preference
+            app:key="tai_runs_on_check"
+            app:isPreferenceVisible="false"
+            app:title="@string/tai_fn_check_offer"
+            app:persistent="false"/>
     </PreferenceCategory>
 
     <PreferenceCategory app:key="assistant_chats_category">

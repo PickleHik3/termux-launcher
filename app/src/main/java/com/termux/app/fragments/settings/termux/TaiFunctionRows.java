@@ -49,9 +49,15 @@ final class TaiFunctionRows {
         NOT_SET,
         /** "Online · %s". */
         REMOTE,
-        /** "Set up an online model". */
-        REMOTE_SETUP,
         GPU, CPU,
+        /** Where a choice of a feature's "Runs on" list is: "Local", "Online". */
+        LOCAL, ONLINE,
+        /** Under "Raw text": "Your words go in as you said them". */
+        RAW_TEXT_LINE,
+        /** Under Automatic while nothing here can run the feature: "Needs a model", "Needs a voice". */
+        NEEDS_MODEL, NEEDS_VOICE,
+        /** "May close apps running in the background". */
+        BACKGROUND_WARNING,
         FIT_FITS, FIT_ROOM, FIT_BIGGER,
         /** "Used by: %s". */
         USED_BY,
@@ -137,7 +143,7 @@ final class TaiFunctionRows {
      * user's, or a feature that stays off until asked for); a feature that is wanted and has nothing to
      * run on says what it needs.
      */
-    enum State { ONLINE, LOCAL, ANDROID, RULES, OFF, NEEDS_MODEL, NEEDS_VOICE }
+    enum State { ONLINE, LOCAL, ANDROID, RULES, RAW_TEXT, OFF, NEEDS_MODEL, NEEDS_VOICE }
 
     /**
      * @param switchedOff the feature's own switch is off
@@ -155,10 +161,10 @@ final class TaiFunctionRows {
             default: break;
         }
         if (plan.without == TaiTierPolicy.WithoutModel.OFF) return State.OFF;
-        // Tidy dictation without a model passes the text on as it was said, and dictation works. That is
-        // "off", whoever chose it: the row never asks for a model, and one is the user's to pick on its
-        // page (decided 2026-12-29: no choice is pressed on them).
-        if (plan.without == TaiTierPolicy.WithoutModel.RAW_TEXT) return State.OFF;
+        // Tidy dictation without a model passes the text on as it was said, and dictation works. The row
+        // says so in the words its page has for that choice, whoever made it: it never asks for a model,
+        // and one is the user's to pick on its page (decided 2026-12-29: no choice is pressed on them).
+        if (plan.without == TaiTierPolicy.WithoutModel.RAW_TEXT) return State.RAW_TEXT;
         return plan.feature == TaiFunction.READ_ALOUD ? State.NEEDS_VOICE : State.NEEDS_MODEL;
     }
 

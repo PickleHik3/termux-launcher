@@ -134,7 +134,6 @@
     <string name="settings_accessibility_optional_summary">Only for Home gestures, such as locking the screen. Shizuku works too.</string>
 
     <!-- Voice input page -->
-    <string name="settings_voice_group_speech">Speech</string>
     <string name="settings_voice_group_listening">Listening</string>
     <string name="settings_voice_details_title">Fine-tuning</string>
     <string name="settings_voice_details_cleanup_title">When it runs</string>

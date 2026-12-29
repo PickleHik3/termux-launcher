@@ -45,9 +45,14 @@ final class TaiFunctionLabels implements TaiFunctionRows.Labels {
             case OFF: return R.string.tai_fn_off;
             case NOT_SET: return R.string.tai_fn_not_set;
             case REMOTE: return R.string.tai_fn_remote;
-            case REMOTE_SETUP: return R.string.tai_fn_remote_setup;
             case GPU: return R.string.tai_fn_gpu;
             case CPU: return R.string.tai_fn_cpu;
+            case LOCAL: return R.string.tai_answer_local;
+            case ONLINE: return R.string.tai_answer_online;
+            case RAW_TEXT_LINE: return R.string.tai_fn_raw_text_line;
+            case NEEDS_MODEL: return R.string.tai_answer_needs_model;
+            case NEEDS_VOICE: return R.string.tai_answer_needs_voice;
+            case BACKGROUND_WARNING: return R.string.tai_fn_background_warning;
             case FIT_FITS: return R.string.tai_fn_fit_fits;
             case FIT_ROOM: return R.string.tai_fn_fit_room;
             case FIT_BIGGER: return R.string.tai_fn_fit_bigger;

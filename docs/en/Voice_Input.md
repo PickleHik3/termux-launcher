@@ -5,11 +5,12 @@ Dictation turns speech into text on the phone. What you say collects in a small 
 right until you move it; nothing is typed while you speak. When you stop, you decide what happens to
 the text: type it once at the cursor, copy it, or throw it away.
 
-There are two engines, chosen in **Settings → Keyboard & input → Dictation → Speech engine**.
-**On-device** runs a speech model you download (Whisper or Parakeet) in the launcher's own AI
+What takes your speech is the list under **Runs on** in **Settings → Keyboard & input → Dictation**
+(the same page as **Settings → AI → Dictation**): the tick is before the one in use, and a tap on another
+line changes it. A speech model you download (Whisper or Parakeet) runs in the launcher's own AI
 runtime, and the audio never leaves the phone. (The text can, if you have set up an online model: see
-[Cleanup](#cleanup).) **Android system** hands the microphone to the
-phone's own recognizer, which types its result straight away. The first time you dictate, the
+[Cleanup](#cleanup).) **Android** hands the microphone to the
+phone's own recognizer, which types its result straight away. **Add a model** opens the models to get. The first time you dictate, the
 launcher asks which one you want.
 
 ## Quick start
@@ -35,7 +36,7 @@ launcher asks which one you want.
 - **The Dictation key**, `tool:voice.dictate` (**Dictation**), starts or stops a dictation on Home,
   Terminal and Display, with the keyboard up, down, or not the launcher's at all. It is not on the
   row out of the box; add a **Dictation** button to the Dock in edit mode.
-- **The Android recognizer.** With **Speech engine** set to **Android system**, both keys open the
+- **The Android recognizer.** With **Runs on** set to **Android**, both keys open the
   phone's recognizer and its result is typed directly, without the card. It also takes over when
   the on-device engine cannot start; see [Cleanup](#cleanup) for what that means for your words.
 
@@ -113,14 +114,15 @@ six" becomes "at six"). It keeps your points and adds nothing you did not say. C
 words show in the accent colour and removed words struck through; **Insert** and **Copy** use the
 plain cleaned text.
 
-The settings are in the **Tidy dictation** group of **Settings → Keyboard & input → Dictation**:
+The settings are on **Settings → AI → Tidy dictation**, which the Dictation page's **Tidy dictation** row
+also opens. Switched off, the page is its switch alone:
 
 | Setting | Choices | Default |
 | --- | --- | --- |
 | **Tidy dictation** | on or off | on |
-| **Model** | Opens the **Tidy dictation** picker: **Automatic**, an installed model, the **Online** model, or **Raw text** (no model) | Automatic |
+| **Runs on** | **Automatic**, an installed model (**Local**), the online model (**Online**), or **Raw text** (no model) | Automatic |
 | **Level** | **Light**: one cleaned-up paragraph. **Polished**: also paragraphs and lists | Polished |
-| **Fine-tuning** (under **Listening**) | What cleanup does, and shell commands | |
+| **Fine-tuning** (on the Dictation page) | What cleanup does, and shell commands | |
 
 **Automatic** uses Gemma 4 E2B, then E4B, then raw text. On a phone with 6 GB of RAM or less it
 means **Raw text**. Once an online model is set up, Automatic uses that one instead of raw text. The model loads while you speak, so the pass at the end does not wait for it.
@@ -129,9 +131,9 @@ natural pauses while you talk, so your cleaned text is ready a moment after you 
 shows what you said until then.
 Both levels use the cleanup model.
 
-**When your words go online.** With the **On-device** engine the sound never leaves the phone, and without
+**When your words go online.** With a speech model on the phone the sound never leaves it, and without
 an [online model](On_Device_AI.md#online-model) the text does not either. With an online model, the text is
-sent to its service when you pick it here. With **Model** on **Automatic** it is also sent:
+sent to its service when you pick it under **Runs on**. On **Automatic** it is also sent:
 
 - when **Use first** is **Online**;
 - always on a phone with 6 GB of RAM or less;
@@ -144,7 +146,7 @@ the text is left as heard. **Raw text**, or **Tidy dictation** off, keeps it the
 The phone's own recognizer is different: it gets the sound itself, and its maker decides whether that goes
 online. You use it:
 
-- with **Android system**, **Use Google's** or **Use the phone's**;
+- with **Android** under **Runs on**, **Use Google's** or **Use the phone's**;
 - when you swipe up on Enter and hold;
 - when the on-device engine cannot start: the microphone was refused or would not open, the phone cannot
   run a speech model, or, with the voice key, the model did not load.
@@ -201,12 +203,12 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
   quietest moment and carries on as the next.
 - Whisper opens an install sheet for the size, the language and the window; Parakeet installs as it
   is. The first speech model to finish becomes the one in use. With several installed, choose with
-  **Use for…** on the model's page under **AI → Models**, or **Settings → Keyboard & input → Dictation → Speech model**, which
-  also offers **Change window**. **Unload after** on the Dictation page is how long the model stays in
-  memory (2 minutes by default).
-- **Runs on** (Speech model) chooses **Auto**, **CPU** or, where the phone can, **GPU**. The GPU uses less
+  **Use for…** on the model's page under **AI → Models**, or under **Runs on** on the Dictation page.
+  **Advanced** at that page's end has **Dictation window**, and **Unload after**, which is how long the
+  model stays in memory (2 minutes by default).
+- **Processor** (Advanced) chooses **Auto**, **CPU** or, where the phone can, **GPU**. The GPU uses less
   battery and may be slower.
-- **Voice language** (Speech group) applies to the multilingual Whisper models only.
+- **Voice language** (Settings) applies to the multilingual Whisper models only.
   **Auto-detect** listens to your first phrase and keeps that language for the rest of the
   dictation. Until it is sure, it uses your keyboard layout's language, then your phone's. When it
   hears a language other than those, the card names it beside Listening. Parakeet detects the
@@ -215,7 +217,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
 ## Listening settings
 <!-- asked: how do i make it stop listening after silence | it hears the tv when i am talking | mic sensitivity setting -->
 
-In the **Listening** group of **Settings → Keyboard & input → Dictation**:
+On **Settings → Keyboard & input → Dictation**, the first three under **Fine-tuning**:
 
 | Setting | Choices | Default |
 | --- | --- | --- |

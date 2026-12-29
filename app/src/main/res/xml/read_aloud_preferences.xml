@@ -1,27 +1,49 @@
-<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <!-- The voice and speed Read aloud, tai speak and the API use when a request names none, and a
-         sample to hear them. The model row takes the place of the first one once a voice model is here. -->
-    <Preference
-        app:key="speech_output_missing"
-        app:title="@string/speech_output_missing_title"
-        app:summary="@string/speech_output_missing_summary"
-        app:persistent="false"/>
-    <Preference
-        app:key="speech_output_model"
-        app:title="@string/speech_output_model_title"
-        app:persistent="false"/>
-    <Preference
-        app:key="speech_output_voice"
-        app:title="@string/speech_output_voice_title"
-        app:persistent="false"/>
-    <Preference
-        app:key="speech_output_speed"
-        app:title="@string/speech_output_speed_title"
-        app:persistent="false"/>
-    <Preference
-        app:key="speech_output_sample"
-        app:title="@string/speech_output_sample_title"
-        app:summary="@string/speech_output_sample_summary"
-        app:persistent="false"/>
+    <!-- Settings › AI › Read aloud: the voice model it runs on (the rows are TaiRunsOn's), then the
+         voice and speed Read aloud, tai speak and the API use when a request names none, and a sample
+         to hear them. -->
+    <com.termux.app.fragments.settings.SettingsFootnotePreference
+        app:key="tai_feature_lede"
+        app:summary="@string/tai_fn_line_read_aloud" />
+
+    <PreferenceCategory
+        app:key="tai_runs_on"
+        app:title="@string/tai_fn_runs_on">
+        <!-- Its rows are made on the page (TaiRunsOn); search finds the list by these words. -->
+        <extra android:name="search_terms" android:value="@string/tai_runs_on_search_terms" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="speech_output_category"
+        app:title="@string/tai_fn_section_extras">
+        <ListPreference
+            app:key="speech_output_voice"
+            app:title="@string/speech_output_voice_title"
+            app:dialogTitle="@string/speech_output_voice_title"
+            app:useSimpleSummaryProvider="true"
+            app:persistent="false"/>
+        <ListPreference
+            app:key="speech_output_speed"
+            app:title="@string/speech_output_speed_title"
+            app:dialogTitle="@string/speech_output_speed_title"
+            app:useSimpleSummaryProvider="true"
+            app:persistent="false"/>
+        <Preference
+            app:key="speech_output_sample"
+            app:title="@string/speech_output_sample_title"
+            app:summary="@string/speech_output_sample_summary"
+            app:persistent="false"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="tai_runs_on_advanced"
+        app:title="@string/termux_ai_zone_advanced_title">
+        <Preference
+            app:key="tai_runs_on_check"
+            app:isPreferenceVisible="false"
+            app:title="@string/tai_fn_check_offer"
+            app:persistent="false" />
+    </PreferenceCategory>
 </PreferenceScreen>

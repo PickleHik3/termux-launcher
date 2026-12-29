@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › AI › App categories: what sorts the app drawer into categories. The rows under
+     "Runs on" are TaiRunsOn's. -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <com.termux.app.fragments.settings.SettingsFootnotePreference
+        app:key="tai_feature_lede"
+        app:summary="@string/tai_fn_line_app_categories" />
+
+    <PreferenceCategory
+        app:key="tai_runs_on"
+        app:title="@string/tai_fn_runs_on">
+        <!-- Its rows are made on the page (TaiRunsOn); search finds the list by these words. -->
+        <extra android:name="search_terms" android:value="@string/tai_runs_on_search_terms" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="tai_runs_on_advanced"
+        app:title="@string/termux_ai_zone_advanced_title">
+        <com.termux.app.fragments.settings.SegmentedPillPreference
+            app:key="tai_runs_on_processor"
+            app:isPreferenceVisible="false"
+            app:title="@string/speech_model_accelerator_title"
+            app:persistent="false" />
+        <Preference
+            app:key="tai_runs_on_gpu_verdict"
+            app:isPreferenceVisible="false"
+            app:persistent="false" />
+        <Preference
+            app:key="tai_runs_on_check"
+            app:isPreferenceVisible="false"
+            app:title="@string/tai_fn_check_offer"
+            app:persistent="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

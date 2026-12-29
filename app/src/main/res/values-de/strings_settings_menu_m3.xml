@@ -100,7 +100,6 @@
     <string name="settings_about_app_header">App</string>
     <string name="settings_about_project_header">Projekt</string>
     <string name="settings_accessibility_optional_summary">Nur für Gesten auf Home, etwa zum Sperren des Bildschirms. Shizuku kann dasselbe ohne sie.</string>
-    <string name="settings_voice_group_speech">Sprache</string>
     <string name="settings_voice_group_listening">Zuhören</string>
     <string name="settings_voice_details_title">Feineinstellung</string>
     <string name="settings_voice_details_cleanup_title">Wann es läuft</string>

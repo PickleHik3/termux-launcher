@@ -57,10 +57,11 @@ public class AssistantPreferencesFragmentTest {
         activity.getSupportFragmentManager().executePendingTransactions();
         PreferenceFragmentCompat page =
             (PreferenceFragmentCompat) activity.getSupportFragmentManager().findFragmentById(R.id.settings);
-        // The model row and the chat count are read off the main thread: let that end before the test
+        // What it runs on and the chat count are read off the main thread: let that end before the test
         // does, so the chat store is not opened under an app that is being taken down.
         long deadline = System.currentTimeMillis() + 5_000L;
-        while (page.findPreference("assistant_model").getSummary() == null && System.currentTimeMillis() < deadline) {
+        androidx.preference.PreferenceGroup runsOn = page.findPreference(TaiRunsOn.KEY_GROUP);
+        while (runsOn.getPreferenceCount() == 0 && System.currentTimeMillis() < deadline) {
             try {
                 Thread.sleep(20L);
             } catch (InterruptedException e) {

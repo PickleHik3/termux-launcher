@@ -19,7 +19,7 @@ import androidx.preference.PreferenceManager;
 
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
-import com.termux.ai.TaiFunction;
+import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.launcher.data.LauncherCategoryPasteNotification;
 import com.termux.app.launcher.data.LauncherCategorySortPlan;
@@ -264,8 +264,13 @@ public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragme
                 if (current == null) return;
                 CategorySortDialogs.showChooser(current, preview,
                     () -> startSort(current, preview.onDevicePlan, true),
-                    // The old model choice is an entry to the function's picker sheet.
-                    () -> TaiFunctionPickerSheet.show(this, TaiFunction.APP_CATEGORIES),
+                    // The model is chosen on the feature's page.
+                    () -> {
+                        if (getActivity() instanceof SettingsActivity) {
+                            ((SettingsActivity) getActivity()).openScreen(AppCategoriesAiPreferencesFragment.class,
+                                R.string.tai_fn_name_app_categories, null);
+                        }
+                    },
                     () -> updateRefreshSummary(current));
             });
         });

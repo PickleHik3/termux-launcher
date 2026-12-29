@@ -133,7 +133,8 @@ public final class SettingsLayoutUtils {
             || preference instanceof TaiServicePreference
             || preference instanceof SettingsFootnotePreference
             || preference instanceof TaiModelCentreRowPreference
-            || preference instanceof TaiModelPreference) {
+            || preference instanceof TaiModelPreference
+            || preference instanceof SettingsPickPreference) {
             return;
         }
 
