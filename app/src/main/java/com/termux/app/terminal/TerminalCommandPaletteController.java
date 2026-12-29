@@ -2576,6 +2576,11 @@ public final class TerminalCommandPaletteController
         collapse();
     }
 
+    @Override
+    public void onSwipedDown() {
+        collapse();
+    }
+
     // ----- the Glance line ------------------------------------------------------------------
 
     /** Takes the Glance reading for this show, when the line is on and there is a source. */
