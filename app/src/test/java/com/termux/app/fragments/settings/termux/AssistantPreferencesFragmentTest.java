@@ -105,20 +105,15 @@ public class AssistantPreferencesFragmentTest {
         }
     }
 
-    /**
-     * The switch here is Settings › Home's AI page setting, not a second one. Read through the
-     * registry, which outlives a test's app and so its preferences.
-     */
+    /** The switch here is Settings › Home's AI page setting, not a second one. */
     @Test
     public void thePageSwitchIsHomesAiPageSetting() {
-        SettingsRegistry registry = TrmxSettings.registry(context);
-        registry.set(SettingDeclarations.HOME_AI_PAGE.id, "false");
         TwoStatePreference page = open().findPreference("terl_ai_page");
         assertFalse(page.isChecked());
         page.setChecked(true);
-        assertEquals("true", registry.get(SettingDeclarations.HOME_AI_PAGE.id));
+        assertEquals("true", TrmxSettings.registry(context).get(SettingDeclarations.HOME_AI_PAGE.id));
+        assertTrue("where the launcher reads it", TermuxAppSharedPreferences.build(context).isTrmxAiPageEnabled());
         assertTrue(((TwoStatePreference) open().findPreference("terl_ai_page")).isChecked());
-        registry.set(SettingDeclarations.HOME_AI_PAGE.id, "false");
     }
 
     /** What the Assistant may send is asked for here, and kept with the service it was said of. */
