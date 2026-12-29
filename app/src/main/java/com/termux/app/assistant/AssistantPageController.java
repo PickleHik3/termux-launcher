@@ -873,6 +873,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void retry(long messageId) {
+        // The same answer again: if it fails once more, that is news.
+        if (closedFailure == messageId) closedFailure = 0L;
         AssistantMessage m = conversation.snapshot().find(messageId);
         AssistantRows.ErrorKind kind = m != null && AssistantMessage.STATE_ERROR.equals(m.state)
             ? AssistantRows.errorKind(m.errorCode) : null;

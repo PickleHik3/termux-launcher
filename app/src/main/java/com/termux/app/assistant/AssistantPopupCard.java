@@ -127,9 +127,10 @@ final class AssistantPopupCard {
         else owner.getLocationInWindow(corner);
         int pageLeft = corner[0], pageRight = corner[0] + owner.getWidth();
         if (owner.getWidth() > 0 && (from.left >= pageRight || from.right <= pageLeft)) {
-            top = Math.max(room.top + edge, Math.min(from.centerY() - wanted / 2, room.bottom - gap - wanted));
+            int foot = Math.min(room.bottom, corner[1] + owner.getHeight()) - gap;
+            top = Math.max(room.top + edge, Math.min(from.centerY() - wanted / 2, foot - wanted));
             int beside = from.left >= pageRight ? pageRight - gap - width : pageLeft + gap;
-            return new Rect(beside, top, beside + width, Math.min(top + wanted, room.bottom - gap));
+            return new Rect(beside, top, beside + width, Math.min(top + wanted, foot));
         }
         if (from.centerY() < room.centerY()) {
             top = from.bottom + gap;
