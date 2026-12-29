@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,6 +144,41 @@ final class ConversationFakes {
             calls.add("hold " + chatId + " " + text);
             return accept;
         }
+
+        /** The answer being written takes what is sent into it. */
+        boolean steers;
+        final List<String> queue = new ArrayList<>();
+        final Map<Long, List<AssistantEngine.Steered>> steered = new HashMap<>();
+
+        /** Its model gets the oldest that waits. */
+        void delivers() {
+            steered.computeIfAbsent(generatingMessage, id -> new ArrayList<>()).add(new AssistantEngine.Steered(queue.remove(0), 0, 0));
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onQueueChanged(generatingChat);
+        }
+
+        @Override public boolean steer(long chatId, @NonNull String text) {
+            if (!steers || !isGenerating(chatId)) return false;
+            calls.add("steer " + chatId + " " + text);
+            queue.add(text);
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onQueueChanged(chatId);
+            return true;
+        }
+
+        @NonNull @Override public List<String> queuedSteers(long chatId) { return new ArrayList<>(queue); }
+
+        @Override public boolean takeBack(long chatId, @NonNull String text) {
+            boolean gone = queue.remove(text);
+            if (gone) for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onQueueChanged(chatId);
+            return gone;
+        }
+
+        @NonNull @Override public List<String> clearSteers(long chatId) {
+            List<String> gone = new ArrayList<>(queue);
+            queue.clear();
+            return gone;
+        }
+
+        @NonNull @Override public Map<Long, List<AssistantEngine.Steered>> steeredIn(long chatId) { return new HashMap<>(steered); }
 
         @Override public boolean retry(long messageId) {
             calls.add("retry " + messageId);

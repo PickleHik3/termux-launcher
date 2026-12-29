@@ -403,6 +403,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.generatingId = snap.generatingId;
         rc.liveText = snap.liveText;
         rc.sending = snap.pending;
+        rc.queued = snap.queued;
+        rc.steered = snap.steered;
         AssistantCards cards = AssistantCards.shared();
         cards.adopt(snap.messages);
         if (cards.anyApplied()) cards.refreshAll(registry());
@@ -828,8 +830,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             moodEvent(AppMoodEvents.SEND);
             bot.onSend();
         } else {
-            AssistantComposer composer = chatView.composer();
-            composer.setText(refusedBack(text, composer.text()));
+            backToField(text);
         }
         render();
     }
@@ -855,9 +856,21 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onStop() {
+        // What waits to go into the answer would be asked at once: it goes back to where it was typed.
+        backToField(String.join("\n", conversation.takeAllBack()));
         conversation.stop();
         bot.endSpeech();
         updateFace();
+    }
+
+    @Override
+    public void takeBack(@NonNull String text) {
+        if (conversation.takeBack(text)) backToField(text);
+    }
+
+    private void backToField(@NonNull String text) {
+        AssistantComposer composer = chatView.composer();
+        if (!text.isEmpty()) composer.setText(refusedBack(text, composer.text()));
     }
 
     @Override

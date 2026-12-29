@@ -227,8 +227,8 @@ final class AssistantComposer extends FrameLayout {
         });
         button.setOnClickListener(v -> {
             if (listener == null) return;
-            if (generating) listener.onStop();
-            else if (hasText()) submit();
+            if (hasText()) submit();
+            else if (generating) listener.onStop();
             else listener.onMic();
         });
         share.setOnClickListener(v -> {
@@ -533,8 +533,9 @@ final class AssistantComposer extends FrameLayout {
         if (field.getPaddingStart() != start || field.getPaddingTop() != over) {
             field.setPaddingRelative(start, over, AssistantUi.dp(this, 4), over);
         }
-        boolean stops = generating, sends = !stops && text;
-        int does = stops ? 1 : sends ? 2 : 3;
+        // One button: what is typed can be sent while an answer is written, and with nothing typed it stops that.
+        boolean stops = generating && !text;
+        int does = stops ? 1 : text ? 2 : 3;
         // Asked at every letter, and it changes at the first.
         if (does == buttonDoes) return;
         buttonDoes = does;
@@ -548,8 +549,8 @@ final class AssistantComposer extends FrameLayout {
         int pad = AssistantUi.dp(this, (LINE_DP - 22) / 2f);
         button.setPadding(pad, pad, pad, pad);
         AssistantUi.tint(button, stops ? palette.onSurface : palette.onPrimary);
-        button.setImageResource(stops ? R.drawable.ic_assistant_stop : sends ? R.drawable.ic_assistant_send : R.drawable.ic_assistant_mic);
-        button.setContentDescription(getContext().getString(stops ? R.string.assistant_stop : sends ? R.string.assistant_send
+        button.setImageResource(stops ? R.drawable.ic_assistant_stop : text ? R.drawable.ic_assistant_send : R.drawable.ic_assistant_mic);
+        button.setContentDescription(getContext().getString(stops ? R.string.assistant_stop : text ? R.string.assistant_send
             : R.string.assistant_dictate));
     }
 
@@ -582,9 +583,9 @@ final class AssistantComposer extends FrameLayout {
         return pressed;
     }
 
-    /** Sends the field's text when it is not blank and no answer streams: what Send does, and Enter. */
+    /** Sends the field's text when it is not blank: what Send does, and Enter. */
     void submit() {
-        if (listener == null || generating) return;
+        if (listener == null) return;
         String text = text();
         if (!text.trim().isEmpty()) listener.onSend(text.trim());
     }
@@ -636,7 +637,7 @@ final class AssistantComposer extends FrameLayout {
 
     boolean isDocked() { return docked; }
 
-    /** The round button stops while an answer is written. */
+    /** An answer is written: the round button stops it while the field is empty. */
     void setGenerating(boolean generating) {
         if (this.generating == generating) return;
         this.generating = generating;

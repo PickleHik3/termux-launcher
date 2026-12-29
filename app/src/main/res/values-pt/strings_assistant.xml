@@ -27,6 +27,9 @@
     <string name="assistant_waiting_stop">Parar essa resposta</string>
     <string name="assistant_waiting_open">Abrir esse chat</string>
     <string name="assistant_waiting_chats">Ver chats</string>
+    <string name="assistant_waiting_this">Esperando esta resposta terminar</string>
+    <string name="assistant_queued">Entra depois desta etapa</string>
+    <string name="assistant_queued_back">Retirar</string>
     <string name="assistant_chat_works">Trabalhando</string>
     <string name="assistant_chat_asks">Aguarda sua resposta</string>
     <string name="assistant_chat_waits">Esperando</string>

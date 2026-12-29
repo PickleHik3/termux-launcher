@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB, MISSED }
+    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB, MISSED, QUEUED }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
@@ -190,12 +190,12 @@ public final class AssistantRows {
             return row;
         }
 
-        /** The one line for all of {@code job} and the words between its steps. */
+        /** The one line for steps {@code from} to {@code to} of {@code whole} and the words between them, in part {@code part} of the answer. */
         @NonNull
-        static Row ofWork(long messageId, @NonNull AssistantJob job, boolean unfolded, @NonNull Context context) {
-            Row row = ofJob(messageId, job, 0, job.steps.size(), false, context);
-            Row work = new Row(Type.JOB, messageId, "", false, false, false, false, null, false, "w" + messageId);
-            work.job = job;
+        static Row ofWork(long messageId, @NonNull AssistantJob whole, int from, int to, int part, boolean unfolded, @NonNull Context context) {
+            Row row = ofJob(messageId, whole, from, to, false, context);
+            Row work = new Row(Type.JOB, messageId, "", false, false, false, false, null, false, "w" + messageId + (part == 0 ? "" : "v" + part));
+            work.job = row.job;
             work.jobStep = row.jobStep;
             work.folds = true;
             work.unfolded = unfolded;
@@ -212,7 +212,6 @@ public final class AssistantRows {
             Row row = new Row(type, messageId, words, streaming, last && stopped, last && copyShare, last && retry, error, offerE2b, key,
                 last ? durationMs : 0L, ttftMs, tokens, first ? thinking : "", thinkingMs, first && thinkingLive);
             row.copies = text;
-            row.goesOn = !first;
             return row;
         }
 
@@ -247,6 +246,10 @@ public final class AssistantRows {
         @Nullable public String liveText;
         /** Questions just handed to the engine that the store does not hold yet, oldest first. */
         @NonNull public List<String> sending = Collections.emptyList();
+        /** Sent into the answer being written, and not with its model yet, oldest first. */
+        @NonNull public List<String> queued = Collections.emptyList();
+        /** What was sent into an answer and is with its model, by answer. */
+        @NonNull java.util.Map<Long, List<AssistantEngine.Steered>> steered = Collections.emptyMap();
         /** The answer whose failure or question stands in the field, which has no row then; 0 for none. */
         public long saidInField;
         /** Gemma E2B is on the phone and the chat model is not it: memory errors offer it. */
@@ -373,9 +376,14 @@ public final class AssistantRows {
                     if (r.type == Type.ANSWER) rows.set(j, r.withThinking(thinking, thinkingMs, thinkingLive));
                 }
             }
-            if (job.isAmongWords()) placeSteps(rows, before, m.id, text, job, live, context);
+            List<AssistantEngine.Steered> sent = context.steered.get(m.id);
+            if (sent == null || AssistantMessage.STATE_WAITING.equals(state)) sent = Collections.emptyList();
+            if (job.isAmongWords() || !sent.isEmpty() && job.isEmpty()) placeSteps(rows, before, m.id, text, job, sent, live, context);
             else if (!job.isEmpty() && !onlyAsks(job, 0, live)) rows.add(Row.ofJob(m.id, job, 0, job.steps.size(), live, context));
             if (missed != null && missed.shows(newest) && m.id != context.saidInField) rows.add(Row.ofMissed(m.id, missed, text, live, newest));
+        }
+        for (int i = 0; i < context.queued.size(); i++) {
+            rows.add(new Row(Type.QUEUED, 0, context.queued.get(i), false, false, false, false, null, false, "k" + i));
         }
         for (int i = 0; i < context.sending.size(); i++) {
             rows.add(new Row(Type.USER, 0, context.sending.get(i), false, false, false, false, null, false, "s" + i));
@@ -384,42 +392,81 @@ public final class AssistantRows {
     }
 
     /**
-     * Puts the steps where the answer took them: the words before them, the steps, its next words. {@code at}
-     * is where the answer's rows begin, with the one of all its words if it has that.
+     * Puts the steps, and what the user sent into the answer, where the answer took them: the words before
+     * them, the steps, its next words. {@code at} is where the answer's rows begin, with the one of all its
+     * words if it has that. What the user sent parts the answer: each part folds its own work, and what they
+     * said stands between, never in a fold.
      */
     private static void placeSteps(@NonNull List<Row> rows, int at, long messageId, @NonNull String text, @NonNull AssistantJob job,
-                                   boolean live, @NonNull Context context) {
+                                   @NonNull List<AssistantEngine.Steered> sent, boolean live, @NonNull Context context) {
         Row whole = at < rows.size() && rows.get(at).type == Type.ANSWER ? rows.remove(at) : null;
         List<Row> placed = new ArrayList<>();
-        int read = 0, groups = 0;
-        for (int from = 0, to; from < job.steps.size(); from = to) {
-            to = job.groupEnd(from);
+        int step = 0, read = 0;
+        for (int part = 0; part <= sent.size(); part++) {
+            AssistantEngine.Steered next = part < sent.size() ? sent.get(part) : null;
+            int steps = job.steps.size(), upTo = text.length();
+            if (next != null) {
+                steps = Math.max(step, Math.min(stepsBefore(job, next), steps));
+                upTo = Math.max(read, Math.min(next.at, upTo));
+            }
+            read = placePart(placed, whole, messageId, text, job, step, steps, read, upTo, part, next == null, live, context);
+            step = steps;
+            if (next != null) {
+                placed.add(new Row(Type.USER, 0, next.text, false, false, false, false, null, false, "v" + messageId + "." + part));
+            }
+        }
+        rows.addAll(at, placed);
+    }
+
+    /** The answer from step {@code from} to {@code end} and from its letter {@code read} to {@code upTo}; where its words were read to. */
+    private static int placePart(@NonNull List<Row> placed, @Nullable Row whole, long messageId, @NonNull String text, @NonNull AssistantJob job,
+                                 int from, int end, int read, int upTo, int part, boolean last, boolean live, @NonNull Context context) {
+        List<Row> rows = new ArrayList<>();
+        int first = from, groups = 0;
+        boolean thinks = part == 0 && whole != null && whole.hasThinking();
+        for (int to; from < end; from = to) {
+            to = Math.min(job.groupEnd(from), end);
             groups++;
             // A process that ended before the words were kept leaves fewer than the step was taken after.
-            int end = Math.max(read, Math.min(job.steps.get(from).at, text.length()));
-            String words = text.substring(read, end).trim();
-            read = end;
-            if (whole != null && (!words.isEmpty() || from == 0 && whole.hasThinking())) {
-                placed.add(whole.part(words, wordsKey(messageId, from), from == 0, false));
+            int wordsEnd = Math.max(read, Math.min(job.steps.get(from).at, upTo));
+            String words = text.substring(read, wordsEnd).trim();
+            read = wordsEnd;
+            if (whole != null && (!words.isEmpty() || thinks)) {
+                Row said = whole.part(words, wordsKey(messageId, from, part), thinks, false);
+                said.goesOn = !rows.isEmpty();
+                rows.add(said);
+                thinks = false;
             }
             if (onlyAsks(job, from, live)) continue;
             Row steps = Row.ofJob(messageId, job, from, to, live && to == job.steps.size(), context);
-            steps.goesOn = !placed.isEmpty();
-            placed.add(steps);
+            steps.goesOn = !rows.isEmpty();
+            rows.add(steps);
         }
-        String words = text.substring(read).trim();
-        // With no last words the answer is among its steps.
-        if (!live && groups >= FOLDS_FROM && !words.isEmpty()) {
+        String words = text.substring(read, upTo).trim();
+        // With no last words the answer is among its steps; before what the user said it goes on after that.
+        if (!live && groups >= FOLDS_FROM && (!last || !words.isEmpty())) {
             boolean unfolded = context.unfolded.contains(messageId);
-            if (unfolded) placed.get(0).goesOn = true;
-            else placed.clear();
-            for (Row row : placed) row.inFold = true;
-            placed.add(0, Row.ofWork(messageId, job, unfolded, context));
+            if (unfolded) rows.get(0).goesOn = true;
+            else rows.clear();
+            for (Row row : rows) row.inFold = true;
+            rows.add(0, Row.ofWork(messageId, job, first, end, part, unfolded, context));
         }
-        if (whole != null && (!words.isEmpty() || whole.stopped || whole.copyShare || whole.retry)) {
-            placed.add(whole.part(words, wordsKey(messageId, job.steps.size()), false, true));
+        if (whole != null && (!words.isEmpty() || thinks || last && (whole.stopped || whole.copyShare || whole.retry))) {
+            Row ends = whole.part(words, wordsKey(messageId, end, part), thinks, last);
+            // Right under what the user said it stands as an answer does under a question.
+            ends.goesOn = !rows.isEmpty();
+            rows.add(ends);
         }
-        rows.addAll(at, placed);
+        placed.addAll(rows);
+        return upTo;
+    }
+
+    /** How many steps the answer had taken when it got {@code sent}. */
+    private static int stepsBefore(@NonNull AssistantJob job, @NonNull AssistantEngine.Steered sent) {
+        if (sent.steps >= 0) return sent.steps;
+        int n = 0;
+        while (n < job.steps.size() && job.steps.get(n).at <= sent.at) n++;
+        return n;
     }
 
     /** The one step from {@code from} on is what the user is asked about: the field has it, and the chat no line. */
@@ -427,8 +474,8 @@ public final class AssistantRows {
         return live && from == job.steps.size() - 1 && job.asks();
     }
 
-    private static String wordsKey(long messageId, int nextStep) {
-        return "a" + messageId + (nextStep == 0 ? "" : "." + nextStep);
+    private static String wordsKey(long messageId, int nextStep, int part) {
+        return "a" + messageId + (nextStep == 0 ? "" : "." + nextStep) + (part == 0 ? "" : "v" + part);
     }
 
     private static long speedDuration(@NonNull AssistantMessage m, @NonNull String text) {

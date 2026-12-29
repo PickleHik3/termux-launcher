@@ -59,6 +59,63 @@ public class ConversationTest {
         return id;
     }
 
+    // ------------------------------------------------------------------ into the answer being written
+
+    @Test public void aQuestionGoesIntoTheAnswerBeingWrittenAndWaitsThereForItsModel() {
+        long a = chatWith("fix it", "");
+        runner.steers = true;
+        runner.answering(a, 2L);
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("links too");
+        settle();
+        assertEquals("steer " + a + " links too", runner.calls.get(runner.calls.size() - 1));
+        assertEquals("ok links too", observer.sent.get(0));
+        assertEquals(Collections.singletonList("links too"), c.snapshot().queued);
+        assertTrue("it is no question of its own", c.snapshot().pending.isEmpty());
+        runner.delivers();
+        settle();
+        assertTrue(c.snapshot().queued.isEmpty());
+        assertEquals("links too", c.snapshot().steered.get(2L).get(0).text);
+        c.newChat();
+        assertTrue(c.snapshot().steered.isEmpty());
+    }
+
+    @Test public void whatWaitsIsTakenBackOneByOneOrAll() {
+        long a = chatWith("fix it", "");
+        runner.steers = true;
+        runner.answering(a, 2L);
+        c.attach();
+        c.open(a);
+        settle();
+        for (String text : new String[] {"one", "two", "three"}) c.send(text);
+        assertTrue(c.takeBack("two"));
+        assertFalse(c.takeBack("two"));
+        settle();
+        assertEquals(Arrays.asList("one", "three"), c.snapshot().queued);
+        assertEquals(Arrays.asList("one", "three"), c.takeAllBack());
+    }
+
+    @Test public void anAnswerThatTakesNothingLeavesTheQuestionForAfterIt() {
+        long a = chatWith("fix it", "");
+        runner.answering(a, 2L);
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("and then");
+        assertEquals("hold " + a + " and then", runner.calls.get(runner.calls.size() - 1));
+        store.append(a, AssistantMessage.ROLE_USER, "and then", AssistantMessage.STATE_COMPLETE);
+        store.append(a, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_WAITING);
+        c.reload();
+        settle();
+        assertEquals(Conversation.Waits.What.THIS_ANSWER, c.snapshot().waits.what);
+        // One that waits already is asked first.
+        runner.steers = true;
+        c.send("and last");
+        assertEquals("hold " + a + " and last", runner.calls.get(runner.calls.size() - 1));
+    }
+
     // ------------------------------------------------------------------ opening and loading
 
     @Test public void theSavedChatOpensOnceOnTheFirstAttach() {

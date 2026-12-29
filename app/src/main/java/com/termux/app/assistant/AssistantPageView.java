@@ -109,6 +109,7 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void copy(@NonNull String text) { holder[0].copy(text); }
             @Override public void share(@NonNull String text) { holder[0].share(text); }
             @Override public void retry(long messageId) { holder[0].retry(messageId); }
+            @Override public void takeBack(@NonNull String text) { holder[0].takeBack(text); }
             @Override public void applyCard(long messageId) { holder[0].applyCard(messageId); }
             @Override public void undoCard(long messageId) { holder[0].undoCard(messageId); }
             @Override public void declineCard(long messageId) { holder[0].declineCard(messageId); }

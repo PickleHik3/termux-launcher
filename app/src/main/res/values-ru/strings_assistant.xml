@@ -27,6 +27,9 @@
     <string name="assistant_waiting_stop">Остановить тот ответ</string>
     <string name="assistant_waiting_open">Открыть тот чат</string>
     <string name="assistant_waiting_chats">Показать чаты</string>
+    <string name="assistant_waiting_this">Ожидание завершения этого ответа</string>
+    <string name="assistant_queued">Будет передано после этого шага</string>
+    <string name="assistant_queued_back">Вернуть</string>
     <string name="assistant_chat_works">Работает</string>
     <string name="assistant_chat_asks">Ждёт вашего ответа</string>
     <string name="assistant_chat_waits">Ожидает</string>

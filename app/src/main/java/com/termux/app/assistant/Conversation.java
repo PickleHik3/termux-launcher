@@ -65,6 +65,31 @@ final class Conversation {
         /** Keeps the question until the model can answer it and the chat's own answer has ended. */
         boolean hold(long chatId, @NonNull String text);
 
+        /** Sends the question into the answer the chat is writing; false when none is there that takes it. */
+        default boolean steer(long chatId, @NonNull String text) {
+            return false;
+        }
+
+        /** What was steered into the chat's answer and has not reached the model, oldest first. */
+        @NonNull default List<String> queuedSteers(long chatId) {
+            return Collections.emptyList();
+        }
+
+        /** Takes back the newest of those that says {@code text}; false when there is none. */
+        default boolean takeBack(long chatId, @NonNull String text) {
+            return false;
+        }
+
+        /** Takes back all of those, and returns them. */
+        @NonNull default List<String> clearSteers(long chatId) {
+            return Collections.emptyList();
+        }
+
+        /** What was steered into the chat's answers and reached their model, by answer. Off the main thread. */
+        @NonNull default Map<Long, List<AssistantEngine.Steered>> steeredIn(long chatId) {
+            return Collections.emptyMap();
+        }
+
         boolean retry(long messageId);
 
         /** Stops the answer running in this chat, no other. */
@@ -131,7 +156,9 @@ final class Conversation {
             /** The user's word in {@link #chatId}: as many chats are at work as may be, and that one waits for them. */
             USER,
             /** One of the chats at work: they are as many as may be. */
-            PLACE
+            PLACE,
+            /** The answer this very chat is writing. */
+            THIS_ANSWER
         }
 
         static final Waits FOR_MODEL = new Waits(What.MODEL, -1L);
@@ -187,6 +214,10 @@ final class Conversation {
         final int cutIndex;
         /** Questions just handed to the engine that the store does not hold yet, oldest first. */
         @NonNull final List<String> pending;
+        /** Sent into the answer being written, and not with its model yet, oldest first. */
+        @NonNull List<String> queued = Collections.emptyList();
+        /** What was sent into an answer and is with its model, by answer. */
+        @NonNull Map<Long, List<AssistantEngine.Steered>> steered = Collections.emptyMap();
         /** The message being written in this chat, or 0. */
         final long generatingId;
         /** An answer runs, in the open chat. */
@@ -299,11 +330,15 @@ final class Conversation {
         @Override public void onChatsChanged() { Conversation.this.onChatsChanged(); }
         @Override public void onSendRejected(long chat, @NonNull String text) { Conversation.this.onSendRejected(chat, text); }
         @Override public void onHandled(long chat, @NonNull String text) { Conversation.this.onHandled(chat, text); }
+        @Override public void onQueueChanged(long chat) { if (chat == chatId) reload(); }
     };
     @Nullable private Observer observer;
 
     private long chatId = -1L;
     private List<AssistantMessage> messages = Collections.emptyList();
+    private Map<Long, List<AssistantEngine.Steered>> steered = Collections.emptyMap();
+    /** What waited to be steered in when {@link #steered} was read: none is on its way to its place and in neither. */
+    private List<String> queued = Collections.emptyList();
     private int cutIndex = -1;
     private String title = "";
     private List<String> pending = Collections.emptyList();
@@ -396,9 +431,11 @@ final class Conversation {
         } else {
             now.ending = wroteId != 0L && now.staleStreaming() && messages.get(messages.size() - 1).id == wroteId;
         }
+        now.steered = steered;
+        if (here) now.queued = queued;
         AssistantMessage waiting = firstWaiting(messages);
         if (waiting != null) {
-            now.waits = runner.waits(waiting.id);
+            now.waits = here && waiting.id != writing ? new Waits(Waits.What.THIS_ANSWER, -1L) : runner.waits(waiting.id);
             if (now.waits.chatId == waitsChatId) now.waitsTitle = waitsTitle;
         }
         for (Map.Entry<Long, Work> each : work().entrySet()) {
@@ -504,6 +541,8 @@ final class Conversation {
     private void switchTo(long id) {
         chatId = id;
         messages = Collections.emptyList();
+        steered = Collections.emptyMap();
+        queued = Collections.emptyList();
         cutIndex = -1;
         title = "";
         pending = Collections.emptyList();
@@ -534,6 +573,10 @@ final class Conversation {
         final long id = chatId;
         final boolean writing = id > 0 && runner.isGenerating(id);
         io.execute(() -> {
+            // The queue first: one that reaches the model between the two reads is then in its place, never in neither.
+            List<String> waits = id > 0 ? runner.queuedSteers(id) : Collections.<String>emptyList();
+            Map<Long, List<AssistantEngine.Steered>> asked = id > 0 ? runner.steeredIn(id)
+                : Collections.<Long, List<AssistantEngine.Steered>>emptyMap();
             List<AssistantMessage> loaded = id > 0 ? store.messages(id) : Collections.<AssistantMessage>emptyList();
             AssistantChat chat = id > 0 ? store.chat(id) : null;
             int cut = -1;
@@ -555,6 +598,8 @@ final class Conversation {
                     switchTo(-1L);
                 } else {
                     messages = loaded;
+                    steered = asked;
+                    queued = waits;
                     cutIndex = cutResult;
                     if (!writing) wroteId = 0L;
                     waitsChatId = named;
@@ -618,6 +663,13 @@ final class Conversation {
         // The engine hears whether the model is ready before it is asked: a hold drains only then.
         runner.setModelReady(modelReady);
         boolean accepted;
+        // Into the answer being written, where its model takes it; not past a question that waits already.
+        AssistantMessage waiting = firstWaiting(messages);
+        boolean behind = waiting != null && waiting.id != runner.generatingMessageId(id);
+        if (!behind && runner.isGenerating(id) && runner.steer(id, text)) {
+            sent(text, true);
+            return;
+        }
         // A chat has one answer at a time: a question that meets it waits as a held one and goes out when it ends.
         if (modelReady && !hasWaiting() && !runner.isGenerating(id)) {
             accepted = runner.send(id, text);
@@ -653,6 +705,17 @@ final class Conversation {
     }
 
     // ---------------------------------------------------------------- stop, retry, endings
+
+    /** Takes back what was sent into the open chat's answer, while its model does not have it; false when it does. */
+    boolean takeBack(@NonNull String text) {
+        return chatId > 0 && runner.takeBack(chatId, text);
+    }
+
+    /** Takes back all of it, oldest first: after a Stop it would be asked at once. */
+    @NonNull
+    List<String> takeAllBack() {
+        return chatId > 0 ? runner.clearSteers(chatId) : Collections.<String>emptyList();
+    }
 
     /** Stops the open chat's answer. */
     void stop() {

@@ -664,6 +664,7 @@ public final class AssistantEngine implements Conversation.Runner {
      * lost: an answer that ends first leaves it as a held question. One whose picture cannot be read is
      * handed back ({@link Listener#onSendRejected}).
      */
+    @Override
     public boolean steer(long chatId, @NonNull String text) {
         return steer(chatId, text, java.util.Collections.emptyList());
     }
@@ -748,6 +749,7 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** What was steered into the chat's answer and has not reached the model, oldest first. */
     @NonNull
+    @Override
     public List<String> queuedSteers(long chatId) {
         List<String> out = new java.util.ArrayList<>();
         synchronized (lock) {
@@ -762,6 +764,7 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** Takes back what has not reached the model, and returns it. */
     @NonNull
+    @Override
     public List<String> clearSteers(long chatId) {
         List<String> texts = new java.util.ArrayList<>();
         Generation g;
@@ -782,15 +785,42 @@ public final class AssistantEngine implements Conversation.Runner {
         return texts;
     }
 
+    /** Takes back the newest that says {@code text} and has not reached the model; false when there is none. */
+    @Override
+    public boolean takeBack(long chatId, @NonNull String text) {
+        Generation g;
+        Waiting gone = null;
+        synchronized (lock) {
+            g = runningIn(chatId);
+            if (g == null) return false;
+            synchronized (g.queued) {
+                for (Waiting each : g.queued) if (each.text.equals(text)) gone = each;
+                if (gone == null) return false;
+                g.queued.remove(gone);
+            }
+        }
+        Waiting taken = gone;
+        controlExecutor.execute(() -> {
+            synchronized (g.disk) {
+                store.removeSteer(taken.row);
+            }
+        });
+        notifyQueue(chatId);
+        return true;
+    }
+
     /** A question a model got in the middle of an answer. */
     public static final class Steered {
         @NonNull public final String text;
         /** How long the answer's words were then: it stands after those. */
         public final int at;
+        /** How many steps the answer had taken then: it stands after those too. -1 where nobody said. */
+        public final int steps;
 
-        Steered(@NonNull String text, int at) {
+        Steered(@NonNull String text, int at, int steps) {
             this.text = text;
             this.at = at;
+            this.steps = steps;
         }
     }
 
@@ -800,15 +830,37 @@ public final class AssistantEngine implements Conversation.Runner {
         List<Steered> out = new java.util.ArrayList<>();
         AssistantMessage message = store.message(messageId);
         if (message == null) return out;
-        for (JSONObject step : userSteps(message.chatId, messageId)) out.add(new Steered(step.optString("content"), step.optInt("_tai_at")));
+        for (JSONObject step : userSteps(message.chatId, messageId)) out.add(steered(step));
         return out;
+    }
+
+    /** {@link #steered(long)} of every answer of the chat that has any, by its message. Off the main thread. */
+    @NonNull
+    @Override
+    public java.util.Map<Long, List<Steered>> steeredIn(long chatId) {
+        java.util.Map<Long, List<Steered>> out = new java.util.HashMap<>();
+        for (java.util.Map.Entry<Long, List<String>> answer : store.agentSteps(chatId).entrySet()) {
+            List<Steered> asked = new java.util.ArrayList<>();
+            for (JSONObject step : userSteps(answer.getValue())) asked.add(steered(step));
+            if (!asked.isEmpty()) out.put(answer.getKey(), asked);
+        }
+        return out;
+    }
+
+    @NonNull
+    private static Steered steered(@NonNull JSONObject step) {
+        return new Steered(step.optString("content"), step.optInt("_tai_at"), step.optInt("_tai_step", -1));
     }
 
     /** The steered questions among an answer's steps. */
     @NonNull
     private List<JSONObject> userSteps(long chatId, long messageId) {
+        return userSteps(store.agentSteps(chatId).get(messageId));
+    }
+
+    @NonNull
+    private static List<JSONObject> userSteps(@Nullable List<String> steps) {
         List<JSONObject> out = new java.util.ArrayList<>();
-        List<String> steps = store.agentSteps(chatId).get(messageId);
         if (steps == null) return out;
         for (String json : steps) {
             try {
@@ -940,6 +992,8 @@ public final class AssistantEngine implements Conversation.Runner {
             synchronized (g) {
                 message.put("_tai_at", g.said.length());
             }
+            AssistantJob job = jobOf(g);
+            message.put("_tai_step", job == null ? 0 : job.steps.size());
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }

@@ -142,9 +142,13 @@ public class AssistantComposerTest {
         button(c, R.string.assistant_send).performClick();
         assertEquals("send hello", did[0]);
         c.setGenerating(true);
+        assertFalse("what is typed can go into the answer", shows(c, R.string.assistant_stop));
+        button(c, R.string.assistant_send).performClick();
+        assertEquals("send hello", did[0]);
+        c.clearText();
         did[0] = "";
         c.submit();
-        assertEquals("one answer at a time", "", did[0]);
+        assertEquals("Enter on nothing neither sends nor stops", "", did[0]);
         button(c, R.string.assistant_stop).performClick();
         assertEquals("stop", did[0]);
     }
