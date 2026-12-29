@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * The Dictation page's rows about the speech model in use, under Advanced: the processor it runs on,
- * how long it stays loaded, and for a Whisper model with two, its dictation window. Which model
+ * and how long it stays loaded (its window is set on the model's own page). Which model
  * that is, is chosen under "Runs on" ({@link TaiRunsOn}); these rows show only while a speech model
  * of this phone's takes dictation, and not while Android's service does.
  */

@@ -121,10 +121,12 @@ public class TaiModelCentreFragmentTest {
         }
         assertEquals(java.util.Arrays.asList("Load model", "Parameters", "Benchmark", "Delete"), settings);
         assertTrue("Delete is in the error colour", rows.pageRowAt(count - 1).danger);
-        // The rows of a section share a card, as on every settings page.
+        // The rows of a section share a card, as on every settings page; Delete is a card of its own.
         assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Shape.FIRST,
             com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, count - 4));
         assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Shape.LAST,
+            com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, count - 2));
+        assertEquals(com.termux.app.fragments.settings.SettingsRowGroups.Shape.SOLO,
             com.termux.app.fragments.settings.SettingsRowGroups.shapeAt(rows, count - 1));
     }
 

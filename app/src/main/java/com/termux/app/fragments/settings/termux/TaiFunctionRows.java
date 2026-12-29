@@ -61,7 +61,7 @@ final class TaiFunctionRows {
         FIT_FITS, FIT_ROOM, FIT_BIGGER,
         /** "Used by: %s". */
         USED_BY,
-        /** "For: %s". */
+        /** "Turns on %s". */
         TURNS_ON,
         /** "If it can't load: %s". */
         CHAIN,

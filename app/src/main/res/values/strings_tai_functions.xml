@@ -78,7 +78,7 @@
     <string name="tai_fn_delete_line">%1$s: %2$s</string>
     <string name="tai_fn_empty_installed_summary">Get one under Add a model, or paste a link there.</string>
 
-    <!-- Add a model's groups. -->
+    <!-- Add a model's lists. -->
     <string name="tai_fn_get_empty">Every model in the catalogue is installed or on its way. Paste a link above to add any other.</string>
 
     <!-- The picker sheet. -->

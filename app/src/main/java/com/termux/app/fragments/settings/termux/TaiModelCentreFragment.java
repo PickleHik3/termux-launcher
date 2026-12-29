@@ -132,6 +132,7 @@ public class TaiModelCentreFragment extends Fragment
     private static final String ACTION_DELETE = "model-delete";
     private static final String GROUP_USED_FOR = "used-for";
     private static final String GROUP_SETTINGS = "model-settings";
+    private static final String GROUP_DELETE = "model-delete";
     /** How long a row brought into view by a deep link keeps its ring. */
     private static final long HIGHLIGHT_MS = 2400L;
     private static final String STATE_LINK = "tai_centre_link";
@@ -463,8 +464,9 @@ public class TaiModelCentreFragment extends Fragment
         TaiReadAloud.invalidateAvailability();
         TaiSettings settings = new TaiSettings(context);
         assistantId = TaiFunctionModels.forContext(context).resolve(TaiFunction.ASSISTANT).modelId;
-        TaiModelSpec active = TaiSpeechModels.chooseActive(settings.getSttModelId(), installedSpeech);
-        voiceId = active == null ? null : active.id;
+        // The model a dictation loads, as the voice key and the Dictation page resolve it.
+        String active = TaiSpeechModels.activeModelId(context);
+        voiceId = active.isEmpty() ? null : active;
         androidDictates = TaiSpeechModels.androidDictates(context.getApplicationContext());
         parallel = settings.getDownloadParallel();
         tokenSet = !settings.getHuggingFaceToken().trim().isEmpty();
@@ -695,9 +697,15 @@ public class TaiModelCentreFragment extends Fragment
     private String modelLede(@NonNull Context context, @NonNull TaiModelCentreAdapter.ModelRow row, @NonNull TaiModelSpec spec) {
         List<String> parts = new ArrayList<>();
         parts.add(getString(R.string.tai_answer_local));
+        TaiFunctionModels models = functionModels;
+        if (TaiModelCentreRows.LAYERED_ROW_ID.equals(row.modelId) || (models != null && servedFunctions(spec).isEmpty())) {
+            // No feature to switch says what it is (a picture model, the Layered photo's set, whose size
+            // is not one file's): its line is the one its card has in All models.
+            if (!row.subtitle.isEmpty()) parts.add(row.subtitle);
+            return TextUtils.join(" · ", parts);
+        }
         if (spec.sizeBytes > 0L) parts.add(TaiModelCentreRows.formatBytes(spec.sizeBytes));
         if (isChatModel(row, spec) && !row.pillBackend.isEmpty()) parts.add(row.pillBackend);
-        TaiFunctionModels models = functionModels;
         if (models != null) {
             String fit = TaiFunctionRows.fitLine(TaiFunctionRows.fit(models.env(), spec.id, spec.sizeBytes),
                 new TaiFunctionLabels(context, installedAll));
@@ -725,12 +733,13 @@ public class TaiModelCentreFragment extends Fragment
 
     /**
      * "Settings": what the model's kind has to set or open, which its menu holds in All models, and
-     * Delete at the end.
+     * Delete in a card of its own at the end.
      */
     private void addModelSettings(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
                                   @NonNull TaiModelCentreAdapter.ModelRow row, @NonNull TaiModelSpec spec) {
-        addHeading(items, GROUP_SETTINGS, R.string.tai_fn_section_extras);
-        boolean inMemory = isChatModel(row, spec) && spec.id.equals(loadedId);
+        boolean inMemory = isChatModel(row, spec) && loadedId != null
+            && spec.id.equals(TaiFunctionRows.stripVision(loadedId));
+        int before = items.size();
         if (row.voiceOutput) {
             addPageRow(items, opens(ACTION_VOICE, R.string.tai_centre_voice_settings, ""));
         } else if (row.speech) {
@@ -747,9 +756,16 @@ public class TaiModelCentreFragment extends Fragment
                 addPageRow(items, opens(ACTION_GPU_CHECK, R.string.tai_fn_gpu_check, getString(R.string.tai_fn_gpu_check_summary)));
             }
         }
+        // A heading only over rows: a model with nothing to set has Delete alone.
+        if (items.size() > before) {
+            String heading = getString(R.string.tai_fn_section_extras);
+            items.add(before, new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_PAGE_HEADING, GROUP_SETTINGS,
+                GROUP_SETTINGS + "|" + heading, heading, false));
+        }
+        // Delete is a card of its own, apart from what only opens something.
         addPageRow(items, new TaiModelCentreAdapter.PageRow(ACTION_DELETE, getString(inMemory
             ? R.string.termux_ai_model_delete_action_loaded : R.string.termux_ai_model_delete_action), "", null, true,
-            GROUP_SETTINGS));
+            GROUP_DELETE));
     }
 
     @NonNull
@@ -869,7 +885,7 @@ public class TaiModelCentreFragment extends Fragment
     }
 
     /**
-     * The Get models list: the catalogue under Assistants, Speech, Read aloud and Search, minus what
+     * Add a model's list: the catalogue as "Suggested for this phone" and "Also available", minus what
      * is installed or downloading. Image generation has no group (spec §3.6). Each entry says its size, how it fits this phone and what
      * it can serve.
      */
@@ -946,8 +962,10 @@ public class TaiModelCentreFragment extends Fragment
         if (group == TaiFunctionRows.Group.VOICE_OUTPUT) facts.add(getString(R.string.tai_centre_voice_names));
         boolean gpuModel = group == TaiFunctionRows.Group.SPEECH && TaiSpeechActions.isGpuModel(entry.modelId);
         TaiSpeechGpuAdvice.Advice gpuAdvice = gpuModel ? TaiSpeechGpuAdvice.forContext(context, entry.modelId) : null;
-        // The heading says a suggested one fits; the GPU model's line is its own advice, not the tier's.
-        String fit = gpuModel || get.suggested ? "" : TaiFunctionRows.fitLine(get.fit, labels);
+        // The heading says a suggested one fits, so only a caution is said there ("When the phone has
+        // room"); the GPU model's line is its own advice, not the tier's.
+        String fit = gpuModel || (get.suggested && get.fit == TaiFunctionRows.Fit.FITS) ? ""
+            : TaiFunctionRows.fitLine(get.fit, labels);
         if (!fit.isEmpty()) facts.add(fit);
         row.extra = TaiFunctionRows.join(facts, " · ");
         row.installable = entry.downloadAvailable;
@@ -1579,7 +1597,8 @@ public class TaiModelCentreFragment extends Fragment
             confirmDeleteSpeech(context, spec);
         } else if (TaiModelCentreRows.LAYERED_ROW_ID.equals(row.modelId)) {
             confirmDeleteLayered(context);
-        } else if (!row.image && !isEmbedder(spec) && spec.id.equals(loadedId)) {
+        } else if (!row.image && !isEmbedder(spec) && loadedId != null
+            && spec.id.equals(TaiFunctionRows.stripVision(loadedId))) {
             AppNotice.show(context, R.string.termux_ai_model_delete_loaded_warning, true);
         } else {
             confirmDeleteChat(context, spec);
