@@ -1078,8 +1078,9 @@ public final class AssistantEngine implements Conversation.Runner {
         if (message == null || message.isUser()) return false;
         List<AssistantMessage> all = store.messages(message.chatId);
         if (all.isEmpty() || all.get(all.size() - 1).id != messageId || all.size() < 2
-            || !all.get(all.size() - 2).isUser()
-            || AssistantMessage.STATE_STREAMING.equals(message.state)) return false;
+            || !all.get(all.size() - 2).isUser()) return false;
+        // One being written is refused here: its chat has an answer running. One the store still calls
+        // streaming with nobody writing it (its end could not be stored) runs again like a stopped one.
         Generation g = new Generation(message.chatId, null, messageId);
         if (!begin(g)) return false;
         start(g);
@@ -1148,7 +1149,23 @@ public final class AssistantEngine implements Conversation.Runner {
         } finally {
             clear(g);
             notifyChats();
-            drainWaiting();
+            if (!waitsStill(g)) drainWaiting();
+        }
+    }
+
+    /**
+     * Whether the store still has the failed answer waiting: neither its start nor its end was taken there (a
+     * full disk, say). Starting what waits would begin it again, and so without end; it starts with the next
+     * answer that ends, or when the model is ready again.
+     */
+    private boolean waitsStill(Generation g) {
+        long id = g.messageId > 0L ? g.messageId : g.retryMessageId;
+        if (id <= 0L) return false;
+        try {
+            AssistantMessage kept = store.message(id);
+            return kept != null && AssistantMessage.STATE_WAITING.equals(kept.state);
+        } catch (RuntimeException e) {
+            return true;
         }
     }
 
@@ -1168,7 +1185,17 @@ public final class AssistantEngine implements Conversation.Runner {
         if (extensions != null) extensions.stopped(chatId);
         controlExecutor.execute(() -> {
             cancelCall(g);
-            finish(g, AssistantMessage.STATE_STOPPED, null);
+            try {
+                finish(g, AssistantMessage.STATE_STOPPED, null);
+            } catch (RuntimeException | OutOfMemoryError e) {
+                // As on an answer's own thread (abandon): this process is the home screen's, which goes on. The
+                // chat is free again; the answer shows stopped and can be tried again. Nothing waiting is started:
+                // a stopped one that still waits in the store would be begun again.
+                Log.e(LOG_TAG, "The stopped answer could not be stored: " + e);
+                clear(g);
+                notifyMessage(g.chatId, g.messageId);
+                notifyChats();
+            }
             AssistantAgentTurn agent = g.agent;
             if (agent == null) return;
             agent.end();

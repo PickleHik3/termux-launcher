@@ -266,6 +266,116 @@ public class AssistantEngineTest {
         assertFalse(ConversationFakes.answers(engine));
     }
 
+    /** A full disk, say: from here on the store at {@code db} reads and refuses every change to an answer. */
+    private static void refuseWrites(File db, boolean refuse) {
+        try (android.database.sqlite.SQLiteDatabase beside = android.database.sqlite.SQLiteDatabase.openDatabase(
+            db.getPath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)) {
+            beside.execSQL(refuse
+                ? "CREATE TRIGGER full BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT, 'full'); END"
+                : "DROP TRIGGER full");
+        }
+    }
+
+    /**
+     * The control thread is the home screen's too: a stop whose answer cannot be stored throws nothing there
+     * and frees the chat. The answer the store still calls streaming runs again from Try again.
+     */
+    @Test
+    public void aStopThatCannotBeStoredThrowsNothingAndItsAnswerCanBeTriedAgain() {
+        File other = new File(file.getParentFile(), "engine_full_" + System.nanoTime() + ".db");
+        AssistantChatStore full = new AssistantChatStore(other);
+        List<Throwable> uncaught = new ArrayList<>();
+        AssistantEngine[] mine = new AssistantEngine[1];
+        mine[0] = new AssistantEngine(full, transport, () -> window, Runnable::run, work -> {
+            try {
+                work.run();
+            } catch (RuntimeException | Error e) {
+                uncaught.add(e);
+            }
+        }, Runnable::run, clock::get);
+        long chat = full.createChat(1);
+        transport.script = (body, sink) -> {
+            sink.onEvent(delta("partial"));
+            refuseWrites(other, true);
+            mine[0].stop(chat);
+        };
+        mine[0].send(chat, "q");
+        assertEquals(new ArrayList<Throwable>(), uncaught);
+        assertFalse(mine[0].isGenerating(chat));
+        AssistantMessage left = full.messages(chat).get(1);
+        assertEquals(AssistantMessage.STATE_STREAMING, left.state);
+
+        refuseWrites(other, false);
+        transport.script = (body, sink) -> {
+            sink.onEvent(delta("good"));
+            sink.onEvent(finish());
+        };
+        assertTrue(mine[0].retry(left.id));
+        assertEquals("good", full.messages(chat).get(1).text);
+        assertEquals(AssistantMessage.STATE_COMPLETE, full.messages(chat).get(1).state);
+        assertEquals(new ArrayList<Throwable>(), uncaught);
+        full.close();
+        //noinspection ResultOfMethodCallIgnored
+        other.delete();
+    }
+
+    @Test
+    public void anAnswerBeingWrittenIsNotRunAgain() {
+        long chat = store.createChat(1);
+        boolean[] again = {true};
+        transport.script = (body, sink) -> {
+            sink.onEvent(delta("a"));
+            again[0] = engine.retry(last(chat).id);
+            sink.onEvent(finish());
+        };
+        engine.send(chat, "one");
+        assertFalse(again[0]);
+        assertEquals(1, transport.bodies.size());
+        assertEquals("a", last(chat).text);
+    }
+
+    /**
+     * A waiting question whose start the store refuses fails, and so does storing that. It waits there still:
+     * what ends it does not begin it again, which would go on without end.
+     */
+    @Test
+    public void aWaitingQuestionTheStoreRefusesIsNotBegunOverAndOver() {
+        File other = new File(file.getParentFile(), "engine_full_" + System.nanoTime() + ".db");
+        AssistantChatStore full = new AssistantChatStore(other);
+        java.util.ArrayDeque<Runnable> control = new java.util.ArrayDeque<>();
+        AssistantEngine mine = new AssistantEngine(full, transport, () -> window, Runnable::run, control::add,
+            Runnable::run, clock::get);
+        long chat = full.createChat(1);
+        mine.setModelReady(false);
+        assertTrue(mine.hold(chat, "hello"));
+        while (!control.isEmpty()) control.poll().run();
+        assertEquals(AssistantMessage.STATE_WAITING, full.messages(chat).get(1).state);
+
+        refuseWrites(other, true);
+        mine.setModelReady(true);
+        int ran = 0;
+        while (!control.isEmpty() && ran < 40) {
+            control.poll().run();
+            ran++;
+        }
+        assertTrue("begun again after " + ran + " rounds", control.isEmpty());
+        assertFalse(mine.isGenerating(chat));
+        assertEquals(AssistantMessage.STATE_WAITING, full.messages(chat).get(1).state);
+
+        // It starts with the next thing that lets a waiting question start, once the store takes it.
+        refuseWrites(other, false);
+        transport.script = (body, sink) -> {
+            sink.onEvent(delta("good"));
+            sink.onEvent(finish());
+        };
+        mine.setModelReady(true);
+        while (!control.isEmpty()) control.poll().run();
+        assertEquals("good", full.messages(chat).get(1).text);
+        full.close();
+        //noinspection ResultOfMethodCallIgnored
+        other.delete();
+    }
+
     @Test
     public void emptyAnswerIsAnError() throws Exception {
         transport.script = (body, sink) -> {
