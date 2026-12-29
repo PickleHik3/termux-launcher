@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.AgentHooks;
+import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolRegistry;
@@ -14,8 +15,10 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -45,10 +48,15 @@ public final class ExtensionAnswer implements AgentHooks {
         @NonNull final Supplier<String> model;
         final int window;
         @NonNull final Supplier<ContextUsage> usage;
+        @NonNull final BooleanSupplier takesImages;
 
-        /** {@code activated}: the chat's own set of deferred tools brought in. */
+        /**
+         * {@code activated}: the chat's own set of deferred tools brought in. {@code takesImages}: whether the
+         * model answering now can see one; asked for each.
+         */
         public About(@NonNull ToolRegistry builtins, @NonNull Set<String> activated, @NonNull Supplier<String> model, int window,
-                     @NonNull Supplier<ContextUsage> usage) {
+                     @NonNull Supplier<ContextUsage> usage, @NonNull BooleanSupplier takesImages) {
+            this.takesImages = takesImages;
             this.builtins = builtins;
             this.activated = activated;
             this.model = model;
@@ -62,6 +70,10 @@ public final class ExtensionAnswer implements AgentHooks {
     private final About about;
     private final long messageId;
     private final BooleanSupplier cancelled;
+    /** The question is not in the runner's session yet: it is added as the answer starts. */
+    private final boolean unseen;
+    /** The user asked for the summary being made, and what it is to mind; null for one that came due. */
+    @Nullable private String instructions;
     private final Map<JSONObject, String> callOf = new IdentityHashMap<>();
     private final Map<String, JSONObject> detailsOf = new HashMap<>();
     private final Set<String> terminates = new HashSet<>();
@@ -78,13 +90,21 @@ public final class ExtensionAnswer implements AgentHooks {
     @Nullable private Object viewOf;
 
     ExtensionAnswer(@NonNull AssistantExtensions extensions, @NonNull ExtensionSession session, @NonNull About about, long messageId,
-                    @NonNull BooleanSupplier cancelled) {
+                    boolean unseen, @NonNull BooleanSupplier cancelled) {
+        this.unseen = unseen;
         this.extensions = extensions;
         this.session = session;
         this.about = about;
         this.messageId = messageId;
         this.cancelled = cancelled;
         session.answerId = messageId;
+    }
+
+    /** These are the hooks of a summary the user asked for. */
+    @NonNull
+    public ExtensionAnswer byUser(@NonNull String instructions) {
+        this.instructions = instructions;
+        return this;
     }
 
     /** The prompt and what goes with the question: {@code before_agent_start}, then {@code agent_start}. */
@@ -96,6 +116,10 @@ public final class ExtensionAnswer implements AgentHooks {
         }
         session.model = model;
         this.system = system;
+        if (unseen && session.host != null) {
+            session.host.note("append", object("chat", session.chatId, "entries", new JSONArray().put(object("type", "message",
+                "message", object("role", "user", "content", prompt, "timestamp", System.currentTimeMillis())))));
+        }
         extensions.pending(session);
         String made = system;
         if (session.listens("before_agent_start")) {
@@ -245,11 +269,43 @@ public final class ExtensionAnswer implements AgentHooks {
             .answering(this::asked);
         JSONObject result = extensions.request(session, "execute",
             object("chat", session.chatId, "name", name, "args", args, "callId", callId, "state", state()), waiting);
-        String text = PiMessages.words(result.opt("content"));
+        JSONArray content = result.optJSONArray("content");
+        AgentImage picture = picture(content, context.imageDir);
+        String text = PiMessages.words(content != null ? content : result.opt("content"));
         boolean error = result.optBoolean("isError");
         if (result.optBoolean("terminate")) terminates.add(callId);
         detailsOf.put(callId, object("details", result.opt("details"), "isError", error));
-        return error ? ToolResult.error(text) : ToolResult.ok(text);
+        ToolResult out = error ? ToolResult.error(text) : ToolResult.ok(text);
+        return picture == null ? out : out.withImage(picture);
+    }
+
+    /**
+     * The first picture of a result that a model which takes images can be shown, kept as {@code read} keeps one,
+     * and named in {@code content} where it stood; any other is named as not passed on. Null for none.
+     */
+    @Nullable
+    private AgentImage picture(@Nullable JSONArray content, @Nullable File folder) {
+        if (content == null || folder == null || !about.takesImages.getAsBoolean()) return null;
+        for (int i = 0; i < content.length(); i++) {
+            JSONObject block = content.optJSONObject(i);
+            if (block == null || !"image".equals(block.optString("type")) || block.optString("data").isEmpty()) continue;
+            try {
+                if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) return null;
+                File sent = File.createTempFile("sent", null, folder);
+                try {
+                    java.nio.file.Files.write(sent.toPath(), Base64.getDecoder().decode(block.optString("data")));
+                    AgentImage image = AgentImage.copy(sent, folder);
+                    content.put(i, object("type", "text", "text", "[image " + image.mime + "]"));
+                    return image;
+                } finally {
+                    //noinspection ResultOfMethodCallIgnored
+                    sent.delete();
+                }
+            } catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) {
+                extensions.diagnostic(session.chatId, "", "A picture a tool returned could not be read: " + e.getMessage());
+            }
+        }
+        return null;
     }
 
     /** What the host asks of the app while a tool of it runs. */
@@ -275,8 +331,10 @@ public final class ExtensionAnswer implements AgentHooks {
             if (changed != null) {
                 boolean error = changed.has("isError") ? changed.optBoolean("isError") : result.error;
                 String text = changed.has("content") ? PiMessages.words(changed.opt("content")) : result.text;
-                if (error != result.error) out = error ? ToolResult.error(text) : ToolResult.ok(text);
-                else if (!text.equals(result.text)) out = result.withText(text);
+                if (error != result.error) {
+                    out = error ? ToolResult.error(text) : ToolResult.ok(text);
+                    for (AgentImage image : result.images) out = out.withImage(image);
+                } else if (!text.equals(result.text)) out = result.withText(text);
                 if (changed.has("details")) {
                     detailsOf.put(callId, object("details", changed.opt("details"), "isError", error));
                 }
@@ -387,7 +445,8 @@ public final class ExtensionAnswer implements AgentHooks {
     public Summary beforeSumUp(@NonNull String older, int tokens) {
         if (!session.listens("session_before_compact")) return null;
         JSONArray toSum = new JSONArray().put(object("role", "user", "content", older, "timestamp", 0));
-        JSONObject result = ask("session_before_compact", 120_000, "reason", "threshold", "willRetry", false, "branchEntries", new JSONArray(),
+        JSONObject result = ask("session_before_compact", 120_000, "reason", compactReason(), "willRetry", false, "branchEntries", new JSONArray(),
+            "customInstructions", instructions == null || instructions.isEmpty() ? null : instructions,
             "preparation", object("firstKeptEntryId", "", "tokensBefore", tokens, "messagesToSummarize", toSum,
                 "turnPrefixMessages", new JSONArray(), "isSplitTurn", false));
         if (result == null) return null;
@@ -399,8 +458,12 @@ public final class ExtensionAnswer implements AgentHooks {
 
     @Override
     public void summedUp(@NonNull String summary, boolean own) {
-        note("session_compact", "reason", "threshold", "willRetry", false, "fromExtension", own,
+        note("session_compact", "reason", compactReason(), "willRetry", false, "fromExtension", own,
             "compactionEntry", object("type", "compaction", "summary", summary));
+    }
+
+    private String compactReason() {
+        return instructions == null ? "threshold" : "manual";
     }
 
     @Override

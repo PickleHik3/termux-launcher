@@ -40,15 +40,27 @@ process.exit = () => {
 // The launcher reads a line of a few megabytes at most: it is its home screen's process that reads it.
 const TEXT_MOST = 200_000;
 const DETAILS_MOST = 2_000_000;
+/** The bytes of a result's line it may still take with a picture in it. */
+const LINE_WITH_PICTURE_MOST = 7_000_000;
 
-/** A tool's content as the launcher takes it: it names a picture without its bytes, and shows a long text's ends. */
-function light(content) {
+/**
+ * A tool's content as the launcher takes it: a long text's ends, and pictures without their bytes but for the
+ * first one of a result (`carry`).
+ */
+function light(content, carry = false) {
 	const cut = (value) =>
 		typeof value === "string" && value.length > TEXT_MOST
 			? `${value.slice(0, TEXT_MOST / 2)}\n[... left out ...]\n${value.slice(-TEXT_MOST / 2)}`
 			: value;
 	if (!Array.isArray(content)) return cut(content) ?? [];
-	return content.map((part) => (part?.type === "image" ? { ...part, data: "" } : part?.type === "text" ? { ...part, text: cut(part.text) } : part));
+	let carried = !carry;
+	return content.map((part) => {
+		if (part?.type === "text") return { ...part, text: cut(part.text) };
+		if (part?.type !== "image") return part;
+		if (carried || typeof part.data !== "string" || part.data.length > LINE_WITH_PICTURE_MOST) return { ...part, data: "" };
+		carried = true;
+		return part;
+	});
 }
 
 /** One protocol line. The leading LF ends whatever a stray writer left unfinished. */
@@ -580,8 +592,10 @@ async function execute(params, abort, id) {
 			details = undefined;
 			diagnostic(`The details of ${params.name} are too large to keep.`, undefined, chat.id);
 		}
+		let content = light(result?.content, true);
+		if (Buffer.byteLength(JSON.stringify({ content, details }) ?? "") > LINE_WITH_PICTURE_MOST) content = light(result?.content);
 		return {
-			content: light(result?.content),
+			content,
 			details,
 			isError: result?.isError === true,
 			terminate: result?.terminate === true,

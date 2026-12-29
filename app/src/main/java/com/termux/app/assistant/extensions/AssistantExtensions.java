@@ -11,6 +11,8 @@ import com.termux.app.assistant.AssistantChat;
 import com.termux.app.assistant.AssistantBash;
 import com.termux.app.assistant.AssistantChatStore;
 import com.termux.app.assistant.AssistantMessage;
+import com.termux.app.assistant.agent.knowledge.AgentCommand;
+import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.shared.termux.TermuxConstants;
 
 import org.json.JSONArray;
@@ -127,10 +129,13 @@ public final class AssistantExtensions {
     public static final class Input {
         public final boolean handled;
         @NonNull public final String text;
+        /** The extensions were hashed and the chat's runner loaded for it: its answer need not again. */
+        public final boolean loaded;
 
-        private Input(boolean handled, String text) {
+        private Input(boolean handled, String text, boolean loaded) {
             this.handled = handled;
             this.text = text;
+            this.loaded = loaded;
         }
     }
 
@@ -144,6 +149,8 @@ public final class AssistantExtensions {
     private final Map<Long, ExtensionSession> sessions = new ConcurrentHashMap<>();
     private final List<Diagnostic> diagnostics = new ArrayList<>();
     private final Map<String, String> loadErrors = new ConcurrentHashMap<>();
+    /** The command names put in the knowledge's registry, to take out before the next chat's are put there. */
+    private final Set<String> registeredCommands = new HashSet<>();
     private final Map<String, JSONObject> providers = Collections.synchronizedMap(new LinkedHashMap<>());
     private final ScheduledExecutorService own = Executors.newSingleThreadScheduledExecutor(run -> {
         Thread thread = new Thread(run, "assistant-extensions");
@@ -375,7 +382,7 @@ public final class AssistantExtensions {
             folder.mkdirs();
             JSONObject params = object("chat", session.chatId, "cwd", folder.getPath(),
                 "header", PiSession.header(session.chatId, folder, chat == null ? 0 : chat.createdMs),
-                "entries", PiSession.entries(chats.messages(session.chatId), chats.agentSteps(session.chatId),
+                "entries", PiSession.entries(before(session, chats.messages(session.chatId)), chats.agentSteps(session.chatId),
                     chats.extensionEntries(session.chatId), title));
             if (session.host == host && host.alive() && session.code.equals(mark)) {
                 request(session, "sync", params, new ExtensionHost.Waiting().limit(OPEN_MS).until(cancelled));
@@ -438,44 +445,127 @@ public final class AssistantExtensions {
 
     // ---- what the engine asks ----
 
-    /** The {@code input} event, before the question is stored. Failing, the question goes as typed. */
+    /**
+     * What becomes of a question as it is sent: a {@code /name} of an extension's is run, as pi runs it, and
+     * anything else is told to the {@code input} event. Failing, the question goes as typed.
+     * {@code knowledge}: the registry of commands, where the user's template of a name wins; null for none.
+     * {@code questionId}: the stored question, which the session does not hold yet; 0 for one steered in.
+     * {@code midAnswer}: it was steered into an answer, whose open runner is asked as it is.
+     */
     @NonNull
-    public Input input(long chatId, @NonNull String text, @NonNull BooleanSupplier cancelled) {
-        Input as = new Input(false, text);
+    public Input input(long chatId, @NonNull String text, @Nullable AgentKnowledge knowledge, @NonNull File folder,
+                       long questionId, boolean midAnswer, @NonNull BooleanSupplier cancelled) {
+        Input as = new Input(false, text, false);
         if (!active()) return as;
         ExtensionSession session = session(chatId);
         boolean sent = session.sent.remove(text);
         if (!sent) session.ownTurns.set(0);
+        session.before = questionId;
         try {
-            if (!load(session, cancelled) || !session.listens("input")) return as;
-            JSONObject result = event(session, object("type", "input", "text", text, "source", sent ? "extension" : "interactive"),
-                object("idle", true), HOOK_MS, cancelled);
+            if (!(midAnswer ? open(session, cancelled) : load(session, cancelled))) return as;
+            as = new Input(false, text, true);
+            // pi runs no command for what an extension sends.
+            if (!sent && ran(session, text, knowledge, folder, cancelled)) return new Input(true, text, true);
+            if (!session.listens("input")) return as;
+            JSONObject result = event(session, object("type", "input", "text", text, "source", sent ? "extension" : "interactive",
+                    "streamingBehavior", midAnswer ? "steer" : null), object("idle", !midAnswer), HOOK_MS, cancelled);
             String action = result.optString("action");
-            if ("handled".equals(action)) return new Input(true, text);
+            if ("handled".equals(action)) return new Input(true, text, true);
             if (!"transform".equals(action)) return as;
             String made = result.optString("text", text);
-            return fits(chatId, "The rewritten question", made) ? new Input(false, made) : as;
+            return fits(chatId, "The rewritten question", made) ? new Input(false, made, true) : as;
         } catch (IOException e) {
             diagnostic(chatId, "", "input: " + e.getMessage());
             return as;
+        } finally {
+            session.before = 0;
         }
+    }
+
+    /** Runs {@code text} if it is a command of an enabled extension; false when it is none, or the user's template is. */
+    private boolean ran(ExtensionSession session, String text, @Nullable AgentKnowledge knowledge, File folder,
+                        BooleanSupplier cancelled) {
+        if (!text.startsWith("/")) return false;
+        int end = 1;
+        while (end < text.length() && !Character.isWhitespace(text.charAt(end))) end++;
+        String name = text.substring(1, end);
+        JSONObject command = null;
+        Map<String, AgentCommand> offered = new HashMap<>();
+        JSONArray commands = session.commands;
+        for (int i = 0; i < commands.length(); i++) {
+            JSONObject each = commands.optJSONObject(i);
+            // Words are left as they are: the command is run, not expanded.
+            offered.put(each.optString("name"), new AgentCommand(each.optString("name"), each.optString("description"),
+                each.optString("path"), null, args -> null));
+            if (command == null && name.equals(each.optString("name"))) command = each;
+        }
+        AgentCommand meant = knowledge == null ? null : register(knowledge, offered, name, folder);
+        if (command == null) return false;
+        if (meant != null && meant != offered.get(name)) {
+            diagnostic(session.chatId, command.optString("path"),
+                "The command /" + name + " of an extension was not run: your template of that name comes first.");
+            return false;
+        }
+        try {
+            run(session, name, text.substring(end).trim(), cancelled);
+        } catch (IOException e) {
+            diagnostic(session.chatId, command.optString("path"), "/" + name + ": " + e.getMessage());
+        }
+        return true;
+    }
+
+    /** Has the registry hold the chat's commands, and says which command {@code name} means there. */
+    @Nullable
+    private synchronized AgentCommand register(AgentKnowledge knowledge, Map<String, AgentCommand> offered, String name, File folder) {
+        for (String old : registeredCommands) knowledge.remove(old);
+        registeredCommands.clear();
+        for (AgentCommand command : offered.values()) knowledge.add(command);
+        registeredCommands.addAll(offered.keySet());
+        return knowledge.find(name, folder);
+    }
+
+    private void run(ExtensionSession session, String name, String args, BooleanSupplier cancelled) throws IOException {
+        request(session, "command", object("chat", session.chatId, "name", name, "args", args,
+                "state", object("idle", session.answerId == 0)),
+            new ExtensionHost.Waiting().until(cancelled).pausedWhile(() -> ui.waits(session.chatId)));
+    }
+
+    /** A question was dealt with and no answer comes: what was to follow one is asked now, unless the user stopped it. */
+    public void handled(long chatId, boolean stopped) {
+        ExtensionSession session = sessions.get(chatId);
+        // In line behind what the handler itself asked, which found the chat busy and waits here.
+        if (session != null) own.execute(() -> follow(session, stopped));
     }
 
     /**
      * The hooks of one answer; null when nothing is enabled or the host cannot be run. In the second
      * case the answer's calls are not run unchecked: it gets hooks that refuse every one.
+     * {@code loaded}: {@link #input} has just hashed and loaded for this answer's question.
      */
     @Nullable
-    public ExtensionAnswer answer(long chatId, long messageId, @NonNull ExtensionAnswer.About about, @NonNull BooleanSupplier cancelled) {
+    public ExtensionAnswer answer(long chatId, long messageId, @NonNull ExtensionAnswer.About about, boolean loaded,
+                                  @NonNull BooleanSupplier cancelled) {
         if (!active()) return null;
         ExtensionSession session = session(chatId);
+        boolean unseen = false;
         try {
-            if (!load(session, cancelled)) return null;
+            ExtensionHost heard = loaded ? session.host : null;
+            if (!(loaded ? open(session, cancelled) : load(session, cancelled))) return null;
+            // The runner that heard the question was loaded without it; a new one reads it from the store.
+            unseen = heard != null && heard == session.host;
         } catch (IOException e) {
             diagnostic(chatId, "", "The extensions could not be started: " + e.getMessage());
             session.host = null;
         }
-        return new ExtensionAnswer(this, session, about, messageId, cancelled);
+        return new ExtensionAnswer(this, session, about, messageId, unseen, cancelled);
+    }
+
+    private static List<AssistantMessage> before(ExtensionSession session, List<AssistantMessage> messages) {
+        long before = session.before;
+        if (before == 0) return messages;
+        List<AssistantMessage> out = new ArrayList<>(messages);
+        out.removeIf(message -> message.id >= before);
+        return out;
     }
 
     /** What waited for the next answer goes with this one. */
@@ -498,6 +588,10 @@ public final class AssistantExtensions {
 
     /** An answer ended: what was to follow it is asked. */
     void ended(ExtensionSession session, boolean aborted) {
+        follow(session, aborted);
+    }
+
+    private void follow(ExtensionSession session, boolean aborted) {
         if (aborted) session.followUps.clear();
         String next = session.followUps.poll();
         // After the engine has let the answer go.
@@ -570,9 +664,7 @@ public final class AssistantExtensions {
             String name = command.optString("name");
             out.add(new Command(name, command.optString("description"), command.optString("path"), (args, cancelled) -> {
                 if (!load(session, cancelled)) throw new IOException("No extension is enabled.");
-                request(session, "command", object("chat", chatId, "name", name, "args", args,
-                        "state", object("idle", session.answerId == 0)),
-                    new ExtensionHost.Waiting().until(cancelled).pausedWhile(() -> ui.waits(chatId)));
+                AssistantExtensions.this.run(session, name, args, cancelled);
             }));
         }
         return out;
@@ -697,7 +789,7 @@ public final class AssistantExtensions {
 
     private long anchor(ExtensionSession session) {
         if (session.answerId != 0) return session.answerId;
-        List<AssistantMessage> messages = chats.messages(session.chatId);
+        List<AssistantMessage> messages = before(session, chats.messages(session.chatId));
         return messages.isEmpty() ? 0 : messages.get(messages.size() - 1).id;
     }
 

@@ -313,4 +313,41 @@ public class AssistantChatStoreTest {
         assertEquals("memory", store.chatMemory(kept));
         assertFalse(store.appendAgentStep(gone, 1, "{}"));
     }
+
+    @Test
+    public void memoryIsOnUntilSwitchedOffAndStaysSo() {
+        assertTrue(store.memoryOn());
+        store.setMemoryOn(false);
+        store.close();
+        store = new AssistantChatStore(file);
+        assertFalse(store.memoryOn());
+        store.setMemoryOn(true);
+        assertTrue(store.memoryOn());
+    }
+
+    @Test
+    public void theAgentOfThePhoneFollowsTheMemorySwitch() {
+        Context context = ApplicationProvider.getApplicationContext();
+        AssistantChatStore chats = AssistantChatStore.getInstance(context);
+        AssistantAgent agent = AssistantAgent.forApp(context, () -> null, new AssistantCards(), null);
+        assertTrue(agent.knowledge().memory().on());
+        chats.setMemoryOn(false);
+        assertFalse(agent.knowledge().memory().on());
+        chats.setMemoryOn(true);
+    }
+
+    /** The process ended with questions on their way into an answer: the hook sees those it had not. */
+    @Test
+    public void aSteeredQuestionTheHookHasNotSeenIsStillToBeShownItAfterARestart() {
+        long chat = chatWith("q", "a", 1);
+        store.addSteer(chat, "new", null, 2);
+        store.passedSteer(store.addSteer(chat, "typed", null, 3), "made");
+        store.close();
+        store = new AssistantChatStore(file);
+        List<AssistantMessage> messages = store.messages(chat);
+        assertEquals("new", messages.get(2).text);
+        assertTrue(store.inputDue(messages.get(2).id));
+        assertEquals("made", messages.get(4).text);
+        assertFalse(store.inputDue(messages.get(4).id));
+    }
 }

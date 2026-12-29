@@ -625,8 +625,8 @@ public final class AgentLoop {
      * what the summary is to mind, or null. False when nothing is old enough or the summary failed.
      */
     public boolean compact(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
-                           @Nullable String instructions) {
-        return sumUp(request, transcript, context, new Listener() { }, AgentHooks.NONE,
+                           @Nullable String instructions, @NonNull AgentHooks hooks) {
+        return sumUp(request, transcript, context, new Listener() { }, hooks,
             request.compaction.keep(request.compaction.threshold(request.windowTokens)), instructions);
     }
 

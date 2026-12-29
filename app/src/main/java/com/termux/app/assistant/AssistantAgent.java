@@ -107,8 +107,7 @@ final class AssistantAgent {
             .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
         File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
         AssistantChatStore chats = AssistantChatStore.getInstance(app);
-        // The switch a later page's setting turns: memory is on.
-        AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats), new AgentMemory(home, () -> true));
+        AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats), new AgentMemory(home, chats::memoryOn));
         tools.add(new RememberTool(knowledge.memory()));
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);

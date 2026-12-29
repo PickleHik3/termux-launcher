@@ -36,6 +36,8 @@ final class ExtensionSession {
     /** Questions the extensions asked on their own since the user last asked one. */
     final AtomicInteger ownTurns = new AtomicInteger();
     final AtomicBoolean compact = new AtomicBoolean();
+    /** The question being shown to {@code input}, not part of the session yet; 0 for none. */
+    volatile long before;
     /** The answer being made; 0 for none. */
     volatile long answerId;
     @Nullable String model;

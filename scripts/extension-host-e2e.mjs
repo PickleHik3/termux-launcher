@@ -306,6 +306,19 @@ await test("what a tool returns is sent in a line the launcher can hold, an unto
 	check(context.messages === undefined, "the context was sent back");
 });
 
+const snapper = write("snapper.ts", `
+export default function (pi) {
+	pi.registerTool({ name: "snap", label: "Snap", description: "a picture", parameters: { type: "object", properties: {} },
+		async execute() { return { content: [{ type: "image", mimeType: "image/png", data: "QUJD" },
+			{ type: "image", mimeType: "image/png", data: "REVG" }] }; } });
+}
+`);
+await test("a tool's first picture is sent with its bytes, the others are only named", async () => {
+	const chat = await open(host, [snapper]);
+	const result = await run(host, chat.chat, "snap", {});
+	check(result.content[0].data === "QUJD" && result.content[1].data === "", JSON.stringify(result));
+});
+
 const chooser = write("chooser.ts", `
 export default function (pi) {
 	const tool = (name) => ({ name, label: name, description: name, parameters: { type: "object", properties: {} },
