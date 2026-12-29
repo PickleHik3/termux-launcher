@@ -9,7 +9,7 @@ too. Texts nothing refers to are skipped, as are ones without a word in them ("%
     scripts/check-translations.py --since REF   lists what the changes since REF may have left behind
 
 The list is for reading, not a pass or a fail: English texts whose words changed while a translation
-stayed as it was, and places in the app's texts, the code, the guide and the agents' docs that still say
+stayed as it was, and places in the app's texts, the code and the guide that still say
 a text's old words. Old words of three words or fewer turn up everywhere, so those are looked for only where they are
 marked as a label (**Skip**, "Skip", `Skip`, Settings › Skip); an unmarked one is yours to find.
 """
@@ -31,7 +31,7 @@ LANGUAGES = {
 }
 KINDS = ("string", "plurals", "string-array")
 # Where the app's own words are quoted. Not project-docs, docs/adr and docs/research: records keep the words of their day.
-QUOTING = ("docs/en", "docs/agents", "scripts", "*.md", "app/src/main/assets", ":(glob)*/src/main/java/**",
+QUOTING = ("docs/en", "scripts", "*.md", "app/src/main/assets", ":(glob)*/src/main/java/**",
            ":(glob)*/src/main/res/values/*.xml",
            ":!project-docs", ":!docs/adr", ":!docs/research")
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-.\d]*[a-zA-Z]|%%")

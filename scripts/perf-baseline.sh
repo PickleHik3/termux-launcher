@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Records this launcher's performance baselines from one adb-connected device and
-# prints pasteable Markdown, so before/after numbers can go into
-# docs/agents/performance.md.
+# prints pasteable Markdown, so before/after numbers can be compared.
 #
 # Usage: DEVICE=<serial> [PKG=<package>] scripts/perf-baseline.sh [memory|frames|start|all]
 #

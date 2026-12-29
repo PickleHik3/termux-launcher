@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cut a pre-release channel drop on every edition (docs/agents/releasing.md, "The pre-release channel").
+# Cut a pre-release channel drop on every edition.
 #
 #   scripts/cut-prerelease.sh [--publish] [--pong-ok] [--installs-ok] [--base <ref>] [--only termux|nix|vaj|trmx] X.Y.Z-pre.N [branch ...]
 #   scripts/cut-prerelease.sh --discard X.Y.Z-pre.N
@@ -34,7 +34,8 @@
 # PONG_DEVICE is a name from ad's targets or an address, not an emulator serial. Branches named on
 # the command line are not checked: try each on pong, then put the base's staging build back.
 # Last, when the drop changes what a first install or an upgrade runs, --publish stops until the two
-# install checks (releasing.md, "From pong to `pre`") were made: pass --installs-ok after them.
+# install checks were made (a fresh install, and an upgrade over the previous stable): pass
+# --installs-ok after them.
 #
 # Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
 # inspection and the publish commands are printed. With --publish: compile the editions, push pre
@@ -277,7 +278,7 @@ fi
 if [ -n "$INSTALLS" ] && [ "$INSTALLS_OK" -eq 0 ]; then
     INSTALLS_SAY="since $prev_drop this drop changes what a first install or an upgrade runs:
 $(sed 's/^/    /' <<<"$INSTALLS")
-Make the two install checks on an emulator (docs/agents/releasing.md, \"From pong to \`pre\`\")"
+Make the two install checks on an emulator (a fresh install, and an upgrade over the previous stable)"
     [ "$PUBLISH" -eq 0 ] || die "$INSTALLS_SAY, then publish with --installs-ok"
     echo "cut-prerelease: warning: $INSTALLS_SAY before --publish" >&2
 fi

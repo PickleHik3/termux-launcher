@@ -11,7 +11,7 @@ import java.io.File;
 
 /**
  * The media notification's artwork, decoded straight to notification size and kept in a small
- * cache with an explicit byte budget (AGENTS.md: anything that holds pixels is bounded). Cost is
+ * cache with an explicit byte budget, as anything that holds pixels has. Cost is
  * the decoded bitmap's own allocation, never the file's size. Worker thread only.
  */
 final class MediaArtCache {

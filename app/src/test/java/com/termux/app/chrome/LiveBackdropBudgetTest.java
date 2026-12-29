@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config;
 import android.app.Application;
 
 /**
- * Live blur's memory budget (docs/agents/performance.md rule 2): at most
+ * Live blur's memory budget: at most
  * {@link LiveBackdrop#MAX_LIVE_SURFACES} pictures, each one quarter-scale blur layer and a pages
  * layer of whole pages, under {@link LiveBackdrop#BUDGET_BYTES} in all, and every picture released when Live goes off or a surface hides.
  */

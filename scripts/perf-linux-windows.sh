@@ -13,7 +13,7 @@
 # xfwm-compositing.txt (session phases),client-<name>.log,client-<name>.env}.
 #
 # This DRIVES THE PHONE: it opens Linux windows (hand-launched clients and launcherctl) and sends
-# swipes. Run it only on a device whose owner agreed (AGENTS.md), with the launcher in front. Every
+# swipes. Run it only on a device whose owner agreed, with the launcher in front. Every
 # launch and input is gated, in the same adb command, on the launcher being the top resumed activity,
 # and the whole run aborts on the first miss. Everything the run opened is closed at the end and on
 # error: clients by an environment tag only they carry (never another process), terminal windows by
@@ -57,7 +57,7 @@ RUN_DIR_NAME=tl-perf-lw
 # shellcheck disable=SC2016
 FILES_REF='$TMPDIR/'"$RUN_DIR_NAME/files"
 TAG="tlperf-$(date +%s)-$$"
-# Termux's own environment, as docs/agents/device-map.md gives it for run-as.
+# Termux's own environment, for run-as.
 # shellcheck disable=SC2016  # expands on the device
 PRELUDE="P=/data/data/$PKG/files; "'export HOME=$P/home PREFIX=$P/usr TMPDIR=$P/usr/tmp PATH=$P/usr/bin:/system/bin LD_PRELOAD=$P/usr/lib/libtermux-exec-ld-preload.so TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable; cd $HOME'
 # The gate: the launcher is the top resumed activity (the developer is not using another app).

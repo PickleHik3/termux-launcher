@@ -7,7 +7,7 @@
 # --start says where pong rests when the round begins. home1 (default) swipes once to Home 2,
 # the page left of the Terminal, and swipes back at the end; home2 starts the H->T recording
 # straight away. The round refuses to run unless the launcher is in front: when another app is in
-# front, the developer is using the phone. Ask the developer before running it (AGENTS.md).
+# front, the developer is using the phone. Ask the developer before running it.
 #
 # Needs: the android-control `ad` tool (AD=path, default ~/.claude/skills/android-control/ad),
 # an ssh alias that reaches pong's Termux (PONG_SSH, default termux) with `launcherctl` on PATH,

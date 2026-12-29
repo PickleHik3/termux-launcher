@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Measures this launcher's frame times under a scripted, repeatable workload: it plays a gesture
-# scenario through adb input while gfxinfo records, and prints pasteable Markdown for
-# docs/agents/performance.md. Unlike perf-baseline.sh's frames step, nobody has to hold the phone,
+# scenario through adb input while gfxinfo records, and prints pasteable Markdown.
+# Unlike perf-baseline.sh's frames step, nobody has to hold the phone,
 # so two builds see the same gestures.
 #
 # Usage: DEVICE=<serial> [PKG=<package>] scripts/perf-frametime.sh [scenario-file]

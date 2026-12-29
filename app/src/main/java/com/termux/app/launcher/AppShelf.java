@@ -3719,7 +3719,7 @@ public final class AppShelf {
                 return insets;
             });
         }
-        // The launcher takes the system keyboard's hold before it shows (AGENTS.md: the system IME).
+        // The launcher takes the system keyboard's hold before it shows.
         if (systemImeRequest != null) systemImeRequest.run();
         reply.post(() -> {
             if (appContextMenu.window() != popup || !popup.isShowing()) return;

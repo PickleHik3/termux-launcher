@@ -49,7 +49,7 @@ android {
         applicationId 'com.termux.x11.loader'
         minSdkVersion project.properties.minSdkVersion.toInteger()
         // Same rule as every other module here: the SELinux domain of the whole shared user is
-        // computed from the highest target sdk in it. See AGENTS.md.
+        // computed from the highest target sdk in it.
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         versionCode 1
         versionName termuxX11VersionName

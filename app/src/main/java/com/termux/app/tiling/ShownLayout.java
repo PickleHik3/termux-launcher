@@ -11,7 +11,7 @@ import java.util.Set;
  * keyboard down: the row (or a full-screen pane alone), the focused pane maximised over the
  * room (#425), then the keyboard's fold or shortening (#487). The render places this, and the
  * landing frame's plan ({@link LandingPlan}) reads it, so the frame a carried pane is shown
- * landing in is the frame the drop renders: one owner for the number (AGENTS.md).
+ * landing in is the frame the drop renders: one owner for the number.
  *
  * <p>Pure: no Android views.
  */

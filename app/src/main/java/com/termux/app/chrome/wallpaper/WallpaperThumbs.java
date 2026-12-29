@@ -52,7 +52,7 @@ public final class WallpaperThumbs {
     /**
      * The most the cache holds: 8 MiB, about seven 360 x 780 px thumbnails at 4 bytes a pixel
      * (1.1 MB each): the slots and the five recent photos with a little room, on top of the
-     * 185-200 MB a live terminal idles at (docs/agents/performance.md). {@code WallpaperThumbsTest}
+     * 185-200 MB a live terminal idles at. {@code WallpaperThumbsTest}
      * asserts it.
      */
     public static final long BUDGET_BYTES = 8L * 1024L * 1024L;

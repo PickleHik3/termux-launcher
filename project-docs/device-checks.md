@@ -5,7 +5,7 @@ with the developer's go-ahead. An item that needs the developer's hand goes to
 `project-docs/developer-checks.md` instead.
 
 **Only the developer adds items.** An agent proposes a check in chat and writes it here only after
-the developer says yes to that item (`docs/agents/testing.md`, "Owed checks"). Nothing else puts an
+the developer says yes to that item. Nothing else puts an
 item here: not a plan, a handoff, a review or a wrap-up.
 
 One line per item: date · commit or PR · what to look at · what passes · how (device, route).
@@ -34,8 +34,8 @@ model's provider.
   `pong-home-terminal-swipe.txt`, `pong-home-swipe-widgets.txt`, `pong-home-float-swipe.txt`) · every
   slide lands: `scripts/perf-frametime.sh` prints "Slides that landed" with both numbers equal and
   exits 0. The first two still swipe sideways between Home and a Workspace, which is now up and down
-  on the Dock; correct the coordinates and comments, then update the scripted gestures baseline in
-  `docs/agents/performance.md` if `pong.txt` changed · pong, before the next slide timings, each
+  on the Dock; correct the coordinates and comments, then record a new scripted gestures baseline
+  if `pong.txt` changed · pong, before the next slide timings, each
   scenario with `DEVICE=<serial> ON_DEVICE=1`.
 - 2026-12-24 · 87bdc88d1c (branch `trmx-edition`) · A real Termux guide from start to finish in the edition that
   runs Termux's packages under its own name (`io.trmx.tl`) · the first start finishes installing; the guide's script

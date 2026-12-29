@@ -32,8 +32,8 @@ phase browser-offscreen
 window browser-b --no-focus -- /data/data/com.termux/files/home/.local/bin/terminal-browser file://@DIR@/anim.html
 
 phase browser-offscreen-gestures
-# PLACEHOLDERS: measure every coordinate below from a screenshot of pong before running
-# (docs/agents/performance.md, "Heavy mix round"). Thousandths of the width and height. The values
+# PLACEHOLDERS: measure every coordinate below from a screenshot of pong before running.
+# Thousandths of the width and height. The values
 # only show the shape of the gesture; they do not hit anything yet.
 repeat 4
   # Flicks on the Workspace bar's four-arrow button (pong 1080x2412, measured 2026-11-30 from a
