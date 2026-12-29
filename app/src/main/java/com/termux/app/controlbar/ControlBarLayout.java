@@ -1620,9 +1620,14 @@ public final class ControlBarLayout {
      */
     private boolean workspacesHeld() {
         if (!mWorkspacesLaidOut || !homeAnywhere()) return false;
-        if (workspaceForm().isRail() != mWorkspacesBesideRail || mHost.getPaddingLeft() != mWorkspacesCameraLeft
-            || mHost.getPaddingRight() != mWorkspacesCameraRight) mWorkspacesLaidOut = false;
+        if (turnedSinceLaidOut(workspaceForm())) mWorkspacesLaidOut = false;
         return mWorkspacesLaidOut;
+    }
+
+    /** Whether the phone was turned since the Workspaces were laid out, whose bar is {@code form} now. */
+    private boolean turnedSinceLaidOut(@NonNull ControlBarForm form) {
+        return form.isRail() != mWorkspacesBesideRail || mHost.getPaddingLeft() != mWorkspacesCameraLeft
+            || mHost.getPaddingRight() != mWorkspacesCameraRight;
     }
 
     private boolean homeAnywhere() {
@@ -1632,10 +1637,12 @@ public final class ControlBarLayout {
     /**
      * Whether the Workspaces stay as they lie through this pass: Home holds them, or the keyboard is
      * up for the app drawer's search, which goes with the drawer. Laid out over that keyboard the
-     * panes jumped behind the opening drawer, and their shells were resized twice for nothing.
+     * panes jumped behind the opening drawer, and their shells were resized twice for nothing. A
+     * turn under the open drawer lays them out again.
      */
     private boolean workspacesStay() {
-        return workspacesHeld() || mWorkspacesLaidOut && mLauncher.stack().drawerSearchHasKeyboard();
+        return workspacesHeld() || mWorkspacesLaidOut && mLauncher.stack().drawerSearchHasKeyboard()
+            && !turnedSinceLaidOut(mBar.form());
     }
 
     /** The Workspaces end above a row, or beside a rail and above the stack's rest. */

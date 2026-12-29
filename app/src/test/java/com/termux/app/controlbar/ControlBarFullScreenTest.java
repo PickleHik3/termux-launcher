@@ -987,6 +987,14 @@ public class ControlBarFullScreenTest {
         }
         assertEquals("under the drawer the panes keep their size", height, workspaces.getHeight());
 
+        // The phone turned round under the open drawer: they lie clear of the camera's new side.
+        host.setPadding(0, 0, 90, 0);
+        layout.sync();
+        assertEquals("turned, the panes are laid out again", -90,
+            ((RelativeLayout.LayoutParams) workspaces.getLayoutParams()).rightMargin);
+        host.setPadding(0, 0, 0, 0);
+        layout.sync();
+
         // The same keyboard, yours: they make room for it.
         keyboard.drawerSearch = false;
         for (int pass = 0; pass < 2; pass++) {
