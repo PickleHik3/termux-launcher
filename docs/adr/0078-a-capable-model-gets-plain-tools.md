@@ -136,6 +136,40 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     The numbers outlive the chat, for the money was spent. The length of a chat is the last count and a guess of what
     came after it, where all of it was a guess before.
 
+17. **Skills, instructions and templates are pi's** (2026-12-29), for agents only. Skills are `SKILL.md` folders under
+    `~/.assistant/skills`, `~/.agents/skills` (where the launcher's own are installed) and `.agents/skills` of the chat's
+    working folder and its ancestors up to the repository's root. The prompt holds each one's name, description and path;
+    the model reads the file when the task calls for it. The first of a name wins, and the user's own come first.
+    `AGENTS.md`, `CLAUDE.md` and `AGENTS.override.md` are read from `~/.assistant`, then from the filesystem's root down to
+    the working folder, wrapped as pi wraps them. All of it is bounded in number and size, a link is followed once, and a
+    scan is kept until a file of it changes. What was skipped or cut is told by `AgentKnowledge.load().diagnostics`. Not
+    taken over from pi: `.gitignore` files among skills, loose `.md` skills, and leaving out the main repository's file in
+    a worktree inside it.
+18. **A project says nothing until the user trusts it.** Skills, instructions and templates (`.pi/prompts` of the working
+    folder; the user's own of a name wins) that lie in a project are orders from whoever wrote it. Unlike pi, this holds
+    for `AGENTS.md` too, and each file is judged by the folder it lies in, so trusting a folder trusts what is under it and
+    nothing above. The decisions live in the chats' database and are set through `ProjectTrust.set` alone: no command,
+    tool or file of the model's changes them, and a command that would write that database does not run. **No page calls it
+    yet**: until one does, nothing of a project is loaded, and the user guide does not speak of it. A later page must call
+    that API, and may offer what `diagnostics` lists as found and not loaded.
+19. **`/name` is a command** the engine expands for an agent: a template (`~/.assistant/prompts/*.md`, pi's arguments),
+    `/skill:name`, or what `AgentKnowledge.add` was given. The chat shows and keeps what was typed; the expansion is kept
+    with the question among the agent's steps, so a later question sends the same text. A `/` that names no command is an
+    ordinary question.
+20. **The Assistant remembers little**: one fact a line in `~/.assistant/memory.md` (100 of 300 characters), and longer
+    notes in `memory/*.md`, listed by name. The `remember` tool adds, changes and removes them. A chat gets the memory as
+    it was at its first answer, marked as notes and not as orders, so its prompt does not change under it.
+    `AssistantAgent.forApp` holds the switch that turns it off.
+21. **What changes every later chat is asked about each time**, in every mode, with no "Allow for this chat": skills,
+    instructions, templates, memory, the prices file, what extensions load from (`~/.assistant/extensions`, `~/.pi`,
+    `.pi/`), by `write`, `edit`, `remember` or a command or script that writes there, so that a page the model read cannot
+    plant a lasting order (`LastingFiles`, at `Ground`'s writes, losses, copies and unpacking). The card shows all that is
+    saved, up to 16 000 characters, and the text of the files a command takes it from. Reading asks nothing. As §8 says,
+    this is a seat belt and no wall. Not seen: `git pull`, `merge`, `apply` or an archive that bring such a file into a
+    folder that had none, or change one without naming it; a program that is not read (a binary, a script past 64 KB or
+    three deep, one built from pieces or decoded); a relative name written after an earlier command moved the Assistant's
+    terminal, and keys typed into an editor there; a hard link; a file changed between the card and the run.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide
