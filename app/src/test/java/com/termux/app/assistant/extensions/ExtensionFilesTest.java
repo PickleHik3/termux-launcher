@@ -239,4 +239,33 @@ public class ExtensionFilesTest {
         assertTrue(shown, shown.contains("more characters, not shown"));
         assertTrue(shown.endsWith("(extension: /x.ts)"));
     }
+
+    @Test
+    public void oneInstallAtATimeSoThatNoneDeletesAnothersFiles() throws Exception {
+        java.util.concurrent.CountDownLatch fetching = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger started = new java.util.concurrent.atomic.AtomicInteger();
+        ExtensionPackages packages = new ExtensionPackages((command, directory) -> {
+            started.incrementAndGet();
+            fetching.countDown();
+            try {
+                if (!go.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("never released");
+            } catch (InterruptedException e) {
+                throw new IOException(e);
+            }
+            throw new IOException("offline");
+        }, "/bin/sh", temp.getRoot(), null);
+        Thread first = new Thread(() -> assertThrows(IOException.class, () -> packages.install("npm:a", line -> { }, () -> false)));
+        first.start();
+        assertTrue(fetching.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        IOException second = assertThrows(IOException.class, () -> packages.install("npm:b", line -> { }, () -> false));
+        assertTrue(second.getMessage(), second.getMessage().contains("Another package"));
+        go.countDown();
+        first.join(10_000);
+        assertTrue(!first.isAlive());
+        assertEquals(1, started.get());
+        // And the next one is let in.
+        assertThrows(IOException.class, () -> packages.install("npm:b", line -> { }, () -> false));
+        assertEquals(2, started.get());
+    }
 }
