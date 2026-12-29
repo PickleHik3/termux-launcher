@@ -707,6 +707,7 @@ public final class AgentLoop {
         if (schemas.length() > 0) body.put("tools", schemas);
         for (Map.Entry<String, Object> option : request.options.entrySet()) body.put(option.getKey(), option.getValue());
         JSONObject sent = hooks.payload(body);
+        whole[0] &= sent == body;
         // What may be in the chat was decided by the model it goes to.
         return sent == body ? body : sent.put("model", model).put("stream", true);
     }

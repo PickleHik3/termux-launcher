@@ -503,4 +503,23 @@ public class AgentLoopTest {
             assertEquals(reply, 2, bodies.size());
         }
     }
+
+    @Test
+    public void whatAServiceCountedOfAChangedRequestIsNotTheChatsLength() throws Exception {
+        transcript.addUser("hi");
+        replies.add(FeatureRequest.Event.of(chunk(new JSONObject().put("content", "Hello."))
+            .put("usage", new JSONObject().put("prompt_tokens", 100).put("completion_tokens", 5).put("total_tokens", 105))));
+        AgentHooks changes = new AgentHooks() {
+            @NonNull @Override public JSONObject payload(@NonNull JSONObject body) {
+                try {
+                    return new JSONObject(body.toString()).put("temperature", 0);
+                } catch (JSONException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        loop.run(new AgentLoop.Request(() -> "m", "s", 100_000, 10, ApprovalMode.AUTO, AgentCompaction.Settings.DEFAULT, Map.of()),
+            transcript, context, (tool, args, risk) -> true, new AgentLoop.Listener() { }, changes);
+        assertFalse(transcript.measured());
+    }
 }

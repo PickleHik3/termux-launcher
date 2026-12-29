@@ -18,7 +18,8 @@ import org.json.JSONObject;
  * this: still asked about in every mode, but "Allow for this chat" is offered, for this tool alone.
  */
 final class ExtensionTool implements AgentTool {
-    private static final int SHOWN_CHARS = 2000;
+    /** The card scrolls: the user reads what runs, as far as this. */
+    private static final int SHOWN_CHARS = 16_000;
 
     /** Runs a call in the host. */
     interface Runner {
@@ -70,7 +71,9 @@ final class ExtensionTool implements AgentTool {
 
     @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         String words = name() + " " + args;
-        if (words.length() > SHOWN_CHARS) words = words.substring(0, SHOWN_CHARS) + " …";
+        if (words.length() > SHOWN_CHARS) {
+            words = words.substring(0, SHOWN_CHARS) + "\n… " + (words.length() - SHOWN_CHARS) + " more characters, not shown";
+        }
         String path = told.optString("path");
         return path.isEmpty() ? words : words + "\n(extension: " + path + ")";
     }

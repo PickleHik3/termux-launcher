@@ -64,6 +64,9 @@ function send(message) {
 }
 const text = (error) => (error instanceof Error ? error.message : String(error));
 const diagnostic = (message, path, chat) => send({ type: "diagnostic", message, path, chat });
+// Ended by the launcher, it still says goodbye to what it started: pi's MCP servers are in process groups of their own
+// and are ended as this process exits.
+process.on("SIGTERM", () => realExit(143));
 process.on("uncaughtException", (error) => diagnostic(`An extension threw outside a call: ${text(error)}`));
 process.on("unhandledRejection", (error) => diagnostic(`An extension's promise was rejected: ${text(error)}`));
 
@@ -315,17 +318,23 @@ function bind(chat) {
 			getAllTools: () => allTools(chat),
 			getSettings: () => ({}),
 			setActiveTools: (names) => {
+				chat.chose = true;
 				const known = new Set(allTools(chat).map((tool) => tool.name));
 				chat.state.activeTools = names.filter((name) => known.has(name));
 				action("set_active_tools", { names: chat.state.activeTools });
 			},
 			refreshTools: () => {
+				let added = false;
 				for (const tool of runner.getAllRegisteredTools()) {
 					const name = tool.definition.name;
 					if (chat.seenTools.has(name)) continue;
 					chat.seenTools.add(name);
-					if (tool.definition.defaultActive !== false) chat.state.activeTools = [...(chat.state.activeTools ?? []), name];
+					if (tool.definition.defaultActive === false) continue;
+					chat.state.activeTools = [...(chat.state.activeTools ?? []), name];
+					added = true;
 				}
+				// Once an extension has chosen the tools, the launcher offers what was chosen: a new one has to be among them.
+				if (added && chat.chose) action("set_active_tools", { names: chat.state.activeTools });
 				register(chat);
 			},
 			getCommands: () =>

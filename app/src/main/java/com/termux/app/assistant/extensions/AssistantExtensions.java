@@ -152,6 +152,8 @@ public final class AssistantExtensions {
     });
     private final Object hostLock = new Object();
     @Nullable private ExtensionHost host;
+    /** Which start the newest host was: the end of an older one says nothing of this one's dialogs. */
+    private final AtomicInteger starts = new AtomicInteger();
     private final AtomicInteger working = new AtomicInteger();
     @Nullable private ExtensionInstall install;
     @Nullable private ExtensionPackages packages;
@@ -275,6 +277,9 @@ public final class AssistantExtensions {
     private ExtensionHost host(BooleanSupplier cancelled) throws IOException {
         synchronized (hostLock) {
             if (host != null && host.alive()) return host;
+            // What an earlier host asked, nobody waits for any more.
+            ui.cancelAll();
+            int start = starts.incrementAndGet();
             ExtensionHost[] made = new ExtensionHost[1];
             made[0] = hosts.start(new ExtensionHost.Listener() {
                 @Override
@@ -284,7 +289,7 @@ public final class AssistantExtensions {
 
                 @Override
                 public void onClosed(@NonNull String why) {
-                    ui.cancelAll();
+                    if (start == starts.get()) ui.cancelAll();
                     Log.i(LOG_TAG, why);
                 }
             }, cancelled);
@@ -379,6 +384,8 @@ public final class AssistantExtensions {
             PiMessages.put(params, "paths", paths);
             PiMessages.put(params, "mcp", mcp);
             PiMessages.put(params, "state", object("sessionName", title, "activeTools", new JSONArray(), "idle", true));
+            // A choice of tools is the choice of the code that made it.
+            if (!session.code.equals(mark)) session.chosen = null;
             session.host = host;
             session.code = mark;
             session.tools = new JSONArray();

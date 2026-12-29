@@ -697,4 +697,38 @@ public class AssistantExtensionLoopTest extends ExtensionHarness {
         engine.send(chat, "next");
         assertTrue(bodies.get(1).toString().contains("Remember this."));
     }
+
+    @Test
+    public void aChoiceOfToolsDoesNotOutliveTheCodeThatMadeIt() throws Exception {
+        enableSomething();
+        File plan = enable("plan.ts", "export default function () {}\n");
+        boolean[] chose = {false};
+        host.on("before_agent_start", (params, waiting) -> {
+            if (!chose[0]) host.say("type", "action", "chat", chat, "action", "set_active_tools", "names", new JSONArray().put("read"));
+            chose[0] = true;
+            return new JSONObject();
+        });
+        replies.add("Planned.");
+        engine.send(chat, "plan");
+        assertEquals(1, bodies.get(0).getJSONArray("tools").length());
+        extensions.disable(plan);
+        replies.add("Done.");
+        engine.send(chat, "do it");
+        assertTrue(bodies.get(1).getJSONArray("tools").toString().contains("bash"));
+    }
+
+    @Test
+    public void anOldHostsEndCancelsNoDialogOfTheNewOne() throws Exception {
+        enableSomething();
+        extensions.ui().attach(at -> { });
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        host.die();
+        replies.add("Hi again.");
+        engine.send(chat, "hi");
+        assertEquals(2, host.starts);
+        host.say("type", "ui", "chat", chat, "ui", 8, "method", "confirm", "title", "Sure?");
+        host.listeners.get(0).onClosed("late");
+        assertEquals(1, extensions.ui().dialogs().size());
+    }
 }

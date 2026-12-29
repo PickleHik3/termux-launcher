@@ -3,7 +3,7 @@
 //   node scripts/extension-host-e2e.mjs /path/to/node_modules/@earendil-works/pi-coding-agent
 // Needs node 22.19 or later and pi 1.12.0 (npm install into any temp folder). Writes only under a temp HOME.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -306,6 +306,22 @@ await test("what a tool returns is sent in a line the launcher can hold, an unto
 	check(context.messages === undefined, "the context was sent back");
 });
 
+const chooser = write("chooser.ts", `
+export default function (pi) {
+	const tool = (name) => ({ name, label: name, description: name, parameters: { type: "object", properties: {} },
+		async execute() { return { content: [], details: {} }; } });
+	pi.registerTool(tool("first"));
+	pi.on("session_start", () => pi.setActiveTools(["first"]));
+	pi.registerCommand("add", { handler: async () => pi.registerTool(tool("later")) });
+}
+`);
+await test("a tool registered after setActiveTools is told to be offered", async () => {
+	const chat = await open(host, [chooser]);
+	await host.ask("command", { chat: chat.chat, name: "add", args: "" });
+	const last = host.seen.filter((m) => m.type === "action" && m.action === "set_active_tools" && m.chat === chat.chat).at(-1);
+	check(last.names.includes("later") && last.names.includes("first"), JSON.stringify(last));
+});
+
 const mcpServer = write("mcp-server.mjs", `
 let buffer = "";
 const say = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
@@ -333,6 +349,58 @@ await test("MCP: a server of mcp.json has its tools declared and run", async () 
 	const result = await run(host, chat, "mcp__calc__add", { a: 2, b: 3 });
 	check(result.content[0].text === "5", JSON.stringify(result));
 	await host.ask("close", { chat });
+});
+
+const stubborn = write("stubborn.mjs", `
+import { writeFileSync } from "node:fs";
+writeFileSync(process.argv[2], String(process.pid));
+// It does not leave by itself when its input closes.
+setInterval(() => {}, 1000);
+let buffer = "";
+const say = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
+process.stdin.on("data", (chunk) => {
+	buffer += chunk;
+	let end;
+	while ((end = buffer.indexOf("\\n")) >= 0) {
+		const message = JSON.parse(buffer.slice(0, end));
+		buffer = buffer.slice(end + 1);
+		if (message.method === "initialize") say({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "s", version: "1" } } });
+		else if (message.id !== undefined) say({ jsonrpc: "2.0", id: message.id, result: { tools: [] } });
+	}
+});
+`);
+await test("an MCP server does not outlive a host ended by SIGTERM", async () => {
+	const pidFile = join(home, "stubborn.pid");
+	mkdirSync(join(home, "stubborn"));
+	// pi reads the mcp.json of a folder, whatever the file it is told of is called.
+	const config = write("stubborn/mcp.json", JSON.stringify({ mcpServers: { s: { command: "node", args: [stubborn, pidFile] } } }));
+	const own = startHost();
+	await own.until((m) => m.type === "ready");
+	await own.ask("open", { chat: 1, cwd: home, paths: [], mcp: config, header: { type: "session", version: 3, id: "s", timestamp: new Date().toISOString(), cwd: home }, entries: [], state: {} }, 60_000);
+	await event(own, 1, { type: "before_agent_start", prompt: "hi", systemPrompt: "BASE" });
+	const alive = (pid) => {
+		try {
+			process.kill(pid, 0);
+			return true;
+		} catch {
+			return false;
+		}
+	};
+	let pid = 0;
+	for (let i = 0; i < 100 && !pid; i++) {
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		try {
+			pid = Number(readFileSync(pidFile, "utf8"));
+		} catch {}
+	}
+	check(pid > 0 && alive(pid), `the server did not start: ${own.stderr.slice(-800)} ${JSON.stringify(own.seen.slice(-4))}`);
+	const exit = new Promise((resolve) => own.child.on("exit", resolve));
+	own.child.kill("SIGTERM");
+	await exit;
+	await new Promise((resolve) => setTimeout(resolve, 3000));
+	const left = alive(pid);
+	if (left) process.kill(pid, "SIGKILL");
+	check(!left, "the server is still running");
 });
 
 const loadedRss = rss();

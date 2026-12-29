@@ -34,6 +34,8 @@ public final class FakeExtensionHost implements ExtensionHost, AssistantExtensio
     public String cannotStart;
     /** Thrown from {@code open}, as a fault of the app's own would be. */
     public RuntimeException fault;
+    /** Of every start, in order. */
+    public final List<Listener> listeners = new ArrayList<>();
     private Listener listener;
     private boolean alive;
 
@@ -69,6 +71,7 @@ public final class FakeExtensionHost implements ExtensionHost, AssistantExtensio
         starts++;
         alive = true;
         this.listener = listener;
+        listeners.add(listener);
         return this;
     }
 

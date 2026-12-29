@@ -209,4 +209,34 @@ public class ExtensionFilesTest {
         assertTrue("the dependency was fetched", new File(cloned, "node_modules/dependency/package.json").isFile());
         assertTrue("the package's script ran", !ran.exists());
     }
+
+    @Test
+    public void aFoldersHashTakesInWhatItImportsFromOutsideIt() throws Exception {
+        write(".assistant/extensions/b/index.ts", "import { x } from './inner.js';\n");
+        write(".assistant/extensions/b/inner.ts", "import { y } from '../../lib/x.js';\nimport z from 'left-pad';\n");
+        File outside = write(".assistant/lib/x.ts", "export const y = 1;\n");
+        File dependency = write(".assistant/node_modules/left-pad/index.js", "1");
+        ExtensionInfo info = files().find().get(0);
+        String first = files().hash(info);
+        assertEquals(first, files().hash(info));
+        java.nio.file.Files.write(outside.toPath(), "export const y = 2;\n".getBytes(StandardCharsets.UTF_8));
+        String second = files().hash(info);
+        assertNotEquals(first, second);
+        java.nio.file.Files.write(dependency.toPath(), "2".getBytes(StandardCharsets.UTF_8));
+        assertNotEquals(second, files().hash(info));
+    }
+
+    @Test
+    public void theCardOfAnExtensionsCallShowsItsArgumentsAndSaysWhatItCannot() throws Exception {
+        char[] long_ = new char[5_000];
+        java.util.Arrays.fill(long_, 'a');
+        ExtensionTool tool = new ExtensionTool(PiMessages.object("name", "run", "path", "/x.ts"), "code", null);
+        ToolContext context = new ToolContext(1, 2, temp.getRoot(), temp.getRoot(), () -> false, piece -> { }, new HashSet<>());
+        assertTrue(tool.summary(PiMessages.object("text", new String(long_) + " then-remove-all"), context).contains("then-remove-all"));
+        char[] longer = new char[20_000];
+        java.util.Arrays.fill(longer, 'b');
+        String shown = tool.summary(PiMessages.object("text", new String(longer)), context);
+        assertTrue(shown, shown.contains("more characters, not shown"));
+        assertTrue(shown.endsWith("(extension: /x.ts)"));
+    }
 }
