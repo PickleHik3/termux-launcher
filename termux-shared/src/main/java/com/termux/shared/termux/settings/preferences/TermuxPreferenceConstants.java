@@ -1173,6 +1173,9 @@ public final class TermuxPreferenceConstants {
 
         public static final String IN_APP_KEYBOARD_VOICE_ENGINE_ON_DEVICE = "on_device";
 
+        /** The online model's service turns each phrase into text; picked by the user, never by itself. */
+        public static final String IN_APP_KEYBOARD_VOICE_ENGINE_ONLINE = "online";
+
         public static final String DEFAULT_IN_APP_KEYBOARD_VOICE_ENGINE = IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM;
 
         /**

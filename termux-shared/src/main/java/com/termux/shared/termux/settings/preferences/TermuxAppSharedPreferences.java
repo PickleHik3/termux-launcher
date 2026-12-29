@@ -2674,22 +2674,38 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_IN_APP_KEYBOARD_TAP_CORRECTION, value, false);
     }
 
-    /** {@code system} or {@code on_device}; anything else stored reads as the default. */
+    /** {@code system}, {@code on_device} or {@code online}; anything else stored reads as the default. */
     public String getInAppKeyboardVoiceEngine() {
-        String value = SharedPreferenceUtils.getString(mSharedPreferences,
+        return voiceEngine(SharedPreferenceUtils.getString(mSharedPreferences,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_ENGINE,
-            TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_VOICE_ENGINE, true);
-        return TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ON_DEVICE.equals(value)
-            ? TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ON_DEVICE
-            : TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM;
+            TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_VOICE_ENGINE, true));
     }
 
     public void setInAppKeyboardVoiceEngine(String value) {
-        String engine = TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ON_DEVICE.equals(value)
-            ? TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ON_DEVICE
-            : TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM;
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_ENGINE, engine, false);
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_ENGINE, voiceEngine(value), false);
+    }
+
+    private static String voiceEngine(String value) {
+        if (TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ON_DEVICE.equals(value)
+            || TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ONLINE.equals(value)) return value;
+        return TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM;
+    }
+
+    /** Android's own speech service was picked for Dictation. */
+    public boolean isInAppKeyboardVoiceSystemPicked() {
+        return isInAppKeyboardVoiceEngineChosen()
+            && TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM.equals(getInAppKeyboardVoiceEngine());
+    }
+
+    /** As never picked: a speech model on the phone once there is one, Android's service before. */
+    public void forgetInAppKeyboardVoiceEngine() {
+        mSharedPreferences.edit().remove(TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_ENGINE).apply();
+    }
+
+    /** Dictation was set to the online model's service. Whether that service can still take it is the caller's to ask. */
+    public boolean isInAppKeyboardVoiceOnline() {
+        return TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ONLINE.equals(getInAppKeyboardVoiceEngine());
     }
 
     public boolean isInAppKeyboardVoiceOnDevice() {

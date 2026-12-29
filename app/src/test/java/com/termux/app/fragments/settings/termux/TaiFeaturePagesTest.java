@@ -46,6 +46,7 @@ public class TaiFeaturePagesTest {
     private static final String AUTOMATIC = "tai_runs_on_line:PICK:";
     private static final String WITHOUT = "tai_runs_on_line:PICK:off";
     private static final String ANDROID = "tai_runs_on_line:ANDROID:";
+    private static final String ONLINE_SPEECH = "tai_runs_on_line:ONLINE_SPEECH:";
     private static final String ADD = "tai_runs_on_add";
 
     private final Context context = ApplicationProvider.getApplicationContext();
@@ -175,6 +176,45 @@ public class TaiFeaturePagesTest {
         PreferenceFragmentCompat page = open(KeyboardVoicePreferencesFragment.class, R.string.settings_keyboard_sub_voice_title);
         assertEquals(list(ANDROID, ADD), keys(page));
         assertEquals("one line is the one in use", list(ANDROID), ticked(page));
+    }
+
+    /**
+     * With a service that takes speech set up, Dictation lists it and leaves the choice where it was;
+     * a tap sends what is said there, and removing the online model ends that.
+     */
+    @Test
+    public void dictationCanBeSetToTheOnlineService() {
+        com.termux.ai.TaiRemoteSettings online = new com.termux.ai.TaiRemoteSettings(context);
+        online.setBaseUrl(com.termux.ai.TaiRemotePresets.GROQ.baseUrl);
+        online.setModelId("openai/gpt-oss-120b");
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
+        PreferenceFragmentCompat page = open(KeyboardVoicePreferencesFragment.class, R.string.settings_keyboard_sub_voice_title);
+        assertEquals(list(ONLINE_SPEECH, ANDROID, ADD), keys(page));
+        assertEquals("setting a service up chooses nothing", list(ANDROID), ticked(page));
+        assertEquals("Groq · whisper-large-v3-turbo", String.valueOf(page.findPreference(ONLINE_SPEECH).getTitle()));
+        assertFalse(com.termux.ai.TaiSpeechModels.onlineDictates(context));
+
+        page.findPreference(ONLINE_SPEECH).performClick();
+        await(() -> ticked(page).equals(list(ONLINE_SPEECH)));
+        assertTrue(prefs.isInAppKeyboardVoiceOnline());
+        assertTrue(com.termux.ai.TaiSpeechModels.onlineDictates(context));
+        assertFalse(com.termux.ai.TaiSpeechModels.androidDictates(context));
+        assertFalse(com.termux.ai.TaiSpeechModels.dictatesHere(context));
+
+        // Another service that takes no speech: the choice reads as never made, and comes back with one that does.
+        online.setBaseUrl(com.termux.ai.TaiRemotePresets.ANTHROPIC.baseUrl);
+        assertFalse(com.termux.ai.TaiSpeechModels.onlineDictates(context));
+        assertTrue(com.termux.ai.TaiSpeechModels.androidDictates(context));
+        online.setBaseUrl(com.termux.ai.TaiRemotePresets.GROQ.baseUrl);
+        assertTrue(com.termux.ai.TaiSpeechModels.onlineDictates(context));
+
+        page.findPreference(ANDROID).performClick();
+        await(() -> ticked(page).equals(list(ANDROID)));
+        assertTrue(prefs.isInAppKeyboardVoiceSystemPicked());
+
+        prefs.setInAppKeyboardVoiceEngine("online");
+        TaiFunctionModels.onlineModelRemoved(context);
+        assertFalse("a service set up later is not picked for the user", prefs.isInAppKeyboardVoiceEngineChosen());
     }
 
     /** App categories can be switched off in its list; Search by meaning and Read aloud have Automatic alone. */

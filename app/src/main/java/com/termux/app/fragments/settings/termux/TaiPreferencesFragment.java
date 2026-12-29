@@ -364,6 +364,8 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
             TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
             // Android's own speech engine: no model of the launcher's.
             boolean android = com.termux.ai.TaiSpeechModels.androidDictates(app);
+            // The online model's service, where the user set Dictation to it.
+            boolean onlineSpeech = com.termux.ai.TaiSpeechModels.onlineDictates(app);
             // The two features with a switch of their own: the Assistant's page, which needs Home, and tidying.
             EnumSet<TaiFunction> off = EnumSet.noneOf(TaiFunction.class);
             if (homeOff || (prefs != null && !prefs.isTrmxAiPageEnabled())) off.add(TaiFunction.ASSISTANT);
@@ -373,6 +375,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
                 values.put(feature, TaiFunctionRows.state(models, plans.plan(feature),
                     off.contains(feature), feature == TaiFunction.VOICE_TYPING && android));
             }
+            if (onlineSpeech) values.put(TaiFunction.VOICE_TYPING, TaiFunctionRows.State.ONLINE);
             // Which goes first is a question only while both can answer something.
             boolean both = TaiFunctionRows.bothCanAnswer(models);
             Models list = readModels(app, models, values);

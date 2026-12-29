@@ -72,6 +72,9 @@ public final class TaiRemoteClient {
     public static final String NO_TOOLS = "remote_no_tools";
     static final String PATH_CHAT = "/chat/completions";
     static final String PATH_MESSAGES = "/messages";
+    static final String PATH_TRANSCRIPTIONS = "audio/transcriptions";
+    /** A service that takes no speech: its format has no such address. */
+    public static final String NO_SPEECH = "remote_no_speech";
     private static final long FIND_FORMAT_TIMEOUT_MS = 10_000L;
     private static final int CONNECT_TIMEOUT_CAP_MS = 15_000;
     private static final int MAX_ERROR_BODY_CHARS = 400;
@@ -271,6 +274,85 @@ public final class TaiRemoteClient {
         } catch (IOException e) {
             return new ModelList(Collections.emptyList(), false, false, transportMessage(e));
         }
+    }
+
+    /**
+     * One recorded phrase as text: {@code wav} goes to the service's {@code /audio/transcriptions} as
+     * a form upload, the way OpenAI's API takes it. Returns {@code {"text": …}} (and the language,
+     * where the service names it), or {@link #source}'s error shape; never throws for network trouble.
+     * No retries: a phrase that waits holds up every phrase after it.
+     */
+    @NonNull
+    public JSONObject transcribe(@NonNull byte[] wav, @NonNull String model, @Nullable String language,
+                                 long timeoutMs) throws JSONException {
+        UrlVerdict verdict = checkUrl(baseUrl);
+        if (!verdict.allowed()) return source(400, "remote_url_refused", urlRefusal(baseUrl, verdict));
+        if (format != TaiRemoteFormat.OPENAI) return source(400, NO_SPEECH, "This service does not turn speech into text.");
+        String boundary = "tai-" + Long.toHexString(System.nanoTime()) + Long.toHexString(Double.doubleToLongBits(Math.random()));
+        byte[] form = speechForm(boundary, wav, model, language);
+        long started = System.currentTimeMillis();
+        HttpURLConnection connection = null;
+        try {
+            connection = open("POST", endpoint(baseUrl, PATH_TRANSCRIPTIONS), timeoutMs);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+            connection.setFixedLengthStreamingMode(form.length);
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(form);
+            }
+            int status = connection.getResponseCode();
+            String body = readAll(status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream());
+            logExchange("POST", "audio/transcriptions", status, System.currentTimeMillis() - started);
+            if (status < 200 || status >= 300) return source(status, errorCode(status, body), errorMessage(status, body));
+            return speechText(body);
+        } catch (IOException e) {
+            return transportError(e);
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    /** The form OpenAI's transcription address takes: {@code model}, {@code language} when given, and the file. */
+    @NonNull
+    static byte[] speechForm(@NonNull String boundary, @NonNull byte[] wav, @NonNull String model,
+                             @Nullable String language) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(wav.length + 512);
+        StringBuilder head = new StringBuilder();
+        field(head, boundary, "model", model);
+        if (language != null && !language.isEmpty()) field(head, boundary, "language", language);
+        head.append("--").append(boundary).append("\r\n")
+            .append("Content-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\n")
+            .append("Content-Type: audio/wav\r\n\r\n");
+        byte[] start = head.toString().getBytes(StandardCharsets.UTF_8);
+        byte[] end = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        out.write(start, 0, start.length);
+        out.write(wav, 0, wav.length);
+        out.write(end, 0, end.length);
+        return out.toByteArray();
+    }
+
+    private static void field(@NonNull StringBuilder form, @NonNull String boundary, @NonNull String name,
+                              @NonNull String value) {
+        form.append("--").append(boundary).append("\r\n")
+            .append("Content-Disposition: form-data; name=\"").append(name).append("\"\r\n\r\n")
+            .append(value.replace("\r", "").replace("\n", " ")).append("\r\n");
+    }
+
+    /** The answer's text as {@code {"text": …, "language": …}}; a body that is plain text is the text. */
+    @NonNull
+    static JSONObject speechText(@Nullable String body) throws JSONException {
+        JSONObject out = new JSONObject();
+        out.put(REMOTE, true);
+        String text = body == null ? "" : body.trim();
+        try {
+            JSONObject root = new JSONObject(text);
+            out.put("text", root.optString("text", "").trim());
+            String language = root.isNull("language") ? "" : root.optString("language", "");
+            if (!language.isEmpty()) out.put("language", language);
+        } catch (JSONException notJson) {
+            out.put("text", text);
+        }
+        return out;
     }
 
     /**

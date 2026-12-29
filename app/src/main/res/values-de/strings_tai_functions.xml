@@ -39,6 +39,7 @@
     <string name="tai_fn_raw_text">Rohtext</string>
     <string name="tai_fn_raw_text_line">Deine Worte werden so eingefügt, wie du sie gesagt hast</string>
     <string name="tai_runs_on_android_summary">Androids eigener Sprachdienst</string>
+    <string name="tai_runs_on_online_speech_summary">Online · sendet deine Stimme</string>
     <string name="tai_runs_on_search_terms">Modell</string>
     <string name="tai_runs_on_search_terms_dictation">Modell Sprach-Engine</string>
     <string name="tai_fn_off">Aus</string>

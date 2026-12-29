@@ -40,6 +40,7 @@
     <string name="tai_fn_raw_text">Texto bruto</string>
     <string name="tai_fn_raw_text_line">Suas palavras entram como você as disse</string>
     <string name="tai_runs_on_android_summary">O serviço de voz do próprio Android</string>
+    <string name="tai_runs_on_online_speech_summary">Online · envia sua voz</string>
     <string name="tai_runs_on_search_terms">modelo</string>
     <string name="tai_runs_on_search_terms_dictation">modelo motor de fala</string>
     <string name="tai_fn_off">Desligado</string>

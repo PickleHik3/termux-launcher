@@ -71,8 +71,14 @@ public class TaiRunsOnLinesTest {
 
     private List<TaiRunsOnLines.Line> lines(TaiFunction function, Env env, String onlineTitle,
                                             TaiRunsOnLines.Android android, String inUse) {
+        return lines(function, env, onlineTitle, android, null, inUse);
+    }
+
+    private List<TaiRunsOnLines.Line> lines(TaiFunction function, Env env, String onlineTitle,
+                                            TaiRunsOnLines.Android android, TaiRunsOnLines.Android onlineSpeech,
+                                            String inUse) {
         return TaiRunsOnLines.of(TaiFunctionPickerModel.build(function, models(env), remote, LABELS), LABELS,
-            onlineTitle, android, inUse);
+            onlineTitle, android, onlineSpeech, inUse);
     }
 
     private static List<String> titles(List<TaiRunsOnLines.Line> lines) {
@@ -140,6 +146,22 @@ public class TaiRunsOnLinesTest {
         assertEquals("the model a dictation loads, though nothing was picked", WHISPER, picked(model).value);
         assertEquals("with the model here, Android chosen still has the tick", TaiRunsOnLines.Kind.ANDROID,
             picked(lines(TaiFunction.VOICE_TYPING, env(4, GpuPath.YES), null, inUse, WHISPER)).kind);
+    }
+
+    /** Where the online model's service can take speech it is one more line, and ticked only when chosen. */
+    @Test
+    public void dictationListsTheServiceThatTakesSpeech() {
+        install(WHISPER, 300L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
+        TaiRunsOnLines.Android android = new TaiRunsOnLines.Android("Android", "its own service", false);
+        TaiRunsOnLines.Android offered = new TaiRunsOnLines.Android("Groq · whisper", "Online · sent to Groq", false);
+        List<TaiRunsOnLines.Line> lines = lines(TaiFunction.VOICE_TYPING, env(4, GpuPath.YES), null, android, offered, WHISPER);
+        assertEquals(Arrays.asList(WHISPER, "Groq · whisper", "Android"), titles(lines));
+        assertEquals("offered is not chosen: the phone's model keeps the tick", WHISPER, picked(lines).value);
+        assertEquals("Online · sent to Groq", lines.get(1).summary);
+
+        TaiRunsOnLines.Android chosen = new TaiRunsOnLines.Android("Groq · whisper", "Online · sent to Groq", true);
+        List<TaiRunsOnLines.Line> online = lines(TaiFunction.VOICE_TYPING, env(4, GpuPath.YES), null, android, chosen, WHISPER);
+        assertEquals("one tick, on the service", TaiRunsOnLines.Kind.ONLINE_SPEECH, picked(online).kind);
     }
 
     /** App categories can be switched off there; Search by meaning has only models. */

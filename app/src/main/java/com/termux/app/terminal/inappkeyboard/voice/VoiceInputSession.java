@@ -41,7 +41,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * One dictation (the voice key, or the Dictate key) with the on-device engine: the microphone is
  * read on a capture thread, {@link VoiceActivityDetector} cuts the stream into segments, each segment is written
- * under {@code cacheDir/tai-ipc} and sent through {@link TaiSpeech#transcribe} on a single
+ * under {@code cacheDir/tai-ipc} and sent through {@link TaiSpeech#transcribe} (or, when the user set
+ * Dictation to the online model's service, to that service: {@link Config#online}) on a single
  * {@code voice-stt} thread — in order, so results come back in order — and every result reaches
  * the {@link Host} on the main thread. {@code sttWarm} goes out as the microphone opens so the
  * model loads while the user speaks. {@link VoiceFeedback} marks the open, the end and a failure
@@ -95,11 +96,26 @@ public final class VoiceInputSession {
         public final boolean hapticsEnabled;
         /** The "Mic sensitivity" setting: how far quiet speech is lifted for the voiced decision. */
         @NonNull public final VoiceMicSensitivity micSensitivity;
+        /**
+         * The online model's service that turns each phrase into text, or {@code null} for the speech
+         * model on the phone. With it, {@link #modelId} is empty and nothing is loaded here.
+         */
+        @Nullable public final com.termux.ai.TaiRemoteSpeech.Service online;
 
         public Config(@NonNull String modelId, @Nullable String language, @Nullable String languageHint,
                       int pauseMs, int windowSeconds, int silenceTimeoutMs,
                       boolean soundsEnabled, boolean hapticsEnabled,
                       @NonNull VoiceMicSensitivity micSensitivity) {
+            this(modelId, language, languageHint, pauseMs, windowSeconds, silenceTimeoutMs, soundsEnabled,
+                hapticsEnabled, micSensitivity, null);
+        }
+
+        private Config(@NonNull String modelId, @Nullable String language, @Nullable String languageHint,
+                       int pauseMs, int windowSeconds, int silenceTimeoutMs,
+                       boolean soundsEnabled, boolean hapticsEnabled,
+                       @NonNull VoiceMicSensitivity micSensitivity,
+                       @Nullable com.termux.ai.TaiRemoteSpeech.Service online) {
+            this.online = online;
             this.modelId = modelId;
             this.language = language;
             this.languageHint = languageHint;
@@ -110,7 +126,25 @@ public final class VoiceInputSession {
             this.hapticsEnabled = hapticsEnabled;
             this.micSensitivity = micSensitivity;
         }
+
+        /**
+         * A dictation through {@code service}: phrases are cut the same way, at most
+         * {@link #ONLINE_WINDOW_SECONDS} long, and sent there in {@code language}, or in none, which
+         * lets the service hear which it is.
+         */
+        @NonNull
+        public static Config online(@NonNull com.termux.ai.TaiRemoteSpeech.Service service, @Nullable String language,
+                                    int pauseMs, int silenceTimeoutMs, boolean soundsEnabled, boolean hapticsEnabled,
+                                    @NonNull VoiceMicSensitivity micSensitivity) {
+            return new Config("", language, null, pauseMs, ONLINE_WINDOW_SECONDS, silenceTimeoutMs, soundsEnabled,
+                hapticsEnabled, micSensitivity, service);
+        }
     }
+
+    /** The longest phrase a service is sent: the window of the Whisper models the services run. */
+    static final int ONLINE_WINDOW_SECONDS = 30;
+    /** A phrase sent to a service also has the way there and back in its deadline. */
+    private static final long ONLINE_TIMEOUT_EXTRA_MS = 15_000L;
 
     /** Called on the main thread. */
     public interface Host {
@@ -357,6 +391,10 @@ public final class VoiceInputSession {
             feedback.playsTones() ? VoiceLeadInDiscard.START_TONE_MS : 0, VoiceActivityDetector.SAMPLE_RATE);
         short[] buffer = new short[VoiceActivityDetector.FRAME_SAMPLES];
         OutputStream sessionRecording = BuildConfig.DEBUG ? openSessionRecording() : null;
+        // A recording in place of a voice, for a device nobody speaks to: see VoiceSpokenFile.
+        VoiceSpokenFile spoken = BuildConfig.DEBUG
+            ? VoiceSpokenFile.open(new File(appContext.getCacheDir(), DEBUG_DIR)) : null;
+        if (spoken != null) Logger.logInfo(LOG_TAG, "hearing " + VoiceSpokenFile.NAME + ", not the microphone");
         try {
             while (!stopRequested.get()) {
                 int read = recorder.read(buffer, 0, buffer.length);
@@ -364,6 +402,7 @@ public final class VoiceInputSession {
                     if (read < 0) Logger.logWarn(LOG_TAG, "AudioRecord.read: " + read);
                     break;
                 }
+                if (spoken != null) spoken.over(buffer, read);
                 int drop = leadIn.take(read);
                 if (drop < read) {
                     detector.feed(buffer, drop, read - drop);
@@ -408,6 +447,11 @@ public final class VoiceInputSession {
 
     private void warm() {
         if (failed.get() || stopRequested.get()) return;
+        if (config.online != null) {
+            // Nothing to load here: the service is asked with the first phrase.
+            warmedPart();
+            return;
+        }
         try {
             JSONObject request = new JSONObject();
             if (!config.modelId.isEmpty()) request.put("model", config.modelId);
@@ -442,19 +486,25 @@ public final class VoiceInputSession {
             if (BuildConfig.DEBUG) keepForDebugging(sequence, pcm);
             // Levelled first: see VoiceGain. The segment is ours alone, so scaling in place is safe.
             VoiceGain.apply(pcm);
-            audio = writePcm(pcm);
-            JSONObject request = new JSONObject();
-            request.put("file", audio.getAbsolutePath());
-            if (!config.modelId.isEmpty()) request.put("model", config.modelId);
-            String language = languageLock.requestLanguage();
-            if (language != null) request.put("language", language);
-            String hint = languageLock.requestHint();
-            if (hint != null) request.put(WhisperLanguageDetection.REQUEST_HINT, hint);
             // A deadline per segment, not the IPC client's flat 120 s: a hung runtime would
             // otherwise leave the pill and the pressed key up for minutes with nothing to show for
             // it. base.en does a short phrase in well under a second, so this has plenty of room.
             long timeoutMs = SEGMENT_TIMEOUT_BASE_MS + SEGMENT_TIMEOUT_AUDIO_MULTIPLIER * segmentMs;
-            JSONObject result = TaiManager.getInstance(appContext).speech().transcribe(request.toString(), timeoutMs);
+            String language = languageLock.requestLanguage();
+            JSONObject result;
+            if (config.online != null) {
+                result = com.termux.ai.TaiRemoteSpeech.transcribe(appContext, config.online, pcm,
+                    VoiceActivityDetector.SAMPLE_RATE, language, timeoutMs + ONLINE_TIMEOUT_EXTRA_MS);
+            } else {
+                audio = writePcm(pcm);
+                JSONObject request = new JSONObject();
+                request.put("file", audio.getAbsolutePath());
+                if (!config.modelId.isEmpty()) request.put("model", config.modelId);
+                if (language != null) request.put("language", language);
+                String hint = languageLock.requestHint();
+                if (hint != null) request.put(WhisperLanguageDetection.REQUEST_HINT, hint);
+                result = TaiManager.getInstance(appContext).speech().transcribe(request.toString(), timeoutMs);
+            }
             long transcribeMs = (System.nanoTime() - start) / 1_000_000L;
             Failure failure = Failure.of(result);
             if (failure != null) {

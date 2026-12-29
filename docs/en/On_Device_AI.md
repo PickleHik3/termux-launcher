@@ -73,6 +73,8 @@ where a tick marks the service in use. Looking at another service changes nothin
 - **Format** is there for a **Custom** address. The launcher works with servers that are OpenAI compatible
   and with Anthropic Messages ones, and finds out which one it has. Set it yourself if it guesses wrong.
   Anthropic's own address is the **Anthropic** service, which needs no format set.
+- **Speech model** is there for a **Custom** address too: the name of its model that turns speech into
+  text, if it has one. With it named, [Dictation can run on the address](Voice_Input.md#dictating-through-the-online-service).
 - **Test connection** sends one short message and says what is wrong when it fails: the key, the
   plan's limit, or the connection.
 - **Remove** forgets the address, key and model. The key is stored encrypted on the phone.
@@ -84,7 +86,10 @@ What you send to a feature that uses the online model goes to that service. Thes
 - **App categories**, which sends your app list;
 - **Tidy dictation**, only when you pick the online model under its **Runs on**. It sends the text, never the
   sound. **Automatic** does not send it, with one exception kept from before: see
-  [When your words go online](Voice_Input.md#cleanup).
+  [When your words go online](Voice_Input.md#cleanup);
+- **Dictation**, only when you pick the service under its **Runs on**, which is there for Groq, OpenAI,
+  Mistral, OpenRouter and a Custom address with a speech model named. It sends the sound of what you say:
+  see [Dictating through the online service](Voice_Input.md#dictating-through-the-online-service).
 
 **Read aloud**, Dictation with a speech model on the phone and search by meaning (embeddings) always run on the
 phone. With Dictation's **Runs on** set to **Android**, your voice goes to the phone's own recognizer, and its
@@ -100,7 +105,8 @@ maker decides whether that sends it online.
   room in memory, the text is left as heard. Only where the online model already stood in at such moments
   before this was so does it still: the line under **Runs on** then says "If it can't load: online".
 
-To keep what you dictate on the phone, have Dictation run on a speech model of the phone's, and leave Tidy
+To keep what you dictate on the phone, have Dictation run on a speech model of the phone's (not the line
+marked **Online · sends your voice**), and leave Tidy
 dictation on **Automatic** (without that line under it), a model that says **Local**, or **Raw text**. When that engine cannot start, the phone's own recognizer takes over; see
 [Cleanup](Voice_Input.md#cleanup). To send nothing to an online model, **Remove** it.
 
