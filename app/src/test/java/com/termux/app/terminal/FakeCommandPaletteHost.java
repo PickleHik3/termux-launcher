@@ -105,9 +105,12 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
         confirmsAsked.add(title);
     }
 
+    /** The shell in front; null for none. */
+    @Nullable TerminalSession session;
+
     @Nullable @Override public TerminalSession currentSession() {
         sessionAsks++;
-        return null;
+        return session;
     }
 
     @Override public boolean applyCommandPaletteWallpaperFrost(@NonNull ImageView frost) {
