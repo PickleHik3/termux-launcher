@@ -23,8 +23,8 @@ Open **Settings → AI features**. The page has three parts:
 - **Features**: **Assistant**, **Dictation**, **Tidy dictation**, **Read aloud**, **App categories**
   and **Search by meaning**, each with what it does and where it runs now. See [Features](#features).
 - **Models**: the [**Online model**](#online-model), the [**Local model**](#local-model), which names
-  the models on this phone, and, once an online model is set up, **Use first**: which of the two answers
-  when both can.
+  the models on this phone, and **Use first**: which of the two answers when both can. It shows once
+  an online model is set up and a model on this phone can run something the online one also can.
 - **Advanced**: **Benchmark**, **Local API** (**API base URL**, **Load models automatically**,
   **Require API token**, **LAN access**), **Parameters**, the global overrides such as **Idle unload**,
   10 minutes by default, **Memory limits**, **Runtime logs** and **Share diagnostics log**; see
