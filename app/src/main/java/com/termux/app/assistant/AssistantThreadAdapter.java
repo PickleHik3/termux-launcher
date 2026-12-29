@@ -87,8 +87,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void openTerminal() {
         }
 
-        /** The page's terminal goes, or comes back, and stays so. */
-        default void hideTerminal(boolean hide) {
+        /** The page's window opens on the terminal. */
+        default void showTerminal() {
         }
 
         /** A row of the summary: what {@code app} posted last opens, as from the shade. */
@@ -122,6 +122,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     private static final int ANSWER_INSET_DP = AssistantRail.TEXT_INSET_DP;
     /** Where a {@link FoldLine}'s words begin, and a step's beside its icon, dp. */
     private static final int BESIDE_ICON_DP = AssistantRail.WORDS_DP;
+    /** As many of a working answer's steps are shown. */
+    private static final int LIVE_STEPS = 3;
     /** An app's icon on a summary's card, dp. */
     static final int APP_ICON_DP = 28;
 
@@ -365,9 +367,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     /** What a tap on {@code view} does, for who hears the page; nothing where a tap does nothing. */
     private static void sayTap(@NonNull View view, @NonNull AccessibilityNodeInfo info, boolean open) {
+        sayTap(view, info, open ? R.string.assistant_job_hide : R.string.assistant_job_show);
+    }
+
+    private static void sayTap(@NonNull View view, @NonNull AccessibilityNodeInfo info, @androidx.annotation.StringRes int what) {
         if (!view.isClickable()) return;
-        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK,
-            view.getContext().getString(open ? R.string.assistant_job_hide : R.string.assistant_job_show)));
+        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, view.getContext().getString(what)));
     }
 
     // ------------------------------------------------------------------------------- you
@@ -1185,10 +1190,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final MaterialButton refuse;
         private final MaterialButton allow;
         private final FoldLine fold;
-        /** Beside each other, or under each other where they do not fit. */
-        private final com.google.android.material.chip.ChipGroup working;
+        /** The way to where it worked. */
         private final MaterialButton open;
-        private final MaterialButton hide;
+        private final Actions actions;
         private final InPlace inPlace;
         private final Set<String> expanded;
         private final Asked asked;
@@ -1251,20 +1255,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             allow.setText(R.string.assistant_job_allow_chat);
             allow.setOnClickListener(v -> answer(actions, AssistantApprovals.Answer.ALLOW_CHAT));
             answers.addView(allow);
-            working = new com.google.android.material.chip.ChipGroup(context);
-            working.setChipSpacing(0);
-            open = plain(context);
+            this.actions = actions;
+            open = tonal(context);
             open.setOnClickListener(v -> {
                 if (row != null && row.jobGoesTo != null) actions.goToWorkspace(row.jobGoesToPane);
                 else actions.openTerminal();
             });
-            working.addView(open, own());
-            hide = plain(context);
-            hide.setOnClickListener(v -> {
-                if (row != null) actions.hideTerminal(row.jobHides);
-            });
-            working.addView(hide, own());
-            card.addView(working, wide());
+            card.addView(open, own());
             ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -1291,19 +1288,15 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
 
-        /** A button that is only its word, as tall as a finger. */
-        private static MaterialButton plain(@NonNull Context context) {
-            MaterialButton b = new MaterialButton(context, null, android.R.attr.borderlessButtonStyle);
-            b.setAllCaps(false);
-            b.setMinWidth(0);
-            b.setMinimumWidth(0);
-            b.setMinHeight(AssistantUi.dp(context, 44));
-            b.setMinimumHeight(AssistantUi.dp(context, 44));
-            b.setInsetTop(0);
-            b.setInsetBottom(0);
-            int pad = AssistantUi.dp(context, ANSWER_INSET_DP);
-            b.setPadding(pad, 0, pad, 0);
-            b.setTextSize(15f);
+        /** A small filled button; what is touched is as tall as a finger. */
+        private static MaterialButton tonal(@NonNull Context context) {
+            MaterialButton b = CardHolder.pill(context);
+            int inset = AssistantUi.dp(context, 5), side = AssistantUi.dp(context, 14);
+            b.setInsetTop(inset);
+            b.setInsetBottom(inset);
+            b.setPadding(side, 0, side, 0);
+            b.setTextSize(14f);
+            b.setStateListAnimator(null);
             return b;
         }
 
@@ -1378,33 +1371,38 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 fold.setOpen(unfolded);
             }
 
-            boolean works = r.jobLive && !asking && !r.jobInView;
+            // The newest are enough to follow it by; all of them are there once it is done.
+            int works = !r.jobLive ? 0 : Math.min(asking ? LIVE_STEPS - 1 : LIVE_STEPS, job.steps.size() - (asking ? 1 : 0));
             boolean lines = !r.jobLive && (!folds || unfolded && !r.folds);
             boolean looksIn = unfolded || r.inFold;
             boolean marks = folds || r.inFold;
             // The way to the terminal stands under the newest step: where it is not seen yet, that one opens to it, whatever it was.
             boolean leads = r.jobOpens && r.jobGoesTo == null && !looksIn;
             // Under a folded answer's line the thin one goes on from row to row: the thread draws it.
-            steps.show(works ? 1 : lines ? job.steps.size() : 0, marks, folds, p);
-            working.setPaddingRelative(r.inFold ? AssistantUi.dp(context, AssistantRail.ROW_INSET_DP) : 0, 0, 0, 0);
-            if (works) steps.at(0).show(last, p, false, true, false, false, null);
+            steps.show(works > 0 ? works : lines ? job.steps.size() : 0, marks, folds, p);
+            for (int i = 0, from = job.steps.size() - (asking ? 1 : 0) - works; i < works; i++) {
+                AssistantJob.Step step = job.steps.get(from + i);
+                boolean typed = step.kind == AssistantJob.Kind.COMMAND || step.kind == AssistantJob.Kind.PROGRAM;
+                boolean runs = step.state == AssistantJob.State.RUNNING;
+                boolean shows = typed && r.jobShows;
+                steps.at(i).show(step, p, false, runs, runs && !r.jobTaken, false, false, shows, shows ? actions::showTerminal : null);
+            }
             for (int i = 0; lines && i < job.steps.size(); i++) {
                 String step = r.key + "#" + i;
                 boolean open = expanded.contains(step);
-                steps.at(i).show(job.steps.get(i), p, marks, false, open, leads && i == job.steps.size() - 1, () -> toggle(step));
+                steps.at(i).show(job.steps.get(i), p, marks, false, false, open, leads && i == job.steps.size() - 1, false, () -> toggle(step));
                 looksIn |= open;
             }
             AssistantUi.setVisible(steps, steps.getChildCount() > 0);
 
-            boolean opens = r.jobGoesTo != null ? !asking : r.jobOpens && !asking && (r.jobLive || looksIn);
-            boolean hides = r.jobLive && !asking && (r.jobHides || r.jobShows);
-            AssistantUi.setVisible(working, opens || hides);
+            // While it works the window's header has it.
+            boolean opens = !asking && (r.jobGoesTo != null || r.jobOpens && !r.jobLive && looksIn);
             AssistantUi.setVisible(open, opens);
-            AssistantUi.setVisible(hide, hides);
-            hide.setText(r.jobShows ? R.string.assistant_job_show_terminal : R.string.assistant_job_hide_terminal);
-            hide.setTextColor(p.primary);
+            ((LinearLayout.LayoutParams) open.getLayoutParams()).setMarginStart(
+                AssistantUi.dp(context, r.inFold ? AssistantRail.ROW_INSET_DP : folds ? ANSWER_INSET_DP : BESIDE_ICON_DP));
             open.setText(r.jobGoesTo != null ? context.getString(R.string.assistant_job_go, r.jobGoesTo) : context.getString(R.string.assistant_job_open));
-            open.setTextColor(p.primary);
+            open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.secondaryContainer));
+            open.setTextColor(p.onSecondaryContainer);
         }
 
         /** Opens or closes what has {@code key} in this row. */
@@ -1472,7 +1470,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 super(context);
                 setOrientation(VERTICAL);
                 line = new StepLine(context);
-                addView(line, own());
+                addView(line, wide());
                 printed = mono(context, 12f);
                 state = AssistantUi.text(context);
                 addView(printed, wide());
@@ -1486,11 +1484,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
             /**
              * @param marked it has a mark on a thin line, and so no icon
+             * @param live it runs now
+             * @param bare what it prints is seen nowhere else: the end of that stands under it
              * @param leads something else opens with it
-             * @param toggle what a tap does, null while it works
+             * @param shows a tap opens the terminal, not the step
              */
-            void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean marked, boolean live, boolean open,
-                      boolean leads, @Nullable Runnable toggle) {
+            void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean marked, boolean live, boolean bare, boolean open,
+                      boolean leads, boolean shows, @Nullable Runnable tap) {
                 int in = AssistantUi.dp(getContext(), marked ? ANSWER_INSET_DP : BESIDE_ICON_DP), under = AssistantUi.dp(getContext(), 6);
                 printed.setPaddingRelative(in, 0, 0, under);
                 state.setPaddingRelative(in, 0, 0, under);
@@ -1498,9 +1498,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 String output = refused ? "" : step.output.trim();
                 boolean longer = !step.builds() && step.command.trim().indexOf('\n') >= 0;
                 line.show(step, p, marked, live, open, leads || longer || !output.isEmpty() || step.failed()
-                    || step.state == AssistantJob.State.STOPPED, toggle);
-                // A program has no terminal to be watched in: the end of what it prints stands under it.
-                boolean prints = !output.isEmpty() && (open || live && step.kind == AssistantJob.Kind.PROGRAM);
+                    || step.state == AssistantJob.State.STOPPED, shows, tap);
+                boolean prints = !output.isEmpty() && (open || bare && step.kind == AssistantJob.Kind.PROGRAM);
                 AssistantUi.setVisible(printed, prints);
                 if (prints) {
                     String[] lines = output.split("\n");
@@ -1521,12 +1520,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
         }
 
-        /** What kind a step is as an icon, and its first line, two while it runs, or all of it once open. */
+        /** What kind a step is as an icon, its first line, two while it runs, or all of it once open, and how long it took. */
         private static final class StepLine extends LinearLayout {
             private static final int HEIGHT_DP = 36, MARKED_HEIGHT_DP = 30, ICON_DP = AssistantRail.ICON_DP;
+            /** One that was done sooner says nothing of its time. */
+            private static final long LEAST_MS = 100L;
             private final ImageView icon;
             private final LinearLayout words;
+            private final TextView time;
             private float firstLine;
+            private boolean shows;
             private boolean opens;
             private boolean open;
 
@@ -1540,13 +1543,22 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 addView(icon, ip);
                 words = new LinearLayout(context);
                 words.setOrientation(VERTICAL);
-                addView(words, own());
+                addView(words, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+                time = AssistantUi.text(context);
+                time.setTextSize(13f);
+                time.setFontFeatureSettings("tnum");
+                LayoutParams tp = own();
+                tp.setMarginStart(AssistantUi.dp(context, 12));
+                addView(time, tp);
                 setBackground(AssistantUi.lineRipple(context));
             }
 
-            /** @param more there is more than its line shows, besides what may not fit */
+            /**
+             * @param more there is more than its line shows, besides what may not fit
+             * @param shows the tap opens the terminal, which there is however little the line says
+             */
             void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean marked, boolean live, boolean open,
-                      boolean more, @Nullable Runnable toggle) {
+                      boolean more, boolean shows, @Nullable Runnable toggle) {
                 Context context = getContext();
                 AssistantUi.setVisible(icon, !marked);
                 icon.setImageResource(icon(step.kind));
@@ -1574,8 +1586,15 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 firstLine = over + high / 2f;
                 setPaddingRelative(AssistantUi.dp(context, marked ? ANSWER_INSET_DP : AssistantRail.ICON_START_DP), over, AssistantUi.dp(context, 8), over);
                 icon.setTranslationY((high - AssistantUi.dp(context, ICON_DP)) / 2f);
+                boolean timed = step.tookMs >= LEAST_MS && (step.kind == AssistantJob.Kind.COMMAND || step.kind == AssistantJob.Kind.PROGRAM);
+                AssistantUi.setVisible(time, timed);
+                if (timed) {
+                    time.setText(TerminalStep.time(step.tookMs));
+                    time.setTextColor(p.onSurfaceVariant);
+                }
                 this.open = open;
-                opens = toggle != null && (more || open);
+                this.shows = shows;
+                opens = toggle != null && (more || open || shows);
                 setOnClickListener(toggle == null ? null : v -> toggle.run());
                 setClickable(opens);
             }
@@ -1592,7 +1611,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             @Override
             public void onInitializeAccessibilityNodeInfo(@NonNull AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);
-                sayTap(this, info, open);
+                if (shows) sayTap(this, info, R.string.assistant_job_show_terminal);
+                else sayTap(this, info, open);
             }
 
             @Override

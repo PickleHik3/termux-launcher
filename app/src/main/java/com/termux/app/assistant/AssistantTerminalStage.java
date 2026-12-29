@@ -13,12 +13,12 @@ import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
-import java.util.function.BooleanSupplier;
 
 /**
- * Opens the window in the AI page's sheet while the running answer works in its terminal, and has
- * the small face watch it: the sheet opens with the first command, stays while the job goes on, and
- * closes a moment after it. Main thread.
+ * Opens the window in the AI page's sheet on the running answer's terminal, and has the small face
+ * watch it. It opens where the model asks for it, or the user: work goes on without it, named in the
+ * chat. One the model opened closes a moment after the job; one the user opened stays. Closed by
+ * hand, or by a scroll of the chat, it stays closed for that answer. Main thread.
  */
 final class AssistantTerminalStage {
 
@@ -26,16 +26,13 @@ final class AssistantTerminalStage {
     interface Shells {
         @Nullable TerminalSession shellOf(long chatId);
 
-        /** Whether what the chat's program prints shows in its shell; when not, the page shows it. */
-        boolean showsPrograms(long chatId);
-
-        /** Whether it does, or will once the shell is ready. */
+        /** Whether what the chat's program prints shows in its shell, or will once that is ready; when not, the page shows it. */
         boolean takesPrograms(long chatId);
 
         /** Whether some of what it printed is still on its way there. */
         boolean isPrinting(long chatId);
 
-        /** Told when a chat's shell has just been started, or what {@link #showsPrograms} says has changed; null to stop. */
+        /** Told when a chat's shell has just been started, or what {@link #takesPrograms} says has changed; null to stop. */
         void setOpened(@Nullable Runnable opened);
 
         /** Draws a shell in {@code slot}; false when a Workspace has it. */
@@ -57,23 +54,24 @@ final class AssistantTerminalStage {
     private final BotDirector bot;
     private final Shells shells;
     private final Runnable changed;
-    private final BooleanSupplier hidden;
     private final AssistantWatch watch;
     private final float[] gaze = new float[2];
     private final Runnable look = this::look;
     private final Runnable close = this::closeLater;
 
     private boolean shown, wasShown;
-    /** What {@link #shows} last said of the window. */
+    /** What {@link #canShow} last found of the window. */
     private boolean toldInView;
     private long chatId, messageId;
+    /** The answer the user closed the window in; and whether the user opened the one that is. */
+    private long dismissed;
+    private boolean usersWish;
     private int lingered;
     private boolean working, elsewhere;
     @Nullable private AssistantJob job;
 
     AssistantTerminalStage(@NonNull DotSheetView sheet, @NonNull AssistantTerminalWindow window, @NonNull BotDirector bot,
-                           @NonNull Shells shells, @NonNull BooleanSupplier hidden, @NonNull Runnable changed) {
-        this.hidden = hidden;
+                           @NonNull Shells shells, @NonNull Runnable changed) {
         this.sheet = sheet;
         this.window = window;
         this.bot = bot;
@@ -140,11 +138,14 @@ final class AssistantTerminalStage {
         wasShown = true;
         if (openChat != chatId) {
             chatId = openChat;
+            usersWish = false;
             if (sheet.isWindowOpen()) close(!first);
         }
         AssistantJob.Step step = answer == 0L || job == null ? null : job.last();
         if (step == null) {
             if (working) end();
+            // The wish was for that window; the next answer's is its own.
+            if (!sheet.isWindowOpen()) usersWish = false;
             return;
         }
         messageId = answer;
@@ -155,52 +156,69 @@ final class AssistantTerminalStage {
         // What it does in a Workspace is seen there.
         elsewhere = step.workspace != null;
         if (elsewhere) return;
-        if (worksInTerminal() && !hidden.getAsBoolean() && !sheet.isWindowOpen()) open(!first);
+        if (worksInTerminal() && (usersWish || job.isShown() && dismissed != answer) && !sheet.isWindowOpen()) open(!first);
         if (!sheet.isWindowOpen()) return;
+        window.setFolder(folderOf(step));
         sheet.followText();
         watch.onStep(step, screen(), now());
         // Between two commands too: the model may read on what still runs.
         if (step.state != AssistantJob.State.ASKING) main.postDelayed(look, LOOK_MS);
     }
 
-    /** Whether the window shows the newest step of this answer; {@link #changed} runs when that is no longer so. */
-    boolean shows(long answer) {
-        toldInView = sheet.isWindowInView();
-        return working && !elsewhere && messageId == answer && toldInView && job != null && isInTerminal(job.last(), false);
+    /** The folder {@code step} goes to, or the one the shell stands in; null for the chat's own, whose name says nothing. */
+    @Nullable
+    private String folderOf(@NonNull AssistantJob.Step step) {
+        String goes = TerminalStep.folder(step.command);
+        if (goes != null) return goes;
+        TerminalSession shell = window.shell();
+        String stands = shell == null || step.kind != AssistantJob.Kind.COMMAND ? null : shell.getCwd();
+        if (stands == null || stands.contains("/.assistant/")) return null;
+        String home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH;
+        return stands.equals(home) ? "~" : stands.startsWith(home + "/") ? "~" + stands.substring(home.length()) : stands;
     }
 
-    /** Whether this answer's terminal is there to be hidden, or can be shown again: the word for it is the user's. */
-    boolean canHide(long answer) {
-        return working && !elsewhere && messageId == answer && sheet.isWindowInView();
-    }
-
+    /** Whether the window can be opened on what this answer does now. */
     boolean canShow(long answer) {
-        return working && !elsewhere && messageId == answer && !sheet.isWindowOpen() && hidden.getAsBoolean()
+        toldInView = sheet.isWindowInView();
+        return working && !elsewhere && messageId == answer && !sheet.isWindowOpen()
             && sheet.hasWindowRoom() && worksInTerminal() && shells.shellOf(chatId) != null;
     }
 
-    /** The user hid the terminal, or wants it back. */
-    void onHiddenChanged() {
-        if (hidden.getAsBoolean() && sheet.isWindowOpen()) {
-            bot.setBearing(null);
-            watch.forget();
-            sheet.closeWindow(true);
-        } else if (working) {
-            render(chatId, messageId, job);
-        }
+    /** Whether what the newest step prints is seen in the window, or would be once that is opened. */
+    boolean takes(long answer) {
+        return job != null && isInTerminal(job.last()) && (sheet.isWindowOpen() || canShow(answer));
+    }
+
+    /** The user wants to see it. */
+    void show() {
+        usersWish = true;
+        dismissed = 0L;
+        if (working) render(chatId, messageId, job);
         changed.run();
     }
 
-    /** {@code soon}: also what its shell is still starting for. */
-    private boolean isInTerminal(@Nullable AssistantJob.Step step, boolean soon) {
+    /** The user is done with it, or reads on in the chat: the face takes it back. */
+    void dismiss() {
+        usersWish = false;
+        if (!sheet.isWindowOpen()) return;
+        dismissed = messageId;
+        main.removeCallbacks(close);
+        bot.setBearing(null);
+        watch.forget();
+        sheet.closeWindow(true);
+        changed.run();
+    }
+
+    /** Also what its shell is still starting for. */
+    private boolean isInTerminal(@Nullable AssistantJob.Step step) {
         if (step == null || step.workspace != null || step.state == AssistantJob.State.ASKING
             || step.state == AssistantJob.State.REFUSED) return false;
         return step.kind == AssistantJob.Kind.COMMAND || step.kind == AssistantJob.Kind.PROGRAM
-            && (soon ? shells.takesPrograms(chatId) : shells.showsPrograms(chatId));
+            && shells.takesPrograms(chatId);
     }
 
     private boolean worksInTerminal() {
-        if (job != null) for (AssistantJob.Step step : job.steps) if (isInTerminal(step, true)) return true;
+        if (job != null) for (AssistantJob.Step step : job.steps) if (isInTerminal(step)) return true;
         return false;
     }
 
@@ -229,7 +247,7 @@ final class AssistantTerminalStage {
             return;
         }
         watch.onEnd();
-        main.postDelayed(close, LINGER_MS);
+        if (!usersWish) main.postDelayed(close, LINGER_MS);
     }
 
     private void close(boolean moving) {
@@ -246,6 +264,7 @@ final class AssistantTerminalStage {
 
     /** The shell went to a Workspace: the page lets go of it at once. */
     void letGo() {
+        usersWish = false;
         close(false);
     }
 

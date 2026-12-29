@@ -74,10 +74,10 @@ public final class AssistantModelPresenter {
         return TaiFunctionModels.isRemote(modelId);
     }
 
-    /** The remote model's name: the server's id, without the {@code remote/} prefix. */
+    /** What a remote model is called on screen. */
     @NonNull
     public static String remoteName(@NonNull String modelId) {
-        return isRemote(modelId) ? modelId.substring(TaiFunctionModels.REMOTE_PREFIX.length()) : modelId;
+        return com.termux.ai.TaiModelNames.of(isRemote(modelId) ? modelId.substring(TaiFunctionModels.REMOTE_PREFIX.length()) : modelId);
     }
 
     /** "E2B" or "E4B"; empty for another model. */
@@ -95,22 +95,6 @@ public final class AssistantModelPresenter {
             return R.string.assistant_model_e4b;
         }
         return R.string.assistant_model_e2b;
-    }
-
-    /** The state words of a Model sheet row; the percent is filled by the caller. */
-    @StringRes
-    public static int rowState(@NonNull AssistantModelStatus.State state, boolean selected) {
-        switch (state.kind) {
-            case READY: return R.string.assistant_model_state_ready;
-            case LOADING: return R.string.assistant_model_state_loading;
-            case DOWNLOADING:
-                return state.percent >= 0 ? R.string.assistant_model_state_downloading
-                    : R.string.assistant_model_state_downloading_unknown;
-            case DOWNLOADED:
-                return selected ? R.string.assistant_model_state_downloaded_unloaded
-                    : R.string.assistant_model_state_downloaded;
-            default: return R.string.assistant_model_state_not_downloaded;
-        }
     }
 
     /** A model that is not on the phone cannot be chosen. */

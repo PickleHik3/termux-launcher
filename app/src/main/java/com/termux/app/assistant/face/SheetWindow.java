@@ -7,10 +7,9 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.view.MotionEvent;
+import android.view.View;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -20,24 +19,20 @@ import java.nio.ByteBuffer;
 
 /**
  * What lies under the AI page's sheet and shows through its open window. {@link DotSheetView}
- * places it; it cuts its child to the window's outline, or, while the water moves, to where the
- * dots have thinned out. It is for watching: no touch reaches the child.
+ * places it; it cuts its children to the window's outline, or, while the water moves, to where the
+ * dots have thinned out. Its header stays at the top and takes touches; what is under that is for
+ * watching: no touch reaches it.
  */
 public class SheetWindow extends FrameLayout {
 
     private final Path outline = new Path();
-    private final RectF shown = new RectF();
+    private final RectF shown = new RectF(), over = new RectF();
     private final Paint keep = new Paint(Paint.FILTER_BITMAP_FLAG);
-    private final Paint veil = new Paint();
     @Nullable private Bitmap mask;
     private final byte[] bytes = new byte[DotWater.MASK_W * DotWater.MASK_H];
-    private boolean masked;
+    private boolean masked, covered;
     private float slide;
-    /** The small face's place, own px, and how far it is there. */
-    private float faceX, faceY, faceCell, gathered;
-    private int ground = 0xFF000000;
-    private int veilOf;
-    private float veilRadius;
+    @Nullable private View head;
 
     public SheetWindow(@NonNull Context context) {
         super(context);
@@ -45,11 +40,14 @@ public class SheetWindow extends FrameLayout {
         setWillNotDraw(false);
     }
 
-    /** The colour of the child's ground, laid under the small face so no text runs through it. */
-    protected void setGround(int argb) {
-        if (ground == argb) return;
-        ground = argb;
-        invalidate();
+    /** Adds the header, over the rest of the window and never slid. */
+    protected void setHead(@NonNull View view, int heightPx) {
+        head = view;
+        addView(view, new LayoutParams(LayoutParams.MATCH_PARENT, heightPx));
+    }
+
+    private int headPx() {
+        return head == null ? 0 : head.getBottom();
     }
 
     /** The bottom of what the child has to show, own px: a lower window keeps this in view. */
@@ -62,17 +60,13 @@ public class SheetWindow extends FrameLayout {
         return slide;
     }
 
-    /** Where the window is now, in the parent's px, and the face in its corner. */
-    void place(WindowShape s, DotSheet.Place face, float gathered) {
+    /** Where the window is now, in the parent's px. */
+    void place(WindowShape s) {
         float left = s.x - getLeft(), top = s.y - getTop();
         shown.set(left, top, left + s.w, top + s.h);
         outline.rewind();
         outline.addRoundRect(shown, s.r, s.r, Path.Direction.CW);
         slide = slideNow();
-        faceX = face.cx - getLeft();
-        faceY = face.cy - getTop();
-        faceCell = face.cell;
-        this.gathered = gathered;
         invalidate();
     }
 
@@ -98,43 +92,42 @@ public class SheetWindow extends FrameLayout {
             water.mask(bytes);
             mask.copyPixelsFromBuffer(ByteBuffer.wrap(bytes));
         }
+        // The dots move on for seconds after the last of it is covered.
+        covered = masked;
+        for (int i = 0; covered && i < bytes.length; i++) covered = bytes[i] == 0;
         invalidate();
     }
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (shown.isEmpty()) return;
-        int save = masked ? canvas.saveLayer(shown, null) : canvas.save();
+        if (shown.isEmpty() || covered) return;
+        boolean kept = masked && mask != null;
+        // Past the outline, whose edge pixels are half its own.
+        if (kept) over.set(shown.left - 1f, shown.top - 1f, shown.right + 1f, shown.bottom + 1f);
+        int layer = kept ? canvas.saveLayer(over, null) : canvas.save();
+        int save = canvas.save();
         canvas.clipPath(outline);
-        int moved = canvas.save();
-        canvas.translate(0f, -slide);
         super.dispatchDraw(canvas);
-        canvas.restoreToCount(moved);
-        drawVeil(canvas);
-        if (masked && mask != null) canvas.drawBitmap(mask, null, shown, keep);
         canvas.restoreToCount(save);
+        // Not under that clip: it would leave some of the window along its edge where the mask has none.
+        if (kept) canvas.drawBitmap(mask, null, over, keep);
+        canvas.restoreToCount(layer);
     }
 
-    private void drawVeil(Canvas canvas) {
-        if (gathered <= 0f || faceCell <= 0f) return;
-        float r = 26f * faceCell;
-        if (veilOf != ground || veilRadius != r) {
-            veilOf = ground;
-            veilRadius = r;
-            int clear = ground & 0x00FFFFFF;
-            veil.setShader(new RadialGradient(0f, 0f, r, new int[] {ground, ground, clear | 0xE6000000, clear},
-                new float[] {0f, .39f, .73f, 1f}, Shader.TileMode.CLAMP));
-        }
-        veil.setAlpha(Math.round(255f * gathered));
-        canvas.save();
-        canvas.translate(faceX, faceY);
-        canvas.drawRect(-r, -r, r, r, veil);
-        canvas.restore();
+    @Override
+    protected boolean drawChild(@NonNull Canvas canvas, @NonNull View child, long drawingTime) {
+        if (child == head) return super.drawChild(canvas, child, drawingTime);
+        int save = canvas.save();
+        canvas.clipRect(0f, headPx(), getWidth(), getHeight());
+        canvas.translate(0f, -slide);
+        boolean more = super.drawChild(canvas, child, drawingTime);
+        canvas.restoreToCount(save);
+        return more;
     }
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
-        return true;
+        return ev.getY() >= headPx();
     }
 
     @Override

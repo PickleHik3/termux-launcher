@@ -56,9 +56,18 @@ public final class AssistantJob {
         final boolean once;
         /** How long the answer's words were when it was taken: it stands after those. -1 where nobody said. */
         final int at;
+        /** The model wants the user to watch it: the terminal opens for it. Not kept. */
+        final boolean shown;
+        /** When it began to run, by the clock; not kept. How long it ran, ms; -1 while it does and where nobody said. */
+        private final long startedMs;
+        public final long tookMs;
 
-        Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
-             @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, int at) {
+        private Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
+             @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, int at,
+             boolean shown, long startedMs, long tookMs) {
+            this.shown = shown;
+            this.startedMs = startedMs;
+            this.tookMs = tookMs;
             this.once = once;
             this.kind = kind;
             this.at = at;
@@ -100,6 +109,12 @@ public final class AssistantJob {
         return steps.isEmpty() ? null : steps.get(steps.size() - 1);
     }
 
+    /** The model wants the user to watch some of it. */
+    boolean isShown() {
+        for (Step step : steps) if (step.shown) return true;
+        return false;
+    }
+
     /** Its newest command waits for the user's word. */
     boolean asks() {
         Step last = last();
@@ -139,24 +154,24 @@ public final class AssistantJob {
         return new AssistantJob(steps.subList(from, to));
     }
 
-    /** What the page shows of it, so that a change reads as one. */
+    /** What the page shows of it, so that a change reads as one; {@code printed}: also of what its newest step prints. */
     @NonNull
-    String signature() {
+    String signature(boolean printed) {
         Step last = last();
-        return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode + " " + last.output.length();
+        return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode + (printed ? " " + last.output.length() : "");
     }
 
     @VisibleForTesting
     @NonNull
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn) {
-        return with(command, state, workspace, pane, usersOwn, Kind.COMMAND, -1);
+        return with(command, state, workspace, pane, usersOwn, Kind.COMMAND, -1, false);
     }
 
     @NonNull
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
-                      @NonNull Kind kind, int at) {
+                      @NonNull Kind kind, int at, boolean shown) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, at));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, at, shown, System.currentTimeMillis(), -1L));
         return new AssistantJob(next);
     }
 
@@ -178,7 +193,13 @@ public final class AssistantJob {
         Step step = next.remove(next.size() - 1);
         String kept = output.length() <= KEPT_OUTPUT_CHARS ? output
             : output.substring(output.length() - KEPT_OUTPUT_CHARS);
-        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at));
+        long now = System.currentTimeMillis();
+        // What the user took to answer is no part of its time.
+        long started = state == State.RUNNING && step.state != State.RUNNING ? now : step.startedMs;
+        // Of one read back from the store nobody knows when it began.
+        boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
+        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at,
+            step.shown, started, timed ? Math.max(0L, now - started) : -1L));
         return new AssistantJob(next);
     }
 
@@ -202,6 +223,7 @@ public final class AssistantJob {
                 if (step.workspace != null) each.put("workspace", step.workspace).put("pane", step.pane);
                 if (step.kind != Kind.COMMAND) each.put("kind", step.kind.name());
                 if (step.at >= 0) each.put("at", step.at);
+                if (step.tookMs >= 0L) each.put("ms", step.tookMs);
                 out.put(each);
             }
             return new JSONObject().put("steps", out).toString();
@@ -222,7 +244,8 @@ public final class AssistantJob {
                 steps.add(new Step(each.getString("command"), State.valueOf(each.getString("state")),
                     each.has("exit") ? each.getInt("exit") : null, each.optString("output", ""),
                     each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, false,
-                    each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND, each.optInt("at", -1)));
+                    each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND, each.optInt("at", -1),
+                    false, -1L, each.optLong("ms", -1L)));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

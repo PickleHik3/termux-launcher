@@ -171,7 +171,7 @@ public class AssistantPageMoodTest {
     }
 
     private static AssistantJob ran(AssistantJob.State state, Integer exit) {
-        return AssistantJob.NONE.with("ls", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 5)
+        return AssistantJob.NONE.with("ls", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 5, false)
             .lastBecame(state, exit, "");
     }
 

@@ -6,7 +6,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator;
-import com.termux.app.notice.TerminalDress;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.HostedOwner;
 import com.termux.app.terminal.ShellForeground;
@@ -35,7 +34,6 @@ public final class AssistantShellRoom implements AssistantShells.Host {
         void panesChanged();
         boolean goTo(@NonNull TerminalSession shell);
         @NonNull AiPagePlace page();
-        @NonNull TerminalDress.Source dress();
     }
 
     /** The size a shell starts at with no terminal to borrow one from; the first view to show it sets its own. */
@@ -162,10 +160,5 @@ public final class AssistantShellRoom implements AssistantShells.Host {
     @Override
     public void openPage() {
         host.page().show();
-    }
-
-    @Override
-    public TerminalDress.Source dress() {
-        return host.dress();
     }
 }
