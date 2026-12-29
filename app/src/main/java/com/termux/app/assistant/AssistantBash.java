@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
  * Starts an agent's command as a program on the phone: Termux's bash with the environment a
  * terminal's shell gets, as the leader of a group of its own, so that ending it ends what it started.
  */
-final class AssistantBash implements BashTool.Starter {
+public final class AssistantBash implements BashTool.Starter {
     private static final String SETSID = "/system/bin/setsid";
 
     /**
@@ -45,13 +45,13 @@ final class AssistantBash implements BashTool.Starter {
 
     private final Context appContext;
 
-    AssistantBash(@NonNull Context context) {
+    public AssistantBash(@NonNull Context context) {
         appContext = context.getApplicationContext();
     }
 
     /** The shell commands are written for: bash where it is installed, else what stands in for sh. */
     @NonNull
-    static String shell() {
+    public static String shell() {
         File bash = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "bash");
         if (bash.canExecute()) return bash.getPath();
         File sh = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "sh");

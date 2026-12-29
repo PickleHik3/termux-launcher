@@ -115,6 +115,10 @@ public final class AssistantChatStore implements Conversation.Store {
             opened.execSQL("CREATE TABLE IF NOT EXISTS agent_steps ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_steps_chat ON agent_steps(chat_id, id)");
+            // What the chat's extensions keep (ADR 0079), beside the steps and made like them.
+            opened.execSQL("CREATE TABLE IF NOT EXISTS extension_entries ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
+            opened.execSQL("CREATE INDEX IF NOT EXISTS extension_entries_chat ON extension_entries(chat_id, id)");
             UsageLedger.create(opened);
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
@@ -398,7 +402,60 @@ public final class AssistantChatStore implements Conversation.Store {
     /** An answer is made again: what the one before it did is no part of the chat any more. */
     public synchronized void deleteAgentSteps(long messageId) {
         SQLiteDatabase database = getDb();
-        if (database != null) database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
+        if (database == null) return;
+        database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
+        database.delete("extension_entries", "message_id = ?", new String[]{String.valueOf(messageId)});
+    }
+
+    /** One thing an extension had kept, and the message it was kept at. */
+    public static final class ExtensionEntry {
+        public final long id;
+        public final long messageId;
+        @NonNull public final String json;
+
+        public ExtensionEntry(long id, long messageId, @NonNull String json) {
+            this.id = id;
+            this.messageId = messageId;
+            this.json = json;
+        }
+    }
+
+    public synchronized void appendExtensionEntry(long chatId, long messageId, @NonNull String json) {
+        SQLiteDatabase database = getDb();
+        // A chat deleted meanwhile keeps nothing.
+        if (database == null || chat(chatId) == null) return;
+        ContentValues values = new ContentValues();
+        values.put("chat_id", chatId);
+        values.put("message_id", messageId);
+        values.put("json", json);
+        database.insert("extension_entries", null, values);
+    }
+
+    /** All of the chat's, in the order made. */
+    @NonNull
+    public synchronized List<ExtensionEntry> extensionEntries(long chatId) {
+        List<ExtensionEntry> out = new ArrayList<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT id, message_id, json FROM extension_entries WHERE chat_id = ? ORDER BY id",
+            new String[]{String.valueOf(chatId)})) {
+            while (c.moveToNext()) out.add(new ExtensionEntry(c.getLong(0), c.getLong(1), c.getString(2)));
+        }
+        return out;
+    }
+
+    public synchronized void deleteExtensionEntry(long id) {
+        SQLiteDatabase database = getDb();
+        if (database != null) database.delete("extension_entries", "id = ?", new String[]{String.valueOf(id)});
+    }
+
+    /** The name an extension gave the chat. */
+    public synchronized void renameChat(long chatId, @NonNull String title) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("title", titleFrom(title));
+        database.update("chats", values, "id = ?", new String[]{String.valueOf(chatId)});
     }
 
     /**
@@ -422,6 +479,7 @@ public final class AssistantChatStore implements Conversation.Store {
         // Explicit, so it does not depend on foreign keys being enforced.
         database.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("agent_steps", "chat_id = ?", new String[]{String.valueOf(chatId)});
+        database.delete("extension_entries", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
     }
 
@@ -431,6 +489,7 @@ public final class AssistantChatStore implements Conversation.Store {
         if (database == null) return;
         database.delete("messages", null, null);
         database.delete("agent_steps", null, null);
+        database.delete("extension_entries", null, null);
         database.delete("chats", null, null);
     }
 
