@@ -260,7 +260,8 @@ public final class AgentLoop {
                     }
                 });
                 call.await();
-            } catch (Exception e) {
+            } catch (Exception | OutOfMemoryError e) {
+                // A request with its pictures is copied several times on the way out, in the launcher's process.
                 if (context.cancelled.getAsBoolean()) {
                     keepWords(transcript, reply);
                     return new Outcome(End.STOPPED, worked);
@@ -635,7 +636,7 @@ public final class AgentLoop {
                 if (event.type == FeatureRequest.Event.Type.ERROR) failed.set(true);
                 else if (event.type == FeatureRequest.Event.Type.TEXT) summary.append(event.text);
             }).await();
-        } catch (Exception e) {
+        } catch (Exception | OutOfMemoryError e) {
             return false;
         }
         if (failed.get() || summary.toString().trim().isEmpty() || context.cancelled.getAsBoolean()) return false;

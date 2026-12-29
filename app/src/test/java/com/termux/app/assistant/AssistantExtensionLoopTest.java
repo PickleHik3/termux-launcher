@@ -462,6 +462,121 @@ public class AssistantExtensionLoopTest extends ExtensionHarness {
         waitFor(() -> host.heard.contains("shutdown"));
     }
 
+    private static String big(int chars) {
+        char[] out = new char[chars];
+        java.util.Arrays.fill(out, 'x');
+        return new String(out);
+    }
+
+    private boolean diagnosed(String words) {
+        for (AssistantExtensions.Diagnostic each : extensions.diagnostics()) if (each.message.contains(words)) return true;
+        return false;
+    }
+
+    @Test
+    public void whatIsTooLargeToKeepIsRefusedAndSaid() throws Exception {
+        enableSomething();
+        String large = big(300 * 1024);
+        host.on("before_agent_start", (params, waiting) -> {
+            host.say("type", "action", "chat", chat, "action", "append_entry", "entry",
+                object("type", "custom", "id", "e1", "customType", "state", "data", large));
+            host.say("type", "action", "chat", chat, "action", "send_message", "deliverAs", "nextTurn",
+                "message", object("customType", "n", "content", large));
+            return object("messages", new JSONArray().put(object("customType", "note", "content", large)));
+        });
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        assertTrue(store.extensionEntries(chat).isEmpty());
+        assertFalse(store.agentSteps(chat).toString().contains(large));
+        assertFalse(bodies.get(0).toString().contains(large));
+        assertTrue(diagnosed("too large"));
+    }
+
+    @Test
+    public void aQuestionOfAnExtensionsTooLargeToStoreIsNotAsked() throws Exception {
+        enableSomething();
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        host.say("type", "action", "chat", chat, "action", "send_user_message", "text", big(3 * 1024 * 1024));
+        waitFor(() -> diagnosed("too large"));
+        assertEquals(2, store.messages(chat).size());
+    }
+
+    @Test
+    public void aStoredRowTooLargeToReadLeavesTheChatAnswering() throws Exception {
+        enableSomething();
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        long first = answer().id;
+        String large = big(3 * 1024 * 1024);
+        store.appendExtensionEntry(chat, first, object("kind", "entry", "entry", object("data", large)).toString());
+        store.appendAgentStep(chat, first, object("role", "user", "content", large, "_tai_custom", object("type", "t")).toString());
+        replies.add("Still here.");
+        engine.send(chat, "again");
+        assertEquals("Still here.", answer().text);
+        assertTrue(store.extensionEntries(chat).isEmpty());
+    }
+
+    @Test
+    public void theExtensionsAreToldTheNewestOfWhatWasKeptNotAllOfIt() throws Exception {
+        enableSomething();
+        String large = big(200 * 1024);
+        for (int i = 0; i < 60; i++) {
+            store.appendExtensionEntry(chat, 0, object("kind", "entry", "entry", object("id", "e" + i, "data", large)).toString());
+        }
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        String entries = host.paramsOf("open").getJSONArray("entries").toString();
+        assertTrue("" + entries.length(), entries.length() < 5 * 1024 * 1024);
+        assertTrue(entries.contains("\"e59\""));
+    }
+
+    @Test
+    public void aFaultWhileTheExtensionsAreStartedBlocksTheCallsAndLeavesTheLauncher() throws Exception {
+        enableSomething();
+        host.fault = new IllegalStateException("broken");
+        host.on("input", (params, waiting) -> new JSONObject());
+        replies.add(new String[] {"bash", "{\"command\":\"ls\"}"});
+        replies.add("Blocked.");
+        engine.send(chat, "list");
+        assertEquals("Blocked.", answer().text);
+        assertTrue(ran.isEmpty());
+        assertTrue(lastResult(), lastResult().contains("could not be asked"));
+    }
+
+    @Test
+    public void whatIsRegisteredAndIsNoToolOrCommandIsLeftOut() throws Exception {
+        enableSomething();
+        host.tools.put(1).put("two");
+        host.commands.put(2);
+        host.tool("greet", null);
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        assertEquals("Hi.", answer().text);
+        assertTrue(bodies.get(0).getJSONArray("tools").toString().contains("greet"));
+        assertTrue(extensions.commands(chat).isEmpty());
+    }
+
+    @Test
+    public void whatExtensionsQueueAndSayIsBounded() throws Exception {
+        enableSomething();
+        host.on("before_agent_start", (params, waiting) -> {
+            for (int i = 0; i < 1000; i++) {
+                host.say("type", "action", "chat", chat, "action", "send_user_message", "text", "queued" + i + ".");
+                host.say("type", "action", "chat", chat, "action", "register_provider", "name", "p" + i);
+            }
+            host.say("type", "diagnostic", "chat", chat, "message", big(100_000), "path", big(100_000));
+            return new JSONObject();
+        });
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        assertFalse(bodies.get(0).toString().contains("queued500."));
+        assertTrue(extensions.declaredProviders().size() <= 100);
+        for (AssistantExtensions.Diagnostic each : extensions.diagnostics()) {
+            assertTrue(each.message.length() <= 2100 && each.path.length() <= 2100);
+        }
+    }
+
     private static void waitFor(java.util.function.BooleanSupplier done) throws InterruptedException {
         long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (!done.getAsBoolean()) {

@@ -38,9 +38,9 @@ public final class ExtensionUi {
             this.id = id;
             this.chatId = chatId;
             method = asked.optString("method");
-            title = asked.optString("title");
-            message = asked.optString("message");
-            placeholder = asked.optString("placeholder");
+            title = cut(asked.optString("title"), LINE_CHARS);
+            message = cut(asked.optString("message"), TEXT_CHARS);
+            placeholder = cut(asked.optString("placeholder"), LINE_CHARS);
             prefill = asked.optString("prefill");
             List<String> list = new ArrayList<>();
             JSONArray array = asked.optJSONArray("options");
@@ -81,10 +81,21 @@ public final class ExtensionUi {
     }
 
     private static final int NOTICES_KEPT = 50;
+    // All of it is held in the home screen's process, whatever an extension sends.
+    private static final int LINE_CHARS = 2000;
+    private static final int TEXT_CHARS = 64 * 1024;
+    private static final int KEYS_MOST = 20;
+    private static final int LINES_MOST = 100;
+    private static final int DIALOGS_MOST = 20;
+    private static final int CHATS_MOST = 100;
 
     private final Object lock = new Object();
     private final Map<Integer, Dialog> waiting = new LinkedHashMap<>();
-    private final Map<Long, Shown> shown = new java.util.HashMap<>();
+    private final Map<Long, Shown> shown = new LinkedHashMap<Long, Shown>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<Long, Shown> eldest) {
+            return size() > CHATS_MOST;
+        }
+    };
     private final List<Notice> notices = new ArrayList<>();
     @Nullable private Page page;
     @NonNull private Consumer<JSONObject> answers = message -> { };
@@ -202,33 +213,31 @@ public final class ExtensionUi {
                 case "confirm":
                 case "input":
                 case "editor":
-                    if (page == null) unanswered = answers;
+                    if (page == null || waiting.size() >= DIALOGS_MOST || tooLarge(message)) unanswered = answers;
                     else waiting.put(id, new Dialog(id, chatId, message));
                     break;
                 case "notify":
-                    notices.add(new Notice(chatId, message.optString("message"), message.optString("level", "info")));
+                    notices.add(new Notice(chatId, cut(message.optString("message"), LINE_CHARS), cut(message.optString("level", "info"), 16)));
                     if (notices.size() > NOTICES_KEPT) notices.remove(0);
                     break;
                 case "setStatus":
-                    if (message.isNull("text")) of(chatId).status.remove(message.optString("key"));
-                    else of(chatId).status.put(message.optString("key"), message.optString("text"));
+                    put(of(chatId).status, cut(message.optString("key"), LINE_CHARS),
+                        message.isNull("text") ? null : cut(message.optString("text"), LINE_CHARS));
                     break;
                 case "setWidget": {
                     JSONArray lines = message.optJSONArray("lines");
-                    if (lines == null) {
-                        of(chatId).widgets.remove(message.optString("key"));
-                        break;
+                    List<String> list = lines == null ? null : new ArrayList<>();
+                    for (int i = 0; lines != null && i < lines.length() && i < LINES_MOST; i++) {
+                        list.add(cut(lines.optString(i), LINE_CHARS));
                     }
-                    List<String> list = new ArrayList<>();
-                    for (int i = 0; i < lines.length(); i++) list.add(lines.optString(i));
-                    of(chatId).widgets.put(message.optString("key"), list);
+                    put(of(chatId).widgets, cut(message.optString("key"), LINE_CHARS), list);
                     break;
                 }
                 case "setTitle":
-                    of(chatId).title = message.optString("title");
+                    of(chatId).title = cut(message.optString("title"), LINE_CHARS);
                     break;
                 case "setEditorText":
-                    of(chatId).editorText = message.optString("text");
+                    of(chatId).editorText = cut(message.optString("text"), TEXT_CHARS);
                     break;
                 default:
                     return;
@@ -236,6 +245,26 @@ public final class ExtensionUi {
         }
         if (unanswered != null) send(unanswered, id, "cancelled", true);
         else changed(chatId);
+    }
+
+    /**
+     * An option or a prefill cut short would be answered as something the extension never offered, so a
+     * dialog with more than is held is cancelled instead.
+     */
+    private static boolean tooLarge(JSONObject asked) {
+        JSONArray options = asked.optJSONArray("options");
+        if (asked.optString("prefill").length() > TEXT_CHARS || options != null && options.length() > LINES_MOST) return true;
+        for (int i = 0; options != null && i < options.length(); i++) if (options.optString(i).length() > LINE_CHARS) return true;
+        return false;
+    }
+
+    private static String cut(String text, int most) {
+        return text.length() <= most ? text : text.substring(0, most);
+    }
+
+    private static <T> void put(Map<String, T> into, String key, @Nullable T value) {
+        if (value == null) into.remove(key);
+        else if (into.size() < KEYS_MOST || into.containsKey(key)) into.put(key, value);
     }
 
     private Shown of(long chatId) {

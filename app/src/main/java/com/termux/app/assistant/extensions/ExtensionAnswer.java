@@ -37,7 +37,6 @@ import static com.termux.app.assistant.extensions.PiMessages.put;
 public final class ExtensionAnswer implements AgentHooks {
     /** How often the words being written are told, to those who listen. */
     private static final long WORDS_MS = 250;
-    private static final int DETAILS_CHARS = 256 * 1024;
 
     /** What the answer is made with, for what extensions may ask about. */
     public static final class About {
@@ -106,8 +105,12 @@ public final class ExtensionAnswer implements AgentHooks {
                 JSONArray messages = result.optJSONArray("messages");
                 for (int i = 0; messages != null && i < messages.length(); i++) {
                     JSONObject message = messages.optJSONObject(i);
-                    if (message != null) session.injected.add(injected(message.optString("customType"), PiMessages.words(message.opt("content")),
-                        message.optBoolean("display"), message.opt("details")));
+                    if (message == null) continue;
+                    JSONObject added = injected(message.optString("customType"), PiMessages.words(message.opt("content")),
+                        message.optBoolean("display"), message.opt("details"));
+                    if (extensions.fits(session.chatId, "A message of an extension's", added.toString())) {
+                        extensions.queue(session, session.injected, added);
+                    }
                 }
             }
         }
@@ -285,7 +288,7 @@ public final class ExtensionAnswer implements AgentHooks {
         JSONObject kept = detailsOf.get(callId);
         if (kept != null) {
             String row = PiSession.details(callId, kept.opt("details"), result.error);
-            if (row.length() <= DETAILS_CHARS) extensions.keep(session.chatId, messageId, row);
+            if (row.length() <= AssistantExtensions.KEPT_CHARS) extensions.keep(session.chatId, messageId, row);
             else extensions.diagnostic(session.chatId, "", "The details of " + name + " are too large to keep.");
         }
         note("tool_execution_end", "toolCallId", callId, "toolName", name, "isError", result.error,
@@ -379,7 +382,8 @@ public final class ExtensionAnswer implements AgentHooks {
         if (result == null) return null;
         if (result.optBoolean("cancel")) return Summary.cancel();
         JSONObject own = result.optJSONObject("compaction");
-        return own == null || own.optString("summary").isEmpty() ? null : Summary.of(own.optString("summary"));
+        return own == null || own.optString("summary").isEmpty()
+            || !extensions.fits(session.chatId, "A summary of an extension's", own.optString("summary")) ? null : Summary.of(own.optString("summary"));
     }
 
     @Override

@@ -142,4 +142,23 @@ public class ExtensionFilesTest {
         without.remove(1);
         assertEquals(1, PiMessages.toChat(without, chat, "m").length());
     }
+
+    /** The test's JSON library has a depth limit of its own, which Android's has not: the check is tried by itself. */
+    @Test
+    public void jsonNestedTooDeepIsKnownBeforeItIsRead() {
+        char[] open = new char[100_000];
+        java.util.Arrays.fill(open, '[');
+        assertTrue(JsonDepth.tooDeep(new String(open)));
+        assertTrue(!JsonDepth.tooDeep("{\"a\":\"" + new String(open) + "\"}"));
+        assertTrue(!JsonDepth.tooDeep("[[[{\"a\":[1]}]]]"));
+    }
+
+    @Test
+    public void aPackageFileNestedTooDeepToReadIsPassedOver() throws Exception {
+        StringBuilder deep = new StringBuilder("{\"pi\":");
+        for (int n = 0; n < 500_000; n++) deep.append('[');
+        write(".assistant/extensions/c/package.json", deep.toString());
+        write(".assistant/extensions/c/index.ts", "");
+        assertEquals(java.util.Collections.singletonList("ASSISTANT c"), found());
+    }
 }

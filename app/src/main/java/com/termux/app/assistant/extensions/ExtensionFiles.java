@@ -90,9 +90,11 @@ final class ExtensionFiles {
 
     @Nullable
     private static JSONObject json(File file) {
-        if (!file.isFile()) return null;
+        // Read on the home screen's process: a manifest of this size or depth is none.
+        if (!file.isFile() || file.length() > 1024 * 1024) return null;
         try {
-            return new JSONObject(new String(bytes(file), StandardCharsets.UTF_8));
+            String text = new String(bytes(file), StandardCharsets.UTF_8);
+            return JsonDepth.tooDeep(text) ? null : new JSONObject(text);
         } catch (IOException | JSONException e) {
             return null;
         }

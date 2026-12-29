@@ -1018,13 +1018,31 @@ public final class AssistantEngine implements Conversation.Runner {
         }
         streamExecutor.execute(() -> {
             for (Generation next = g; next != null; ) {
-                run(next);
+                try {
+                    run(next);
+                } catch (RuntimeException | OutOfMemoryError | StackOverflowError e) {
+                    abandon(next, e);
+                }
                 synchronized (lock) {
                     next = lines.get(g.chatId).poll();
                     if (next == null) lines.remove(g.chatId);
                 }
             }
         });
+    }
+
+    /** A fault nothing below saw to: it fails the answer. This process is the home screen's, which goes on. */
+    private void abandon(Generation g, Throwable fault) {
+        Log.e(LOG_TAG, "The answer failed: " + fault);
+        AssistantAgentTurn agent = g.agent;
+        if (agent != null) agent.end();
+        try {
+            finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
+        } finally {
+            clear(g);
+            notifyChats();
+            drainWaiting();
+        }
     }
 
     /**

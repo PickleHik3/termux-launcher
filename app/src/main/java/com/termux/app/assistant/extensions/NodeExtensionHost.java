@@ -32,7 +32,12 @@ final class NodeExtensionHost implements ExtensionHost {
     static final int PROTOCOL = 1;
     private static final long LOOK_MS = 50;
     private static final int QUEUE = 256;
-    private static final int LINE_MOST = 32 * 1024 * 1024;
+    /** A line stands in memory several times over while it is read, in the home screen's process. */
+    private static final int LINE_MOST = 8 * 1024 * 1024;
+    /** A line this long leaves its buffer behind. */
+    private static final int LINE_KEPT = 64 * 1024;
+    /** How many messages of one request may wait to be taken. */
+    private static final int WAITING_MOST = 64;
 
     private final BashTool.Starter starter;
     private final Process process;
@@ -84,30 +89,39 @@ final class NodeExtensionHost implements ExtensionHost {
         thread.start();
     }
 
-    /** Lines are split on LF alone: the JSON may hold any other sign a reader would split on. */
+    /**
+     * Lines are split on LF alone: the JSON may hold any other sign a reader would split on. Whatever goes
+     * wrong here, running out of memory or stack too, ends the host and nothing else.
+     */
     private void read(InputStream in) {
-        ByteArrayOutputStream line = new ByteArrayOutputStream();
-        byte[] buffer = new byte[16 * 1024];
         try {
-            for (int n; (n = in.read(buffer)) > 0; ) {
-                int from = 0;
-                for (int i = 0; i < n; i++) {
-                    if (buffer[i] != '\n') continue;
-                    line.write(buffer, from, i - from);
-                    from = i + 1;
-                    if (line.size() > 0) receive(new String(line.toByteArray(), StandardCharsets.UTF_8));
-                    line.reset();
-                }
-                line.write(buffer, from, n - from);
-                if (line.size() > LINE_MOST) throw new IOException("A line of the extension host was too long.");
-            }
-        } catch (IOException | RuntimeException e) {
+            lines(in);
+        } catch (Throwable e) {
             // Ended below.
         }
         kill("The extension host stopped.");
     }
 
-    private void receive(String line) {
+    private void lines(InputStream in) throws IOException {
+        ByteArrayOutputStream line = new ByteArrayOutputStream();
+        byte[] buffer = new byte[16 * 1024];
+        for (int n; (n = in.read(buffer)) > 0; ) {
+            int from = 0;
+            for (int i = 0; i < n; i++) {
+                if (buffer[i] != '\n') continue;
+                line.write(buffer, from, i - from);
+                from = i + 1;
+                if (line.size() > 0) receive(new String(line.toByteArray(), StandardCharsets.UTF_8));
+                if (line.size() > LINE_KEPT) line = new ByteArrayOutputStream();
+                else line.reset();
+            }
+            line.write(buffer, from, n - from);
+            if (line.size() > LINE_MOST) throw new IOException("A line of the extension host was too long.");
+        }
+    }
+
+    private void receive(String line) throws IOException {
+        if (JsonDepth.tooDeep(line)) throw new IOException("A line of the extension host was nested too deeply.");
         JSONObject message;
         try {
             message = new JSONObject(line);
@@ -116,14 +130,17 @@ final class NodeExtensionHost implements ExtensionHost {
         }
         String type = message.optString("type");
         if (type.equals("ready")) {
-            ready.add(message);
+            if (ready.isEmpty()) ready.add(message);
             return;
         }
         if (type.equals("response") || type.equals("update") || type.equals("call")) {
             int id = message.optInt(type.equals("call") ? "parent" : "id");
             BlockingQueue<JSONObject> waiting = pending.get(id);
             if (waiting != null) {
-                waiting.add(message);
+                // An update replaces what was said before: while the user is asked, only the newest waits.
+                if (type.equals("update")) waiting.removeIf(each -> "update".equals(each.optString("type")));
+                if (type.equals("call") && waiting.size() >= WAITING_MOST) reply(message, null, "Too many calls wait.");
+                else waiting.add(message);
                 return;
             }
             if (type.equals("response")) {
