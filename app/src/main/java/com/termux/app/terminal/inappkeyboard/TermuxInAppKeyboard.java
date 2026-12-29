@@ -1519,6 +1519,17 @@ public final class TermuxInAppKeyboard {
             view.setVoiceTypingActive(active);
     }
 
+    /** Who a long swipe down over the keys goes to; kept here, as the view is built again. */
+    @Nullable private Keyboard2View.SwipeDownHost mSwipeDownHost;
+
+    /** Hands a long swipe down over the keys to {@code host}; null leaves it to the keys. */
+    public void setSwipeDownHost(@Nullable Keyboard2View.SwipeDownHost host) {
+        mSwipeDownHost = host;
+        Keyboard2View view = mKeyboardView;
+        if (view != null)
+            view.setSwipeDownHost(host);
+    }
+
     /** The launcher is taking the touch stream for its own popup: the keys held now type nothing. */
     public void dropPresses() {
         Keyboard2View view = mKeyboardView;
@@ -1881,6 +1892,7 @@ public final class TermuxInAppKeyboard {
         mKeyboardView.setKeyOpacity(mKeyOpacity < 0 ? -1f : mKeyOpacity / 100f);
         mTapCorrection.setLayoutId(tapLayoutKey(mSelectedLayoutId));
         mKeyboardView.setTapResolver(mTapCorrection);
+        mKeyboardView.setSwipeDownHost(mSwipeDownHost);
         mKeyboardView.setPasteShowsPicture(mPasteOffer.showsPicture());
         applyKeyDress();
         applyKeyboardToView(getSelectedLayoutData());

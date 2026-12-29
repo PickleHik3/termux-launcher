@@ -18,7 +18,8 @@ import com.termux.R;
  * ({@link KeyboardHandle#keyboardTopPaddingPx}), so it sits on the keyboard's background glass
  * and costs the keys nothing more. Only a touch that goes down on the handle
  * ({@link KeyboardHandle#onHandle}) is the handle's: it lands on the host only where no key is, so
- * the keys' popups and corner swipes keep every touch that starts on a key. Shown on a Workspace
+ * the keys' popups and corner swipes keep a touch that starts on a key, until it has gone so far down
+ * that the keys hand it over ({@link #take}). Shown on a Workspace
  * where the peek card stands for the keyboard down, and on Home
  * ({@link ControlBar#keyboardGripShown}); elsewhere it draws nothing and hears nothing.
  */
@@ -166,6 +167,24 @@ public final class KeyboardGrip implements View.OnTouchListener {
             return false;
         }
         return mTouch.onTouchEvent(view, ev);
+    }
+
+    /**
+     * Takes over a long swipe down that began on a key, at {@code ev}: the rest of the touch is a drag
+     * on the handle ({@link KeyboardHandleTouch#take}), and comes to {@link #drag}. False while another
+     * finger has the handle.
+     */
+    public boolean take(@NonNull MotionEvent ev) {
+        View host = mHost;
+        if (host == null || mTouch.tracking()) return false;
+        mTouch.take(host, ev);
+        return true;
+    }
+
+    /** The next event of a touch {@link #take} took over. */
+    public void drag(@NonNull MotionEvent ev) {
+        View host = mHost;
+        if (host != null) mTouch.onTouchEvent(host, ev);
     }
 
     /** A screen reader's show or hide on the handle or the card: as a tap or a swipe. */
