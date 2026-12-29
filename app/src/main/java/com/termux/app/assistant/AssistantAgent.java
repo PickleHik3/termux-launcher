@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.ai.AgentAnswers;
+import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.assistant.agent.AgentCompaction;
 import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
@@ -14,6 +15,7 @@ import com.termux.app.assistant.agent.AgentWindow;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EditTool;
+import com.termux.app.assistant.agent.tools.FindTool;
 import com.termux.app.assistant.agent.tools.GrepTool;
 import com.termux.app.assistant.agent.tools.LsTool;
 import com.termux.app.assistant.agent.tools.ReadTool;
@@ -61,6 +63,8 @@ final class AssistantAgent {
     /** What the user set for the model, as a request carries it. */
     @NonNull private Supplier<Map<String, Object>> options = java.util.Collections::emptyMap;
     @NonNull private BooleanSupplier moods = () -> true;
+    /** Whether the served model takes images now. */
+    @NonNull private BooleanSupplier sees = () -> false;
     /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
     private final Map<Long, Set<String>> activated = new ConcurrentHashMap<>();
     /** What the prompt says besides the place: where the guide lies and how the launcher is driven. Null for nothing. */
@@ -87,8 +91,9 @@ final class AssistantAgent {
     @NonNull
     static AssistantAgent forApp(@NonNull Context app, @NonNull Supplier<SettingsRegistry> registry,
                                  @NonNull AssistantCards cards, @Nullable AssistantTerminal terminal) {
-        ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
-            .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool())
+        BooleanSupplier sees = new TaiRemoteSettings(app)::understandsImages;
+        ToolRegistry tools = new ToolRegistry().add(new ReadTool(sees)).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
+            .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool()).add(new FindTool())
             .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
@@ -104,7 +109,7 @@ final class AssistantAgent {
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
             model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
-            .asking(settings::compaction, settings::options).feeling(settings::moods)
+            .asking(settings::compaction, settings::options).feeling(settings::moods).seeing(sees)
             .with(() -> docs(guide), () -> {
                 try {
                     AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
@@ -172,6 +177,17 @@ final class AssistantAgent {
         return this;
     }
 
+    /** {@code sees}: whether the served model takes images. */
+    @NonNull
+    AssistantAgent seeing(@NonNull BooleanSupplier sees) {
+        this.sees = sees;
+        return this;
+    }
+
+    boolean takesImages() {
+        return sees.getAsBoolean();
+    }
+
     /** What asks an online model for its mood; null when the user wants none. */
     @Nullable
     String moods() {
@@ -221,11 +237,17 @@ final class AssistantAgent {
         return activated.computeIfAbsent(chatId, id -> ConcurrentHashMap.newKeySet());
     }
 
+    /** {@code project}: the folder of the user's the chat works in, or null for its own. */
     @NonNull
-    String system(long chatId, @Nullable String model, @Nullable String more) {
+    String system(long chatId, @Nullable String model, @Nullable String more, @Nullable String project) {
         Supplier<String> docs = this.docs;
         String said = docs == null ? null : docs.get();
-        return AgentPrompt.build(ownPrompt.get(), place.place(folder(chatId), model),
+        if (project != null) {
+            String theirs = "<project>\nThe folder this chat works in is the user's own project: what is in it is theirs. What you make "
+                + "for yourself and is no part of it goes in " + folder(chatId) + ".\n</project>";
+            said = said == null ? theirs : theirs + "\n\n" + said;
+        }
+        return AgentPrompt.build(ownPrompt.get(), place.place(project != null ? new File(project) : folder(chatId), model),
             said == null ? more : more == null ? said : said + "\n\n" + more);
     }
 

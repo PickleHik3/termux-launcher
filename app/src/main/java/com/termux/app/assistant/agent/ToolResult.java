@@ -3,6 +3,9 @@ package com.termux.app.assistant.agent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Collections;
+import java.util.List;
+
 /** What a call returns to the model. */
 public final class ToolResult {
     @NonNull public final String text;
@@ -25,7 +28,15 @@ public final class ToolResult {
     /** What it printed, without the words added for the model; null when that is the text. */
     @Nullable public final String printed;
 
+    /** Pictures the model is to see with it. */
+    @NonNull public final List<AgentImage> images;
+
     private ToolResult(@NonNull String text, boolean error, @Nullable Integer exitCode, @NonNull Ran ran, @Nullable String printed) {
+        this(text, error, exitCode, ran, printed, Collections.emptyList());
+    }
+
+    private ToolResult(String text, boolean error, Integer exitCode, Ran ran, String printed, List<AgentImage> images) {
+        this.images = images;
         this.text = text;
         this.error = error;
         this.exitCode = exitCode;
@@ -36,7 +47,12 @@ public final class ToolResult {
     /** The same result with other words, as when it is cut to fit. */
     @NonNull
     public ToolResult withText(@NonNull String text) {
-        return new ToolResult(text, error, exitCode, ran, printed);
+        return new ToolResult(text, error, exitCode, ran, printed, images);
+    }
+
+    @NonNull
+    public ToolResult withImage(@NonNull AgentImage image) {
+        return new ToolResult(text, error, exitCode, ran, printed, Collections.singletonList(image));
     }
 
     @NonNull

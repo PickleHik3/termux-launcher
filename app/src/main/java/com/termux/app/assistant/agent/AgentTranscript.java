@@ -8,6 +8,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Consumer;
@@ -23,12 +24,18 @@ import java.util.function.Consumer;
 public final class AgentTranscript {
     /** The role of the mark a summary leaves in what a chat keeps; never sent. */
     static final String COMPACTION = "compaction";
+    /** On the message a summary stands as: the summary alone, for the next one to bring up to date. Never sent. */
+    private static final String SUMMED = "_tai_summary";
     /** Stands where an older result was. */
     static final String OLD_OUTPUT = "(older output left out)";
+    /** Stands after the words of a message whose pictures no longer fit. */
+    static final String OLD_IMAGE = "(older image left out)";
     /** Stands where an older call's long arguments were; still an object, as arguments must be. */
     static final String OLD_ARGUMENTS = "{\"note\":\"(older arguments left out)\"}";
     /** A result or arguments shorter than this are never worth replacing. */
     private static final int WORTH_CUTTING = 400;
+    /** On a question sent into an answer being made: it is part of that turn, not the start of one. Never sent. */
+    private static final String STEERED = "_tai_steer";
     /** On an answer: how long the chat was with it, prompt and tools included, as its service counted. Never sent. */
     private static final String MEASURED = "_tai_tokens";
     /** What a service wants back with a call. */
@@ -57,9 +64,39 @@ public final class AgentTranscript {
 
     /** A question. One straight after another joins it: a chat never has two in a row. */
     public void addUser(@NonNull String text) {
+        addUser(text, Collections.emptyList());
+    }
+
+    /** A question with pictures. */
+    public void addUser(@NonNull String text, @NonNull List<AgentImage> images) {
         JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
-        if (last != null && "user".equals(last.optString("role"))) put(last, "content", last.optString("content") + "\n\n" + text);
-        else messages.add(message("user", text));
+        if (last != null && "user".equals(last.optString("role"))) {
+            put(last, "content", last.optString("content") + "\n\n" + text);
+            List<AgentImage> all = new ArrayList<>(AgentImage.read(last.optJSONArray(AgentImage.IMAGES)));
+            all.addAll(images);
+            pictured(last, all);
+        } else {
+            messages.add(pictured(message("user", text), images));
+        }
+    }
+
+    private static JSONObject pictured(JSONObject message, List<AgentImage> images) {
+        return images.isEmpty() ? message : put(message, AgentImage.IMAGES, AgentImage.toJson(images));
+    }
+
+    /**
+     * A question the user sent into the answer being made. It stands where the model got it, and the
+     * keeper is told it as it was sent, so a chat put together again has it at the same place.
+     */
+    void addSteered(@NonNull String text, @NonNull List<AgentImage> images) {
+        joinSteered(text, images);
+        if (onAppend != null) onAppend.accept(pictured(message("user", text), images));
+    }
+
+    private void joinSteered(String text, List<AgentImage> images) {
+        JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
+        if (last != null && "user".equals(last.optString("role"))) addUser(text, images);
+        else messages.add(pictured(put(message("user", text), STEERED, true), images));
     }
 
     /** An earlier answer's words, from a chat that kept no more of it. */
@@ -69,6 +106,10 @@ public final class AgentTranscript {
 
     /** A message as an earlier answer of this class made it, or the mark it left where it summed the chat up. */
     public void addKept(@NonNull JSONObject message) {
+        if ("user".equals(message.optString("role"))) {
+            joinSteered(message.optString("content"), AgentImage.read(message.optJSONArray(AgentImage.IMAGES)));
+            return;
+        }
         if (!COMPACTION.equals(message.optString("role"))) {
             messages.add(message);
             return;
@@ -77,11 +118,13 @@ public final class AgentTranscript {
         int keep = Math.max(0, Math.min(messages.size(), message.optInt("keep", 0)));
         List<JSONObject> kept = new ArrayList<>(messages.subList(messages.size() - keep, messages.size()));
         messages.clear();
-        messages.add(message("user", AgentCompaction.SUMMARY + message.optString("summary")));
+        messages.add(put(message("user", AgentCompaction.SUMMARY + message.optString("summary")), SUMMED, message.optString("summary")));
         for (JSONObject each : kept) {
             // It was counted with all that the summary stands for now.
             each.remove(MEASURED);
-            if ("user".equals(each.optString("role")) && messages.size() == 1) addUser(each.optString("content"));
+            if ("user".equals(each.optString("role")) && messages.size() == 1) {
+                addUser(each.optString("content"), AgentImage.read(each.optJSONArray(AgentImage.IMAGES)));
+            }
             else messages.add(each);
         }
     }
@@ -110,11 +153,38 @@ public final class AgentTranscript {
         return false;
     }
 
-    /** The messages a summary would replace, as text; null when the newest part is all there is. */
+    /** Whether a kept message is the mark of a summary, which is no work of an answer's. */
+    public static boolean isSummaryMark(@NonNull JSONObject kept) {
+        return COMPACTION.equals(kept.optString("role"));
+    }
+
+    /** What a summary would replace. */
+    static final class Older {
+        @NonNull final String conversation;
+        /** The summary that stands at its start, which is brought up to date; null for none. */
+        @Nullable final String previous;
+
+        Older(@NonNull String conversation, @Nullable String previous) {
+            this.conversation = conversation;
+            this.previous = previous;
+        }
+    }
+
+    /** The messages a summary would replace, as text; null when nothing new would be summed up. */
     @Nullable
-    String olderPart(int keepTokens) {
+    Older olderPart(int keepTokens) {
         int cut = AgentCompaction.cut(messages, keepTokens);
-        return cut <= 0 ? null : AgentCompaction.told(messages, cut);
+        if (cut <= 0) return null;
+        List<JSONObject> older = new ArrayList<>(messages.subList(0, cut));
+        String previous = older.get(0).optString(SUMMED, "");
+        if (!previous.isEmpty()) {
+            // What was asked right after it joined it, and is told with the rest.
+            String since = older.get(0).optString("content").substring(AgentCompaction.SUMMARY.length() + previous.length()).trim();
+            if (since.isEmpty()) older.remove(0);
+            else older.set(0, message("user", since));
+        }
+        String told = AgentCompaction.told(older, older.size());
+        return told.isEmpty() ? null : new Older(told, previous.isEmpty() ? null : previous);
     }
 
     /**
@@ -170,7 +240,11 @@ public final class AgentTranscript {
     }
 
     void addResult(@NonNull String callId, @NonNull String text) {
-        added(put(message("tool", text), "tool_call_id", callId));
+        addResult(callId, text, Collections.emptyList());
+    }
+
+    void addResult(@NonNull String callId, @NonNull String text, @NonNull List<AgentImage> images) {
+        added(pictured(put(message("tool", text), "tool_call_id", callId), images));
     }
 
     /**
@@ -217,8 +291,17 @@ public final class AgentTranscript {
             sent.add(message);
             total += tokens(message);
         }
-        int turn = lastIndexOf(sent, "user", sent.size());
+        int turn = sent.size() - 1;
+        while (turn >= 0 && !asks(sent.get(turn))) turn--;
         boolean fits = total <= budget;
+        // Pictures go first, the oldest first: all but those of the newest question and the newest step.
+        int newest = Math.max(turn, lastIndexOf(sent, "assistant", sent.size()));
+        for (int i = 0; i < newest && total > budget; i++) {
+            if (i == turn || !sent.get(i).has(AgentImage.IMAGES)) continue;
+            JSONObject bare = unpictured(sent.get(i));
+            total += tokens(bare) - tokens(sent.get(i));
+            sent.set(i, bare);
+        }
         for (int i = 0; i < turn && total > budget; i++) {
             JSONObject cut = cut(sent.get(i));
             if (cut == null) continue;
@@ -229,7 +312,7 @@ public final class AgentTranscript {
         while (total > budget && turn > 0) {
             // The oldest turn: from the first message to the next question.
             int next = 1;
-            while (next < sent.size() && !"user".equals(sent.get(next).optString("role"))) next++;
+            while (next < sent.size() && !asks(sent.get(next))) next++;
             for (int i = 0; i < next; i++) total -= tokens(sent.remove(0));
             turn -= next;
             leftOut = true;
@@ -244,6 +327,11 @@ public final class AgentTranscript {
         return new Fit(new JSONArray(sent), leftOut, fits);
     }
 
+    /** Whether a turn begins here. */
+    private static boolean asks(@NonNull JSONObject message) {
+        return "user".equals(message.optString("role")) && !message.has(STEERED);
+    }
+
     /** {@code message} without what its model thought: only that model can read it. */
     @NonNull
     private static JSONObject unthought(@NonNull JSONObject message) {
@@ -253,6 +341,17 @@ public final class AgentTranscript {
             JSONArray calls = copy.optJSONArray("tool_calls");
             for (int i = 0; calls != null && i < calls.length(); i++) calls.getJSONObject(i).remove(EXTRA);
             return copy;
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @NonNull
+    private static JSONObject unpictured(@NonNull JSONObject message) {
+        try {
+            JSONObject copy = new JSONObject(message.toString());
+            copy.remove(AgentImage.IMAGES);
+            return copy.put("content", copy.optString("content") + "\n" + OLD_IMAGE);
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }

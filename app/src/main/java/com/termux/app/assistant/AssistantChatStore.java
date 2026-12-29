@@ -30,9 +30,12 @@ import java.util.Set;
 public final class AssistantChatStore implements Conversation.Store {
     private static final String LOG_TAG = "AssistantChatStore";
     static final String DB_NAME = "assistant_chats.db";
-    static final int DB_VERSION = 7;
+    static final int DB_VERSION = 9;
     /** Longest chat title, ellipsis included. */
     public static final int TITLE_MAX_CHARS = 60;
+
+    private static final String COLUMNS = "id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, "
+        + "output_tokens, thinking, thinking_ms, card, guide, job, images";
 
     private static AssistantChatStore sInstance;
 
@@ -77,37 +80,43 @@ public final class AssistantChatStore implements Conversation.Store {
             if (opened.getVersion() < 1) {
                 opened.execSQL("CREATE TABLE IF NOT EXISTS chats ("
                     + "id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL DEFAULT '', "
-                    + "created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL)");
+                    + "created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL, folder TEXT)");
                 opened.execSQL("CREATE TABLE IF NOT EXISTS messages ("
                     + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                     + "chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, "
                     + "role TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', state TEXT NOT NULL, "
                     + "error_code TEXT, created_ms INTEGER NOT NULL, "
-                    + "duration_ms INTEGER, ttft_ms INTEGER, output_tokens INTEGER, thinking TEXT, thinking_ms INTEGER, card TEXT, mood_tag TEXT, guide TEXT, job TEXT)");
+                    + "duration_ms INTEGER, ttft_ms INTEGER, output_tokens INTEGER, thinking TEXT, thinking_ms INTEGER, card TEXT, mood_tag TEXT, guide TEXT, job TEXT, images TEXT)");
                 opened.execSQL("CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat_id, id)");
                 opened.execSQL("CREATE INDEX IF NOT EXISTS chats_updated ON chats(updated_ms)");
                 opened.setVersion(DB_VERSION);
             } else {
                 if (opened.getVersion() < 2) {
-                    addColumn(opened, "duration_ms", "INTEGER");
-                    addColumn(opened, "ttft_ms", "INTEGER");
-                    addColumn(opened, "output_tokens", "INTEGER");
+                    addColumn(opened, "messages", "duration_ms", "INTEGER");
+                    addColumn(opened, "messages", "ttft_ms", "INTEGER");
+                    addColumn(opened, "messages", "output_tokens", "INTEGER");
                 }
                 if (opened.getVersion() < 3) {
-                    addColumn(opened, "thinking", "TEXT");
-                    addColumn(opened, "thinking_ms", "INTEGER");
+                    addColumn(opened, "messages", "thinking", "TEXT");
+                    addColumn(opened, "messages", "thinking_ms", "INTEGER");
                 }
                 if (opened.getVersion() < 4) {
-                    addColumn(opened, "card", "TEXT");
+                    addColumn(opened, "messages", "card", "TEXT");
                 }
                 if (opened.getVersion() < 5) {
-                    addColumn(opened, "mood_tag", "TEXT");
+                    addColumn(opened, "messages", "mood_tag", "TEXT");
                 }
                 if (opened.getVersion() < 6) {
-                    addColumn(opened, "guide", "TEXT");
+                    addColumn(opened, "messages", "guide", "TEXT");
                 }
                 if (opened.getVersion() < 7) {
-                    addColumn(opened, "job", "TEXT");
+                    addColumn(opened, "messages", "job", "TEXT");
+                }
+                if (opened.getVersion() < 8) {
+                    addColumn(opened, "messages", "images", "TEXT");
+                }
+                if (opened.getVersion() < 9) {
+                    addColumn(opened, "chats", "folder", "TEXT");
                 }
                 opened.setVersion(DB_VERSION);
             }
@@ -116,10 +125,13 @@ public final class AssistantChatStore implements Conversation.Store {
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_steps_chat ON agent_steps(chat_id, id)");
             UsageLedger.create(opened);
+            opened.execSQL("CREATE TABLE IF NOT EXISTS steers ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, images TEXT, created_ms INTEGER NOT NULL)");
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
             opened.update("messages", stopped, "state = ?",
                 new String[]{AssistantMessage.STATE_STREAMING});
+            holdUndelivered(opened);
             db = opened;
         } catch (RuntimeException e) {
             Log.w(LOG_TAG, "Could not open the chat database: " + e.getMessage());
@@ -205,7 +217,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, guide, job FROM messages "
+            "SELECT " + COLUMNS + " FROM messages "
                 + "WHERE chat_id = ? ORDER BY id", new String[]{String.valueOf(chatId)})) {
             while (c.moveToNext()) out.add(readMessage(c));
         }
@@ -219,7 +231,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, guide, job FROM messages "
+            "SELECT " + COLUMNS + " FROM messages "
                 + "WHERE state = ? ORDER BY id", new String[]{AssistantMessage.STATE_WAITING})) {
             while (c.moveToNext()) out.add(readMessage(c));
         }
@@ -231,7 +243,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return null;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, guide, job FROM messages WHERE id = ?",
+            "SELECT " + COLUMNS + " FROM messages WHERE id = ?",
             new String[]{String.valueOf(messageId)})) {
             return c.moveToFirst() ? readMessage(c) : null;
         }
@@ -401,18 +413,195 @@ public final class AssistantChatStore implements Conversation.Store {
         if (database != null) database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
     }
 
+    /** The folder of the user's the chat was given to work in; null for its own. */
+    @Nullable
+    public synchronized String folder(long chatId) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return null;
+        try (Cursor c = database.rawQuery("SELECT folder FROM chats WHERE id = ?", new String[]{String.valueOf(chatId)})) {
+            return c.moveToFirst() && !c.isNull(0) ? c.getString(0) : null;
+        }
+    }
+
+    public synchronized boolean setFolder(long chatId, @Nullable String folder) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return false;
+        ContentValues values = new ContentValues();
+        values.put("folder", folder);
+        return database.update("chats", values, "id = ?", new String[]{String.valueOf(chatId)}) > 0;
+    }
+
+    /** Sets the pictures a question was sent with, as JSON (null or empty clears them). */
+    public synchronized boolean setImages(long messageId, @Nullable String imagesJson) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return false;
+        ContentValues values = new ContentValues();
+        if (imagesJson == null || imagesJson.isEmpty()) values.putNull("images");
+        else values.put("images", imagesJson);
+        return database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) > 0;
+    }
+
+    /** Keeps a question sent into the chat's running answer until the model has it. Returns its row, or -1. */
+    public synchronized long addSteer(long chatId, @NonNull String text, @Nullable String imagesJson, long nowMs) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return -1L;
+        ContentValues values = new ContentValues();
+        values.put("chat_id", chatId);
+        values.put("text", text);
+        values.put("images", imagesJson);
+        values.put("created_ms", nowMs);
+        return database.insert("steers", null, values);
+    }
+
+    /** Such a question waits no longer: the user took it back. */
+    public synchronized void removeSteer(long row) {
+        SQLiteDatabase database = getDb();
+        if (database != null) database.delete("steers", "id = ?", new String[]{String.valueOf(row)});
+    }
+
+    /** The model has it: it leaves the queue and joins the answer's steps at once, or not at all. */
+    public synchronized void deliverSteer(long row, long chatId, long messageId, @NonNull String json) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        database.beginTransaction();
+        try {
+            removeSteer(row);
+            appendAgentStep(chatId, messageId, json);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
+
     /**
-     * Adds a column to messages unless it is there: a store an older build opened after a newer
+     * The answer ended before the model had it: it is a held question now, answered in its turn. Returns the
+     * waiting answer's id, or -1 when the chat is gone.
+     */
+    public synchronized long holdSteer(long row, long chatId, @NonNull String text, @Nullable String imagesJson, long nowMs) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return -1L;
+        database.beginTransaction();
+        try {
+            removeSteer(row);
+            long asked = appendMessage(chatId, AssistantMessage.ROLE_USER, text, AssistantMessage.STATE_COMPLETE, nowMs);
+            if (asked >= 0) setImages(asked, imagesJson);
+            long waiting = asked < 0 ? -1L
+                : appendMessage(chatId, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_WAITING, nowMs);
+            database.setTransactionSuccessful();
+            return waiting;
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /** A process that ended left questions on their way: they are held ones now. */
+    private static void holdUndelivered(@NonNull SQLiteDatabase database) {
+        database.beginTransaction();
+        try {
+            try (Cursor c = database.rawQuery(
+                "SELECT chat_id, text, created_ms, images FROM steers WHERE chat_id IN (SELECT id FROM chats) ORDER BY id", null)) {
+                while (c.moveToNext()) {
+                    ContentValues values = new ContentValues();
+                    values.put("chat_id", c.getLong(0));
+                    values.put("role", AssistantMessage.ROLE_USER);
+                    values.put("text", c.getString(1));
+                    values.put("state", AssistantMessage.STATE_COMPLETE);
+                    values.put("created_ms", c.getLong(2));
+                    values.put("images", c.getString(3));
+                    database.insert("messages", null, values);
+                    values.remove("images");
+                    values.put("role", AssistantMessage.ROLE_ASSISTANT);
+                    values.put("text", "");
+                    values.put("state", AssistantMessage.STATE_WAITING);
+                    database.insert("messages", null, values);
+                }
+            }
+            database.delete("steers", null, null);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /**
+     * Adds a column to a table unless it is there: a store an older build opened after a newer
      * one has its version put back while keeping the newer columns.
      */
-    private static void addColumn(@NonNull SQLiteDatabase database, @NonNull String name, @NonNull String type) {
-        try (Cursor c = database.rawQuery("PRAGMA table_info(messages)", null)) {
+    private static void addColumn(@NonNull SQLiteDatabase database, @NonNull String table, @NonNull String name, @NonNull String type) {
+        try (Cursor c = database.rawQuery("PRAGMA table_info(" + table + ")", null)) {
             int nameIndex = c.getColumnIndex("name");
             while (c.moveToNext()) {
                 if (name.equals(c.getString(nameIndex))) return;
             }
         }
-        database.execSQL("ALTER TABLE messages ADD COLUMN " + name + " " + type);
+        database.execSQL("ALTER TABLE " + table + " ADD COLUMN " + name + " " + type);
+    }
+
+    /**
+     * A new chat with what chat {@code chatId} holds before message {@code beforeId}, its title, folder and
+     * agents' steps; {@code pictures}, told the new chat's id, gives the stored pictures of a message copies of that chat's. An answer that
+     * waited or was being written is a stopped one there. Returns the new chat's id, or -1.
+     */
+    public synchronized long copyChat(long chatId, long beforeId, long nowMs,
+                                      @NonNull java.util.function.LongFunction<java.util.function.UnaryOperator<String>> pictures) {
+        SQLiteDatabase database = getDb();
+        AssistantChat from = chat(chatId);
+        if (database == null || from == null) return -1L;
+        database.beginTransaction();
+        try {
+            long copy = createChat(nowMs);
+            if (copy < 0) return -1L;
+            setFolder(copy, folder(chatId));
+            List<ContentValues> messages = rows(database, "SELECT * FROM messages WHERE chat_id = ? AND id < ? ORDER BY id", chatId, beforeId);
+            java.util.Map<Long, List<String>> steps = agentSteps(chatId);
+            for (ContentValues message : messages) {
+                long old = message.getAsLong("id");
+                message.remove("id");
+                message.put("chat_id", copy);
+                String state = message.getAsString("state");
+                if (AssistantMessage.STATE_STREAMING.equals(state) || AssistantMessage.STATE_WAITING.equals(state)) {
+                    message.put("state", AssistantMessage.STATE_STOPPED);
+                }
+                String images = message.getAsString("images");
+                if (images != null) message.put("images", pictures.apply(copy).apply(images));
+                long id = database.insert("messages", null, message);
+                if (id < 0) return -1L;
+                List<String> kept = steps.get(old);
+                if (kept != null) for (String json : kept) if (!appendAgentStep(copy, id, withPictures(json, pictures.apply(copy)))) return -1L;
+            }
+            if (!messages.isEmpty()) {
+                ContentValues title = new ContentValues();
+                title.put("title", from.title);
+                database.update("chats", title, "id = ?", new String[]{String.valueOf(copy)});
+            }
+            database.setTransactionSuccessful();
+            return copy;
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    private static List<ContentValues> rows(SQLiteDatabase database, String query, long first, long second) {
+        List<ContentValues> out = new ArrayList<>();
+        try (Cursor c = database.rawQuery(query, new String[]{String.valueOf(first), String.valueOf(second)})) {
+            while (c.moveToNext()) {
+                ContentValues row = new ContentValues();
+                android.database.DatabaseUtils.cursorRowToContentValues(c, row);
+                out.add(row);
+            }
+        }
+        return out;
+    }
+
+    private static String withPictures(String json, java.util.function.UnaryOperator<String> pictures) {
+        try {
+            org.json.JSONObject step = new org.json.JSONObject(json);
+            org.json.JSONArray images = step.optJSONArray("_tai_images");
+            if (images == null) return json;
+            return step.put("_tai_images", new org.json.JSONArray(pictures.apply(images.toString()))).toString();
+        } catch (org.json.JSONException e) {
+            return json;
+        }
     }
 
     /** Removes a chat and its messages. */
@@ -422,6 +611,7 @@ public final class AssistantChatStore implements Conversation.Store {
         // Explicit, so it does not depend on foreign keys being enforced.
         database.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("agent_steps", "chat_id = ?", new String[]{String.valueOf(chatId)});
+        database.delete("steers", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
     }
 
@@ -431,6 +621,7 @@ public final class AssistantChatStore implements Conversation.Store {
         if (database == null) return;
         database.delete("messages", null, null);
         database.delete("agent_steps", null, null);
+        database.delete("steers", null, null);
         database.delete("chats", null, null);
     }
 
@@ -459,6 +650,6 @@ public final class AssistantChatStore implements Conversation.Store {
             c.isNull(7) ? null : c.getLong(7), c.isNull(8) ? null : c.getLong(8),
             c.isNull(9) ? null : c.getInt(9), c.isNull(10) ? null : c.getString(10),
             c.isNull(11) ? null : c.getLong(11), c.isNull(12) ? null : c.getString(12), c.isNull(13) ? null : c.getString(13),
-            c.isNull(14) ? null : c.getString(14));
+            c.isNull(14) ? null : c.getString(14), c.isNull(15) ? null : c.getString(15));
     }
 }

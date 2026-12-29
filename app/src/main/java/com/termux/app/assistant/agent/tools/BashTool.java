@@ -157,8 +157,10 @@ public final class BashTool implements AgentTool {
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         String command = Schema.need(args, "command");
         int timeout = Schema.integer(args, "timeout", 0);
-        if (!context.workDir.isDirectory() && !context.workDir.mkdirs() && !context.workDir.isDirectory()) {
-            return ToolResult.error("Cannot make the chat's folder " + context.workDir);
+        // The chat's own is made when first needed; a folder of the user's that went is not made anew.
+        if (!context.workDir.isDirectory() && (!context.inOwnDir(context.workDir) || !context.workDir.mkdirs() && !context.workDir.isDirectory())) {
+            return ToolResult.error(context.inOwnDir(context.workDir) ? "Cannot make the chat's folder " + context.workDir
+                : "The folder this chat works in is not there: " + context.workDir);
         }
         Process process = starter.start(command, context.workDir);
         // Nothing is ever typed: a program that reads finds the end at once.

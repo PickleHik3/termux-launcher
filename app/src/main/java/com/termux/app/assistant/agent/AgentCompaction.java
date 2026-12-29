@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.ContextFitter;
 
@@ -68,6 +69,26 @@ public final class AgentCompaction {
             + "## Files\nFiles read, and files made or changed, by full path.\n"
             + "## Next\nWhat is left to do, in order.";
 
+    /** Asked when an earlier summary is there, as pi asks: it is brought up to date, not summed up again. */
+    static final String UPDATE =
+        "The messages in <conversation> are new since the summary in <previous-summary>. Update that summary with them, "
+            + "in the same parts:\n"
+            + "- Keep all it says, above all what the user wants and said, and exact paths, commands, names and error messages\n"
+            + "- Add what the new messages did, decided and found\n"
+            + "- Move what is finished from In progress to Done, and bring Next up to date\n"
+            + "- Leave out only what no longer matters";
+
+    /** What the writer of a summary is sent: the older part, with the summary it replaces and what the user asked of this one. */
+    @NonNull
+    static String asked(@NonNull String conversation, @Nullable String previous, @Nullable String instructions) {
+        boolean focus = instructions != null && !instructions.trim().isEmpty();
+        if (previous == null && !focus) return conversation;
+        StringBuilder out = new StringBuilder("<conversation>\n").append(conversation).append("\n</conversation>");
+        if (previous != null) out.append("\n\n<previous-summary>\n").append(previous).append("\n</previous-summary>\n\n").append(UPDATE);
+        if (focus) out.append("\n\nAdditional focus: ").append(instructions.trim());
+        return out.toString();
+    }
+
     private AgentCompaction() {
     }
 
@@ -104,7 +125,7 @@ public final class AgentCompaction {
             String role = message.optString("role");
             String content = message.optString("content");
             if ("user".equals(role)) {
-                out.append("[User]\n").append(content).append("\n\n");
+                out.append("[User]\n").append(content).append(message.has(AgentImage.IMAGES) ? "\n[with an image]" : "").append("\n\n");
             } else if ("tool".equals(role)) {
                 out.append("[Tool result]\n").append(ToolOutput.headAndTail(content, RESULT_CHARS)).append("\n\n");
             } else {
@@ -121,8 +142,13 @@ public final class AgentCompaction {
         return out.toString();
     }
 
+    /** What a picture counts for, roughly, as pi has it: the bytes of its file say nothing of that. */
+    static final int IMAGE_TOKENS = 1200;
+
     static int tokens(@NonNull JSONObject message) {
         int tokens = ContextFitter.estimateTokens(message.optString("content"));
+        JSONArray images = message.optJSONArray(AgentImage.IMAGES);
+        if (images != null) tokens += IMAGE_TOKENS * images.length();
         JSONArray calls = message.optJSONArray("tool_calls");
         if (calls != null) tokens += ContextFitter.estimateTokens(calls.toString());
         for (String key : StreamReply.THOUGHT_KEYS) if (message.has(key)) tokens += ContextFitter.estimateTokens(message.optString(key));

@@ -37,6 +37,9 @@ final class Ground {
 
         boolean folder(@NonNull String path);
 
+        /** Whether what starts in the folder commands start in starts in the chat's own: not so in a folder of the user's. */
+        boolean startsInOwn();
+
         /** Whether it lies in the chat's own folder. */
         boolean own(@NonNull String path);
 
@@ -53,6 +56,10 @@ final class Ground {
 
         @Override public boolean folder(@NonNull String path) {
             return false;
+        }
+
+        @Override public boolean startsInOwn() {
+            return true;
         }
 
         @Override public boolean own(@NonNull String path) {
@@ -120,7 +127,7 @@ final class Ground {
         start.look = look;
         start.at = inChatFolder ? "" : null;
         start.sure = start.closed = true;
-        start.stays = inChatFolder;
+        start.stays = inChatFolder && look.startsInOwn();
         start.why = why;
         start.written = new HashMap<>();
         start.left = new int[]{WORDS_MOST, COPIED_MOST};
@@ -142,7 +149,7 @@ final class Ground {
     Ground script(@NonNull String named) {
         Ground there = run();
         there.file = named;
-        there.stays |= at == null && sure && !fed && !away;
+        there.stays |= at == null && sure && !fed && !away && look.startsInOwn();
         if (at == null) there.at = "";
         return there;
     }
@@ -324,8 +331,12 @@ final class Ground {
                 return context.resolve(path).isDirectory();
             }
 
+            @Override public boolean startsInOwn() {
+                return context.inOwnDir(context.workDir);
+            }
+
             @Override public boolean own(@NonNull String path) {
-                return !path.isEmpty() && context.inWorkDir(context.resolve(path));
+                return !path.isEmpty() && context.inOwnDir(context.resolve(path));
             }
 
             @Nullable @Override public String text(@NonNull String path) {

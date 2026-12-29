@@ -21,6 +21,10 @@ public final class LsTool implements AgentTool {
         return "ls";
     }
 
+    @Override public boolean parallelSafe() {
+        return true;
+    }
+
     @NonNull @Override public String description() {
         return "List a folder: names in order, hidden ones too, folders with a / after them.";
     }

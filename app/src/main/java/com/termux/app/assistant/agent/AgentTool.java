@@ -34,6 +34,14 @@ public interface AgentTool {
     /** Does it. A throw is told to the model as the call's error, with the exception's message. */
     @NonNull ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception;
 
+    /**
+     * Whether a call of it that only reads may run while others do: it shares nothing with them, watches
+     * {@code cancelled} and prints no progress, which has only one step to go to.
+     */
+    default boolean parallelSafe() {
+        return false;
+    }
+
     /** One line on this call for the user to read: what it would run or touch. Never sent to the model. */
     @NonNull default String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");

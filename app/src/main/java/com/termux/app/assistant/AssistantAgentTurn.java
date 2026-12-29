@@ -1,7 +1,9 @@
 package com.termux.app.assistant;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentLoop;
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.AgentTranscript;
@@ -44,6 +46,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** What the tools of this answer are given; asked for when a call needs it. */
     @NonNull private final Supplier<ToolContext> context;
     @NonNull private volatile AssistantJob job = AssistantJob.NONE;
+    /** Which step of the job each call is: several that only read run at once. */
+    private final Map<String, Integer> stepOf = new java.util.concurrent.ConcurrentHashMap<>();
     private final StringBuilder printed = new StringBuilder();
     private long lastProgressMs;
     /** Where the calls of the step at hand stand in the answer's words. */
@@ -73,11 +77,16 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AgentTranscript transcript = new AgentTranscript();
         for (AssistantMessage message : history) {
             if (message.isUser()) {
-                transcript.addUser(message.text);
+                transcript.addUser(message.text, AgentImage.read(message.images));
                 continue;
             }
             List<String> kept = steps.get(message.id);
-            if (kept != null && !kept.isEmpty()) {
+            if (!worked(kept) && !message.text.trim().isEmpty() && (AssistantMessage.STATE_COMPLETE.equals(message.state)
+                || AssistantMessage.STATE_STOPPED.equals(message.state))) {
+                transcript.addAnswer(message.text);
+            }
+            // After its words, where the answer kept none but the mark of a summary.
+            if (kept != null) {
                 for (String json : kept) {
                     try {
                         transcript.addKept(new JSONObject(json));
@@ -85,12 +94,22 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
                         // A step that cannot be read is left out; the chat is mended below.
                     }
                 }
-            } else if (!message.text.trim().isEmpty() && (AssistantMessage.STATE_COMPLETE.equals(message.state)
-                || AssistantMessage.STATE_STOPPED.equals(message.state))) {
-                transcript.addAnswer(message.text);
             }
         }
         return transcript;
+    }
+
+    /** Whether an answer's kept messages tell what it did, so that its words are among them. */
+    static boolean worked(@Nullable List<String> kept) {
+        if (kept == null) return false;
+        for (String json : kept) {
+            try {
+                if (!AgentTranscript.isSummaryMark(new JSONObject(json))) return true;
+            } catch (JSONException ignored) {
+                // A step that cannot be read tells nothing.
+            }
+        }
+        return false;
     }
 
     @NonNull
@@ -114,6 +133,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
             : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
+        stepOf.put(callId, job.steps.size());
         become(job.with(tool.summary(args, context.get()), AssistantJob.State.RUNNING, place == null ? null : place.workspace,
             place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars));
     }
@@ -169,7 +189,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
-        AssistantJob.Step last = job.last();
+        Integer at = stepOf.get(callId);
+        AssistantJob.Step last = at == null || at >= job.steps.size() ? null : job.steps.get(at);
         // A call that was refused, or never begun, has no step that runs.
         if (last == null || last.state != AssistantJob.State.RUNNING) return;
         leftRunning |= types && result.ran == ToolResult.Ran.YES;
@@ -178,7 +199,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.State state = stopped.getAsBoolean() || result.ran == ToolResult.Ran.UNSEEN ? AssistantJob.State.STOPPED
             : result.ran == ToolResult.Ran.NO ? AssistantJob.State.REFUSED : AssistantJob.State.DONE;
         boolean failed = result.error && result.ran == ToolResult.Ran.YES;
-        become(job.lastBecame(state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
+        become(job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
             !shown ? "" : result.printed != null ? result.printed : result.text));
     }
 

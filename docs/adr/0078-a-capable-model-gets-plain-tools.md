@@ -136,6 +136,51 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     The numbers outlive the chat, for the money was spent. The length of a chat is the last count and a guess of what
     came after it, where all of it was a guess before.
 
+17. **A message can steer the answer being written** (`AssistantEngine.steer`; `send` and `hold` keep their meaning:
+    the next question). As pi does it, the model gets it after the results of the step it is at and before its next
+    request; a model that answers in words while one waits goes on with it. It is kept among the answer's steps, at
+    that place, and is part of that turn when the chat is cut to fit. What waits is stored until the model has it. An
+    answer that ends first, however it ends (finished, failed, stopped, the process gone), leaves each as a held
+    question, answered in its turn, as a follow-up held today is after Stop: it is not handed back, since no page may
+    be there to take it. Making an answer again asks what was steered into the old one again.
+
+18. **Calls that only read run side by side.** When every call of one reply only reads, with a tool that says it can
+    run beside others (`read`, `ls`, `grep`, `find`), up to four run at once; their results go back in the order of the
+    calls, and each step of the page is told its own by the call's id. One call that asks or changes, and all of that
+    reply run one after another as before. Stop ends them all, and each call still has one result.
+
+19. **`find` looks for names, as pi's does**, and `find` and `grep` walk alike (`FileWalk`): what `.gitignore` leaves
+    out they leave out, up to the repository's top, and `.git`; a link to a folder is listed and never entered; a walk
+    ends after 100 000 entries or on Stop. A file or folder named to search is searched, ignored or not.
+
+20. **Images reach a model that takes them.** `read` on a png, jpg, gif, webp or bmp shows it; a question may carry
+    picture files (`send` and `steer` with files). Whether the model takes images is asked before each request (the
+    probe or the user's word, `TaiRemoteSettings.understandsImages`); one that does not is told so. The chat keeps a
+    copy of its own in the app's folder, upright, at most 2000 px a side and 3 MB, decoded by samples so a large photo
+    does not fill memory, and keeps the path, never the bytes; the copies go with the chat. As pi's chat completions
+    provider does it, a result stays text and its pictures follow the step's results in a message of the user's;
+    Claude's format takes them from there. A picture counts 1200 tokens, and old pictures are the first thing left out
+    of a chat that no longer fits. The guided way sends words alone.
+
+21. **The user can have a chat summed up** (`compact`, with a line on what to mind), while it is idle: it holds the
+    chat as an answer does, and Stop ends it. The mark is kept with the last answer, and goes if that answer is made
+    again. A summary that finds an earlier one brings it up to date with what came since, as pi does, rather than
+    summing up the summary.
+
+22. **A chat may work in a project folder** (`setFolder`): commands and relative paths start there, and the prompt
+    says so. It does not become the chat's own of §8: that stays `~/.assistant/chats/<id>`. What lies in the project is
+    the user's files, so writing over one asks in Auto, deleting one or `git reset --hard` asks in Auto and Full, and
+    a relative path there counts as theirs (`ToolContext.workDir` and `ownDir`). A project folder that went is not
+    made anew. The Assistant's terminal (§5) starts where it did before.
+
+23. **A chat can be forked, gone back in and written out.** `fork` makes a new chat with everything up to a
+    message, the agent's steps and summaries with it, its project folder and copies of its pictures. `goBack` to an
+    earlier question is a fork that ends before it and hands the question back to be sent as it is or changed: the chat
+    gone back from is untouched. No branch column in the store: a fork is a chat like any other to every build that
+    opens it, older ones too, and nothing can be lost by it. What the chat made in its own folder is not copied, what
+    was steered into an answer is no question to go back to, and usage stays with the chat that spent it. `export`
+    writes Markdown to read, or JSONL with each thing said, called and returned.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

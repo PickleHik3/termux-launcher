@@ -2,6 +2,7 @@ package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
@@ -12,15 +13,32 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.function.BooleanSupplier;
 
 /** Reads a text file, a part of it when it is long. */
 public final class ReadTool implements AgentTool {
+    @NonNull private final BooleanSupplier takesImages;
+
+    public ReadTool() {
+        this(() -> false);
+    }
+
+    /** {@code takesImages}: whether the model answering now can see one; asked for each. */
+    public ReadTool(@NonNull BooleanSupplier takesImages) {
+        this.takesImages = takesImages;
+    }
+
     @NonNull @Override public String name() {
         return "read";
     }
 
+    @Override public boolean parallelSafe() {
+        return true;
+    }
+
     @NonNull @Override public String description() {
-        return "Read a text file. Long files come in parts of " + ToolOutput.MOST_LINES
+        return "Read a text file, or look at an image (png, jpg, gif, webp, bmp). Long files come in parts of " + ToolOutput.MOST_LINES
             + " lines: continue with offset. Paths are absolute, start with ~, or are relative to the chat's folder.";
     }
 
@@ -34,10 +52,22 @@ public final class ReadTool implements AgentTool {
         return Risk.READ;
     }
 
+    private ToolResult image(File file, String mime, ToolContext context) throws IOException {
+        if (!takesImages.getAsBoolean()) {
+            return ToolResult.error(file + " is an image (" + mime + ", " + file.length() + " bytes). This model takes no images, so it cannot "
+                + "be seen.");
+        }
+        if (context.imageDir == null) return ToolResult.error("Images cannot be kept here, so " + file + " cannot be shown.");
+        AgentImage image = AgentImage.copy(file, context.imageDir);
+        return ToolResult.ok("Read image file " + file + " [" + image.mime + "]").withImage(image);
+    }
+
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         File file = context.resolve(Schema.need(args, "path"));
         if (file.isDirectory()) return ToolResult.error(file + " is a folder: use ls.");
         if (!file.isFile()) return ToolResult.error("No such file: " + file);
+        String mime = AgentImage.mimeOf(file);
+        if (mime != null) return image(file, mime, context);
         if (Files.binary(file)) return ToolResult.error(file + " is not a text file (" + file.length() + " bytes).");
         int first = Math.max(1, Schema.integer(args, "offset", 1));
         int limit = Math.min(ToolOutput.MOST_LINES, Math.max(1, Schema.integer(args, "limit", ToolOutput.MOST_LINES)));
