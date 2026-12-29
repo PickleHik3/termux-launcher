@@ -399,6 +399,29 @@ public class TaiFunctionRowsTest {
         assertFalse(ids.contains("u2net"));
     }
 
+    /** Add a model lists what the policy suggests on this phone first, then the rest, each in the groups' order. */
+    @Test
+    public void addAModelShelvesWhatIsSuggestedAheadOfTheRest() {
+        Map<TaiFunctionRows.Shelf, List<TaiFunctionRows.GetEntry>> big = TaiFunctionRows.shelves(
+            TaiFunctionRows.getModels(env(12, 34, GpuPath.YES), catalogue(), Collections.<String>emptySet()));
+        List<String> suggested = idsOf(big.get(TaiFunctionRows.Shelf.SUGGESTED));
+        List<String> also = idsOf(big.get(TaiFunctionRows.Shelf.ALSO));
+        assertEquals("the tier's own chat model leads what is suggested", E2B, suggested.get(0));
+        for (TaiFunctionRows.GetEntry entry : big.get(TaiFunctionRows.Shelf.SUGGESTED)) assertTrue(entry.suggested);
+        for (TaiFunctionRows.GetEntry entry : big.get(TaiFunctionRows.Shelf.ALSO)) assertFalse(entry.suggested);
+        Set<String> all = new HashSet<>(suggested);
+        all.addAll(also);
+        assertEquals("every model is on one shelf", suggested.size() + also.size(), all.size());
+        // On a 4 GB phone no chat model is suggested: both wait under Also available.
+        Map<TaiFunctionRows.Shelf, List<TaiFunctionRows.GetEntry>> small = TaiFunctionRows.shelves(
+            TaiFunctionRows.getModels(env(4, 34, GpuPath.YES), catalogue(), Collections.<String>emptySet()));
+        assertFalse(idsOf(small.get(TaiFunctionRows.Shelf.SUGGESTED)).contains(E2B));
+        assertTrue(idsOf(small.get(TaiFunctionRows.Shelf.ALSO)).containsAll(Arrays.asList(E2B, E4B)));
+        // With nothing left to get, both shelves are there and empty.
+        assertTrue(TaiFunctionRows.shelves(new java.util.EnumMap<TaiFunctionRows.Group, List<TaiFunctionRows.GetEntry>>(
+            TaiFunctionRows.Group.class)).get(TaiFunctionRows.Shelf.SUGGESTED).isEmpty());
+    }
+
     @Test
     public void installedAndDownloadingModelsAreLeftOutAndEmptyGroupsAreAbsent() {
         Set<String> skip = new HashSet<>(Arrays.asList(E2B, E4B));
@@ -428,7 +451,7 @@ public class TaiFunctionRowsTest {
         Env pong = env(12, 34, GpuPath.YES);
         ModelInfo gemma = new ModelInfo(E2B, E2B_BYTES, caps(TaiModelSpec.CAPABILITY_TEXT_CHAT, TaiModelSpec.CAPABILITY_IMAGE_INPUT),
             TaiModelSpec.BACKEND_LITERT_LM);
-        assertEquals("FOR[ASSISTANT, TIDY_DICTATION, APP_CATEGORIES]", TaiFunctionRows.forLine(pong, gemma, LABELS));
+        assertEquals("TURNS_ON[ASSISTANT, TIDY_DICTATION, APP_CATEGORIES]", TaiFunctionRows.forLine(pong, gemma, LABELS));
         ModelInfo cutout = new ModelInfo("u2net", 1L, caps(TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION),
             TaiModelSpec.BACKEND_LITERT_LM);
         assertEquals("", TaiFunctionRows.forLine(pong, cutout, LABELS));

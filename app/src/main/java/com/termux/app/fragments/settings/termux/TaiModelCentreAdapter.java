@@ -34,6 +34,7 @@ import com.termux.R;
 import com.termux.ai.TaiDownloadHub;
 import com.termux.ai.TaiModelCatalog;
 import com.termux.ai.TaiModelSpec;
+import com.termux.app.fragments.settings.SettingsRowGroups;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -47,7 +48,15 @@ import java.util.Set;
  * every row whose content is unchanged bound as it is, and a row whose content changed is rebound
  * in place (change animations are off), so a 5 Hz progress tick moves one bar and nothing else.
  */
-final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
+        implements SettingsRowGroups.Rows {
+    // A model's own page is drawn with the settings pages' layouts and group cards.
+    /** A line of text above the rows (preference_settings_footnote). */
+    static final int TYPE_PAGE_LINE = 11;
+    /** A section heading (preference_settings_category). */
+    static final int TYPE_PAGE_HEADING = 12;
+    /** A settings row: a switch, a row that opens something, or Delete (preference_settings_row). */
+    static final int TYPE_PAGE_ROW = 13;
     static final int TYPE_LINK = 0;
     static final int TYPE_SECTION = 1;
     static final int TYPE_DOWNLOAD = 2;
@@ -238,6 +247,34 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         }
     }
 
+    /** A row of a model's own page, drawn as a settings page draws one. */
+    static final class PageRow {
+        @NonNull final String id;
+        @NonNull final String title;
+        @NonNull final String summary;
+        /** On or off for a row that is a switch; null for one that opens something. */
+        @Nullable final Boolean checked;
+        /** Delete: named in the error colour, with nothing to go into. */
+        final boolean danger;
+        /** Rows of one group share a card. */
+        @NonNull final String group;
+
+        PageRow(@NonNull String id, @NonNull String title, @NonNull String summary, @Nullable Boolean checked,
+                boolean danger, @NonNull String group) {
+            this.id = id;
+            this.title = title;
+            this.summary = summary;
+            this.checked = checked;
+            this.danger = danger;
+            this.group = group;
+        }
+
+        @NonNull
+        String signature() {
+            return title + '|' + summary + '|' + checked + '|' + danger + '|' + group;
+        }
+    }
+
     /** The model in memory. */
     static final class Loaded {
         @NonNull final String name;
@@ -292,6 +329,28 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         return items.size();
     }
 
+    // Where the rows of a model's own page sit, for the settings pages' group cards; every other row
+    // of these lists is a card already.
+    @Override
+    public int count() {
+        return items.size();
+    }
+
+    @NonNull
+    @Override
+    public SettingsRowGroups.Kind kindAt(int position) {
+        int type = items.get(position).type;
+        return type == TYPE_PAGE_ROW ? SettingsRowGroups.Kind.ROW
+            : type == TYPE_PAGE_HEADING ? SettingsRowGroups.Kind.HEADER : SettingsRowGroups.Kind.STANDALONE;
+    }
+
+    @Nullable
+    @Override
+    public Object groupAt(int position) {
+        Item item = items.get(position);
+        return item.data instanceof PageRow ? ((PageRow) item.data).group : null;
+    }
+
     @Override
     public int getItemViewType(int position) {
         return items.get(position).type;
@@ -309,6 +368,9 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             case TYPE_MODEL: return new ModelHolder(inflater.inflate(R.layout.item_tai_centre_model, parent, false));
             case TYPE_HEADER: return new HeaderHolder(inflater.inflate(R.layout.item_tai_centre_header, parent, false));
             case TYPE_ACTION: return new ActionHolder(inflater.inflate(R.layout.item_tai_centre_action, parent, false));
+            case TYPE_PAGE_LINE: return new PageTextHolder(inflater.inflate(R.layout.preference_settings_footnote, parent, false), android.R.id.summary);
+            case TYPE_PAGE_HEADING: return new PageTextHolder(inflater.inflate(R.layout.preference_settings_category, parent, false), android.R.id.title);
+            case TYPE_PAGE_ROW: return new PageRowHolder(inflater.inflate(R.layout.preference_settings_row, parent, false));
             case TYPE_LOADED: return new LoadedHolder(inflater.inflate(R.layout.item_tai_centre_loaded, parent, false));
             case TYPE_SETTING: return new SettingHolder(inflater.inflate(R.layout.item_tai_centre_setting, parent, false));
             default: return new EmptyHolder(inflater.inflate(R.layout.item_tai_centre_empty, parent, false));
@@ -326,6 +388,8 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         else if (holder instanceof SettingHolder) ((SettingHolder) holder).bind((Integer) item.data);
         else if (holder instanceof HeaderHolder) ((HeaderHolder) holder).bind((Header) item.data);
         else if (holder instanceof ActionHolder) ((ActionHolder) holder).bind((Action) item.data);
+        else if (holder instanceof PageTextHolder) ((PageTextHolder) holder).bind((String) item.data);
+        else if (holder instanceof PageRowHolder) ((PageRowHolder) holder).bind((PageRow) item.data);
         else if (holder instanceof LoadedHolder) ((LoadedHolder) holder).bind((Loaded) item.data);
         else if (holder instanceof EmptyHolder) ((EmptyHolder) holder).bind((Empty) item.data);
         if (item.arrive && arrived.add(item.type + ":" + item.key)) {
@@ -334,6 +398,14 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             // on the item view, and two animators on one view cancel each other.
             if (target != null) TaiMotion.arrive(target);
         }
+    }
+
+    /** The row of a model's own page at a position; null for any other row. */
+    @Nullable
+    @androidx.annotation.VisibleForTesting
+    PageRow pageRowAt(int position) {
+        Object data = items.get(position).data;
+        return data instanceof PageRow ? (PageRow) data : null;
     }
 
     /** The list position of the model row for {@code modelId}, or -1 when this list has none. */
@@ -770,6 +842,63 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             id = action.id;
             setText(title, action.title);
             setText(summary, action.summary);
+        }
+    }
+
+    private static final class PageTextHolder extends RecyclerView.ViewHolder {
+        final TextView text;
+
+        PageTextHolder(@NonNull View view, int id) {
+            super(view);
+            text = view.findViewById(id);
+        }
+
+        void bind(@NonNull String value) {
+            setText(text, value);
+        }
+    }
+
+    private final class PageRowHolder extends RecyclerView.ViewHolder {
+        final TextView title;
+        final TextView summary;
+        final ViewGroup widget;
+        final com.google.android.material.materialswitch.MaterialSwitch toggle;
+        final View chevron;
+        final android.content.res.ColorStateList titleColor;
+        @NonNull String id = "";
+
+        PageRowHolder(@NonNull View view) {
+            super(view);
+            title = view.findViewById(android.R.id.title);
+            summary = view.findViewById(android.R.id.summary);
+            widget = view.findViewById(android.R.id.widget_frame);
+            // The widgets a settings row is given: its switch, and the chevron of a row that opens something.
+            LayoutInflater inflater = LayoutInflater.from(view.getContext());
+            toggle = (com.google.android.material.materialswitch.MaterialSwitch)
+                inflater.inflate(R.layout.preference_widget_material_switch, widget, false);
+            chevron = inflater.inflate(R.layout.preference_widget_chevron, widget, false);
+            widget.addView(toggle);
+            widget.addView(chevron);
+            titleColor = title.getTextColors();
+            view.setOnClickListener(v -> callbacks.onAction(id));
+        }
+
+        void bind(@NonNull PageRow row) {
+            id = row.id;
+            setText(title, row.title);
+            setText(summary, row.summary);
+            boolean isSwitch = row.checked != null;
+            toggle.setVisibility(isSwitch ? View.VISIBLE : View.GONE);
+            if (isSwitch && toggle.isChecked() != row.checked) toggle.setChecked(row.checked);
+            boolean opens = !isSwitch && !row.danger;
+            chevron.setVisibility(opens ? View.VISIBLE : View.GONE);
+            widget.setVisibility(isSwitch || opens ? View.VISIBLE : View.GONE);
+            if (row.danger) {
+                title.setTextColor(com.google.android.material.color.MaterialColors.getColor(title,
+                    androidx.appcompat.R.attr.colorError));
+            } else {
+                title.setTextColor(titleColor);
+            }
         }
     }
 

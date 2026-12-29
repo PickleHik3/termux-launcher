@@ -284,12 +284,8 @@ final class TaiRunsOn {
         final Context app = context.getApplicationContext();
         WORKER.execute(() -> {
             if (function == TaiFunction.VOICE_TYPING) {
-                TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
-                if (line.kind == TaiRunsOnLines.Kind.ANDROID) {
-                    if (prefs != null) prefs.setInAppKeyboardVoiceEngine(TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM);
-                } else {
-                    dictateWith(app, line.value);
-                }
+                if (line.kind == TaiRunsOnLines.Kind.ANDROID) dictateWithAndroid(app);
+                else dictateWith(app, line.value);
             } else {
                 TaiFunctionModels.forContext(app).set(function, line.value);
             }
@@ -308,7 +304,13 @@ final class TaiRunsOn {
         if (prefs != null) prefs.setInAppKeyboardVoiceEngine(TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_ON_DEVICE);
     }
 
-    /** Stored where a load reads it: the feature's own pick for a picked model, else the model's Parameters value. */
+    /** Android's own speech service chosen for Dictation, here or by a model's "Used for" switch turned off. */
+    static void dictateWithAndroid(@NonNull Context app) {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
+        if (prefs != null) prefs.setInAppKeyboardVoiceEngine(TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM);
+    }
+
+    /** Stored as the feature's own pick, which a load reads for a model the user picked. */
     private void setProcessor(@NonNull String processor) {
         Context context = fragment.getContext();
         if (context == null) return;

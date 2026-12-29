@@ -156,7 +156,7 @@ public class KeyboardPreferencesFragment extends MaterialPreferenceFragment {
             voiceSpeechModelRows = new VoiceSpeechModelRows(this);
             runsOn = new TaiRunsOn(this, com.termux.ai.TaiFunction.VOICE_TYPING,
                 () -> voiceSpeechModelRows.refresh(context));
-            voiceSpeechModelRows.bind(context, runsOn::refresh);
+            voiceSpeechModelRows.bind(context);
         }
 
         SettingsLayoutUtils.applyScreenLayout(this);

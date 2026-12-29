@@ -102,23 +102,26 @@ model that says **Local** and keep it installed, pick **Raw text**, or turn it o
 the features that use it. With more than five, it lists five, the ones in use first, and **All
 models** has the rest. A download's notification opens **All models** too, with the downloads on top.
 
-- **A model's row** opens its page: a backend pill (**LiteRT** or **MNN**), a "Used by:" line naming
-  the features it serves, delete, and an overflow menu. While the model is in memory, a card above
-  says what it is doing and has **Unload**, or **Stop** during a reply.
+- **A model's row** opens its page: a line with its size and how it fits this phone, **Used for**
+  with a switch for each feature it can run, **Settings** with what the model has to set, and
+  **Delete**. While the model is in memory, a card above says what it is doing and has **Unload**, or
+  **Stop** during a reply.
 - **Add a model** is where a model is got. The header repeats the phone's tier line. Downloads
-  that are running come next, then the **Online model** while none is set up, then the catalogue,
-  grouped under **Assistants**, **Speech**, **Read aloud** and **Search**. **Your own**, with the
-  import bar, **Simultaneous downloads** and **Hugging Face token** are at the end.
+  that are running come next, then **Suggested for this phone**: the **Online model** while none is
+  set up, and the models this phone's tier is suggested. **Also available** has the rest of the
+  catalogue. Each model says what it turns on ("Turns on Dictation"), its size and, under **Also
+  available**, how it fits the phone. **Your own**, with the import bar, **Simultaneous downloads**
+  and **Hugging Face token** are at the end.
 
 The import bar takes a Hugging Face link: paste it into **Paste a Hugging Face link…** and tap
 **Add**, or tap **File** to pick a model file on the phone. **More ways to add a model → Add a
 model folder (MNN)** imports an MNN model folder. Details are in
 [Importing and downloading](On_Device_AI_Models.md#importing-and-downloading).
 
-On its page a chat model's overflow menu has **Load model**, **Use for…**,
-**Parameters**, **Benchmark** and **Delete**. Speech, voice output, embedding and image models have
-a shorter menu. Deleting a model that a feature uses warns you first ("In use by …") and says what
-each feature falls back to.
+On its page a chat model has **Load model**, **Parameters** and **Benchmark** under **Settings**; a
+Whisper model has **Window**, and a voice has **Voice settings**. In **All models** the same are in
+a model's overflow menu, with **Use for…**. Deleting a model that a feature uses warns you first
+("In use by …") and says what each feature falls back to.
 
 ## Features
 <!-- asked: how do i change the default ai model | read aloud reads too fast | default model -->
@@ -157,8 +160,10 @@ chat model on the phone, with **Answers look wrong? Use the CPU** and **Try the 
 it runs on this phone**, which measures the feature's own work and says under it how the feature runs now
 and why.
 
-From a model's page, **Use for…** sets the same from the other side: it lists
-the features that model can serve, and the one you tap uses that model from then on.
+A model's page sets the same from the other side: under **Used for**, a feature's switch turned on
+makes that model the feature's choice, and turned off gives the choice back to **Automatic**. A
+feature that runs on the model because Automatic chose it reads "In use · Automatic" with its switch
+off. Dictation has no Automatic: its switch off hands dictation to Android's own speech service.
 
 ## Device tiers and what Automatic picks
 <!-- asked: how do i check my phone ai tier | my phone is fast but ai feels slow | device tier -->

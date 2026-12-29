@@ -58,10 +58,6 @@
             app:entries="@array/termux_ai_stt_idle_unload_entries"
             app:entryValues="@array/termux_ai_stt_idle_unload_values"
             app:defaultValue="2" />
-        <Preference
-            app:key="speech_model_window"
-            app:persistent="false"
-            app:title="@string/tai_fn_window_title" />
     </PreferenceCategory>
 
 </PreferenceScreen>

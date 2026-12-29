@@ -54,19 +54,17 @@
     <string name="tai_fn_fit_room">Quando o celular tiver espaço</string>
     <string name="tai_fn_fit_bigger">Feito para celulares maiores</string>
     <string name="tai_fn_used_by">Usado por: %1$s</string>
-    <string name="tai_fn_for">Para: %1$s</string>
+    <string name="tai_model_used_for">Usado para</string>
+    <string name="tai_fn_turns_on">Ativa %1$s</string>
+    <string name="tai_add_suggested_header">Sugestões para este celular</string>
+    <string name="tai_add_also_header">Também disponíveis</string>
     <string name="tai_fn_chain">Se não carregar: %1$s</string>
     <string name="tai_fn_use_for">Usar para…</string>
     <string name="tai_fn_use_for_title">Usar %1$s para</string>
     <string name="tai_fn_use_for_none">Nenhum recurso neste celular pode usar este modelo.</string>
     <string name="tai_fn_delete_in_use">Em uso por %1$s. Se você excluir:</string>
     <string name="tai_fn_empty_installed_summary">Obtenha um em Adicionar um modelo ou cole um link lá.</string>
-    <string name="tai_fn_group_assistants">Assistentes</string>
-    <string name="tai_fn_group_speech">Fala</string>
-    <string name="tai_fn_group_voice">Ler em voz alta</string>
-    <string name="tai_fn_group_search">Buscar</string>
     <string name="tai_fn_get_empty">Todos os modelos do catálogo estão instalados ou a caminho. Cole um link acima para adicionar outro.</string>
-    <string name="tai_fn_pill_suggested">Sugestões</string>
     <string name="tai_fn_section_extras">Configurações</string>
     <string name="tai_fn_runs_on">Roda em</string>
     <string name="tai_fn_plan_faster">%1$s× mais rápido</string>
@@ -79,7 +77,6 @@
     <string name="tai_fn_gpu_retry">Tentar a GPU de novo</string>
     <string name="tai_fn_gpu_check">Verificar a GPU</string>
     <string name="tai_fn_gpu_check_summary">Ela pode rodar modelos de 3 a 4 vezes mais rápido que a CPU. A verificação leva alguns minutos.</string>
-    <string name="tai_fn_window_title">Janela do ditado</string>
     <string name="tai_fn_window_value">%1$d segundos</string>
     <string name="tai_fn_device_tier">Nível %1$d</string>
 </resources>

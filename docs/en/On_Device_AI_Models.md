@@ -9,11 +9,12 @@ make pictures with an image model. The settings are on
 ## The catalogue
 <!-- asked: how do I get more AI models | the AI model list is too short | model list -->
 
-**Settings → AI → Add a model** lists the catalogue in four groups. The
+**Settings → AI → Add a model** lists the catalogue in two parts: **Suggested for this phone**, then
+**Also available**. The
 catalogue is kept short on purpose; any other LiteRT-LM or MNN model (Qwen, DeepSeek, FunctionGemma,
 other embedders) still runs when you add it by link or file.
 
-| Model | Group | Download | Suggested RAM | Licence | Notes |
+| Model | Kind | Download | Suggested RAM | Licence | Notes |
 | --- | --- | ---: | ---: | --- | --- |
 | Gemma 4 E2B IT | Assistants | 2.4 GB | 8 GB+ | Apache-2.0 | Recommended chat model. Text, images, audio and tools. Not gated |
 | Gemma 4 E4B IT | Assistants | 3.4 GB | 12 GB+ | Apache-2.0 | Better at code and reasoning, slower. Not gated |
@@ -214,8 +215,8 @@ and the apps you are using.
 
 **Settings → AI → Advanced → Benchmark** ("Which models this phone runs well") measures how chat
 models actually run on this phone: choose models, check the battery, heat and screen, run, with a
-cool-down between models and a result for each. An installed chat model also has **Benchmark** in
-its overflow menu, which picks it for you. Once you have run one, installed chat rows show a speed
+cool-down between models and a result for each. An installed chat model also has **Benchmark** on
+its page, which picks it for you. Once you have run one, installed chat rows show a speed
 pill with their best tok/s.
 
 Each model is loaded cold, answers one warm-up, and then runs three tests:
