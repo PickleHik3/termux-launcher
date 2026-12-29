@@ -682,7 +682,7 @@ public final class LauncherSound {
                 Logger.logWarn(LOG_TAG, "No Termux environment for " + process.name);
                 return null;
             }
-            String preload = preload();
+            String preload = TermuxShellEnvironment.execPreload();
             List<String> argv;
             Map<String, String> env;
             if (process == server) {
@@ -960,7 +960,7 @@ public final class LauncherSound {
         if (!canExecute(argv.get(0))) return null;
         try {
             Map<String, String> env = SoundFiles.processEnvironment(
-                new TermuxShellEnvironment().getEnvironment(context, false), preload(), false);
+                new TermuxShellEnvironment().getEnvironment(context, false), TermuxShellEnvironment.execPreload(), false);
             env.put("LC_ALL", "C");
             ProcessBuilder builder = new ProcessBuilder(argv).redirectErrorStream(true);
             builder.environment().clear();
@@ -982,14 +982,6 @@ public final class LauncherSound {
             Thread.currentThread().interrupt();
             return null;
         }
-    }
-
-    @Nullable
-    private static String preload() {
-        for (String path : SoundPaths.EXEC_PRELOADS) {
-            if (new File(path).isFile()) return path;
-        }
-        return null;
     }
 
     private static boolean canExecute(@NonNull String path) {

@@ -44,8 +44,6 @@ public class AssistantShellsTest {
         private final StringBuilder waiting = new StringBuilder();
         /** It leaves a line it refuses standing at the new prompt, and drops one without a mark. */
         private boolean fish;
-        /** Something of the user's leaves the first line it is given unfinished. */
-        private boolean leavesOpen;
         private String prompt = "~ $ ";
 
         Bash(boolean ownMarks, long startMs) {
@@ -93,7 +91,7 @@ public class AssistantShellsTest {
                     print(String.valueOf(c));
                 } else if (fish && line.indexOf("; do ") > 0) {
                     print("\r\nfish: 'do' is no command\r\n\033]133;A\007~ $ " + line);
-                } else if (leavesOpen && line.indexOf("shell-integration") > 0 || line.chars().filter(q -> q == '\'').count() % 2 == 1) {
+                } else if (line.chars().filter(q -> q == '\'').count() % 2 == 1) {
                     line.append('\n');
                     print("\r\n> ");
                 } else {
@@ -169,7 +167,10 @@ public class AssistantShellsTest {
     private final AssistantShells.Host host = new AssistantShells.Host() {
         @Override public boolean shellsReady() { return true; }
 
-        @Nullable @Override public TerminalSession createShell() {
+        @Override public boolean hasOwnBash() { return ownBash; }
+
+        @Nullable @Override public TerminalSession createShell(boolean own) {
+            asked.add(own);
             if (room == 0) {
                 refused++;
                 return null;
@@ -215,6 +216,9 @@ public class AssistantShellsTest {
     /** The user's terminals. */
     private final List<OpenTerminal> open = new ArrayList<>();
     private Runnable whenPlaced = () -> { };
+    /** Whether there is a bash for a chat of its own, and for each shell whether that was asked for. */
+    private boolean ownBash;
+    private final List<Boolean> asked = new ArrayList<>();
     private boolean closed;
     /** How many more terminals may be opened, and how often one was refused. */
     private int room = 99, refused;
@@ -261,13 +265,50 @@ public class AssistantShellsTest {
     }
 
     @Test
-    public void aFirstLineLeftOpenDoesNotTakeTheCommandIn() {
+    public void theSetUpIsAFileTheAppBrings() throws Exception {
+        String home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH;
+        String typed = AssistantShells.FIRST_LINE.trim().substring(2).replace("~", home);
+        assertEquals(home + "/.termux/shell-integration", new java.io.File(typed).getParent());
+        assertTrue(java.util.Arrays.asList(androidx.test.core.app.ApplicationProvider.getApplicationContext()
+            .getAssets().list("shell-integration")).contains(new java.io.File(typed).getName()));
+        List<String> own = AssistantBash.terminal();
+        assertEquals(typed, own.get(own.indexOf("--rcfile") + 1));
+    }
+
+    @Test
+    public void aChatsOwnBashIsTypedNothingButItsCommands() {
+        ownBash = true;
         open(true);
-        bash.leavesOpen = true;
-        AssistantTerminal.Result result = shells.run(1, 0, "ls", 300, () -> false);
-        assertEquals("ran ls", result.output);
+        assertEquals("ran ls", run("ls").output);
         assertEquals(java.util.Collections.singletonList("ls"), bash.ran);
         assertFalse(bash.shows(), bash.shows().contains("shell-integration"));
+        assertEquals(java.util.Collections.singletonList(true), asked);
+    }
+
+    @Test
+    public void aChatsOwnBashWithoutItsMarksIsStillUsed() {
+        ownBash = true;
+        open(false);
+        assertEquals("ran ls", shells.run(1, 0, "ls", 5_000, () -> false).output);
+    }
+
+    @Test
+    public void aPaneOpensTheShellTheUserHas() {
+        ownBash = true;
+        open(true);
+        next.add(new Bash(true, 0));
+        shells.build(1, "Site", java.util.Collections.singletonList("htop"), () -> false);
+        assertEquals(java.util.Collections.singletonList(false), asked);
+        assertEquals(java.util.Collections.singletonList("htop"), started.get(0).ran);
+    }
+
+    /** It says something and works on, and looks like a shell at its prompt: ctrl+c would end the user's own file half way. */
+    @Test
+    public void aStartThatSaysItIsLoadingIsNotInterrupted() {
+        open(true, 7_000L);
+        bash.print("Loading... ");
+        assertEquals("ran make", run("make").output);
+        assertFalse(bash.shows(), bash.shows().contains("^C"));
     }
 
     @Test

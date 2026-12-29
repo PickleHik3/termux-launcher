@@ -32,6 +32,15 @@ public class AssistantBashTest {
         return out.toString("UTF-8");
     }
 
+    /** Termux's login sets this for the user's shells; without it neither "hc" of ~/.local/bin nor a script's env was found. */
+    @Test
+    public void itFindsWhatTheUsersShellsFind() {
+        java.util.Map<String, String> sets = AssistantBash.environment(new java.util.HashMap<>(java.util.Map.of("PATH", "/usr/bin", "TERM", "xterm")), folder.getRoot());
+        assertEquals(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin:/usr/bin", sets.get("PATH"));
+        assertEquals(AssistantBash.shell(), sets.get("SHELL"));
+        assertEquals("dumb", sets.get("TERM"));
+    }
+
     @Test
     public void onlyWhatIsWatchedIsColoured() throws Exception {
         folder.newFolder("sub");

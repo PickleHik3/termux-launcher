@@ -87,9 +87,12 @@ interface AssistantTerminal {
         return null;
     }
 
-    /** The name of the shell that opens, "bash". */
+    /** The name of the user's shell, "fish": a pane of a Workspace opens it. */
     @NonNull
     String shellName();
+
+    /** Whether the chat's own terminal is bash, whatever the user's shell is. */
+    boolean ownIsBash();
 
     /** Types {@code keys} at the program in front, waits a moment, and reads the screen. */
     @NonNull

@@ -70,6 +70,7 @@ public class AssistantAgentLoopTest {
             return new Result("ran", 0, false);
         }
         @NonNull @Override public String shellName() { return "bash"; }
+        @Override public boolean ownIsBash() { return true; }
         @NonNull @Override public Result type(long id, int pane, @NonNull String keys, @NonNull BooleanSupplier cancelled) {
             typed.add("keys " + keys);
             return new Result("typed", null, true);

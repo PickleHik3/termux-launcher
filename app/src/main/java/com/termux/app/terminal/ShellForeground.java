@@ -69,7 +69,12 @@ public final class ShellForeground {
         String name = line.isEmpty() ? "" : line.get(0).substring(line.get(0).lastIndexOf('/') + 1);
         if (name.startsWith("-")) name = name.substring(1);
         if (!isShell(name)) return null;
-        for (String word : line.subList(1, line.size())) if (word.equals("-c") || !word.startsWith("-")) return null;
+        for (int i = 1; i < line.size(); i++) {
+            String word = line.get(i);
+            // Its start-up file is nothing it was given to run.
+            if (word.equals("--rcfile") || word.equals("--init-file")) i++;
+            else if (word.equals("-c") || !word.startsWith("-")) return null;
+        }
         return name;
     }
 

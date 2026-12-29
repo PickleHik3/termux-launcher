@@ -22,9 +22,12 @@ import java.util.concurrent.TimeUnit;
 /**
  * Starts an agent's command as a program on the phone: Termux's bash with the environment a
  * terminal's shell gets, as the leader of a group of its own, so that ending it ends what it started.
+ * Neither it nor the bash of a chat's terminal ({@link #terminal}) reads the user's start-up files.
  */
 final class AssistantBash implements BashTool.Starter {
     private static final String SETSID = "/system/bin/setsid";
+    /** What the Assistant's shells load; installed by {@code TermuxShellIntegrationInstaller}. */
+    private static final String SET_UP = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.termux/shell-integration/assistant.sh";
 
     /**
      * Runs before the command, and then it: the programs people know in colour print in colour, but only
@@ -47,6 +50,34 @@ final class AssistantBash implements BashTool.Starter {
 
     AssistantBash(@NonNull Context context) {
         appContext = context.getApplicationContext();
+    }
+
+    /** Whether a chat's terminal can be {@link #terminal}. */
+    static boolean installed() {
+        return shell().endsWith("/bash");
+    }
+
+    /**
+     * What starts the bash of a chat's own terminal, the program first. Its set-up is a file it is
+     * given, so nothing is typed at it, and no file of the user's can answer or print into it.
+     */
+    @NonNull
+    static List<String> terminal() {
+        List<String> argv = new ArrayList<>();
+        argv.add(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/env");
+        for (Map.Entry<String, String> each : likeLogin().entrySet()) argv.add(each.getKey() + "=" + each.getValue());
+        java.util.Collections.addAll(argv, shell(), "--noprofile", "--rcfile", SET_UP, "-i");
+        return argv;
+    }
+
+    /** What Termux's login, which the user's shells come from, sets for them. */
+    @NonNull
+    private static Map<String, String> likeLogin() {
+        Map<String, String> sets = new java.util.TreeMap<>();
+        sets.put("SHELL", shell());
+        String preload = TermuxShellEnvironment.execPreload();
+        if (preload != null) sets.put("LD_PRELOAD", preload);
+        return sets;
     }
 
     /** The shell commands are written for: bash where it is installed, else what stands in for sh. */
@@ -80,11 +111,19 @@ final class AssistantBash implements BashTool.Starter {
         ProcessBuilder builder = new ProcessBuilder(argv).directory(directory).redirectErrorStream(true);
         Map<String, String> environment = builder.environment();
         environment.clear();
-        environment.putAll(new TermuxShellEnvironment().getEnvironment(appContext, false));
-        environment.put("PWD", directory.getPath());
-        // No terminal: programs that ask for one print plainly.
-        environment.put("TERM", "dumb");
+        environment.putAll(environment(new TermuxShellEnvironment().getEnvironment(appContext, false), directory));
         return builder.start();
+    }
+
+    /** {@code termux}, Termux's environment, made a command's. */
+    @NonNull
+    static Map<String, String> environment(@NonNull Map<String, String> termux, @NonNull File directory) {
+        termux.put("PATH", TermuxShellEnvironment.withUserPrograms(termux.get("PATH")));
+        termux.putAll(likeLogin());
+        termux.put("PWD", directory.getPath());
+        // No terminal: programs that ask for one print plainly.
+        termux.put("TERM", "dumb");
+        return termux;
     }
 
     @Override

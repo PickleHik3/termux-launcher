@@ -78,6 +78,7 @@ termux-reload-settings
 | `~/.termux/theme-templates/.applied` | The list of templates the launcher has applied |
 | `~/.termux/workspaces/terl/` | Saved Workspaces ([Workspaces, windows and panes](Panes_Windows_And_Sessions.md#saved-workspaces)) |
 | `~/.termux/shell-integration/termux-launcher.bash`, `.zsh` | Prompt marks for bash and zsh; source one from your rc file ([Touch, links and the clipboard](Touch_Links_And_Clipboard.md#jump-between-prompts)) |
+| `~/.termux/shell-integration/assistant.sh` | What the Assistant's terminals load as they start |
 | `~/.termux/launcher/examples/` | The reference copies above |
 | `~/.launcherctl/endpoint`, `~/.launcherctl/token` | Where `launcherctl` finds the app ([LauncherCtl](LauncherCtl.md)) |
 

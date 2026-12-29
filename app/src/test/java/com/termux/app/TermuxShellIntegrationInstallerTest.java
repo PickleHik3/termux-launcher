@@ -35,6 +35,7 @@ public class TermuxShellIntegrationInstallerTest {
         File zsh = new File(destination, "termux-launcher.zsh");
         assertTrue(bash.isFile());
         assertTrue(zsh.isFile());
+        assertTrue(new File(destination, "assistant.sh").isFile());
         assertFalse(bash.canExecute());
         assertFalse(zsh.canExecute());
         assertTrue(readFile(bash).contains("OSC 133 and OSC 7 shell integration for bash"));

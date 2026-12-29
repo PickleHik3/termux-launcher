@@ -36,8 +36,16 @@ printed, try again. An on-device model gets none of this: help and settings are 
    split or close what the user has: for that the Assistant says how, as with any other question.
 7. **Away from its page it is a face and Stop.** Over the Workspace it works in stands a small card
    (`AssistantAway`), with words only when it needs the user or has ended.
-8. **The model writes for the shell the user has.** It is told its name, and a line the shell refuses
-   is dropped and told as not run (fish leaves it standing at the next prompt).
+8. **A chat's own shell is a bash that reads none of the user's files; a pane is the shell the user has.**
+   (Amended 2026-12-29.) The chat's shell is the agent's to work in. Set up by a line typed at the
+   user's fish, it showed that line as gibberish once a plugin closed the brackets in it, and refused
+   what is written for bash. So it starts as bash with its set-up given as a file
+   (`AssistantBash#terminal`), and nothing is typed at it. The price: what the user's start-up files
+   set is not there, and "Open in Workspace" hands over a bash. A pane of a Workspace is the user's to
+   keep, so it opens their shell as their own terminals do, and gets one typed line that only reads the
+   same file. There the model is told the shell's name, and a line it refuses is dropped and told as not
+   run (fish leaves it standing at the next prompt). Where no bash is installed the chat has the user's
+   shell too. Neither is interrupted while it starts.
 9. **The user may share a terminal, from the message box and with one chat.** The model gets it as a
    pane with a number, and its last lines with each question, unsaved: the chat keeps the question
    alone. "Allow for this chat" there is an answer of its own, for that terminal, and ctrl+c asks as
