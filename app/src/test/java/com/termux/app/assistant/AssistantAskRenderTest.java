@@ -1,0 +1,181 @@
+package com.termux.app.assistant;
+
+import android.app.Activity;
+import android.app.Application;
+import android.os.Build;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+
+import com.github.takahirom.roborazzi.RoborazziKt;
+import com.github.takahirom.roborazzi.RoborazziOptions;
+import com.termux.R;
+import com.termux.app.assistant.agent.ToolContext;
+import com.termux.app.assistant.agent.tools.WriteTool;
+
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+
+/** Pictures of the card for a skill as long as a card shows, and of its step afterwards (-Preports.renders). */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.TIRAMISU, application = Application.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class AssistantAskRenderTest {
+
+    private static final String DIR = "build/reports/assistant-ask/";
+    private static final String PORTRAIT = "w411dp-h891dp-%s-xxhdpi";
+    private static final String LANDSCAPE = "w891dp-h411dp-land-%s-xxhdpi";
+
+    private Activity activity;
+    private AssistantChatView chat;
+
+    @Before
+    public void onlyWhenReportsAreRequested() {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+    }
+
+    /** What the card of a write of a new skill of 16 000 characters says. */
+    private static String skill() throws Exception {
+        StringBuilder text = new StringBuilder("---\nname: photo-renamer\ndescription: Renames photos by the day they were taken\n---\n");
+        for (int i = 1; text.length() < 16_000; i++) {
+            text.append("\n## Step ").append(i).append("\nRead the date from the picture with exiftool, then move it to a folder of "
+                + "its year and month. Never write over a file that is there.\n");
+        }
+        text.setLength(16_000);
+        File home = new File("/data/data/com.termux/files/home");
+        ToolContext context = new ToolContext(1, 2, home, home, () -> false, piece -> { }, new HashSet<>());
+        return new WriteTool().summary(new JSONObject().put("path", "~/.assistant/skills/photo-renamer/SKILL.md")
+            .put("content", text.toString()), context);
+    }
+
+    private void shoot(String qualifiers, float fontScale, AssistantJob job, boolean running) {
+        RuntimeEnvironment.setQualifiers(qualifiers);
+        RuntimeEnvironment.setFontScale(fontScale);
+        org.robolectric.android.controller.ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        activity = controller.get();
+        activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        controller.create().start().resume().visible();
+        AssistantUi.Palette palette = AssistantUi.Palette.read(new View(activity));
+        chat = new AssistantChatView(activity, palette, new AssistantThreadAdapter.Actions() {
+            @Override public void copy(@NonNull String text) { }
+            @Override public void share(@NonNull String text) { }
+            @Override public void retry(long messageId) { }
+            @Override public void errorAction(@NonNull AssistantRows.Row row) { }
+            @Override public void useE2b(@NonNull AssistantRows.Row row) { }
+        });
+        chat.setBackgroundColor(palette.surface);
+        chat.setTitle("Rename photos");
+        // As the page dresses it once a chat has a question.
+        chat.composer().setScreen(AssistantComposer.Screen.CONVERSATION);
+        activity.setContentView(chat);
+        AssistantRows.Context context = new AssistantRows.Context();
+        List<AssistantMessage> messages = Arrays.asList(
+            new AssistantMessage(1, 1, AssistantMessage.ROLE_USER, "Make a skill that renames my photos",
+                AssistantMessage.STATE_COMPLETE, null, 1),
+            new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, running ? "I will write the skill." : "I will write the skill.\n\nDone.",
+                running ? AssistantMessage.STATE_STREAMING : AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null,
+                null, job.toJson()));
+        if (running) {
+            context.generatingId = 2;
+            context.job = job;
+        }
+        chat.adapter().submit(AssistantRows.build(messages, -1, context));
+        settle();
+    }
+
+    private void settle() {
+        for (int i = 0; i < 4; i++) ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private void capture(String name) {
+        RoborazziKt.captureRoboImage(activity.getWindow().getDecorView(), DIR + name + ".png", new RoborazziOptions());
+    }
+
+    private static AssistantJob asking() throws Exception {
+        return AssistantJob.NONE.with(skill(), AssistantJob.State.ASKING, null, 0, false, AssistantJob.Kind.FILE, 23, false).lastAsks(true);
+    }
+
+    private void card(String qualifiers, float fontScale, String name) throws Exception {
+        shoot(qualifiers, fontScale, asking(), true);
+        capture(name);
+    }
+
+    @Test public void portrait() throws Exception {
+        card(String.format(PORTRAIT, "notnight"), 1f, "card-portrait-light");
+        card(String.format(PORTRAIT, "night"), 1f, "card-portrait-dark");
+    }
+
+    @Test public void onItsSide() throws Exception {
+        card(String.format(LANDSCAPE, "night"), 1f, "card-landscape-dark");
+    }
+
+    @Test public void largeFont() throws Exception {
+        card(String.format(PORTRAIT, "night"), 1.5f, "card-portrait-font150-dark");
+        card(String.format(LANDSCAPE, "notnight"), 1.5f, "card-landscape-font150-light");
+    }
+
+    /** The finger moved to the text's end: it scrolls, and the buttons stay. */
+    @Test public void scrolled() throws Exception {
+        shoot(String.format(PORTRAIT, "night"), 1.5f, asking(), true);
+        AssistantAskFrame.Command block = find(chat, AssistantAskFrame.Command.class);
+        block.fullScroll(View.FOCUS_DOWN);
+        block.scrollTo(0, block.getChildAt(0).getHeight());
+        settle();
+        capture("card-portrait-font150-dark-scrolled");
+    }
+
+    private void opened(String qualifiers, float fontScale, String name) throws Exception {
+        AssistantJob done = asking().lastBecame(AssistantJob.State.DONE, 0, "Wrote 16000 characters.");
+        shoot(qualifiers, fontScale, done, false);
+        capture(name + "-closed");
+        String first = done.last().command.split("\n")[0];
+        View line = null;
+        for (TextView view : all(chat, TextView.class)) {
+            if (view.getText().toString().startsWith(first)) line = (View) view.getParent().getParent();
+        }
+        line.performClick();
+        settle();
+        capture(name + "-opened");
+        chat.thread().scrollBy(0, 1_000_000);
+        settle();
+        capture(name + "-opened-end");
+    }
+
+    @Test public void theStepOpenedAfterwards() throws Exception {
+        opened(String.format(PORTRAIT, "night"), 1f, "step-portrait-dark");
+    }
+
+    @Test public void theStepOpenedAfterwardsOnItsSideWithALargeFont() throws Exception {
+        opened(String.format(LANDSCAPE, "notnight"), 1.5f, "step-landscape-font150-light");
+    }
+
+    private static <T extends View> T find(View root, Class<T> type) {
+        List<T> found = all(root, type);
+        return found.get(0);
+    }
+
+    private static <T extends View> List<T> all(View root, Class<T> type) {
+        List<T> out = new java.util.ArrayList<>();
+        if (type.isInstance(root)) out.add(type.cast(root));
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) out.addAll(all(group.getChildAt(i), type));
+        }
+        return out;
+    }
+}

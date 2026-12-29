@@ -82,7 +82,6 @@ final class AssistantAskFrame extends FrameLayout {
             leastPx = AssistantUi.dp(context, LEAST_DP);
             addView(line, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             setVerticalFadingEdgeEnabled(true);
-            setFadingEdgeLength(AssistantUi.dp(context, FADE_DP));
             setOverScrollMode(OVER_SCROLL_NEVER);
         }
 
@@ -90,6 +89,13 @@ final class AssistantAskFrame extends FrameLayout {
         protected void onMeasure(int widthSpec, int heightSpec) {
             super.onMeasure(widthSpec, mostPx == Integer.MAX_VALUE ? heightSpec
                 : MeasureSpec.makeMeasureSpec(mostPx, MeasureSpec.AT_MOST));
+        }
+
+        /** The fade takes a quarter at most: the one line a low screen has room for stays readable. */
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            setFadingEdgeLength(Math.min(AssistantUi.dp(getContext(), FADE_DP), h / 4));
         }
 
         /** A finger that moves up or down here scrolls the command, not the chat; one that moves across still turns the page. */
