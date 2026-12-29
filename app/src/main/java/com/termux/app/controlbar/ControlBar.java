@@ -1357,7 +1357,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Wears the card's glass ({@code wears}) or lets its entry go, on a change only: a hidden card
-     * holds no Live slot an on-screen surface could have (performance.md, the Live budget). The
+     * holds no Live slot an on-screen surface could have (the Live budget). The
      * let-go drawable stays as the background, undrawn while the card is hidden (a null background
      * would lay the card out again), and is replaced before the card can show.
      */

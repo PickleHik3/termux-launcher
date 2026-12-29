@@ -3,7 +3,7 @@ Rolling notes for the pre-release channel (vX.Y.Z-pre.N, and the same with nix-,
 everything the channel carries beyond the latest stable release, one file for all four editions.
 This whole file is the body of every drop (HTML comments do not render on GitHub), so it restates
 the full list each time; when a stable ships, the lines that shipped move into that release's notes
-and leave this file. docs/agents/releasing.md, "The pre-release channel", has the rules; the voice is the
+and leave this file. The voice is the
 release-notes voice (one line per item, what you can now do, no mechanism).
 -->
 # Pre-release channel
@@ -47,7 +47,7 @@ The Assistant
 ## Experimental
 <!-- What is on pre and not yet in a stable, one line each; name the pull request or branch it came from,
 and end the line with its status in an HTML comment: ready, stays: P2, P6 (the checks still failing)
-or drop: reason (docs/agents/releasing.md, "Promoting from pre to a stable"). -->
+or drop: reason. The P numbers are in active/release-promotion-heuristics-research.md. -->
 These may change or be dropped before they reach a stable release.
 
 - **New in v2.0.0-pre.17**:

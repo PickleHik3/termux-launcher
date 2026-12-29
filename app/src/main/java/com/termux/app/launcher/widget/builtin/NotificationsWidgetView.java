@@ -476,7 +476,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
         popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        // The composer holds the system keyboard (AGENTS.md: the system IME), taken only once it
+        // The composer holds the system keyboard, taken only once it
         // shows and given back when it goes.
         final boolean[] held = new boolean[1];
         popup.setOnDismissListener(() -> {

@@ -24,7 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The deck's art feed holds no more rendered pixels than the art cache's budget (AGENTS.md, memory discipline). */
+/** The deck's art feed holds no more rendered pixels than the art cache's budget. */
 @RunWith(RobolectricTestRunner.class)
 public class DeckArtFeedTest {
 

@@ -119,8 +119,8 @@ session session:xfce
 
 phase input-x11
 client demo x11 gpu -- gtk3-demo
-# PLACEHOLDERS: measure every coordinate below from a screenshot of pong with gtk3-demo open
-# (docs/agents/performance.md, "Linux windows round"). Thousandths of the width and height. The
+# PLACEHOLDERS: measure every coordinate below from a screenshot of pong with gtk3-demo open.
+# Thousandths of the width and height. The
 # values only show the shape of the gesture (slow 3 s swipes across the window); they hit nothing yet.
 repeat 3
   swipe 300 500 700 500 3000

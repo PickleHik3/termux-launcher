@@ -11,7 +11,7 @@
 # --tag names the run (the wallpaper, say) in the report. --perfetto records one system trace over the
 # whole run (scheduling, frames, the launcher's sections) into OUTDIR/trace.perfetto-trace.
 #
-# It drives the phone: ask the developer first (AGENTS.md). It refuses to start, and stops, when the
+# It drives the phone: ask the developer first. It refuses to start, and stops, when the
 # launcher is not in front. RESCAN=1 rebuilds the report from a filled OUTDIR without the device.
 #
 # Needs: the android-control `ad` tool (AD), an ssh alias to pong's Termux with launcherctl (PONG_SSH,

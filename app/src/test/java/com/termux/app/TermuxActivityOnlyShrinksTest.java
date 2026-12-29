@@ -11,8 +11,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 /**
- * {@code TermuxActivity} only gets shorter. New behaviour goes in a module behind a Host interface
- * (AGENTS.md, "Code"); the activity keeps the wiring. Raising {@link #LIMIT} is the developer's call.
+ * {@code TermuxActivity} only gets shorter. New behaviour goes in a module behind a Host interface;
+ * the activity keeps the wiring. Raising {@link #LIMIT} is the developer's call.
  */
 public class TermuxActivityOnlyShrinksTest {
 

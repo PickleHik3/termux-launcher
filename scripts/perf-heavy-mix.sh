@@ -12,7 +12,7 @@
 # meminfo-windows.txt,terminal-performance.json}.
 #
 # This DRIVES THE PHONE: it opens windows and sends swipes. Run it only on a device whose owner
-# agreed (AGENTS.md), with the launcher in front. Every input is gated in the same adb command on
+# agreed, with the launcher in front. Every input is gated in the same adb command on
 # the launcher being the top resumed activity, and the whole run aborts on the first miss. Windows
 # the run opened are closed at the end, and on error.
 #
@@ -43,7 +43,7 @@ WORKDIR="${WORKDIR:-/data/data/com.termux/files/home/perf-heavy-mix}"
 LABEL="${LABEL:-unlabelled}"
 DRY_RUN="${DRY_RUN:-0}"
 DEVICE_TMP=/data/misc/perfetto-traces
-# Termux's own environment, as docs/agents/device-map.md gives it for run-as.
+# Termux's own environment, for run-as.
 # shellcheck disable=SC2016  # expands on the device
 PRELUDE='P=/data/data/com.termux/files; export HOME=$P/home PREFIX=$P/usr TMPDIR=$P/usr/tmp PATH=$P/usr/bin:/system/bin LD_PRELOAD=$P/usr/lib/libtermux-exec-ld-preload.so TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable; cd $HOME'
 # The gate: the launcher is the top resumed activity (the developer is not using another app).

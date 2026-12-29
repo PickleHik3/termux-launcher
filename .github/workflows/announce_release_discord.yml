@@ -12,8 +12,8 @@ name: Announce Release On Discord
 # A pre-release pings the Testers role (members opt in through the server's Onboarding). Nothing
 # else is ever pinged: allowed_mentions names that one role and parses nothing from the notes.
 #
-# The post is the notes' `## Highlights` list alone, with the download links (docs/agents/releasing.md,
-# "Release notes"): HTML comments (maintainer notes GitHub hides) are stripped and #N links its issue.
+# The post is the notes' `## Highlights` list alone, with the download links:
+# HTML comments (maintainer notes GitHub hides) are stripped and #N links its issue.
 # Notes without the list post the links alone, with a warning in the run.
 # A manual run with edit_message_id re-renders an existing post in place, so nobody is pinged again.
 
@@ -115,7 +115,7 @@ jobs:
           # Discord caps an embed's description at 4096 characters, the links and note included.
           tail = f"\n\n**Download:** {editions}\n{note}"
           more = "\n\n…full notes on GitHub."
-          # The post is the notes' Highlights list alone (docs/agents/releasing.md, "Release notes").
+          # The post is the notes' Highlights list alone.
           found = re.search(r"^##\s+Highlights\s*\n(.*?)(?=^#{1,2}\s|\Z)",
                             re.sub(r"<!--.*?-->", "", body, flags=re.S), flags=re.S | re.M)
           text = tidy(found.group(1)) if found else ""

@@ -226,8 +226,8 @@ def analyse_trace(path):
                     f"where upid = {upid} and jank_type != 'None' group by jank_type"):
                 jank[r.jank_type] = r.c
             stats["janky_frames"] = sum(jank.values())
-            # Buffer Stuffing alone is the pipeline running ahead, not a missed frame
-            # (performance.md): the app-side figure leaves it out.
+            # Buffer Stuffing alone is the pipeline running ahead, not a missed frame:
+            # the app-side figure leaves it out.
             stats["app_janky_frames"] = sum(v for k, v in jank.items() if k != "Buffer Stuffing")
             for k, v in jank.items():
                 stats[f"jank:{k}"] = v

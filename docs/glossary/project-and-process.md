@@ -2,19 +2,18 @@
 
 Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
-The words for how the project is built, shipped and tested. AGENTS.md has the rules; these are the names.
+The words for how the project is built, shipped and tested.
 
 **Baseline**:
 A performance number measured on pong that a change must not move the wrong way: idle PSS, frame
 time while typing, frame rate at rest, cold start. A move bigger than the noise in the wrong
-direction makes the change **red**. The table is in `docs/agents/performance.md`.
+direction makes the change **red**.
 _Avoid_: benchmark (that is `tai benchmark`), target (a target is a goal not yet met)
 
 **Budget**:
 A limit the code enforces on what a store may keep, as a constant beside the store with a test that
 asserts it: `KittyImageStore.FrameBudget`, `LauncherIconStore`, `DockIconCache`,
-`WallpaperBlurCache`. Anything that holds pixels has one, sized on the phone's **Memory tier**. See
-`docs/agents/performance.md`.
+`WallpaperBlurCache`. Anything that holds pixels has one, sized on the phone's **Memory tier**.
 _Avoid_: cap, quota (in prose; `frameQuotaForThisDevice` is the code's name for a budget's size)
 
 **Companion apps**:
@@ -58,8 +57,7 @@ The privileged lane: it runs allowlisted tlstore tools as the shell uid (2000) t
 `PrivilegedLaneService` runs as shell, `PrivilegedLaneServer` listens on an abstract socket and
 accepts only the app's own uid, and the client is `tl-priv` in the tlstore repository. The wire
 protocol between them is `tlpriv1` (`LaneRequest`), a contract changed on both sides in step. The
-allowlist guards against accidents, not against code already running as that uid. See
-`docs/agents/privileged-lane.md`.
+allowlist guards against accidents, not against code already running as that uid.
 _Avoid_: root mode, shell mode
 
 **Memory step**:
@@ -92,8 +90,7 @@ _Avoid_: the device (when a note means a phone the agent owns), the emulator
 **Pre-release**:
 The rolling channel that gets new work first. The order is `pre`, then `dev`, then the release
 branches. A **drop** is one pre-release, versioned `X.Y.Z-pre.N` and shipped in all four editions.
-`X.Y.Z` is the next minor version above the current stable. The rules are in
-`docs/agents/releasing.md`.
+`X.Y.Z` is the next minor version above the current stable.
 _Avoid_: beta, nightly (a nightly is any build of `dev`), release candidate
 
 **Release**:
@@ -128,7 +125,7 @@ revived or production-ready.
 _Avoid_: the maintained edition, VAJ (alone, for the migration path to Nix)
 
 **You and the developer**:
-**You** is the agent reading AGENTS.md and changing the launcher. **The developer** or **the user**
+**You** is the agent changing the launcher. **The developer** or **the user**
 is the maintainer you are talking to, who also uses the launcher as their daily driver and is often
 testing your change on their own phone while you work. **The device** is that phone, pong.
 _Avoid_: the owner, the client

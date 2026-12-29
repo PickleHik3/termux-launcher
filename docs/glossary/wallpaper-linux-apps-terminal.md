@@ -156,8 +156,7 @@ One piece of glass whose look can be set: the **Dock**, the keyboard, **windows*
 one card), the sheets (search, the drawer, Overview, menus, notices) and the Home widgets. In code it
 is a `SurfaceSlot`. The Dock, the keyboard and windows may each hold an **own value** for Opacity and
 Blur and otherwise follow **Global**; the sheets hold nothing of their own and wear the
-Dock's, and the Home widgets always wear the Look (ADR 0031). AGENTS.md's "Hit every surface" uses the word more broadly, for
-every path a change has to cover.
+Dock's, and the Home widgets always wear the Look (ADR 0031).
 _Avoid_: panel, layer, widget (for the Home widgets' glass say "the Widgets surface")
 _ADR 0031: no look value is held per kind of page. Every element can still store its own Tint, Grain, Depth, Corners and Rim (`LookGrid`'s per-element cells), though the Dock and Keyboard cards offer only Opacity and Frost._
 
