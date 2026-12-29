@@ -267,12 +267,12 @@ public class AssistantShellsTest {
     @Test
     public void theSetUpIsAFileTheAppBrings() throws Exception {
         String home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH;
-        String typed = AssistantShells.FIRST_LINE.trim().substring(2).replace("~", home);
-        assertEquals(home + "/.termux/shell-integration", new java.io.File(typed).getParent());
-        assertTrue(java.util.Arrays.asList(androidx.test.core.app.ApplicationProvider.getApplicationContext()
-            .getAssets().list("shell-integration")).contains(new java.io.File(typed).getName()));
         List<String> own = AssistantBash.terminal();
-        assertEquals(typed, own.get(own.indexOf("--rcfile") + 1));
+        for (String file : new String[] {AssistantShells.FIRST_LINE.trim().substring(2).replace("~", home), own.get(own.indexOf("--rcfile") + 1)}) {
+            assertEquals(home + "/.termux/shell-integration", new java.io.File(file).getParent());
+            assertTrue(file, java.util.Arrays.asList(androidx.test.core.app.ApplicationProvider.getApplicationContext()
+                .getAssets().list("shell-integration")).contains(new java.io.File(file).getName()));
+        }
     }
 
     @Test

@@ -23,6 +23,7 @@ public class AssistantBashTest {
         assumeTrue(bash.canExecute());
         ProcessBuilder builder = new ProcessBuilder(AssistantBash.argv(bash.getPath(), command)).directory(folder.getRoot()).redirectErrorStream(true);
         builder.environment().put("TERM", "dumb");
+        builder.environment().put("PREFIX", folder.getRoot().getPath() + "/.usr");
         Process process = builder.start();
         process.getOutputStream().close();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -39,6 +40,35 @@ public class AssistantBashTest {
         assertEquals(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin:/usr/bin", sets.get("PATH"));
         assertEquals(AssistantBash.shell(), sets.get("SHELL"));
         assertEquals("dumb", sets.get("TERM"));
+    }
+
+    /** Without XDG_RUNTIME_DIR herdr opens a second, empty core. */
+    @Test
+    public void itHasWhatTheLauncherAndPackagesGiveEveryShell() throws Exception {
+        File given = new File(folder.getRoot(), ".usr/etc/profile.d");
+        assertTrue(given.mkdirs());
+        java.nio.file.Files.write(new File(given, "launcher.sh").toPath(), "echo noise; export RUN_DIR=/run/me\n".getBytes());
+        java.nio.file.Files.write(new File(given, "start-services.sh").toPath(), "export STARTED=yes\n".getBytes());
+        assertEquals("/run/me []\n", run("echo \"$RUN_DIR [$STARTED]\""));
+        assertEquals("+ echo /run/me\n/run/me\n", run("set -x\necho $RUN_DIR"));
+
+        // A chat's own terminal, which starts them as any terminal does; the marks come from the file beside it.
+        File home = folder.newFolder("home"), set = new File(home, ".termux/shell-integration");
+        assertTrue(set.mkdirs());
+        for (String name : new String[] {"assistant.sh", "assistant.bash", "termux-launcher.bash"}) java.nio.file.Files.copy(
+            new File("src/main/assets/shell-integration", name).toPath(), new File(set, name).toPath());
+        java.nio.file.Files.write(new File(home, ".bashrc").toPath(), "export MINE=yes\n".getBytes());
+        ProcessBuilder builder = new ProcessBuilder("bash", "--noprofile", "--rcfile", new File(set, "assistant.bash").getPath(), "-i")
+            .directory(home).redirectErrorStream(true);
+        builder.environment().put("HOME", home.getPath());
+        builder.environment().put("PREFIX", folder.getRoot().getPath() + "/.usr");
+        Process process = builder.start();
+        process.getOutputStream().write("echo \"<$RUN_DIR $STARTED $MINE $PROMPT_COMMAND>\"\nexit\n".getBytes());
+        process.getOutputStream().close();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (int b; (b = process.getInputStream().read()) >= 0; ) out.write(b);
+        String said = out.toString("UTF-8");
+        assertTrue(said, said.contains("</run/me yes  ") && !said.contains("noise"));
     }
 
     @Test

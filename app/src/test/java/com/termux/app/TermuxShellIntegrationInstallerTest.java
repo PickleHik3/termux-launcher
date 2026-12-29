@@ -29,13 +29,14 @@ public class TermuxShellIntegrationInstallerTest {
         Context context = ApplicationProvider.getApplicationContext();
         File destination = new File(context.getCacheDir(), "shell-integration-" + System.nanoTime());
 
-        assertEquals(3, TermuxShellIntegrationInstaller.install(context, destination));
+        assertEquals(4, TermuxShellIntegrationInstaller.install(context, destination));
 
         File bash = new File(destination, "termux-launcher.bash");
         File zsh = new File(destination, "termux-launcher.zsh");
         assertTrue(bash.isFile());
         assertTrue(zsh.isFile());
         assertTrue(new File(destination, "assistant.sh").isFile());
+        assertTrue(new File(destination, "assistant.bash").isFile());
         assertFalse(bash.canExecute());
         assertFalse(zsh.canExecute());
         assertTrue(readFile(bash).contains("OSC 133 and OSC 7 shell integration for bash"));
@@ -58,7 +59,7 @@ public class TermuxShellIntegrationInstallerTest {
         writeFile(bash, "stale");
         writeFile(custom, "user-owned");
 
-        assertEquals(3, TermuxShellIntegrationInstaller.install(context, destination));
+        assertEquals(4, TermuxShellIntegrationInstaller.install(context, destination));
 
         assertTrue(readFile(bash).contains("PROMPT_COMMAND"));
         assertEquals("user-owned", readFile(custom));

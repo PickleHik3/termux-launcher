@@ -22,7 +22,7 @@ final class TermuxShellIntegrationInstaller {
     private static final String[] SCRIPT_NAMES = {
         "termux-launcher.bash",
         "termux-launcher.zsh",
-        "assistant.sh"
+        "assistant.sh", "assistant.bash"
     };
 
     /** Set once an install has succeeded in this process; later calls have nothing to do. */

@@ -40,7 +40,8 @@ printed, try again. An on-device model gets none of this: help and settings are 
    (Amended 2026-12-29.) The chat's shell is the agent's to work in. Set up by a line typed at the
    user's fish, it showed that line as gibberish once a plugin closed the brackets in it, and refused
    what is written for bash. So it starts as bash with its set-up given as a file
-   (`AssistantBash#terminal`), and nothing is typed at it. The price: what the user's start-up files
+   (`AssistantBash#terminal`), and nothing is typed at it. What every shell gets from the launcher and
+   from packages (`etc/profile.d`, ADR 0036) it gets too. The price: what the user's start-up files
    set is not there, and "Open in Workspace" hands over a bash. A pane of a Workspace is the user's to
    keep, so it opens their shell as their own terminals do, and gets one typed line that only reads the
    same file. There the model is told the shell's name, and a line it refuses is dropped and told as not

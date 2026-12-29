@@ -869,7 +869,11 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @Nullable
     private Shell open(long chatId, @NonNull BooleanSupplier cancelled) {
         Shell there = onMain(() -> running(chatId));
-        if (there == null) endUnused(chatId);
+        if (there == null) {
+            endUnused(chatId);
+            // Asked here, not on the main thread, which starts the shell.
+            AssistantBash.preload();
+        }
         full.remove(chatId);
         long until = now() + READY_MS;
         Shell shell = there;
