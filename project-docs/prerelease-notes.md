@@ -14,36 +14,34 @@ Latest stable: v1.3.0.
 <!-- The whole Discord post: at most five short lines on what users will notice in this drop, in plain
 words, then "Performance and bug fixes" when the drop has changes or fixes. Replace at every drop;
 fact-checked with the rest. -->
-- The app drawer opens without flickering, and what is behind it holds still
-- The keyboard goes away when you close the app drawer, search or a text field on Home
+- With Auto-open keyboard on, the app drawer opens without flickering, and what is behind it holds still
+- If you had the keyboard up in a Workspace, it no longer stays up on Home after you close the app drawer, search or a text field
 - Linux apps without an icon of their own stand on a coloured plate
 - Performance and bug fixes
 
 ## New in this drop
 <!-- Only what this drop adds over the one before it; replace the whole list at every drop. -->
-What pre.8 to pre.16 brought is still here unless a line below says otherwise, summed up under Experimental.
-
 Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the look and the layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
 
 ### Please try
 - Open the app drawer and pull it down to close it, on Home and on a Workspace. If it ever opens again by itself, tell us on Discord or in an issue what you did just before.
-- Still wanted from pre.16: the Assistant with an online model of your own (Settings › AI features › Online model) on a small job in your files. Tell us which service and model you used, and what went wrong.
+- Give the Assistant a small job in your files with an online model of your own (Settings › AI features › Online model). Tell us which service and model you used, and what went wrong.
 
 ### Changes
-- Linux apps that bring no icon of their own stand on a coloured plate, so you can tell them apart.
+- Linux apps that bring no icon of their own stand on a coloured plate, easy to see in light mode too.
 
 ### Fixes
 The app drawer
 - The app drawer no longer flickers as it opens together with the keyboard, and your panes and floating windows no longer jump behind it.
-- A docked keyboard no longer flashes as the app drawer opens.
+- With a Docked Dock, the keyboard no longer flashes as the app drawer opens together with it.
 - The keyboard no longer comes back for a moment after you pin an app or add it to Home from the app drawer.
 - Terminal, Assistant and Display are readable inside app drawer folders in light mode, and a folder with nothing to show no longer leaves an empty tile.
 
 The keyboard on Home
-- The keyboard no longer stays up on Home after you close the app drawer, the command palette or a text field there. If you had it up in a Workspace, it is still up when you go back.
+- If you had the keyboard up in a Workspace, it no longer stays up on Home after you close the app drawer, the command palette or a text field there. It comes back when you go back to the Workspace.
 
 The Assistant
-- The Assistant's links to Settings find the setting in every language.
+- The Assistant's links to Settings find the setting in every language, and its cards show most settings in your language.
 
 ## Experimental
 <!-- What is on pre and not yet in a stable, one line each; name the pull request or branch it came from,
