@@ -149,6 +149,10 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     calls, and each step of the page is told its own by the call's id. One call that asks or changes, and all of that
     reply run one after another as before. Stop ends them all, and each call still has one result.
 
+19. **`find` looks for names, as pi's does**, and `find` and `grep` walk alike (`FileWalk`): what `.gitignore` leaves
+    out they leave out, up to the repository's top, and `.git`; a link to a folder is listed and never entered; a walk
+    ends after 100 000 entries or on Stop. A file or folder named to search is searched, ignored or not.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

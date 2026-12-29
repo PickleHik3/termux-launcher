@@ -14,6 +14,7 @@ import com.termux.app.assistant.agent.AgentWindow;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EditTool;
+import com.termux.app.assistant.agent.tools.FindTool;
 import com.termux.app.assistant.agent.tools.GrepTool;
 import com.termux.app.assistant.agent.tools.LsTool;
 import com.termux.app.assistant.agent.tools.ReadTool;
@@ -88,7 +89,7 @@ final class AssistantAgent {
     static AssistantAgent forApp(@NonNull Context app, @NonNull Supplier<SettingsRegistry> registry,
                                  @NonNull AssistantCards cards, @Nullable AssistantTerminal terminal) {
         ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
-            .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool())
+            .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool()).add(new FindTool())
             .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
