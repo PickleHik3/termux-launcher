@@ -30,7 +30,7 @@ _Dock layouts (ADR 0051): the bar shows one of four **Dock layouts** the user ar
 _App icons carry a notification dot (no count) here, on Home and in the drawer; holding a pinned icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
 
 **Button hint** (decided 2026-12-22, setting `gestures.dock_hints`, on by default):
-The card a held **Dock button** raises over itself: its name, what it does, and Edit Dock. It is there to
+The card a held **Dock button** raises close over itself: its name and what it does (Edit Dock left it on 2026-12-29). It is there to
 explain the launcher's own buttons, whose glyphs are new to people; a key, typed text or an app says what
 it is and has none (developer, 2026-12-28). A held key acts at once, as in Termux: a modifier stays on, an
 arrow repeats until the lift. Slid along the Dock, a held button lifts and the others part for it (ADR 0051,

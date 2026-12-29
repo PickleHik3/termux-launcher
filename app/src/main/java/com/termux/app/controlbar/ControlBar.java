@@ -5639,12 +5639,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     // ---- a held button's hint, and what a press did ------------------------------------------------
 
     @Nullable private DockHintCard mHintCard;
-    @Nullable private Runnable mEditDock;
-
-    /** Who opens the Dock's editor for a hint's Edit Dock; null: the row does nothing. */
-    public void setEditDock(@Nullable Runnable editDock) {
-        mEditDock = editDock;
-    }
 
     /** Button hints: holding one of the launcher's own buttons says what it does. */
     public void setHints(boolean on) {
@@ -5674,9 +5668,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private boolean showHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
                              @NonNull android.graphics.Rect cell, @Nullable Runnable gone) {
-        if (mHintCard == null) mHintCard = new DockHintCard(mView, hint -> {
-            if (mEditDock != null) mEditDock.run();
-        });
+        if (mHintCard == null) mHintCard = new DockHintCard(mView);
         int[] at = new int[2];
         from.getLocationOnScreen(at);
         cell.offset(at[0], at[1]);

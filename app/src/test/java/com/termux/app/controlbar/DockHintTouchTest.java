@@ -180,7 +180,7 @@ public class DockHintTouchTest {
     }
 
     @Test public void aCardWithNoRoomForItsPicturesShowsItsWordsAlone() {
-        DockHintCard card = new DockHintCard(view, hint -> { });
+        DockHintCard card = new DockHintCard(view);
         assertTrue(card.show(fitHint(), new Rect(20, 700, 60, 740), false, null));
         assertNotNull(card.pictures());
         // Little of the screen is free over the button or under it.
@@ -189,8 +189,7 @@ public class DockHintTouchTest {
     }
 
     @Test public void theCardsPicturesPlayAgainAndRunNothing() {
-        List<DockHintText> chosen = new ArrayList<>();
-        DockHintCard card = new DockHintCard(view, chosen::add);
+        DockHintCard card = new DockHintCard(view);
         card.show(fitHint(), new Rect(20, 700, 60, 740), false, null);
         DockPreviewView pictures = card.pictures();
         ShadowLooper.idleMainLooper();
@@ -205,13 +204,12 @@ public class DockHintTouchTest {
 
         assertTrue("lifted on the pictures, they play", pictures.playing());
         assertTrue("and the card stays for them", card.isShowing());
-        assertEquals("its row was not chosen", Collections.emptyList(), chosen);
-        assertEquals("nor was the button pressed", Collections.emptyList(), heard);
+        assertEquals("the button was not pressed", Collections.emptyList(), heard);
     }
 
     @Test public void aClosedCardHandsTheScreenReaderBackUnlessItWentOn() {
         List<String> back = new ArrayList<>();
-        DockHintCard card = new DockHintCard(view, hint -> { });
+        DockHintCard card = new DockHintCard(view);
         card.show(fitHint(), new Rect(20, 700, 60, 740), false, () -> back.add("back"));
         card.dismiss();
         ShadowLooper.idleMainLooper();

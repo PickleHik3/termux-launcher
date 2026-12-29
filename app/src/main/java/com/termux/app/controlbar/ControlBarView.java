@@ -289,12 +289,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         /** The carried button was let go, or taken away ({@code canceled}): it goes back. */
         default void onItemDrop(boolean canceled) { }
 
-        /** The finger that raised the hint is at ({@code rawX}, {@code rawY}): whether it is on the hint's row. */
+        /** The finger that raised the hint is at ({@code rawX}, {@code rawY}): whether it is on the hint's pictures. */
         default boolean onHintMove(float rawX, float rawY) {
             return false;
         }
 
-        /** The finger that raised the hint lifted: the row under it is chosen, else the hint stays a while. */
+        /** The finger that raised the hint lifted: the pictures under it play again, else the hint stays a while. */
         default void onHintLift() {
         }
 

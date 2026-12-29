@@ -25586,7 +25586,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setWeatherLocation(this::weatherNeedsLocation, this::askWeatherLocation);
         mControlBar.setNotificationsOpener(this::openDockNotifications);
         mControlBar.setOverviewAhead(() -> overview().prepareOpen());
-        mControlBar.setEditDock(this::openDockEditor);
         mControlBar.setCueStore(new com.termux.app.controlbar.DockCue.Store() {
             @Nullable @Override public String read() {
                 return mPreferences == null ? null : mPreferences.getTrmxDockCuesShown();
