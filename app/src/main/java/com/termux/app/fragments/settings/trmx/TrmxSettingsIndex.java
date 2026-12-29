@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.editmode.EditModeController;
 import com.termux.app.editmode.EditModeDoor;
 import com.termux.app.fragments.settings.EditModeSearch;
+import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsSearchIndex;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.R;
@@ -138,9 +139,13 @@ final class TrmxSettingsIndex {
                 if (page.className.equals(TrmxSettingsTree.hostedPage(route.group))) continue;
                 trail.append(SettingsSearchIndex.PATH_SEPARATOR).append(context.getString(page.titleRes));
             }
+            // A setting whose only row is on one of these pages (the AI page switch, on the Assistant's)
+            // is found as that setting: the hit shows its value and the Assistant's links reach it.
+            String id = row.key == null ? null : RegistryPreferenceDataStore.ROWS.get(row.key);
+            if (id != null && TrmxSettingsTree.setting(id) != null) id = null;
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.PAGE_ROW, row.title,
                 row.breadcrumb, note(context, trail.toString(), route.group, homeOff), route.group,
-                null, screenClass, row.key));
+                id, screenClass, row.key));
         }
         // Edit mode's door and controls, each opening edit mode on its card (#454). Home's card
         // hides under Use as Terminal only, and its hits say so.

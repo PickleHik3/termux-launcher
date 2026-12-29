@@ -2861,9 +2861,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, tienda, instalar, programas, binarios, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">IA en el dispositivo</string>
     <string name="help_topic_ai_summary">Los modelos se ejecutan en el teléfono, y los programas de la terminal los usan como cualquier servicio compatible con OpenAI.</string>
-    <string name="help_topic_ai_action">Abre Ajustes, Funciones de IA, Añadir un modelo, para descargar un modelo.</string>
+    <string name="help_topic_ai_action">Abre Ajustes, IA, Añadir un modelo, para descargar un modelo.</string>
     <string name="help_topic_ai_step1">Ejecuta tai en una terminal para hablar con el modelo cargado.</string>
-    <string name="help_topic_ai_step2">Funciones de IA muestra tus modelos. Abre uno para ver si está cargado.</string>
+    <string name="help_topic_ai_step2">Ajustes › IA muestra tus modelos. Abre uno para ver si está cargado.</string>
     <string name="help_topic_ai_aliases">ia, ai, ia en el dispositivo, modelo, llm, tai, local, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">Apps gráficas</string>
     <string name="help_topic_gui_apps_summary">Las apps gráficas del repositorio termux-x11 se abren en la ventana de Display.</string>

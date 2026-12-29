@@ -2826,9 +2826,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, store, installieren, programme, binaries, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">KI auf dem Gerät</string>
     <string name="help_topic_ai_summary">Modelle laufen auf dem Handy, und Programme im Terminal erreichen sie wie jeden OpenAI-kompatiblen Dienst.</string>
-    <string name="help_topic_ai_action">Öffne Einstellungen, KI-Funktionen, Modell hinzufügen, um ein Modell herunterzuladen.</string>
+    <string name="help_topic_ai_action">Öffne Einstellungen, KI, Modell hinzufügen, um ein Modell herunterzuladen.</string>
     <string name="help_topic_ai_step1">Führe tai in einem Terminal aus, um mit dem geladenen Modell zu sprechen.</string>
-    <string name="help_topic_ai_step2">„KI-Funktionen“ zeigt deine Modelle. Öffne eines, um zu sehen, ob es geladen ist.</string>
+    <string name="help_topic_ai_step2">Einstellungen › KI zeigt deine Modelle. Öffne eines, um zu sehen, ob es geladen ist.</string>
     <string name="help_topic_ai_aliases">ki, ai, ki auf dem gerät, modell, llm, tai, lokal, endpunkt, gemma</string>
     <string name="help_topic_gui_apps_title">GUI-Apps</string>
     <string name="help_topic_gui_apps_summary">Grafische Apps aus dem termux-x11-Repository öffnen im Display-Fenster.</string>

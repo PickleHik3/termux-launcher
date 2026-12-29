@@ -28,7 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Settings › AI features › Assistant: everything that is the Assistant's alone. Whether it has a page
+ * Settings › AI › Assistant: everything that is the Assistant's alone. Whether it has a page
  * (the setting Settings › Home also shows), the model it runs on, what it may do, how it answers, and
  * its chats. What it may do and how it answers apply while an online model answers as an agent
  * ({@link AssistantAgentRows}), and show only then.

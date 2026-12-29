@@ -19,7 +19,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-/** Settings › AI features › Assistant, as an answer that starts now reads it. */
+/** Settings › AI › Assistant, as an answer that starts now reads it. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class AssistantAgentSettingsTest {

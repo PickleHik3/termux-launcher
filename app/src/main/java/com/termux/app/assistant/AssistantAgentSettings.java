@@ -15,7 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Settings › AI features › Assistant, as an agent's answer reads it. Every value is looked up when
+ * Settings › AI › Assistant, as an agent's answer reads it. Every value is looked up when
  * it is asked for, which is when an answer starts, so a change holds from the next question on.
  */
 final class AssistantAgentSettings {

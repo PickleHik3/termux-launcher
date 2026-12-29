@@ -32,7 +32,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
-/** AI features: what the page says before and after an online model is set up. */
+/** Settings › AI: what the page says before and after an online model is set up. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class TaiPreferencesFragmentTest {

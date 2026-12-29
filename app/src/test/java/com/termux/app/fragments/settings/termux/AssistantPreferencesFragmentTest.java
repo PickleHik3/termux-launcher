@@ -36,7 +36,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
-/** AI features › Assistant: the rows that are the Assistant's alone. */
+/** AI › Assistant: the rows that are the Assistant's alone. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class AssistantPreferencesFragmentTest {

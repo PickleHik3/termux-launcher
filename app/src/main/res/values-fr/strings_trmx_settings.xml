@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="trmx_settings_group_home">Accueil</string>
-    <string name="trmx_settings_group_home_summary">Pages d’accueil, icônes, tiroir, notifications et page IA</string>
+    <string name="trmx_settings_group_home_summary">Pages d’accueil, icônes, tiroir et notifications</string>
     <string name="trmx_settings_group_gestures">Gestes</string>
     <string name="trmx_settings_group_gestures_summary">Balayages et appuis sur le Dock, l’accueil et le terminal</string>
     <string name="trmx_settings_heading_gestures_dock">Dock</string>
@@ -9,7 +9,7 @@
     <string name="trmx_settings_heading_gestures_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Fenêtres, terminaux et applis Linux</string>
-    <string name="trmx_settings_group_ai">Fonctions d’IA</string>
+    <string name="trmx_settings_group_ai">IA</string>
     <string name="trmx_settings_group_ai_summary">Modèles en ligne et locaux, et ce qui les utilise</string>
     <string name="trmx_settings_group_keyboard">Clavier et saisie</string>
     <string name="trmx_settings_group_keyboard_summary">Claviers, touches supplémentaires et dictée</string>

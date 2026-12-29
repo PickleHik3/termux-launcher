@@ -76,14 +76,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * AI features › Models: gets, downloads and manages every model on this phone (tai-device-tiers
+ * AI › Models: gets, downloads and manages every model on this phone (tai-device-tiers
  * spec §4), as one of three pages. <b>Add a model</b>: the device line, the live Downloads with pause,
  * resume, "start now", retry and cancel, the online model while none is set up, what the catalogue
  * offers, and the link bar for any other model. <b>One model's page</b>, opened from its row on AI
  * features: the model with the functions that use it and its controls, and Stop or Unload while it
  * is in memory. <b>All models</b>: every installed one with the downloads and the model in memory, for
  * a phone with more than the hub lists, and where a download's notification lands.
- * Which function uses what is chosen on AI features.
+ * Which function uses what is chosen on Settings › AI.
  *
  * <p>A plain {@link Fragment} over a RecyclerView rather than a preference screen: the rows are
  * nested cards with several live controls each (a bar, two round buttons, a pill), the top has a
@@ -229,7 +229,7 @@ public class TaiModelCentreFragment extends Fragment
         }
     }
 
-    /** Opens one installed model's page from AI features; the page names itself after the model. */
+    /** Opens one installed model's page from Settings › AI; the page names itself after the model. */
     static void openModel(@Nullable Activity activity, @NonNull String modelId) {
         if (!(activity instanceof SettingsActivity)) return;
         Bundle arguments = arguments(PLACE_MODEL);
@@ -590,7 +590,7 @@ public class TaiModelCentreFragment extends Fragment
         } else {
             Set<String> busy = addDownloads(context, items, null);
             addBanners(context, items);
-            // Nothing to download, so it leads; once set up it is a row on AI features.
+            // Nothing to download, so it leads; once set up it is a row on Settings › AI.
             if (!new TaiRemoteSettings(context).isConfigured()) {
                 addAction(items, ACTION_ONLINE, R.string.tai_remote_screen_title, R.string.tai_add_online_summary);
             }

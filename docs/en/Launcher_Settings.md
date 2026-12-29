@@ -6,7 +6,7 @@ to the page that explains it.
 
 From 2.0, Settings holds behaviour only: anything you can see (glass, colours, sizes, the
 wallpaper, the Dock's rows and keys) is changed where it is, in [edit mode](Edit_Mode.md). Settings
-is grouped by place: **Home**, **Gestures**, **Workspace**, **AI features**, **Keyboard & input**
+is grouped by place: **Home**, **Gestures**, **Workspace**, **AI**, **Keyboard & input**
 and **System**. **Edit**, above them, opens edit mode.
 
 Open Settings by touching and holding an empty area of Home and tapping **Settings**, from the command palette,
@@ -18,13 +18,13 @@ pieces your Linux apps are missing. Tap it to finish, or to stop being told.
 reset.
 
 ## Home
-<!-- asked: how do i set a wallpaper | home settings are hidden | wallpaper parallax | how do I turn off the AI page | how do I turn on the AI page -->
+<!-- asked: how do i set a wallpaper | home settings are hidden | wallpaper parallax -->
 
-"Home pages, icons, drawer, notifications and AI page".
+"Home pages, icons, drawer and notifications".
 
-- **Home pages**: **AI page**, the Assistant as a page left of Home's first page. See
-  [On-device AI](On_Device_AI.md). **Lock Home layout** keeps icons and widgets from being moved by
-  accident. See [Lock Home](Home_Screen_And_Apps.md#lock-home).
+- **Home pages**: **Lock Home layout** keeps icons and widgets from being moved by
+  accident. See [Lock Home](Home_Screen_And_Apps.md#lock-home). The **AI page** switch is under
+  [AI](#ai) › **Assistant**.
 - **Icons and labels**: **Labels**, **Label size**, **Two-line labels**, **Label shadow**,
   **Folders**, **Monochrome icons**, and **Icon pack**, which opens edit mode. See
   [Home screen and apps](Home_Screen_And_Apps.md).
@@ -74,11 +74,12 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
   [Command palette and actions](Command_Palette_And_Actions.md).
 - **Camera cutout**: **Camera cutout** (**Automatic** or **Custom**) and **Room around the camera**.
 
-## AI features
-<!-- asked: how do i use ai assistant | online assistant wont answer | assistant settings -->
+## AI
+<!-- asked: how do i use ai assistant | online assistant wont answer | assistant settings | how do I turn off the AI page | how do I turn on the AI page -->
 
 **Features**: the Assistant, dictation, Read aloud and the others, each with what it does and where it
-runs. **Models**: a row for each model you have, **Add a model**, and which goes first. The rest is under
+runs. **Assistant** opens its own page, which starts with **AI page**: the switch that adds the Assistant
+as a page left of Home's first page, or takes it away. **Models**: a row for each model you have, **Add a model**, and which goes first. The rest is under
 **Advanced**.
 See [On-device AI](On_Device_AI.md). With an online model the Assistant can also
 [run commands for you](On_Device_AI.md#let-the-assistant-run-commands).
@@ -168,7 +169,7 @@ an export that was cut short.
 **Import AI models** adds them back, on this phone or a new one: pick the `Termux Launcher models`
 folder (or one model's folder inside it). Each model returns under its own name with its
 settings, so the features that used it pick it up again. A model already on the phone is left as
-it is. The same folder import is under **AI features → Add a model**, in the link bar's menu.
+it is. The same folder import is under **AI → Add a model**, in the link bar's menu.
 
 Import your settings first, then your models.
 

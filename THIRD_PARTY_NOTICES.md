@@ -284,7 +284,7 @@ and removes it again if another profile wins.
 
 Nothing in this section ships inside the APK. Each model is downloaded from Hugging Face, pinned to
 the revision recorded in `app/src/main/java/com/termux/ai/TaiModelCatalog.java`, only when the user
-installs it in **Settings > AI features > Add a model**, and runs on the phone in the app's own runtime
+installs it in **Settings > AI > Add a model**, and runs on the phone in the app's own runtime
 process. The page shows each model's license before the download. Models the user imports
 by URL or from a file remain under the terms of their own model cards.
 

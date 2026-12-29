@@ -57,7 +57,7 @@ The token is a startup-generated random secret stored owner-only at `~/.launcher
 ### Token-optional toggle (localhost only)
 <!-- asked: how do i turn off the api token requirement | lan access turns itself off after twelve hours | require api token -->
 
-A setting **Require API token** (default **on**) lives in **Settings → AI features → Advanced → Local API**, beside **LAN access** (whose summary says it "turns itself off after 12 hours"). When turned **off**, requests from localhost need no token — any placeholder API key (or none) works. This is convenient for local CLI clients that cannot easily read the token file.
+A setting **Require API token** (default **on**) lives in **Settings → AI → Advanced → Local API**, beside **LAN access** (whose summary says it "turns itself off after 12 hours"). When turned **off**, requests from localhost need no token — any placeholder API key (or none) works. This is convenient for local CLI clients that cannot easily read the token file.
 
 - `GET /` and `OPTIONS` never require auth, regardless of the toggle.
 - **LAN bind mode always requires the token**, no matter the toggle state. Anyone who can reach a LAN-exposed endpoint and does not present the token gets `401`.
@@ -1205,7 +1205,7 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
 ### Token errors (`401`)
 <!-- asked: how do i fix 401 token error | token rotation did not work | fix 401 -->
 - Read the current token: `cat ~/.launcherctl/token`.
-- Rotate it with `POST /v1/auth/rotate` or from **Settings → AI features → Advanced → Local API → API base URL → Recreate token**, then re-run your command.
+- Rotate it with `POST /v1/auth/rotate` or from **Settings → AI → Advanced → Local API → API base URL → Recreate token**, then re-run your command.
 - If you turned **Require API token** off, confirm you are still on `localhost` bind mode — LAN mode always requires the token.
 
 ### `Connection refused`

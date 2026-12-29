@@ -176,7 +176,7 @@ public final class TrmxSettingsTree {
         return "terl_heading_" + R.string.trmx_settings_heading_linux_apps;
     }
 
-    /** The page v1 already has for a group, opened as the group's own page: AI features, for AI. */
+    /** The page v1 already has for a group, opened as the group's own page: Settings › AI, for AI. */
     @Nullable
     public static String hostedPage(@NonNull Group group) {
         return group == Group.AI ? PAGES + "TaiPreferencesFragment" : null;
@@ -276,12 +276,11 @@ public final class TrmxSettingsTree {
     }
 
     static {
-        // Home: what Home is and holds. Home pages are arranged in edit mode (the Home card);
-        // the AI page stands left of Home 1 (ADR 0043).
+        // Home: what Home is and holds. Home pages are arranged in edit mode (the Home card).
+        // The AI page, left of Home 1 (ADR 0043), is switched on Settings › AI › Assistant.
         group(Group.HOME);
         // Home is chosen in Overview ("Set as home" on a Home page or Workspace 1); no row here.
         heading(R.string.trmx_settings_heading_home_pages);
-        row(SettingDeclarations.HOME_AI_PAGE.id);
         row(SettingDeclarations.HOME_LOCK_LAYOUT.id);
         heading(R.string.trmx_settings_heading_icons_labels);
         row(SettingDeclarations.HOME_LABELS.id);
@@ -365,7 +364,7 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.CUTOUT_MODE.id, R.array.trmx_settings_cutout_labels);
         row(SettingDeclarations.CUTOUT_INSET.id);
 
-        // AI: the group is the AI features page itself.
+        // AI: the group is Settings › AI itself.
         group(Group.AI);
 
         // Keyboard & input: every keyboard setting, the shortcuts and the keyboard over the display.

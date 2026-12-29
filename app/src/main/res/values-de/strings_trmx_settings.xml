@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="trmx_settings_group_home">Home</string>
-    <string name="trmx_settings_group_home_summary">Home-Seiten, Symbole, Drawer, Benachrichtigungen und KI-Seite</string>
+    <string name="trmx_settings_group_home_summary">Home-Seiten, Symbole, Drawer und Benachrichtigungen</string>
     <string name="trmx_settings_group_gestures">Gesten</string>
     <string name="trmx_settings_group_gestures_summary">Wischen und Tippen auf Dock, Home und Terminal</string>
     <string name="trmx_settings_heading_gestures_dock">Dock</string>
@@ -9,7 +9,7 @@
     <string name="trmx_settings_heading_gestures_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Fenster, Terminals und Linux-Apps</string>
-    <string name="trmx_settings_group_ai">KI-Funktionen</string>
+    <string name="trmx_settings_group_ai">KI</string>
     <string name="trmx_settings_group_ai_summary">Online- und lokale Modelle und was sie nutzt</string>
     <string name="trmx_settings_group_keyboard">Tastatur &amp; Eingabe</string>
     <string name="trmx_settings_group_keyboard_summary">Tastaturen, Zusatztasten und Diktat</string>
