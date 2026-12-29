@@ -207,11 +207,12 @@ encodes; keep them if it changes.
   was read, then takes `--edition-diff-ok`. They are never pushed or merged anywhere; their tags
   carry the commits.
 - **The base's unit tests and lint gate the cut.** CI runs the whole suite, then Android lint, on
-  `v2-redesign` nightly, not per push (`.github/workflows/unit_tests.yml`, started by `main`'s
-  `nightly_unit_tests.yml`); the script reads the result for the base commit
+  `v2-redesign` nightly and after a merge at most every four hours, not per push
+  (`.github/workflows/unit_tests.yml`, started by `main`'s `nightly_unit_tests.yml` and
+  `scripts/unit-tests-start.sh`); the script reads the result for the base commit
   (`scripts/unit-tests-status.sh`). Red stops it
   (`--suite-red-ok` only on the developer's word); none or still running is a warning to settle
-  before `--publish`: a base merged since the last night has no run until one is started with
+  before `--publish`: a base merged since the last run has none until one is started with
   `gh workflow run unit_tests.yml --repo PickleHik3/termux-launcher --ref v2-redesign`.
 - **Pong's build gates the publish.** The script reads pong's launcher version through `ad`
   (`PONG_DEVICE`, default pong): `scripts/pong-install.sh` and `dev-install.sh` name a build
