@@ -1477,7 +1477,7 @@ public final class ControlBarLayout {
      * Workspaces out over the falling keys and again as they landed (pong 12-16: 69, 60, 85 rows).
      */
     private int stoodOnPx() {
-        if (keyboardGoingDown()) {
+        if (keyboardLeavesWorkspaces()) {
             return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackDrawnPx(),
                 com.termux.app.place.KeyboardScene.keyboardTranslationPx(0f, heldKeysPx()), 0);
         }
@@ -1492,6 +1492,16 @@ public final class ControlBarLayout {
     private boolean keyboardGoingDown() {
         Stack stack = mLauncher.stack();
         return mLauncher.launcherKeyboardShown() && stack.keyboardGoingDown() && !stack.keyboardFloating();
+    }
+
+    /**
+     * The Workspaces are laid out as with the keyboard down: it is on its way there, or up for the app
+     * drawer's search, which takes it along ({@link Stack#drawerSearchHasKeyboard}).
+     */
+    private boolean keyboardLeavesWorkspaces() {
+        Stack stack = mLauncher.stack();
+        return keyboardGoingDown() || mLauncher.launcherKeyboardShown() && stack.drawerSearchHasKeyboard()
+            && !stack.keyboardFloating();
     }
 
     /** The keyboard's keys' height the down rest sinks the stack by ({@link Stack#keyboardKeysPx}). */
@@ -1638,7 +1648,8 @@ public final class ControlBarLayout {
      * Whether the Workspaces stay as they lie through this pass: Home holds them, or the keyboard is
      * up for the app drawer's search, which goes with the drawer. Laid out over that keyboard the
      * panes jumped behind the opening drawer, and their shells were resized twice for nothing. A
-     * turn under the open drawer lays them out again.
+     * turn under the open drawer lays them out again, with the room they have once it is gone
+     * ({@link #keyboardLeavesWorkspaces}).
      */
     private boolean workspacesStay() {
         return workspacesHeld() || mWorkspacesLaidOut && mLauncher.stack().drawerSearchHasKeyboard()
@@ -1747,7 +1758,7 @@ public final class ControlBarLayout {
         // the keyboard going down under it resize nothing. The room follows once it shuts.
         if (mBar.paletteOpen() && mRestRoomPx > 0) return;
         // The rows of the rest the keyboard is going to, as the bottom below.
-        boolean typing = typingFor(mTypingSeen && !keyboardGoingDown());
+        boolean typing = typingFor(mTypingSeen && !keyboardLeavesWorkspaces());
         mRestRoomPx = form.isRail() ? 0 : thicknessPx(form, typing);
         if (workspacesStay()) return;
         boolean ahead = homeAnywhere();
@@ -1760,7 +1771,7 @@ public final class ControlBarLayout {
         // own stand does (stoodOnPx): the Workspaces take the room it gives back as it starts to
         // fall, under its keys, and are cut at its top while it falls (SlideFloor). Laid out at its
         // up rest they stood short over bare wallpaper until it landed (pong 12-19).
-        int bottom = keyboardGoingDown() ? downRestBottomPx(floor, side) : settledBottomPx(floor, side);
+        int bottom = keyboardLeavesWorkspaces() ? downRestBottomPx(floor, side) : settledBottomPx(floor, side);
         if (params.height == height && params.bottomMargin == bottom && params.leftMargin == side
             && params.rightMargin == side) return;
         params.height = height;

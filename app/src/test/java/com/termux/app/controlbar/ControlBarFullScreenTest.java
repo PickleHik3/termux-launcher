@@ -990,8 +990,10 @@ public class ControlBarFullScreenTest {
         // The phone turned round under the open drawer: they lie clear of the camera's new side.
         host.setPadding(0, 0, 90, 0);
         layout.sync();
+        lay(host);
         assertEquals("turned, the panes are laid out again", -90,
             ((RelativeLayout.LayoutParams) workspaces.getLayoutParams()).rightMargin);
+        assertEquals("with the room they have once the drawer is gone", height, workspaces.getHeight());
         host.setPadding(0, 0, 0, 0);
         layout.sync();
 
