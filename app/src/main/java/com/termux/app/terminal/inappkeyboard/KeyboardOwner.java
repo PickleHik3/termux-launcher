@@ -26,7 +26,10 @@ import androidx.annotation.Nullable;
  * <p>Some places put the keyboard out of sight for a while and give it back by themselves
  * ({@link Away}, a park): Home arriving in front of a Workspace, the drawer's list scrolling, a
  * hardware keyboard attached. The owner stays while it is parked, so the place's return brings it
- * back as its raiser left it; that raiser ending meanwhile drops the park.</p>
+ * back as its raiser left it; that raiser ending meanwhile drops the park. Yours away for Home is
+ * only lent to what raises it there (the drawer's search, the palette, a field): it is that thing's
+ * while it is up and goes back to its park when that ends. Claim it, or leave Home with it up, and
+ * it is yours again; the keyboard key takes it away for good.</p>
  *
  * <p><b>The one record.</b> This owner is the only record of up or down, parked where, and whose;
  * the keyboard keeps none of its own. It works in two phases: the keyboard asks what an
@@ -41,7 +44,9 @@ import androidx.annotation.Nullable;
  * <ul>
  *   <li><b>A.</b> The owner is set exactly while the keyboard is up or parked; a parked keyboard
  *   is down. A show that names no raiser is yours (a parked keyboard coming back keeps its
- *   raiser), and a parked keyboard you raised stays yours whoever brings it back; every hide but a park clears the owner. Home, the drawer's list and a hardware
+ *   raiser), and one of yours the drawer's list or a hardware keyboard parked stays yours whoever
+ *   brings it back; every hide but a park clears the owner, or gives a lent keyboard back to Home's
+ *   park ({@link #handsBack}). Home, the drawer's list and a hardware
  *   keyboard are parks (they give it back by themselves); the wall's page change, a person's
  *   hide, switching the keyboard off or disabling it in settings, and the teardown are ends (only
  *   a person, or a show of its own, raises it again). A hide of a keyboard already down changes
@@ -50,7 +55,7 @@ import androidx.annotation.Nullable;
  *   <li><b>B.</b> Only a keyboard you raised outlives the activity ({@link #restoreState},
  *   {@link #restore}): a field, an entry or the drawer's search died with it, and its own focus
  *   event raises the keyboard again.</li>
- *   <li><b>C.</b> {@link #memory()} is {@link Memory#DOWN} unless the owner is you.</li>
+ *   <li><b>C.</b> {@link #memory()} is {@link Memory#DOWN} unless the owner is you, or yours is lent.</li>
  * </ul>
  */
 public final class KeyboardOwner {
@@ -182,6 +187,15 @@ public final class KeyboardOwner {
     @NonNull private Away mAway = Away.NONE;
     /** Up, or heading up in a move; the keyboard confirms every change of it. */
     private boolean mUp;
+    /** Yours away for Home, lent to what raised it there ({@link #mOwner}, never you while this is set). */
+    private boolean mLent;
+    /** The hide that gave a lent keyboard back as a move still to land; its landing is no hide of its own. */
+    @Nullable private TermuxInAppKeyboard.HideReason mGivingBack;
+
+    /** Whether the keyboard is yours away for Home, lent to what raised it there. */
+    boolean lent() {
+        return mLent;
+    }
 
     /** Who raised the keyboard up now (or parked); null when it is down by you or nobody. */
     @Nullable
@@ -215,6 +229,7 @@ public final class KeyboardOwner {
                 if (!mUp) return Do.SHOW;
                 // Up already: you claim it, so its raiser's end no longer lowers it.
                 mOwner = Raiser.USER;
+                mLent = false;
                 return Do.NOTHING;
             case PUT_AWAY:
                 if (mUp) return Do.HIDE;
@@ -249,7 +264,10 @@ public final class KeyboardOwner {
                 // Parked for a hardware keyboard already: away for Home now, so the hardware
                 // keyboard going on Home brings nothing back; the Workspace's return does (and
                 // parks it for the hardware keyboard again if that is still there).
-                if (mAway == Away.HARDWARE) mAway = Away.HOME;
+                if (mAway == Away.HARDWARE) {
+                    if (mLent) endRaise();
+                    else mAway = Away.HOME;
+                }
                 return Do.NOTHING;
             case HOME_TERMINAL_PUT_AWAY:
                 // Whoever raised it: the keyboard follows the focus you ended. Down already (or
@@ -259,6 +277,11 @@ public final class KeyboardOwner {
                 // A place parks whoever's keyboard is up; one down has nothing to park.
                 return mUp ? Do.HIDE : Do.NOTHING;
             case HOME_LEFT:
+                // Lent and still up (or parked since): it is where you had it, so yours again.
+                if (mLent) {
+                    mOwner = Raiser.USER;
+                    mLent = false;
+                }
                 return unpark(Away.HOME);
             case DRAWER_CLOSED:
                 return unpark(Away.DRAWER);
@@ -356,6 +379,7 @@ public final class KeyboardOwner {
         if (arrived.equals(mRaisedOn)) return PageChange.ARRIVING;
         if (!left.equals(mRaisedOn) || !arrivingWantsKeyboard) return PageChange.PLACE;
         mOwner = Raiser.USER;
+        mLent = false;
         mRaisedOn = null;
         return PageChange.HANDOVER;
     }
@@ -366,7 +390,7 @@ public final class KeyboardOwner {
         if (mOwner != raiser) return Do.NOTHING;
         if (mUp) return Do.HIDE;
         // Parked: forgotten, so the place's return brings nothing back.
-        forget();
+        endRaise();
         return Do.NOTHING;
     }
 
@@ -449,18 +473,22 @@ public final class KeyboardOwner {
             case APPLIED:
             case DEFERRED:
                 if (mUp) {
-                    if (claims || mOwner == null) mOwner = Raiser.USER;
+                    if (claims || mOwner == null) {
+                        mOwner = Raiser.USER;
+                        mLent = false;
+                    }
                 } else {
-                    mOwner = raiserFromDown(raiser);
+                    raisedFromDown(raiser);
                     mRaisedOn = mPlaces.placeNow();
                 }
                 mUp = true;
                 mAway = Away.NONE;
+                mGivingBack = null;
                 return;
             case REFUSED_FOR_HARDWARE:
                 if (mUp) return;
                 // Down for the hardware keyboard, the raiser's until it goes.
-                mOwner = raiserFromDown(raiser);
+                raisedFromDown(raiser);
                 mRaisedOn = mPlaces.placeNow();
                 mAway = Away.HARDWARE;
                 return;
@@ -471,11 +499,23 @@ public final class KeyboardOwner {
         }
     }
 
+    /** Sets whose a keyboard is that {@code raiser} brings up from down, and whether it is lent. */
+    private void raisedFromDown(@Nullable Raiser raiser) {
+        if (mOwner == Raiser.USER && mAway == Away.HOME && raiser != null && raiser != Raiser.USER) {
+            // Down on Home for you: what raises it here lowers it here, and the Workspace gets it back.
+            mOwner = raiser;
+            mLent = true;
+            return;
+        }
+        mOwner = raiserFromDown(raiser);
+        if (mOwner == Raiser.USER) mLent = false;
+    }
+
     /**
      * Who owns a keyboard a show naming {@code raiser} brings up from down (or parks for the
-     * hardware keyboard). A keyboard you raised that a place parked stays yours whoever brings it
-     * back (the drawer's search over a list that scrolled it away): you raised it, so only you
-     * lower it. Otherwise the raiser named; none named, a parked keyboard's own return keeps its
+     * hardware keyboard). A keyboard you raised that the drawer's list or a hardware keyboard
+     * parked stays yours whoever brings it back (the drawer's search over a list that scrolled it
+     * away): you raised it, so only you lower it. Otherwise the raiser named; none named, a parked keyboard's own return keeps its
      * owner, and a show from nothing is yours.
      */
     @NonNull
@@ -492,18 +532,39 @@ public final class KeyboardOwner {
                          @NonNull Outcome outcome) {
         if (outcome != Outcome.APPLIED && outcome != Outcome.DEFERRED) return;
         if (!mUp) {
+            if (reason == mGivingBack) {
+                mGivingBack = null;
+                return;
+            }
             // Down already: nothing changes, unless a person puts a parked keyboard away.
             if (isPersons(reason)) forget();
             return;
         }
         mUp = false;
         if (parkTo == Away.NONE) {
-            forget();
+            if (mLent && outcome == Outcome.DEFERRED && handsBack(reason)) mGivingBack = reason;
+            if (handsBack(reason)) endRaise();
+            else forget();
+            return;
+        }
+        if (parkTo == Away.HOME && mLent) {
+            endRaise();
             return;
         }
         // An up keyboard always has an owner (invariant A); a stray one is yours.
         if (mOwner == null) mOwner = Raiser.USER;
         mAway = parkTo;
+    }
+
+    /**
+     * Whether a hide for {@code reason} ends only what is typed into now, so a lent keyboard goes
+     * back to Home's park; the keyboard key, the setting off and a page change end it altogether.
+     */
+    private static boolean handsBack(@NonNull TermuxInAppKeyboard.HideReason reason) {
+        return reason == TermuxInAppKeyboard.HideReason.USER_EVENT
+            || reason == TermuxInAppKeyboard.HideReason.TOOL
+            || reason == TermuxInAppKeyboard.HideReason.FOCUS
+            || reason == TermuxInAppKeyboard.HideReason.DRAWER_SEARCH;
     }
 
     /** Whether a hide for {@code reason} is a person putting the keyboard away. */
@@ -554,8 +615,18 @@ public final class KeyboardOwner {
             || event == Event.HARDWARE_KEYBOARD_GONE;
     }
 
+    /** The raiser is done with a keyboard now down: nobody's, or yours away for Home again if it was lent. */
+    private void endRaise() {
+        boolean lent = mLent;
+        forget();
+        if (!lent) return;
+        mOwner = Raiser.USER;
+        mAway = Away.HOME;
+    }
+
     /** Down, nobody's, parked nowhere. */
     private void forget() {
+        mLent = false;
         mOwner = null;
         mRaisedOn = null;
         mAway = Away.NONE;
@@ -600,6 +671,7 @@ public final class KeyboardOwner {
      */
     @NonNull
     public Memory memory() {
+        if (mLent) return Memory.UP_AWAY_HOME;
         if (mOwner != Raiser.USER) return Memory.DOWN;
         if (mAway == Away.HOME) return Memory.UP_AWAY_HOME;
         // The drawer is gone after a restart, and a hardware keyboard is looked at again: what
@@ -638,6 +710,7 @@ public final class KeyboardOwner {
             return false;
         }
         mOwner = Raiser.USER;
+        mLent = false;
         mAway = away == Away.HOME ? Away.HOME : Away.NONE;
         mUp = mAway == Away.NONE;
         return mUp;

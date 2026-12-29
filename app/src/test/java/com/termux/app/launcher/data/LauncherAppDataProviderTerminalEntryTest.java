@@ -97,6 +97,20 @@ public class LauncherAppDataProviderTerminalEntryTest {
             strongestColour(LauncherAppDataProvider.artworkFor(context, entry)));
     }
 
+    /** A Linux app that brings no icon was a bare white glyph, lost on a light drawer. */
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void aLinuxAppWithoutAnIconStandsOnAColouredPlate() {
+        AppRef ref = com.termux.app.x11.X11Apps.ref("brings-no-icon");
+        android.graphics.drawable.Drawable icon = LauncherAppDataProvider.artworkFor(context,
+            new LauncherAppEntry(ref, "No icon", null));
+
+        assertTrue("cut to the phone's icon shape: " + icon,
+            icon instanceof android.graphics.drawable.AdaptiveIconDrawable);
+        float[] plate = new float[3];
+        android.graphics.Color.colorToHSV(strongestColour(icon), plate);
+        assertTrue("dark enough for its white mark: " + plate[2], plate[2] < 0.9f);
+    }
+
     /** The colour of {@code icon}'s first fully opaque pixel; 0 when it has none. */
     private static int strongestColour(android.graphics.drawable.Drawable icon) {
         android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(48, 48,

@@ -1193,6 +1193,25 @@ public final class AppShelf {
     }
 
     /**
+     * {@link #bindRenderedIcon(ImageView, LauncherAppEntry, int)} in a place written in {@code ink}:
+     * the launcher's own entries, bare glyphs, wear it there, as they do in every other list.
+     */
+    public void bindRenderedIcon(@NonNull ImageView view, @NonNull LauncherAppEntry entry, int sizePx,
+                                 @androidx.annotation.ColorInt int ink) {
+        if (!LauncherEntries.wearsGlyph(entry)) {
+            bindRenderedIcon(view, entry, sizePx);
+            return;
+        }
+        AsyncIconBinder.cancel(view);
+        view.setImageDrawable(LauncherAppDataProvider.artworkFor(getContext(), entry, ink));
+    }
+
+    /** Whether {@code ref} is an app or entry there is now, one of the launcher's own that is off left out. */
+    public boolean isListedNow(@NonNull AppRef ref) {
+        return resolveRef(ref) != null;
+    }
+
+    /**
      * Renders {@code entries} at {@code sizePx} on the worker ahead of their cells, so a page
      * about to be shown binds from the cache. Capped at {@link AsyncIconBinder#MAX_PREFETCH}.
      */
@@ -2133,6 +2152,9 @@ public final class AppShelf {
         int popupIconSize = deckGrid != null ? dp(deckGrid.iconDp)
             : computeFolderPopupIconSize(rows, cols, screenW, screenH);
         int cellSize = deckGrid != null ? dp(deckGrid.cellDp) : popupIconSize + dp(8);
+        int overlayBase = folder.tintOverrideEnabled ? (folder.tintColor & 0x00FFFFFF) : (inheritedTintColor & 0x00FFFFFF);
+        // The panel's ink, as Home's folder popup takes it: legible on this glass in every look.
+        int ink = com.termux.app.launcher.folder.FolderPanelInk.resolve(getContext(), menuTheme, overlayBase);
 
         RecyclerView grid = new RecyclerView(getContext());
         grid.setLayoutManager(new GridLayoutManager(getContext(), cols));
@@ -2152,7 +2174,7 @@ public final class AppShelf {
                 ViewGroup root = (ViewGroup) holder.itemView;
                 root.removeAllViews();
                 View button = createPopupEntryButton(folderEntries.get(position), popupIconSize,
-                    popupFolderId);
+                    popupFolderId, ink);
                 root.addView(button, new FrameLayout.LayoutParams(popupIconSize, popupIconSize,
                     Gravity.CENTER));
             }
@@ -2171,11 +2193,8 @@ public final class AppShelf {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(4), dp(2), dp(4), dp(4));
 
-        int overlayBase = folder.tintOverrideEnabled ? (folder.tintColor & 0x00FFFFFF) : (inheritedTintColor & 0x00FFFFFF);
         FolderRenameTitleView title = new FolderRenameTitleView(getContext());
-        // The panel's ink, as Home's folder popup takes it: legible on this glass in every look.
-        title.setTextColor(com.termux.app.launcher.folder.FolderPanelInk.resolve(getContext(),
-            menuTheme, overlayBase));
+        title.setTextColor(ink);
         title.bind(new FolderRenameModel(TextUtils.isEmpty(folder.title) ? getContext().getString(R.string.folder_unnamed) : folder.title),
             false);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -4351,10 +4370,10 @@ public final class AppShelf {
     private int drawerTileInk = android.graphics.Color.TRANSPARENT;
 
     private View createPopupEntryButton(@NonNull LauncherAppEntry entry, int sizePx,
-                                        @NonNull String sourceFolderId) {
+                                        @NonNull String sourceFolderId, @androidx.annotation.ColorInt int ink) {
         ImageButton button = new ImageButton(getContext());
-        bindRenderedIcon(button, entry, sizePx);
-        button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        bindRenderedIcon(button, entry, sizePx, ink);
+        button.setScaleType(ImageView.ScaleType.FIT_CENTER);
         button.setAdjustViewBounds(true);
         button.setPadding(0, 0, 0, 0);
         button.setBackgroundColor(0x00000000);

@@ -14826,7 +14826,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home floats are laid out between the status bar and the dock, and lifted over the
         // keyboard: they hear the stack's rows from this pass.
         Trace.beginSection("KeyboardGeometry.homeFloats");
-        mHomeFloatKeyboardShown = state.keyboardShown;
+        mHomeFloatKeyboardShown = state.keyboardShown && !drawerSearchHasKeyboard();
         mHomeFloatImePushPx = room.homeFloatImePushPx;
         // Which side's rest has its keyboard up, for a crossing's two ends. In front of the AI page
         // neither is asked: it is no side of the seam.
@@ -15061,7 +15061,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** {@code place}'s wall inset at its own rest, under the bar where it stands under one. */
     private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind place) {
         // The room and the bar's form on it read the same keyboard: the rest's own.
-        boolean keyboardUp = sideRestKeyboardUp(place);
+        boolean keyboardUp = sideRestKeyboardUp(place) && !drawerSearchHasKeyboard();
         int room = mRestRoom.px(place, keyboardUp);
         // A rail stands beside the pages, not under them (the wall's side inset, #427).
         if (mControlBar == null || (mControlBarLayout == null ? mControlBar.form().isRail()
@@ -16069,9 +16069,36 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return dpToPx(windowsCornersDp());
         }
 
+        @Override public void endCoveredContentAt(float bottomPx) {
+            endAt(mTilingDesktop == null ? null : mTilingDesktop.view(), bottomPx);
+            endAt(mPaneWallController == null ? null : mPaneWallController.wall(), bottomPx);
+        }
+
+        private final int[] mEndAt = new int[2];
+        private final Rect mEndClip = new Rect();
+
+        /** Cuts {@code covered} at {@code bottomPx} of the drawer's host; whole again for NaN. */
+        private void endAt(@Nullable View covered, float bottomPx) {
+            View drawer = hotView(R.id.app_drawer_host);
+            if (covered == null) return;
+            if (Float.isNaN(bottomPx) || drawer == null) {
+                if (covered.getClipBounds() != null) covered.setClipBounds(null);
+                return;
+            }
+            drawer.getLocationInWindow(mEndAt);
+            int bottom = Math.round(bottomPx) + mEndAt[1];
+            covered.getLocationInWindow(mEndAt);
+            mEndClip.set(0, 0, covered.getWidth(), Math.max(0, bottom - mEndAt[1]));
+            covered.setClipBounds(mEndClip);
+        }
+
         @Override public void setHomeContentAlpha(float alpha) {
-            View pane = hotView(R.id.widget_pane);
-            if (pane != null && pane.getAlpha() != alpha) pane.setAlpha(alpha);
+            // The wall's page, not the grid in it: the glass over Home holds a picture of the whole
+            // page and composites it at the page's alpha every frame. A fade inside the page is in
+            // that picture, which is taken again only once the finger has been still for a while: the
+            // drawer kept showing Home's widgets and dropped them after it had come to rest (12-29).
+            View page = mPaneWallController == null ? null : mPaneWallController.widgetsPage();
+            if (page != null && page.getAlpha() != alpha) page.setAlpha(alpha);
             // Home's A-Z column stands in the edge stack, not the pane: it fades with the rest of
             // Home, or it shows through the drawer's glass as a second rail.
             View azHost = hotView(R.id.place_az_bar_host);
@@ -21568,6 +21595,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         putKeyboardDownUnderDrawer();
     }
 
+    /**
+     * Whether the keyboard is up for the drawer's search alone, whose close lowers it. It takes no
+     * room from what the drawer covers: panes and Home's floats laid out over it jumped as the drawer
+     * opened.
+     */
+    private boolean drawerSearchHasKeyboard() {
+        return mInAppKeyboard != null
+            && mInAppKeyboard.owner().owner() == KeyboardOwner.Raiser.DRAWER_SEARCH;
+    }
+
     /** The app drawer while it is engaged (it owns the keyboard band then), else null. */
     @Nullable
     private com.termux.app.launcher.drawer.AppDrawerController drawerHoldingKeyboard() {
@@ -24896,7 +24933,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Keyboard up, the windows keep their places and the focused one takes the room (ADR 0048).
         // A floating keyboard lies over the windows and takes no room.
         mTilingDesktop.setKeyboardUp(() -> com.termux.app.tiling.KeyboardRoom.takesRoom(
-            isInAppKeyboardShown(), isKeyboardFloating(), isImeVisible()));
+            isInAppKeyboardShown() && !drawerSearchHasKeyboard(), isKeyboardFloating(), isImeVisible()));
         mTilingDesktop.setFullScreenGrowth(out -> {
             if (mControlBarLayout != null) mControlBarLayout.fullScreenGrowth(out);
         });
@@ -25881,6 +25918,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean launcherKeyboardShown() {
             return isInAppKeyboardShown();
+        }
+
+        @Override public boolean drawerSearchHasKeyboard() {
+            return TermuxActivity.this.drawerSearchHasKeyboard();
         }
 
         @Override public boolean docked() {

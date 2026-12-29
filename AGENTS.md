@@ -56,8 +56,9 @@ glossary file to read for it.
   that writes and reads it and give it one owner.
 - Tests: `gradle-slot :app:testDebugUnitTest --tests '<classes you touched>'`
   (`scripts/touched-tests.sh v2-redesign` prints the filters); `scripts/suite-summary.py` lists what
-  failed. The full suite is `scripts/full-suite.sh`. Before asking for a review, run `scripts/contract-tests.sh`
-  (`--regenerate` after a settings declaration changes).
+  failed. Before the first review, run `scripts/contract-tests.sh`; after a review's fixes only the touched
+  tests, since the merge runs the contract tests again (`--regenerate` whenever a settings declaration
+  changes). The full suite runs in CI after the merge, not on a branch ([building](docs/agents/building.md)).
 - A test earns its place by going red on a regression no other test catches. A bug fix gets one,
   at the seam where the bug lived, red before the fix (that is also the failing test
   diagnosing-bugs asks for). One layer per behaviour: a page-level test makes the rule-level

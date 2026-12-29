@@ -1,18 +1,25 @@
 package com.termux.app.x11;
 
+import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.RectF;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import com.caverock.androidsvg.SVG;
 import com.caverock.androidsvg.SVGParseException;
+import com.termux.R;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -32,7 +39,7 @@ import java.util.Map;
  * {@code scalable}'s SVG, then the pixmaps directory, then any other theme the root ships (see
  * {@link #otherThemes}) — a real raster size always wins over a rendered one, since a hand-made
  * 256px PNG beats a vector redrawn at the same budget. A name found nowhere (or only as an XPM)
- * gets the drawer's generic Linux mark from the caller.
+ * gets {@link #plate} from the launcher.
  *
  * <p>A whole desktop is the one entry that usually names no picture at all, so it gets a second
  * try at the desktop environment's own application icon; see {@link #DESKTOP_ICON_NAMES}.
@@ -294,6 +301,32 @@ public final class LinuxAppIcons {
 
     private static boolean isSvg(@NonNull File file) {
         return file.getName().toLowerCase(Locale.ROOT).endsWith(".svg");
+    }
+
+    /**
+     * The plates of the apps that bring no icon. White reads on each, and none follows the theme:
+     * an icon is kept drawn, in light and dark alike.
+     */
+    private static final int[] PLATES = {
+        0xFF3367D6, 0xFF00796B, 0xFF2E7D32, 0xFFB84A0A, 0xFFC5392F, 0xFFAD1457, 0xFF7B1FA2, 0xFF546E7A
+    };
+
+    /** How far the mark stands in from each edge of an icon layer: it spans half of what the phone shows of one. */
+    private static final float PLATE_GLYPH_INSET = 0.29f;
+
+    /**
+     * The icon of the app {@code id} that brings none: the Linux mark on a coloured plate. An
+     * adaptive icon, so the phone cuts it to the shape and size of the Android icons beside it,
+     * and it holds no pixels. The colour is picked by the app's id, so it stays the app's own.
+     */
+    @NonNull
+    public static Drawable plate(@NonNull Context context, @NonNull String id) {
+        Drawable plate = new ColorDrawable(PLATES[Math.floorMod(id.hashCode(), PLATES.length)]);
+        Drawable mark = ContextCompat.getDrawable(context, R.drawable.ic_symbol_terminal);
+        if (mark == null) return new AdaptiveIconDrawable(plate, null);
+        mark = mark.mutate();
+        mark.setTint(Color.WHITE);
+        return new AdaptiveIconDrawable(plate, new InsetDrawable(mark, PLATE_GLYPH_INSET));
     }
 
     /**
