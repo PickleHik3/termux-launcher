@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tai_remote_screen_title">Modelo en línea</string>
-    <string name="tai_remote_row_summary_off">Sin configurar</string>
 
     <string name="tai_remote_service_header">Servicio</string>
     <string name="tai_remote_provider_custom">Personalizado</string>

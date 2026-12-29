@@ -8,6 +8,10 @@
     <string name="tai_answer_local">Локально</string>
     <string name="tai_answer_needs_model">Нужна модель</string>
     <string name="tai_answer_needs_voice">Нужен голос</string>
+    <string name="tai_add_model_title">Добавить модель</string>
+    <string name="tai_all_models_title">Все модели</string>
+    <string name="tai_add_own_header">Своя</string>
+    <string name="tai_add_online_summary">Ассистент, «Чистка диктовки» и «Категории приложений» работают через сервис, от которого у вас есть ключ. Скачивать ничего не нужно.</string>
     <string name="tai_local_none">Моделей пока нет</string>
     <string name="tai_local_downloading">скачивается: %1$d</string>
     <string name="tai_local_paused">приостановлено: %1$d</string>
@@ -19,8 +23,6 @@
         <item quantity="many">%d моделей</item>
         <item quantity="other">%d модели</item>
     </plurals>
-    <string name="tai_fn_segment_get">Скачать</string>
-    <string name="tai_fn_segments_desc">Показать установленные модели или доступные</string>
     <string name="tai_fn_name_assistant">Ассистент</string>
     <string name="tai_fn_name_voice_typing">Диктовка</string>
     <string name="tai_fn_name_tidy_dictation">Чистка диктовки</string>
@@ -57,7 +59,7 @@
     <string name="tai_fn_use_for_title">Использовать %1$s для</string>
     <string name="tai_fn_use_for_none">На этом телефоне ни одна функция не может использовать эту модель.</string>
     <string name="tai_fn_delete_in_use">Используется: %1$s. Если удалить:</string>
-    <string name="tai_fn_empty_installed_summary">Скачайте модель в разделе «Скачать» или вставьте там ссылку.</string>
+    <string name="tai_fn_empty_installed_summary">Скачайте модель в разделе «Добавить модель» или вставьте там ссылку.</string>
     <string name="tai_fn_group_assistants">Ассистенты</string>
     <string name="tai_fn_group_speech">Речь</string>
     <string name="tai_fn_group_voice">Чтение вслух</string>

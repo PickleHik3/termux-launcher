@@ -19,7 +19,7 @@ launcher asks which one you want.
 2. The first time, the launcher asks **Dictate on this phone?** **Download** gets the speech model that
    fits your phone (97 MB, or 273 MB for the more accurate one) and says when dictation is ready.
    **Use Google's** (or **Use the phone's**) dictates with the phone's own recognizer from then on.
-   Other models are under **Settings → AI features → Local model**; see [Speech models](#speech-models).
+   Other models are under **Settings → AI features → Add a model**; see [Speech models](#speech-models).
 3. Swipe up on Enter again and speak. Allow the microphone the first time.
 4. Tap **Pause** on the card, or just stop talking; after **Stop after silence** (5 s by default)
    the dictation stops by itself.
@@ -201,7 +201,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
   quietest moment and carries on as the next.
 - Whisper opens an install sheet for the size, the language and the window; Parakeet installs as it
   is. The first speech model to finish becomes the one in use. With several installed, choose with
-  **Use for…** under **Local model**, or **Settings → Keyboard & input → Dictation → Speech model**, which
+  **Use for…** on the model's page under **AI features → Models**, or **Settings → Keyboard & input → Dictation → Speech model**, which
   also offers **Change window**. **Unload after** on the Dictation page is how long the model stays in
   memory (2 minutes by default).
 - **Runs on** (Speech model) chooses **Auto**, **CPU** or, where the phone can, **GPU**. The GPU uses less

@@ -208,7 +208,7 @@ More in [Permissions and Shizuku](Shizuku.md#troubleshooting).
 ## On-device AI does not start or a client cannot connect
 <!-- asked: how do I fix the ai connection refused error | on device ai says connection refused | tai status endpoint -->
 
-Open **Settings → AI features** and check what each feature uses, the model in memory under **Local model**, and
+Open **Settings → AI features** and check what each feature uses, the model in memory on its own page under **Models**, and
 **Local API**. Then run:
 
 ```sh
@@ -247,8 +247,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 - **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
   system**: you chose it, there or when the first dictation asked. Choose **On-device** in
   **Settings → Keyboard & input → Dictation**.
-- **"No speech model installed".** Install one from **Settings → AI features → Local model → Get
-  models → Speech**.
+- **"No speech model installed".** Install one from **Settings → AI features → Add a model →
+  Speech**.
 - **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
   the Android recognizer instead. To allow it later, open Android's app settings for Termux
   Launcher → **Permissions** → **Microphone**.
@@ -276,14 +276,14 @@ More in [Dictation](Voice_Input.md).
 
 - **No Read aloud in the selection toolbar.** This phone cannot run the voice model. Where it can,
   Read aloud is always there, and offers the download the first time.
-- **`tts_model_not_installed`.** No voice model is installed. Get it from **Local model → Get models
+- **`tts_model_not_installed`.** No voice model is installed. Get it from **Add a model
   → Read aloud**.
 - **`tts_audio_busy`.** A call or another app holds the phone's audio. Try again in a moment.
 - **`tts_voice_not_found`.** Use one of the four voices or an OpenAI voice name.
 - **`tts_input_too_long`.** `/v1/audio/speech` takes up to 4,096 characters; split the text, or use
   `tai speak`, which takes up to 20,000.
 - **`tts_files_missing` or `tts_load_failed`.** The download is incomplete or damaged. Delete the
-  voice model under **Local model** and download it again.
+  voice model on its page under **Models** and download it again.
 - **Nothing is heard.** Check the media volume; the voice follows it, not the ringer volume.
 - **Non-English text sounds wrong.** The voice model reads English only.
 

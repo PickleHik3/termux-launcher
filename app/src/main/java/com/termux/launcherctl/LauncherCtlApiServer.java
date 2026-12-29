@@ -2554,7 +2554,7 @@ public class LauncherCtlApiServer {
             "gives Whisper a vocabulary line to bias towards (Parakeet has no prompt); --language forces\n" +
             "an ISO 639-1 code on multilingual Whisper models (the -en models always decode English,\n" +
             "Parakeet detects the language itself).\n" +
-            "tai speak reads text aloud on the phone with the voice model (Local model > Get models >\n" +
+            "tai speak reads text aloud on the phone with the voice model (AI features > Add a model >\n" +
             "Read aloud): the text from the command line or stdin, the voice and speed from the options or\n" +
             "Settings > AI features. Speech starts after the first sentence; Ctrl-C or tai speak --stop stops it.\n" +
             "--out file.wav saves the audio instead of playing it.\n" +

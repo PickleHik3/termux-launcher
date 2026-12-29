@@ -83,9 +83,10 @@ is the client for everything but AI, and `tai` is the client for the model route
 _Avoid_: the API server, the launcher daemon
 
 **Local model**:
-A model on this phone, and the AI features page that gets, lists and deletes them all. In code the page
-is still `TaiModelCentreFragment`.
-_Avoid_: Model centre (the page's old name), offline model
+A model on this phone. AI features lists each as a row that opens the model's page; **Add a model** is
+the page that gets one, and **All models** lists them all on a phone with more than five. In code the
+three are one class, `TaiModelCentreFragment`.
+_Avoid_: Model centre (the pages' old name), offline model
 
 **Model availability**:
 Which models are on this phone and, for a Feature, which model serves it and that model's state:
