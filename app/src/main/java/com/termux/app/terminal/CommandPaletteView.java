@@ -1654,6 +1654,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                 float x = event.getX();
                 float y = event.getY();
                 noteMove(x, y);
+                // Back above where it was pressed, the finger may scroll the results after all.
+                if (y <= mDownY) mPullingDown = false;
                 notePullDown(x, y);
                 if (!mDragging && !mPullingDown && Math.abs(y - mDownY) > mTouchSlop
                     && Math.abs(y - mDownY) > Math.abs(x - mDownX)

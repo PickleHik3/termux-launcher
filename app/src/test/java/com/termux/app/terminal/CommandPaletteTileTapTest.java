@@ -177,6 +177,29 @@ public class CommandPaletteTileTapTest {
         assertEquals(end - 100f * density, view.scrollOffset(), 1f);
     }
 
+    /** At the list's end, a finger that dips down first still scrolls it as it goes up. */
+    @Test public void aDipBeforeTheWayUpStillScrolls() {
+        List<CommandPaletteView.Row> rows = new ArrayList<>();
+        for (int i = 0; i < 40; i++) rows.add(CommandPaletteView.Row.entry("App " + i, null, "", true));
+        CommandPaletteView view = palette("a", rows);
+        float density = view.getResources().getDisplayMetrics().density;
+        float x = 60f * density, y = lineY(view, 4);
+        float end = -1f;
+        while (view.scrollOffset() != end) {
+            end = view.scrollOffset();
+            swipe(view, x, y, x, y + 100f * density, 200, 200);
+        }
+        calls.clear();
+        long t = sNextSwipe;
+        sNextSwipe += 10_000;
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_MOVE, x, y + 20f * density, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 200, MotionEvent.ACTION_MOVE, x, y - 100f * density, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 400, MotionEvent.ACTION_UP, x, y - 100f * density, 0));
+        assertEquals(Arrays.asList(), calls);
+        assertEquals(end - 100f * density, view.scrollOffset(), 1f);
+    }
+
     /** A swipe from above the card that ends on a tile puts the card away; it opened that tile. */
     @Test public void aSwipeFromAboveOntoATileDoesNotOpenIt() {
         CommandPaletteView view = palette("f");
