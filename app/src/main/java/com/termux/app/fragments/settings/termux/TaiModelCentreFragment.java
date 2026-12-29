@@ -739,8 +739,7 @@ public class TaiModelCentreFragment extends Fragment
      */
     private void addModelSettings(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
                                   @NonNull TaiModelCentreAdapter.ModelRow row, @NonNull TaiModelSpec spec) {
-        boolean inMemory = isChatModel(row, spec) && loadedId != null
-            && spec.id.equals(TaiFunctionRows.stripVision(loadedId));
+        boolean inMemory = isChatModel(row, spec) && isLoaded(spec);
         int before = items.size();
         if (row.voiceOutput) {
             addPageRow(items, opens(ACTION_VOICE, R.string.tai_centre_voice_settings, ""));
@@ -1134,7 +1133,7 @@ public class TaiModelCentreFragment extends Fragment
             boolean embedder = isEmbedder(spec);
             row.subtitle = embedder ? embeddingKindLine(context, spec.sizeBytes)
                 : kindLine(context, false, spec.sizeBytes, !TaiModelCatalog.entries().containsKey(spec.id));
-            row.pillPrimary = embedder ? "" : spec.id.equals(loadedId) ? getString(R.string.tai_centre_pill_in_use) : "";
+            row.pillPrimary = embedder ? "" : isLoaded(spec) ? getString(R.string.tai_centre_pill_in_use) : "";
             row.pillBackend = backendPill(spec.backend);
             Double speed = benchmarkSpeeds.get(spec.id);
             row.pillSpeed = speed == null ? "" : getString(R.string.tai_bench_tps, TaiBenchLeaderboard.formatTpsValue(speed));
@@ -1212,6 +1211,11 @@ public class TaiModelCentreFragment extends Fragment
                 new TaiModelCentreAdapter.Empty(getString(R.string.tai_centre_empty_installed_title),
                     getString(R.string.tai_fn_empty_installed_summary)), false));
         }
+    }
+
+    /** Whether this is the model in memory, which the runtime may name with a scope ("-vision"). */
+    private boolean isLoaded(@NonNull TaiModelSpec spec) {
+        return loadedId != null && ModelAvailability.sameModel(spec.id, loadedId);
     }
 
     private void addModelRow(@NonNull List<TaiModelCentreAdapter.Item> items, @NonNull TaiModelCentreAdapter.ModelRow row) {
@@ -1608,8 +1612,7 @@ public class TaiModelCentreFragment extends Fragment
             confirmDeleteSpeech(context, spec);
         } else if (TaiModelCentreRows.LAYERED_ROW_ID.equals(row.modelId)) {
             confirmDeleteLayered(context);
-        } else if (!row.image && !isEmbedder(spec) && loadedId != null
-            && spec.id.equals(TaiFunctionRows.stripVision(loadedId))) {
+        } else if (!row.image && !isEmbedder(spec) && isLoaded(spec)) {
             AppNotice.show(context, R.string.termux_ai_model_delete_loaded_warning, true);
         } else {
             confirmDeleteChat(context, spec);
@@ -1662,7 +1665,7 @@ public class TaiModelCentreFragment extends Fragment
                 return true;
             });
         } else {
-            boolean loaded = spec.id.equals(loadedId);
+            boolean loaded = isLoaded(spec);
             if (!loaded) items.add(Menu.NONE, 1, Menu.NONE, R.string.termux_ai_model_load_action);
             if (!servedFunctions(spec).isEmpty()) items.add(Menu.NONE, 2, Menu.NONE, R.string.tai_fn_use_for);
             items.add(Menu.NONE, 3, Menu.NONE, R.string.termux_ai_model_tune_action);
