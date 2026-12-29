@@ -3,8 +3,10 @@ package com.termux.app.assistant;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -134,6 +136,31 @@ final class ConversationFakes {
             for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onHandled(chat, text);
         }
 
+        private static String shown(@NonNull List<File> images) {
+            StringBuilder out = new StringBuilder();
+            for (File image : images) out.append(" +").append(image.getName());
+            return out.toString();
+        }
+
+        @Override public boolean send(long chatId, @NonNull String text, @NonNull List<File> images) {
+            calls.add("send " + chatId + " " + text + shown(images));
+            return accept;
+        }
+
+        /** The folders of the user's that chats work in. */
+        final Map<Long, String> folders = new HashMap<>();
+        boolean refusesFolders;
+
+        @Nullable @Override public String folder(long chatId) { return folders.get(chatId); }
+
+        @Override public boolean setFolder(long chatId, @Nullable String path) {
+            if (refusesFolders) return false;
+            calls.add("folder " + chatId + " " + path);
+            if (path == null) folders.remove(chatId);
+            else folders.put(chatId, path);
+            return true;
+        }
+
         @Override public boolean send(long chatId, @NonNull String text) {
             calls.add("send " + chatId + " " + text);
             return accept;
@@ -143,6 +170,43 @@ final class ConversationFakes {
             calls.add("hold " + chatId + " " + text);
             return accept;
         }
+
+        /** The answer being written takes what is sent into it. */
+        boolean steers;
+        final List<AssistantEngine.Sent> queue = new ArrayList<>();
+        final Map<Long, List<AssistantEngine.Steered>> steered = new HashMap<>();
+
+        /** Its model gets the oldest that waits. */
+        void delivers() {
+            steered.computeIfAbsent(generatingMessage, id -> new ArrayList<>()).add(new AssistantEngine.Steered(queue.remove(0).text, 0, 0, Collections.emptyList()));
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onQueueChanged(generatingChat);
+        }
+
+        @Override public boolean steer(long chatId, @NonNull String text, @NonNull List<File> images) {
+            if (!steers || !isGenerating(chatId)) return false;
+            calls.add("steer " + chatId + " " + text + shown(images));
+            queue.add(new AssistantEngine.Sent(text, images));
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onQueueChanged(chatId);
+            return true;
+        }
+
+        @NonNull @Override public List<AssistantEngine.Sent> queued(long chatId) { return new ArrayList<>(queue); }
+
+        @Override public AssistantEngine.Sent takeBack(long chatId, @NonNull String text) {
+            AssistantEngine.Sent gone = null;
+            for (AssistantEngine.Sent each : queue) if (each.text.equals(text)) gone = each;
+            queue.remove(gone);
+            if (gone != null) for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onQueueChanged(chatId);
+            return gone;
+        }
+
+        @NonNull @Override public List<AssistantEngine.Sent> takeAllBack(long chatId) {
+            List<AssistantEngine.Sent> gone = new ArrayList<>(queue);
+            queue.clear();
+            return gone;
+        }
+
+        @NonNull @Override public Map<Long, List<AssistantEngine.Steered>> steeredIn(long chatId) { return new HashMap<>(steered); }
 
         @Override public boolean retry(long messageId) {
             calls.add("retry " + messageId);
@@ -211,7 +275,11 @@ final class ConversationFakes {
 
         @Override public void onChatList(@NonNull Conversation.ChatList l) { list = l; }
 
-        @Override public void onSent(@NonNull String text, boolean accepted) { sent.add((accepted ? "ok " : "refused ") + text); }
+        @Override public void onSent(@NonNull String text, @NonNull List<File> images, boolean accepted) { sent.add((accepted ? "ok " : "refused ") + text); }
+
+        int foldersRefused;
+
+        @Override public void onFolderRefused() { foldersRefused++; }
     }
 
     /** Whether the engine answers any chat. */

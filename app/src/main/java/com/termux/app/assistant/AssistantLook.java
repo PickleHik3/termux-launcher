@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.face.BotDirector.Bearing;
 
-/** What the face shows of an answer whose model says no mood: what it is doing, and how it went. */
+/** What the face shows of an answer: what its model is doing, and how it went where the model says no mood. */
 final class AssistantLook {
 
     private AssistantLook() {

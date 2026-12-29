@@ -39,9 +39,22 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     interface Actions {
         void copy(@NonNull String text);
 
-        void share(@NonNull String text);
+        /** The share button of the answer {@code messageId}, whose words are {@code text}, was tapped. */
+        void share(@NonNull View at, long messageId, @NonNull String text);
+
+        /** The user holds a message of their own; {@code messageId} 0 for one sent into an answer. */
+        default void onHeld(@NonNull View at, long messageId, @NonNull String text) {
+        }
+
+        /** Puts the picture at {@code path} in {@code view}. */
+        default void showPicture(@NonNull ImageView view, @NonNull String path) {
+        }
 
         void retry(long messageId);
+
+        /** A message its model does not have yet goes back to the field. */
+        default void takeBack(@NonNull String text) {
+        }
 
         /** Apply on a settings card: writes its changes. */
         default void applyCard(long messageId) {
@@ -207,7 +220,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         Context context = parent.getContext();
         AssistantRows.Type type = AssistantRows.Type.values()[viewType];
         switch (type) {
-            case USER: return new UserHolder(context);
+            case USER: return new UserHolder(context, actions);
+            case QUEUED: return new QueuedHolder(context, actions);
             case ANSWER: return new AnswerHolder(context, actions, inPlace, expandedThinking);
             case WAITING: return new StatusHolder(context, actions);
             case UNSURE: return StatusHolder.unsure(context);
@@ -261,6 +275,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     static int roomAbove(@NonNull List<AssistantRows.Row> list, int position) {
         if (position == 0) return 0;
         if (isLaterInUserGroup(list, position)) return 2;
+        if (list.get(position).type == AssistantRows.Type.QUEUED && list.get(position - 1).type == AssistantRows.Type.QUEUED) return 4;
         if (!belongsToAbove(list, position)) return 24;
         AssistantRows.Row row = list.get(position), above = list.get(position - 1);
         // What a line opens, or folds away, comes right under it: the line has room of its own.
@@ -385,10 +400,19 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final float[] radii = new float[8];
         private final float big;
         private final float small;
+        private final AssistantPictures.Strip pictures;
+        private final Actions actions;
         private boolean grouped;
+        @Nullable private AssistantRows.Row row;
 
-        UserHolder(@NonNull Context context) {
-            super(new FrameLayout(context));
+        UserHolder(@NonNull Context context, @NonNull Actions actions) {
+            super(new LinearLayout(context));
+            this.actions = actions;
+            LinearLayout column = (LinearLayout) itemView;
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(Gravity.END);
+            pictures = new AssistantPictures.Strip(context);
+            column.addView(pictures, AssistantPictures.Strip.under(context));
             big = AssistantUi.dp(context, 20);
             small = AssistantUi.dp(context, 6);
             text = new CappedTextView(context);
@@ -398,8 +422,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             text.setPadding(h, v, h, v);
             text.setTextIsSelectable(false);
             text.setBackground(bubble);
-            ((FrameLayout) itemView).addView(text, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END));
+            column.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            text.setOnLongClickListener(held -> {
+                if (row == null) return false;
+                actions.onHeld(text, row.messageId, row.text);
+                return true;
+            });
+            androidx.core.view.ViewCompat.replaceAccessibilityAction(text, androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                context.getString(R.string.assistant_message_actions), null);
         }
 
         @Override
@@ -409,6 +439,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         @Override
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
+            this.row = row;
+            pictures.bind(row.pictures, actions::showPicture, p.surfaceHigh);
             // Top-left, top-right, bottom-right, bottom-left: 20 20 6 20; later in a group 20 6 6 20.
             setRadii(radii, big, grouped ? small : big, small, big);
             bubble.setCornerRadii(radii);
@@ -416,6 +448,65 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             text.setTextColor(p.onPrimaryContainer);
             text.setText(row.text);
             text.setContentDescription(itemView.getContext().getString(R.string.assistant_you, row.text));
+        }
+    }
+
+    /** What you sent while an answer is written: an outline until its model has it, and an × that takes it back. */
+    private static final class QueuedHolder extends Holder {
+        private final TextView text;
+        private final TextView when;
+        private final ImageButton back;
+        private final AssistantPictures.Strip pictures;
+        private final Actions actions;
+        private final GradientDrawable bubble = new GradientDrawable();
+        @Nullable private AssistantRows.Row row;
+
+        QueuedHolder(@NonNull Context context, @NonNull Actions actions) {
+            super(new LinearLayout(context));
+            LinearLayout column = (LinearLayout) itemView;
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(Gravity.END);
+            this.actions = actions;
+            pictures = new AssistantPictures.Strip(context);
+            column.addView(pictures, AssistantPictures.Strip.under(context));
+            text = new CappedTextView(context);
+            AssistantUi.body(text, 0);
+            int h = AssistantUi.dp(context, 14), v = AssistantUi.dp(context, 9);
+            text.setPadding(h, v, h, v);
+            float[] radii = new float[8];
+            float big = AssistantUi.dp(context, 20);
+            setRadii(radii, big, big, AssistantUi.dp(context, 6), big);
+            bubble.setCornerRadii(radii);
+            text.setBackground(bubble);
+            column.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout line = new LinearLayout(context);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            column.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            when = AssistantUi.text(context);
+            when.setText(R.string.assistant_queued);
+            line.addView(when, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            back = AssistantUi.iconButton(context, R.drawable.ic_assistant_close, R.string.assistant_queued_back, 0, 18f);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(AssistantUi.dp(context, 48), AssistantUi.dp(context, 44));
+            // The mark ends where the bubble does.
+            bp.setMarginEnd(-AssistantUi.dp(context, 8));
+            line.addView(back, bp);
+            back.setOnClickListener(b -> {
+                if (row != null) actions.takeBack(row.text);
+            });
+        }
+
+        @Override
+        void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
+            this.row = row;
+            Context context = itemView.getContext();
+            pictures.bind(row.pictures, actions::showPicture, p.surfaceHigh);
+            bubble.setColor(android.graphics.Color.TRANSPARENT);
+            bubble.setStroke(AssistantUi.dp(context, 1.5f), androidx.core.graphics.ColorUtils.setAlphaComponent(p.primary, 150));
+            text.setTextColor(p.onSurface);
+            text.setText(row.text);
+            text.setContentDescription(context.getString(R.string.assistant_you, row.text));
+            AssistantUi.bodySmall(when, p.onSurfaceVariant);
+            AssistantUi.tint(back, p.onSurfaceVariant);
         }
     }
 
@@ -516,7 +607,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 if (row != null) actions.copy(row.copies);
             });
             share.setOnClickListener(v -> {
-                if (row != null) actions.share(row.copies);
+                if (row != null) actions.share(share, row.messageId, row.copies);
             });
             retry.setOnClickListener(v -> {
                 if (row != null) actions.retry(row.messageId);
@@ -657,7 +748,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             Conversation.Waits.What what = waits == null ? Conversation.Waits.What.MODEL : waits.what;
             AssistantUi.bodySmall(text, p.onSurfaceVariant);
             AssistantUi.bodySmall(action, p.primary);
-            AssistantUi.setVisible(action, what != Conversation.Waits.What.MODEL);
+            AssistantUi.setVisible(action, what != Conversation.Waits.What.MODEL && what != Conversation.Waits.What.THIS_ANSWER);
             switch (what) {
                 case ANSWER:
                     text.setText(row.text.isEmpty() ? text.getContext().getString(R.string.assistant_waiting_chat)
@@ -671,6 +762,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 case PLACE:
                     text.setText(R.string.assistant_waiting_chat);
                     action.setText(R.string.assistant_waiting_chats);
+                    break;
+                case THIS_ANSWER:
+                    text.setText(R.string.assistant_waiting_this);
                     break;
                 default:
                     text.setText(R.string.assistant_waiting);

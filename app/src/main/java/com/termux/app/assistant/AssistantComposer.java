@@ -29,6 +29,7 @@ import com.termux.app.ReducedMotion;
 import com.termux.R;
 import com.termux.app.chrome.RetroCase;
 import com.termux.app.chrome.RetroCaseSkin;
+import com.termux.app.page.ModelMark;
 import com.termux.app.page.PageDock;
 
 import java.util.Collections;
@@ -57,7 +58,16 @@ final class AssistantComposer extends FrameLayout {
         void onDoneDictation();
 
         /** The user wants to share a terminal with the chat; {@code at} is the button. */
-        default void onShareTerminal(@NonNull View at) { }
+        default void onAdd(@NonNull View at) { }
+
+        /** The chat goes back to its own folder. */
+        default void onFolderOff() { }
+
+        /** The {@code index}th picture goes. */
+        default void onPictureOff(int index) { }
+
+        /** Puts the picture at {@code path} in {@code view}. */
+        default void showPicture(@NonNull android.widget.ImageView view, @NonNull String path) { }
 
         /** The model's name was tapped. */
         default void onModel(@NonNull View at) { }
@@ -89,6 +99,9 @@ final class AssistantComposer extends FrameLayout {
     private final View rule;
     private final HorizontalScrollView chipScroll;
     private final LinearLayout chips;
+    /** The chat's folder and the pictures the next question goes with, before the terminals. */
+    private final LinearLayout extras;
+    private final LinearLayout chipRow;
     private final LinearLayout line;
     private final LinearLayout listeningRow;
     private final EditText field;
@@ -111,6 +124,7 @@ final class AssistantComposer extends FrameLayout {
     private boolean moving;
     @NonNull private String modelName = "";
     @NonNull private PageDock.Model modelState = PageDock.Model.NONE;
+    private int modelPercent = ModelMark.NO_RING;
     @Nullable private AssistantNoticeView.Content says, offers;
     @NonNull private List<OpenTerminal> shared = Collections.emptyList();
     @Nullable private Listener listener;
@@ -133,6 +147,10 @@ final class AssistantComposer extends FrameLayout {
         column.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, AssistantUi.dp(context, 0.8f))));
 
         chips = new LinearLayout(context);
+        extras = new LinearLayout(context);
+        chipRow = new LinearLayout(context);
+        chipRow.addView(extras);
+        chipRow.addView(chips);
         chipScroll = new HorizontalScrollView(context) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {
                 // In the field's line it leaves the field at least as much as it takes.
@@ -143,7 +161,8 @@ final class AssistantComposer extends FrameLayout {
         chipScroll.setHorizontalScrollBarEnabled(false);
         chipScroll.setHorizontalFadingEdgeEnabled(true);
         chipScroll.setFadingEdgeLength(AssistantUi.dp(context, 28));
-        chipScroll.addView(chips);
+        chipScroll.addView(chipRow, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
         chipScroll.setVisibility(GONE);
 
         FrameLayout rows = new FrameLayout(context);
@@ -154,7 +173,7 @@ final class AssistantComposer extends FrameLayout {
         rows.addView(line, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         int high = AssistantUi.dp(context, LINE_DP);
-        share = AssistantUi.iconButton(context, R.drawable.ic_ms_terminal, R.string.assistant_share_terminal, 0, 22f);
+        share = AssistantUi.iconButton(context, R.drawable.ic_assistant_attach, R.string.assistant_add_title, 0, 22f);
         share.setBackground(pressedDisc());
         line.addView(share, new LinearLayout.LayoutParams(AssistantUi.dp(context, 44), high));
         field = new EditText(context);
@@ -176,7 +195,7 @@ final class AssistantComposer extends FrameLayout {
         model.setSingleLine(true);
         model.setEllipsize(TextUtils.TruncateAt.END);
         model.setMaxWidth(AssistantUi.dp(context, 170));
-        model.setCompoundDrawablePadding(AssistantUi.dp(context, 6));
+        model.setCompoundDrawablePadding(AssistantUi.dp(context, 4));
         model.setPaddingRelative(AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 8), 0);
         model.setBackground(AssistantUi.lineRipple(context, 20));
         model.setVisibility(GONE);
@@ -227,12 +246,12 @@ final class AssistantComposer extends FrameLayout {
         });
         button.setOnClickListener(v -> {
             if (listener == null) return;
-            if (generating) listener.onStop();
-            else if (hasText()) submit();
+            if (hasText()) submit();
+            else if (generating) listener.onStop();
             else listener.onMic();
         });
         share.setOnClickListener(v -> {
-            if (listener != null) listener.onShareTerminal(share);
+            if (listener != null) listener.onAdd(share);
         });
         model.setOnClickListener(v -> {
             if (listener != null) listener.onModel(model);
@@ -358,7 +377,7 @@ final class AssistantComposer extends FrameLayout {
         if (chipScroll.getParent() == wanted) return;
         if (chipScroll.getParent() instanceof ViewGroup) ((ViewGroup) chipScroll.getParent()).removeView(chipScroll);
         int start = AssistantUi.dp(this, inLine ? 4 : 10);
-        chips.setPaddingRelative(start, inLine ? 0 : AssistantUi.dp(this, 8), 0, 0);
+        chipRow.setPaddingRelative(start, inLine ? 0 : AssistantUi.dp(this, 8), 0, 0);
         if (inLine) line.addView(chipScroll, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, AssistantUi.dp(this, LINE_DP)));
         else column.addView(chipScroll, column.indexOfChild(rule) + 1, wide());
     }
@@ -431,19 +450,80 @@ final class AssistantComposer extends FrameLayout {
         chips.removeAllViews();
         for (int i = 0; i < shared.size(); i++) {
             int index = i;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMarginEnd(AssistantUi.dp(this, 6));
-            chips.addView(chip(shared.get(i), () -> {
+            LinearLayout chip = chip(chipIcon(R.drawable.ic_ms_terminal), 18f, () -> {
                 if (listener != null) listener.onUnshare(index);
-            }), lp);
+            });
+            name(chip, shared.get(i));
+            chips.addView(chip, chipGap());
         }
-        AssistantUi.setVisible(chipScroll, !shared.isEmpty());
+        AssistantUi.setVisible(chipScroll, chips.getChildCount() + extras.getChildCount() > 0);
     }
 
-    /** A shared terminal: its name and place, and an × that takes it back. */
+    @Nullable private String folder;
+    @NonNull private List<java.io.File> pictures = Collections.emptyList();
+
+    /** The folder the chat works in, as it is written, null for its own; and the pictures the next question goes with. */
+    void setExtras(@Nullable String folder, @NonNull List<java.io.File> pictures) {
+        if (java.util.Objects.equals(folder, this.folder) && pictures.equals(this.pictures)) return;
+        this.folder = folder;
+        boolean asksAnew = pictures.size() != this.pictures.size();
+        this.pictures = new java.util.ArrayList<>(pictures);
+        fillExtras();
+        if (asksAnew) field.setHint(pictures.isEmpty() ? getContext().getString(R.string.assistant_composer_hint)
+            : getResources().getQuantityString(R.plurals.assistant_composer_hint_pictures, pictures.size()));
+    }
+
+    private void fillExtras() {
+        Context c = getContext();
+        extras.removeAllViews();
+        if (folder != null) {
+            LinearLayout chip = chip(chipIcon(R.drawable.ic_symbol_folder), 18f, () -> {
+                if (listener != null) listener.onFolderOff();
+            });
+            TextView words = (TextView) chip.getChildAt(1);
+            words.setTextColor(palette.onSurface);
+            // A path is told by its end.
+            words.setEllipsize(TextUtils.TruncateAt.START);
+            words.setText(folder);
+            chip.getChildAt(2).setContentDescription(c.getString(R.string.assistant_folder_off, folder));
+            extras.addView(chip, chipGap());
+        }
+        for (int i = 0; i < pictures.size(); i++) {
+            int index = i;
+            android.widget.ImageView thumb = AssistantPictures.thumb(c, 8f);
+            thumb.setContentDescription(c.getString(R.string.assistant_picture));
+            // Its place while it is on its way.
+            thumb.setBackgroundColor(ColorUtils.setAlphaComponent(palette.onSurface, 40));
+            LinearLayout chip = chip(thumb, 26f, () -> {
+                if (listener != null) listener.onPictureOff(index);
+            });
+            chip.setPadding(AssistantUi.dp(c, 6), 0, 0, 0);
+            chip.getChildAt(1).setVisibility(GONE);
+            chip.getChildAt(2).setContentDescription(c.getString(R.string.assistant_picture_off));
+            extras.addView(chip, chipGap());
+            if (listener != null) listener.showPicture(thumb, pictures.get(i).getPath());
+        }
+        AssistantUi.setVisible(chipScroll, chips.getChildCount() + extras.getChildCount() > 0);
+    }
+
     @NonNull
-    private View chip(@NonNull OpenTerminal terminal, @NonNull Runnable remove) {
+    private LinearLayout.LayoutParams chipGap() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginEnd(AssistantUi.dp(this, 6));
+        return lp;
+    }
+
+    @NonNull
+    private android.widget.ImageView chipIcon(int icon) {
+        android.widget.ImageView v = new android.widget.ImageView(getContext());
+        v.setImageResource(icon);
+        androidx.core.widget.ImageViewCompat.setImageTintList(v, android.content.res.ColorStateList.valueOf(palette.primary));
+        return v;
+    }
+
+    /** What the chat was given: {@code mark}, its words, and an × that takes it back. */
+    @NonNull
+    private LinearLayout chip(@NonNull android.widget.ImageView mark, float markDp, @NonNull Runnable remove) {
         Context c = getContext();
         LinearLayout chip = new LinearLayout(c);
         chip.setGravity(Gravity.CENTER_VERTICAL);
@@ -453,10 +533,7 @@ final class AssistantComposer extends FrameLayout {
             AssistantUi.fill(ColorUtils.setAlphaComponent(palette.onSurface, 26), AssistantUi.dp(c, 16)), 0, inset, 0, inset));
         // After the background, which sets one of its own.
         chip.setPadding(AssistantUi.dp(c, 12), 0, 0, 0);
-        android.widget.ImageView icon = new android.widget.ImageView(c);
-        icon.setImageResource(R.drawable.ic_ms_terminal);
-        androidx.core.widget.ImageViewCompat.setImageTintList(icon, android.content.res.ColorStateList.valueOf(palette.primary));
-        chip.addView(icon, new LinearLayout.LayoutParams(AssistantUi.dp(c, 18), AssistantUi.dp(c, 18)));
+        chip.addView(mark, new LinearLayout.LayoutParams(AssistantUi.dp(c, markDp), AssistantUi.dp(c, markDp)));
         TextView words = AssistantUi.text(c);
         AssistantUi.type(words, 14f, 20f, false, palette.onSurfaceVariant);
         words.setSingleLine(true);
@@ -466,11 +543,10 @@ final class AssistantComposer extends FrameLayout {
             ViewGroup.LayoutParams.WRAP_CONTENT);
         wp.setMarginStart(AssistantUi.dp(c, 8));
         chip.addView(words, wp);
-        ImageButton off = AssistantUi.iconButton(c, R.drawable.ic_assistant_close, R.string.assistant_share_terminal,
+        ImageButton off = AssistantUi.iconButton(c, R.drawable.ic_assistant_close, R.string.assistant_cancel,
             palette.onSurfaceVariant, 18f, CHIP_DP);
         off.setOnClickListener(v -> remove.run());
         chip.addView(off, new LinearLayout.LayoutParams(AssistantUi.dp(c, 40), AssistantUi.dp(c, CHIP_DP)));
-        name(chip, terminal);
         return chip;
     }
 
@@ -489,10 +565,11 @@ final class AssistantComposer extends FrameLayout {
     // ------------------------------------------------------------------------------- the line
 
     /** The model's readable name and how far on it is, for the end of the empty field. */
-    void setModel(@NonNull String name, @NonNull PageDock.Model state) {
-        if (name.equals(modelName) && state == modelState) return;
+    void setModel(@NonNull String name, @NonNull PageDock.Model state, int percent) {
+        if (name.equals(modelName) && state == modelState && percent == modelPercent) return;
         modelName = name;
         modelState = state;
+        modelPercent = percent;
         dressModel();
         refreshLine();
     }
@@ -502,25 +579,19 @@ final class AssistantComposer extends FrameLayout {
         boolean none = modelState == PageDock.Model.NONE;
         AssistantUi.type(model, 14f, 20f, true, none ? palette.onSurfaceVariant : palette.onSurface);
         AssistantUi.setText(model, none ? c.getString(R.string.assistant_chip_no_model) : modelName);
-        int d = AssistantUi.dp(c, 8);
-        GradientDrawable mark = none ? null : new GradientDrawable();
+        ModelMark mark = none ? null : new ModelMark(c);
         if (mark != null) {
-            mark.setShape(GradientDrawable.OVAL);
-            mark.setSize(d, d);
-            if (modelState == PageDock.Model.READY) mark.setColor(palette.primary);
-            else mark.setStroke(AssistantUi.dp(c, 1.5f), modelState == PageDock.Model.BUSY ? palette.primary : palette.onSurfaceVariant);
+            mark.set(modelState, modelPercent, palette.onSurface, palette.primary);
+            mark.setBounds(0, 0, mark.getIntrinsicWidth(), mark.getIntrinsicHeight());
         }
         android.graphics.drawable.Drawable chevron = androidx.core.content.ContextCompat.getDrawable(c, R.drawable.ic_assistant_chevron);
         if (chevron != null) {
             chevron = chevron.mutate();
             chevron.setTint(palette.onSurfaceVariant);
-            chevron.setBounds(0, 0, 2 * d, 2 * d);
+            chevron.setBounds(0, 0, AssistantUi.dp(c, 16), AssistantUi.dp(c, 16));
         }
-        if (mark != null) mark.setBounds(0, 0, d, d);
         model.setCompoundDrawablesRelative(mark, null, chevron, null);
-        int said = none ? 0 : modelState == PageDock.Model.READY ? R.string.assistant_chip_ready
-            : modelState == PageDock.Model.BUSY ? R.string.assistant_chip_loading : R.string.assistant_chip_not_loaded;
-        model.setContentDescription(said == 0 ? c.getString(R.string.assistant_chip_none) : c.getString(said, modelName));
+        model.setContentDescription(com.termux.app.controlbar.DockModel.spoken(c, modelName, modelState, modelPercent));
     }
 
     /** What stands in the line for what is written, and what the round button does. */
@@ -533,8 +604,9 @@ final class AssistantComposer extends FrameLayout {
         if (field.getPaddingStart() != start || field.getPaddingTop() != over) {
             field.setPaddingRelative(start, over, AssistantUi.dp(this, 4), over);
         }
-        boolean stops = generating, sends = !stops && text;
-        int does = stops ? 1 : sends ? 2 : 3;
+        // One button: what is typed can be sent while an answer is written, and with nothing typed it stops that.
+        boolean stops = generating && !text;
+        int does = stops ? 1 : text ? 2 : 3;
         // Asked at every letter, and it changes at the first.
         if (does == buttonDoes) return;
         buttonDoes = does;
@@ -548,8 +620,8 @@ final class AssistantComposer extends FrameLayout {
         int pad = AssistantUi.dp(this, (LINE_DP - 22) / 2f);
         button.setPadding(pad, pad, pad, pad);
         AssistantUi.tint(button, stops ? palette.onSurface : palette.onPrimary);
-        button.setImageResource(stops ? R.drawable.ic_assistant_stop : sends ? R.drawable.ic_assistant_send : R.drawable.ic_assistant_mic);
-        button.setContentDescription(getContext().getString(stops ? R.string.assistant_stop : sends ? R.string.assistant_send
+        button.setImageResource(stops ? R.drawable.ic_assistant_stop : text ? R.drawable.ic_assistant_send : R.drawable.ic_assistant_mic);
+        button.setContentDescription(getContext().getString(stops ? R.string.assistant_stop : text ? R.string.assistant_send
             : R.string.assistant_dictate));
     }
 
@@ -582,9 +654,9 @@ final class AssistantComposer extends FrameLayout {
         return pressed;
     }
 
-    /** Sends the field's text when it is not blank and no answer streams: what Send does, and Enter. */
+    /** Sends the field's text when it is not blank: what Send does, and Enter. */
     void submit() {
-        if (listener == null || generating) return;
+        if (listener == null) return;
         String text = text();
         if (!text.trim().isEmpty()) listener.onSend(text.trim());
     }
@@ -623,6 +695,7 @@ final class AssistantComposer extends FrameLayout {
         AssistantUi.tint(share, p.onSurface);
         ask.setPalette(p);
         notice.setPalette(p);
+        fillExtras();
         fillChips();
         AssistantUi.tint(cancel, p.onSurface);
         AssistantUi.body(listeningText, p.onSurfaceVariant);
@@ -636,7 +709,7 @@ final class AssistantComposer extends FrameLayout {
 
     boolean isDocked() { return docked; }
 
-    /** The round button stops while an answer is written. */
+    /** An answer is written: the round button stops it while the field is empty. */
     void setGenerating(boolean generating) {
         if (this.generating == generating) return;
         this.generating = generating;

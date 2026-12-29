@@ -174,14 +174,21 @@ public class AssistantFieldKeysTest {
     }
 
     @Test
-    public void enterOnABlankFieldOrWhileGeneratingDoesNothing() {
+    public void enterOnABlankFieldDoesNothing() {
         composer.setText("  ");
         press(KeyValue.keyeventKey("e", KeyEvent.KEYCODE_ENTER, 0));
-        composer.setText("hi");
         composer.setGenerating(true);
         press(KeyValue.keyeventKey("e", KeyEvent.KEYCODE_ENTER, 0));
         assertTrue(sent.isEmpty());
-        assertEquals("hi", composer.text());
+        assertEquals("  ", composer.text());
+    }
+
+    @Test
+    public void enterWhileGeneratingSendsIntoTheAnswer() {
+        composer.setGenerating(true);
+        composer.setText("hi");
+        press(KeyValue.keyeventKey("e", KeyEvent.KEYCODE_ENTER, 0));
+        assertEquals(List.of("hi"), sent);
     }
 
     @Test

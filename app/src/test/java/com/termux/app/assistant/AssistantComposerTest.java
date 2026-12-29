@@ -94,13 +94,13 @@ public class AssistantComposerTest {
     public void overTheDocksButtonsItIsTheFieldAndTheMicrophone() {
         AssistantComposer c = composer();
         c.setShares(true, Collections.emptyList());
-        c.setModel("Fable 5.2", PageDock.Model.READY);
+        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
         layout(c, dp(c, 358));
         View mic = button(c, R.string.assistant_dictate);
         assertEquals(dp(c, 48), mic.getWidth());
         assertEquals("one line high", dp(c, 48), c.getHeight());
         assertTrue("one line", c.field().getRight() <= mic.getLeft());
-        assertFalse("the Dock has its button", shows(c, R.string.assistant_share_terminal));
+        assertFalse("the Dock has its button", shows(c, R.string.assistant_add_title));
         assertNull("the Dock says the model", text(c, "Fable 5.2"));
     }
 
@@ -108,21 +108,21 @@ public class AssistantComposerTest {
     @Test
     public void aloneItAlsoSharesATerminalAndNamesTheModelUntilSomethingIsWritten() {
         AssistantComposer c = composer();
-        c.setModel("Fable 5.2", PageDock.Model.READY);
+        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
         c.setShares(true, Collections.emptyList());
         c.setAlone(true);
         layout(c, dp(c, 358));
-        View share = button(c, R.string.assistant_share_terminal), model = text(c, "Fable 5.2");
+        View share = button(c, R.string.assistant_add_title), model = text(c, "Fable 5.2");
         assertEquals(dp(c, 44), share.getWidth());
         assertNotNull(model);
         assertTrue(share.getRight() <= c.field().getLeft() && c.field().getRight() <= model.getLeft());
         c.setText("hello");
         assertNull("the words have its room", text(c, "Fable 5.2"));
-        assertTrue(shows(c, R.string.assistant_share_terminal));
+        assertTrue(shows(c, R.string.assistant_add_title));
         c.setText("");
         assertNotNull(text(c, "Fable 5.2"));
         c.setShares(false, Collections.emptyList());
-        assertFalse("no model that could see it", shows(c, R.string.assistant_share_terminal));
+        assertFalse("no model that could see it", shows(c, R.string.assistant_add_title));
     }
 
     @Test
@@ -142,11 +142,39 @@ public class AssistantComposerTest {
         button(c, R.string.assistant_send).performClick();
         assertEquals("send hello", did[0]);
         c.setGenerating(true);
+        assertFalse("what is typed can go into the answer", shows(c, R.string.assistant_stop));
+        button(c, R.string.assistant_send).performClick();
+        assertEquals("send hello", did[0]);
+        c.clearText();
         did[0] = "";
         c.submit();
-        assertEquals("one answer at a time", "", did[0]);
+        assertEquals("Enter on nothing neither sends nor stops", "", did[0]);
         button(c, R.string.assistant_stop).performClick();
         assertEquals("stop", did[0]);
+    }
+
+    @Test
+    public void theFolderAndThePicturesStandOverTheFieldAndGoOneByOne() {
+        AssistantComposer c = composer();
+        StringBuilder gone = new StringBuilder();
+        c.setListener(new Heard() {
+            @Override public void onFolderOff() { gone.append("folder "); }
+            @Override public void onPictureOff(int index) { gone.append(index).append(' '); }
+        });
+        String plain = c.field().getHint().toString();
+        c.setExtras("~/site", java.util.Arrays.asList(new java.io.File("/p/a"), new java.io.File("/p/b")));
+        layout(c, dp(c, 358));
+        View off = find(c, c.getContext().getString(R.string.assistant_folder_off, "~/site"));
+        assertTrue(onScreenTop(c, off) < onScreenTop(c, c.field()));
+        assertEquals(c.getResources().getQuantityString(R.plurals.assistant_composer_hint_pictures, 2), c.field().getHint().toString());
+        off.performClick();
+        find(c, c.getContext().getString(R.string.assistant_picture_off)).performClick();
+        assertEquals("folder 0 ", gone.toString());
+        c.setExtras(null, Collections.emptyList());
+        assertNull(find(c, c.getContext().getString(R.string.assistant_picture_off)));
+        assertEquals(plain, c.field().getHint().toString());
+        layout(c, dp(c, 358));
+        assertEquals("one line again", dp(c, 48), c.getHeight());
     }
 
     @Test

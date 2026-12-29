@@ -837,7 +837,7 @@ public final class LauncherToolRegistry {
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_assistant_new_chat, R.string.tool_desc_assistant_new_chat, null);
         addUi(map, TOOL_ASSISTANT_SHARE_TERMINAL,
-            "Pick a terminal the Assistant may read and type in.",
+            "Give the Assistant's chat a terminal, a picture or a folder to work in.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_assistant_share_terminal, R.string.tool_desc_assistant_share_terminal, null);
         addUi(map, TOOL_ASSISTANT_MODEL,

@@ -19,7 +19,7 @@ public final class AssistantModelPresenter {
     public enum Failure { NONE, DOWNLOAD_FAILED, NO_SPACE, NO_MEMORY }
 
     /** Where an answer in progress is: the stage the status line above the composer names. */
-    public enum Stage { NONE, WAITING, LOADING_MODEL, THINKING, RESPONDING, ASKING, WORKING, DOING }
+    public enum Stage { NONE, WAITING, LOADING_MODEL, THINKING, RESPONDING, ASKING, WORKING, DOING, SUMMING }
 
     private AssistantModelPresenter() {
     }

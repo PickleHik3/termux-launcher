@@ -209,10 +209,10 @@ public class AssistantPageMoodTest {
         assertEquals("stopped: itself again", null, c.botForTest().look());
     }
 
-    @Test public void anAnswerWithAMoodOfItsOwnLeavesTheFaceToIt() {
+    @Test public void anAnswerWithAMoodOfItsOwnShowsWhatItIsDoingAndLeavesHowItWentToTheMood() {
         AssistantPageController c = controller();
         c.botForTest().setActive(true);
-        assertEquals(null, during(c, false, ran(AssistantJob.State.RUNNING, null), "Look:"));
+        assertEquals(BotDirector.Bearing.WORK, during(c, false, ran(AssistantJob.State.RUNNING, null), "Look:"));
         for (String state : new String[] {AssistantMessage.STATE_COMPLETE, AssistantMessage.STATE_ERROR}) {
             during(c, false, null, "Yes.");
             ends(c, state);

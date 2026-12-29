@@ -204,7 +204,8 @@ final class ToolDrawer {
                 drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.ink,
                     Math.round(255f * DockButtonLook.PRESSED_PLATE)));
             }
-            int ink = lit ? mKit.litInk() : ColorUtils.setAlphaComponent(mKit.ink, 220);
+            // The ink of the buttons beside it.
+            int ink = lit ? mKit.litInk() : mKit.ink;
             if (plastic != null) ink = plastic.printOn(PIECE, lit, ink);
             int printed = canvas.save();
             if (plastic != null) canvas.translate(0f, plastic.printShiftPx(PIECE, i == pressed));

@@ -92,8 +92,8 @@ public final class AssistantEngine implements Conversation.Runner {
         default void onSteered(long chatId, long messageId, @NonNull String text) {
         }
 
-        /** A {@link AssistantEngine#compact} ended; {@code done}: the chat's older part is a summary now. */
-        default void onCompacted(long chatId, boolean done) {
+        /** A {@link AssistantEngine#compact} ended, as {@code how} says. */
+        default void onCompacted(long chatId, @NonNull Compacted how) {
         }
 
         /** What waits to be steered into the chat's answer changed. */
@@ -278,6 +278,8 @@ public final class AssistantEngine implements Conversation.Runner {
         final java.util.ArrayDeque<Waiting> delivering = new java.util.ArrayDeque<>();
         /** Set for one that answers nothing and sums the chat up: what the summary is to mind, or empty. */
         @Nullable String compaction;
+        /** The model was asked for a summary. */
+        volatile boolean summaryAsked;
         /** The picture files a question is sent with. */
         @NonNull java.util.List<File> files = java.util.Collections.emptyList();
         /** The extensions were hashed and loaded for its question: the answer does not do it again. */
@@ -416,6 +418,14 @@ public final class AssistantEngine implements Conversation.Runner {
         String name = nameOf(modelId);
         return AgentLoop.contextOf(transcript(chatId, store.messages(chatId), tells(true)), agent.system(chatId, name, moodLine(modelId), store.folder(chatId)),
             agent.tools, agent.activated(chatId), agent.window(name), agent.compaction());
+    }
+
+    @Override
+    public boolean isSummingUp(long chatId) {
+        synchronized (lock) {
+            Generation g = runningIn(chatId);
+            return g != null && g.compaction != null;
+        }
     }
 
     /** Whether a summary of the notifications in the chat may be sent on. */
@@ -652,6 +662,7 @@ public final class AssistantEngine implements Conversation.Runner {
      * takes images sees them; any other is sent the words alone. A file that cannot be read hands the question
      * back ({@link Listener#onSendRejected}).
      */
+    @Override
     public boolean send(long chatId, @NonNull String text, @NonNull List<File> images) {
         if (text.trim().isEmpty() || !images.isEmpty() && this.images == null) return false;
         Generation g = new Generation(chatId, text, 0L);
@@ -695,6 +706,7 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /** {@link #steer(long, String)} with picture files. */
+    @Override
     public boolean steer(long chatId, @NonNull String text, @NonNull List<File> images) {
         if (text.trim().isEmpty() || !images.isEmpty() && this.images == null) return false;
         Waiting waiting = new Waiting(text, new java.util.ArrayList<>(images));
@@ -808,15 +820,97 @@ public final class AssistantEngine implements Conversation.Runner {
         return texts;
     }
 
+    /** What the user sent into an answer, with its picture files. */
+    public static final class Sent {
+        @NonNull public final String text;
+        @NonNull public final List<File> images;
+
+        Sent(@NonNull String text, @NonNull List<File> images) {
+            this.text = text;
+            this.images = images;
+        }
+
+        private static Sent of(@NonNull Waiting waiting) {
+            List<AgentImage> copied = waiting.images;
+            if (copied == null) return new Sent(waiting.text, waiting.files);
+            List<File> files = new java.util.ArrayList<>();
+            for (AgentImage image : copied) files.add(new File(image.path));
+            return new Sent(waiting.text, files);
+        }
+    }
+
+    /** {@link #queuedSteers} with their pictures. */
+    @NonNull
+    @Override
+    public List<Sent> queued(long chatId) {
+        List<Sent> out = new java.util.ArrayList<>();
+        synchronized (lock) {
+            Generation g = runningIn(chatId);
+            if (g == null) return out;
+            synchronized (g.queued) {
+                for (Waiting each : g.queued) out.add(Sent.of(each));
+            }
+        }
+        return out;
+    }
+
+    /** Takes back the newest that says {@code text} and has not reached the model; null when there is none. */
+    @Nullable
+    @Override
+    public Sent takeBack(long chatId, @NonNull String text) {
+        List<Sent> taken = takeBack(chatId, each -> each.text.equals(text), true);
+        return taken.isEmpty() ? null : taken.get(0);
+    }
+
+    /** Takes back all that has not reached the model, oldest first. */
+    @NonNull
+    @Override
+    public List<Sent> takeAllBack(long chatId) {
+        return takeBack(chatId, each -> true, false);
+    }
+
+    /** {@code newest}: only the newest of those it finds. */
+    @NonNull
+    private List<Sent> takeBack(long chatId, @NonNull java.util.function.Predicate<Waiting> which, boolean newest) {
+        List<Waiting> gone = new java.util.ArrayList<>();
+        Generation g;
+        synchronized (lock) {
+            g = runningIn(chatId);
+            if (g == null) return java.util.Collections.emptyList();
+            synchronized (g.queued) {
+                for (Waiting each : g.queued) if (which.test(each)) gone.add(each);
+                if (newest && gone.size() > 1) gone.subList(0, gone.size() - 1).clear();
+                g.queued.removeAll(gone);
+            }
+        }
+        if (gone.isEmpty()) return java.util.Collections.emptyList();
+        List<Sent> out = new java.util.ArrayList<>();
+        for (Waiting each : gone) out.add(Sent.of(each));
+        controlExecutor.execute(() -> {
+            synchronized (g.disk) {
+                for (Waiting each : gone) store.removeSteer(each.row);
+            }
+        });
+        notifyQueue(chatId);
+        return out;
+    }
+
     /** A question a model got in the middle of an answer. */
     public static final class Steered {
         @NonNull public final String text;
         /** How long the answer's words were then: it stands after those. */
         public final int at;
+        /** How many steps the answer had taken then: it stands after those too. -1 where nobody said. */
+        public final int steps;
 
-        Steered(@NonNull String text, int at) {
+        /** Its pictures, by the paths of the chat's own copies. */
+        @NonNull public final List<String> pictures;
+
+        Steered(@NonNull String text, int at, int steps, @NonNull List<String> pictures) {
+            this.pictures = pictures;
             this.text = text;
             this.at = at;
+            this.steps = steps;
         }
     }
 
@@ -826,15 +920,45 @@ public final class AssistantEngine implements Conversation.Runner {
         List<Steered> out = new java.util.ArrayList<>();
         AssistantMessage message = store.message(messageId);
         if (message == null) return out;
-        for (JSONObject step : userSteps(message.chatId, messageId)) out.add(new Steered(step.optString("content"), step.optInt("_tai_at")));
+        for (JSONObject step : userSteps(message.chatId, messageId)) out.add(steered(step));
         return out;
+    }
+
+    /** {@link #steered(long)} of every answer of the chat that has any, by its message. Off the main thread. */
+    @NonNull
+    @Override
+    public java.util.Map<Long, List<Steered>> steeredIn(long chatId) {
+        java.util.Map<Long, List<Steered>> out = new java.util.HashMap<>();
+        for (java.util.Map.Entry<Long, List<String>> answer : store.agentSteps(chatId).entrySet()) {
+            List<Steered> asked = new java.util.ArrayList<>();
+            for (JSONObject step : userSteps(answer.getValue())) asked.add(steered(step));
+            if (!asked.isEmpty()) out.put(answer.getKey(), asked);
+        }
+        return out;
+    }
+
+    @NonNull
+    static List<String> paths(@NonNull List<AgentImage> images) {
+        List<String> out = new java.util.ArrayList<>();
+        for (AgentImage image : images) out.add(image.path);
+        return out;
+    }
+
+    @NonNull
+    private static Steered steered(@NonNull JSONObject step) {
+        return new Steered(step.optString("content"), step.optInt("_tai_at"), step.optInt("_tai_step", -1),
+            paths(AgentImage.read(step.optJSONArray("_tai_images"))));
     }
 
     /** The steered questions among an answer's steps. */
     @NonNull
     private List<JSONObject> userSteps(long chatId, long messageId) {
+        return userSteps(store.agentSteps(chatId).get(messageId));
+    }
+
+    @NonNull
+    private static List<JSONObject> userSteps(@Nullable List<String> steps) {
         List<JSONObject> out = new java.util.ArrayList<>();
-        List<String> steps = store.agentSteps(chatId).get(messageId);
         if (steps == null) return out;
         for (String json : steps) {
             try {
@@ -966,6 +1090,8 @@ public final class AssistantEngine implements Conversation.Runner {
             synchronized (g) {
                 message.put("_tai_at", g.said.length());
             }
+            AssistantJob job = jobOf(g);
+            message.put("_tai_step", job == null ? 0 : job.steps.size());
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -991,6 +1117,7 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /** {@link #hold(long, String)} with picture files, as {@link #send(long, String, List)} takes them. */
+    @Override
     public boolean hold(long chatId, @NonNull String text, @NonNull List<File> images) {
         if (text.trim().isEmpty() || !images.isEmpty() && this.images == null) return false;
         List<File> files = new java.util.ArrayList<>(images);
@@ -1368,6 +1495,16 @@ public final class AssistantEngine implements Conversation.Runner {
         return true;
     }
 
+    /** How a {@link #compact} ended. */
+    public enum Compacted {
+        /** The chat's older part is a summary now. */
+        DONE,
+        /** All of the chat is so new that it stays word for word. */
+        NOTHING,
+        /** The model was asked and gave no summary, or it was stopped: the chat is as it was. */
+        FAILED
+    }
+
     /**
      * Sums up the older part of an idle chat now, as the user asked; {@code instructions}: what the summary
      * is to mind, or null. It holds the chat as an answer does, and {@link #stop} ends it. False when the chat
@@ -1388,30 +1525,30 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     private void compact(Generation g) {
-        boolean done = false;
+        Compacted[] how = {Compacted.FAILED};
         try {
-            done = summedUp(g);
+            how[0] = summedUp(g);
         } catch (RuntimeException e) {
             Log.w(LOG_TAG, "Not summed up: " + e);
         } finally {
             clear(g);
             // After the chat is free: what an extension asks next is taken.
             if (g.summing != null) g.summing.end(false);
-            boolean did = done;
             notifier.execute(() -> {
-                for (Listener l : listeners) l.onCompacted(g.chatId, did);
+                for (Listener l : listeners) l.onCompacted(g.chatId, how[0]);
             });
             notifyChats();
             drainWaiting();
         }
     }
 
-    private boolean summedUp(Generation g) {
+    @NonNull
+    private Compacted summedUp(Generation g) {
         AssistantAgent agent = this.agent;
         String modelId = modelId();
-        if (agent == null || modelId == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return false;
+        if (agent == null || modelId == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return Compacted.NOTHING;
         synchronized (lock) {
-            if (g.stopped || !place(g, modelId)) return false;
+            if (g.stopped || !place(g, modelId)) return Compacted.FAILED;
         }
         List<AssistantMessage> stored = store.messages(g.chatId);
         int end = stored.size();
@@ -1422,7 +1559,7 @@ public final class AssistantEngine implements Conversation.Runner {
         List<AssistantMessage> history = history(stored.subList(0, end), steps, tells);
         AssistantMessage last = null;
         for (AssistantMessage m : history) if (!m.isUser()) last = m;
-        if (last == null) return false;
+        if (last == null) return Compacted.NOTHING;
         if (tells) for (AssistantMessage m : stored) g.tellsNotifications |= AssistantMissed.isCard(m.card);
         AgentTranscript transcript = AssistantAgentTurn.transcript(history, steps);
         List<String> marks = new java.util.ArrayList<>();
@@ -1444,9 +1581,10 @@ public final class AssistantEngine implements Conversation.Runner {
         boolean done = new AgentLoop(aside, aside, agent.tools).compact(new AgentLoop.Request(() -> modelId, "", window,
             AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(), agent.options()), transcript, context, g.compaction,
             g.summing != null ? g.summing.byUser(g.compaction) : AgentHooks.NONE);
-        if (!done || g.stopped) return false;
+        if (g.stopped || !done && g.summaryAsked) return Compacted.FAILED;
+        if (!done) return Compacted.NOTHING;
         for (String mark : marks) store.appendAgentStep(g.chatId, last.id, mark);
-        return true;
+        return Compacted.DONE;
     }
 
     /** The transport of a summary: its words are none of an answer's, and only Stop reaches the request. */
@@ -1456,6 +1594,7 @@ public final class AssistantEngine implements Conversation.Runner {
             g.call = null;
             g.cancelSent.set(false);
             stopIfUnfit(g);
+            g.summaryAsked = true;
             ChatTransport.Call call = start(g, body, sink, UsageLedger.Purpose.SUMMARY);
             g.call = call;
             if (g.stopped) cancelCall(g);
@@ -1468,6 +1607,7 @@ public final class AssistantEngine implements Conversation.Runner {
      * paths start there, and what is in it stays the user's ({@code ToolContext#startingIn}). Null or blank
      * gives it its own again. False when it is no folder, or the chat has an answer. Off the main thread.
      */
+    @Override
     public boolean setFolder(long chatId, @Nullable String path) {
         AssistantAgent agent = this.agent;
         if (isGenerating(chatId)) return false;
@@ -1485,8 +1625,15 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** The folder of the user's the chat works in; null for its own. Off the main thread. */
     @Nullable
+    @Override
     public String folder(long chatId) {
         return store.folder(chatId);
+    }
+
+    /** The folders of the user's that chats work in, the one of the newest chat first. Off the main thread. */
+    @NonNull
+    public List<String> folders() {
+        return store.folders();
     }
 
     /**
@@ -1501,6 +1648,7 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** Where {@link #goBack} leaves the user: a chat that ends before the question, and the question. */
     public static final class GoneBack {
+        /** -1 for the first question, which nothing comes before: the chat is yet to be made. */
         public final long chatId;
         @NonNull public final String question;
         /** The question's picture files, to send with it again. */
@@ -1523,11 +1671,12 @@ public final class AssistantEngine implements Conversation.Runner {
     public GoneBack goBack(long chatId, long toMessageId) {
         AssistantMessage to = store.message(toMessageId);
         if (to == null || to.chatId != chatId || !to.isUser()) return null;
-        long copy = copy(chatId, toMessageId);
-        if (copy < 0) return null;
         List<File> files = new java.util.ArrayList<>();
         for (AgentImage image : AgentImage.read(to.images)) files.add(new File(image.path));
-        return new GoneBack(copy, to.text, files);
+        // Nothing comes before the first question: a copy would be an empty chat in the list.
+        if (store.messages(chatId).get(0).id == toMessageId) return new GoneBack(-1L, to.text, files);
+        long copy = copy(chatId, toMessageId);
+        return copy < 0 ? null : new GoneBack(copy, to.text, files);
     }
 
     private long copy(long chatId, long beforeId) {

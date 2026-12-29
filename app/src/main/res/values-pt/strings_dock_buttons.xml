@@ -8,5 +8,5 @@
     <string name="dock_previous_page">Página anterior</string>
     <string name="dock_caption_new_terminal">Terminal</string>
     <string name="dock_caption_float">Flutuante</string>
-    <string name="dock_caption_share_terminal">Compartilhar</string>
+    <string name="dock_caption_share_terminal">Adicionar</string>
 </resources>

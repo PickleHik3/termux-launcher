@@ -53,6 +53,9 @@ final class AssistantModelMenu {
 
         /** The online service's page in Settings. */
         void openService();
+
+        /** The open chat's older part is to become a summary now. */
+        void sumUpChat();
     }
 
     /** The online service as the menu shows it. */
@@ -106,6 +109,9 @@ final class AssistantModelMenu {
     @Nullable private AssistantUi.Palette palette;
     @Nullable private AssistantModelStatus.Snapshot models;
     @Nullable private Online online;
+    /** The open chat, over the models; null while nothing is known of it. {@link #sums}: it can be summed up now. */
+    @Nullable private AssistantChatMeter.Reading chat;
+    private boolean sums;
     /** All of the service's models are shown. */
     private boolean whole;
     /** The rows' lines that count a download, by model; and what the rows were made for. */
@@ -122,13 +128,16 @@ final class AssistantModelMenu {
         return list != null;
     }
 
-    void show(@NonNull Context context, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantModelStatus.Snapshot models, @NonNull Online online, @NonNull AssistantUi.Palette p) {
+    void show(@NonNull Context context, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantModelStatus.Snapshot models, @NonNull Online online,
+              @Nullable AssistantChatMeter.Reading chat, boolean sums, @NonNull AssistantUi.Palette p) {
         LinearLayout list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(0, AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 8));
         palette = p;
         this.models = models;
         this.online = online;
+        this.chat = chat;
+        this.sums = sums;
         this.list = list;
         whole = false;
         fill();
@@ -176,6 +185,13 @@ final class AssistantModelMenu {
         refill();
     }
 
+    void onChat(@Nullable AssistantChatMeter.Reading chat, boolean sums) {
+        if (chat == this.chat && sums == this.sums) return;
+        this.chat = chat;
+        this.sums = sums;
+        refill();
+    }
+
     private void refill() {
         if (list == null) return;
         fill();
@@ -190,6 +206,10 @@ final class AssistantModelMenu {
         madeWith = new HashMap<>(host.failures());
         String chosen = models.defaultModel.modelId;
         boolean remote = AssistantModelPresenter.isRemote(chosen);
+        if (chat != null) {
+            thisChat(chat);
+            line();
+        }
         heading(R.string.tai_answer_online);
         if (!online.ready) {
             row(c.getString(R.string.assistant_model_set_up_online), null, false, R.drawable.ic_assistant_arrow_end, 0, true, false, host::openService);
@@ -212,15 +232,74 @@ final class AssistantModelMenu {
                     } : host::openService);
             }
         }
+        line();
+        heading(R.string.tai_answer_local);
+        local(models.gemmaE2b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE2b.modelId), R.string.assistant_model_e2b_desc);
+        local(models.gemmaE4b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE4b.modelId), R.string.assistant_model_e4b_desc);
+    }
+
+    private void line() {
+        Context c = list.getContext();
         View line = new View(c);
         line.setBackgroundColor(palette.outlineVariant);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, AssistantUi.dp(c, 1)));
         int side = AssistantUi.dp(c, SIDE_DP), over = AssistantUi.dp(c, 8);
         lp.setMargins(side, over, side, over);
         list.addView(line, lp);
-        heading(R.string.tai_answer_local);
-        local(models.gemmaE2b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE2b.modelId), R.string.assistant_model_e2b_desc);
-        local(models.gemmaE4b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE4b.modelId), R.string.assistant_model_e4b_desc);
+    }
+
+    /** What the open chat takes of its model's window and what it cost, and the way to make it shorter. */
+    private void thisChat(@NonNull AssistantChatMeter.Reading chat) {
+        Context c = list.getContext();
+        java.util.Locale locale = c.getResources().getConfiguration().getLocales().get(0);
+        int side = AssistantUi.dp(c, SIDE_DP);
+        LinearLayout block = new LinearLayout(c);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.setPadding(side, AssistantUi.dp(c, 8), side, 0);
+        LinearLayout top = new LinearLayout(c);
+        top.setBaselineAligned(true);
+        TextView title = AssistantUi.text(c);
+        AssistantUi.typeWeight(title, 16f, 22f, 600, palette.onSurface);
+        title.setText(R.string.assistant_this_chat);
+        ViewCompat.setAccessibilityHeading(title, true);
+        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        String cost = AssistantChatMeter.cost(chat.spent, locale);
+        if (cost != null) {
+            TextView spent = AssistantUi.text(c);
+            AssistantUi.bodySmall(spent, palette.onSurfaceVariant);
+            // Not all of it has a price that is known, or its tokens were guessed.
+            spent.setText(chat.spent.unpriced > 0 ? c.getString(R.string.assistant_cost_least, cost)
+                : chat.spent.estimated > 0 ? c.getString(R.string.assistant_cost_about, cost) : cost);
+            top.addView(spent);
+        }
+        block.addView(top);
+        // The line under it says the same in words.
+        View bar = new Bar(c, chat.context.percent() / 100f, palette.primary,
+            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.onSurface, 40));
+        bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(c, 4));
+        bp.topMargin = AssistantUi.dp(c, 10);
+        bp.bottomMargin = AssistantUi.dp(c, 6);
+        block.addView(bar, bp);
+        TextView of = AssistantUi.text(c);
+        AssistantUi.bodySmall(of, palette.onSurfaceVariant);
+        of.setText(c.getString(R.string.assistant_context_of, AssistantChatMeter.tokens(chat.context.usedTokens, locale),
+            AssistantChatMeter.tokens(chat.context.windowTokens, locale)));
+        block.addView(of);
+        list.addView(block);
+        if (!sums) return;
+        TextView sum = AssistantUi.text(c);
+        AssistantUi.bodySmall(sum, palette.primary);
+        sum.setText(R.string.assistant_sum_up_now);
+        sum.setGravity(Gravity.CENTER_VERTICAL);
+        sum.setMinHeight(AssistantUi.dp(c, 44));
+        sum.setPadding(side, 0, side, 0);
+        sum.setBackground(androidx.appcompat.content.res.AppCompatResources.getDrawable(c, AssistantUi.selectable(c)));
+        sum.setOnClickListener(v -> {
+            card.dismiss();
+            host.sumUpChat();
+        });
+        list.addView(sum, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /** One of the phone's: a tap chooses it, or does what it needs first. */
@@ -321,5 +400,32 @@ final class AssistantModelMenu {
         }
         list.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return second;
+    }
+
+    /** A line that is full from its start as far as {@code part}. */
+    private static final class Bar extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final float part;
+        private final int full, track;
+
+        Bar(@NonNull Context context, float part, int full, int track) {
+            super(context);
+            this.part = Math.max(0f, Math.min(1f, part));
+            this.full = full;
+            this.track = track;
+        }
+
+        @Override
+        protected void onDraw(@NonNull android.graphics.Canvas canvas) {
+            float w = getWidth(), h = getHeight(), r = h / 2f;
+            paint.setColor(track);
+            canvas.drawRoundRect(0f, 0f, w, h, r, r, paint);
+            if (part <= 0f) return;
+            // Never less than its own round ends.
+            float end = Math.max(h, w * part);
+            boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+            paint.setColor(full);
+            canvas.drawRoundRect(rtl ? w - end : 0f, 0f, rtl ? w : end, h, r, r, paint);
+        }
     }
 }

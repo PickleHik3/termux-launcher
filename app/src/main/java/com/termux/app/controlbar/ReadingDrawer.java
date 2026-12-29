@@ -963,7 +963,7 @@ final class ReadingDrawer {
                 break;
             case MODEL:
                 drawItemGlyph(canvas, block, cx, cy, glyph, glyphs);
-                if (mModel != null) mModel.drawDot(canvas, cx + glyph / 2f, cy - glyph / 2f, dp(6f));
+                if (mModel != null) mModel.drawDot(canvas, cx + glyph / 2f, cy - glyph / 2f);
                 break;
             case CLOCK:
                 drawPlainClock(canvas, cell, clock);

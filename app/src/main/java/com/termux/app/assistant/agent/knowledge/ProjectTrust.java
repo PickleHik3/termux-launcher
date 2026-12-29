@@ -36,9 +36,21 @@ public final class ProjectTrust {
     /** What was said of {@code folder}, or else of the nearest folder above it that something was said of. */
     @NonNull
     public Trust of(@NonNull File folder) {
+        return of(folder, null);
+    }
+
+    /**
+     * The same, with a no said of a folder above {@code project} left out: it was about what that folder says, and
+     * nobody has been asked about the project's own.
+     */
+    @NonNull
+    public Trust of(@NonNull File folder, @Nullable File project) {
+        String top = project == null ? null : TextFiles.canonical(project);
+        boolean above = false;
         for (File at = new File(TextFiles.canonical(folder)); at != null; at = at.getParentFile()) {
             Boolean said = store.projectTrust(at.getPath());
-            if (said != null) return said ? Trust.TRUSTED : Trust.UNTRUSTED;
+            if (said != null) return said ? Trust.TRUSTED : above ? Trust.ASKS : Trust.UNTRUSTED;
+            above |= at.getPath().equals(top);
         }
         return Trust.ASKS;
     }

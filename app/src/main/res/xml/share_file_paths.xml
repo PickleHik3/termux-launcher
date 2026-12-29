@@ -4,4 +4,6 @@
     <files-path name="tai" path="tai/" />
     <!-- A shader wallpaper being shared (SceneExport). -->
     <cache-path name="scenes" path="scenes/" />
+    <!-- A chat of the Assistant's being shared as a file (AssistantChatActions). -->
+    <cache-path name="chats" path="chats/" />
 </paths>
