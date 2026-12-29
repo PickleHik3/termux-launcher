@@ -26,6 +26,7 @@ import com.termux.R;
 public final class SettingsPickPreference extends Preference {
     private boolean picked;
     private boolean link;
+    private boolean opens;
 
     public SettingsPickPreference(@NonNull Context context) {
         super(context);
@@ -54,18 +55,32 @@ public final class SettingsPickPreference extends Preference {
         return this;
     }
 
+    /**
+     * A choice whose tap opens its own rows and picks nothing by itself (a service of the online
+     * model): the tick still marks the one in use, a chevron says it opens, and a screen reader
+     * hears a row with "selected" on the one in use, not a radio button.
+     */
+    @NonNull
+    public SettingsPickPreference opensItsRows() {
+        opens = true;
+        setWidgetLayoutResource(R.layout.preference_widget_chevron);
+        return this;
+    }
+
     @Override
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
         View tick = holder.findViewById(R.id.settings_pick_tick);
         if (tick != null) tick.setVisibility(picked && !link ? View.VISIBLE : View.INVISIBLE);
-        final boolean choice = !link;
+        final boolean choice = !link && !opens;
         final boolean checked = picked;
+        final boolean marks = opens && picked;
         // A screen reader hears a choice as one of a set, and which one is in use.
         ViewCompat.setAccessibilityDelegate(holder.itemView, new AccessibilityDelegateCompat() {
             @Override
             public void onInitializeAccessibilityNodeInfo(@NonNull View host, @NonNull AccessibilityNodeInfoCompat info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
+                if (marks) info.setSelected(true);
                 if (!choice) return;
                 info.setClassName(RadioButton.class.getName());
                 info.setCheckable(true);

@@ -169,6 +169,8 @@ public final class DockLayoutText {
     private static final String TOP = ".top";
     /** The action of the Switch text size button, which a saved Text size item becomes. */
     public static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
+    /** The action whose button the Assistant's widget ({@link DockBlock#ASSISTANT}) took the place of. */
+    public static final String ASSISTANT_ACTION = "wall.assistant";
     private static final String EVERY_PAGE = "every page";
     private static final String PART_SEPARATOR = ",";
     private static final String UP_PREFIX = "up:";
@@ -1018,6 +1020,21 @@ public final class DockLayoutText {
             return second < 0 ? key : key.substring(0, second + 1);
         }
 
+        /** The Docks whose Go to Assistant button became the Assistant's widget. */
+        private final java.util.Set<String> mAssistantTaken = new java.util.HashSet<>();
+
+        /** Whether a line of {@code dock} names {@code block}. */
+        private boolean holds(@NonNull String dock, @NonNull DockBlock block) {
+            for (Map.Entry<String, String> line : mLines.entrySet()) {
+                if (!line.getKey().startsWith(dock) || line.getValue() == null) continue;
+                for (String token : line.getValue().trim().split("[\\s()]+")) {
+                    int mark = token.indexOf(WIDTH_MARK);
+                    if (block.id().equals((mark < 0 ? token : token.substring(0, mark)).toLowerCase(Locale.ROOT))) return true;
+                }
+            }
+            return false;
+        }
+
         /** Whether a line of {@code dock} names the Switch text size button itself. */
         private boolean holdsTextSizeButton(@NonNull String dock) {
             String shortName = ACTION_TO_SHORT.get(TEXT_SIZE_ACTION);
@@ -1067,6 +1084,16 @@ public final class DockLayoutText {
                 return DockItem.block(DockBlock.MEDIA, at, width).withHeight(height).withMedia(look);
             }
             DockButton button = mDefined.get(lower);
+            // The Assistant's widget took the place of its button, which did the same and showed nothing
+            // (2026-12-29). The Dock has one of each widget: a second button stays what it is.
+            if (button == null && (lower.equals(ACTION_PREFIX + ASSISTANT_ACTION) || lower.equals(ASSISTANT_ACTION))) {
+                String dock = dockOf(key);
+                if (!holds(dock, DockBlock.ASSISTANT) && mAssistantTaken.add(dock)) {
+                    // A button stands taller than a widget may.
+                    return DockItem.block(DockBlock.ASSISTANT, at, width)
+                        .withHeight(Math.min(height, DockLimits.mostLines(DockBlock.ASSISTANT)));
+                }
+            }
             if (button == null) button = resolve(key, name, lower);
             return button == null ? null : DockItem.button(button, at, width).withHeight(height);
         }

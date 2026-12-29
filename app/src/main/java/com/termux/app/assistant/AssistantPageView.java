@@ -207,6 +207,11 @@ public class AssistantPageView extends PaneContentFrame
         return controller.dockAction(tool);
     }
 
+    /** Goes to this chat. */
+    void showChat(long chatId) {
+        controller.showChat(chatId);
+    }
+
     /**
      * Dress the page from the wall's surface style: the pane wears the look a Home widget card
      * reads from it ({@link com.termux.app.chrome.HomeCardSkin#look}), not the terminal's. Run

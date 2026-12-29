@@ -6029,6 +6029,32 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    @Nullable private com.termux.app.assistant.AssistantDock mAssistantDock;
+
+    /** The Dock's Assistant widget: what it shows, and the page or the question its tap opens. */
+    private void wireAssistantWidget() {
+        if (mAssistantDock != null) mAssistantDock.stop();
+        mAssistantDock = new com.termux.app.assistant.AssistantDock(mControlBar.view(), new com.termux.app.assistant.AssistantDock.Host() {
+            @Override public void show(@NonNull com.termux.app.controlbar.DockAssistant now) {
+                if (mControlBar != null) mControlBar.setAssistant(now);
+            }
+            @Override public boolean isPageInFront() {
+                // The wall stays on the page under a Workspace.
+                return mPaneWallController != null
+                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT
+                    && (mTilingDesktop == null || !mTilingDesktop.isWorkspaceInFront());
+            }
+            @Override @Nullable public com.termux.app.assistant.AssistantPageView openPage() {
+                openAssistant();
+                View page = mPaneWallController == null ? null : mPaneWallController.assistantView();
+                return page instanceof com.termux.app.assistant.AssistantPageView
+                    ? (com.termux.app.assistant.AssistantPageView) page : null;
+            }
+        });
+        mControlBar.setAssistantDoor(mAssistantDock);
+        mAssistantDock.start();
+    }
+
     /** Opens the Assistant page for an {@code ACTION_OPEN_ASSISTANT} intent (once). */
     private void handleOpenAssistantIntent(@Nullable Intent intent) {
         if (intent == null || !com.termux.app.assistant.AssistantEntry.ACTION_OPEN_ASSISTANT
@@ -9622,6 +9648,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPaneController != null) mPaneController.setGeometryScheduler(null);
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().detach(terminalHost());
         com.termux.app.assistant.AssistantShells.shared().detach(mAssistantShells);
+        if (mAssistantDock != null) mAssistantDock.stop();
         mTerminalFrameMetricsMonitor.stop();
         mManagedWallpaperSource.clear();
         if (mLayeredPhoto != null) mLayeredPhoto.shutdown();
@@ -25586,7 +25613,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setWeatherLocation(this::weatherNeedsLocation, this::askWeatherLocation);
         mControlBar.setNotificationsOpener(this::openDockNotifications);
         mControlBar.setOverviewAhead(() -> overview().prepareOpen());
-        mControlBar.setEditDock(this::openDockEditor);
+        wireAssistantWidget();
         mControlBar.setCueStore(new com.termux.app.controlbar.DockCue.Store() {
             @Nullable @Override public String read() {
                 return mPreferences == null ? null : mPreferences.getTrmxDockCuesShown();

@@ -25,7 +25,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
+import androidx.activity.OnBackPressedCallback;
 import androidx.preference.Preference;
+import androidx.preference.PreferenceGroup;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.google.android.material.button.MaterialButton;
@@ -38,6 +40,7 @@ import com.termux.ai.TaiRemoteProvider;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
+import com.termux.app.fragments.settings.SettingsPickPreference;
 import com.termux.app.notice.AppNotice;
 
 import java.util.ArrayList;
@@ -48,14 +51,21 @@ import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 
 /**
- * AI › Online model: the services as chips, then the shown one's key, model and test. A chip
- * only shows a service; the one in use changes when a key (or Custom's address) is saved. Every
+ * AI › Online model. One service at a time: a Service row that names it, then its key, model and
+ * test. The row opens the list of services, each with a line saying what its key costs, and the
+ * page opens on that list while none is set up. A tap in the list only shows a service; the one in
+ * use (ticked there) changes when a key (or Custom's address) is saved. Every
  * network call runs on one background thread and lands back here only while the fragment is
  * attached and the answer is still about what is saved. All state lives in {@link TaiRemoteSettings}.
  */
 @Keep
 public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     private static final String KEY_SERVICE = "tai_remote_service";
+    private static final String KEY_SERVER = "tai_remote_server";
+    private static final String KEY_SERVICES = "tai_remote_services";
+    private static final String KEY_SERVICES_LEDE = "tai_remote_services_lede";
+    private static final String KEY_SERVICE_LINE = "tai_remote_service_line:";
+    private static final String KEY_MODEL_CATEGORY = "tai_remote_model_category";
     private static final String KEY_GET_KEY = "tai_remote_get_key";
     private static final String KEY_BASE_URL = "tai_remote_base_url";
     private static final String KEY_FORMAT = "tai_remote_format_row";
@@ -67,14 +77,21 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     private static final String KEY_REMOVE = "tai_remote_remove";
     private static final String KEY_FOOTNOTE = "tai_remote_footnote";
     private static final String STATE_SHOWN = "tai_remote_shown";
+    private static final String STATE_CHOOSING = "tai_remote_choosing";
 
     /** The address shortcut in Custom's address dialog. */
     static final String PRESET_LOCAL = "http://127.0.0.1:11434/v1";
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
-    /** The chip tapped, until something is saved for it; {@code null} shows the service in use. */
+    /** The service tapped in the list, until something is saved for it; {@code null} shows the one in use. */
     @Nullable private TaiRemotePresets.Preset picked;
+    /** The Service row was tapped: the list shows, in place of a service's rows. */
+    private boolean choosing;
+    /** Back from a service reached through the list is the list, and from the list the service in use. */
+    private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
+        @Override public void handleOnBackPressed() { stepBack(); }
+    };
     private boolean probing;
     private boolean fetchingModels;
     /** What the newest request for the models wants them for. */
@@ -88,16 +105,52 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     }
 
     @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        requireActivity().getOnBackPressedDispatcher().addCallback(this, back);
+    }
+
+    @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         Context context = getContext();
         if (context == null) return;
-        if (savedInstanceState != null) picked = TaiRemotePresets.byId(savedInstanceState.getString(STATE_SHOWN));
+        if (savedInstanceState != null) {
+            picked = TaiRemotePresets.byId(savedInstanceState.getString(STATE_SHOWN));
+            choosing = savedInstanceState.getBoolean(STATE_CHOOSING);
+        }
         setPreferencesFromResource(R.xml.tai_remote_preferences, rootKey);
+        PreferenceGroup services = findPreference(KEY_SERVICES);
+        if (services != null) {
+            for (TaiRemotePresets.Preset service : TaiRemotePresets.ALL) {
+                // A choice that opens the service's rows: the tick of the one in use, and a chevron.
+                SettingsPickPreference row = new SettingsPickPreference(context).opensItsRows();
+                row.setKey(KEY_SERVICE_LINE + service.id);
+                row.setTitle(nameOf(service));
+                row.setSummary(lineOf(service));
+                row.setOnPreferenceClickListener(tapped -> {
+                    show(service);
+                    return true;
+                });
+                services.addPreference(row);
+            }
+        }
         SettingsLayoutUtils.applyScreenLayout(this);
-        TaiServicePreference service = findPreference(KEY_SERVICE);
-        if (service != null) service.setListener(tapped -> {
-            picked = tapped;
+        Preference remove = findPreference(KEY_REMOVE);
+        if (remove != null) {
+            // It deletes: the colour Delete has on a model's page.
+            android.text.SpannableString title = new android.text.SpannableString(getString(R.string.tai_remote_remove_title));
+            title.setSpan(new android.text.style.ForegroundColorSpan(com.google.android.material.color.MaterialColors.getColor(
+                context, androidx.appcompat.R.attr.colorError, 0)), 0, title.length(), 0);
+            // A title with the same letters counts as unchanged, colour or not: empty it first.
+            remove.setTitle(null);
+            remove.setTitle(title);
+        }
+        onClick(KEY_SERVICE, ui -> {
+            // From here Back is the service in use, whichever one was looked at.
+            picked = null;
+            choosing = true;
             refresh();
+            toTop();
         });
         onClick(KEY_GET_KEY, this::openKeyPage);
         onClick(KEY_BASE_URL, this::showBaseUrlDialog);
@@ -118,6 +171,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (picked != null) outState.putString(STATE_SHOWN, picked.id);
+        outState.putBoolean(STATE_CHOOSING, choosing);
     }
 
     @Override
@@ -170,7 +224,44 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         return context == null ? null : new TaiRemoteSettings(context);
     }
 
-    /** The service the rows are about: the chip tapped, else the one in use, else the first. */
+    /** Whether the list of services shows: asked for, or nothing is set up and none was tapped. */
+    private boolean listShown(@NonNull TaiRemoteSettings settings) {
+        return choosing || (picked == null && settings.preset() == null);
+    }
+
+    /** A tap in the list: that service's rows. Nothing is saved by it. */
+    private void show(@NonNull TaiRemotePresets.Preset service) {
+        TaiRemoteSettings settings = settings();
+        if (settings == null) return;
+        picked = service == settings.preset() ? null : service;
+        choosing = false;
+        refresh();
+        toTop();
+    }
+
+    private void stepBack() {
+        TaiRemoteSettings settings = settings();
+        if (settings == null) return;
+        if (listShown(settings)) {
+            choosing = false;
+        } else {
+            picked = null;
+            choosing = settings.preset() != null;
+        }
+        refresh();
+        toTop();
+    }
+
+    private void toTop() {
+        if (getListView() != null) getListView().scrollToPosition(0);
+    }
+
+    private void setVisible(@NonNull String key, boolean visible) {
+        Preference preference = findPreference(key);
+        if (preference != null && preference.isVisible() != visible) preference.setVisible(visible);
+    }
+
+    /** The service the rows are about: the one tapped in the list, else the one in use, else the first. */
     @NonNull
     private TaiRemotePresets.Preset shown(@NonNull TaiRemoteSettings settings) {
         if (picked != null) return picked;
@@ -189,8 +280,23 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         String baseUrl = inUse ? settings.baseUrl() : "";
         String model = inUse ? settings.modelId() : "";
 
-        TaiServicePreference service = findPreference(KEY_SERVICE);
-        if (service != null) service.show(shown, noteOf(shown));
+        boolean list = listShown(settings);
+        // Back steps through what was opened on this page before it leaves it.
+        back.setEnabled(list ? choosing && settings.preset() != null : picked != null);
+        setVisible(KEY_SERVICES_LEDE, list);
+        setVisible(KEY_SERVICES, list);
+        setVisible(KEY_SERVER, !list);
+        setVisible(KEY_MODEL_CATEGORY, !list);
+        setVisible(KEY_FOOTNOTE, !list);
+        for (TaiRemotePresets.Preset each : TaiRemotePresets.ALL) {
+            SettingsPickPreference row = findPreference(KEY_SERVICE_LINE + each.id);
+            if (row != null) row.setPicked(each == settings.preset());
+        }
+        Preference service = findPreference(KEY_SERVICE);
+        if (service != null) {
+            service.setTitle(nameOf(shown));
+            service.setSummary(inUse ? getString(R.string.tai_remote_service_in_use, lineOf(shown)) : lineOf(shown));
+        }
         Preference getKey = findPreference(KEY_GET_KEY);
         if (getKey != null) {
             getKey.setVisible(!custom);
@@ -231,7 +337,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             images.setSummary(probing ? R.string.tai_remote_images_checking : R.string.tai_remote_images_summary);
         }
         Preference actions = findPreference(KEY_ACTIONS);
-        if (actions != null) actions.setVisible(inUse);
+        if (actions != null) actions.setVisible(inUse && !list);
         Preference test = findPreference(KEY_TEST);
         if (test != null) {
             test.setEnabled(settings.isConfigured());
@@ -245,16 +351,22 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
 
     // ---------------------------------------------------------------- service
 
-    /** The line about a service's free plan; {@code null} for one without. */
-    @Nullable
-    private String noteOf(@NonNull TaiRemotePresets.Preset service) {
+    @NonNull
+    private String nameOf(@NonNull TaiRemotePresets.Preset service) {
+        return service.isCustom() ? getString(R.string.tai_remote_provider_custom) : service.displayName;
+    }
+
+    /** What a service's key costs and its catch, in one line: what there is to choose by. */
+    @NonNull
+    private String lineOf(@NonNull TaiRemotePresets.Preset service) {
         switch (service.id) {
-            case TaiRemotePresets.ID_GROQ: return getString(R.string.tai_remote_note_groq);
-            case TaiRemotePresets.ID_GOOGLE: return getString(R.string.tai_remote_note_google);
-            case TaiRemotePresets.ID_OPENROUTER: return getString(R.string.tai_remote_note_openrouter);
-            case TaiRemotePresets.ID_MISTRAL: return getString(R.string.tai_remote_note_mistral);
-            case TaiRemotePresets.ID_NVIDIA: return getString(R.string.tai_remote_note_nvidia);
-            default: return null;
+            case TaiRemotePresets.ID_GROQ: return getString(R.string.tai_remote_line_groq);
+            case TaiRemotePresets.ID_GOOGLE: return getString(R.string.tai_remote_line_google);
+            case TaiRemotePresets.ID_OPENROUTER: return getString(R.string.tai_remote_line_openrouter);
+            case TaiRemotePresets.ID_MISTRAL: return getString(R.string.tai_remote_line_mistral);
+            case TaiRemotePresets.ID_NVIDIA: return getString(R.string.tai_remote_line_nvidia);
+            case TaiRemotePresets.ID_CUSTOM: return getString(R.string.tai_remote_line_custom);
+            default: return getString(R.string.tai_remote_line_paid);
         }
     }
 
@@ -289,6 +401,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     /** Something was saved: the page shows the service in use, and an earlier test says nothing of it. */
     private void saved() {
         picked = null;
+        choosing = false;
         testSummary = null;
         refresh();
     }
@@ -609,7 +722,10 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         }
         EditText input = new EditText(context);
         input.setSingleLine(true);
-        input.setHint(R.string.tai_remote_model_free_text_hint);
+        // The example is a name of the service in use, where it has one.
+        String example = TaiRemotePresets.exampleModel(new TaiRemoteSettings(context).preset());
+        if (example.isEmpty()) input.setHint(R.string.tai_remote_model_free_text_hint);
+        else input.setHint(example);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         fill(input, new TaiRemoteSettings(context).modelId());
         layout.addView(input);
@@ -697,6 +813,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             .setMessage(R.string.tai_remote_remove_confirm_message)
             .setPositiveButton(R.string.tai_remote_remove_title, (d, w) -> {
                 new TaiRemoteSettings(context).clearAll();
+                com.termux.ai.TaiFunctionModels.onlineModelRemoved(context);
                 AppNotice.show(context, R.string.tai_remote_removed, false);
                 saved();
             })

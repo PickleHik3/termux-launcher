@@ -346,7 +346,7 @@ public class TaiFunctionPickerModelTest {
     public void aRemoteOrModelLessPlanSaysSo() {
         remoteConfigured = true;
         remotePrefers = true;
-        TaiFunctionPickerModel.PlanLine remoteLine = build(TaiFunction.TIDY_DICTATION, env(12, 34, GpuPath.YES)).plan;
+        TaiFunctionPickerModel.PlanLine remoteLine = build(TaiFunction.APP_CATEGORIES, env(12, 34, GpuPath.YES)).plan;
         assertEquals("REMOTE[gpt-x]", remoteLine.line);
         assertEquals("PLAN_REASON_REMOTE", remoteLine.reason);
         remoteConfigured = false;

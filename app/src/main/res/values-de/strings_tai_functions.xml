@@ -11,7 +11,7 @@
     <string name="tai_add_model_title">Modell hinzufügen</string>
     <string name="tai_all_models_title">Alle Modelle</string>
     <string name="tai_add_own_header">Dein eigenes</string>
-    <string name="tai_add_online_summary">Lässt den Assistenten, „Diktat glätten“ und die App-Kategorien über einen Dienst laufen, für den du einen Schlüssel hast. Kein Download nötig.</string>
+    <string name="tai_add_online_summary">Lässt den Assistenten und die App-Kategorien über einen Dienst laufen, für den du einen Schlüssel hast. Kein Download nötig.</string>
     <string name="tai_local_none">Noch keine Modelle</string>
     <string name="tai_local_downloading">%1$d werden geladen</string>
     <string name="tai_local_paused">%1$d pausiert</string>

@@ -65,7 +65,10 @@ public enum DockBlock {
      * saved name is one no button can have: a stored Dock may hold a button of the user's called "model".
      */
     MODEL("assistant:model", 1, new Kind("model", R.string.dock_item_model, R.drawable.ic_ms_smart_toy)
-        .item());
+        .item()),
+    /** The Assistant's face, which shows what it is doing; a tap opens its page, or the question it waits with. */
+    ASSISTANT("assistant:status", 1, new Kind("Assistant", R.string.dock_item_assistant, R.drawable.ic_rl_assistant)
+        .sized().item());
 
     /**
      * What a kind is, beside its saved name and least width. Built once per constant above; read

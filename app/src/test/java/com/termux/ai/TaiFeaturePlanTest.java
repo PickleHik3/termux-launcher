@@ -429,7 +429,7 @@ public class TaiFeaturePlanTest {
         installE2b();
         remoteConfigured = true;
         remotePrefers = true;
-        TaiFeaturePlan preferred = pong(TaiFunction.TIDY_DICTATION);
+        TaiFeaturePlan preferred = pong(TaiFunction.APP_CATEGORIES);
         assertEquals(Where.REMOTE, preferred.where);
         assertEquals("remote/gpt-x", preferred.requestModel());
         assertEquals(Reason.REMOTE, preferred.whereReason);
@@ -440,12 +440,12 @@ public class TaiFeaturePlanTest {
 
         // "Only when no local model fits": local, with the provider as the fallback...
         remotePrefers = false;
-        TaiFeaturePlan local = pong(TaiFunction.TIDY_DICTATION);
+        TaiFeaturePlan local = pong(TaiFunction.APP_CATEGORIES);
         assertEquals(Where.ON_DEVICE, local.where);
         assertEquals("remote/gpt-x", local.remoteFallback);
         // ...and remote where no local model serves.
         installed.clear();
-        TaiFeaturePlan none = pong(TaiFunction.TIDY_DICTATION);
+        TaiFeaturePlan none = pong(TaiFunction.APP_CATEGORIES);
         assertEquals(Where.REMOTE, none.where);
         assertEquals(Reason.REMOTE, none.whereReason);
     }

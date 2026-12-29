@@ -838,7 +838,6 @@ com.termux.app.fonts.FontCatalog.SymbolFont.sourceTag
 com.termux.app.fonts.FontDownloader.Progress.currentFile
 com.termux.app.fonts.FontDownloader.Progress.familyId
 com.termux.app.fonts.FontInstaller.Options.withRecommendedFeatures(boolean)
-com.termux.app.fragments.settings.SettingsSearchIndex.Entry.section
 com.termux.app.fragments.settings.SettingsSearchIndex.Entry.titleLower
 com.termux.app.fragments.settings.SettingsTree.Screen.door
 com.termux.app.fragments.settings.SettingsTree.Screen.isSectionPage()

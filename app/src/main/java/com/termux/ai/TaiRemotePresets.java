@@ -19,6 +19,7 @@ public final class TaiRemotePresets {
     public static final String ID_MISTRAL = "mistral";
     public static final String ID_NVIDIA = "nvidia";
     public static final String ID_OPENAI = "openai";
+    public static final String ID_ANTHROPIC = "anthropic";
     public static final String ID_CUSTOM = "custom";
 
     /** Gemini's model list names each model {@code models/<id>}; its chat endpoint takes the bare id. */
@@ -68,17 +69,30 @@ public final class TaiRemotePresets {
         "https://build.nvidia.com/settings/api-keys", true);
     public static final Preset OPENAI = new Preset(ID_OPENAI, "OpenAI",
         "https://api.openai.com/v1", "", "https://platform.openai.com/api-keys", false);
+    /** Speaks its own Messages format, which the address tells ({@link TaiRemoteFormat#named}). */
+    public static final Preset ANTHROPIC = new Preset(ID_ANTHROPIC, "Anthropic",
+        "https://api.anthropic.com/v1", "", "https://platform.claude.com/keys/api-keys", false);
     public static final Preset CUSTOM = new Preset(ID_CUSTOM, "", "", "", "", false);
 
     /** In the order the Online model page shows them, Custom last. */
     public static final List<Preset> ALL = Collections.unmodifiableList(
-        Arrays.asList(GROQ, GOOGLE, OPENROUTER, MISTRAL, NVIDIA, OPENAI, CUSTOM));
+        Arrays.asList(GROQ, GOOGLE, OPENROUTER, MISTRAL, NVIDIA, OPENAI, ANTHROPIC, CUSTOM));
 
     /** The ones the first launch offers; Google last, which not every country may use for free. */
     public static final List<Preset> FIRST_LAUNCH =
         Collections.unmodifiableList(Arrays.asList(GROQ, OPENROUTER, NVIDIA, GOOGLE));
 
     private TaiRemotePresets() {}
+
+    /**
+     * A model name as {@code service} writes them, to show where one is typed: the model it starts
+     * with, or one of Anthropic's; empty for a service that has neither.
+     */
+    @NonNull
+    public static String exampleModel(@Nullable Preset service) {
+        if (service == null) return "";
+        return service == ANTHROPIC ? "claude-opus-5-6" : service.model;
+    }
 
     /** The preset with this id, or {@code null} for an unknown or empty one. */
     @Nullable
@@ -99,6 +113,8 @@ public final class TaiRemotePresets {
         for (Preset preset : ALL) {
             if (!preset.isCustom() && preset.baseUrl.equalsIgnoreCase(value)) return preset;
         }
+        // Typed by hand before it was on the list, where its address works with and without the /v1.
+        if ((value + "/v1").equalsIgnoreCase(ANTHROPIC.baseUrl)) return ANTHROPIC;
         return CUSTOM;
     }
 

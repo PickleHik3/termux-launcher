@@ -13,7 +13,7 @@
     <string name="tai_add_model_title">Add a model</string>
     <string name="tai_all_models_title">All models</string>
     <string name="tai_add_own_header">Your own</string>
-    <string name="tai_add_online_summary">Runs the Assistant, Tidy dictation and App categories through a service you have a key for. Nothing to download.</string>
+    <string name="tai_add_online_summary">Runs the Assistant and App categories through a service you have a key for. Nothing to download.</string>
     <string name="tai_local_none">No models yet</string>
     <string name="tai_local_downloading">%1$d downloading</string>
     <string name="tai_local_paused">%1$d paused</string>

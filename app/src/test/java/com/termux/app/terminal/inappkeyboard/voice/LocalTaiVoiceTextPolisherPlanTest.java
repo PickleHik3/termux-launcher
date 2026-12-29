@@ -114,22 +114,46 @@ public class LocalTaiVoiceTextPolisherPlanTest {
     }
 
     @Test
-    public void theRoutingDecidesRemoteNotTheCleanupLevel() {
+    public void onlyTheUsersPickSendsTheTextOnline() {
         installE2b();
         remoteConfigured = true;
-        // "Prefer remote": Automatic is the provider's model.
-        remotePrefers = true;
-        assertTrue(plan(12).remote);
-        // "Only when no local model fits": local, with the provider to fall back on.
-        remotePrefers = false;
-        LocalTaiVoiceTextPolisher.Plan local = plan(12);
-        assertFalse(local.remote);
-        assertEquals("remote/tidy-1", local.remoteFallback);
-        // Tier 1 has no local cleanup model, so the provider takes it.
+        // Online goes first, or stands in for a missing local model, for other features: not for this text.
+        for (boolean onlineFirst : new boolean[] {true, false}) {
+            remotePrefers = onlineFirst;
+            LocalTaiVoiceTextPolisher.Plan local = plan(12);
+            assertFalse(local.remote);
+            assertNull(local.remoteFallback);
+        }
+        // Tier 1 has no local cleanup model: the text stays as heard.
         installed.clear();
         LocalTaiVoiceTextPolisher.Plan tier1 = plan(6);
-        assertTrue(tier1.remote);
-        assertEquals("remote/tidy-1", tier1.model);
+        assertFalse(tier1.remote);
+        assertEquals("raw_text", tier1.skipReason);
+        // Picked, it goes there.
+        prefs.put(TaiFunction.TIDY_DICTATION.modelKey, "remote/tidy-1");
+        LocalTaiVoiceTextPolisher.Plan picked = plan(6);
+        assertTrue(picked.remote);
+        assertEquals("remote/tidy-1", picked.model);
+    }
+
+    @Test
+    public void anInstallThatHadTheOnlineStandInKeepsItUntilTheNextChoice() {
+        installE2b();
+        remoteConfigured = true;
+        remotePrefers = false;
+        prefs.put(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN, TaiFunctionModels.STAND_IN_KEPT);
+        LocalTaiVoiceTextPolisher.Plan kept = plan(12);
+        assertFalse("the phone's model still tidies", kept.remote);
+        assertEquals("and the online one stands in when it has no room", "remote/tidy-1", kept.remoteFallback);
+        // Standing in is not taking over: with the model gone, the text stays as heard.
+        installed.clear();
+        LocalTaiVoiceTextPolisher.Plan gone = plan(12);
+        assertFalse(gone.remote);
+        assertNull(gone.remoteFallback);
+        // Without the mark there is none.
+        installE2b();
+        prefs.remove(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN);
+        assertNull(plan(12).remoteFallback);
     }
 
     @Test

@@ -16,8 +16,8 @@ import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import java.util.Locale;
 
 /**
- * The words of a held Dock button's hint: what the button does in one line, what a swipe up on it
- * does, and the row at its foot, Edit Dock. Only the launcher's own actions have one
+ * The words of a held Dock button's hint: what the button does in one line, and what a swipe up on it
+ * does. Only the launcher's own actions have one
  * ({@link DockHold#EXPLAINS}): a key says what it is.
  */
 final class DockHintText {
@@ -26,16 +26,14 @@ final class DockHintText {
     @NonNull final CharSequence line;
     /** What a swipe up on the button does; null when it has no second key. */
     @Nullable final CharSequence up;
-    @NonNull final CharSequence row;
     /** What it does in pictures; null when the words say enough. */
     @Nullable final DockPreview preview;
 
     private DockHintText(@NonNull CharSequence title, @NonNull CharSequence line, @Nullable CharSequence up,
-                         @NonNull CharSequence row, @Nullable DockPreview preview) {
+                         @Nullable DockPreview preview) {
         this.title = title;
         this.line = line;
         this.up = up;
-        this.row = row;
         this.preview = preview;
     }
 
@@ -49,7 +47,6 @@ final class DockHintText {
         return new DockHintText(title,
             preview != null && preview.line != 0 ? context.getString(preview.line) : line(context, button.tap()),
             up == null || up.length() == 0 ? null : context.getString(R.string.dock_hint_up, up),
-            context.getString(R.string.dock_hint_edit),
             preview == null || preview.pictures.isEmpty() ? null : preview);
     }
 

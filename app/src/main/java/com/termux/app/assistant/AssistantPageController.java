@@ -238,7 +238,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void stop(long chatId) { stopChat(chatId); }
 
             @Override public void open(long chatId) {
-                if (AssistantPageController.this.conversation.openChatId() != chatId) openChat(chatId);
+                showChat(chatId);
                 AssistantShells.shared().openPage();
             }
         });
@@ -277,6 +277,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         shown = true;
         stopFaceTail();
         away.end();
+        AssistantStatus.shared().setOnPage(true);
         engine.addListener(engineListener);
         // Watched while away for a held question: taken again, so the state is told afresh and
         // a download that ended meanwhile is noted against the last state the page drew.
@@ -307,6 +308,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void onHidden() {
         if (!shown) return;
         shown = false;
+        AssistantStatus.shared().setOnPage(false);
         stage.onHidden();
         AssistantShells.shared().setSharedChanged(null);
         offers.onHidden();
@@ -1178,7 +1180,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void onAnswer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
         // Also from the middle of a long command: what it leads to stands at the end.
-        forceFollow |= AssistantApprovals.shared().answer(messageId, step, answer);
+        forceFollow |= AssistantStatus.shared().answer(messageId, step, answer);
     }
 
     @Override
@@ -1363,6 +1365,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         leaveChat();
         forceFollow = true;
         conversation.open(id);
+    }
+
+    /** Goes to this chat, unless it is the one that is open; the Chats list is out of its way. */
+    void showChat(long id) {
+        if (screen.chatsOpen()) closeChats();
+        if (conversation.openChatId() != id) openChat(id);
     }
 
     /** The face is the open chat's: what it did or showed there stays behind. */
@@ -1568,12 +1576,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (dock != null) dock.setModel(name, state, percent);
     }
 
-    /** A remote model by its readable name; a local one by its full or short name. */
     @NonNull
     private String modelName(@NonNull String modelId, boolean shortForm) {
-        if (AssistantModelPresenter.isRemote(modelId)) return AssistantModelPresenter.remoteName(modelId);
-        return context.getString(shortForm ? AssistantModelPresenter.shortName(modelId)
-            : AssistantModelPresenter.fullName(modelId));
+        return AssistantModelPresenter.nameOf(context, modelId, shortForm);
     }
 
     private void updateNotice() {

@@ -125,7 +125,7 @@ also opens. Switched off, the page is its switch alone:
 | **Fine-tuning** (on the Dictation page) | What cleanup does, and shell commands | |
 
 **Automatic** uses Gemma 4 E2B, then E4B, then raw text. On a phone with 6 GB of RAM or less it
-means **Raw text**. Once an online model is set up, Automatic uses that one instead of raw text. The model loads while you speak, so the pass at the end does not wait for it.
+means **Raw text**. An online model is used only when you pick it: Automatic never chooses it. The model loads while you speak, so the pass at the end does not wait for it.
 When cleanup runs on the phone's graphics chip or an online model, it also tidies your words at
 natural pauses while you talk, so your cleaned text is ready a moment after you stop. The card
 shows what you said until then.
@@ -133,15 +133,13 @@ Both levels use the cleanup model.
 
 **When your words go online.** With a speech model on the phone the sound never leaves it, and without
 an [online model](On_Device_AI.md#online-model) the text does not either. With an online model, the text is
-sent to its service when you pick it under **Runs on**. On **Automatic** it is also sent:
-
-- when **Use first** is **Online**;
-- always on a phone with 6 GB of RAM or less;
-- when neither Gemma 4 E2B nor E4B is installed, whatever other models are;
-- when the local model has no room in memory.
-
-A local model you picked keeps the text on the phone for as long as it is installed: with no room for it,
-the text is left as heard. **Raw text**, or **Tidy dictation** off, keeps it there too.
+sent to its service only when you pick it under **Runs on**. **Automatic**, a local model, **Raw text**, or
+**Tidy dictation** off keep it on the phone: when the local model has no room in memory, the text is left as
+heard. If Tidy dictation already used your online model before this was so, the app picked it for you once
+when it updated, and the tick under **Runs on** shows it. Where the online model only stood in for a model
+on the phone that had no room, it still does, and the line under **Runs on** says "If it can't load: online";
+picking another line under **Runs on** ends that. **Remove** on the online model's page puts Tidy dictation back on
+**Automatic**.
 
 The phone's own recognizer is different: it gets the sound itself, and its maker decides whether that goes
 online. You use it:

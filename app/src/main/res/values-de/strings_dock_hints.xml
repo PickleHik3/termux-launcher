@@ -3,7 +3,6 @@
     <string name="dock_hint_no_target">Funktioniert, wenn ein Terminal oder eine Linux-App vorn ist.</string>
     <string name="dock_hint_up">Nach oben wischen für %1$s.</string>
     <string name="dock_hint_see">Zeigen, was die Taste tut</string>
-    <string name="dock_hint_edit">Dock bearbeiten</string>
     <string name="dock_hint_locked">%1$s bleibt an</string>
     <string name="dock_hint_tool_keyboard">Blendet die Tastatur ein oder aus.</string>
     <string name="dock_hint_tool_new_terminal">Öffnet ein neues Terminal.</string>

@@ -157,8 +157,10 @@ public final class TaiRemoteSettings {
         setBaseUrl(value);
         TaiRemoteFormat named = TaiRemoteFormat.named(typed); // The end of a request's address goes, what it told stays.
         // A named service has its own, but for Responses: OpenAI takes it when the user typed that address,
-        // and goes back when they type the chat one.
-        if (named != null && to != null && (to.isCustom() || named != TaiRemoteFormat.MESSAGES)) setFoundFormat(named);
+        // and goes back when they type the chat one. Anthropic's is told by its host and has no Format row.
+        boolean itsOwn = to != null && !to.isCustom()
+            && (named == TaiRemoteFormat.MESSAGES || TaiRemoteFormat.named(to.baseUrl) != null);
+        if (named != null && to != null && !itsOwn) setFoundFormat(named);
     }
 
     /**
