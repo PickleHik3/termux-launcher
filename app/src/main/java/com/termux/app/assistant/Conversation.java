@@ -298,6 +298,7 @@ final class Conversation {
         @Override public void onMessageChanged(long chat, long messageId) { Conversation.this.onMessageChanged(chat, messageId); }
         @Override public void onChatsChanged() { Conversation.this.onChatsChanged(); }
         @Override public void onSendRejected(long chat, @NonNull String text) { Conversation.this.onSendRejected(chat, text); }
+        @Override public void onHandled(long chat, @NonNull String text) { Conversation.this.onHandled(chat, text); }
     };
     @Nullable private Observer observer;
 
@@ -472,14 +473,24 @@ final class Conversation {
      */
     private void onSendRejected(long rejectedChat, @NonNull String text) {
         if (rejectedChat != chatId) return;
-        int at = pending.indexOf(text);
-        if (at >= 0) {
-            List<String> next = new ArrayList<>(pending);
-            next.remove(at);
-            pending = next;
-            changed(Change.THREAD);
-        }
+        dropPending(text);
         sent(text, false);
+    }
+
+    /** An extension dealt with the question itself: its bubble goes, and nothing is handed back. */
+    private void onHandled(long handledChat, @NonNull String text) {
+        if (handledChat != chatId) return;
+        dropPending(text);
+        reload();
+    }
+
+    private void dropPending(@NonNull String text) {
+        int at = pending.indexOf(text);
+        if (at < 0) return;
+        List<String> next = new ArrayList<>(pending);
+        next.remove(at);
+        pending = next;
+        changed(Change.THREAD);
     }
 
     private void onChatsChanged() {

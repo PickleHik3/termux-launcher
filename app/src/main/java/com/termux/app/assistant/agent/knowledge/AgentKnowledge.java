@@ -79,7 +79,7 @@ public final class AgentKnowledge {
 
     // --- Commands
 
-    /** Adds a command, or replaces the added one of its name. It comes before a template of that name. */
+    /** Adds a command, or replaces the added one of its name. The user's own template of that name comes before it. */
     public void add(@NonNull AgentCommand command) {
         added.put(command.name, command);
     }
@@ -88,7 +88,10 @@ public final class AgentKnowledge {
         added.remove(name);
     }
 
-    /** Every command there is for {@code folder}: the added ones, the templates, then the skills. */
+    /**
+     * Every command there is for {@code folder}: the added ones, the templates, then the skills. The user's own
+     * template of a name comes before an added one.
+     */
     @NonNull
     public List<AgentCommand> commands(@Nullable File folder) {
         return commands(load(folder));
@@ -96,11 +99,13 @@ public final class AgentKnowledge {
 
     private List<AgentCommand> commands(Loaded loaded) {
         Map<String, AgentCommand> out = new LinkedHashMap<>();
+        Set<String> own = new HashSet<>();
+        for (AgentCommand template : loaded.templates) if ("user".equals(template.source)) own.add(template.name);
         List<String> names = new ArrayList<>(added.keySet());
         Collections.sort(names);
         for (String name : names) {
             AgentCommand command = added.get(name);
-            if (command != null) out.put(name, command);
+            if (command != null && !own.contains(name)) out.put(name, command);
         }
         for (AgentCommand template : loaded.templates) out.putIfAbsent(template.name, template);
         for (Skill skill : loaded.skills) {
@@ -119,10 +124,14 @@ public final class AgentKnowledge {
         if (!text.startsWith("/") || text.length() < 2) return null;
         int end = 1;
         while (end < text.length() && !Character.isWhitespace(text.charAt(end))) end++;
-        String name = text.substring(1, end);
-        for (AgentCommand command : commands(folder)) {
-            if (command.name.equals(name)) return command.expansion.expand(text.substring(end).trim());
-        }
+        AgentCommand command = find(text.substring(1, end), folder);
+        return command == null ? null : command.expansion.expand(text.substring(end).trim());
+    }
+
+    /** The command {@code /name} means for {@code folder}; null for none. */
+    @Nullable
+    public AgentCommand find(@NonNull String name, @Nullable File folder) {
+        for (AgentCommand command : commands(folder)) if (command.name.equals(name)) return command;
         return null;
     }
 

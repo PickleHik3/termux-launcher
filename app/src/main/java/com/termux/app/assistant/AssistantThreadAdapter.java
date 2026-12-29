@@ -1319,7 +1319,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             } else {
                 card.setBackground(null);
             }
-            card.setPadding(side, side, side, asking ? AssistantUi.dp(context, 12) : 0);
+            // A phone on its side has no room to spare above and under: the buttons and a line of the command must fit.
+            boolean low = context.getResources().getConfiguration().screenHeightDp < 480;
+            card.setPadding(side, asking && low ? AssistantUi.dp(context, 8) : side, side,
+                asking ? AssistantUi.dp(context, low ? 8 : 12) : 0);
+            ((LinearLayout.LayoutParams) block.getLayoutParams()).topMargin = AssistantUi.dp(context, low ? 6 : 10);
 
             AssistantUi.setVisible(heading, asking);
             boolean changes = asking && (last.kind == AssistantJob.Kind.FILE || last.kind == AssistantJob.Kind.SETTING);

@@ -28,8 +28,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
 
-import com.google.android.material.chip.Chip;
-import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.TaiRemoteClient;
@@ -311,15 +310,16 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         TextView note = hint(context, null);
         layout.addView(note);
 
-        ChipGroup shortcuts = new ChipGroup(context);
-        shortcuts.setPadding(0, dp(context, 8), 0, 0);
-        Chip local = new Chip(context);
+        // A button wraps its words; a chip cuts them.
+        MaterialButton local = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
         local.setText(R.string.tai_remote_preset_local);
         local.setOnClickListener(v -> {
             fill(input, PRESET_LOCAL);
         });
-        shortcuts.addView(local);
-        layout.addView(shortcuts);
+        LinearLayout.LayoutParams shortcut = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        shortcut.topMargin = dp(context, 8);
+        layout.addView(local, shortcut);
 
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }

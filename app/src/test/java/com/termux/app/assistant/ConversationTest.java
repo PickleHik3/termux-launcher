@@ -594,6 +594,21 @@ public class ConversationTest {
         assertEquals(Collections.singletonList("refused held"), observer.sent);
     }
 
+    @Test public void aHandledQuestionLosesItsBubbleAndIsNotHandedBack() {
+        c.setModelReady(true);
+        long a = chatWith("one", "two");
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("handled");
+        observer.sent.clear();
+        assertEquals(1, c.snapshot().pending.size());
+        runner.emitHandled(a, "handled");
+        settle();
+        assertTrue(c.snapshot().pending.isEmpty());
+        assertTrue(observer.sent.isEmpty());
+    }
+
     @Test public void aRejectionForAnotherChatIsIgnored() {
         c.setModelReady(true);
         long a = chatWith("one", "two");

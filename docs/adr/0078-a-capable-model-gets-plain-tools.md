@@ -213,13 +213,15 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     yet**: until one does, nothing of a project is loaded, and the user guide does not speak of it. A later page must call
     that API, and may offer what `diagnostics` lists as found and not loaded.
 26. **`/name` is a command** the engine expands for an agent: a template (`~/.assistant/prompts/*.md`, pi's arguments),
-    `/skill:name`, or what `AgentKnowledge.add` was given. The chat shows and keeps what was typed; the expansion is kept
+    `/skill:name`, or what `AgentKnowledge.add` was given, which is where the commands of enabled extensions stand
+    (ADR 0079; the user's own template of a name comes before one of those). The chat shows and keeps what was typed; the expansion is kept
     with the question among the agent's steps, so a later question sends the same text. A `/` that names no command is an
     ordinary question.
 27. **The Assistant remembers little**: one fact a line in `~/.assistant/memory.md` (100 of 300 characters), and longer
     notes in `memory/*.md`, listed by name. The `remember` tool adds, changes and removes them. A chat gets the memory as
     it was at its first answer, marked as notes and not as orders, so its prompt does not change under it.
-    `AssistantAgent.forApp` holds the switch that turns it off.
+    `AssistantEngine.setMemoryOn` turns it off and on; the switch is kept in the chats' database, which is guarded as
+    §25 says.
 28. **What changes every later chat is asked about each time**, in every mode, with no "Allow for this chat": skills,
     instructions, templates, memory, the prices file, what extensions load from (`~/.assistant/extensions`, `~/.pi`,
     `.pi/`), by `write`, `edit`, `remember` or a command or script that writes there, so that a page the model read cannot

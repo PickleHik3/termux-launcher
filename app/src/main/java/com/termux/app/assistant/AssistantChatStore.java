@@ -143,6 +143,13 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             UsageLedger.create(opened);
             opened.execSQL("CREATE TABLE IF NOT EXISTS steers ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, images TEXT, created_ms INTEGER NOT NULL)");
+            // Whether an extension's input hook has seen it (ADR 0079).
+            addColumn(opened, "steers", "passed", "INTEGER");
+            // The stored questions that hook has yet to see: held ones, and one it is looking at.
+            opened.execSQL("CREATE TABLE IF NOT EXISTS input_due (message_id INTEGER PRIMARY KEY, chat_id INTEGER NOT NULL)");
+            opened.execSQL("DELETE FROM input_due WHERE chat_id NOT IN (SELECT id FROM chats)");
+            // The harness's own switches, one a row; a switch nobody turned has none.
+            opened.execSQL("CREATE TABLE IF NOT EXISTS harness_switches (name TEXT PRIMARY KEY, turned_on INTEGER NOT NULL)");
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
             opened.update("messages", stopped, "state = ?",
@@ -530,6 +537,92 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return database.insert("steers", null, values);
     }
 
+    /** What the input hook made of a waiting question; it has seen it now. */
+    public synchronized void passedSteer(long row, @NonNull String text) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("text", text);
+        values.put("passed", 1);
+        database.update("steers", values, "id = ?", new String[]{String.valueOf(row)});
+    }
+
+    /** The stored question is still to be shown to the input hook. */
+    public synchronized void setInputDue(long messageId) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        database.execSQL("INSERT OR IGNORE INTO input_due (message_id, chat_id) SELECT id, chat_id FROM messages WHERE id = ?",
+            new Object[]{messageId});
+    }
+
+    public synchronized boolean inputDue(long messageId) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return false;
+        try (Cursor c = database.rawQuery("SELECT 1 FROM input_due WHERE message_id = ?", new String[]{String.valueOf(messageId)})) {
+            return c.moveToFirst();
+        }
+    }
+
+    public synchronized void clearInputDue(long messageId) {
+        SQLiteDatabase database = getDb();
+        if (database != null) database.delete("input_due", "message_id = ?", new String[]{String.valueOf(messageId)});
+    }
+
+    /** Puts {@code text} in a question's place; a title made of the old words is made of the new ones. */
+    public synchronized void rewriteQuestion(long messageId, @NonNull String text) {
+        SQLiteDatabase database = getDb();
+        AssistantMessage question = message(messageId);
+        if (database == null || question == null) return;
+        ContentValues values = new ContentValues();
+        values.put("text", text);
+        database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)});
+        retitle(database, question, titleFrom(text));
+    }
+
+    /** Takes out a question that is none after all, with its answer; a title made of it goes too. */
+    public synchronized void removeQuestion(long questionId, long answerId) {
+        SQLiteDatabase database = getDb();
+        AssistantMessage question = message(questionId);
+        if (database == null || question == null) return;
+        database.beginTransaction();
+        try {
+            for (long id : new long[] {questionId, answerId}) {
+                deleteAgentSteps(id);
+                clearInputDue(id);
+                database.delete("messages", "id = ?", new String[]{String.valueOf(id)});
+            }
+            if (messages(question.chatId).isEmpty()) retitle(database, question, "");
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    private void retitle(SQLiteDatabase database, AssistantMessage question, String title) {
+        ContentValues values = new ContentValues();
+        values.put("title", title);
+        database.update("chats", values, "id = ? AND title = ?",
+            new String[]{String.valueOf(question.chatId), titleFrom(question.text)});
+    }
+
+    /** Whether the memory is switched on; it is until the user turns it off. */
+    public synchronized boolean memoryOn() {
+        SQLiteDatabase database = getDb();
+        if (database == null) return true;
+        try (Cursor c = database.rawQuery("SELECT turned_on FROM harness_switches WHERE name = 'memory'", null)) {
+            return !c.moveToFirst() || c.getInt(0) != 0;
+        }
+    }
+
+    public synchronized void setMemoryOn(boolean on) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("name", "memory");
+        values.put("turned_on", on ? 1 : 0);
+        database.insertWithOnConflict("harness_switches", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
     /** Such a question waits no longer: the user took it back. */
     public synchronized void removeSteer(long row) {
         SQLiteDatabase database = getDb();
@@ -598,7 +691,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
      * The answer ended before the model had it: it is a held question now, answered in its turn. Returns the
      * waiting answer's id, or -1 when the chat is gone.
      */
-    public synchronized long holdSteer(long row, long chatId, @NonNull String text, @Nullable String imagesJson, long nowMs) {
+    public synchronized long holdSteer(long row, long chatId, @NonNull String text, @Nullable String imagesJson, boolean passed,
+                                       long nowMs) {
         SQLiteDatabase database = getDb();
         if (database == null) return -1L;
         database.beginTransaction();
@@ -606,6 +700,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             removeSteer(row);
             long asked = appendMessage(chatId, AssistantMessage.ROLE_USER, text, AssistantMessage.STATE_COMPLETE, nowMs);
             if (asked >= 0) setImages(asked, imagesJson);
+            if (asked >= 0 && !passed) setInputDue(asked);
             long waiting = asked < 0 ? -1L
                 : appendMessage(chatId, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_WAITING, nowMs);
             database.setTransactionSuccessful();
@@ -620,7 +715,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         database.beginTransaction();
         try {
             try (Cursor c = database.rawQuery(
-                "SELECT chat_id, text, created_ms, images FROM steers WHERE chat_id IN (SELECT id FROM chats) ORDER BY id", null)) {
+                "SELECT chat_id, text, created_ms, images, passed FROM steers WHERE chat_id IN (SELECT id FROM chats) ORDER BY id", null)) {
                 while (c.moveToNext()) {
                     ContentValues values = new ContentValues();
                     values.put("chat_id", c.getLong(0));
@@ -629,7 +724,11 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
                     values.put("state", AssistantMessage.STATE_COMPLETE);
                     values.put("created_ms", c.getLong(2));
                     values.put("images", c.getString(3));
-                    database.insert("messages", null, values);
+                    long asked = database.insert("messages", null, values);
+                    if (asked >= 0 && c.getInt(4) == 0) {
+                        database.execSQL("INSERT OR IGNORE INTO input_due (message_id, chat_id) VALUES (?, ?)",
+                            new Object[]{asked, c.getLong(0)});
+                    }
                     values.remove("images");
                     values.put("role", AssistantMessage.ROLE_ASSISTANT);
                     values.put("text", "");
@@ -678,6 +777,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             // It goes on with the prompt it had, and with what its extensions knew by then.
             String memory = chatMemory(chatId);
             if (memory != null && !messages.isEmpty()) keepChatMemory(copy, memory);
+            // What extensions kept before the first message.
+            copyExtensionEntries(database, chatId, 0L, copy, 0L);
             for (ContentValues message : messages) {
                 long old = message.getAsLong("id");
                 message.remove("id");
@@ -692,9 +793,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
                 if (id < 0) return -1L;
                 List<String> kept = steps.get(old);
                 if (kept != null) for (String json : kept) if (!appendAgentStep(copy, id, withPictures(json, pictures.apply(copy)))) return -1L;
-                database.execSQL("INSERT INTO extension_entries (chat_id, message_id, json) "
-                    + "SELECT ?, ?, json FROM extension_entries WHERE chat_id = ? AND message_id = ? ORDER BY id",
-                    new Object[]{copy, id, chatId, old});
+                copyExtensionEntries(database, chatId, old, copy, id);
+                if (inputDue(old)) setInputDue(id);
             }
             if (!messages.isEmpty()) {
                 ContentValues title = new ContentValues();
@@ -706,6 +806,12 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         } finally {
             database.endTransaction();
         }
+    }
+
+    private static void copyExtensionEntries(SQLiteDatabase database, long chatId, long messageId, long copy, long copiedId) {
+        database.execSQL("INSERT INTO extension_entries (chat_id, message_id, json) "
+            + "SELECT ?, ?, json FROM extension_entries WHERE chat_id = ? AND message_id = ? ORDER BY id",
+            new Object[]{copy, copiedId, chatId, messageId});
     }
 
     private static List<ContentValues> rows(SQLiteDatabase database, String query, long first, long second) {
@@ -741,6 +847,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         database.delete("steers", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chat_memory", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("extension_entries", "chat_id = ?", new String[]{String.valueOf(chatId)});
+        database.delete("input_due", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
     }
 
@@ -753,6 +860,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         database.delete("steers", null, null);
         database.delete("chat_memory", null, null);
         database.delete("extension_entries", null, null);
+        database.delete("input_due", null, null);
         database.delete("chats", null, null);
     }
 

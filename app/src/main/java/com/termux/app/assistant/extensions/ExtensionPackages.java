@@ -16,6 +16,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -37,6 +38,8 @@ public final class ExtensionPackages {
     private final String bash;
     private final File folder;
     private final AssistantExtensions extensions;
+    /** Every install fetches into the one staging folder. */
+    private final AtomicBoolean installing = new AtomicBoolean();
 
     public ExtensionPackages(@NonNull BashTool.Starter starter, @NonNull String bash, @NonNull File home,
                              @NonNull AssistantExtensions extensions) {
@@ -105,6 +108,15 @@ public final class ExtensionPackages {
 
     /** Off the main thread; it takes as long as the download. */
     public void install(@NonNull String source, @NonNull Consumer<String> progress, @NonNull BooleanSupplier cancelled) throws IOException {
+        if (!installing.compareAndSet(false, true)) throw new IOException("Another package is being installed.");
+        try {
+            fetch(source, progress, cancelled);
+        } finally {
+            installing.set(false);
+        }
+    }
+
+    private void fetch(String source, Consumer<String> progress, BooleanSupplier cancelled) throws IOException {
         File staging = new File(folder, ".staging");
         delete(staging);
         Source taken = Source.of(source.trim(), staging);

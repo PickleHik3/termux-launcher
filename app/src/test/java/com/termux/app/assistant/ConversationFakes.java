@@ -127,6 +127,10 @@ final class ConversationFakes {
             for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onSendRejected(chat, text);
         }
 
+        void emitHandled(long chat, String text) {
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onHandled(chat, text);
+        }
+
         @Override public boolean send(long chatId, @NonNull String text) {
             calls.add("send " + chatId + " " + text);
             return accept;
