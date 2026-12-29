@@ -50,6 +50,7 @@
             app:title="@string/tai_use_first_title"
             app:entries="@array/tai_use_first_entries"
             app:entryValues="@array/tai_use_first_values"
+            app:isPreferenceVisible="false"
             app:persistent="false"/>
     </PreferenceCategory>
 

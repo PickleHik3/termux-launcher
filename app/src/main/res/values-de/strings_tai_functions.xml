@@ -27,7 +27,7 @@
     <string name="tai_fn_name_embeddings">Suche nach Bedeutung</string>
     <string name="tai_fn_line_assistant">Eine Chat-Seite links von Home</string>
     <string name="tai_fn_line_voice_typing">Sprechen statt tippen</string>
-    <string name="tai_fn_line_tidy_dictation">Korrigiert die Zeichensetzung</string>
+    <string name="tai_fn_line_tidy_dictation">Glättet, was du gesagt hast</string>
     <string name="tai_fn_line_read_aloud">Liest Text vor</string>
     <string name="tai_fn_line_app_categories">Sortiert den App-Drawer in Kategorien</string>
     <string name="tai_fn_line_embeddings">Findet Einstellungen nach Bedeutung</string>

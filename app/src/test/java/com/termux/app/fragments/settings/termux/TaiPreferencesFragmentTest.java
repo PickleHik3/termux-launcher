@@ -7,10 +7,8 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.content.Context;
 
-import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
-import androidx.preference.TwoStatePreference;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.R;
@@ -20,11 +18,7 @@ import com.termux.ai.TaiRemoteSettings;
 import com.termux.ai.TaiSettings;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.SettingsValuePreference;
-import com.termux.app.fragments.settings.SliderPreference;
-import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.registry.SettingDeclarations;
-import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -91,7 +85,7 @@ public class TaiPreferencesFragmentTest {
     }
 
     @Test
-    public void anOnlineModelAnswersTheAssistantAndOffersWhichGoesFirst() throws Exception {
+    public void anOnlineModelAnswersTheAssistant() throws Exception {
         TaiRemoteSettings settings = new TaiRemoteSettings(context);
         settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
         settings.setModelId("openai/gpt-oss-120b");
@@ -99,7 +93,8 @@ public class TaiPreferencesFragmentTest {
         PreferenceFragmentCompat page = open();
         Preference online = page.findPreference("tai_remote_provider");
         assertEquals("Groq · gpt-oss-120b", String.valueOf(online.getSummary()));
-        assertTrue(page.findPreference("tai_remote_routing_row").isVisible());
         assertEquals("Online", value(page, "tai_feature_assistant"));
+        assertFalse("nothing on the phone for Local to mean",
+            page.findPreference("tai_remote_routing_row").isVisible());
     }
 }

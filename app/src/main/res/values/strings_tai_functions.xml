@@ -34,7 +34,7 @@
     <!-- What you get from each, under its name on AI features. -->
     <string name="tai_fn_line_assistant">A chat page to the left of Home</string>
     <string name="tai_fn_line_voice_typing">Speak instead of typing</string>
-    <string name="tai_fn_line_tidy_dictation">Fixes your punctuation</string>
+    <string name="tai_fn_line_tidy_dictation">Cleans up what you said</string>
     <string name="tai_fn_line_read_aloud">Reads text out loud</string>
     <string name="tai_fn_line_app_categories">Sorts the app drawer into categories</string>
     <string name="tai_fn_line_embeddings">Finds settings by meaning</string>

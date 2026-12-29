@@ -198,7 +198,6 @@ public class SettingsRegistryScreensTest {
             new com.termux.app.settings.LiveBlurSettingAdapter.Memory(false)).declaration(id);
     }
 
-    /** The items of the string array {@code @array/name} in res/values/arrays.xml. */
     /** The items of a string array, in whichever file of {@code values} declares it. */
     private static List<String> arrayItems(String reference) throws IOException {
         String name = reference.substring(reference.indexOf('/') + 1);

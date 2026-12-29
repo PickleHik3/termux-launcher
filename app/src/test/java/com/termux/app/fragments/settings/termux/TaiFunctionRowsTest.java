@@ -219,19 +219,48 @@ public class TaiFunctionRowsTest {
     @Test
     public void aFeatureWithNothingToRunOnSaysWhatItNeeds() {
         TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
-        assertEquals(TaiFunctionRows.State.NEEDS_MODEL, TaiFunctionRows.state(plan(models, TaiFunction.ASSISTANT), false, false));
+        assertEquals(TaiFunctionRows.State.NEEDS_MODEL, TaiFunctionRows.state(models, plan(models, TaiFunction.ASSISTANT), false, false));
         assertEquals("on, and passing the text on as it was said", TaiFunctionRows.State.NEEDS_MODEL,
-            TaiFunctionRows.state(plan(models, TaiFunction.TIDY_DICTATION), false, false));
-        assertEquals(TaiFunctionRows.State.NEEDS_VOICE, TaiFunctionRows.state(plan(models, TaiFunction.READ_ALOUD), false, false));
+            TaiFunctionRows.state(models, plan(models, TaiFunction.TIDY_DICTATION), false, false));
+        assertEquals(TaiFunctionRows.State.NEEDS_VOICE, TaiFunctionRows.state(models, plan(models, TaiFunction.READ_ALOUD), false, false));
         assertEquals("stays off until there is a model", TaiFunctionRows.State.OFF,
-            TaiFunctionRows.state(plan(models, TaiFunction.APP_CATEGORIES), false, false));
+            TaiFunctionRows.state(models, plan(models, TaiFunction.APP_CATEGORIES), false, false));
         assertEquals("its own switch", TaiFunctionRows.State.OFF,
-            TaiFunctionRows.state(plan(models, TaiFunction.TIDY_DICTATION), true, false));
-        assertEquals(TaiFunctionRows.State.ANDROID, TaiFunctionRows.state(plan(models, TaiFunction.VOICE_TYPING), false, true));
+            TaiFunctionRows.state(models, plan(models, TaiFunction.TIDY_DICTATION), true, false));
+        assertEquals(TaiFunctionRows.State.ANDROID, TaiFunctionRows.state(models, plan(models, TaiFunction.VOICE_TYPING), false, true));
         installGemma();
-        assertEquals(TaiFunctionRows.State.LOCAL, TaiFunctionRows.state(plan(models, TaiFunction.ASSISTANT), false, false));
+        assertEquals(TaiFunctionRows.State.LOCAL, TaiFunctionRows.state(models, plan(models, TaiFunction.ASSISTANT), false, false));
         assertEquals("a switch that is off says so over any model", TaiFunctionRows.State.OFF,
-            TaiFunctionRows.state(plan(models, TaiFunction.ASSISTANT), true, false));
+            TaiFunctionRows.state(models, plan(models, TaiFunction.ASSISTANT), true, false));
+    }
+
+    /** Raw text that was chosen is Off; raw text for want of a model asks for one. */
+    @Test
+    public void tidyDictationAsksForAModelOnlyWhereOneWouldRunIt() {
+        TaiFunctionModels small = models(env(4, 34, GpuPath.YES));
+        assertEquals("a small phone with nothing on it: an online model, or one picked, would",
+            TaiFunctionRows.State.NEEDS_MODEL,
+            TaiFunctionRows.state(small, plan(small, TaiFunction.TIDY_DICTATION), false, false));
+        installGemma();
+        assertEquals("its tier leaves the model at hand alone", TaiFunctionRows.State.OFF,
+            TaiFunctionRows.state(small, plan(small, TaiFunction.TIDY_DICTATION), false, false));
+        TaiFunctionModels big = models(env(12, 34, GpuPath.YES));
+        big.set(TaiFunction.TIDY_DICTATION, TaiFunctionModels.VALUE_OFF);
+        assertEquals("the user's own pick", TaiFunctionRows.State.OFF,
+            TaiFunctionRows.state(big, plan(big, TaiFunction.TIDY_DICTATION), false, false));
+    }
+
+    /** Use first is a question only while an online and a local model can both answer something. */
+    @Test
+    public void useFirstNeedsBothToAnswer() {
+        TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
+        installGemma();
+        assertFalse("no online model", TaiFunctionRows.bothCanAnswer(models));
+        remoteConfigured = true;
+        assertTrue(TaiFunctionRows.bothCanAnswer(models));
+        installed.clear();
+        assertFalse("nothing on the phone the online model's features could use",
+            TaiFunctionRows.bothCanAnswer(models));
     }
 
     /**

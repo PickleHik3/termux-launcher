@@ -28,7 +28,7 @@
     <string name="tai_fn_name_embeddings">Búsqueda por significado</string>
     <string name="tai_fn_line_assistant">Una página de chat a la izquierda de Inicio</string>
     <string name="tai_fn_line_voice_typing">Habla en vez de escribir</string>
-    <string name="tai_fn_line_tidy_dictation">Corrige la puntuación</string>
+    <string name="tai_fn_line_tidy_dictation">Pule lo que has dicho</string>
     <string name="tai_fn_line_read_aloud">Lee texto en voz alta</string>
     <string name="tai_fn_line_app_categories">Ordena el cajón de apps en categorías</string>
     <string name="tai_fn_line_embeddings">Encuentra ajustes por su significado</string>

@@ -85,7 +85,7 @@ public final class TrmxSettings {
     }
 
     /** Whether Use as is Terminal only, so Home's rows give way to one line. */
-    static boolean homeIsOff(@NonNull Context context) {
+    public static boolean homeIsOff(@NonNull Context context) {
         return TERMUX_APP.USE_AS_TERMINAL.equals(registry(context).get(UseAsAdapter.ID));
     }
 

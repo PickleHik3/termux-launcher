@@ -53,7 +53,21 @@ public class AssistantPreferencesFragmentTest {
             SettingsActivity.createFragmentIntent(context, AssistantPreferencesFragment.class, R.string.tai_fn_name_assistant))
             .create().start().resume().get();
         activity.getSupportFragmentManager().executePendingTransactions();
-        return (PreferenceFragmentCompat) activity.getSupportFragmentManager().findFragmentById(R.id.settings);
+        PreferenceFragmentCompat page =
+            (PreferenceFragmentCompat) activity.getSupportFragmentManager().findFragmentById(R.id.settings);
+        // The model row and the chat count are read off the main thread: let that end before the test
+        // does, so the chat store is not opened under an app that is being taken down.
+        long deadline = System.currentTimeMillis() + 5_000L;
+        while (page.findPreference("assistant_model").getSummary() == null && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(20L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            ShadowLooper.idleMainLooper();
+        }
+        return page;
     }
 
     /** What an online model's answers are made with is offered only while something reads it. */

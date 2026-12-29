@@ -28,7 +28,7 @@
     <string name="tai_fn_name_embeddings">Recherche par le sens</string>
     <string name="tai_fn_line_assistant">Une page de discussion à gauche de l’accueil</string>
     <string name="tai_fn_line_voice_typing">Parlez au lieu de taper</string>
-    <string name="tai_fn_line_tidy_dictation">Corrige la ponctuation</string>
+    <string name="tai_fn_line_tidy_dictation">Nettoie ce que vous avez dit</string>
     <string name="tai_fn_line_read_aloud">Lit du texte à voix haute</string>
     <string name="tai_fn_line_app_categories">Classe le tiroir d’applis par catégorie</string>
     <string name="tai_fn_line_embeddings">Trouve des paramètres par le sens</string>

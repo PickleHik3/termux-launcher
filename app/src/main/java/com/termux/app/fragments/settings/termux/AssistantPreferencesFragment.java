@@ -21,6 +21,7 @@ import com.termux.app.assistant.AssistantEngine;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
+import com.termux.app.fragments.settings.trmx.TrmxSettings;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,6 +35,7 @@ import java.util.concurrent.Executors;
 @Keep
 public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
 
+    private static final String KEY_PAGE = "terl_ai_page";
     private static final String KEY_MODEL = "assistant_model";
     private static final String KEY_NOTIFICATIONS = "tai_remote_notifications";
     private static final String KEY_DELETE_CHATS = "tai_delete_all_chats";
@@ -94,6 +96,13 @@ public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
         Context context = getContext();
         if (context == null) return;
         AssistantAgentRows.refresh(this);
+        // Use as Terminal only has no Home for the page to stand beside: Settings › Home says the same.
+        Preference page = findPreference(KEY_PAGE);
+        if (page != null) {
+            boolean homeOff = TrmxSettings.homeIsOff(context);
+            page.setEnabled(!homeOff);
+            page.setSummary(homeOff ? R.string.trmx_settings_home_off : R.string.setting_home_ai_page_line);
+        }
         TaiRemoteSettings remote = new TaiRemoteSettings(context);
         SwitchPreferenceCompat notifications = findPreference(KEY_NOTIFICATIONS);
         if (notifications != null) {

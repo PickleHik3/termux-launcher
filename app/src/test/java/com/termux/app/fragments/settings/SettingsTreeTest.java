@@ -87,6 +87,11 @@ public class SettingsTreeTest {
     /** Old page, row key, and the row's key must be on the page the link is sent to. */
     private static final String[][] MOVED_ROWS = {
         {"TermuxStylePreferencesFragment", "terminal_fonts"},
+        {"TaiPreferencesFragment", "tai_delete_all_chats"},
+        {"TaiPreferencesFragment", "tai_benchmark"},
+        {"TaiPreferencesFragment", "tai_local_api"},
+        {"TaiPreferencesFragment", "assistant_ask_before"},
+        {"TaiRemotePreferencesFragment", "tai_remote_notifications"},
         {"TermuxStylePreferencesFragment", "theme_templates_enabled"},
         {"HomePreferencesFragment", "app_launcher_home_icon_scale"},
         {"HomePreferencesFragment", "app_launcher_home_page_indicator"},

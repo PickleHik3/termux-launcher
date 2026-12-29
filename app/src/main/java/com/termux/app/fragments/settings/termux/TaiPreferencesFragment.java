@@ -27,6 +27,7 @@ import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SegmentedPillPreference;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsValuePreference;
+import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.ArrayList;
@@ -127,6 +128,8 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
     public void onStart() {
         super.onStart();
         Context context = getContext();
+        // A model imported from a file leaves no download behind: read what is installed again.
+        installedCount = -1;
         // The Local model row's summary and progress line follow the hub's pushes; no polling.
         if (context != null) TaiDownloadHub.get(context).addListener(this);
     }
@@ -160,14 +163,14 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
 
     // ---------------------------------------------------------------- models
 
-    /** "Groq · gpt-oss-120b" once an online model is set up, and only then a choice of which goes first. */
+    /** "Groq · gpt-oss-120b" once an online model is set up; {@link #refreshFeatures} shows Use first. */
     private void refreshOnline(@NonNull Context context) {
         String online = TaiRemotePreferencesFragment.rowSummary(context);
         Preference row = findPreference(KEY_ONLINE);
         if (row != null) row.setSummary(online != null ? online : getString(R.string.tai_remote_row_summary_off));
         SegmentedPillPreference useFirst = findPreference(KEY_USE_FIRST);
         if (useFirst == null) return;
-        useFirst.setVisible(online != null);
+        if (online == null) useFirst.setVisible(false);
         useFirst.showValue(new TaiRemoteSettings(context).routing());
     }
 
@@ -227,6 +230,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
     /** Each feature's row says where it runs now; read off the main thread, from the plan a load would use. */
     private void refreshFeatures(@NonNull Context context) {
         Context app = context.getApplicationContext();
+        boolean homeOff = TrmxSettings.homeIsOff(context);
         runInBackground(() -> {
             TaiFunctionModels models = TaiFunctionModels.forContext(app);
             TaiFeaturePlans plans = TaiFeaturePlans.forContext(app, models);
@@ -234,15 +238,17 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
             // Android's own speech engine: no model of the launcher's.
             boolean android = prefs != null && !prefs.isInAppKeyboardVoiceOnDevice()
                 && (prefs.isInAppKeyboardVoiceEngineChosen() || TaiSpeechModels.resolveActive(app) == null);
-            // The two features with a switch of their own: the Assistant's page, and tidying.
+            // The two features with a switch of their own: the Assistant's page, which needs Home, and tidying.
             EnumSet<TaiFunction> off = EnumSet.noneOf(TaiFunction.class);
-            if (prefs != null && !prefs.isTrmxAiPageEnabled()) off.add(TaiFunction.ASSISTANT);
+            if (homeOff || (prefs != null && !prefs.isTrmxAiPageEnabled())) off.add(TaiFunction.ASSISTANT);
             if (prefs != null && !prefs.isInAppKeyboardVoicePolishEnabled()) off.add(TaiFunction.TIDY_DICTATION);
             Map<TaiFunction, TaiFunctionRows.State> values = new EnumMap<>(TaiFunction.class);
             for (TaiFunction feature : TaiFunctionRows.ROW_FUNCTIONS) {
-                values.put(feature, TaiFunctionRows.state(plans.plan(feature),
+                values.put(feature, TaiFunctionRows.state(models, plans.plan(feature),
                     off.contains(feature), feature == TaiFunction.VOICE_TYPING && android));
             }
+            // Which goes first is a question only while both can answer something.
+            boolean both = TaiFunctionRows.bothCanAnswer(models);
             handler.post(() -> {
                 if (!isAdded()) return;
                 showValue("tai_feature_assistant", values.get(TaiFunction.ASSISTANT));
@@ -251,6 +257,8 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
                 showValue("tai_read_aloud", values.get(TaiFunction.READ_ALOUD));
                 showValue("tai_feature_app_categories", values.get(TaiFunction.APP_CATEGORIES));
                 showValue("tai_feature_dawn_notes", values.get(TaiFunction.EMBEDDINGS));
+                Preference useFirst = findPreference(KEY_USE_FIRST);
+                if (useFirst != null) useFirst.setVisible(both);
             });
         });
     }
