@@ -57,6 +57,12 @@ final class BotView extends View implements BotDirector.Sink {
         paint.setStrokeCap(Paint.Cap.ROUND);
     }
 
+    /** Square for the TFT's cells, else round. */
+    void setCap(Paint.Cap cap) {
+        paint.setStrokeCap(cap);
+        invalidate();
+    }
+
     void setAccent(int color) {
         accent = color;
         invalidate();
@@ -129,7 +135,8 @@ final class BotView extends View implements BotDirector.Sink {
             points[2 * k + 1] = dots.y(c, at);
         }
         drawHead(canvas, at.cell);
-        drawLit(canvas, at.cell, true);
+        // A flat panel's cell has no beam to glow.
+        if (!sheet.isSquare()) drawLit(canvas, at.cell, true);
         drawLit(canvas, at.cell, false);
     }
 
@@ -164,7 +171,7 @@ final class BotView extends View implements BotDirector.Sink {
             if (v > LIT_MIN) {
                 v = (step(v) + .5f) / STEPS;
                 float radius = LIT_RADIUS * cell * (0.72f + 0.42f * v) * (1f + .32f * look);
-                out.add(x, y, GLOW_RADIUS * radius, GLOW_ALPHA * v * (1f - .6f * fast), true);
+                if (!sheet.isSquare()) out.add(x, y, GLOW_RADIUS * radius, GLOW_ALPHA * v * (1f - .6f * fast), true);
                 out.add(x, y, radius, (0.3f + 0.7f * v) * (1f - .3f * fast), true);
             } else {
                 float alpha = DotSheetView.mix(sheet.restAlpha(dots, c), DotSheetView.smallAlpha(dots.gx[c], dots.gy[c]) * shade * light, look);

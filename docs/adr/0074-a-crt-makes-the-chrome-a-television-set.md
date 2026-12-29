@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-12-26
+amended-by: 0080 (§3: the case also comes with the Assistant's page)
 ---
 
 # A CRT makes the chrome a television set, and only the panes are screens

@@ -1798,6 +1798,32 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS, value, false);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_ASSISTANT}. */
+    public boolean isTerminalRetroOnAssistant() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_ASSISTANT,
+            TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_ASSISTANT);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_ASSISTANT}. */
+    public void setTerminalRetroOnAssistant(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_ASSISTANT, value, false);
+    }
+
+    /**
+     * One-time: an install from before the effect reached the Assistant's page keeps that page as it is; a new one
+     * gets the default. Called at start-up with the real freshness, as {@link #pinDrawerViewType} is.
+     */
+    public synchronized void pinAssistantEffect(boolean freshInstall) {
+        if (mSharedPreferences == null) return;
+        if (SharedPreferenceUtils.getBoolean(mSharedPreferences,
+                TERMUX_APP.KEY_TERMINAL_RETRO_ASSISTANT_PINNED, false)) return;
+        if (!freshInstall && !mSharedPreferences.contains(TERMUX_APP.KEY_TERMINAL_RETRO_ASSISTANT)) {
+            setTerminalRetroOnAssistant(false);
+        }
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_TERMINAL_RETRO_ASSISTANT_PINNED, true, false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_STRENGTH}. */
     public int getTerminalRetroStrength() {
         return Math.max(0, Math.min(100, SharedPreferenceUtils.getInt(mSharedPreferences,

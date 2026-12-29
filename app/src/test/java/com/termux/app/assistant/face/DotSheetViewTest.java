@@ -13,6 +13,8 @@ import android.view.View;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.termux.app.terminal.PaneRetroStyle;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -130,5 +132,39 @@ public class DotSheetViewTest {
         for (int i = 0; i < 100; i++) bot(v).onDraw(c);
         long grown = AllocProbe.bytes() - before;
         assertTrue("allocated " + grown, grown < 4096);
+    }
+
+    /** Each effect adds what it draws and takes the last one's away; the dots are square on the TFT alone. */
+    @Test
+    public void anEffectIsPutOnAndTakenOff() {
+        DotSheetView v = sheet();
+        int plain = v.getChildCount(), dots = drawn(v);
+        v.setEffect(PaneRetroStyle.STARFIELD, 1f);
+        assertEquals("the stars, under the dots", plain + 1, v.getChildCount());
+        assertTrue(v.getChildAt(0) instanceof SheetSkyView);
+        assertTrue(!v.isSquare());
+        v.setEffect(PaneRetroStyle.TFT, 1f);
+        assertEquals("the grid, over them", plain + 1, v.getChildCount());
+        assertTrue(v.getChildAt(plain) instanceof SheetLinesView);
+        assertTrue(v.isSquare());
+        v.setEffect(PaneRetroStyle.CRT_GREEN, 1f);
+        assertEquals(plain + 1, v.getChildCount());
+        assertTrue(!v.isSquare());
+        v.setEffect(PaneRetroStyle.NONE, 0f);
+        assertEquals(plain, v.getChildCount());
+        assertEquals("the same dots as before", dots, drawn(v));
+    }
+
+    /** The far stars stay behind the page as it slides, and stand in their place once it has landed. */
+    @Test
+    public void theStarsStayBehindASlide() {
+        DotSheetView v = sheet();
+        v.slide(-100f);
+        v.setEffect(PaneRetroStyle.STARFIELD, 1f);
+        SheetSkyView sky = (SheetSkyView) v.getChildAt(0);
+        float far = sky.getChildAt(0).getTranslationX();
+        assertTrue(far + "", far > 0f && far <= 100f);
+        v.slide(0f);
+        for (int i = 0; i < sky.getChildCount(); i++) assertEquals(0f, sky.getChildAt(i).getTranslationX(), 1e-4f);
     }
 }

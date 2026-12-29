@@ -103,6 +103,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.TERMINAL_CONTROL_STYLE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT_STRENGTH.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT_CURVE.id, Fate.FRESH);
+        m.put(SettingDeclarations.TERMINAL_EFFECT_ASSISTANT.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_SCREEN_EVENTS.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_ADAPTIVE_LEGIBILITY.id, Fate.FRESH);
@@ -335,6 +336,7 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE_PINNED,
             TERMUX_APP.KEY_TRMX_DOCK_NAMES_PINNED, TERMUX_APP.KEY_LINUX_APPS_ALONE_PINNED,
+            TERMUX_APP.KEY_TERMINAL_RETRO_ASSISTANT_PINNED,
             TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND_KEPT,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN,

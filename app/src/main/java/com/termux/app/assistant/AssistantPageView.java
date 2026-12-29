@@ -39,6 +39,9 @@ public class AssistantPageView extends PaneContentFrame
     @Nullable private AssistantUi.Palette themePalette;
     private int veilColor = AssistantInk.NO_VEIL;
     private float veilRadiusPx = -1f;
+    /** The frame a CRT's screen stands in; nothing for any other. */
+    private final AssistantCabinet cabinet;
+
     /** The solid card the pane's own background draws (transparent on glass), its rim and corner. */
     private int solidColor = android.graphics.Color.TRANSPARENT;
     private boolean solidEdge;
@@ -124,6 +127,9 @@ public class AssistantPageView extends PaneContentFrame
         chats = new AssistantChatsView(context, palette);
         addView(chat.sheet(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
+        cabinet = new AssistantCabinet(context);
+        addView(cabinet, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
         addView(chat, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         addView(chats, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -188,6 +194,7 @@ public class AssistantPageView extends PaneContentFrame
     private void dressField() {
         android.graphics.drawable.Drawable plate = fieldDocked || host.dock() == null ? null : host.dock().plate();
         boolean dock = dockInk != 0 && (fieldDocked || plate != null);
+        chat.composer().setCase(host.effect().worn);
         chat.composer().applyPalette(dock ? AssistantInk.onBar(themePalette == null ? palette : themePalette, dockInk, dockAccent) : palette,
             fieldDocked, plate);
     }
@@ -223,9 +230,13 @@ public class AssistantPageView extends PaneContentFrame
         syncLiveGlass();
         themePalette = AssistantUi.Palette.read(this);
         // The pane's roles on the page's ink polarity, as a Home widget's card takes them.
-        boolean dark = AssistantInk.darkSide(themePalette,
+        // An effect's screen is a dark one, as its case is the same in light and dark.
+        com.termux.app.chrome.PageEffect effect = host.effect();
+        boolean dark = !effect.isNone() || AssistantInk.darkSide(themePalette,
             look == null ? null : look.widgetPolarity());
-        AssistantUi.Palette dressed = AssistantInk.onSide(themePalette, dark);
+        AssistantUi.Palette dressed = AssistantInk.onScreen(AssistantInk.onSide(themePalette, dark), effect);
+        chat.sheet().setEffect(effect.style, effect.amount);
+        cabinet.wear(effect, radiusPx);
         setPaneShape(radiusPx, true);
         if (slab) rim.apply(this, true, radiusPx, look);
         else rim.clear(this);
@@ -269,7 +280,8 @@ public class AssistantPageView extends PaneContentFrame
         skin.solve(this, look, glass, slab, card,
             look == null ? android.graphics.Color.TRANSPARENT : look.paneGlassTintColor(),
             dressed.onSurfaceVariant, dressed.primary);
-        int fill = skin.fill();
+        int fill = host.effect().isNone() || AssistantInk.isNight(themePalette) ? skin.fill()
+            : AssistantInk.screenVeil(skin.fill(), card);
         boolean edge = skin.edgeRim();
         // The solid card is the pane's own background; on glass the veil carries the fill.
         int solid = slab ? android.graphics.Color.TRANSPARENT : card;
@@ -327,6 +339,13 @@ public class AssistantPageView extends PaneContentFrame
         return false;
     }
 
+    /** The wall moves the page: the stars of an effect stay behind it. */
+    @Override
+    public void setTranslationX(float x) {
+        super.setTranslationX(x);
+        if (chat != null) chat.sheet().slide(x);
+    }
+
     /** How much of the page's rim the wall's slide leaves showing. */
     @Override
     public void setOutlineTravelAlpha(float alpha) {
@@ -342,6 +361,7 @@ public class AssistantPageView extends PaneContentFrame
     public void setKeyboardRidePx(int cutPx) {
         int cut = Math.max(0, cutPx);
         setTravelBottomInsetPx(cut);
+        cabinet.setCutPx(cut);
         chat.setFootLiftPx(cut);
         chat.setRideCutPx(cut);
         // A ride up lays nothing out at its start (the page stays where it was), so the chat is

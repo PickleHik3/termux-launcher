@@ -96,7 +96,9 @@ public final class PageDockLink implements PageDock {
     @Override
     @Nullable
     public android.graphics.drawable.Drawable plate() {
-        return bar == null || !bar.barView().drawsFieldPlate() ? null : new Plate(bar.barView());
+        if (bar == null) return null;
+        if (field != null) bar.barView().followCase(field);
+        return new Plate(bar.barView());
     }
 
     /** The bar's plate where the bar is not under it. */

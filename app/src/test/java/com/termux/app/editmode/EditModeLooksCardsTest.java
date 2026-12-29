@@ -100,6 +100,7 @@ public class EditModeLooksCardsTest {
 
     private String theme = "system";
     private boolean drift = false;
+    private boolean hasAssistant;
 
     private final EditSession.Wallpaper wallpaper = new EditSession.Wallpaper() {
         @Override public void changePicture() { }
@@ -137,34 +138,52 @@ public class EditModeLooksCardsTest {
         keyed.put(EditSession.Keyed.ICON_SIZE, "m");
         keyed.put(EditSession.Keyed.MONOCHROME, EditSession.OFF);
         keyed.put(EditSession.Keyed.LABELS_SHOWN, EditSession.ON);
-        controller = new EditModeController(new TestHost() {
-            @NonNull @Override public Context context() { return activity; }
-            @Nullable @Override public ViewGroup editorLayer() { return layer; }
-            @NonNull @Override public TrmxLookStore looks() { return looks; }
-            @Nullable @Override public View keyboardView() { return null; }
-            @Override public boolean isKeyboardShown() { return false; }
-            @Override public boolean showKeyboard() { return false; }
-            @Override public void hideKeyboard() { }
-            @Nullable @Override public EditSession.Launcher launcher() { return null; }
-            @NonNull @Override public List<com.termux.app.launcher.data.IconPackChoices.Entry> iconPacks() {
-                return Collections.emptyList();
-            }
-            @Override public void warmIconPack(@NonNull String pack) { }
-            @Nullable @Override public EditSession.Wallpaper wallpaper() { return wallpaper; }
-            @Nullable @Override public EditSession.Home home() { return home; }
-            @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
-            @Override public void onLeft() { }
-            @Nullable @Override public EditSession.Bar bar() { return null; }
-            @Nullable @Override public View barView() { return null; }
-            @Override public boolean raiseBar() { return false; }
-            @Override public void lowerBar() { }
-            @Nullable @Override public EditSession.Keyed panes() { return panes; }
-            @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
-            @Override public void openFonts() { }
-            @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
-            @Override public void openSettings() { settingsOpened = true; }
-            @Override public boolean refractionTunable() { return refraction; }
-        });
+        controller = new EditModeController(new LookHost(activity));
+    }
+
+    private class LookHost implements TestHost {
+        private final Activity activity;
+
+        LookHost(Activity activity) { this.activity = activity; }
+
+        @NonNull @Override public Context context() { return activity; }
+        @Nullable @Override public ViewGroup editorLayer() { return layer; }
+        @NonNull @Override public TrmxLookStore looks() { return looks; }
+        @Nullable @Override public View keyboardView() { return null; }
+        @Override public boolean isKeyboardShown() { return false; }
+        @Override public boolean showKeyboard() { return false; }
+        @Override public void hideKeyboard() { }
+        @Nullable @Override public EditSession.Launcher launcher() { return null; }
+        @NonNull @Override public List<com.termux.app.launcher.data.IconPackChoices.Entry> iconPacks() {
+            return Collections.emptyList();
+        }
+        @Override public void warmIconPack(@NonNull String pack) { }
+        @Nullable @Override public EditSession.Wallpaper wallpaper() { return wallpaper; }
+        @Nullable @Override public EditSession.Home home() { return home; }
+        @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
+        @Override public void onLeft() { }
+        @Nullable @Override public EditSession.Bar bar() { return null; }
+        @Nullable @Override public View barView() { return null; }
+        @Override public boolean raiseBar() { return false; }
+        @Override public void lowerBar() { }
+        @Nullable @Override public EditSession.Keyed panes() { return panes; }
+        @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
+        @Override public void openFonts() { }
+        @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
+        @Override public void openSettings() { settingsOpened = true; }
+        @Override public boolean refractionTunable() { return refraction; }
+    }
+
+    /** The same with places to go to: Home, a Workspace and, with it, the Assistant's page. */
+    private final class PlacedHost extends LookHost implements EditModeController.PlaceHost {
+        PlacedHost(Activity activity) { super(activity); }
+
+        @Override public int frontPlace() { return 1; }
+        @Override public int lastWorkspace() { return 1; }
+        @Override public int workspaceCount() { return 2; }
+        @Override public boolean workspaceHolds(int number, boolean terminal) { return true; }
+        @Override public boolean goToPlace(int place) { return false; }
+        @Override public boolean hasAssistant() { return hasAssistant; }
     }
 
     private void idle() {
@@ -692,6 +711,26 @@ public class EditModeLooksCardsTest {
         tab(R.string.edit_mode_tab_look);
         controller.refreshFromOutside();
         idle();
+    }
+
+    /** The Assistant's page has its own say in the effect: a switch, where there is an effect and such a page. */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void theAssistantsSwitchStandsWithAnEffectAndItsPage() {
+        keyed.put(EditSession.Keyed.EFFECT_ASSISTANT, 0);
+        String words = label(R.string.edit_mode_effect_assistant);
+        controller = new EditModeController(new PlacedHost((Activity) layer.getContext()));
+        openLook("tft");
+        assertNull("no such page", find(layer, words));
+        hasAssistant = true;
+        openLook("none");
+        assertNull("no effect", find(layer, words));
+        openLook("tft");
+        assertNotNull(find(layer, words));
+        View toggle = findByDescription(layer, com.google.android.material.materialswitch.MaterialSwitch.class, words);
+        assertNotNull(toggle);
+        toggle.performClick();
+        idle();
+        assertEquals(1, keyed.get(EditSession.Keyed.EFFECT_ASSISTANT));
     }
 
     /** Strength stands with any effect, Curve only with the tube it bends; neither with none. */

@@ -11,6 +11,7 @@ terminal.effect	Terminal effect. Gives the terminal an old monitor look, stars i
 terminal.control_style	Control style. How the Dock, keyboard and search look with a CRT effect. People say: make the keyboard pale with the CRT effect; I want the CRT controls all black
 terminal.effect_strength	Effect strength. How strong the terminal effect looks, in percent. People say: make the scanlines weaker; the retro effect is too strong
 terminal.effect_curve	Screen curve. How far a CRT effect bends the terminal, in percent. People say: make the CRT screen flat; the terminal text is bent
+terminal.effect_assistant	Effect on the Assistant. Shows the terminal effect on the Assistant's page too. People say: make the assistant look like an old TV; stars on the assistant page; no scanlines on the assistant
 terminal.screen_events	Screen events. Lets the terminal's bell and other events flicker the screen effect. People say: the screen flickers when something beeps; stop the flashing
 terminal.effect_composite	Effect blending. Blends the retro effect into the terminal's colours. People say: my battery drains too fast; my phone feels slow
 status.battery	Battery in the status bar. The old status bar's battery. It never shows: Battery is a Dock item, placed in the Dock editor. People say: show the battery; I can't see my battery level; show the battery percentage

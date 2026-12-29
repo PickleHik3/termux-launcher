@@ -1489,7 +1489,6 @@ com.termux.app.terminal.PaneScreenEvent.new(Kind, long, float)
 com.termux.app.terminal.PaneShape.contentInsetForBounds(float, int, int)
 com.termux.app.terminal.PaneStyleKey.movedFields(PaneStyleKey)
 com.termux.app.terminal.PaneStyleKey.of(PaneSurfaceStyle)
-com.termux.app.terminal.StarfieldSky.LAYERS
 com.termux.app.terminal.StarfieldSky.Place.skyPointOf(float, float, float[])
 com.termux.app.terminal.StarfieldSky.wallpaperPoint(Layer, float, float, float, float, float, float, float[])
 com.termux.app.terminal.TerminalBindingConfig.Mode.name

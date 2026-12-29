@@ -188,7 +188,8 @@ picture green, amber or your theme's colour, and **Control style** picks what th
 are made of. **Effect strength** sets how much of the effect you see, and **Screen curve** (CRT
 only) how far the panes bend like a tube; the bars stay flat so every key is where you touch it.
 Home itself stays clear: a terminal floating on it wears the same effect, and a Terminal widget has
-a **Screen effect** of its own in its settings.
+a **Screen effect** of its own in its settings. The Assistant's page wears the effect while **On the
+Assistant's page** is on.
 
 ## Kitty graphics Tier 2
 <!-- asked: how do I display PNG images in terminal | kitty graphics images are not showing | terminal image previews -->

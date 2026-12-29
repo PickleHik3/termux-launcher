@@ -918,6 +918,15 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERMINAL_RETRO_CONTROLS = "terminal_retro_controls";
         public static final String DEFAULT_TERMINAL_RETRO_CONTROLS = "graphite";
 
+        /**
+         * Whether the terminal effect is also on the Assistant's page. An install from before it keeps its
+         * page without ({@link #KEY_TERMINAL_RETRO_ASSISTANT_PINNED}).
+         */
+        public static final String KEY_TERMINAL_RETRO_ASSISTANT = "terminal_retro_assistant";
+        public static final boolean DEFAULT_VALUE_TERMINAL_RETRO_ASSISTANT = true;
+        /** Bookkeeping: {@code TermuxAppSharedPreferences#pinAssistantEffect} has run. */
+        public static final String KEY_TERMINAL_RETRO_ASSISTANT_PINNED = "terminal_retro_assistant_pinned";
+
         /** How much of the terminal effect is drawn, 0 to 100; 50 is the look as designed. */
         public static final String KEY_TERMINAL_RETRO_STRENGTH = "terminal_retro_strength";
         public static final int DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH = 50;

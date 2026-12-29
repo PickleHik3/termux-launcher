@@ -213,6 +213,17 @@ public final class SettingDeclarations {
         .saidAs("make the CRT screen flat", "the terminal text is bent")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
+    /** Whether the terminal effect is also on the Assistant's page. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_EFFECT_ASSISTANT = SettingDeclaration.bool(
+        "terminal.effect_assistant", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERMINAL_RETRO_ASSISTANT, TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_ASSISTANT,
+        SettingRefresh.RESTYLE).described("Effect on the Assistant",
+        "Shows the terminal effect on the Assistant's page too.")
+        .saidAs("make the assistant look like an old TV", "stars on the assistant page",
+            "no scanlines on the assistant")
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
     /** Whether the terminal's bell and other events flash the screen effect. */
     @NonNull
     public static final SettingDeclaration TERMINAL_SCREEN_EVENTS = SettingDeclaration.bool(
@@ -1117,7 +1128,7 @@ public final class SettingDeclarations {
         Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST,
             ANIMATION_SPEED, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
             WALLPAPER_PARALLAX, REDUCE_IDLE, GLASS_REFRACTION,
-            TERMINAL_EFFECT, TERMINAL_CONTROL_STYLE, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
+            TERMINAL_EFFECT, TERMINAL_CONTROL_STYLE, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_EFFECT_ASSISTANT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, OPEN_ONLY_MATCH,
             PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,

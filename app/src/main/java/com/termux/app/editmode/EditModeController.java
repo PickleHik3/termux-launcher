@@ -599,6 +599,7 @@ public final class EditModeController {
     /** The effect's sliders: Strength while there is an effect, Curve while it is a CRT. */
     @Nullable private View mStrengthRow;
     @Nullable private View mCurveRow;
+    @Nullable private View mAssistantEffectRow;
     @NonNull private final List<Chip> mSchemeChips = new ArrayList<>();
     @NonNull private final List<Chip> mCursorChips = new ArrayList<>();
     @NonNull private final List<Chip> mTearChips = new ArrayList<>();
@@ -1344,6 +1345,7 @@ public final class EditModeController {
         mSamplePainter = null;
         mStrengthRow = null;
         mCurveRow = null;
+        mAssistantEffectRow = null;
         mSchemeChips.clear();
         mCursorChips.clear();
         mTearChips.clear();
@@ -6504,6 +6506,11 @@ public final class EditModeController {
             R.string.edit_mode_effect_strength);
         mCurveRow = effectSlider(context, look, keyed, EditSession.Keyed.EFFECT_CURVE,
             R.string.edit_mode_effect_curve);
+        LinearLayout onAssistant = new LinearLayout(context);
+        onAssistant.setOrientation(LinearLayout.VERTICAL);
+        keyedSwitch(context, onAssistant, R.string.edit_mode_effect_assistant, EditSession.Keyed.EFFECT_ASSISTANT, false);
+        look.addView(onAssistant);
+        mAssistantEffectRow = onAssistant;
         look.addView(effectsHeader(context));
         LinearLayout effects = new LinearLayout(context);
         effects.setOrientation(LinearLayout.VERTICAL);
@@ -6697,6 +6704,10 @@ public final class EditModeController {
             setVisible(mStrengthRow, effect != com.termux.app.terminal.PaneRetroStyle.NONE);
         }
         if (mCurveRow != null) setVisible(mCurveRow, effect.usesCrt());
+        if (mAssistantEffectRow != null) {
+            setVisible(mAssistantEffectRow, effect != com.termux.app.terminal.PaneRetroStyle.NONE
+                && mHost instanceof PlaceHost && ((PlaceHost) mHost).hasAssistant());
+        }
     }
 
     private static void wear(@NonNull SampleChoice choice, boolean worn, int accent, int hairline) {

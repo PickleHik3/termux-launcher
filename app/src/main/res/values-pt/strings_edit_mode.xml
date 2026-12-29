@@ -195,6 +195,7 @@
     <string name="edit_mode_cursor_animation">Animação do cursor</string>
     <string name="edit_mode_effect_strength">Intensidade do efeito</string>
     <string name="edit_mode_effect_curve">Curvatura da tela</string>
+    <string name="edit_mode_effect_assistant">Na página do Assistente</string>
     <string name="edit_mode_effects">Efeitos</string>
     <string name="edit_mode_effects_show">Mostrar efeitos</string>
     <string name="edit_mode_effects_hide">Ocultar efeitos</string>
