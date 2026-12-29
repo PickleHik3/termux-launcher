@@ -1164,7 +1164,7 @@ public final class AssistantEngine implements Conversation.Runner {
         try {
             AssistantMessage kept = store.message(id);
             return kept != null && AssistantMessage.STATE_WAITING.equals(kept.state);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | OutOfMemoryError e) {
             return true;
         }
     }
@@ -1189,12 +1189,13 @@ public final class AssistantEngine implements Conversation.Runner {
                 finish(g, AssistantMessage.STATE_STOPPED, null);
             } catch (RuntimeException | OutOfMemoryError e) {
                 // As on an answer's own thread (abandon): this process is the home screen's, which goes on. The
-                // chat is free again; the answer shows stopped and can be tried again. Nothing waiting is started:
-                // a stopped one that still waits in the store would be begun again.
+                // chat is free again; the answer shows stopped and can be tried again. What waits starts, unless
+                // the stopped one still waits in the store and would be begun again.
                 Log.e(LOG_TAG, "The stopped answer could not be stored: " + e);
                 clear(g);
                 notifyMessage(g.chatId, g.messageId);
                 notifyChats();
+                if (!waitsStill(g)) drainWaiting();
             }
             AssistantAgentTurn agent = g.agent;
             if (agent == null) return;
