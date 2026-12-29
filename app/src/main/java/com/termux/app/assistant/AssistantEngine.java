@@ -299,7 +299,14 @@ public final class AssistantEngine implements Conversation.Runner {
         this.transport = transport;
         this.windowSource = windowSource;
         this.streamExecutor = streamExecutor;
-        this.controlExecutor = controlExecutor;
+        // A fault in work on the control thread ends that work and no more: this process is the home screen's.
+        this.controlExecutor = work -> controlExecutor.execute(() -> {
+            try {
+                work.run();
+            } catch (RuntimeException | OutOfMemoryError | StackOverflowError e) {
+                Log.e(LOG_TAG, "Work on an answer failed: " + e);
+            }
+        });
         this.notifier = notifier;
         this.clock = clock;
     }
@@ -1168,7 +1175,15 @@ public final class AssistantEngine implements Conversation.Runner {
         if (extensions != null) extensions.stopped(chatId);
         controlExecutor.execute(() -> {
             cancelCall(g);
-            finish(g, AssistantMessage.STATE_STOPPED, null);
+            try {
+                finish(g, AssistantMessage.STATE_STOPPED, null);
+            } catch (RuntimeException | OutOfMemoryError e) {
+                // As a failed answer that cannot be stored: it ends all the same, and its chat takes the next question.
+                Log.e(LOG_TAG, "The stopped answer could not be stored: " + e);
+                clear(g);
+                notifyChats();
+                drainWaiting();
+            }
             AssistantAgentTurn agent = g.agent;
             if (agent == null) return;
             agent.end();

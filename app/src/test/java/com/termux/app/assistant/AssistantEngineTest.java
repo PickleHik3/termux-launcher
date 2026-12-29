@@ -266,6 +266,40 @@ public class AssistantEngineTest {
         assertFalse(ConversationFakes.answers(engine));
     }
 
+    /**
+     * The control thread is the home screen's too: a stop whose answer cannot be stored (a full disk, say; a
+     * table that is gone stands for it) throws nothing there, and the chat is free for the next question.
+     */
+    @Test
+    public void aStopThatCannotBeStoredThrowsNothingAndEndsTheAnswer() {
+        File other = new File(file.getParentFile(), "engine_full_" + System.nanoTime() + ".db");
+        AssistantChatStore full = new AssistantChatStore(other);
+        List<Throwable> uncaught = new ArrayList<>();
+        AssistantEngine[] mine = new AssistantEngine[1];
+        mine[0] = new AssistantEngine(full, transport, () -> window, Runnable::run, work -> {
+            try {
+                work.run();
+            } catch (RuntimeException | Error e) {
+                uncaught.add(e);
+            }
+        }, Runnable::run, clock::get);
+        long chat = full.createChat(1);
+        transport.script = (body, sink) -> {
+            sink.onEvent(delta("partial"));
+            try (android.database.sqlite.SQLiteDatabase beside = android.database.sqlite.SQLiteDatabase.openDatabase(
+                other.getPath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)) {
+                beside.execSQL("DROP TABLE messages");
+            }
+            mine[0].stop(chat);
+        };
+        mine[0].send(chat, "q");
+        assertEquals(new ArrayList<Throwable>(), uncaught);
+        assertFalse(mine[0].isGenerating(chat));
+        full.close();
+        //noinspection ResultOfMethodCallIgnored
+        other.delete();
+    }
+
     @Test
     public void emptyAnswerIsAnError() throws Exception {
         transport.script = (body, sink) -> {
