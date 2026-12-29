@@ -168,6 +168,15 @@ public class TaiFeaturePagesTest {
         assertNull("the Speech engine row became the list", page.findPreference("keyboard_voice_engine"));
     }
 
+    /** With the last speech model deleted, Android's service is what there is, though a model was chosen before. */
+    @Test
+    public void dictationIsAndroidsOnceNoSpeechModelIsLeft() {
+        TermuxAppSharedPreferences.build(context).setInAppKeyboardVoiceEngine("on_device");
+        PreferenceFragmentCompat page = open(KeyboardVoicePreferencesFragment.class, R.string.settings_keyboard_sub_voice_title);
+        assertEquals(list(ANDROID, ADD), keys(page));
+        assertEquals("one line is the one in use", list(ANDROID), ticked(page));
+    }
+
     /** App categories can be switched off in its list; Search by meaning and Read aloud have Automatic alone. */
     @Test
     public void theOtherFeaturePagesListWhatTheyHave() {
