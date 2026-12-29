@@ -98,6 +98,9 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         pickOnClick("tai_feature_dawn_notes", TaiFunction.EMBEDDINGS);
 
         openOnClick("tai_advanced", TaiAdvancedPreferencesFragment.class, R.string.termux_ai_zone_advanced_title, null);
+        // Before the page's view is made: a search hit on Use first must find it hidden while it is, so
+        // that the ring waits for the read that shows it.
+        refreshOnline(context);
     }
 
     private void onClick(@NonNull String key, @NonNull Runnable action) {
