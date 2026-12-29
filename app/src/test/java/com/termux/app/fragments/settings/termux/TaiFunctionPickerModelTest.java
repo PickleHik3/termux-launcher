@@ -340,7 +340,6 @@ public class TaiFunctionPickerModelTest {
         assertEquals(E2B + " · CPU", line.line);
         assertEquals("PLAN_REASON_PICK", line.reason);
         assertEquals("PLAN_OFFER[GPU, 1.5]", line.offer);
-        assertEquals("gpu", line.offerAccelerator);
     }
 
     @Test

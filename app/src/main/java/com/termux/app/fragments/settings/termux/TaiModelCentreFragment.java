@@ -705,7 +705,7 @@ public class TaiModelCentreFragment extends Fragment
             capabilities.addAll(entry.sourceCapabilities);
             capabilities.addAll(entry.endpointCapabilities);
             out.add(new TaiFunctionRows.CatalogItem(new TaiFunctionModels.ModelInfo(entry.modelId, entry.sizeBytes,
-                capabilities, entry.backend), entry.downloadAvailable));
+                capabilities, entry.backend)));
         }
         return out;
     }

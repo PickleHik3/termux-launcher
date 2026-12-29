@@ -247,8 +247,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 - **The voice key opens Google's (or another) recognizer.** Dictation's **Runs on** is set to
   **Android**: you chose it, there or when the first dictation asked. Tap a speech model under **Runs on** in
   **Settings → Keyboard & input → Dictation**.
-- **"No speech model installed".** Install one from **Settings → AI → Add a model →
-  Speech**.
+- **Dictation's Runs on list has only Android.** No speech model is installed. Tap **Add a model**
+  there, or open **Settings → AI → Add a model → Speech**.
 - **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
   the Android recognizer instead. To allow it later, open Android's app settings for Termux
   Launcher → **Permissions** → **Microphone**.

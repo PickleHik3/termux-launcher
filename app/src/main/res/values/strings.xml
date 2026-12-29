@@ -2065,7 +2065,6 @@
         <string name="tai_bench_voice_use">Use this</string>
         <string name="tai_bench_voice_in_use">In use</string>
         <string name="tai_bench_voice_use_done">Dictation now uses %1$s on the %2$s.</string>
-        <!-- Keyboard › Voice input › Speech model, the picker (D5). -->
         <string name="termux_ai_parameters_model_configs_title">Model configs</string>
         <string name="termux_ai_caps_title">Modalities &amp; capabilities</string>
         <string name="termux_ai_caps_vision">Image input (vision)</string>

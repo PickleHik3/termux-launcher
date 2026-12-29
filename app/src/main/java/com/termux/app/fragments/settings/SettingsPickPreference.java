@@ -5,6 +5,7 @@ import android.view.View;
 import android.widget.RadioButton;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -40,6 +41,7 @@ public final class SettingsPickPreference extends Preference {
         notifyChanged();
     }
 
+    @VisibleForTesting
     public boolean isPicked() {
         return picked;
     }

@@ -2,6 +2,7 @@ package com.termux.app.fragments.settings.termux;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.ai.TaiEvidence;
 import com.termux.ai.TaiFeaturePlan;
@@ -64,7 +65,6 @@ final class TaiFunctionPickerModel {
 
     /** One tappable line. */
     static final class Entry {
-        @NonNull final Section section;
         /**
          * What a tap writes with {@link TaiFunctionModels#set}: {@code ""}, a model id, {@code remote/<id>}
          * or {@code off}.
@@ -77,9 +77,8 @@ final class TaiFunctionPickerModel {
         /** "May close apps running in the background" belongs beside this model. */
         final boolean warnBackground;
 
-        Entry(@NonNull Section section, @NonNull String value, @NonNull String title, @NonNull String detail,
-              boolean selected, boolean warnBackground) {
-            this.section = section;
+        Entry(@NonNull String value, @NonNull String title, @NonNull String detail, boolean selected,
+              boolean warnBackground) {
             this.value = value;
             this.title = title;
             this.detail = detail;
@@ -105,7 +104,7 @@ final class TaiFunctionPickerModel {
 
     /**
      * The feature load plan in one line (decision 10): "Gemma 4 E2B · GPU · 1.6× faster" and why,
-     * plus the one-tap offer of a setup measured faster than the user's pick.
+     * plus the offer of a setup measured faster than the user's pick, said beside the Processor choice.
      */
     static final class PlanLine {
         @NonNull final String line;
@@ -113,14 +112,11 @@ final class TaiFunctionPickerModel {
         @NonNull final String reason;
         /** "Use GPU: 2.5× faster on this phone", or null when nothing measured faster than the pick. */
         @Nullable final String offer;
-        /** The accelerator the offer sets ({@code gpu} or {@code cpu}); null without an offer. */
-        @Nullable final String offerAccelerator;
 
-        PlanLine(@NonNull String line, @NonNull String reason, @Nullable String offer, @Nullable String offerAccelerator) {
+        PlanLine(@NonNull String line, @NonNull String reason, @Nullable String offer) {
             this.line = line;
             this.reason = reason;
             this.offer = offer;
-            this.offerAccelerator = offerAccelerator;
         }
     }
 
@@ -153,6 +149,7 @@ final class TaiFunctionPickerModel {
 
     /** What {@code function} can run on, with a plan made from the picks alone. */
     @NonNull
+    @VisibleForTesting
     static Model build(@NonNull TaiFunction function, @NonNull TaiFunctionModels models,
                        @NonNull TaiFunctionModels.Remote remote, @NonNull TaiFunctionRows.Labels labels) {
         TaiFeaturePlan plan = TaiFeaturePlan.of(function, models, TaiEvidence.NONE,
@@ -181,7 +178,7 @@ final class TaiFunctionPickerModel {
 
         // 1. Automatic, with the tier's choice named.
         Resolution automatic = models.resolveAutomatic(function);
-        sections.put(Section.AUTOMATIC, single(new Entry(Section.AUTOMATIC, "", automaticTitle(automatic, labels),
+        sections.put(Section.AUTOMATIC, single(new Entry("", automaticTitle(automatic, labels),
             automaticChoice(automatic, labels), automaticSelected, false)));
 
         // 2. On this phone: what is installed and can serve the function.
@@ -191,7 +188,7 @@ final class TaiFunctionPickerModel {
             String base = TaiFunctionRows.stripVision(info.id);
             here.add(base);
             TaiFunctionRows.Fit fit = TaiFunctionRows.fit(env, base, info.sizeBytes);
-            onPhone.add(new Entry(Section.ON_PHONE, base, labels.modelName(base), detail(base, fit, labels),
+            onPhone.add(new Entry(base, labels.modelName(base), detail(base, fit, labels),
                 base.equals(pickedBase), TaiTierPolicy.warnsBackground(env, info.sizeBytes)));
         }
         sections.put(Section.ON_PHONE, onPhone);
@@ -200,7 +197,7 @@ final class TaiFunctionPickerModel {
         // one up is Add a model's first row.
         List<Entry> remoteEntries = new ArrayList<>();
         if (remoteUsable && TaiFunctionModels.remoteAllowed(function, remote.understandsImages())) {
-            remoteEntries.add(new Entry(Section.REMOTE, TaiFunctionModels.REMOTE_PREFIX + remote.modelId(),
+            remoteEntries.add(new Entry(TaiFunctionModels.REMOTE_PREFIX + remote.modelId(),
                 labels.text(TaiFunctionRows.Msg.REMOTE, remote.modelId()), "", pickIsRemote, false));
         }
         sections.put(Section.REMOTE, remoteEntries);
@@ -209,7 +206,7 @@ final class TaiFunctionPickerModel {
         List<Entry> without = new ArrayList<>();
         TaiFunctionRows.Msg withoutMsg = withoutMessage(function.withoutModel);
         if (withoutMsg != null) {
-            without.add(new Entry(Section.WITHOUT, TaiFunctionModels.VALUE_OFF, labels.text(withoutMsg), "",
+            without.add(new Entry(TaiFunctionModels.VALUE_OFF, labels.text(withoutMsg), "",
                 pickIsOff, false));
         }
         sections.put(Section.WITHOUT, without);
@@ -275,14 +272,12 @@ final class TaiFunctionPickerModel {
         }
 
         String offer = null;
-        String offerAccelerator = null;
         if (plan.faster != null) {
-            offerAccelerator = plan.faster.accelerator;
-            String where = labels.text(TaiTierPolicy.ACCEL_GPU.equals(offerAccelerator)
+            String where = labels.text(TaiTierPolicy.ACCEL_GPU.equals(plan.faster.accelerator)
                 ? TaiFunctionRows.Msg.GPU : TaiFunctionRows.Msg.CPU);
             offer = labels.text(TaiFunctionRows.Msg.PLAN_OFFER, where, TaiFunctionRows.ratio(plan.faster.ratio));
         }
-        return new PlanLine(TaiFunctionRows.join(parts, " · "), TaiFunctionRows.reason(plan, labels), offer, offerAccelerator);
+        return new PlanLine(TaiFunctionRows.join(parts, " · "), TaiFunctionRows.reason(plan, labels), offer);
     }
 
     /** Automatic, with what it would load now named: a model on this phone, the remote model, or the without-model choice. */

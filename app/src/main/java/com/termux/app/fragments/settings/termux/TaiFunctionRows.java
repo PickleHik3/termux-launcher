@@ -387,11 +387,9 @@ final class TaiFunctionRows {
     /** A catalogue entry as the grouping reads it; built from a {@code CatalogEntry} by the fragment. */
     static final class CatalogItem {
         @NonNull final ModelInfo info;
-        final boolean downloadAvailable;
 
-        CatalogItem(@NonNull ModelInfo info, boolean downloadAvailable) {
+        CatalogItem(@NonNull ModelInfo info) {
             this.info = info;
-            this.downloadAvailable = downloadAvailable;
         }
     }
 

@@ -111,7 +111,7 @@ public class TaiFunctionRowsTest {
     }
 
     private static TaiFunctionRows.CatalogItem item(String id, long bytes, String backend, String... capabilities) {
-        return new TaiFunctionRows.CatalogItem(new ModelInfo(id, bytes, caps(capabilities), backend), true);
+        return new TaiFunctionRows.CatalogItem(new ModelInfo(id, bytes, caps(capabilities), backend));
     }
 
     private static List<TaiFunctionRows.CatalogItem> catalogue() {

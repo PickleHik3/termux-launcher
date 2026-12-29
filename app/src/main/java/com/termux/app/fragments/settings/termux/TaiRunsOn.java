@@ -31,6 +31,7 @@ import com.termux.app.fragments.settings.SettingsPickPreference;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -165,10 +166,14 @@ final class TaiRunsOn {
         State state = new State();
         state.lines = TaiRunsOnLines.of(model, labels, TaiRemotePreferencesFragment.rowSummary(app), android, inUse);
         state.chain = model.chainLine;
-        state.processors = TaiRunsOnLines.processors(function, plan, models.env());
-        state.processor = TaiRunsOnLines.shownProcessor(plan.accelerator, models.env());
-        String note = TaiTierPolicy.gpuNote(models.env());
-        state.processorNote = note != null ? note : model.plan.offer;
+        // The processor is a question for a chat model the user picked, on a phone with a GPU path;
+        // on Automatic the plan decides it.
+        TaiFunctionPickerModel.Accelerator accelerator = model.accelerator;
+        if (accelerator != null && accelerator.gpuOffered) {
+            state.processors = Arrays.asList(TaiTierPolicy.ACCEL_CPU, TaiTierPolicy.ACCEL_GPU);
+            state.processor = accelerator.gpuSelected ? TaiTierPolicy.ACCEL_GPU : TaiTierPolicy.ACCEL_CPU;
+            state.processorNote = accelerator.note != null ? accelerator.note : model.plan.offer;
+        }
         state.gpuFailed = TaiGpuVerdict.current(app, TaiPlatformCaps.cached(app)) == TaiGpuVerdict.State.FAILED;
         state.checkable = TaiFeatureCheckRunner.featuresInUse(plans).contains(function);
         state.plan = model.plan.reason.isEmpty() ? model.plan.line : model.plan.line + " · " + model.plan.reason;

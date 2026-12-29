@@ -102,31 +102,4 @@ final class TaiRunsOnLines {
     }
 
     // ------------------------------------------------------------------------------- processor
-
-    /**
-     * The processors a chat feature's page offers: CPU and GPU where the phone has a GPU path, nothing
-     * otherwise, as the CPU would be the only choice. There is no Auto to offer: an empty stored pick
-     * means the tier's default, which the page shows as what it is.
-     */
-    @NonNull
-    static List<String> processors(@NonNull TaiFunction function, @NonNull TaiFeaturePlan plan,
-                                   @NonNull TaiTierPolicy.Env env) {
-        List<String> values = new ArrayList<>(2);
-        // A model of this phone's has to run the feature for the processor to have a say.
-        if (!function.usesChatModel() || TaiFunctionRows.runsOn(plan) != TaiFunctionRows.RunsOn.LOCAL) return values;
-        if (TaiTierPolicy.gpuOffered(env)) {
-            values.add(TaiTierPolicy.ACCEL_CPU);
-            values.add(TaiTierPolicy.ACCEL_GPU);
-        }
-        return values;
-    }
-
-    /** The processor to show as chosen: the plan's ({@code gpu} or {@code cpu}), else the tier's default. */
-    @NonNull
-    static String shownProcessor(@Nullable String planAccelerator, @NonNull TaiTierPolicy.Env env) {
-        if (TaiTierPolicy.ACCEL_GPU.equals(planAccelerator) || TaiTierPolicy.ACCEL_CPU.equals(planAccelerator)) {
-            return planAccelerator;
-        }
-        return TaiTierPolicy.defaultAccelerator(env);
-    }
 }

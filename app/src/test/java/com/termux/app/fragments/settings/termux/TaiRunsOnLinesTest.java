@@ -161,34 +161,4 @@ public class TaiRunsOnLinesTest {
         assertEquals("a feature that works without one says how", "RAW_TEXT",
             lines(TaiFunction.TIDY_DICTATION, env(4, GpuPath.YES), null, null, null).get(0).summary);
     }
-
-    /** The processor is a question only for a chat feature that a model of this phone's runs, on a phone with a GPU path. */
-    @Test
-    public void theProcessorIsOfferedOnlyWhereItHasASay() {
-        Env gpu = env(12, GpuPath.YES);
-        assertTrue("nothing to run it: no processor", processors(TaiFunction.ASSISTANT, gpu).isEmpty());
-        install(E2B, 2L * GIB, TaiModelSpec.CAPABILITY_TEXT_CHAT);
-        assertEquals(Arrays.asList(TaiTierPolicy.ACCEL_CPU, TaiTierPolicy.ACCEL_GPU), processors(TaiFunction.ASSISTANT, gpu));
-        assertTrue("the CPU would be the only choice", processors(TaiFunction.ASSISTANT, env(12, GpuPath.NO)).isEmpty());
-        prefs.put(TaiFunction.ASSISTANT.modelKey, "remote/gpt-x");
-        remoteConfigured = true;
-        assertTrue("the service answers, not this phone", processors(TaiFunction.ASSISTANT, gpu).isEmpty());
-        install(WHISPER, 300L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
-        assertFalse("a speech model's processor is its own row's", !processors(TaiFunction.VOICE_TYPING, gpu).isEmpty());
-    }
-
-    private List<String> processors(TaiFunction function, Env env) {
-        TaiFunctionModels models = models(env);
-        TaiFeaturePlan plan = TaiFeaturePlan.of(function, models, TaiEvidence.NONE,
-            Collections.<TaiResidency.Entry>emptyList(), 0L, false);
-        return TaiRunsOnLines.processors(function, plan, env);
-    }
-
-    /** The processor shown as chosen is the plan's, else the tier's default. */
-    @Test
-    public void theShownProcessorIsThePlansElseTheTiersDefault() {
-        assertEquals(TaiTierPolicy.ACCEL_CPU, TaiRunsOnLines.shownProcessor(TaiTierPolicy.ACCEL_CPU, env(12, GpuPath.YES)));
-        assertEquals(TaiTierPolicy.ACCEL_GPU, TaiRunsOnLines.shownProcessor(null, env(12, GpuPath.YES)));
-        assertEquals(TaiTierPolicy.ACCEL_CPU, TaiRunsOnLines.shownProcessor("", env(12, GpuPath.UNKNOWN)));
-    }
 }
