@@ -151,10 +151,15 @@ public final class EditCardTabs {
         return mRow;
     }
 
-    /** Each segment as wide as its word asks: with more of them than equal ones would let read. */
+    /**
+     * Each segment as wide as its word asks: with more of them than equal ones would let read. Large text gives way
+     * down to what the smallest word is at the usual size, so none is cut.
+     */
     void shareByWords() {
         float pad = 2 * 4 * mRow.getResources().getDisplayMetrics().density;
+        float scale = Math.max(1f, mRow.getResources().getConfiguration().fontScale);
         for (TextView chip : mChips) {
+            ChipFit.apply(chip, (int) (LABEL_MIN_SP / scale), LABEL_SP);
             android.text.TextPaint bold = new android.text.TextPaint(chip.getPaint());
             bold.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             bold.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, LABEL_SP, chip.getResources().getDisplayMetrics()));
