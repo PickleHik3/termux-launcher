@@ -492,6 +492,8 @@ final class AssistantComposer extends FrameLayout {
             int index = i;
             android.widget.ImageView thumb = AssistantPictures.thumb(c, 8f);
             thumb.setContentDescription(c.getString(R.string.assistant_picture));
+            // Its place while it is on its way.
+            thumb.setBackgroundColor(ColorUtils.setAlphaComponent(palette.onSurface, 40));
             LinearLayout chip = chip(thumb, 26f, () -> {
                 if (listener != null) listener.onPictureOff(index);
             });
