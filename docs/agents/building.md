@@ -16,9 +16,10 @@ and a JDK compatible with AGP 8.13.2; the code targets Java 11.
 - `gradle-slot assembleDebug` / `:app:assembleDebug`: unshrunk debug APKs, for fast local iteration.
 - `gradle-slot :app:testDebugUnitTest --tests '<pattern>'`: the unit tests for what you changed,
   while you work. One Robolectric class takes about 10 s; a wide package or the whole suite takes
-  minutes and holds a build slot, so `gradle-slot` refuses a unit-test task with no `--tests`. The whole suite across modules, matching CI, runs through `scripts/full-suite.sh`
-  in the background, on the reviewed head that will be merged; it refuses an earlier one (`EARLY=1` for a
-  large removal or refactor).
+  minutes and holds a build slot, so `gradle-slot` refuses a unit-test task with no `--tests`. The whole
+  suite runs in CI on what was merged: `scripts/merge-gated.sh` starts it after a merge, at most every four
+  hours. Here it is `scripts/full-suite.sh`, in the background; it refuses an unmerged branch (`EARLY=1`,
+  once, on the reviewed head, for a removal or refactor too large to merge without it).
 - `gradle-slot :app:connectedDebugAndroidTest`: instrumentation on a connected emulator or device.
 - `gradle-slot :app:lintDebug`: Android lint, errors only (about 3 minutes; CI runs it nightly after the
   unit tests). `:app:updateLintBaselineDebug` records what is there: only for a finding that is wrong

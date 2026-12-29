@@ -91,7 +91,7 @@ public final class AppDrawerFolderCellView extends AppDrawerAppCellView {
             ImageView mini = minis[shown];
             if (mini == null) {
                 mini = new ImageView(getContext());
-                mini.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                mini.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 minis[shown] = mini;
                 // Under the count badge if one already exists — the badge always draws on top.
                 int insertAt = countBadge == null ? -1 : mosaic.indexOfChild(countBadge);
@@ -103,7 +103,7 @@ public final class AppDrawerFolderCellView extends AppDrawerAppCellView {
                 padPx + (shown / 2) * (miniPx + gapPx));
             // Grid-size render on purpose: the cache key carries the pixel size, so asking at
             // miniPx would mint a second entry per member; the view downscales the shared one.
-            shelf.bindRenderedIcon(mini, entry, iconPx);
+            shelf.bindRenderedIcon(mini, entry, iconPx, shelf.drawerTextColor());
             mini.setVisibility(VISIBLE);
             shown++;
         }

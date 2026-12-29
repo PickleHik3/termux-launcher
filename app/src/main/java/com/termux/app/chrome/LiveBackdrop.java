@@ -134,6 +134,11 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         /** Whether the wall is anywhere but at rest: a finger on it, or a slide under way. */
         boolean isMovingForBackdrop();
 
+        /** Whether {@code child} is parked out of sight and no page: it never takes room in a page layer. */
+        default boolean isParkedForBackdrop(@NonNull View child) {
+            return false;
+        }
+
         /**
          * Draws what the wall draws over its pages (the grabbers, a border's glow) into
          * {@code canvas}, in its children's coordinates, as its own draw does now.
@@ -263,8 +268,6 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     /** The blur layers a surface holds beside its pages layer, from {@link #splittable}. */
     /** The region around the surface whose pages a frozen layer holds ({@link #splittable}). */
     @NonNull private final RectF mRegion = new RectF();
-    /** {@link #splittable} takes fading pages: off the wall, while it moves (a frozen layer). */
-    private boolean mFadingPages;
     @NonNull private final RectF mSlotBounds = new RectF();
     /** The atlas {@link #splittable} found a capture would take, in px at the pages scale. */
     private int mAtlasWidth;
@@ -1729,8 +1732,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     /**
      * Whether the wall's pages beneath {@code surface} can go in a page layer: they are beneath
-     * it, every page drawn is opaque or gone, the views around the wall can draw their children
-     * one by one, and the two layers fit the picture's budget. Fills the page layer's scratch:
+     * it, the views around the wall are opaque and can draw their children one by one, and the
+     * two layers fit the picture's budget. Fills the page layer's scratch:
      * {@link #mPages} and their poses, {@link #mChain} and {@link #mExpand}, the wall's matrix,
      * what the surface needs ({@link #mNeeded}), the reach a new layer holds ({@link #mReach}) and
      * its rect ({@link #mPageRect}).
@@ -1738,8 +1741,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     private boolean splittable(@NonNull LivePicture picture, @NonNull ViewGroup wall,
                                @NonNull View surface, int margin, int reach, boolean moving) {
         // Every page goes in at any alpha, at rest too: the frozen layer pictures each whole and
-        // composites it at its alpha now, so a fade starting does not change what it holds.
-        mFadingPages = true;
+        // composites it at its alpha now, so a fade (the drawer's over Home, a slide's) does not
+        // change what it holds.
         mAtlasWidth = 0;
         mAtlasHeight = 0;
         mChain.clear();
@@ -1756,9 +1759,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             // On the wall: the pages drawn before the surface's, and the levels below it, move
             // with the surface, so the layer moves with it too.
             int at = levelStart(mWallPathIndex);
-            for (View page = mBeneath.get(at); page != null; page = mBeneath.get(++at)) {
-                if (!addPage(page)) return false;
-            }
+            for (View page = mBeneath.get(at); page != null; page = mBeneath.get(++at)) addPage(page);
             boolean content = !mPages.isEmpty();
             for (int i = at + 1; !content && i < mBeneath.size(); i++) content = mBeneath.get(i) != null;
             if (!content) return false;
@@ -1781,15 +1782,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     plan.chainStamp = mPlanStamp;
                 }
             }
-            mFadingPages = moving;
             for (int d = 0; d < mChain.size(); d++) {
                 if (mChain.get(d).getAlpha() != 1f) return false;
             }
-            boolean opaque = true;
-            for (int i = 0; i < mWallChildren.size() && opaque; i++) {
-                opaque = addPage(mWallChildren.get(i));
+            for (int i = 0; i < mWallChildren.size(); i++) {
+                View page = mWallChildren.get(i);
+                if (!((Wall) wall).isParkedForBackdrop(page)) addPage(page);
             }
-            if (!opaque || mPages.isEmpty()) return false;
+            if (mPages.isEmpty()) return false;
         }
         // The recording reaches reach px above the surface (a float's titlebar draws it), so
         // the page layer has to cover that strip too.
@@ -1858,6 +1858,16 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         return true;
     }
 
+    /** The pages a page layer of {@code surface} holds as they stand now; empty when it can have none. */
+    @VisibleForTesting
+    @NonNull
+    List<View> pagesHeldForTest(@NonNull View surface) {
+        ViewGroup wall = mWall;
+        boolean held = wall != null && collect(surface) && splittable(new LivePicture(surface, 8f), wall,
+            surface, 8, 0, ((Wall) wall).isMovingForBackdrop());
+        return held ? new ArrayList<>(mPages) : new ArrayList<>();
+    }
+
     /**
      * The walks of {@link #splittable} for a surface beneath the wall: {@link #mChain}, the view
      * beneath the surface that holds the wall down to the wall; {@link #mExpand}, each chain
@@ -1898,27 +1908,20 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     }
 
     /**
-     * {@code page} into {@link #mPages} with its pose; true for a page gone; false for one fading.
-     * While {@link #mFadingPages}, a page at any alpha goes in, a faded-out one too: the frozen
-     * layer pictures it whole and composites it at its alpha now, so a page fading in or out as
-     * the pages slide neither refuses the layer nor captures it again.
+     * {@code page} into {@link #mPages} with its pose, at any alpha, a faded-out one too: the frozen
+     * layer pictures it whole and composites it at its alpha now, so a page fading in or out
+     * neither refuses the layer nor captures it again.
      */
-    private boolean addPage(@NonNull View page) {
-        float alpha = page.getAlpha();
-        if (!mFadingPages) {
-            if (alpha <= 0f) return true;
-            if (alpha < 1f) return false;
-        }
+    private void addPage(@NonNull View page) {
         mPages.add(page);
         mPageMatrix.setTranslate(page.getLeft(), page.getTop());
         Matrix own = page.getMatrix();
         if (!own.isIdentity()) mPageMatrix.preConcat(own);
-        addPose(mPageMatrix, page.getLeft(), page.getTop(), alpha);
+        addPose(mPageMatrix, page.getLeft(), page.getTop(), page.getAlpha());
         unionBounds(page);
         // mPageMatrix is the surface's place on the wall again for the caller.
         mPageMatrix.set(mWallInverse);
         mPageMatrix.preConcat(mMatrix);
-        return true;
     }
 
     /** {@code page}'s bounds in the wall's children's coordinates, into {@link #mUnion}. */

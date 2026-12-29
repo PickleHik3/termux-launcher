@@ -955,6 +955,58 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * 12-29: the app drawer opening with its keyboard squeezed the panes behind it, which jumped in
+     * the first frames of its slide, and gave them their room back as it closed.
+     */
+    @Test public void theDrawersKeyboardNeverResizesTheWorkspacesItCovers() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        lay(host);
+        layout.sync();
+        lay(host);
+        int height = workspaces.getHeight();
+
+        keyboard.shown = true;
+        keyboard.drawerSearch = true;
+        stackParams.height = 700;
+        stack.setLayoutParams(stackParams);
+        // The bar hears of the keyboard in one pass and the room follows in the next.
+        for (int pass = 0; pass < 2; pass++) {
+            layout.sync();
+            lay(host);
+        }
+        assertEquals("under the drawer the panes keep their size", height, workspaces.getHeight());
+
+        // The phone turned round under the open drawer: they lie clear of the camera's new side.
+        host.setPadding(0, 0, 90, 0);
+        layout.sync();
+        lay(host);
+        assertEquals("turned, the panes are laid out again", -90,
+            ((RelativeLayout.LayoutParams) workspaces.getLayoutParams()).rightMargin);
+        assertEquals("with the room they have once the drawer is gone", height, workspaces.getHeight());
+        host.setPadding(0, 0, 0, 0);
+        layout.sync();
+
+        // The same keyboard, yours: they make room for it.
+        keyboard.drawerSearch = false;
+        for (int pass = 0; pass < 2; pass++) {
+            layout.sync();
+            lay(host);
+        }
+        assertTrue("a keyboard of yours takes its room", workspaces.getHeight() < height);
+    }
+
+    /**
      * 12-16: a trip to Home and back resized every pane (office: 46 rows on a Workspace, 44 after
      * Home, whose Dock is taller). The Workspaces keep the room a Workspace's Dock leaves them
      * while Home is in front; Home's pages end on Home's own.
@@ -1982,6 +2034,7 @@ public class ControlBarFullScreenTest {
         boolean shown;
         boolean headingUp = true;
         int downLaidOutPx;
+        boolean drawerSearch;
 
         final java.util.List<Runnable> posted = new java.util.ArrayList<>();
 
@@ -2001,6 +2054,7 @@ public class ControlBarFullScreenTest {
             return new ControlBarLayout.Stack() {
                 @Override public int keyboardKeysPx() { return keysPx; }
                 @Override public boolean keyboardGoingDown() { return shown && !headingUp; }
+                @Override public boolean drawerSearchHasKeyboard() { return drawerSearch; }
             };
         }
     }

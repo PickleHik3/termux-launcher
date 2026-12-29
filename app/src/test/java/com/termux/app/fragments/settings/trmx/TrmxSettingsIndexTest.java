@@ -10,6 +10,7 @@ import android.content.Context;
 import android.os.Build;
 
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import com.termux.app.editmode.EditModeController;
 import com.termux.app.editmode.EditModeDoor;
@@ -71,6 +72,35 @@ public class TrmxSettingsIndexTest {
                 assertTrue(item.key() + " is not found", found);
             }
         }
+    }
+
+    /**
+     * The Assistant links to a setting it may not change by searching Settings for its name. It
+     * searched for the English one, which a translated app has nowhere.
+     */
+    @Test
+    public void everySettingTheAssistantLinksToIsFoundInTheAppsLanguage() {
+        android.content.res.Configuration german =
+            new android.content.res.Configuration(context.getResources().getConfiguration());
+        german.setLocale(java.util.Locale.GERMAN);
+        Context inGerman = context.createConfigurationContext(german);
+        TrmxSettingsSearch search = TrmxSettingsIndex.build(inGerman);
+        List<String> lost = new java.util.ArrayList<>();
+        int linked = 0;
+        for (SettingsRegistry.Entry each : TrmxSettings.registry(context).list()) {
+            String id = each.declaration.id;
+            int name = TrmxSettings.foundAs(id);
+            // It neither offers nor links to its own settings.
+            if (each.declaration.mayOffer || name == 0 || id.startsWith("assistant.")) continue;
+            // A row this build has no use for is on no page here.
+            if (TrmxSettingsTree.setting(id) != null && !TrmxSettings.shows(context, id)) continue;
+            linked++;
+            boolean found = false;
+            for (TrmxSettingsSearch.Entry hit : search.search(inGerman.getString(name), 50)) found |= id.equals(hit.id);
+            if (!found) lost.add(id + ": " + inGerman.getString(name));
+        }
+        assertTrue(linked > 0);
+        assertEquals(java.util.Collections.emptyList(), lost);
     }
 
     @Test

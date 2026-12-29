@@ -133,6 +133,13 @@ final class TrmxSettingWords {
             R.string.setting_animation_speed_line);
     }
 
+    /** The name of the setting {@code id}; 0 for one with no row in Settings. */
+    @StringRes
+    static int nameOf(@NonNull String id) {
+        int[] words = BY_ID.get(id);
+        return words == null ? 0 : words[0];
+    }
+
     /** The setting's name; the declaration's English for one with no row in Settings. */
     @NonNull
     static String name(@NonNull Context context, @NonNull SettingDeclaration declaration) {
