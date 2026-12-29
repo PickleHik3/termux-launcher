@@ -6,6 +6,15 @@
     <string name="assistant_chat_title_new">Nouveau chat</string>
     <string name="assistant_title">Assistant</string>
     <string name="assistant_chip_ready">Modèle de chat : %1$s, prêt</string>
+    <string name="assistant_chip_full">Modèle de chat : %1$s, prêt. Contexte utilisé : %2$d %%</string>
+    <string name="assistant_this_chat">Ce chat</string>
+    <string name="assistant_context_of">%1$s sur %2$s tokens</string>
+    <string name="assistant_sum_up_now">Résumer maintenant</string>
+    <string name="assistant_cost_about">Environ %1$s</string>
+    <string name="assistant_cost_least">Au moins %1$s</string>
+    <string name="assistant_chat_summed_up">Partie ancienne résumée</string>
+    <string name="assistant_chat_not_summed_up">Rien à résumer pour l’instant</string>
+    <string name="assistant_status_summing">Résumé en cours</string>
     <string name="assistant_chip_loading">Modèle de chat : %1$s, chargement</string>
     <string name="assistant_chip_not_loaded">Modèle de chat : %1$s, non chargé</string>
     <string name="assistant_chip_none">Modèle de chat : aucun</string>

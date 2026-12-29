@@ -21,8 +21,11 @@ public interface PageDock {
     /** The page is gone for good: its field leaves the Dock. */
     void removeField(@NonNull View field);
 
-    /** The model item's words: its readable name and state. */
-    void setModel(@NonNull String name, @NonNull Model state);
+    /**
+     * The model item's words: its readable name and state. {@code percent}: how much of its window the open
+     * chat takes, {@link ModelMark#NO_RING} where that is not known.
+     */
+    void setModel(@NonNull String name, @NonNull Model state, int percent);
 
     /** Whether the Chats button wears a dot: a chat waits for the user. */
     void setChatsWait(boolean wait);

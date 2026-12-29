@@ -29,6 +29,7 @@ import com.termux.app.ReducedMotion;
 import com.termux.R;
 import com.termux.app.chrome.RetroCase;
 import com.termux.app.chrome.RetroCaseSkin;
+import com.termux.app.page.ModelMark;
 import com.termux.app.page.PageDock;
 
 import java.util.Collections;
@@ -111,6 +112,7 @@ final class AssistantComposer extends FrameLayout {
     private boolean moving;
     @NonNull private String modelName = "";
     @NonNull private PageDock.Model modelState = PageDock.Model.NONE;
+    private int modelPercent = ModelMark.NO_RING;
     @Nullable private AssistantNoticeView.Content says, offers;
     @NonNull private List<OpenTerminal> shared = Collections.emptyList();
     @Nullable private Listener listener;
@@ -176,7 +178,7 @@ final class AssistantComposer extends FrameLayout {
         model.setSingleLine(true);
         model.setEllipsize(TextUtils.TruncateAt.END);
         model.setMaxWidth(AssistantUi.dp(context, 170));
-        model.setCompoundDrawablePadding(AssistantUi.dp(context, 6));
+        model.setCompoundDrawablePadding(AssistantUi.dp(context, 4));
         model.setPaddingRelative(AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 8), 0);
         model.setBackground(AssistantUi.lineRipple(context, 20));
         model.setVisibility(GONE);
@@ -489,10 +491,11 @@ final class AssistantComposer extends FrameLayout {
     // ------------------------------------------------------------------------------- the line
 
     /** The model's readable name and how far on it is, for the end of the empty field. */
-    void setModel(@NonNull String name, @NonNull PageDock.Model state) {
-        if (name.equals(modelName) && state == modelState) return;
+    void setModel(@NonNull String name, @NonNull PageDock.Model state, int percent) {
+        if (name.equals(modelName) && state == modelState && percent == modelPercent) return;
         modelName = name;
         modelState = state;
+        modelPercent = percent;
         dressModel();
         refreshLine();
     }
@@ -502,25 +505,19 @@ final class AssistantComposer extends FrameLayout {
         boolean none = modelState == PageDock.Model.NONE;
         AssistantUi.type(model, 14f, 20f, true, none ? palette.onSurfaceVariant : palette.onSurface);
         AssistantUi.setText(model, none ? c.getString(R.string.assistant_chip_no_model) : modelName);
-        int d = AssistantUi.dp(c, 8);
-        GradientDrawable mark = none ? null : new GradientDrawable();
+        ModelMark mark = none ? null : new ModelMark(c);
         if (mark != null) {
-            mark.setShape(GradientDrawable.OVAL);
-            mark.setSize(d, d);
-            if (modelState == PageDock.Model.READY) mark.setColor(palette.primary);
-            else mark.setStroke(AssistantUi.dp(c, 1.5f), modelState == PageDock.Model.BUSY ? palette.primary : palette.onSurfaceVariant);
+            mark.set(modelState, modelPercent, palette.onSurface, palette.primary);
+            mark.setBounds(0, 0, mark.getIntrinsicWidth(), mark.getIntrinsicHeight());
         }
         android.graphics.drawable.Drawable chevron = androidx.core.content.ContextCompat.getDrawable(c, R.drawable.ic_assistant_chevron);
         if (chevron != null) {
             chevron = chevron.mutate();
             chevron.setTint(palette.onSurfaceVariant);
-            chevron.setBounds(0, 0, 2 * d, 2 * d);
+            chevron.setBounds(0, 0, AssistantUi.dp(c, 16), AssistantUi.dp(c, 16));
         }
-        if (mark != null) mark.setBounds(0, 0, d, d);
         model.setCompoundDrawablesRelative(mark, null, chevron, null);
-        int said = none ? 0 : modelState == PageDock.Model.READY ? R.string.assistant_chip_ready
-            : modelState == PageDock.Model.BUSY ? R.string.assistant_chip_loading : R.string.assistant_chip_not_loaded;
-        model.setContentDescription(said == 0 ? c.getString(R.string.assistant_chip_none) : c.getString(said, modelName));
+        model.setContentDescription(com.termux.app.controlbar.DockModel.spoken(c, modelName, modelState, modelPercent));
     }
 
     /** What stands in the line for what is written, and what the round button does. */

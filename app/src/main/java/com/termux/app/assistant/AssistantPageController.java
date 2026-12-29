@@ -139,6 +139,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantMissedSource notifications;
     private final AssistantMissedOffer missedOffer;
     private final AssistantAppIcons appIcons;
+    private final AssistantChatMeter meter;
     /** The answer whose summary needs something the user went to allow; 0 for none. */
     private long allowsFor;
     /** The page as last drawn had a command waiting for the user's word. */
@@ -241,6 +242,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         notifications = new AssistantMissedSource(app);
         missedOffer = new AssistantMissedOffer(notifications, io, this::offerSummary);
         appIcons = new AssistantAppIcons(AssistantUi.dp(context, AssistantThreadAdapter.APP_ICON_DP), io);
+        meter = new AssistantChatMeter(new AssistantChatMeter.Source() {
+            @Override public com.termux.app.assistant.usage.ContextUsage context(long chatId) { return engine.contextUsage(chatId); }
+            @NonNull @Override public com.termux.app.assistant.usage.UsageTotals spent(long chatId) { return engine.usage().ofChat(chatId); }
+        }, AssistantPageController::askService, main::post, this::onMeter);
         chatView.setListener(this);
         chatView.composer().setListener(this);
         chatsView.setListener(this);
@@ -441,6 +446,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (follow) chatView.followSoon();
         else chatView.updateJump();
         chatView.composer().setGenerating(snap.generatingHere);
+        meter.show(snap.chatId, model == null ? null : model.defaultModel.modelId);
         renderShares();
         AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
         chatView.composer().setQuestion(asked == null ? null
@@ -580,7 +586,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantModelStatus.Kind kind = model == null ? AssistantModelStatus.Kind.NONE : model.defaultModel.state.kind;
         AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(snap.generatingHere,
             snap.liveEmpty(), kind, snap.phase);
-        stage = AssistantModelPresenter.stage(stage, snap.job);
+        stage = snap.summingUp ? AssistantModelPresenter.Stage.SUMMING : AssistantModelPresenter.stage(stage, snap.job);
         String name = model == null ? "" : modelName(model.defaultModel.modelId, false);
         chatView.setAnswerStatus(stage, name);
     }
@@ -748,6 +754,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         @Override public void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
             AssistantPageController.this.onMoodTag(chatId, messageId, tag);
         }
+        @Override public void onUsageChanged(long chatId, long messageId) { if (shown) meter.stale(chatId); }
+        @Override public void onCompacted(long chatId, boolean done) { if (shown) onSummedUp(chatId, done); }
     };
 
     /** With the page away, a running request keeps the bot's mood (its answer's tag) current until it ends. */
@@ -858,6 +866,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public void onStop() {
         // What waits to go into the answer would be asked at once: it goes back to where it was typed.
         backToField(String.join("\n", conversation.takeAllBack()));
+        sumUpStopped = conversation.snapshot().summingUp;
         conversation.stop();
         bot.endSpeech();
         updateFace();
@@ -1379,8 +1388,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             : chip == AssistantModelPresenter.Chip.LOADING ? PageDock.Model.BUSY
             : chip == AssistantModelPresenter.Chip.NOT_LOADED ? PageDock.Model.IDLE : PageDock.Model.NONE;
         String name = snap == null ? "" : modelName(snap.defaultModel.modelId, true);
-        chatView.composer().setModel(name, state);
-        if (dock != null) dock.setModel(name, state);
+        AssistantChatMeter.Reading reading = meter.reading();
+        int percent = reading == null ? com.termux.app.page.ModelMark.NO_RING : reading.context.percent();
+        chatView.composer().setModel(name, state, percent);
+        if (dock != null) dock.setModel(name, state, percent);
     }
 
     /** A remote model by its readable name; a local one by its full or short name. */
@@ -1491,6 +1502,35 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         openModelMenu(AssistantPopupCard.Anchor.of(at));
     }
 
+    /** How full the chat is, or what it cost, is read. */
+    private void onMeter() {
+        updateChip();
+        modelMenu.onChat(meter.reading(), canSumUp());
+    }
+
+    private boolean canSumUp() {
+        return !conversation.isGeneratingHere();
+    }
+
+    @Override
+    public void sumUpChat() {
+        if (!engine.compact(conversation.openChatId(), null)) return;
+        render();
+    }
+
+    private void onSummedUp(long chatId, boolean done) {
+        meter.stale(chatId);
+        if (chatId != conversation.openChatId()) return;
+        // Stopped by the user, it says nothing: they know.
+        if (done) AppNotice.confirm(context, R.drawable.ic_rl_check, context.getString(R.string.assistant_chat_summed_up));
+        else if (!sumUpStopped) AppNotice.show(context, context.getString(R.string.assistant_chat_not_summed_up));
+        sumUpStopped = false;
+        modelMenu.onChat(meter.reading(), canSumUp());
+    }
+
+    /** The user stopped the summing up that ends now. */
+    private boolean sumUpStopped;
+
     private void openModelMenu() {
         openModelMenu(onDock(LauncherToolRegistry.TOOL_ASSISTANT_MODEL));
     }
@@ -1502,7 +1542,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         TaiRemoteSettings settings = new TaiRemoteSettings(app);
         String address = settings.baseUrl();
         if (!address.equals(onlineModelsOf)) onlineModels = null;
-        modelMenu.show(context, at, snap, online(settings), palette);
+        modelMenu.show(context, at, snap, online(settings), meter.reading(), canSumUp(), palette);
         if (!settings.isConfigured()) return;
         askService(() -> {
             List<String> ids = TaiRemoteProvider.clientFor(app, new TaiRemoteSettings(app).connection()).listModels().ids;

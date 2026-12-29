@@ -94,7 +94,7 @@ public class AssistantComposerTest {
     public void overTheDocksButtonsItIsTheFieldAndTheMicrophone() {
         AssistantComposer c = composer();
         c.setShares(true, Collections.emptyList());
-        c.setModel("Fable 5.2", PageDock.Model.READY);
+        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
         layout(c, dp(c, 358));
         View mic = button(c, R.string.assistant_dictate);
         assertEquals(dp(c, 48), mic.getWidth());
@@ -108,7 +108,7 @@ public class AssistantComposerTest {
     @Test
     public void aloneItAlsoSharesATerminalAndNamesTheModelUntilSomethingIsWritten() {
         AssistantComposer c = composer();
-        c.setModel("Fable 5.2", PageDock.Model.READY);
+        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
         c.setShares(true, Collections.emptyList());
         c.setAlone(true);
         layout(c, dp(c, 358));

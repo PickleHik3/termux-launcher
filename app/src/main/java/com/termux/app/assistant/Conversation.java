@@ -136,6 +136,11 @@ final class Conversation {
             return false;
         }
 
+        /** The chat is being summed up: it holds an answer's place and writes none. */
+        default boolean isSummingUp(long chatId) {
+            return false;
+        }
+
         /** The first question of a new chat is about to go out. */
         default void chatBegun(long chatId) {
         }
@@ -236,6 +241,8 @@ final class Conversation {
         @NonNull String waitsTitle = "";
         /** Another chat waits for the user's word. */
         boolean asksElsewhere;
+        /** No answer runs here, the chat is being summed up. */
+        boolean summingUp;
         /** The answer has just ended and the store is being read for how: what is on screen stands till then. */
         boolean ending;
 
@@ -431,6 +438,7 @@ final class Conversation {
         } else {
             now.ending = wroteId != 0L && now.staleStreaming() && messages.get(messages.size() - 1).id == wroteId;
         }
+        now.summingUp = here && runner.isSummingUp(chatId);
         now.steered = steered;
         if (here) now.queued = queued;
         AssistantMessage waiting = firstWaiting(messages);

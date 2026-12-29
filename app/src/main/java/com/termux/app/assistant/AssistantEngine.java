@@ -392,6 +392,14 @@ public final class AssistantEngine implements Conversation.Runner {
             agent.tools, agent.activated(chatId), agent.window(name), agent.compaction());
     }
 
+    @Override
+    public boolean isSummingUp(long chatId) {
+        synchronized (lock) {
+            Generation g = runningIn(chatId);
+            return g != null && g.compaction != null;
+        }
+    }
+
     /** Whether a summary of the notifications in the chat may be sent on. */
     private boolean tells(boolean remote) {
         AssistantMissedSource notifications = missedSource;

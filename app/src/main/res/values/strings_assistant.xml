@@ -7,6 +7,15 @@
     <string name="assistant_chat_title_new">New chat</string>
     <string name="assistant_title">Assistant</string>
     <string name="assistant_chip_ready">Chat model: %1$s, ready</string>
+    <string name="assistant_chip_full">Chat model: %1$s, ready. %2$d%% of its context is used</string>
+    <string name="assistant_this_chat">This chat</string>
+    <string name="assistant_context_of">%1$s of %2$s tokens</string>
+    <string name="assistant_sum_up_now">Sum up now</string>
+    <string name="assistant_cost_about">About %1$s</string>
+    <string name="assistant_cost_least">At least %1$s</string>
+    <string name="assistant_chat_summed_up">Older part summed up</string>
+    <string name="assistant_chat_not_summed_up">Nothing to sum up yet</string>
+    <string name="assistant_status_summing">Summing up</string>
     <string name="assistant_chip_loading">Chat model: %1$s, loading</string>
     <string name="assistant_chip_not_loaded">Chat model: %1$s, not loaded</string>
     <string name="assistant_chip_none">Chat model: none</string>
