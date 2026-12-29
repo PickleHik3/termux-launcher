@@ -124,4 +124,19 @@ public class TaiRemotePreferencesFragmentTest {
         assertEquals("Back again: the service in use", "Groq", String.valueOf(service.getTitle()));
         assertTrue(shown(page, "tai_remote_test"));
     }
+
+    @Test
+    public void backFromTheListOpenedOnAnotherServiceIsTheServiceInUse() {
+        TaiRemoteSettings settings = new TaiRemoteSettings(context);
+        settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
+        settings.setModelId("openai/gpt-oss-120b");
+        PreferenceFragmentCompat page = open();
+        tap(page, "tai_remote_service");
+        tap(page, "tai_remote_service_line:anthropic");
+        tap(page, "tai_remote_service");
+        back();
+        assertEquals("not Anthropic's rows, and not the list a second time", "Groq",
+            String.valueOf(page.findPreference("tai_remote_service").getTitle()));
+        assertTrue(shown(page, "tai_remote_test"));
+    }
 }
