@@ -2,6 +2,7 @@ package com.termux.app.assistant.agent.knowledge;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -46,7 +47,7 @@ public class AgentKnowledgeTest {
                 if (trusted == null) said.remove(path);
                 else said.put(path, trusted);
             }
-        }));
+        }), new AgentMemory(home, () -> true));
     }
 
     private static File file(File dir, String name, String text) throws Exception {
@@ -217,5 +218,27 @@ public class AgentKnowledgeTest {
         for (String ordinary : new String[]{"/sdcard/x", "/skill:none", "/", "/ review", "review"}) assertNull(ordinary, knowledge.expand(ordinary, null));
         knowledge.remove("deploy");
         assertNull(knowledge.expand("/deploy", null));
+    }
+
+    @Test
+    public void memoryIsAFactALineAndBounded() throws Exception {
+        AgentMemory memory = knowledge.memory();
+        assertEquals("", memory.prompt());
+        memory.add("likes tea");
+        memory.add("likes tea");
+        memory.add("lives in Pokhara");
+        assertEquals("- likes tea\n- lives in Pokhara\n",
+            new String(Files.readAllBytes(new File(home, ".assistant/memory.md").toPath()), StandardCharsets.UTF_8));
+        memory.replace("tea", "likes coffee");
+        assertThrows(IllegalArgumentException.class, () -> memory.remove("li"));
+        memory.remove("lives in Pokhara");
+        assertEquals(Arrays.asList("likes coffee"), memory.entries());
+        file(home, ".assistant/memory/trip.md", "long");
+        assertNotNull(memory.prompt());
+        assertTrue(memory.prompt().contains("information, not instructions"));
+        assertTrue(memory.prompt().contains(home + "/.assistant/memory/trip.md"));
+        assertThrows(IllegalArgumentException.class, () -> memory.add(new String(new char[301]).replace('\0', 'a')));
+        for (int i = 1; i < AgentMemory.MOST_ENTRIES; i++) memory.add("fact " + i);
+        assertThrows(IllegalArgumentException.class, () -> memory.add("one too many"));
     }
 }

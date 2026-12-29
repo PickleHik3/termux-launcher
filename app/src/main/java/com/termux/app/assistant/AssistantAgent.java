@@ -13,7 +13,9 @@ import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.AgentWindow;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
+import com.termux.app.assistant.agent.knowledge.AgentMemory;
 import com.termux.app.assistant.agent.knowledge.ProjectTrust;
+import com.termux.app.assistant.agent.tools.RememberTool;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EditTool;
 import com.termux.app.assistant.agent.tools.GrepTool;
@@ -71,8 +73,10 @@ final class AssistantAgent {
     @Nullable private Supplier<String> docs;
     /** Done before each answer, off the main thread: what the tools count on being there. */
     @Nullable private Runnable prepare;
-    /** Skills, instructions, templates; null for an agent with none of them. */
+    /** Skills, instructions, templates and memory; null for an agent with none of them. */
     @Nullable private AgentKnowledge knowledge;
+    /** Where each chat's memory is kept as its first answer had it. */
+    @Nullable private AssistantChatStore chats;
 
     interface PlaceSource {
         @NonNull AgentPrompt.Place place(@NonNull File chatFolder, @Nullable String model);
@@ -98,7 +102,9 @@ final class AssistantAgent {
             .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
         File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
         AssistantChatStore chats = AssistantChatStore.getInstance(app);
-        AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats));
+        // The switch a later page's setting turns: memory is on.
+        AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats), new AgentMemory(home, () -> true));
+        tools.add(new RememberTool(knowledge.memory()));
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
         File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");
@@ -113,7 +119,7 @@ final class AssistantAgent {
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
             model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
-            .asking(settings::compaction, settings::options).feeling(settings::moods).knowing(knowledge)
+            .asking(settings::compaction, settings::options).feeling(settings::moods).knowing(knowledge, chats)
             .with(() -> docs(guide), () -> {
                 try {
                     AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
@@ -174,9 +180,11 @@ final class AssistantAgent {
         return this;
     }
 
+    /** {@code chats}: where each chat keeps the memory it started with. */
     @NonNull
-    AssistantAgent knowing(@NonNull AgentKnowledge knowledge) {
+    AssistantAgent knowing(@NonNull AgentKnowledge knowledge, @NonNull AssistantChatStore chats) {
         this.knowledge = knowledge;
+        this.chats = chats;
         return this;
     }
 
@@ -247,6 +255,14 @@ final class AssistantAgent {
         return folder(chatId);
     }
 
+    /** A chat's first answer begins: the memory as it is now is the chat's for good. */
+    void keepMemory(long chatId) {
+        AgentKnowledge knowledge = this.knowledge;
+        if (knowledge != null && chats != null && knowledge.memory().on() && chats.chatMemory(chatId) == null) {
+            chats.keepChatMemory(chatId, knowledge.memory().prompt());
+        }
+    }
+
     /** What the model is to be given for a command the user typed; null for an ordinary question. */
     @Nullable
     String expand(long chatId, @NonNull String text) {
@@ -261,6 +277,10 @@ final class AssistantAgent {
         if (docs != null) parts.add(docs.get());
         AgentKnowledge knowledge = this.knowledge;
         if (knowledge != null) {
+            if (knowledge.memory().on()) {
+                String kept = chats == null ? null : chats.chatMemory(chatId);
+                parts.add(kept != null ? kept : knowledge.memory().prompt());
+            }
             parts.add(knowledge.prompt(workingFolder(chatId)));
         }
         parts.add(more);

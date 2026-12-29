@@ -14,7 +14,9 @@ import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
+import com.termux.app.assistant.agent.knowledge.AgentMemory;
 import com.termux.app.assistant.agent.knowledge.ProjectTrust;
+import com.termux.app.assistant.agent.tools.RememberTool;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -30,9 +32,10 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Commands, through the engine. */
+/** Commands, memory and what is saved for later chats, through the engine. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class AssistantKnowledgeLoopTest {
@@ -42,6 +45,7 @@ public class AssistantKnowledgeLoopTest {
     private final AssistantApprovals approvals = new AssistantApprovals();
     private final List<String> asked = new ArrayList<>();
     private final List<Boolean> once = new ArrayList<>();
+    private final AtomicBoolean remembering = new AtomicBoolean(true);
     private final AtomicLong clock = new AtomicLong(1000);
     private File home;
     private File db;
@@ -79,11 +83,11 @@ public class AssistantKnowledgeLoopTest {
         engine = new AssistantEngine(store, transport, () -> 4096, Runnable::run, Runnable::run, Runnable::run,
             clock::get, null, new AssistantCards(), () -> "remote/claude-sonnet");
         engine.setTerminal(null, approvals);
-        knowledge = new AgentKnowledge(home, new ProjectTrust(store));
-        ToolRegistry tools = new ToolRegistry();
+        knowledge = new AgentKnowledge(home, new ProjectTrust(store), new AgentMemory(home, remembering::get));
+        ToolRegistry tools = new ToolRegistry().add(new RememberTool(knowledge.memory()));
         engine.setAgent(new AssistantAgent(tools, home, () -> ApprovalMode.FULL, () -> null,
             (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model),
-            model -> 100_000).knowing(knowledge));
+            model -> 100_000).knowing(knowledge, store));
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
                 AssistantJob job = engine.liveJob(messageId);
@@ -152,9 +156,48 @@ public class AssistantKnowledgeLoopTest {
     }
 
     @Test
+    public void aChatKeepsTheMemoryItStartedWith() throws Exception {
+        file(".assistant/memory.md", "- likes tea\n");
+        replies.add("Hello.");
+        engine.send(chat, "hi");
+        assertTrue(system(0).contains("<memory>"));
+        assertTrue(system(0).contains("- likes tea"));
+
+        file(".assistant/memory.md", "- likes coffee\n");
+        replies.add("Again.");
+        engine.send(chat, "hi again");
+        assertEquals(system(0), system(1));
+
+        long other = store.createChat(2);
+        replies.add("Hello.");
+        engine.send(other, "hi");
+        assertTrue(system(2).contains("- likes coffee"));
+        assertFalse(system(2).contains("- likes tea"));
+
+        remembering.set(false);
+        replies.add("Without.");
+        engine.send(chat, "and?");
+        assertFalse(system(3).contains("<memory>"));
+    }
+
+    @Test
     public void nothingIsAddedToThePromptWhenThereIsNothingToSay() throws Exception {
         replies.add("Hello.");
         engine.send(chat, "hi");
-        for (String section : new String[]{"<project_context>", "<skills>"}) assertFalse(system(0).contains(section));
+        for (String section : new String[]{"<memory>", "<project_context>", "<skills>"}) assertFalse(system(0).contains(section));
+    }
+
+    /** In Full mode, and though the user said yes for the whole chat. */
+    @Test
+    public void whatIsKeptForLaterChatsIsAskedAboutEveryTime() throws Exception {
+        replies.add(new String[]{"remember", "{\"action\":\"add\",\"text\":\"likes tea\"}"});
+        replies.add(new String[]{"remember", "{\"action\":\"add\",\"text\":\"lives in Pokhara\"}"});
+        replies.add("Kept.");
+        engine.send(chat, "remember that I like tea");
+
+        assertEquals(2, asked.size());
+        assertEquals("remember\n+ likes tea", asked.get(0));
+        assertEquals("[true, true]", once.toString());
+        assertEquals("[likes tea, lives in Pokhara]", knowledge.memory().entries().toString());
     }
 }

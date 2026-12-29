@@ -116,7 +116,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE TABLE IF NOT EXISTS agent_steps ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_steps_chat ON agent_steps(chat_id, id)");
-            // The folders the user trusts. A table of its own, as above.
+            // What each chat was given of the memory, and the folders the user trusts. Tables of their own, as above.
+            opened.execSQL("CREATE TABLE IF NOT EXISTS chat_memory (chat_id INTEGER PRIMARY KEY, memory TEXT NOT NULL)");
             opened.execSQL("CREATE TABLE IF NOT EXISTS project_trust (folder TEXT PRIMARY KEY, trusted INTEGER NOT NULL)");
             UsageLedger.create(opened);
             ContentValues stopped = new ContentValues();
@@ -404,6 +405,26 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         if (database != null) database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
     }
 
+    /** The memory as the chat's first answer had it; null before that. */
+    @Nullable
+    public synchronized String chatMemory(long chatId) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return null;
+        try (Cursor c = database.rawQuery("SELECT memory FROM chat_memory WHERE chat_id = ?", new String[]{String.valueOf(chatId)})) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        }
+    }
+
+    /** Keeps {@code memory} as the chat's, unless it has one already. */
+    public synchronized void keepChatMemory(long chatId, @NonNull String memory) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("chat_id", chatId);
+        values.put("memory", memory);
+        database.insertWithOnConflict("chat_memory", null, values, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
     @Nullable
     @Override
     public synchronized Boolean projectTrust(@NonNull String folder) {
@@ -449,6 +470,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         // Explicit, so it does not depend on foreign keys being enforced.
         database.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("agent_steps", "chat_id = ?", new String[]{String.valueOf(chatId)});
+        database.delete("chat_memory", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
     }
 
@@ -458,6 +480,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         if (database == null) return;
         database.delete("messages", null, null);
         database.delete("agent_steps", null, null);
+        database.delete("chat_memory", null, null);
         database.delete("chats", null, null);
     }
 

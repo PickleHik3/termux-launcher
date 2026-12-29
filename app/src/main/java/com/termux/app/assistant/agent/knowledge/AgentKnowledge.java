@@ -15,9 +15,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What an agent knows besides the chat: the skills, the user's and a project's instructions and the
- * templates, and the commands made of them. The engine asks once for each answer, so every request of it
- * has the same prompt. All of it reads the disk: never on the main thread.
+ * What an agent knows besides the chat: the skills, the user's and a project's instructions, the
+ * templates and the memory, and the commands made of them. The engine asks once for each answer, so
+ * every request of it has the same prompt. All of it reads the disk: never on the main thread.
  */
 public final class AgentKnowledge {
     /** Most of one instructions file, and of all of them together. */
@@ -55,14 +55,21 @@ public final class AgentKnowledge {
 
     @NonNull private final File home;
     @NonNull private final ProjectTrust trust;
+    @NonNull private final AgentMemory memory;
     private final TextFiles files = new TextFiles();
     private final SkillLibrary skills = new SkillLibrary(files);
     /** What extensions added, by name. */
     private final Map<String, AgentCommand> added = new ConcurrentHashMap<>();
 
-    public AgentKnowledge(@NonNull File home, @NonNull ProjectTrust trust) {
+    public AgentKnowledge(@NonNull File home, @NonNull ProjectTrust trust, @NonNull AgentMemory memory) {
         this.home = home;
         this.trust = trust;
+        this.memory = memory;
+    }
+
+    @NonNull
+    public AgentMemory memory() {
+        return memory;
     }
 
     @NonNull

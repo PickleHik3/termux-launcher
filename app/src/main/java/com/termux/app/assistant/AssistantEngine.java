@@ -920,7 +920,7 @@ public final class AssistantEngine implements Conversation.Runner {
         if (expanded != null) store.appendAgentStep(chatId, question.id, AssistantAgentTurn.expansion(expanded));
     }
 
-    /** The skills, instructions and templates an agent is given; null without an agent. */
+    /** The skills, instructions, templates and memory an agent is given; null without an agent. */
     @Nullable
     public AgentKnowledge knowledge() {
         AssistantAgent agent = this.agent;
@@ -947,6 +947,7 @@ public final class AssistantEngine implements Conversation.Runner {
     private void agentAnswer(Generation g, @NonNull AssistantAgent agent, @NonNull String modelId,
                              @NonNull List<AssistantMessage> stored, boolean tells) {
         agent.prepare();
+        agent.keepMemory(g.chatId);
         keepExpansion(agent, g.chatId, stored);
         String name = nameOf(modelId);
         AgentTranscript transcript = transcript(g.chatId, stored, tells);
