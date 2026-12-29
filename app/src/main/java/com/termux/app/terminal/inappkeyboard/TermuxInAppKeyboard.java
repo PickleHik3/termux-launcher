@@ -529,9 +529,11 @@ public final class TermuxInAppKeyboard {
     public void onSaveInstanceState(Bundle out) {
         if (out == null)
             return;
-        // Up or down follows from these two (KeyboardOwner, invariant A).
-        if (mOwner.owner() != null) out.putString(STATE_OWNER, mOwner.owner().name());
-        out.putString(STATE_AWAY, mOwner.away().name());
+        // Up or down follows from these two (KeyboardOwner, invariant A). A lent one is saved as
+        // what it goes back to: its raiser dies with the activity.
+        KeyboardOwner.Raiser owner = mOwner.lent() ? KeyboardOwner.Raiser.USER : mOwner.owner();
+        if (owner != null) out.putString(STATE_OWNER, owner.name());
+        out.putString(STATE_AWAY, (mOwner.lent() ? KeyboardOwner.Away.HOME : mOwner.away()).name());
         out.putString(STATE_SELECTED_LAYOUT, mSelectedLayoutId);
     }
 
@@ -760,7 +762,7 @@ public final class TermuxInAppKeyboard {
     /** The owner's state for a {@link KeyboardLog} line. */
     @NonNull
     private String ownerFields() {
-        return "owner=" + mOwner.owner() + " away=" + mOwner.away() + " up=" + mOwner.up() + " shown=" + mVisible;
+        return "owner=" + mOwner.owner() + " away=" + mOwner.away() + " lent=" + mOwner.lent() + " up=" + mOwner.up() + " shown=" + mVisible;
     }
 
     /** Tells the owner how a show naming {@code raiser} for {@code reason} came out. */

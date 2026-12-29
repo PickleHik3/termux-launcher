@@ -45,7 +45,7 @@ public class KeyboardMoveRouteTest {
         table.put(HideReason.TOOL, Way.MOVE);
         table.put(HideReason.FOCUS, Way.MOVE);
         table.put(HideReason.HARDWARE_KEYBOARD, Way.INSTANT);
-        table.put(HideReason.DRAWER_SEARCH, Way.MOVE);
+        table.put(HideReason.DRAWER_SEARCH, Way.INSTANT);
         table.put(HideReason.PARKED, Way.MOVE);
         assertEquals("a new reason needs a row here", HideReason.values().length, table.size());
         for (HideReason reason : HideReason.values()) {

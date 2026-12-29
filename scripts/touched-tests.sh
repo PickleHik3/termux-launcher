@@ -32,13 +32,13 @@ for f in "${changed[@]}"; do
     esac
 done
 # A class half the suite names (an activity, a shared store) would pick everything: past HUB
-# test files it is left to the full suite, and named on stderr.
+# test files it is left to the whole suite, which CI runs after the merge, and named on stderr.
 hub="${HUB:-30}"
 if [ "${#names[@]}" -gt 0 ]; then
     while IFS= read -r name; do
         mapfile -t hits < <(grep -rlE --include='*.java' "\\b$name\\b" -- */src/test/java 2>/dev/null || true)
         if [ "${#hits[@]}" -gt "$hub" ]; then
-            echo "touched-tests: $name is named by ${#hits[@]} test files; left to the full suite" >&2
+            echo "touched-tests: $name is named by ${#hits[@]} test files; left to the whole suite, which CI runs after the merge" >&2
             continue
         fi
         for f in "${hits[@]}"; do tests["$f"]=1; done

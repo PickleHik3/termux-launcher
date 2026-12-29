@@ -1020,6 +1020,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mShownRight = Float.POSITIVE_INFINITY;
         getLocationOnScreen(mOutlineAt);
         mShownBottom = getClipChildren() ? mOutlineAt[1] + getHeight() : Float.POSITIVE_INFINITY;
+        // The app drawer cuts this view at its card's bottom: the tint is whole below, over bare wallpaper.
+        if (getClipBounds(mOutlineClip)) mShownBottom = Math.min(mShownBottom, mOutlineAt[1] + mOutlineClip.bottom);
         int room = into.length / OUTLINE_STRIDE * FADE_STRIDE;
         if (mOutlineFades.length < room) mOutlineFades = new float[room];
         return outlinesUnder(this, into, 0);
