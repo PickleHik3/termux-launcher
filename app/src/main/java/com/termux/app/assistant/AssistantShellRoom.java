@@ -29,6 +29,8 @@ public final class AssistantShellRoom implements AssistantShells.Host {
         boolean sizeLikeATerminal(@NonNull TerminalSession shell);
         /** The Workspaces; null before they are built and after they are gone. */
         @Nullable TilingDesktop desktop();
+        /** Starts {@code program} in a terminal, in the folder terminals start in; null when none can start. */
+        @Nullable TerminalSession createTerminal(@NonNull String program, @NonNull String[] arguments);
         /** A shell became a pane. */
         void panesChanged();
         boolean goTo(@NonNull TerminalSession shell);
@@ -53,9 +55,16 @@ public final class AssistantShellRoom implements AssistantShells.Host {
         return service.shellsReady();
     }
 
+    @Override
+    public boolean hasOwnBash() {
+        return AssistantBash.installed();
+    }
+
     @Override @Nullable
-    public TerminalSession createShell() {
-        TerminalSession shell = service.createShell(null);
+    public TerminalSession createShell(boolean own) {
+        List<String> bash = own ? AssistantBash.terminal() : null;
+        TerminalSession shell = bash == null ? service.createShell(null)
+            : host.createTerminal(bash.get(0), bash.subList(1, bash.size()).toArray(new String[0]));
         if (shell != null && !host.sizeLikeATerminal(shell)) {
             shell.updateSize(LONE_COLUMNS, LONE_ROWS, LONE_CELL_PX, 2 * LONE_CELL_PX);
         }

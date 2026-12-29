@@ -45,6 +45,7 @@ public class AssistantTerminalLoopTest {
     private final List<Object> replies = new ArrayList<>();
     private final List<JSONObject> bodies = new ArrayList<>();
     private final List<String> typed = new ArrayList<>();
+    private boolean ownIsBash;
     private final AssistantApprovals approvals = new AssistantApprovals();
     private final List<Boolean> asked = new ArrayList<>();
     private final List<AssistantTerminal.Shared> shares = new ArrayList<>();
@@ -115,6 +116,10 @@ public class AssistantTerminalLoopTest {
 
             @NonNull @Override public String shellName() {
                 return "fish";
+            }
+
+            @Override public boolean ownIsBash() {
+                return ownIsBash;
             }
 
             @Override public String workspaceOf(long id, int pane) {
@@ -515,7 +520,15 @@ public class AssistantTerminalLoopTest {
         ask("and now?", "Nothing left.");
         assertTrue(sent(2), sent(2).contains("mkdir site") && sent(2).contains("(exit code 0)"));
         String offered = bodies.get(2).getJSONArray("tools").toString();
-        assertTrue("in the shell the user has", offered.contains("in fish syntax"));
+        assertTrue("in the shell the user has", offered.contains("Its shell is fish"));
+    }
+
+    @Test
+    public void withABashOfItsOwnOnlyAPaneNeedsTheUsersSyntax() throws Exception {
+        ownIsBash = true;
+        ask("make it", run("mkdir site"), "Made.");
+        String offered = bodies.get(1).getJSONArray("tools").toString();
+        assertTrue(offered, offered.contains("The shell of a pane is fish"));
     }
 
     @Test

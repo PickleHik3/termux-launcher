@@ -87,9 +87,4 @@ final class SoundPaths {
 
     /** Every file the launcher writes for sound carries this line, so "is it ours?" is a read. */
     static final String MARKER = "# written by termux-launcher";
-
-    /** The termux-exec preload libraries, newest first, as Termux's {@code login} picks them. */
-    static final String[] EXEC_PRELOADS = {
-        TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH + "/libtermux-exec-ld-preload.so",
-        TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH + "/libtermux-exec.so"};
 }
