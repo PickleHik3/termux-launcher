@@ -48,8 +48,8 @@ public class AssistantBashTest {
         File given = new File(folder.getRoot(), ".usr/etc/profile.d");
         assertTrue(given.mkdirs());
         java.nio.file.Files.write(new File(given, "launcher.sh").toPath(), "echo noise; export RUN_DIR=/run/me\n".getBytes());
-        java.nio.file.Files.write(new File(given, "start-services.sh").toPath(), "export STARTED=yes\n".getBytes());
-        assertEquals("/run/me []\n", run("echo \"$RUN_DIR [$STARTED]\""));
+        java.nio.file.Files.write(new File(given, "start-services.sh").toPath(), "export SVDIR=/sv\n(service-daemon start >/dev/null 2>&1 & )\n".getBytes());
+        assertEquals("/run/me /sv none\n", run("echo $RUN_DIR $SVDIR $(type -t service-daemon || echo none)"));
         assertEquals("+ echo /run/me\n/run/me\n", run("set -x\necho $RUN_DIR"));
 
         // A chat's own terminal, which starts them as any terminal does; the marks come from the file beside it.
@@ -63,12 +63,12 @@ public class AssistantBashTest {
         builder.environment().put("HOME", home.getPath());
         builder.environment().put("PREFIX", folder.getRoot().getPath() + "/.usr");
         Process process = builder.start();
-        process.getOutputStream().write("echo \"<$RUN_DIR $STARTED $MINE $PROMPT_COMMAND>\"\nexit\n".getBytes());
+        process.getOutputStream().write("echo \"<$RUN_DIR $SVDIR $MINE $INPUTRC $(printenv INPUTRC)>\"\nexit\n".getBytes());
         process.getOutputStream().close();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (int b; (b = process.getInputStream().read()) >= 0; ) out.write(b);
         String said = out.toString("UTF-8");
-        assertTrue(said, said.contains("</run/me yes  ") && !said.contains("noise"));
+        assertTrue(said, said.contains("</run/me /sv  /dev/null >") && !said.contains("noise"));
     }
 
     @Test

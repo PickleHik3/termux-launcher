@@ -31,10 +31,10 @@ final class AssistantBash implements BashTool.Starter {
     private static final String SET_UP = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.termux/shell-integration/assistant.bash";
     /**
      * What the launcher (ADR 0036) and packages give every shell, as a login reads it: XDG_RUNTIME_DIR,
-     * JAVA_HOME. The services it starts are left to the terminals: a stopped command would take them along.
+     * JAVA_HOME. Starting the services is left to the terminals: a stopped command would take them along.
      */
-    private static final String LOGIN = "for __file in \"${PREFIX:-/nowhere}\"/etc/profile.d/*.sh; do case $__file in */start-services.sh) ;; "
-        + "*) [ -r \"$__file\" ] && . \"$__file\" >/dev/null 2>&1;; esac; done; unset __file; ";
+    private static final String LOGIN = "service-daemon() { :; }; for __file in \"${PREFIX:-/nowhere}\"/etc/profile.d/*.sh; do "
+        + "[ -r \"$__file\" ] && . \"$__file\" >/dev/null 2>&1; done; unset __file; unset -f service-daemon; ";
 
     /**
      * Runs before the command, and then it: the programs people know in colour print in colour, but only
@@ -97,9 +97,10 @@ final class AssistantBash implements BashTool.Starter {
     @Nullable
     static synchronized String preload() {
         if (preloadTried) return preload;
-        preloadTried = true;
         String library = TermuxShellEnvironment.execPreload();
+        // Not installed yet: asked again.
         if (library == null) return null;
+        preloadTried = true;
         try {
             ProcessBuilder tries = new ProcessBuilder(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/coreutils", "--coreutils-prog=true");
             tries.environment().put("LD_PRELOAD", library);
