@@ -16,6 +16,7 @@ import com.termux.ai.TaiRemoteClient;
 import com.termux.ai.TaiRemoteProvider;
 import com.termux.app.assistant.agent.AgentLoop;
 import com.termux.app.assistant.agent.AgentTranscript;
+import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.assistant.mood.MoodTagFilter;
@@ -905,6 +906,13 @@ public final class AssistantEngine implements Conversation.Runner {
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
             }
         }
+    }
+
+    /** The skills an agent is given; null without an agent. */
+    @Nullable
+    public AgentKnowledge knowledge() {
+        AssistantAgent agent = this.agent;
+        return agent == null ? null : agent.knowledge();
     }
 
     /** The chat as an agent's model is sent it. */

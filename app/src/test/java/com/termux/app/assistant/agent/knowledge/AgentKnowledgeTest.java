@@ -1,0 +1,120 @@
+package com.termux.app.assistant.agent.knowledge;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+public class AgentKnowledgeTest {
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
+    private File home;
+    private AgentKnowledge knowledge;
+
+    @Before
+    public void setUp() throws Exception {
+        home = folder.newFolder("home").getCanonicalFile();
+        knowledge = new AgentKnowledge(home);
+    }
+
+    private static File file(File dir, String name, String text) throws Exception {
+        File file = new File(dir, name);
+        file.getParentFile().mkdirs();
+        Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+        return file;
+    }
+
+    private static String skill(String name, String description) {
+        return "---\nname: " + name + "\ndescription: " + description + "\n---\n# " + name + "\nDo it.\n";
+    }
+
+    private static List<String> names(AgentKnowledge.Loaded loaded) {
+        List<String> names = new ArrayList<>();
+        for (Skill skill : loaded.skills) names.add(skill.name);
+        return names;
+    }
+
+    @Test
+    public void frontmatterIsReadAsSkillsWriteIt() {
+        Frontmatter read = Frontmatter.parse("\uFEFF---\r\nname: a-b # said\r\ndescription: >-\r\n  Folded over\r\n  two lines.\r\n\r\n"
+            + "  Another.\r\nliteral: |\r\n  one\r\n    two\r\nquoted: \"a: \\\"b\\\"\\n\"\r\nsingle: 'it''s'\r\nplain: goes\r\n  on\r\n"
+            + "metadata:\r\n  version: 1\r\nallowed-tools:\r\n- read\r\ndisable-model-invocation: true\r\n---\r\n\r\nBody\r\n");
+        assertEquals("a-b", read.values.get("name"));
+        assertEquals("Folded over two lines.\nAnother.", read.values.get("description"));
+        assertEquals("one\n  two\n", read.values.get("literal"));
+        assertEquals("a: \"b\"\n", read.values.get("quoted"));
+        assertEquals("it's", read.values.get("single"));
+        assertEquals("goes on", read.values.get("plain"));
+        assertEquals("", read.values.get("metadata"));
+        assertEquals("true", read.values.get("disable-model-invocation"));
+        assertEquals("Body", read.body);
+        assertEquals("no block", Frontmatter.parse("no block").body);
+        for (String bad : new String[]{"name \"x\"", "a: \"open", "a: b: c", "a: 1\na: 2", "a: [1", "a: 'x' y"}) {
+            assertThrows(bad, IllegalArgumentException.class, () -> Frontmatter.parse("---\n" + bad + "\n---\n"));
+        }
+    }
+
+    @Test
+    public void skillsComeFromTheUsersFoldersAndTheFirstOfANameWins() throws Exception {
+        file(home, ".assistant/skills/pdf/SKILL.md", skill("pdf", "Mine"));
+        file(home, ".agents/skills/pdf/SKILL.md", skill("pdf", "Theirs"));
+        file(home, ".agents/skills/group/web/SKILL.md", skill("web", "Reads <pages> & \"more\""));
+        file(home, ".agents/skills/web/deeper/SKILL.md", skill("never", "x"));
+        file(home, ".agents/skills/web/SKILL.md", "---\ndisable-model-invocation: true\ndescription: by command\n---\n");
+        file(home, ".agents/skills/bad/SKILL.md", "---\nname: bad\n---\n");
+        file(home, ".agents/skills/worse/SKILL.md", "---\ndescription: a: b\n---\n");
+
+        AgentKnowledge.Loaded loaded = knowledge.load();
+
+        assertEquals(Arrays.asList("pdf", "web"), names(loaded));
+        assertEquals("Mine", loaded.skills.get(0).description);
+        assertEquals(loaded.diagnostics.toString(), 4, loaded.diagnostics.size());
+        String prompt = knowledge.prompt();
+        assertTrue(prompt.startsWith("<skills>\n"));
+        assertTrue(prompt.contains("<name>pdf</name>\n    <description>Mine</description>\n    <location>"
+            + home + "/.assistant/skills/pdf/SKILL.md</location>"));
+        assertTrue(prompt.contains("Reads &lt;pages&gt; &amp; &quot;more&quot;"));
+        assertFalse(prompt.contains("Do it."));
+        assertFalse(prompt.contains("by command"));
+    }
+
+    @Test
+    public void linksAreFollowedOnceAndAChangedSkillIsReadAgain() throws Exception {
+        File skills = new File(home, ".agents/skills");
+        File kept = file(folder.newFolder("kept"), "s/SKILL.md", skill("s", "first"));
+        assertTrue(skills.mkdirs());
+        Files.createSymbolicLink(new File(skills, "s").toPath(), kept.getParentFile().toPath());
+        Files.createSymbolicLink(new File(skills, "again").toPath(), kept.getParentFile().toPath());
+        Files.createSymbolicLink(new File(skills, "loop").toPath(), skills.toPath());
+
+        assertEquals("first", knowledge.load().skills.get(0).description);
+        assertEquals(1, knowledge.load().skills.size());
+
+        file(kept.getParentFile(), "SKILL.md", skill("s", "second one"));
+        assertEquals("second one", knowledge.load().skills.get(0).description);
+        file(skills, "new/SKILL.md", skill("new", "added"));
+        assertEquals(2, knowledge.load().skills.size());
+    }
+
+    @Test
+    public void theListOfSkillsIsBounded() throws Exception {
+        String long_ = new String(new char[900]).replace('\0', 'd');
+        for (int i = 0; i < 120; i++) file(home, ".agents/skills/s" + i + "/SKILL.md", skill("s" + i, long_));
+        AgentKnowledge.Loaded loaded = knowledge.load();
+        assertEquals(SkillLibrary.MOST_SKILLS, loaded.skills.size());
+        assertTrue(knowledge.prompt().length() < AgentKnowledge.MOST_SKILLS_CHARS + 1000);
+        assertTrue(loaded.diagnostics.toString().contains("left out of the prompt"));
+    }
+}

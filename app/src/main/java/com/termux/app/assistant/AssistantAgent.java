@@ -12,6 +12,7 @@ import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.AgentWindow;
 import com.termux.app.assistant.agent.ToolRegistry;
+import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EditTool;
 import com.termux.app.assistant.agent.tools.GrepTool;
@@ -26,7 +27,9 @@ import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -67,6 +70,8 @@ final class AssistantAgent {
     @Nullable private Supplier<String> docs;
     /** Done before each answer, off the main thread: what the tools count on being there. */
     @Nullable private Runnable prepare;
+    /** Skills, instructions, null for an agent with none of them. */
+    @Nullable private AgentKnowledge knowledge;
 
     interface PlaceSource {
         @NonNull AgentPrompt.Place place(@NonNull File chatFolder, @Nullable String model);
@@ -90,6 +95,8 @@ final class AssistantAgent {
         ToolRegistry tools = new ToolRegistry().add(new ReadTool()).add(new BashTool(new AssistantBash(app), terminal == null ? null : terminal.screen()))
             .add(new EditTool()).add(new WriteTool()).add(new GrepTool()).add(new LsTool())
             .add(new AssistantLauncherTool(registry, LauncherSettings::applier, cards));
+        File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
+        AgentKnowledge knowledge = new AgentKnowledge(home);
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
         File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");
@@ -98,13 +105,13 @@ final class AssistantAgent {
         String system = "Android " + Build.VERSION.RELEASE + ", " + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
         AssistantAgentSettings settings = new AssistantAgentSettings(app);
         Function<String, Integer> known = windows(app);
-        return new AssistantAgent(tools, new File(TermuxConstants.TERMUX_HOME_DIR_PATH),
+        return new AssistantAgent(tools, home,
             settings::mode, settings::instructions,
             (folder, model) -> new AgentPrompt.Place(appName, system, new File(AssistantBash.shell()).getName(),
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
             model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
-            .asking(settings::compaction, settings::options).feeling(settings::moods)
+            .asking(settings::compaction, settings::options).feeling(settings::moods).knowing(knowledge)
             .with(() -> docs(guide), () -> {
                 try {
                     AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
@@ -165,6 +172,17 @@ final class AssistantAgent {
         return this;
     }
 
+    @NonNull
+    AssistantAgent knowing(@NonNull AgentKnowledge knowledge) {
+        this.knowledge = knowledge;
+        return this;
+    }
+
+    @Nullable
+    AgentKnowledge knowledge() {
+        return knowledge;
+    }
+
     /** {@code moods}: whether the face wears the model's mood. */
     @NonNull
     AssistantAgent feeling(@NonNull BooleanSupplier moods) {
@@ -221,12 +239,20 @@ final class AssistantAgent {
         return activated.computeIfAbsent(chatId, id -> ConcurrentHashMap.newKeySet());
     }
 
+    /** Reads the disk: never on the main thread. An answer asks once, so all its requests have the same prompt. */
     @NonNull
     String system(long chatId, @Nullable String model, @Nullable String more) {
         Supplier<String> docs = this.docs;
-        String said = docs == null ? null : docs.get();
+        List<String> parts = new ArrayList<>();
+        if (docs != null) parts.add(docs.get());
+        AgentKnowledge knowledge = this.knowledge;
+        if (knowledge != null) {
+            parts.add(knowledge.prompt());
+        }
+        parts.add(more);
+        parts.removeIf(part -> part == null || part.isEmpty());
         return AgentPrompt.build(ownPrompt.get(), place.place(folder(chatId), model),
-            said == null ? more : more == null ? said : said + "\n\n" + more);
+            parts.isEmpty() ? null : String.join("\n\n", parts));
     }
 
     void chatDeleted(long chatId) {
