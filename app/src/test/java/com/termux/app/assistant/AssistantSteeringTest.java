@@ -1,0 +1,175 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** A question sent into the answer being written. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class AssistantSteeringTest extends AgentHarness {
+    private final List<String> states = new ArrayList<>();
+
+    private List<String> rows() {
+        List<String> out = new ArrayList<>();
+        for (AssistantMessage m : store.messages(chat)) out.add(m.role + " " + m.state + " " + m.text);
+        return out;
+    }
+
+    private Runnable steering(String text) {
+        return () -> {
+            assertTrue(engine.steer(chat, text));
+            assertEquals(List.of(text), engine.queuedSteers(chat));
+        };
+    }
+
+    @Test
+    public void itReachesTheModelAfterTheStepItIsAtAndStaysThereWhenTheChatIsReadAgain() throws Exception {
+        replies.add(calls("bash", "{\"command\":\"echo one\"}").during(steering("also say two")));
+        replies.add(says("One and two."));
+
+        assertTrue(engine.send(chat, "say one"));
+
+        List<String> now = sent(1);
+        assertEquals(List.of("user: say one", "assistant:  [bash]", "tool: one", "user: also say two"), trimmed(now));
+        assertEveryCallHasOneResult(1);
+        assertTrue(engine.queuedSteers(chat).isEmpty());
+        assertEquals(List.of("user complete say one", "assistant complete One and two."), rows());
+        assertEquals("also say two", engine.steered(answer().id).get(0).text);
+        assertEquals(0, engine.steered(answer().id).get(0).at);
+
+        replies.add(says("Yes."));
+        assertTrue(engine.send(chat, "done?"));
+        assertEquals(List.of("user: say one", "assistant:  [bash]", "tool: one", "user: also say two", "assistant: One and two.",
+            "user: done?"), trimmed(sent(2)));
+    }
+
+    private static List<String> trimmed(List<String> sent) {
+        List<String> out = new ArrayList<>();
+        for (String line : sent) out.add(line.replace("\n", " ").trim());
+        return out;
+    }
+
+    @Test
+    public void aModelThatAnsweredInWordsGoesOnWithWhatWaits() throws Exception {
+        replies.add(says("First.").during(steering("and more")));
+        replies.add(says("More."));
+
+        assertTrue(engine.send(chat, "go"));
+
+        assertEquals(List.of("user: go", "assistant: First.", "user: and more"), sent(1));
+        assertEquals(List.of("user complete go", "assistant complete First.\n\nMore."), rows());
+        assertEquals("First.".length(), engine.steered(answer().id).get(0).at);
+        replies.add(says("Ok."));
+        engine.send(chat, "next");
+        assertEquals(List.of("user: go", "assistant: First.", "user: and more", "assistant: More.", "user: next"), sent(2));
+    }
+
+    @Test
+    public void anAnswerThatFailsFirstLeavesItAsAHeldQuestion() throws Exception {
+        replies.add(fails().during(steering("still this")));
+        replies.add(says("Here."));
+
+        assertTrue(engine.send(chat, "go"));
+
+        assertEquals("assistant error ", rows().get(1));
+        assertEquals("user complete still this", rows().get(2));
+        assertEquals("assistant complete Here.", rows().get(3));
+        assertTrue(engine.queuedSteers(chat).isEmpty());
+    }
+
+    @Test
+    public void stopLeavesItAsAHeldQuestionAndNoCallWithoutAResult() throws Exception {
+        replies.add(calls("bash", "{\"command\":\"echo one\"}", "bash", "{\"command\":\"echo two\"}").during(() -> {
+            steering("instead").run();
+            engine.stop(chat);
+        }));
+        replies.add(says("Instead."));
+
+        assertTrue(engine.send(chat, "go"));
+
+        assertEquals("assistant stopped ", rows().get(1));
+        assertEquals("user complete instead", rows().get(2));
+        assertEquals("assistant complete Instead.", rows().get(3));
+        assertEquals(2, bodies.size());
+        assertEveryCallHasOneResult(1);
+    }
+
+    @Test
+    public void aStoppedAnswerTakesNothingMore() {
+        replies.add(says("Words.").during(() -> {
+            engine.stop(chat);
+            assertFalse(engine.steer(chat, "too late"));
+        }));
+
+        engine.send(chat, "go");
+
+        assertEquals(2, rows().size());
+    }
+
+    @Test
+    public void whatWaitedWhenTheProcessEndedIsAHeldQuestion() {
+        replies.add(says("One."));
+        engine.send(chat, "go");
+        store.addSteer(chat, "lost?", 2);
+        store.close();
+
+        store = new AssistantChatStore(db);
+
+        assertEquals("user complete lost?", rows().get(2));
+        assertEquals("assistant waiting ", rows().get(3));
+        store.close();
+        store = new AssistantChatStore(db);
+        assertEquals("once only", 4, rows().size());
+    }
+
+    @Test
+    public void whatIsTakenBackNeverReachesTheModel() throws Exception {
+        replies.add(calls("bash", "{\"command\":\"echo one\"}").during(() -> {
+            steering("never mind").run();
+            assertEquals(List.of("never mind"), engine.clearSteers(chat));
+        }));
+        replies.add(says("One."));
+
+        engine.send(chat, "go");
+
+        assertFalse(bodies.get(1).toString().contains("never mind"));
+        assertEquals(2, rows().size());
+        store.close();
+        store = new AssistantChatStore(db);
+        assertEquals(2, rows().size());
+    }
+
+    @Test
+    public void thereIsNothingToSteerWithoutAnAgentsAnswer() throws Exception {
+        assertFalse(engine.steer(chat, "nobody answers"));
+        model = "gemma";
+        replies.add(says("Local.").during(() -> states.add(String.valueOf(engine.steer(chat, "guided")))));
+        engine.send(chat, "go");
+        assertEquals(List.of("false"), states);
+    }
+
+    @Test
+    public void anAnswerMadeAgainIsAskedWhatWasSteeredIntoTheFirst() throws Exception {
+        replies.add(says("First.").during(steering("in French")));
+        replies.add(says("Premier."));
+        engine.send(chat, "go");
+        replies.add(says("Encore."));
+
+        assertTrue(engine.retry(answer().id));
+
+        assertEquals(List.of("user: go\n\nin French"), sent(2));
+        assertEquals("Encore.", answer().text);
+        assertEquals(1, engine.steered(answer().id).size());
+    }
+}

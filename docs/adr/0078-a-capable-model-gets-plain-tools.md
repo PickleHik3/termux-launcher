@@ -136,6 +136,14 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     The numbers outlive the chat, for the money was spent. The length of a chat is the last count and a guess of what
     came after it, where all of it was a guess before.
 
+17. **A message can steer the answer being written** (`AssistantEngine.steer`; `send` and `hold` keep their meaning:
+    the next question). As pi does it, the model gets it after the results of the step it is at and before its next
+    request; a model that answers in words while one waits goes on with it. It is kept among the answer's steps, at
+    that place, and is part of that turn when the chat is cut to fit. What waits is stored until the model has it. An
+    answer that ends first, however it ends (finished, failed, stopped, the process gone), leaves each as a held
+    question, answered in its turn, as a follow-up held today is after Stop: it is not handed back, since no page may
+    be there to take it. Making an answer again asks what was steered into the old one again.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

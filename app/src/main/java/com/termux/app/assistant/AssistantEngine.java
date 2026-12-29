@@ -80,6 +80,14 @@ public final class AssistantEngine implements Conversation.Runner {
         default void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
         }
 
+        /** The model of the running answer got a question sent with {@link AssistantEngine#steer}. */
+        default void onSteered(long chatId, long messageId, @NonNull String text) {
+        }
+
+        /** What waits to be steered into the chat's answer changed. */
+        default void onQueueChanged(long chatId) {
+        }
+
         /** An online request of the answer ended, and {@link #usage} knows what it took. */
         default void onUsageChanged(long chatId, long messageId) {
         }
@@ -206,6 +214,12 @@ public final class AssistantEngine implements Conversation.Runner {
         @Nullable String refusedCall;
         /** This answer is an agent's: its calls, as the page shows them; null otherwise. */
         @Nullable volatile AssistantAgentTurn agent;
+        /** Whether a question can still be sent into it. Guarded by the engine's lock. */
+        boolean takesSteer;
+        /** Questions sent into it that its model does not have yet; guarded by itself. */
+        final java.util.List<String> queued = new java.util.ArrayList<>();
+        /** Held while the store's copy of the queue changes, so none is written after it has left. */
+        final Object disk = new Object();
 
         Generation(long chatId, @Nullable String userText, long retryMessageId) {
             this.chatId = chatId;
@@ -521,6 +535,167 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /**
+     * Sends a question into the answer the chat is writing: the model gets it after the step it is at
+     * and before its next request, and goes on with it if it has just answered in words. False when
+     * there is no agent's answer to take it: {@link #send} or {@link #hold} it then. A taken one is never
+     * lost: an answer that ends first leaves it as a held question.
+     */
+    public boolean steer(long chatId, @NonNull String text) {
+        if (text.trim().isEmpty()) return false;
+        Generation g;
+        synchronized (lock) {
+            g = runningIn(chatId);
+            if (g == null || !g.takesSteer) return false;
+            synchronized (g.queued) {
+                g.queued.add(text);
+            }
+        }
+        controlExecutor.execute(() -> {
+            synchronized (g.disk) {
+                synchronized (g.queued) {
+                    if (!g.queued.contains(text)) return;
+                }
+                store.addSteer(chatId, text, clock.getAsLong());
+            }
+        });
+        notifyQueue(chatId);
+        return true;
+    }
+
+    /** What was steered into the chat's answer and has not reached the model, oldest first. */
+    @NonNull
+    public List<String> queuedSteers(long chatId) {
+        synchronized (lock) {
+            Generation g = runningIn(chatId);
+            if (g == null) return new java.util.ArrayList<>();
+            synchronized (g.queued) {
+                return new java.util.ArrayList<>(g.queued);
+            }
+        }
+    }
+
+    /** Takes back what has not reached the model, and returns it. */
+    @NonNull
+    public List<String> clearSteers(long chatId) {
+        Generation g;
+        List<String> gone;
+        synchronized (lock) {
+            g = runningIn(chatId);
+            if (g == null) return new java.util.ArrayList<>();
+            gone = takeQueued(g);
+        }
+        if (gone.isEmpty()) return gone;
+        controlExecutor.execute(() -> {
+            synchronized (g.disk) {
+                for (String text : gone) store.removeSteer(chatId, text);
+            }
+        });
+        notifyQueue(chatId);
+        return gone;
+    }
+
+    /** A question a model got in the middle of an answer. */
+    public static final class Steered {
+        @NonNull public final String text;
+        /** How long the answer's words were then: it stands after those. */
+        public final int at;
+
+        Steered(@NonNull String text, int at) {
+            this.text = text;
+            this.at = at;
+        }
+    }
+
+    /** The questions steered into an answer that reached its model, in order. Off the main thread. */
+    @NonNull
+    public List<Steered> steered(long messageId) {
+        List<Steered> out = new java.util.ArrayList<>();
+        AssistantMessage message = store.message(messageId);
+        if (message == null) return out;
+        for (JSONObject step : userSteps(message.chatId, messageId)) out.add(new Steered(step.optString("content"), step.optInt("_tai_at")));
+        return out;
+    }
+
+    /** The steered questions among an answer's steps. */
+    @NonNull
+    private List<JSONObject> userSteps(long chatId, long messageId) {
+        List<JSONObject> out = new java.util.ArrayList<>();
+        List<String> steps = store.agentSteps(chatId).get(messageId);
+        if (steps == null) return out;
+        for (String json : steps) {
+            try {
+                JSONObject step = new JSONObject(json);
+                if (AssistantMessage.ROLE_USER.equals(step.optString("role"))) out.add(step);
+            } catch (JSONException ignored) {
+                // A step that cannot be read is none.
+            }
+        }
+        return out;
+    }
+
+    /** What the answer's steps are about to forget was asked: it is asked again of the one made now. */
+    private void queueAgain(Generation g, long messageId) {
+        for (JSONObject step : userSteps(g.chatId, messageId)) {
+            String text = step.optString("content");
+            synchronized (g.disk) {
+                store.addSteer(g.chatId, text, clock.getAsLong());
+                synchronized (g.queued) {
+                    g.queued.add(text);
+                }
+            }
+        }
+    }
+
+    @NonNull
+    private static List<String> takeQueued(Generation g) {
+        synchronized (g.queued) {
+            List<String> taken = new java.util.ArrayList<>(g.queued);
+            g.queued.clear();
+            return taken;
+        }
+    }
+
+    /** The answer will take nothing more: what its model did not get becomes held questions, in order. */
+    private void holdUndelivered(Generation g) {
+        List<String> left;
+        synchronized (lock) {
+            g.takesSteer = false;
+            left = takeQueued(g);
+        }
+        if (left.isEmpty()) return;
+        synchronized (g.disk) {
+            for (String text : left) {
+                long waiting = store.holdSteer(g.chatId, text, clock.getAsLong());
+                if (waiting >= 0) notifyMessage(g.chatId, waiting);
+            }
+        }
+        notifyQueue(g.chatId);
+    }
+
+    /** Keeps one message of an agent's answer; a steered question leaves the queue with it. */
+    private void keepStep(Generation g, @NonNull JSONObject message) {
+        if (!AssistantMessage.ROLE_USER.equals(message.optString("role"))) {
+            store.appendAgentStep(g.chatId, g.messageId, message.toString());
+            return;
+        }
+        String text = message.optString("content");
+        try {
+            synchronized (g) {
+                message.put("_tai_at", g.said.length());
+            }
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        synchronized (g.disk) {
+            store.deliverSteer(g.chatId, g.messageId, text, message.toString());
+        }
+        notifier.execute(() -> {
+            for (Listener l : listeners) l.onSteered(g.chatId, g.messageId, text);
+        });
+        notifyQueue(g.chatId);
+    }
+
+    /**
      * Keeps a question the model cannot answer yet: stores it and a "waiting" answer under it, so
      * it is titled, searchable and survives a restart. It is answered, oldest first, once
      * {@link #setModelReady} says the model can. Returns false when the text is empty or the chat
@@ -643,6 +818,7 @@ public final class AssistantEngine implements Conversation.Runner {
     private void put(Generation g) {
         running.remove(g.chatId);
         running.put(g.chatId, g);
+        g.takesSteer = agent != null;
     }
 
     /** Gives it one of the places there are for its model; false when all are taken. Called with the lock held. */
@@ -738,6 +914,7 @@ public final class AssistantEngine implements Conversation.Runner {
             if (before != null && AssistantMissed.isCard(before.card)) store.setCard(id, null);
             store.setThinking(id, null, null);
             store.setJob(id, null);
+            queueAgain(g, id);
             store.deleteAgentSteps(id);
             // What an agent has changed stays changed, and its Undo with it.
             SettingsCard card = cards.get(id);
@@ -758,6 +935,7 @@ public final class AssistantEngine implements Conversation.Runner {
         notifyChats();
         notifyMessage(g.chatId, g.messageId);
         if (!placed) {
+            holdUndelivered(g);
             // One may have become free meanwhile.
             drainWaiting();
             return;
@@ -809,12 +987,19 @@ public final class AssistantEngine implements Conversation.Runner {
         List<AssistantMessage> history = withoutCards(stored, tells);
         if (tells) for (AssistantMessage m : stored) g.tellsNotifications |= AssistantMissed.isCard(m.card);
         String request = lastUserText(history);
+        AssistantAgent agent = this.agent;
+        boolean agentic = remote && agent != null && !toolless(modelId) && !stored.isEmpty()
+            && !(notifications != null && AssistantMissed.asks(request));
+        if (!agentic) {
+            synchronized (lock) {
+                g.takesSteer = false;
+            }
+        }
         if (notifications != null && AssistantMissed.asks(request)) {
             sumUp(g, notifications, modelId, window);
             return;
         }
-        AssistantAgent agent = this.agent;
-        if (remote && agent != null && !toolless(modelId) && !stored.isEmpty()) {
+        if (agentic) {
             AssistantTerminal shell = terminal;
             // Only while the page shows what is shared. A model that turns out to take no tools still gets it with this question.
             if (shell != null) g.shown = AssistantTerminalTools.shown(shell.shared(g.chatId), window);
@@ -936,7 +1121,7 @@ public final class AssistantEngine implements Conversation.Runner {
             transcript.addUser(AssistantTerminalTools.SHARED + "\n\n" + shown);
             agent.activated(g.chatId).addAll(AssistantTerminalTools.NAMES);
         }
-        transcript.keepWith(message -> store.appendAgentStep(g.chatId, g.messageId, message.toString()));
+        transcript.keepWith(message -> keepStep(g, message));
         ToolContext[] made = new ToolContext[1];
         AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
             job -> onJob(g, job), () -> stepSaid(g), () -> made[0]);
@@ -978,13 +1163,14 @@ public final class AssistantEngine implements Conversation.Runner {
                 String chosen = modelId();
                 return chosen == null ? modelId : chosen;
             }, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
-                agent.options()),
+                agent.options()).steeredBy(() -> takeQueued(g)),
             transcript, context, turn, turn);
         turn.end();
         if (g.toolsRefused && !outcome.worked && !g.stopped && modelId.equals(modelId())) {
             // The server takes no tools after all: this model is answered the guided way.
             Log.i(LOG_TAG, "The model takes no tools; asking again without");
             withoutTools.put(served(modelId), clock.getAsLong());
+            queueAgain(g, g.messageId);
             store.deleteAgentSteps(g.messageId);
             forgetTurn(g);
             answer(g);
@@ -1031,6 +1217,8 @@ public final class AssistantEngine implements Conversation.Runner {
      * kept, so that a process that ends during the calls leaves the words they stand after. Gives their length.
      */
     private int stepSaid(Generation g) {
+        // What the filter held back belongs to these words.
+        flushMoodTag(g);
         String said;
         synchronized (g) {
             // A tag written before the answer's end is no mood of the answer: it goes unseen.
@@ -1573,6 +1761,7 @@ public final class AssistantEngine implements Conversation.Runner {
         }
         store.updateMessage(g.messageId, text, state, errorCode, now, duration, ttft, tokens);
         store.setThinking(g.messageId, thinking, thinkingMs);
+        holdUndelivered(g);
         clear(g);
         notifyMessage(g.chatId, g.messageId);
         notifyChats();
@@ -1612,6 +1801,12 @@ public final class AssistantEngine implements Conversation.Runner {
     private void notifyRejected(long chatId, @NonNull String text) {
         notifier.execute(() -> {
             for (Listener l : listeners) l.onSendRejected(chatId, text);
+        });
+    }
+
+    private void notifyQueue(long chatId) {
+        notifier.execute(() -> {
+            for (Listener l : listeners) l.onQueueChanged(chatId);
         });
     }
 

@@ -29,6 +29,8 @@ public final class AgentTranscript {
     static final String OLD_ARGUMENTS = "{\"note\":\"(older arguments left out)\"}";
     /** A result or arguments shorter than this are never worth replacing. */
     private static final int WORTH_CUTTING = 400;
+    /** On a question sent into an answer being made: it is part of that turn, not the start of one. Never sent. */
+    private static final String STEERED = "_tai_steer";
     /** On an answer: how long the chat was with it, prompt and tools included, as its service counted. Never sent. */
     private static final String MEASURED = "_tai_tokens";
     /** What a service wants back with a call. */
@@ -62,6 +64,21 @@ public final class AgentTranscript {
         else messages.add(message("user", text));
     }
 
+    /**
+     * A question the user sent into the answer being made. It stands where the model got it, and the
+     * keeper is told it as it was sent, so a chat put together again has it at the same place.
+     */
+    void addSteered(@NonNull String text) {
+        joinSteered(text);
+        if (onAppend != null) onAppend.accept(message("user", text));
+    }
+
+    private void joinSteered(String text) {
+        JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
+        if (last != null && "user".equals(last.optString("role"))) addUser(text);
+        else messages.add(put(message("user", text), STEERED, true));
+    }
+
     /** An earlier answer's words, from a chat that kept no more of it. */
     public void addAnswer(@NonNull String text) {
         messages.add(message("assistant", text));
@@ -69,6 +86,10 @@ public final class AgentTranscript {
 
     /** A message as an earlier answer of this class made it, or the mark it left where it summed the chat up. */
     public void addKept(@NonNull JSONObject message) {
+        if ("user".equals(message.optString("role"))) {
+            joinSteered(message.optString("content"));
+            return;
+        }
         if (!COMPACTION.equals(message.optString("role"))) {
             messages.add(message);
             return;
@@ -217,7 +238,8 @@ public final class AgentTranscript {
             sent.add(message);
             total += tokens(message);
         }
-        int turn = lastIndexOf(sent, "user", sent.size());
+        int turn = sent.size() - 1;
+        while (turn >= 0 && !asks(sent.get(turn))) turn--;
         boolean fits = total <= budget;
         for (int i = 0; i < turn && total > budget; i++) {
             JSONObject cut = cut(sent.get(i));
@@ -229,7 +251,7 @@ public final class AgentTranscript {
         while (total > budget && turn > 0) {
             // The oldest turn: from the first message to the next question.
             int next = 1;
-            while (next < sent.size() && !"user".equals(sent.get(next).optString("role"))) next++;
+            while (next < sent.size() && !asks(sent.get(next))) next++;
             for (int i = 0; i < next; i++) total -= tokens(sent.remove(0));
             turn -= next;
             leftOut = true;
@@ -242,6 +264,11 @@ public final class AgentTranscript {
             sent.set(i, cut);
         }
         return new Fit(new JSONArray(sent), leftOut, fits);
+    }
+
+    /** Whether a turn begins here. */
+    private static boolean asks(@NonNull JSONObject message) {
+        return "user".equals(message.optString("role")) && !message.has(STEERED);
     }
 
     /** {@code message} without what its model thought: only that model can read it. */

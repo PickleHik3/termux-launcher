@@ -57,6 +57,15 @@ public final class AgentLoop {
         boolean allows(@NonNull AgentTool tool, @NonNull JSONObject args, @NonNull Risk risk);
     }
 
+    /**
+     * What the user sends into an answer while it is made. Taken after a step's results and before
+     * the next request, as pi steers; a model that answers in words while some waits goes on with it.
+     */
+    public interface Steering {
+        /** What came since the last call, oldest first; it is the loop's from then on. */
+        @NonNull List<String> take();
+    }
+
     /** What happens while an answer is made. Called on the loop's thread or the transport's. */
     public interface Listener {
         default void onWaiting(boolean loading) {
@@ -96,6 +105,14 @@ public final class AgentLoop {
         @NonNull public final AgentCompaction.Settings compaction;
         /** What the user set for the model, as the body carries it ({@code temperature}); empty for what the service does by itself. */
         @NonNull public final Map<String, Object> options;
+
+        @NonNull private Steering steering = java.util.Collections::emptyList;
+
+        @NonNull
+        public Request steeredBy(@NonNull Steering steering) {
+            this.steering = steering;
+            return this;
+        }
 
         public Request(@NonNull Supplier<String> model, @NonNull String system, int windowTokens, int maxSteps, @NonNull ApprovalMode mode,
                        @NonNull AgentCompaction.Settings compaction, @NonNull Map<String, Object> options) {
@@ -152,6 +169,8 @@ public final class AgentLoop {
             boolean last = step > request.maxSteps;
             sumUpIfDue(request, transcript, context, listener);
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
+            // Past its steps nothing more is taken in: what still waits is the caller's.
+            if (!last) deliver(request.steering.take(), transcript);
             StreamReply reply = new StreamReply();
             String model = request.model.get();
             AtomicBoolean failed = new AtomicBoolean();
@@ -220,6 +239,13 @@ public final class AgentLoop {
             if (calls.isEmpty() || last) {
                 if (!said.trim().isEmpty()) transcript.addAssistant(said, java.util.Collections.emptyList(), reply.thought(model), measured);
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
+                List<String> more = context.cancelled.getAsBoolean() ? java.util.Collections.emptyList() : request.steering.take();
+                if (!more.isEmpty()) {
+                    // The words are a step's: the answer goes on after them.
+                    if (!said.trim().isEmpty()) listener.onStep(said);
+                    deliver(more, transcript);
+                    continue;
+                }
                 return new Outcome(reply.cutOff ? End.CUT_OFF : said.trim().isEmpty() ? End.EMPTY : End.ANSWERED, worked);
             }
             for (int i = 0; i < calls.size(); i++) if (calls.get(i).id.isEmpty()) calls.get(i).id = "call_" + step + "_" + i;
@@ -247,6 +273,10 @@ public final class AgentLoop {
             }
             if (stopped) return new Outcome(End.STOPPED, worked);
         }
+    }
+
+    private static void deliver(List<String> steered, AgentTranscript transcript) {
+        for (String text : steered) transcript.addSteered(text);
     }
 
     @NonNull

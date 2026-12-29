@@ -116,10 +116,13 @@ public final class AssistantChatStore implements Conversation.Store {
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, json TEXT NOT NULL)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_steps_chat ON agent_steps(chat_id, id)");
             UsageLedger.create(opened);
+            opened.execSQL("CREATE TABLE IF NOT EXISTS steers ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, text TEXT NOT NULL, created_ms INTEGER NOT NULL)");
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
             opened.update("messages", stopped, "state = ?",
                 new String[]{AssistantMessage.STATE_STREAMING});
+            holdUndelivered(opened);
             db = opened;
         } catch (RuntimeException e) {
             Log.w(LOG_TAG, "Could not open the chat database: " + e.getMessage());
@@ -401,6 +404,88 @@ public final class AssistantChatStore implements Conversation.Store {
         if (database != null) database.delete("agent_steps", "message_id = ?", new String[]{String.valueOf(messageId)});
     }
 
+    /** Keeps a question sent into the chat's running answer until the model has it. */
+    public synchronized void addSteer(long chatId, @NonNull String text, long nowMs) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        ContentValues values = new ContentValues();
+        values.put("chat_id", chatId);
+        values.put("text", text);
+        values.put("created_ms", nowMs);
+        database.insert("steers", null, values);
+    }
+
+    /** The oldest such question of this text is the chat's no longer: the user took it back. */
+    public synchronized void removeSteer(long chatId, @NonNull String text) {
+        SQLiteDatabase database = getDb();
+        if (database != null) removeSteer(database, chatId, text);
+    }
+
+    private static void removeSteer(SQLiteDatabase database, long chatId, String text) {
+        database.execSQL("DELETE FROM steers WHERE id = (SELECT MIN(id) FROM steers WHERE chat_id = ? AND text = ?)",
+            new Object[]{chatId, text});
+    }
+
+    /** The model has it: it leaves the queue and joins the answer's steps at once, or not at all. */
+    public synchronized void deliverSteer(long chatId, long messageId, @NonNull String text, @NonNull String json) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        database.beginTransaction();
+        try {
+            removeSteer(database, chatId, text);
+            appendAgentStep(chatId, messageId, json);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /**
+     * The answer ended before the model had it: it is a held question now, answered in its turn. Returns the
+     * waiting answer's id, or -1 when the chat is gone.
+     */
+    public synchronized long holdSteer(long chatId, @NonNull String text, long nowMs) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return -1L;
+        database.beginTransaction();
+        try {
+            removeSteer(database, chatId, text);
+            long waiting = appendMessage(chatId, AssistantMessage.ROLE_USER, text, AssistantMessage.STATE_COMPLETE, nowMs) < 0 ? -1L
+                : appendMessage(chatId, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_WAITING, nowMs);
+            database.setTransactionSuccessful();
+            return waiting;
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /** A process that ended left questions on their way: they are held ones now. */
+    private static void holdUndelivered(@NonNull SQLiteDatabase database) {
+        database.beginTransaction();
+        try {
+            try (Cursor c = database.rawQuery(
+                "SELECT chat_id, text, created_ms FROM steers WHERE chat_id IN (SELECT id FROM chats) ORDER BY id", null)) {
+                while (c.moveToNext()) {
+                    ContentValues values = new ContentValues();
+                    values.put("chat_id", c.getLong(0));
+                    values.put("role", AssistantMessage.ROLE_USER);
+                    values.put("text", c.getString(1));
+                    values.put("state", AssistantMessage.STATE_COMPLETE);
+                    values.put("created_ms", c.getLong(2));
+                    database.insert("messages", null, values);
+                    values.put("role", AssistantMessage.ROLE_ASSISTANT);
+                    values.put("text", "");
+                    values.put("state", AssistantMessage.STATE_WAITING);
+                    database.insert("messages", null, values);
+                }
+            }
+            database.delete("steers", null, null);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
+
     /**
      * Adds a column to messages unless it is there: a store an older build opened after a newer
      * one has its version put back while keeping the newer columns.
@@ -422,6 +507,7 @@ public final class AssistantChatStore implements Conversation.Store {
         // Explicit, so it does not depend on foreign keys being enforced.
         database.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("agent_steps", "chat_id = ?", new String[]{String.valueOf(chatId)});
+        database.delete("steers", "chat_id = ?", new String[]{String.valueOf(chatId)});
         database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
     }
 
@@ -431,6 +517,7 @@ public final class AssistantChatStore implements Conversation.Store {
         if (database == null) return;
         database.delete("messages", null, null);
         database.delete("agent_steps", null, null);
+        database.delete("steers", null, null);
         database.delete("chats", null, null);
     }
 

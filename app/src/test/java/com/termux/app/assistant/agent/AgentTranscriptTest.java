@@ -104,4 +104,20 @@ public class AgentTranscriptTest {
         assertFalse(t.measured());
         assertTrue(t.length(500) < 1000);
     }
+
+    @Test
+    public void aSteeredQuestionIsPartOfItsTurnSoTheTurnIsNotDroppedFromUnderIt() throws Exception {
+        AgentTranscript t = new AgentTranscript();
+        t.addUser("first");
+        t.addAssistant(long_('a'), List.of(), null);
+        t.addUser("second");
+        t.addAssistant(long_('b'), List.of(), null);
+        t.addSteered("steered");
+
+        AgentTranscript.Fit fit = t.fit(600, 0, "m");
+
+        assertTrue(fit.turnsLeftOut);
+        assertEquals("second", fit.messages.getJSONObject(0).getString("content"));
+        assertEquals("steered", fit.messages.getJSONObject(2).getString("content"));
+    }
 }
