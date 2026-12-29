@@ -1060,6 +1060,8 @@ public final class AssistantEngine implements Conversation.Runner {
         if (agent != null) agent.end();
         try {
             finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            Log.e(LOG_TAG, "Nor could it be stored: " + e);
         } finally {
             clear(g);
             notifyChats();
