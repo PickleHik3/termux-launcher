@@ -169,6 +169,31 @@ public class Keyboard2View extends View
   }
 
   /**
+   * The host's say on a long swipe down over the keys, such as one that puts the keyboard away.
+   * Local addition, see UPSTREAM.md. Asked once a lone press has gone straight down by
+   * [LONG_SWIPE_ROWS] rows, before its key is sent.
+   */
+  public interface SwipeDownHost
+  {
+    /**
+     * Whether the host takes the finger from [event], a move or the up itself. The press then
+     * types nothing, and the rest of the touch goes to [onSwipeDown].
+     */
+    boolean takeSwipeDown(MotionEvent event);
+
+    /** A taken touch's next event, to its up or its cancel. */
+    void onSwipeDown(MotionEvent event);
+  }
+
+  /** How many rows down a press has to go to be the host's ([SwipeDownHost]) and not its key's. */
+  static final float LONG_SWIPE_ROWS = 1.5f;
+  /** And at least this many times a key's own swipe, for a keyboard with low rows. */
+  static final float LONG_SWIPE_MIN_SWIPES = 3f;
+  private SwipeDownHost _swipeDownHost;
+  /** The touch under way is the host's until it ends. */
+  private boolean _swipeDownTaken;
+
+  /**
    * One released press, for [TapResolver.observeTap]. Positions and contact
    * size are in [TapGeometry] units; times are [SystemClock.uptimeMillis].
    */
@@ -470,6 +495,13 @@ public class Keyboard2View extends View
     resetInputStateInternal(false);
     _keyPaintListener = listener;
     _lastPaintedKeyId = null;
+  }
+
+  /** Installs or removes (null) the host that a long swipe down over the keys goes to. */
+  public void setSwipeDownHost(SwipeDownHost host)
+  {
+    requireMainThread();
+    _swipeDownHost = host;
   }
 
   /** Installs or removes (null) the host's tap resolver. */
@@ -1352,6 +1384,8 @@ public class Keyboard2View extends View
   {
     if (_keyPaintListener != null)
       return onPaintTouch(event);
+    if (onLongSwipeDown(event))
+      return true;
     int p;
     switch (event.getActionMasked())
     {
@@ -1416,6 +1450,41 @@ public class Keyboard2View extends View
     }
     postInvalidateOnAnimation();
     return (true);
+  }
+
+  /** Hands a long swipe down to the host, and the rest of its touch. Returns whether [event] was the host's. */
+  private boolean onLongSwipeDown(MotionEvent event)
+  {
+    int action = event.getActionMasked();
+    if (action == MotionEvent.ACTION_DOWN)
+      _swipeDownTaken = false;
+    else if (!_swipeDownTaken && _swipeDownHost != null && _tc != null
+        && (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)
+        && event.getPointerCount() == 1
+        && _pointers.isLongSwipeDown(event.getPointerId(0), event.getX(), event.getY(),
+          Math.max(LONG_SWIPE_ROWS * _tc.row_height,
+            LONG_SWIPE_MIN_SWIPES * _config.swipeDistancePx))
+        && _swipeDownHost.takeSwipeDown(event))
+    {
+      _swipeDownTaken = true;
+      _pointers.dropPresses();
+      finishAllTouchFx();
+      _trails.clear();
+      postInvalidateOnAnimation();
+      // The up both takes the touch and ends it.
+      if (action == MotionEvent.ACTION_MOVE)
+        return true;
+    }
+    if (!_swipeDownTaken)
+      return false;
+    if (_swipeDownHost != null)
+      _swipeDownHost.onSwipeDown(event);
+    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+    {
+      _swipeDownTaken = false;
+      requestDisallowIntercept(false);
+    }
+    return true;
   }
 
   private void startTouchFx(int pointerId, KeyboardData.Key key, float x, float y,

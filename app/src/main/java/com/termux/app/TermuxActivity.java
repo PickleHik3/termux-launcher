@@ -11843,6 +11843,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mKeyboardMoving && mKeyboardMoveByHand;
             }
         });
+        // A long swipe down over the keys drags the keyboard as its handle does, and also where it
+        // has none (a side Dock, Full screen).
+        mInAppKeyboard.setSwipeDownHost(new juloo.keyboard2.Keyboard2View.SwipeDownHost() {
+            @Override public boolean takeSwipeDown(@NonNull MotionEvent event) {
+                return mKeyboardGrip != null && keyboardHandleAppliesNow() && mKeyboardGrip.take(event);
+            }
+            @Override public void onSwipeDown(@NonNull MotionEvent event) {
+                if (mKeyboardGrip != null) mKeyboardGrip.drag(event);
+            }
+        });
         // The keyboard's glass tint is Trmx's Tint colour.
         mInAppKeyboard.setTintHue(() -> trmxKeyboardLook().tintHue());
         // And its keys' corners follow Global's Corners until the Keyboard card gives them their own.
@@ -27011,6 +27021,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
             } else if (swipe == com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN) {
+                // No handle stands under the open drawer or in the Touchpad's card: this is a swipe
+                // over the keys, and they hold the keyboard themselves, so it goes as Back sends it.
+                if (mSheets.isAppDrawerEngaged() || mTouchpad.isDisplayTouchpadFrame()) {
+                    hideKeyboardByHand();
+                    return;
+                }
                 putKeyboardAwayByUser();
                 // An open palette on Home goes with it, as in Home's own swipe down
                 // (applyHomeKeyboardSwipe): no peek card is left there to type in it again.

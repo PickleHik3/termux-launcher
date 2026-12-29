@@ -36,6 +36,8 @@ public final class KeyboardHandleTouch {
     private boolean mDragging;
     /** Whether the finger went past the slop sideways at any point: no tap, no swipe. */
     private boolean mAside;
+    /** Whether the touch was taken over from the keys ({@link #take}). */
+    private boolean mTaken;
     /** Whether the touch began where a swipe is Android's: only a tap counts. */
     private boolean mTapOnly;
     @Nullable private VelocityTracker mVelocity;
@@ -86,26 +88,45 @@ public final class KeyboardHandleTouch {
     }
 
     /**
+     * Takes over a touch under way, at {@code ev}: a swipe down over the keys that went on past them.
+     * The keyboard follows the finger from here, and goes away when it is let go unless the finger
+     * went back up. The rest of the touch comes to {@link #onTouchEvent}.
+     */
+    void take(@NonNull View view, @NonNull MotionEvent ev) {
+        begin(view, ev);
+        mTaken = true;
+        mDragAsked = true;
+        mDragging = mListener.onDragBegin(false) > 0;
+    }
+
+    /** The finger that starts a touch, and everything the last one left behind. */
+    private void begin(@NonNull View view, @NonNull MotionEvent ev) {
+        mPointerId = ev.getPointerId(0);
+        mDownX = rawX(ev, 0);
+        mDownY = rawY(ev, 0);
+        mTracking = true;
+        mTaken = false;
+        mDragAsked = false;
+        mDragging = false;
+        mAside = false;
+        if (mVelocity == null) mVelocity = VelocityTracker.obtain();
+        else mVelocity.clear();
+        addScreenMovement(mVelocity, ev);
+        setPressed(true);
+        cancelLongPress();
+        mLongPress.reset();
+        mView = view;
+    }
+
+    /**
      * Takes a touch event on {@code view}; a touch is taken from its down, which the caller hands
      * over only when it starts on the handle.
      */
     public boolean onTouchEvent(@NonNull View view, @NonNull MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                mPointerId = ev.getPointerId(0);
-                mDownX = rawX(ev, 0);
-                mDownY = rawY(ev, 0);
-                mTracking = true;
-                mDragAsked = false;
-                mDragging = false;
-                mAside = false;
-                if (mVelocity == null) mVelocity = VelocityTracker.obtain();
-                else mVelocity.clear();
-                addScreenMovement(mVelocity, ev);
+                begin(view, ev);
                 if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(true);
-                setPressed(true);
-                mLongPress.reset();
-                mView = view;
                 if (!mPeek) {
                     mLongPress.arm();
                     mHandler.postDelayed(mLongPressDue, mLongPressMs);
@@ -160,6 +181,16 @@ public final class KeyboardHandleTouch {
                     addScreenMovement(mVelocity, ev);
                     mVelocity.computeCurrentVelocity(1000);
                     vy = mVelocity.getYVelocity(ev.getPointerId(index));
+                }
+                if (mTaken) {
+                    boolean away = KeyboardHandle.putsAway(dy, vy, mDensity);
+                    // Away as if flicked: the way over the keys is not in what the drag has moved.
+                    if (away) vy = Math.max(vy, KeyboardHandle.FLING_DP_PER_SEC * mDensity);
+                    else if (!mDragging) return true;
+                    if (!mDragging) {
+                        mListener.onSwiped(KeyboardHandle.Swipe.DOWN);
+                        return true;
+                    }
                 }
                 if (mDragging) {
                     mDragging = false;
