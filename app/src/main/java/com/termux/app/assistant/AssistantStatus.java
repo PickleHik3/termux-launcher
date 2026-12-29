@@ -191,6 +191,8 @@ public final class AssistantStatus implements AssistantEngine.Listener {
                 works = true;
             }
         }
+        // Its question is gone, stopped or answered elsewhere: the card closes, whoever else asks.
+        if (shown != null && (asked == null || !asked.is(shown.messageId, shown.step))) looks = false;
         DockAssistant.State end = null;
         for (Map.Entry<Long, DockAssistant.State> one : ends.entrySet()) {
             end = one.getValue();

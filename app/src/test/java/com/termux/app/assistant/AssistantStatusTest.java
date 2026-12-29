@@ -216,6 +216,21 @@ public class AssistantStatusTest {
     }
 
     @Test
+    public void aCardWhoseQuestionIsGoneIsToldSoWhileAnotherChatAsks() {
+        asks();
+        runner.alsoAnswering(5L, 50L, job(AssistantJob.State.ASKING));
+        approvals.open(50L, 1);
+        status.onChatsChanged();
+        status.setCardOpen(true, false);
+        assertTrue(now().looks);
+        runner.ends();
+        status.onEnded(3L, 30L, AssistantMessage.STATE_STOPPED);
+        assertFalse("it looks at no card", now().looks);
+        assertEquals("the other one asks", State.ASKS, now().state);
+        assertEquals(5L, status.chat());
+    }
+
+    @Test
     public void anEndIsToldOnceTheOtherChatsAreDone() {
         runner.answering(3L, 30L);
         runner.alsoAnswering(5L, 50L, job(AssistantJob.State.RUNNING));
