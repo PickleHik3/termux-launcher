@@ -336,12 +336,16 @@ public final class TaiRemoteClient {
         TimerTask cut = new TimerTask() {
             @Override public void run() {
                 late.set(true);
-                connection.disconnect();
+                try {
+                    connection.disconnect();
+                } catch (RuntimeException ignored) {
+                    // A throw here would end the timer's thread, and every later deadline with it.
+                }
             }
         };
         try {
             if (!cancel.attach(connection)) throw new IOException("cancelled");
-            DEADLINES.schedule(cut, Math.max(1_000L, timeoutMs));
+            Deadlines.TIMER.schedule(cut, Math.max(1_000L, timeoutMs));
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
             connection.setFixedLengthStreamingMode(form.length);
@@ -358,8 +362,10 @@ public final class TaiRemoteClient {
         }
     }
 
-    /** Cuts an upload that outlives its deadline. */
-    private static final Timer DEADLINES = new Timer("tai-speech-deadline", true);
+    /** Cuts an upload that outlives its deadline. Its thread starts with the first upload, not with the client. */
+    private static final class Deadlines {
+        static final Timer TIMER = new Timer("tai-speech-deadline", true);
+    }
 
     /** The form OpenAI's transcription address takes: {@code model}, {@code language} when given, and the file. */
     @NonNull
