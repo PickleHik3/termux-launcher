@@ -74,6 +74,16 @@ public class SettingsSearchIndexTest {
         assertFirst(index, "keyboard style", PAGES + "KeyboardColorSchemeFragment", null);
     }
 
+    /** A row its page shows only at times is still found: the page hides it in code, not in its XML. */
+    @Test
+    public void useFirstIsFoundThoughItsPageShowsItOnlyWithTwoModels() {
+        boolean found = false;
+        for (SettingsSearchIndex.Entry entry : index().entries()) {
+            if ("tai_remote_routing_row".equals(entry.key)) found = true;
+        }
+        assertTrue(found);
+    }
+
     /** A switch that says what it gives on and gives up off is found by the words of either. */
     @Test
     public void aSwitchIsFoundByWhatItGivesAndWhatItGivesUp() {

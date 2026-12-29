@@ -10,6 +10,8 @@ import android.content.Context;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import com.termux.app.settings.UseAsAdapter;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import androidx.preference.TwoStatePreference;
 import androidx.test.core.app.ApplicationProvider;
 
@@ -128,6 +130,22 @@ public class AssistantPreferencesFragmentTest {
         assertEquals("true", TrmxSettings.registry(context).get(SettingDeclarations.HOME_AI_PAGE.id));
         assertTrue("where the launcher reads it", TermuxAppSharedPreferences.build(context).isTrmxAiPageEnabled());
         assertTrue(((TwoStatePreference) open().findPreference("terl_ai_page")).isChecked());
+    }
+
+    /** Terminal only has no Home for the page: the switch gives way to Home's line, and nothing goes grey. */
+    @Test
+    public void withHomeOffTheSwitchGivesWayToTheHomeIsOffLine() {
+        SettingsRegistry registry = TrmxSettings.registry(context);
+        assertFalse(open().findPreference("assistant_home_off").isVisible());
+        registry.set(UseAsAdapter.ID, TERMUX_APP.USE_AS_TERMINAL);
+        PreferenceFragmentCompat page = open();
+        assertFalse(page.findPreference("terl_ai_page").isVisible());
+        Preference line = page.findPreference("assistant_home_off");
+        assertTrue(line.isVisible());
+        line.performClick();
+        assertEquals(TERMUX_APP.USE_AS_HOME, registry.get(UseAsAdapter.ID));
+        assertTrue(page.findPreference("terl_ai_page").isVisible());
+        assertFalse(line.isVisible());
     }
 
     /** What the Assistant may send is asked for here, and kept with the service it was said of. */

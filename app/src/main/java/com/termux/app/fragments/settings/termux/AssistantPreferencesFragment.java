@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.preference.Preference;
+import androidx.preference.PreferenceCategory;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -36,6 +37,7 @@ import java.util.concurrent.Executors;
 public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
 
     private static final String KEY_PAGE = "terl_ai_page";
+    private static final String KEY_HOME_OFF = "assistant_home_off";
     private static final String KEY_MODEL = "assistant_model";
     private static final String KEY_NOTIFICATIONS = "tai_remote_notifications";
     private static final String KEY_DELETE_CHATS = "tai_delete_all_chats";
@@ -57,6 +59,13 @@ public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
             RegistryPreferenceDataStore.ignoringUnknownKeys());
         getPreferenceManager().setPreferenceDataStore(store);
         setPreferencesFromResource(R.xml.assistant_preferences, rootKey);
+        PreferenceCategory first = findPreference("assistant_page_category");
+        if (first != null) {
+            Preference line = TrmxSettings.homeOffLine(context, KEY_HOME_OFF, this::refresh);
+            line.setOrder(-1);
+            line.setVisible(false);
+            first.addPreference(line);
+        }
         SettingsLayoutUtils.applyScreenLayout(this);
         Preference model = findPreference(KEY_MODEL);
         if (model != null) model.setOnPreferenceClickListener(row -> {
@@ -96,13 +105,13 @@ public class AssistantPreferencesFragment extends MaterialPreferenceFragment {
         Context context = getContext();
         if (context == null) return;
         AssistantAgentRows.refresh(this);
-        // Use as Terminal only has no Home for the page to stand beside: Settings › Home says the same.
+        // Use as Terminal only has no Home for the page to stand beside: the switch gives way to the
+        // line Settings › Home shows, whose Change turns Home on.
+        boolean homeOff = TrmxSettings.homeIsOff(context);
         Preference page = findPreference(KEY_PAGE);
-        if (page != null) {
-            boolean homeOff = TrmxSettings.homeIsOff(context);
-            page.setEnabled(!homeOff);
-            page.setSummary(homeOff ? R.string.trmx_settings_home_off : R.string.setting_home_ai_page_line);
-        }
+        if (page != null) page.setVisible(!homeOff);
+        Preference homeOffLine = findPreference(KEY_HOME_OFF);
+        if (homeOffLine != null) homeOffLine.setVisible(homeOff);
         TaiRemoteSettings remote = new TaiRemoteSettings(context);
         SwitchPreferenceCompat notifications = findPreference(KEY_NOTIFICATIONS);
         if (notifications != null) {

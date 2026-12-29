@@ -26,6 +26,7 @@ import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SegmentedPillPreference;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
+import com.termux.app.fragments.settings.SettingsRowRing;
 import com.termux.app.fragments.settings.SettingsValuePreference;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -59,6 +60,11 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    /**
+     * Whether Use first had something to decide when the models were last read
+     * ({@link TaiFunctionRows#bothCanAnswer}); kept across visits so the row is there as the page opens.
+     */
+    private static volatile boolean sBothCanAnswer;
     /** Models on this phone for the Local model row; re-read only when a download changes status. */
     private int installedCount = -1;
     @NonNull private List<String> installedNames = new ArrayList<>();
@@ -170,7 +176,8 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         if (row != null) row.setSummary(online != null ? online : getString(R.string.tai_remote_row_summary_off));
         SegmentedPillPreference useFirst = findPreference(KEY_USE_FIRST);
         if (useFirst == null) return;
-        if (online == null) useFirst.setVisible(false);
+        // Until the models are read again, as they last stood: the row does not come and go on each visit.
+        useFirst.setVisible(online != null && sBothCanAnswer);
         useFirst.showValue(new TaiRemoteSettings(context).routing());
     }
 
@@ -257,8 +264,13 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
                 showValue("tai_read_aloud", values.get(TaiFunction.READ_ALOUD));
                 showValue("tai_feature_app_categories", values.get(TaiFunction.APP_CATEGORIES));
                 showValue("tai_feature_dawn_notes", values.get(TaiFunction.EMBEDDINGS));
+                sBothCanAnswer = both;
                 Preference useFirst = findPreference(KEY_USE_FIRST);
-                if (useFirst != null) useFirst.setVisible(both);
+                if (useFirst != null && useFirst.isVisible() != both) {
+                    useFirst.setVisible(both);
+                    // A search hit on the row landed before it was there to point at.
+                    if (both) SettingsRowRing.ringIfAsked(this);
+                }
             });
         });
     }

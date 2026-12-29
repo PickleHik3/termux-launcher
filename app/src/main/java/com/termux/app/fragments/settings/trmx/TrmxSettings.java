@@ -9,9 +9,11 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.preference.Preference;
 
 import com.termux.R;
 import com.termux.app.editmode.EditModeControls;
+import com.termux.app.fragments.settings.StatusActionPreference;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.settings.UseAsAdapter;
@@ -87,6 +89,27 @@ public final class TrmxSettings {
     /** Whether Use as is Terminal only, so Home's rows give way to one line. */
     public static boolean homeIsOff(@NonNull Context context) {
         return TERMUX_APP.USE_AS_TERMINAL.equals(registry(context).get(UseAsAdapter.ID));
+    }
+
+    /**
+     * The line that stands where a row would do nothing while Home is off: "Home is off", and Change,
+     * which turns Home on and then runs {@code changed}. No row goes grey for it.
+     */
+    @NonNull
+    public static Preference homeOffLine(@NonNull Context context, @NonNull String key,
+                                         @NonNull Runnable changed) {
+        StatusActionPreference line = new StatusActionPreference(context, null);
+        line.setKey(key);
+        line.setPersistent(false);
+        line.setState(context.getString(R.string.trmx_settings_home_off),
+            context.getString(R.string.trmx_settings_home_off_change), StatusActionPreference.Tone.NEUTRAL);
+        line.setOnPreferenceClickListener(row -> {
+            SettingsRegistry.Change change = registry(context).set(UseAsAdapter.ID, TERMUX_APP.USE_AS_HOME).change();
+            if (change != null) applier().apply(change);
+            changed.run();
+            return true;
+        });
+        return line;
     }
 
     /** {@code value} of {@code id} as its row shows it: a choice's label, On or Off, a number. */
