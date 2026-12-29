@@ -2132,7 +2132,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private void syncField() {
         if (mField == null) return;
-        boolean here = mDockKind == DockLayoutKind.ASSISTANT && mStageKind == null;
+        boolean here = (mStageKind == null ? mDockKind : mStageKind) == DockLayoutKind.ASSISTANT;
+        // In the editor it only shows its place: a finger there is the board's.
+        mField.setStaged(mStageKind != null);
         mField.show(here && takesField(), mView.getVisibility(), asideAsked());
         // In another place's Dock it keeps the dress it left in, while it fades.
         if (!here || mFieldAloneTold == null) return;
@@ -2458,6 +2460,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // and clear() puts it back as it was.
         if (!mStageRaised) mStageRaised = raise();
         syncStage();
+        syncField();
         // On the grid the letters are not the bar's: the joined row goes while staged.
         syncAzRow();
     }
@@ -2479,6 +2482,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         mView.setStaged(false, null);
         syncButtonRows();
+        syncField();
         syncAzRow();
     }
 

@@ -2824,7 +2824,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * height the plate goes with it, over a field that is that tall already.
      */
     private void drawFieldPlate(@NonNull Canvas canvas) {
-        float shown = mField == null || mStaged || mKit.form.isRail() ? 0f : mField.shown();
+        float shown = mField == null || mKit.form.isRail() ? 0f : mField.shown();
         if (shown <= 0f || mField.heightPx() <= 0 || !drawsFieldPlate()) return;
         float top = fieldEdgePx(), foot = fieldTopPx(mField.heightPx()) + mField.heightPx(), side = dp(SIDE_PAD_DP);
         if (foot <= top) return;

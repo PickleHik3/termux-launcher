@@ -103,6 +103,14 @@ final class DockFieldHolder extends FrameLayout implements ControlBarView.FieldO
         place();
     }
 
+    private boolean staged;
+
+    /** The bar shows a layout being edited: the field is there to see. */
+    void setStaged(boolean staged) {
+        this.staged = staged;
+        setImportantForAccessibility(staged ? IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    }
+
     /** Its Dock came in front or went ({@code stands}); {@code barShown}: what the bar's own visibility is. */
     void show(boolean stands, int barShown, boolean aside) {
         boolean moved = stands != this.stands;
@@ -162,7 +170,7 @@ final class DockFieldHolder extends FrameLayout implements ControlBarView.FieldO
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         // Faded out it is not there for a finger either.
-        return stands && !aside && super.dispatchTouchEvent(event);
+        return stands && !aside && !staged && super.dispatchTouchEvent(event);
     }
 
     /** Where the finger went down, until its way is clear. */

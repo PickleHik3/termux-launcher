@@ -12391,6 +12391,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : front.workspaceNumber();
         }
 
+        @Override public boolean hasAssistant() {
+            return aiPagePlace().shows();
+        }
+
+        @Override public int frontPage() {
+            int place = frontPlace();
+            return place == com.termux.app.editmode.EditPlaces.HOME && aiPagePlace().inFront()
+                ? com.termux.app.editmode.EditPlaces.ASSISTANT : place;
+        }
+
         @Override public int lastWorkspace() {
             return mTilingDesktop == null ? com.termux.app.editmode.EditPlaces.HOME : mTilingDesktop.lastWorkspace();
         }
@@ -12406,8 +12416,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean goToPlace(int place) {
             com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
             if (desktop == null) return false;
+            if (place == com.termux.app.editmode.EditPlaces.ASSISTANT) return aiPagePlace().show();
             if (place == com.termux.app.editmode.EditPlaces.HOME) {
                 desktop.home();
+                if (aiPagePlace().inFront()) goToHomePage(homePage());
                 return !desktop.isWorkspaceInFront();
             }
             return place > 0 && desktop.goTo(com.termux.app.tiling.Place.workspace(place));

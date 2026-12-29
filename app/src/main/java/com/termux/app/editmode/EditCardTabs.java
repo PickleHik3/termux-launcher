@@ -151,6 +151,18 @@ public final class EditCardTabs {
         return mRow;
     }
 
+    /** Each segment as wide as its word asks: with more of them than equal ones would let read. */
+    void shareByWords() {
+        float pad = 2 * 4 * mRow.getResources().getDisplayMetrics().density;
+        for (TextView chip : mChips) {
+            android.text.TextPaint bold = new android.text.TextPaint(chip.getPaint());
+            bold.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            bold.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, LABEL_SP, chip.getResources().getDisplayMetrics()));
+            ((LinearLayout.LayoutParams) chip.getLayoutParams()).weight = bold.measureText(chip.getText().toString()) + pad;
+        }
+        mRow.requestLayout();
+    }
+
     /** The tab standing now. */
     public int selected() {
         return mSelected;
