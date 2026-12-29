@@ -11,7 +11,7 @@
     <string name="tai_add_model_title">Добавить модель</string>
     <string name="tai_all_models_title">Все модели</string>
     <string name="tai_add_own_header">Своя</string>
-    <string name="tai_add_online_summary">Ассистент, «Чистка диктовки» и «Категории приложений» работают через сервис, от которого у вас есть ключ. Скачивать ничего не нужно.</string>
+    <string name="tai_add_online_summary">Ассистент и «Категории приложений» работают через сервис, от которого у вас есть ключ. Скачивать ничего не нужно.</string>
     <string name="tai_local_none">Моделей пока нет</string>
     <string name="tai_local_downloading">скачивается: %1$d</string>
     <string name="tai_local_paused">приостановлено: %1$d</string>

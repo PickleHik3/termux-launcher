@@ -11,7 +11,7 @@
     <string name="tai_add_model_title">Añadir un modelo</string>
     <string name="tai_all_models_title">Todos los modelos</string>
     <string name="tai_add_own_header">El tuyo</string>
-    <string name="tai_add_online_summary">Ejecuta el Asistente, Pulir dictado y Categorías de apps a través de un servicio del que tienes una clave. Sin descargas.</string>
+    <string name="tai_add_online_summary">Ejecuta el Asistente y Categorías de apps a través de un servicio del que tienes una clave. Sin descargas.</string>
     <string name="tai_local_none">Aún no hay modelos</string>
     <string name="tai_local_downloading">%1$d descargándose</string>
     <string name="tai_local_paused">%1$d en pausa</string>

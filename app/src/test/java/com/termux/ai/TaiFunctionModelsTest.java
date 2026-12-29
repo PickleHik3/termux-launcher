@@ -272,6 +272,19 @@ public class TaiFunctionModelsTest {
     }
 
     @Test
+    public void aKeptOnlineStandInForTidyDictationEndsWithTheNextChoice() {
+        TaiFunctionModels models = pong();
+        assertTrue("other features: by the routing", models.onlineStandsIn(TaiFunction.ASSISTANT));
+        assertFalse(models.onlineStandsIn(TaiFunction.TIDY_DICTATION));
+        prefs.put(TaiFunctionModels.KEY_TIDY_ONLINE_STAND_IN, TaiFunctionModels.STAND_IN_KEPT);
+        assertTrue(models.onlineStandsIn(TaiFunction.TIDY_DICTATION));
+        models.set(TaiFunction.ASSISTANT, E4B);
+        assertTrue("another feature's choice says nothing about it", models.onlineStandsIn(TaiFunction.TIDY_DICTATION));
+        models.set(TaiFunction.TIDY_DICTATION, E2B);
+        assertFalse(models.onlineStandsIn(TaiFunction.TIDY_DICTATION));
+    }
+
+    @Test
     public void preferRemoteMakesAutomaticTheRemoteModelButKeepsLocalPicks() {
         installGemma();
         remoteConfigured = true;
@@ -286,6 +299,13 @@ public class TaiFunctionModelsTest {
         assertEquals(E4B, models.resolve(TaiFunction.ASSISTANT).modelId);
         // The audio functions stay local.
         assertFalse(TaiFunctionModels.isRemote(models.resolve(TaiFunction.EMBEDDINGS).modelId));
+        // Tidy dictation sends what was said: Automatic keeps it on the phone, and only a pick sends it online.
+        assertEquals(E2B, models.resolve(TaiFunction.TIDY_DICTATION).modelId);
+        models.set(TaiFunction.TIDY_DICTATION, "remote/gpt-x");
+        Resolution tidy = models.resolve(TaiFunction.TIDY_DICTATION);
+        assertEquals("remote/gpt-x", tidy.modelId);
+        assertEquals(Source.PICK, tidy.source);
+        models.set(TaiFunction.TIDY_DICTATION, "");
         // Not configured: the preference means nothing.
         remoteConfigured = false;
         models.set(TaiFunction.ASSISTANT, "");

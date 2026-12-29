@@ -17,7 +17,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.fragments.settings.termux.CategorySortProgressPreference;
-import com.termux.app.fragments.settings.termux.TaiServicePreference;
 import com.termux.app.fragments.settings.termux.TaiCatalogFilterPreference;
 import com.termux.app.fragments.settings.termux.TaiModelCentreRowPreference;
 import com.termux.app.fragments.settings.termux.TaiModelPreference;
@@ -130,7 +129,6 @@ public final class SettingsLayoutUtils {
             || preference instanceof com.termux.app.processlimit.ProcessLimitNoticePreference
             || preference instanceof TaiOverridesPreference
             || preference instanceof TaiCatalogFilterPreference
-            || preference instanceof TaiServicePreference
             || preference instanceof SettingsFootnotePreference
             || preference instanceof TaiModelCentreRowPreference
             || preference instanceof TaiModelPreference

@@ -47,6 +47,25 @@ public class TaiRemotePresetsTest {
         // Typed by hand before these two were on the list.
         assertEquals(TaiRemotePresets.OPENAI, TaiRemotePresets.forBaseUrl("https://api.openai.com/v1"));
         assertEquals(TaiRemotePresets.NVIDIA, TaiRemotePresets.forBaseUrl("https://integrate.api.nvidia.com/v1"));
+        // Anthropic's address works with and without its /v1, and was typed either way.
+        assertEquals(TaiRemotePresets.ANTHROPIC, TaiRemotePresets.forBaseUrl("https://api.anthropic.com/v1"));
+        assertEquals(TaiRemotePresets.ANTHROPIC, TaiRemotePresets.forBaseUrl("https://api.anthropic.com/"));
+    }
+
+    /** Anthropic's own address says which format it speaks, so its service needs no Format row. */
+    @Test
+    public void anthropicsAddressNamesTheMessagesFormat() {
+        assertEquals(TaiRemoteFormat.MESSAGES, TaiRemoteFormat.named(TaiRemotePresets.ANTHROPIC.baseUrl));
+        assertEquals("https://api.anthropic.com/v1/messages",
+            TaiRemoteClient.chatEndpoint(TaiRemotePresets.ANTHROPIC.baseUrl, TaiRemoteFormat.MESSAGES));
+        assertEquals("https://api.anthropic.com/v1/models?limit=1000",
+            TaiRemoteClient.modelsEndpoint(TaiRemotePresets.ANTHROPIC.baseUrl, TaiRemoteFormat.MESSAGES));
+        assertFalse("a paid key: the user picks the model", TaiRemotePresets.ANTHROPIC.freeKey);
+        assertTrue(TaiRemotePresets.ANTHROPIC.model.isEmpty());
+        // Where its model is typed, the example is one of its own names, not another service's.
+        assertTrue(TaiRemotePresets.exampleModel(TaiRemotePresets.ANTHROPIC).startsWith("claude-"));
+        assertEquals(TaiRemotePresets.GROQ.model, TaiRemotePresets.exampleModel(TaiRemotePresets.GROQ));
+        assertEquals("", TaiRemotePresets.exampleModel(TaiRemotePresets.CUSTOM));
     }
 
     @Test

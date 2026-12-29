@@ -11,7 +11,7 @@
     <string name="tai_add_model_title">Ajouter un modèle</string>
     <string name="tai_all_models_title">Tous les modèles</string>
     <string name="tai_add_own_header">Le vôtre</string>
-    <string name="tai_add_online_summary">Fait tourner l’Assistant, Nettoyer la dictée et Catégories d’applis via un service dont vous avez une clé. Rien à télécharger.</string>
+    <string name="tai_add_online_summary">Fait tourner l’Assistant et Catégories d’applis via un service dont vous avez une clé. Rien à télécharger.</string>
     <string name="tai_local_none">Aucun modèle pour l’instant</string>
     <string name="tai_local_downloading">%1$d en téléchargement</string>
     <string name="tai_local_paused">%1$d en pause</string>

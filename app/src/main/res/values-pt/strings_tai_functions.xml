@@ -11,7 +11,7 @@
     <string name="tai_add_model_title">Adicionar um modelo</string>
     <string name="tai_all_models_title">Todos os modelos</string>
     <string name="tai_add_own_header">O seu</string>
-    <string name="tai_add_online_summary">Roda o Assistente, Limpar ditado e Categorias de apps por um serviço do qual você tem uma chave. Nada para baixar.</string>
+    <string name="tai_add_online_summary">Roda o Assistente e Categorias de apps por um serviço do qual você tem uma chave. Nada para baixar.</string>
     <string name="tai_local_none">Nenhum modelo ainda</string>
     <string name="tai_local_downloading">%1$d baixando</string>
     <string name="tai_local_paused">%1$d em pausa</string>
