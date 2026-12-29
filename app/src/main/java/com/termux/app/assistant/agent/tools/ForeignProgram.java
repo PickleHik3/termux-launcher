@@ -3,6 +3,7 @@ package com.termux.app.assistant.agent.tools;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -11,10 +12,9 @@ import java.util.Set;
  * a file the program only works on is never taken for the program.
  */
 final class ForeignProgram {
-    static final Set<String> LANGUAGES = CommandRisk.set("node", "deno", "bun", "perl", "ruby", "php", "lua");
     /** Options that take the word after them, which is then no program. */
     private static final Set<String> NODE_TAKES = CommandRisk.set("-r", "--require", "--import", "--loader", "--experimental-loader", "-C",
-        "--conditions", "--env-file", "--title", "--preload", "--config", "-c", "--import-map", "--cwd");
+        "--conditions", "--env-file", "--title", "--preload", "--config", "-c", "--import-map", "--cwd", "--input-type", "--ext");
 
     /** The program as it is written out; empty for none. */
     @NonNull final StringBuilder written = new StringBuilder();
@@ -22,6 +22,8 @@ final class ForeignProgram {
     @Nullable String file;
     /** It comes from what the language is given to read. */
     boolean read;
+    /** The words that hold what is {@link #written}. */
+    @NonNull final Set<Integer> held = new HashSet<>();
 
     ForeignProgram(@NonNull String language, @NonNull String[] words) {
         boolean said = language.matches("node|bun|deno") ? script(language, words) : clusters(language, words);
@@ -34,19 +36,23 @@ final class ForeignProgram {
         boolean evaluates = false, sub = !language.equals("node");
         for (int i = 0; i < words.length; i++) {
             String word = words[i];
-            if (word.equals("-")) return read = true;
+            if (isInput(word)) return read = true;
             if (!evaluates && word.matches("-e|-p|-pe|--eval|--print")) {
                 if (i + 1 < words.length) written.append(words[i + 1]);
+                held.add(i + 1);
                 return true;
             }
             if (!evaluates && word.matches("(?s)--(eval|print)=.*")) {
                 written.append(word.substring(word.indexOf('=') + 1));
+                held.add(i);
                 return true;
             }
             if (word.startsWith("-")) {
-                if (NODE_TAKES.contains(word)) i++;
+                // Deno's -r takes nothing.
+                if (NODE_TAKES.contains(word) && !(word.equals("-r") && language.equals("deno"))) i++;
             } else if (evaluates) {
                 written.append(word);
+                held.add(i);
                 return true;
             } else if (sub && word.equals("eval")) {
                 evaluates = true;
@@ -60,9 +66,13 @@ final class ForeignProgram {
         return false;
     }
 
+    private static boolean isInput(String word) {
+        return word.matches("-|/dev/stdin|/dev/fd/0|/proc/self/fd/0");
+    }
+
     /** The others, whose options are letters that may stand together, the last of them with its value: {@code -lne'…'}. */
     private boolean clusters(String language, String[] words) {
-        String program = language.equals("php") ? "r" : language.equals("perl") ? "eE" : "e";
+        String program = language.equals("php") ? "rRBE" : language.equals("perl") ? "eE" : "e";
         // With their value in the same word, or in the next where there is none.
         String takes = language.equals("perl") ? "I" : language.equals("ruby") ? "rICE" : language.equals("php") ? "dcz" : "l";
         // With their value in the same word alone.
@@ -70,18 +80,21 @@ final class ForeignProgram {
         boolean said = false;
         for (int i = 0; i < words.length; i++) {
             String word = words[i];
-            if (word.equals("-")) return said || (read = true);
+            if (!said && isInput(word)) return read = true;
             if (word.equals("--") || !word.startsWith("-")) {
                 String named = word.equals("--") ? i + 1 < words.length ? words[i + 1] : null : word;
                 if (!said) file = named;
                 return said || named != null;
             }
+            if (language.equals("php") && word.equals("--run") && i + 1 < words.length) word = "-r";
             if (word.startsWith("--")) continue;
             for (int at = 1; at < word.length(); at++) {
                 char option = word.charAt(at);
                 String rest = word.substring(at + 1);
                 if (program.indexOf(option) >= 0) {
-                    written.append(!rest.isEmpty() ? rest : i + 1 < words.length ? words[++i] : "").append('\n');
+                    if (rest.isEmpty() && i + 1 < words.length) rest = words[++i];
+                    written.append(rest).append('\n');
+                    held.add(i);
                     said = true;
                 } else if (language.equals("php") && option == 'f') {
                     file = !rest.isEmpty() ? rest : i + 1 < words.length ? words[i + 1] : null;

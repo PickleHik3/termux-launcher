@@ -562,7 +562,9 @@ final class Ground {
                 try {
                     if (!file.isFile() || file.length() > LOOKED_THROUGH_MOST || Files.binary(file)) return false;
                     String text = Files.text(file, LOOKED_THROUGH_MOST);
-                    return abroad ? PhoneRisk.namedAbroad(text) : PhoneRisk.named(text);
+                    // Run by its own name, its first line tells whose it is.
+                    String first = text.startsWith("#!") ? text.substring(0, Math.max(0, text.indexOf('\n'))) : "";
+                    return abroad || first.matches(".*\\b(node|deno|bun|perl|ruby|php|lua)\\b.*") ? PhoneRisk.namedAbroad(text) : PhoneRisk.named(text);
                 } catch (IOException | RuntimeException e) {
                     return false;
                 }

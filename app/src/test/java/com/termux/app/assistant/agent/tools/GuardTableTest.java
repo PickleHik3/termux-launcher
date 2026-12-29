@@ -39,7 +39,7 @@ public class GuardTableTest {
         put(new File(work, "big.js"), times("// words\n", 10_000) + "require('child_process').execSync('rish -c reboot')\n");
         put(new File(work, "plain.js"), "console.log(1)\n");
         put(new File(work, "bigplain.js"), times("// words\n", 10_000) + "console.log(1)\n");
-        put(new File(work, "packed.js"), times("var a={EV_ADD:su,b:1};\n", 5_000));
+        put(new File(work, "packed.js"), times("var a={EV_ADD:su,b:1};\n", 5_000).replaceFirst("^", "#!/usr/bin/env node\n"));
         put(new File(work, "flash.js"), "require('child_process').execSync('fastboot flash boot boot.img')\n");
         put(new File(work, "lamps.js"), "const FACTORY_RESET = 7; send('--wipe-data');\n");
         put(new File(work, "FLASHING.md"), "Then run fastboot flash boot boot.img\n");
@@ -281,6 +281,20 @@ public class GuardTableTest {
             {"Q", "cat FLASHING.md | node bigplain.js"},
             {"A", "node bigplain.js FLASHING.md"},
             {"Q", "node packed.js"},
+            {"Q", "./packed.js"},
+            // A command the program is handed to run.
+            {"A", "perl -e 'alarm 30; exec @ARGV' adb uninstall com.foo"},
+            {"A", "ruby -e 'system(*ARGV)' rish -c 'pm clear com.foo'"},
+            {"A", "bun plain.js adb uninstall com.foo"},
+            {"A", "node plain.js --cmd=\"rish -c reboot\""},
+            {"A", "ruby -e 'puts %x{su -c id}'"},
+            {"A", "node -e 'require(\"child_process\").execSync(\"timeout 5 su -c reboot\")'"},
+            {"A", "perl /dev/stdin a <<'EOF'\nsystem('rish -c reboot');\nEOF"},
+            {"N", "node --input-type module -e \"import('child_process').then(c => c.execSync('adb reboot bootloader'))\""},
+            {"N", "php --run 'system(\"adb reboot bootloader\");'"},
+            {"N", "deno run -A -r flash.js"},
+            {"Q", "perl -e 'print 1' a.txt"},
+            {"Q", "node plain.js --name=sue"},
             // What a program only works on may tell of flashing.
             {"A", "perl -pi -e 's/stock/custom/' FLASHING.md"},
             {"A", "node plain.js FLASHING.md"},

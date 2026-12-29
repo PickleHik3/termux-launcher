@@ -26,7 +26,7 @@ final class PhoneRisk {
     private static final Pattern REACHES = Pattern.compile(
         "(?<![\\w$.-])((?:termux-)?adb|rish|(?:termux-)?fastboot|su|tsu|sudo|tsudo|doas)(?![\\w-]|\\.[A-Za-z])");
     private static final Pattern ABROAD = Pattern.compile("(?<![\\w$.-])((?:termux-)?adb|rish|(?:termux-)?fastboot|tsu|sudo|tsudo|doas)(?![\\w-]|\\.[A-Za-z])"
-        + "|[\"'`;&|/(]\\s*su(?=[\"'`]|\\s+[-\\w])");
+        + "|[\"'`;&|/(]\\s*su(?=[\"'`]|\\s+[-\\w])|(?<![\\w$.-])su\\s+--?[a-z]");
     /** A program that is itself to be worked out: {@code $R -c reboot}. */
     private static final Pattern HELD = Pattern.compile("(^|[;&|\\n(])[ \\t]*+\"?\\$[({\\w]");
     /** Erases all of the phone, however it is asked for. */

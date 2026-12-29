@@ -647,10 +647,11 @@ public final class BashRisk {
         }
         String given = program.read && input != null ? input.get() : null;
         if (given != null) worst = max(worst, foreign(given, here));
-        for (String word : rest) {
-            if (worst.compareTo(Risk.ALWAYS) >= 0) break;
-            String text = word.equals(program.file) || word.startsWith("-") ? null : here.text(word);
-            if (text != null && PhoneRisk.namedAbroad(text)) worst = Risk.ALWAYS;
+        for (int i = 0; i < rest.length && worst.compareTo(Risk.ALWAYS) < 0; i++) {
+            if (program.held.contains(i) || rest[i].equals(program.file)) continue;
+            String text = rest[i].startsWith("-") ? null : here.text(rest[i]);
+            // What is no file may be a command the program is handed to run.
+            if (text != null ? PhoneRisk.namedAbroad(text) : PhoneRisk.named(rest[i])) worst = Risk.ALWAYS;
         }
         return worst;
     }
