@@ -49,11 +49,21 @@ public class KeyboardOwnerTest {
                 owner.showDone(KeyboardOwner.raiserOf(event), false, outcome);
             } else if (answer == Do.HIDE) {
                 Away place = KeyboardOwner.parksAt(event);
-                owner.hideDone(place != Away.NONE ? HideReason.PARKED
-                    : event == Event.PUT_AWAY ? HideReason.KEYBOARD_ACTION : HideReason.USER_EVENT, place, outcome);
+                owner.hideDone(place != Away.NONE ? HideReason.PARKED : endsWith(event), place, outcome);
             }
             invariant(event.name());
             return answer;
+        }
+
+        /** The reason the launcher hides the keyboard with for {@code event}. */
+        private static HideReason endsWith(Event event) {
+            switch (event) {
+                case PUT_AWAY: return HideReason.KEYBOARD_ACTION;
+                case ENTRY_CLOSED: return HideReason.TOOL;
+                case FIELD_LEFT: return HideReason.FOCUS;
+                case DRAWER_SEARCH_ENDED: return HideReason.DRAWER_SEARCH;
+                default: return HideReason.USER_EVENT;
+            }
         }
 
         void show(ShowReason reason) {
@@ -87,9 +97,12 @@ public class KeyboardOwnerTest {
         assertFalse("A: parked means down, after " + after, parked && owner.up());
         Memory memory = owner.memory();
         assertTrue("C: only yours is remembered up, after " + after,
-            memory == Memory.DOWN || owner.owner() == Raiser.USER);
+            memory == Memory.DOWN || owner.owner() == Raiser.USER || owner.lent());
         assertEquals("C: away for Home is remembered as such, after " + after,
-            owner.owner() == Raiser.USER && owner.away() == Away.HOME, memory == Memory.UP_AWAY_HOME);
+            owner.lent() || owner.owner() == Raiser.USER && owner.away() == Away.HOME,
+            memory == Memory.UP_AWAY_HOME);
+        assertFalse("a lent keyboard is its raiser's, after " + after,
+            owner.lent() && (owner.owner() == null || owner.owner() == Raiser.USER));
     }
 
     private static Board raisedByYou() {
@@ -237,6 +250,46 @@ public class KeyboardOwnerTest {
         assertEquals(Do.SHOW, b.on(Event.HOME_LEFT));
         assertTrue(b.up());
         assertEquals(Away.NONE, b.owner.away());
+    }
+
+    @Test public void whatRaisesAKeyboardAwayForHomeLowersItThereAndTheWorkspaceGetsItBack() {
+        Event[][] raises = {{Event.DRAWER_SEARCH_OPENED, Event.DRAWER_SEARCH_ENDED},
+            {Event.ENTRY_OPENED, Event.ENTRY_CLOSED}, {Event.FIELD_FOCUSED, Event.FIELD_LEFT}};
+        for (Event[] raise : raises) {
+            Board b = raisedByYou();
+            b.on(Event.HOME_ARRIVED);
+            assertEquals(Do.SHOW, b.on(raise[0]));
+            assertEquals("its raiser's while Home is in front", KeyboardOwner.raiserOf(raise[0]), b.owner.owner());
+            assertEquals("a restart keeps it for the Workspace", Memory.UP_AWAY_HOME, b.owner.memory());
+            // The close runs as a move, whose landing is confirmed as the same hide again.
+            assertEquals("goes with what raised it", Do.HIDE, b.on(raise[1], Outcome.DEFERRED));
+            b.hide(Board.endsWith(raise[1]));
+            assertEquals(raise[0].name(), Away.HOME, b.owner.away());
+            assertEquals("the Workspace gets it back", Do.SHOW, b.on(Event.HOME_LEFT));
+            assertEquals(Raiser.USER, b.owner.owner());
+        }
+        // The drawer's list scrolled it away before the drawer closed.
+        Board scrolled = raisedByYou();
+        scrolled.on(Event.HOME_ARRIVED);
+        scrolled.on(Event.DRAWER_SEARCH_OPENED);
+        scrolled.on(Event.DRAWER_SCROLLED);
+        scrolled.on(Event.DRAWER_SEARCH_ENDED);
+        assertEquals("Home stays without it", Do.NOTHING, scrolled.on(Event.DRAWER_CLOSED));
+        assertEquals(Do.SHOW, scrolled.on(Event.HOME_LEFT));
+        // Home left with it still up: it is where you had it.
+        Board left = raisedByYou();
+        left.on(Event.HOME_ARRIVED);
+        left.on(Event.DRAWER_SEARCH_OPENED);
+        assertEquals(Do.NOTHING, left.on(Event.HOME_LEFT));
+        assertEquals(Raiser.USER, left.owner.owner());
+        assertEquals("the search's end leaves it", Do.NOTHING, left.on(Event.DRAWER_SEARCH_ENDED));
+        assertTrue(left.up());
+        // The keyboard key on Home: down for good.
+        Board key = raisedByYou();
+        key.on(Event.HOME_ARRIVED);
+        key.on(Event.DRAWER_SEARCH_OPENED);
+        key.on(Event.PUT_AWAY);
+        assertEquals(Do.NOTHING, key.on(Event.HOME_LEFT));
     }
 
     @Test public void aKeyboardDownOnTheWayHomeStaysDownOnTheWayBack() {
@@ -865,6 +918,7 @@ public class KeyboardOwnerTest {
                 Raiser owner = o.owner();
                 Away away = o.away();
                 boolean up = o.up();
+                boolean lent = o.lent();
                 int kind = random.nextInt(10);
                 if (kind < 6) {
                     Event event = Event.values()[random.nextInt(Event.values().length)];
@@ -876,11 +930,15 @@ public class KeyboardOwnerTest {
                         o.showDone(KeyboardOwner.raiserOf(event), false, outcome);
                     } else if (answer == Do.HIDE) {
                         outcome = HIDE_OUTCOMES[random.nextInt(HIDE_OUTCOMES.length)];
-                        o.hideDone(HideReason.USER_EVENT, KeyboardOwner.parksAt(event), outcome);
+                        Away park = KeyboardOwner.parksAt(event);
+                        HideReason reason = park == Away.NONE ? HideReason.USER_EVENT : HideReason.PARKED;
+                        o.hideDone(reason, park, outcome);
+                        // A move's landing is the same hide again.
+                        if (outcome == Outcome.DEFERRED) o.hideDone(reason, park, Outcome.APPLIED);
                     }
                     at += " " + answer + " " + outcome;
                     invariant(o, at);
-                    checkEvent(o, event, answer, outcome, owner, away, up, at);
+                    checkEvent(o, event, answer, outcome, owner, away, up, lent, at);
                 } else if (kind < 8) {
                     ShowReason reason = ShowReason.values()[random.nextInt(ShowReason.values().length)];
                     Outcome outcome = SHOW_OUTCOMES[random.nextInt(SHOW_OUTCOMES.length)];
@@ -888,7 +946,7 @@ public class KeyboardOwnerTest {
                     o.showDone(KeyboardOwner.raiserFor(reason), KeyboardOwner.claims(reason), outcome);
                     invariant(o, at);
                     checkShow(o, KeyboardOwner.raiserFor(reason), KeyboardOwner.claims(reason), outcome,
-                        owner, away, up, at);
+                        owner, away, up, lent, at);
                 } else if (kind < 9) {
                     HideReason reason = HideReason.values()[random.nextInt(HideReason.values().length)];
                     Away parkTo = reason == HideReason.HARDWARE_KEYBOARD ? Away.HARDWARE
@@ -897,17 +955,18 @@ public class KeyboardOwnerTest {
                     Outcome outcome = HIDE_OUTCOMES[random.nextInt(HIDE_OUTCOMES.length)];
                     at += " hide " + reason + " " + outcome;
                     o.hideDone(reason, parkTo, outcome);
+                    if (outcome == Outcome.DEFERRED && up) o.hideDone(reason, parkTo, Outcome.APPLIED);
                     invariant(o, at);
-                    checkHide(o, reason, parkTo, outcome, owner, away, up, at);
+                    checkHide(o, reason, parkTo, outcome, owner, away, up, lent, at);
                 } else {
                     // A recreate, a restart, or the setting off and on again.
                     int which = random.nextInt(3);
                     if (which == 0) {
                         KeyboardOwner again = new KeyboardOwner();
-                        again.restoreState(owner, away);
+                        again.restoreState(lent ? Raiser.USER : owner, lent ? Away.HOME : away);
                         again.started(false, random.nextBoolean());
                         invariant(again, at + " recreate");
-                        assertEquals("B: only yours outlives it, " + at, owner == Raiser.USER,
+                        assertEquals("B: only yours outlives it, " + at, lent || owner == Raiser.USER,
                             again.owner() == Raiser.USER);
                         assertTrue("B: " + at, again.owner() == null || again.owner() == Raiser.USER);
                         o = again;
@@ -934,14 +993,22 @@ public class KeyboardOwnerTest {
     }
 
     private static void checkEvent(KeyboardOwner o, Event event, Do answer, Outcome outcome, Raiser owner,
-                                   Away away, boolean up, String at) {
+                                   Away away, boolean up, boolean lent, String at) {
+        if (event == Event.HOME_LEFT && lent) {
+            // Yours again before the answer: up stays up, a park of another place stays.
+            assertEquals("Home left with a lent keyboard, " + at, Do.NOTHING, answer);
+            assertEquals(at, Raiser.USER, o.owner());
+            assertEquals(at, up, o.up());
+            assertEquals(at, away, o.away());
+            return;
+        }
         if (answer == Do.SHOW) {
-            checkShow(o, KeyboardOwner.raiserOf(event), false, outcome, owner, away, up, at);
+            checkShow(o, KeyboardOwner.raiserOf(event), false, outcome, owner, away, up, lent, at);
             return;
         }
         if (answer == Do.HIDE) {
             assertTrue("a hide answers an up keyboard, " + at, up);
-            checkHide(o, HideReason.USER_EVENT, KeyboardOwner.parksAt(event), outcome, owner, away, up, at);
+            checkHide(o, HideReason.USER_EVENT, KeyboardOwner.parksAt(event), outcome, owner, away, up, lent, at);
             return;
         }
         assertEquals("nothing to do changes nothing on screen, " + at, up, o.up());
@@ -956,7 +1023,7 @@ public class KeyboardOwnerTest {
                 return;
             case HOME_ARRIVED:
                 if (away == Away.HARDWARE) {
-                    assertEquals("a hardware park becomes Home's, " + at, owner, o.owner());
+                    assertEquals("a hardware park becomes Home's, " + at, lent ? Raiser.USER : owner, o.owner());
                     assertEquals(at, Away.HOME, o.away());
                     return;
                 }
@@ -967,6 +1034,10 @@ public class KeyboardOwnerTest {
             case MOUSE_MODE_ENDED:
             case EDITOR_CLOSED:
                 if (owner != null && owner == raiserEnding(event)) {
+                    if (lent) {
+                        assertHandedBack(o, at);
+                        return;
+                    }
                     assertNull("its raiser ended while parked, " + at, o.owner());
                     assertEquals(at, Away.NONE, o.away());
                     return;
@@ -989,22 +1060,37 @@ public class KeyboardOwnerTest {
         }
     }
 
+    private static void assertHandedBack(KeyboardOwner o, String at) {
+        assertEquals("a lent keyboard goes back to you, " + at, Raiser.USER, o.owner());
+        assertEquals("away for Home, " + at, Away.HOME, o.away());
+        assertFalse(at, o.lent());
+    }
+
+    /** Whose a keyboard brought up from down is. */
+    private static Raiser fromDown(Raiser raiser, Raiser owner, Away away) {
+        boolean awayForHome = owner == Raiser.USER && away == Away.HOME;
+        if (owner == Raiser.USER && !(awayForHome && raiser != null)) return Raiser.USER;
+        return raiser != null ? raiser : owner != null ? owner : Raiser.USER;
+    }
+
     private static void checkShow(KeyboardOwner o, Raiser raiser, boolean claims, Outcome outcome,
-                                  Raiser owner, Away away, boolean up, String at) {
+                                  Raiser owner, Away away, boolean up, boolean lent, String at) {
         switch (outcome) {
             case APPLIED:
             case DEFERRED:
                 assertTrue(at, o.up());
                 assertEquals(at, Away.NONE, o.away());
                 Raiser expected = up ? (claims || owner == null ? Raiser.USER : owner)
-                    : owner == Raiser.USER ? Raiser.USER : raiser != null ? raiser : owner != null ? owner : Raiser.USER;
+                    : fromDown(raiser, owner, away);
                 assertEquals(at, expected, o.owner());
+                boolean lends = !up && owner == Raiser.USER && away == Away.HOME;
+                assertEquals("lent, " + at, expected != Raiser.USER && (lent || lends), o.lent());
                 return;
             case REFUSED_FOR_HARDWARE:
                 if (!up) {
                     assertFalse(at, o.up());
                     assertEquals(at, Away.HARDWARE, o.away());
-                    assertEquals(at, owner == Raiser.USER ? Raiser.USER : raiser != null ? raiser : owner != null ? owner : Raiser.USER, o.owner());
+                    assertEquals(at, fromDown(raiser, owner, away), o.owner());
                     return;
                 }
                 break;
@@ -1017,7 +1103,7 @@ public class KeyboardOwnerTest {
     }
 
     private static void checkHide(KeyboardOwner o, HideReason reason, Away parkTo, Outcome outcome,
-                                  Raiser owner, Away away, boolean up, String at) {
+                                  Raiser owner, Away away, boolean up, boolean lent, String at) {
         if (outcome == Outcome.SKIPPED) {
             assertEquals("skipped: unchanged, " + at, up, o.up());
             assertEquals(at, owner, o.owner());
@@ -1035,7 +1121,11 @@ public class KeyboardOwnerTest {
             }
             return;
         }
-        if (parkTo == Away.NONE) {
+        boolean handsBack = parkTo == Away.HOME || parkTo == Away.NONE && (reason == HideReason.USER_EVENT
+            || reason == HideReason.TOOL || reason == HideReason.FOCUS || reason == HideReason.DRAWER_SEARCH);
+        if (lent && handsBack) {
+            assertHandedBack(o, at);
+        } else if (parkTo == Away.NONE) {
             assertNull("an end, " + at, o.owner());
             assertEquals(at, Away.NONE, o.away());
         } else {
