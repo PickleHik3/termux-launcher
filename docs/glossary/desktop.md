@@ -3,7 +3,7 @@
 Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
 **AI page**:
-The Assistant as a page to the left of Home 1, turned on by the Home setting "AI page"
+The Assistant as a page to the left of Home 1, turned on by the setting "AI page" on Settings › AI › Assistant
 (`home.ai_page`, off by default), or from **Overview**: its **place glyph** places it, and Hide in its
 card's hold menu turns it off. Every way into the Assistant goes there, offering to turn it on
 first while it is off (ADR 0043). In code it is the Assistant page, laid out by `TrmxWall`.

@@ -26,14 +26,14 @@ line for each app (`AssistantMissed`, ADR 0076). It covers what is in the shade 
 _Avoid_: digest, briefing
 
 **Default model**:
-The model On-device AI answers with when a program, or the Assistant page, names none: AI features'
+The model On-device AI answers with when a program, or the Assistant page, names none: Settings › AI's
 **Assistant** row chooses it. In code it is the `tai_role_default_assistant` role (ADR 0027).
 _Avoid_: default assistant model (its old name), current model, loaded model (a model can be the
 default without being loaded)
 
 **Feature** (AI feature):
 A launcher task that uses a model: the assistant, cleanup, app sorting, search by meaning, chat in
-programs, voice typing, read aloud. Each has its own row under AI features › Features, except chat in
+programs, voice typing, read aloud. Each has its own row under AI › Features, except chat in
 programs, which follows the Assistant's. In code it is a `TaiFunction`.
 _Avoid_: function (in prose), role, task
 
@@ -83,9 +83,10 @@ is the client for everything but AI, and `tai` is the client for the model route
 _Avoid_: the API server, the launcher daemon
 
 **Local model**:
-A model on this phone, and the AI features page that gets, lists and deletes them all. In code the page
-is still `TaiModelCentreFragment`.
-_Avoid_: Model centre (the page's old name), offline model
+A model on this phone. Settings › AI lists each as a row that opens the model's page; **Add a model** is
+the page that gets one, and **All models** lists them all on a phone with more than five. In code the
+three are one class, `TaiModelCentreFragment`.
+_Avoid_: Model centre (the pages' old name), offline model
 
 **Model availability**:
 Which models are on this phone and, for a Feature, which model serves it and that model's state:

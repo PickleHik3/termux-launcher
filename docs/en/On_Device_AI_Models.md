@@ -9,7 +9,7 @@ make pictures with an image model. The settings are on
 ## The catalogue
 <!-- asked: how do I get more AI models | the AI model list is too short | model list -->
 
-**Settings → AI features → Local model → Get models** lists the catalogue in four groups. The
+**Settings → AI → Add a model** lists the catalogue in four groups. The
 catalogue is kept short on purpose; any other LiteRT-LM or MNN model (Qwen, DeepSeek, FunctionGemma,
 other embedders) still runs when you add it by link or file.
 
@@ -28,7 +28,7 @@ other embedders) still runs when you add it by link or file.
 
 Every catalogue row shows **License: <id>** before you download. **Gemma** links to Google's
 Gemma terms and **CC-BY-4.0** to the Creative Commons page. There is no separate accept dialog in
-the Local model page; only `tai download` asks for `--accept-terms`.
+the Add a model page; only `tai download` asks for `--accept-terms`.
 
 The embedders serve search by meaning, not chat: the Assistant finds settings with them, and programs use
 them through [`/v1/embeddings`](LauncherCtl_API.md#post-v1embeddings). The EmbeddingGemma 2 files are single `.litertlm` files
@@ -88,13 +88,13 @@ to carry out; On-device AI never runs Android actions or shell commands itself.
 
 ## Importing and downloading
 
-### From the Local model page
+### From the Add a model page
 <!-- asked: how do I add a model from the internet | my model file will not import | add model file -->
 
-- **A catalogue model**: tap it under **Get models**. Whisper opens a sheet where you choose the
+- **A catalogue model**: tap **Install** on it. Whisper opens a sheet where you choose the
   size, the language and the window; the others start at once.
-- **A Hugging Face link**: paste a repository link into **Paste a Hugging Face link…** at the top of
-  **Get models** and tap **Add**. When the repository has several files, **Which version?** lists
+- **A Hugging Face link**: paste a repository link into **Paste a Hugging Face link…** under
+  **Your own** and tap **Add**. When the repository has several files, **Which version?** lists
   them, selecting the one the model card recommends or the largest portable build that fits the
   phone. You then name the model, tick **What it can do** and choose where it **Runs on**, and tap
   **Add model**.
@@ -111,7 +111,7 @@ runtime in the app.
 
 Some models need you to accept their terms on Hugging Face and sign in. Open the model's page on
 huggingface.co, accept its terms, then create a token: a classic **Read** token, or a fine-grained
-token with `Contents: Read`, is enough. Save it in **Settings → AI features → Local model → Get models → Hugging Face token**.
+token with `Contents: Read`, is enough. Save it in **Settings → AI → Add a model → Hugging Face token**.
 The token is sent only to Hugging Face download addresses.
 
 You rarely have to go looking for that row. A gated catalogue row, and a download Hugging Face
@@ -121,7 +121,7 @@ refused, show **Add token**. A link import that needs signing in shows **Sign in
 ### Downloads
 <!-- asked: how do I speed up my downloads | my download stopped and will not resume | resume download -->
 
-- **Simultaneous downloads**, under **Get models**, sets how many run at once, 1 to 3, two by default
+- **Simultaneous downloads**, at the end of **Add a model**, sets how many run at once, 1 to 3, two by default
   ("Two usually fill a home connection; more only split it"). The rest wait in line; **Start now**
   moves one to the front.
 - **Pause** keeps the partial file and **Resume** carries on from it. A download interrupted by the
@@ -212,7 +212,7 @@ and the apps you are using.
 ## Benchmark
 <!-- asked: how do I test my AI model speed | the speed test will not start because my phone is warm | ai speed test -->
 
-**Settings → AI features → Advanced → Benchmark** ("Which models this phone runs well") measures how chat
+**Settings → AI → Advanced → Benchmark** ("Which models this phone runs well") measures how chat
 models actually run on this phone: choose models, check the battery, heat and screen, run, with a
 cool-down between models and a result for each. An installed chat model also has **Benchmark** in
 its overflow menu, which picks it for you. Once you have run one, installed chat rows show a speed

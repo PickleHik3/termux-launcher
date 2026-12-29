@@ -1541,7 +1541,6 @@
     <string name="termux_ai_openai_auto_load_title">Modelle automatisch laden</string>
     <string name="termux_ai_openai_auto_load_summary_off">Anfragen erhalten model_not_loaded, bis du selbst ein Modell lädst.</string>
     <string name="termux_ai_openai_auto_load_summary_on">Lädt das Modell, das eine Anfrage verlangt, nach einer Prüfung.</string>
-    <string name="tai_model_centre_title">Lokales Modell</string>
     <string name="tai_centre_link_hint">Hugging-Face-Link einfügen…</string>
     <string name="tai_centre_link_file">Datei</string>
     <string name="tai_centre_link_add">Hinzufügen</string>
@@ -1552,7 +1551,6 @@
     <string name="tai_centre_free_space">%1$s frei</string>
     <string name="tai_centre_slots">%1$d von %2$d Plätzen belegt</string>
     <string name="tai_centre_slots_waiting">%1$d von %2$d Plätzen belegt · %3$d warten</string>
-    <string name="tai_centre_segment_installed">Installiert</string>
     <string name="tai_centre_kind_chat">Chat</string>
     <string name="tai_centre_kind_speech">Sprache</string>
     <string name="tai_centre_kind_from_link">per Link</string>
@@ -1698,7 +1696,7 @@
     <string name="tai_bench_row_desc">%1$s, Ergebnis öffnen</string>
     <string name="tai_bench_section_installed">Installiert</string>
     <string name="tai_bench_section_downloads">Einen Download wert</string>
-    <string name="tai_bench_empty_installed">Kein Chat-Modell installiert. Wähle eines unter „Einen Download wert“ oder hol dir eines unter „Lokales Modell“.</string>
+    <string name="tai_bench_empty_installed">Kein Chat-Modell installiert. Wähle eines unter „Einen Download wert“ oder hol dir eines unter „Modell hinzufügen“.</string>
     <string name="tai_bench_processors_cpu">CPU</string>
     <string name="tai_bench_processors_both">CPU + GPU</string>
     <string name="tai_bench_row_download">Download</string>
@@ -1871,7 +1869,7 @@
     <string name="tai_bench_voice_fell_back">GPU nicht verfügbar, lief auf der CPU</string>
     <string name="tai_bench_voice_wrong_text">Falscher Text</string>
     <string name="tai_bench_voice_choose_hint">Jedes Modell läuft auf der CPU und, wo dieses Handy es bietet, auf der GPU, mit drei Aufnahmen (59 s Sprache).</string>
-    <string name="tai_bench_voice_empty_installed">Kein Sprachmodell installiert. Hol dir eines unter „Lokales Modell“, Abschnitt „Sprache“.</string>
+    <string name="tai_bench_voice_empty_installed">Kein Sprachmodell installiert. Hol dir eines unter „Modell hinzufügen“, Abschnitt „Sprache“.</string>
     <string name="tai_bench_phase_voice">Aufnahmen</string>
     <string name="tai_bench_voice_result_speed">Tempo</string>
     <string name="tai_bench_voice_result_wer">Wortfehler</string>
@@ -2393,7 +2391,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Spielt einen Ton, wenn das Zuhören beginnt oder endet.</string>
     <string name="settings_keyboard_voice_model_title">Sprachmodell</string>
     <string name="speech_model_empty_title">Kein Sprachmodell installiert</string>
-    <string name="speech_model_empty_summary">Das Diktat nutzt die Android-Erkennung, bis du eines unter „Lokales Modell“ holst.</string>
+    <string name="speech_model_empty_summary">Das Diktat nutzt die Android-Erkennung, bis du eines unter „Modell hinzufügen“ holst.</string>
     <string name="speech_model_in_use">In Verwendung</string>
     <string name="speech_model_window_summary">%1$d-Sekunden-Fenster</string>
     <string name="speech_model_size_label">Größe</string>
@@ -2434,7 +2432,7 @@
     <string name="speech_gpu_advice_recommended">Empfohlen</string>
     <string name="speech_gpu_advice_slower">Langsamer auf diesem Handy</string>
     <string name="speech_output_missing_title">Noch keine Stimme</string>
-    <string name="speech_output_missing_summary">Hol dir das Stimmenmodell unter „Lokales Modell“, um dir Text vorlesen zu lassen</string>
+    <string name="speech_output_missing_summary">Hol dir das Stimmenmodell unter „Modell hinzufügen“, um dir Text vorlesen zu lassen</string>
     <string name="speech_output_model_title">Stimmenmodell</string>
     <string name="speech_output_voice_title">Stimme</string>
     <string name="speech_output_speed_title">Tempo</string>
@@ -2836,9 +2834,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, store, installieren, programme, binaries, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">KI auf dem Gerät</string>
     <string name="help_topic_ai_summary">Modelle laufen auf dem Handy, und Programme im Terminal erreichen sie wie jeden OpenAI-kompatiblen Dienst.</string>
-    <string name="help_topic_ai_action">Öffne Einstellungen, KI-Funktionen, Lokales Modell, um ein Modell herunterzuladen und zu laden.</string>
+    <string name="help_topic_ai_action">Öffne Einstellungen, KI, Modell hinzufügen, um ein Modell herunterzuladen.</string>
     <string name="help_topic_ai_step1">Führe tai in einem Terminal aus, um mit dem geladenen Modell zu sprechen.</string>
-    <string name="help_topic_ai_step2">„Lokales Modell“ zeigt, was heruntergeladen und was geladen ist.</string>
+    <string name="help_topic_ai_step2">Einstellungen › KI zeigt deine Modelle. Öffne eines, um zu sehen, ob es geladen ist.</string>
     <string name="help_topic_ai_aliases">ki, ai, ki auf dem gerät, modell, llm, tai, lokal, endpunkt, gemma</string>
     <string name="help_topic_gui_apps_title">GUI-Apps</string>
     <string name="help_topic_gui_apps_summary">Grafische Apps aus dem termux-x11-Repository öffnen im Display-Fenster.</string>

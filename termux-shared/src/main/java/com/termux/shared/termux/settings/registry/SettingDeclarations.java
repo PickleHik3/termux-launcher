@@ -560,7 +560,7 @@ public final class SettingDeclarations {
 
     /**
      * Under the Trmx desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
-     * off by default. Its row is Trmx Settings › Home; not offered by the Assistant.
+     * off by default. Its row is Settings › AI › Assistant; not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration HOME_AI_PAGE = SettingDeclaration.bool(

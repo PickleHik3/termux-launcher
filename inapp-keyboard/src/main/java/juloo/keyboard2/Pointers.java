@@ -325,6 +325,25 @@ public final class Pointers implements Handler.Callback
     onTouchCancelCommit(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY);
   }
 
+  /** How far to the side a long swipe down may stray at any point, as a share of its way down. Under
+      half, which is what a circle drawn from its top reaches. */
+  private static final float LONG_SWIPE_MAX_ASIDE = 0.4f;
+
+  /** Whether the live press [pointerId], now at ([x], [y]), went straight down by [minDownPx] or
+      more: further than a swipe to a corner of its key goes. Never a press that was held (its long
+      press or key repeat has acted), slides, or already ran its swipe's tool.
+      Local addition, see UPSTREAM.md. */
+  boolean isLongSwipeDown(int pointerId, float x, float y, float minDownPx)
+  {
+    Pointer ptr = getPtr(pointerId);
+    if (ptr == null || ptr.held
+        || ptr.hasFlagsAny(FLAG_P_SLIDING | FLAG_P_GESTURE_LOCKED))
+      return false;
+    float down = y - ptr.downY;
+    float aside = Math.max(ptr.maxAside, Math.abs(x - ptr.downX));
+    return down >= minDownPx && aside <= down * LONG_SWIPE_MAX_ASIDE;
+  }
+
   /* Whether an other pointer is down on a non-special key. */
   private boolean isOtherPointerDown()
   {
@@ -426,6 +445,7 @@ public final class Pointers implements Handler.Callback
     Pointer ptr = getPtr(pointerId);
     if (ptr == null)
       return;
+    ptr.maxAside = Math.max(ptr.maxAside, Math.abs(x - ptr.downX));
     if (ptr.hasFlagsAny(FLAG_P_GESTURE_LOCKED))
       return;
     if (ptr.hasFlagsAny(FLAG_P_SLIDING))
@@ -757,6 +777,8 @@ public final class Pointers implements Handler.Callback
     public KeyValue value;
     public float downX;
     public float downY;
+    /** The furthest the pointer has been to either side of [downX], for [isLongSwipeDown]. */
+    public float maxAside;
     /** Modifier flags at the time the key was pressed. */
     public Modifiers modifiers;
     /** See [FLAG_P_*] flags. */

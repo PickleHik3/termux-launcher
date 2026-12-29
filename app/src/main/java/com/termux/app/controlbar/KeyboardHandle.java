@@ -15,6 +15,8 @@ import androidx.core.view.WindowInsetsCompat;
  * the bar's place ({@link KeyboardMark}). A tap on the handle hides the keyboard,
  * a tap on the card shows it; a drag on either moves the keyboard with the finger (#490). On Home
  * the keyboard has the same handle and leaves no card: a tap on a terminal or a field raises it.
+ * A long swipe straight down over the keys is a drag on the handle too, wherever it began
+ * ({@link KeyboardHandleTouch#take}).
  *
  * <p>A hide by the person (a tap, or a swipe down) puts the keyboard away for now: a tap on a
  * terminal or a field taking focus brings it back. Who raised the keyboard, and so who lowers it,
@@ -30,6 +32,11 @@ public final class KeyboardHandle {
     public interface Listener {
         /** A released swipe or tap: up shows the launcher's keyboard, down puts it away for now. */
         void onSwiped(@NonNull Swipe swipe);
+
+        /** A long swipe down over the keys was let go where the keyboard could not follow it: away with it. */
+        default void onSwipedOverKeys() {
+            onSwiped(Swipe.DOWN);
+        }
 
         /**
          * A drag began, going up ({@code opening}) or down: the keyboard's height in px the finger
@@ -96,6 +103,9 @@ public final class KeyboardHandle {
     /** How fast a shorter swipe is flicked to count, in dp per second. */
     public static final float FLING_DP_PER_SEC = 500f;
 
+    /** How far back up a finger has to go to keep the keyboard ({@link #putsAway}), in dp: more than it wobbles. */
+    static final float BACK_UP_DP = 12f;
+
     /** The handle's line: a hairline at rest, in dp. */
     public static final float BAR_WIDTH_DP = 44f;
     public static final float BAR_HEIGHT_DP = 2f;
@@ -131,6 +141,15 @@ public final class KeyboardHandle {
         if (along <= -fling) return Swipe.NONE;
         if (Math.abs(dy) >= COMMIT_DP * density || along >= fling) return up ? Swipe.UP : Swipe.DOWN;
         return Swipe.NONE;
+    }
+
+    /**
+     * Whether a swipe down over the keys, let go {@code dy} px from where the keyboard took it over
+     * at {@code vy} px per second (both positive down), puts the keyboard away: it came the whole way
+     * already, so only a finger that went back up, or was flicked up, keeps it.
+     */
+    public static boolean putsAway(float dy, float vy, float density) {
+        return dy > -BACK_UP_DP * density && vy > -FLING_DP_PER_SEC * density;
     }
 
     /** What a tap asks for: on the peek card ({@code onPeek}) the keyboard up, on the handle down. */

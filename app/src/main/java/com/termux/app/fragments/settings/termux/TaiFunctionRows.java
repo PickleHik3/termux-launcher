@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What AI features' rows and the Local model page's segments say, decided from the
+ * What Settings › AI's rows and the Local model page's segments say, decided from the
  * policy, the resolver and each function's {@link TaiFeaturePlan} (tai-device-tiers spec §4.2): the
  * device header, where a function runs, how and why, "Used by" and the delete warning, the fit line and the
  * grouping of the catalogue. No Android types, so the wording rules are unit tested; the words
@@ -33,7 +33,7 @@ final class TaiFunctionRows {
 
     private static final long GIB = 1024L * 1024L * 1024L;
     private static final String VISION = "-vision";
-    /** The features, in the order AI features lists them. */
+    /** The features, in the order Settings › AI lists them. */
     static final List<TaiFunction> ROW_FUNCTIONS = Collections.unmodifiableList(Arrays.asList(
         TaiFunction.ASSISTANT, TaiFunction.VOICE_TYPING, TaiFunction.TIDY_DICTATION, TaiFunction.READ_ALOUD,
         TaiFunction.APP_CATEGORIES, TaiFunction.EMBEDDINGS));
@@ -133,7 +133,7 @@ final class TaiFunctionRows {
     }
 
     /**
-     * The word at the end of a feature's row on AI features. {@link #OFF} is only ever a choice (the
+     * The word at the end of a feature's row on Settings › AI. {@link #OFF} is only ever a choice (the
      * user's, or a feature that stays off until asked for); a feature that is wanted and has nothing to
      * run on says what it needs.
      */
@@ -155,17 +155,51 @@ final class TaiFunctionRows {
             default: break;
         }
         if (plan.without == TaiTierPolicy.WithoutModel.OFF) return State.OFF;
-        // Tidy dictation without a model passes the text on as it was said. That is "off" where it was
-        // chosen: by the user, or by this phone's tier with a model at hand it could have taken. A
-        // model would change nothing there, so the row does not ask for one.
-        if (plan.without == TaiTierPolicy.WithoutModel.RAW_TEXT) {
-            TaiFunctionModels.Source source = models.resolve(plan.feature).source;
-            if (source == TaiFunctionModels.Source.PICK) return State.OFF;
-            if (source == TaiFunctionModels.Source.AUTOMATIC && !models.candidates(plan.feature).isEmpty()) {
-                return State.OFF;
-            }
-        }
+        // Tidy dictation without a model passes the text on as it was said, and dictation works. That is
+        // "off", whoever chose it: the row never asks for a model, and one is the user's to pick on its
+        // page (decided 2026-12-29: no choice is pressed on them).
+        if (plan.without == TaiTierPolicy.WithoutModel.RAW_TEXT) return State.OFF;
         return plan.feature == TaiFunction.READ_ALOUD ? State.NEEDS_VOICE : State.NEEDS_MODEL;
+    }
+
+    /** How many models Settings › AI lists by name before the rest go behind "All models". */
+    static final int HUB_MODELS = 5;
+
+    /** One model on Settings › AI: its name, and where it is, its size and what uses it. */
+    static final class ModelLine {
+        @NonNull final String key;
+        @NonNull final String title;
+        @NonNull final String summary;
+        final boolean inUse;
+
+        ModelLine(@NonNull String key, @NonNull String title, @NonNull String summary, boolean inUse) {
+            this.key = key;
+            this.title = title;
+            this.summary = summary;
+            this.inUse = inUse;
+        }
+    }
+
+    /** "Local · 99 MB · Dictation": where the model is, its size when known, what uses it when anything does. */
+    @NonNull
+    static String modelSummary(@NonNull String where, @NonNull String size, @NonNull Collection<String> usedFor) {
+        StringBuilder out = new StringBuilder(where);
+        if (!size.isEmpty()) out.append(" · ").append(size);
+        if (!usedFor.isEmpty()) out.append(" · ").append(join(usedFor, ", "));
+        return out.toString();
+    }
+
+    /**
+     * The models Settings › AI lists by name: all of them up to {@link #HUB_MODELS}. With more, the ones
+     * something uses come first and the list stops at five; the rest are behind "All models".
+     */
+    @NonNull
+    static List<ModelLine> hubModels(@NonNull List<ModelLine> all) {
+        if (all.size() <= HUB_MODELS) return all;
+        List<ModelLine> out = new ArrayList<>();
+        for (ModelLine line : all) if (line.inUse) out.add(line);
+        for (ModelLine line : all) if (!line.inUse) out.add(line);
+        return new ArrayList<>(out.subList(0, HUB_MODELS));
     }
 
     /**
@@ -177,15 +211,6 @@ final class TaiFunctionRows {
             if (models.remoteModelFor(feature) != null && !models.candidates(feature).isEmpty()) return true;
         }
         return false;
-    }
-
-    /**
-     * The names the Local model row prints: all of up to three, or the first two when there are more,
-     * and the row then counts them too, "Gemma 4 E2B, Whisper Base · 5 models".
-     */
-    @NonNull
-    static List<String> namesOnRow(@NonNull List<String> names) {
-        return names.size() <= 3 ? names : names.subList(0, 2);
     }
 
     /**
@@ -321,7 +346,7 @@ final class TaiFunctionRows {
     }
 
     @NonNull
-    private static Set<String> functionNames(@NonNull Collection<TaiFunction> functions, @NonNull Labels labels) {
+    static Set<String> functionNames(@NonNull Collection<TaiFunction> functions, @NonNull Labels labels) {
         Set<String> names = new LinkedHashSet<>();
         for (TaiFunction function : functions) names.add(labels.functionName(function));
         return names;

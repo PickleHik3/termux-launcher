@@ -11844,6 +11844,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mKeyboardMoving && mKeyboardMoveByHand;
             }
         });
+        // A long swipe down over the keys drags the keyboard as its handle does, and also where it
+        // has none (a side Dock, Full screen).
+        mInAppKeyboard.setSwipeDownHost(new juloo.keyboard2.Keyboard2View.SwipeDownHost() {
+            @Override public boolean takeSwipeDown(@NonNull MotionEvent event) {
+                return mKeyboardGrip != null && keyboardHandleAppliesNow() && mKeyboardGrip.take(event);
+            }
+            @Override public void onSwipeDown(@NonNull MotionEvent event) {
+                if (mKeyboardGrip != null) mKeyboardGrip.drag(event);
+            }
+        });
         // The keyboard's glass tint is Trmx's Tint colour.
         mInAppKeyboard.setTintHue(() -> trmxKeyboardLook().tintHue());
         // And its keys' corners follow Global's Corners until the Keyboard card gives them their own.
@@ -27044,6 +27054,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.terminal.TerminalCommandPaletteController palette = paletteOnHome();
                 if (palette != null) palette.collapse();
             }
+        }
+
+        @Override public void onSwipedOverKeys() {
+            // The open drawer and the Touchpad's card hold the keyboard themselves: down as Back sends it.
+            if (mSheets.isAppDrawerEngaged() || mTouchpad.isDisplayTouchpadFrame()) hideKeyboardByHand();
+            else onSwiped(com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
         }
 
         @Override public int onDragBegin(boolean opening) {

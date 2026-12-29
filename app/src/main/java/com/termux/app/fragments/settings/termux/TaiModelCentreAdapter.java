@@ -41,8 +41,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The Local model page's list: the model in memory, link bar, Downloads, follow-up banners, the segmented control, the
- * segment's rows and the simultaneous-downloads setting, as one RecyclerView. The fragment
+ * The list of Add a model, All models and a model's page: the model in memory, link bar, Downloads,
+ * follow-up banners, the page's rows and the simultaneous-downloads setting, as one RecyclerView. The fragment
  * rebuilds the whole item list on every hub push and hands it to {@link #submit}; DiffUtil keeps
  * every row whose content is unchanged bound as it is, and a row whose content changed is rebound
  * in place (change animations are off), so a 5 Hz progress tick moves one bar and nothing else.
@@ -52,7 +52,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
     static final int TYPE_SECTION = 1;
     static final int TYPE_DOWNLOAD = 2;
     static final int TYPE_BANNER = 3;
-    static final int TYPE_SEGMENTS = 4;
     static final int TYPE_MODEL = 5;
     static final int TYPE_EMPTY = 6;
     static final int TYPE_SETTING = 7;
@@ -69,7 +68,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         void onLinkFile();
         void onLinkMore(@NonNull View anchor);
         void onLinkTextChanged(@NonNull String text);
-        void onSegmentSelected(int index);
         void onDownloadAction(@NonNull TaiDownloadHub.Snapshot snapshot, @NonNull TaiModelCentreRows.Action action,
                               @NonNull View source);
         void onInstall(@NonNull ModelRow row, @NonNull View source);
@@ -251,16 +249,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         }
     }
 
-    static final class Segments {
-        final int selected;
-        @NonNull final CharSequence[] labels;
-
-        Segments(int selected, @NonNull CharSequence[] labels) {
-            this.selected = selected;
-            this.labels = labels;
-        }
-    }
-
     private final Callbacks callbacks;
     private List<Item> items = new ArrayList<>();
     /** Keys that already played their arrival, so a rebind of the same row never replays it. */
@@ -318,7 +306,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             case TYPE_SECTION: return new SectionHolder(inflater.inflate(R.layout.item_tai_centre_section, parent, false));
             case TYPE_DOWNLOAD: return new DownloadHolder(inflater.inflate(R.layout.item_tai_centre_download, parent, false));
             case TYPE_BANNER: return new BannerHolder(inflater.inflate(R.layout.item_tai_centre_banner, parent, false));
-            case TYPE_SEGMENTS: return new SegmentsHolder(inflater.inflate(R.layout.item_tai_centre_segments, parent, false));
             case TYPE_MODEL: return new ModelHolder(inflater.inflate(R.layout.item_tai_centre_model, parent, false));
             case TYPE_HEADER: return new HeaderHolder(inflater.inflate(R.layout.item_tai_centre_header, parent, false));
             case TYPE_ACTION: return new ActionHolder(inflater.inflate(R.layout.item_tai_centre_action, parent, false));
@@ -335,7 +322,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
         else if (holder instanceof SectionHolder) ((SectionHolder) holder).bind((Section) item.data);
         else if (holder instanceof DownloadHolder) ((DownloadHolder) holder).bind((DownloadRow) item.data);
         else if (holder instanceof BannerHolder) ((BannerHolder) holder).bind((Banner) item.data);
-        else if (holder instanceof SegmentsHolder) ((SegmentsHolder) holder).bind((Segments) item.data);
         else if (holder instanceof ModelHolder) ((ModelHolder) holder).bind((ModelRow) item.data);
         else if (holder instanceof SettingHolder) ((SettingHolder) holder).bind((Integer) item.data);
         else if (holder instanceof HeaderHolder) ((HeaderHolder) holder).bind((Header) item.data);
@@ -650,22 +636,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             banner = next;
             setText(text, next.text);
             setText(action, next.action);
-        }
-    }
-
-    private final class SegmentsHolder extends RecyclerView.ViewHolder {
-        final TaiSegmentedTabs tabs;
-
-        SegmentsHolder(@NonNull View view) {
-            super(view);
-            tabs = view.findViewById(R.id.tai_centre_segments);
-            tabs.setOnSegmentSelectedListener(callbacks::onSegmentSelected);
-        }
-
-        void bind(@NonNull Segments segments) {
-            tabs.setLabels(segments.labels);
-            // The tap already slid the thumb; a rebind for the same choice leaves it where it is.
-            tabs.select(segments.selected, tabs.selectedIndex() >= 0);
         }
     }
 

@@ -67,7 +67,7 @@ public class GuideIndexCoverageTest {
         String[][] questions = {
             {"how do I split the terminal into two panes?", "Open and close panes"},
             {"how do I back up my settings?", "Backup & restore"},
-            {"how do I turn off the AI page?", "Settings map > Home"},
+            {"how do I turn off the AI page?", "Settings map > AI"},
             {"where did my hidden apps go?", "App drawer"},
             {"how do I float a pane?", "Floating panes"},
             {"what is tlstore?", "Tlstore"},

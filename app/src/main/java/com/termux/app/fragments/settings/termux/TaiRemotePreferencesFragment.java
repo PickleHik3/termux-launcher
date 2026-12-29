@@ -49,7 +49,7 @@ import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 
 /**
- * AI features › Online model: the services as chips, then the shown one's key, model and test. A chip
+ * AI › Online model: the services as chips, then the shown one's key, model and test. A chip
  * only shows a service; the one in use changes when a key (or Custom's address) is saved. Every
  * network call runs on one background thread and lands back here only while the fragment is
  * attached and the answer is still about what is saved. All state lives in {@link TaiRemoteSettings}.
@@ -710,7 +710,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         }
     }
 
-    /** "Groq · gpt-oss-120b" for the row on AI features; {@code null} when unset. */
+    /** "Groq · gpt-oss-120b" for the row on Settings › AI; {@code null} when unset. */
     @Nullable
     static String rowSummary(@NonNull Context context) {
         TaiRemoteSettings settings = new TaiRemoteSettings(context);

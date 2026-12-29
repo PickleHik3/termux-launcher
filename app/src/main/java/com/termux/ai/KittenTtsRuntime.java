@@ -365,7 +365,7 @@ final class KittenTtsRuntime implements TtsRuntime {
         List<String> missing = missingSidecars(predictorFile);
         if (!missing.isEmpty()) {
             return error(409, "tts_files_missing", "The voice model is incomplete (missing " + String.join(", ", missing)
-                + "); download it again in Settings > AI features > Local model.");
+                + "); download it again in Settings > AI > Add a model.");
         }
         return null;
     }

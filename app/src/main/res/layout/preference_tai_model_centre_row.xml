@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AI features' "Local model" row: preference_settings_row with a thin live progress line under
+<!-- Settings › AI's Add a model row: preference_settings_row with a thin live progress line under
      it while anything downloads. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"

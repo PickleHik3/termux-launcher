@@ -207,12 +207,28 @@ public class TaiFunctionRowsTest {
             TaiFunctionRows.runsOn(plan(models, TaiFunction.APP_CATEGORIES)));
     }
 
-    /** The Local model row names its models while a line holds them, and counts them past that. */
+    /** A model's line on Settings › AI: where it is, its size when known, what uses it when anything does. */
     @Test
-    public void theLocalModelRowNamesWhatALineHolds() {
-        assertEquals(Arrays.asList("A", "B", "C"), TaiFunctionRows.namesOnRow(Arrays.asList("A", "B", "C")));
-        assertEquals(Arrays.asList("A", "B"), TaiFunctionRows.namesOnRow(Arrays.asList("A", "B", "C", "D")));
-        assertTrue(TaiFunctionRows.namesOnRow(Arrays.<String>asList()).isEmpty());
+    public void aModelsLineSaysWhereItIsItsSizeAndWhatUsesIt() {
+        assertEquals("Local · 99 MB · Dictation",
+            TaiFunctionRows.modelSummary("Local", "99 MB", Arrays.asList("Dictation")));
+        assertEquals("Local · 2.4 GB", TaiFunctionRows.modelSummary("Local", "2.4 GB", Arrays.<String>asList()));
+        assertEquals("Online · Assistant, Tidy dictation",
+            TaiFunctionRows.modelSummary("Online", "", Arrays.asList("Assistant", "Tidy dictation")));
+        assertEquals("Online", TaiFunctionRows.modelSummary("Online", "", Arrays.<String>asList()));
+    }
+
+    /** Settings › AI lists up to five models as they come; past that, the ones in use and no more than five. */
+    @Test
+    public void theHubListsFiveModelsAndPutsTheOnesInUseFirst() {
+        List<TaiFunctionRows.ModelLine> all = new ArrayList<>();
+        for (String key : Arrays.asList("a", "b", "c", "d", "e")) all.add(new TaiFunctionRows.ModelLine(key, key, "", false));
+        assertEquals("five: as they come", all, TaiFunctionRows.hubModels(all));
+        all.add(new TaiFunctionRows.ModelLine("f", "f", "", true));
+        List<TaiFunctionRows.ModelLine> shown = TaiFunctionRows.hubModels(all);
+        assertEquals(TaiFunctionRows.HUB_MODELS, shown.size());
+        assertEquals("the one in use is not the one left out", "f", shown.get(0).key);
+        assertEquals("a", shown.get(1).key);
     }
 
     /** The hub's word: Off is a choice; a feature that is on with nothing to run on says what it needs. */
@@ -220,7 +236,7 @@ public class TaiFunctionRowsTest {
     public void aFeatureWithNothingToRunOnSaysWhatItNeeds() {
         TaiFunctionModels models = models(env(12, 34, GpuPath.YES));
         assertEquals(TaiFunctionRows.State.NEEDS_MODEL, TaiFunctionRows.state(models, plan(models, TaiFunction.ASSISTANT), false, false));
-        assertEquals("on, and passing the text on as it was said", TaiFunctionRows.State.NEEDS_MODEL,
+        assertEquals("the text goes in as it was said: dictation works, so nothing is asked for", TaiFunctionRows.State.OFF,
             TaiFunctionRows.state(models, plan(models, TaiFunction.TIDY_DICTATION), false, false));
         assertEquals(TaiFunctionRows.State.NEEDS_VOICE, TaiFunctionRows.state(models, plan(models, TaiFunction.READ_ALOUD), false, false));
         assertEquals("stays off until there is a model", TaiFunctionRows.State.OFF,
@@ -234,12 +250,12 @@ public class TaiFunctionRowsTest {
             TaiFunctionRows.state(models, plan(models, TaiFunction.ASSISTANT), true, false));
     }
 
-    /** Raw text that was chosen is Off; raw text for want of a model asks for one. */
+    /** Tidy dictation that passes the text on as said is Off, whoever chose that; it never asks for a model. */
     @Test
-    public void tidyDictationAsksForAModelOnlyWhereOneWouldRunIt() {
+    public void tidyDictationNeverAsksForAModel() {
         TaiFunctionModels small = models(env(4, 34, GpuPath.YES));
-        assertEquals("a small phone with nothing on it: an online model, or one picked, would",
-            TaiFunctionRows.State.NEEDS_MODEL,
+        assertEquals("a small phone with nothing on it: text goes in as heard, and nothing is asked for",
+            TaiFunctionRows.State.OFF,
             TaiFunctionRows.state(small, plan(small, TaiFunction.TIDY_DICTATION), false, false));
         installGemma();
         assertEquals("its tier leaves the model at hand alone", TaiFunctionRows.State.OFF,

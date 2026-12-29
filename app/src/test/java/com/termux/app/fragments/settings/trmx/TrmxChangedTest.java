@@ -51,6 +51,15 @@ public class TrmxChangedTest {
         assertEquals("beep", bell.value);
     }
 
+    /** A setting whose row is on an older page of its group (the AI page, on the Assistant's) is listed like any other. */
+    @Test
+    public void aSettingWhoseRowIsOnAnOlderPageIsListed() {
+        registry.set(SettingDeclarations.HOME_AI_PAGE.id, "true");
+        assertEquals(Arrays.asList(SettingDeclarations.HOME_AI_PAGE.id), changedIds());
+        TrmxSettingsTree.Item item = TrmxSettingsTree.setting(SettingDeclarations.HOME_AI_PAGE.id);
+        assertEquals("terl_ai_page", TrmxSettingsTree.rowKey(item));
+    }
+
     /** Effects only names where its switches stand: they are what changed. */
     @Test
     public void theEffectsPresetIsNeverListedItself() {

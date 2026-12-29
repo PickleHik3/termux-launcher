@@ -1,4 +1,4 @@
-<!-- Settings › AI features: what it can do, the models it runs on, and the rest behind Advanced. -->
+<!-- Settings › AI: what it can do, the models it runs on, and the rest behind Advanced. -->
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <!-- One row per feature: what you get, and where it runs now. -->
@@ -34,15 +34,16 @@
     <PreferenceCategory
         app:key="tai_sources_category"
         app:title="@string/tai_sources_header">
+        <!-- A row once it is set up, named after the service and its model; until then Add a model offers
+             it. Search finds it as its page. The models on this phone get a row each in code. -->
         <Preference
             app:key="tai_remote_provider"
             app:title="@string/tai_remote_screen_title"
-            app:summary="@string/tai_remote_row_summary_off"
+            app:isPreferenceVisible="false"
             app:persistent="false"/>
-        <!-- Everything about models on this phone lives on its page (TaiModelCentreFragment). -->
         <com.termux.app.fragments.settings.termux.TaiModelCentreRowPreference
             app:key="tai_model_centre"
-            app:title="@string/tai_model_centre_title"
+            app:title="@string/tai_add_model_title"
             app:persistent="false"/>
         <!-- Shown once an online model is set up: until then there is nothing to choose between. -->
         <com.termux.app.fragments.settings.SegmentedPillPreference

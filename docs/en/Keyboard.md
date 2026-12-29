@@ -17,6 +17,8 @@ your system keyboard in other apps is unchanged.
   program can raise and lower it with `launcherctl`.
 - The keyboard has a short **handle** at its top: swipe it down, or tap it, to put the keyboard
   away. On Home, a swipe down on an empty area does the same.
+- You can also swipe straight down over the keys, across two rows or so, starting on the upper rows.
+  Nothing is typed. A shorter swipe still types the character on the key's corner.
 - On a Workspace with the keyboard down, a small **keyboard mark** with an arrow stands at the bottom
   of the screen: tap it to bring the keyboard back. You can also pull the keyboard up by the
   strip's top edge, above the mark. With gesture navigation a swipe that starts lower is Android's own.
