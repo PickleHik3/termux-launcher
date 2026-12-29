@@ -241,7 +241,7 @@ final class AssistantAgent {
         return activated.computeIfAbsent(chatId, id -> ConcurrentHashMap.newKeySet());
     }
 
-    /** The folder the chat works in, whose project's skills it is given. */
+    /** The folder the chat works in, whose project's skills and instructions it is given. */
     @NonNull
     File workingFolder(long chatId) {
         return folder(chatId);

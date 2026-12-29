@@ -13,16 +13,35 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What an agent knows besides the chat: the skills of the user and of a project. The engine asks once for
- * each answer, so every request of it has the same prompt. All of it reads the disk: never on the main thread.
+ * What an agent knows besides the chat: the skills and the user's and a project's instructions. The
+ * engine asks once for each answer, so every request of it has the same prompt. All of it reads the disk:
+ * never on the main thread.
  */
 public final class AgentKnowledge {
+    /** Most of one instructions file, and of all of them together. */
+    static final int MOST_FILE_CHARS = 32 * 1024;
+    static final int MOST_CONTEXT_CHARS = 64 * 1024;
     /** The most room the list of skills takes in the prompt. */
     static final int MOST_SKILLS_CHARS = 16_000;
     private static final int DEEP = 32;
+    /** As pi names them, the first that is there in a folder. */
+    private static final String[] CONTEXT_NAMES = {"AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"};
+
+    /** An instructions file as it goes into the prompt. */
+    public static final class ContextFile {
+        @NonNull public final String path;
+        @NonNull public final String content;
+
+        ContextFile(@NonNull String path, @NonNull String content) {
+            this.path = path;
+            this.content = content;
+        }
+    }
+
     /** What was found for one working folder. */
     public static final class Loaded {
         @NonNull public final List<Skill> skills = new ArrayList<>();
+        @NonNull public final List<ContextFile> context = new ArrayList<>();
         /** What was skipped or cut, and why, one line each. */
         @NonNull public final List<String> diagnostics = new ArrayList<>();
         /** The folders and files of a project that are there and were not loaded, for no one trusted them. */
@@ -58,6 +77,9 @@ public final class AgentKnowledge {
             seen.add(TextFiles.canonical(root));
             skills.load(root, false, named, skillFiles, out.diagnostics);
         }
+        File own = contextFile(assistant);
+        int[] room = {MOST_CONTEXT_CHARS};
+        if (own != null) context(own, out, room, seen);
         if (folder != null) {
             List<File> up = new ArrayList<>();
             for (File at = new File(TextFiles.canonical(folder)); at != null && up.size() < DEEP; at = at.getParentFile()) up.add(at);
@@ -68,6 +90,11 @@ public final class AgentKnowledge {
                     if (trusted(at, root, out)) skills.load(root, true, named, skillFiles, out.diagnostics);
                 }
                 if (new File(at, ".git").exists()) break;
+            }
+            // Instructions from the top down, so that the nearest is read last.
+            for (int i = up.size() - 1; i >= 0; i--) {
+                File file = contextFile(up.get(i));
+                if (file != null && !seen.contains(TextFiles.canonical(file)) && trusted(up.get(i), file, out)) context(file, out, room, seen);
             }
         }
         out.skills.addAll(named.values());
@@ -88,13 +115,51 @@ public final class AgentKnowledge {
         return false;
     }
 
+    @Nullable
+    private static File contextFile(File dir) {
+        for (String name : CONTEXT_NAMES) {
+            File file = new File(dir, name);
+            if (file.isFile()) return file;
+        }
+        return null;
+    }
+
+    private void context(File file, Loaded out, int[] room, Set<String> seen) {
+        if (!seen.add(TextFiles.canonical(file))) return;
+        TextFiles.Text text = files.read(file, MOST_FILE_CHARS);
+        if (text == null) return;
+        String content = text.text.startsWith("\uFEFF") ? text.text.substring(1) : text.text;
+        boolean cut = text.cut || content.length() > room[0];
+        if (content.length() > room[0]) content = content.substring(0, Math.max(0, room[0]));
+        room[0] -= content.length();
+        if (cut) {
+            content += "\n[cut here: the file is longer; read it for the rest]";
+            out.diagnostics.add(file.getPath() + ": cut to what fits");
+        }
+        out.context.add(new ContextFile(file.getPath(), content));
+    }
+
     // --- The prompt
 
-    /** What the prompt says of the skills; null for nothing. */
+    /** What the prompt says of a project's and the user's instructions and of the skills; null for nothing. */
     @Nullable
     public String prompt(@Nullable File folder) {
         Loaded loaded = load(folder);
-        return skillList(loaded.skills);
+        StringBuilder out = new StringBuilder();
+        if (!loaded.context.isEmpty()) {
+            out.append("<project_context>\nProject-specific instructions and guidelines:");
+            for (ContextFile file : loaded.context) {
+                out.append("\n\n<project_instructions path=\"").append(file.path).append("\">\n").append(file.content)
+                    .append("\n</project_instructions>");
+            }
+            out.append("\n</project_context>");
+        }
+        String list = skillList(loaded.skills);
+        if (list != null) {
+            if (out.length() > 0) out.append("\n\n");
+            out.append(list);
+        }
+        return out.length() == 0 ? null : out.toString();
     }
 
     /** pi's list of skills: name, description and path; the model reads the file when the task calls for it. */

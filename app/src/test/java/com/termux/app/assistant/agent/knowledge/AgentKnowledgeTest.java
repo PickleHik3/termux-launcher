@@ -141,20 +141,46 @@ public class AgentKnowledgeTest {
     @Test
     public void aProjectSaysNothingUntilTheUserTrustsIt() throws Exception {
         file(repo, ".agents/skills/deploy/SKILL.md", skill("deploy", "Ship it"));
+        file(repo, "AGENTS.md", "Project rules");
         file(repo.getParentFile(), ".agents/skills/above/SKILL.md", skill("above", "outside the repository"));
 
         AgentKnowledge.Loaded loaded = knowledge.load(work);
-        assertTrue(loaded.skills.isEmpty());
+        assertTrue(loaded.skills.isEmpty() && loaded.context.isEmpty());
         assertNull(knowledge.prompt(work));
-        assertEquals(1, loaded.untrusted.size());
+        assertEquals(2, loaded.untrusted.size());
         assertEquals(ProjectTrust.Trust.ASKS, knowledge.trust().of(work));
 
         knowledge.trust().set(repo, ProjectTrust.Trust.TRUSTED);
         assertEquals(ProjectTrust.Trust.TRUSTED, knowledge.trust().of(work));
         loaded = knowledge.load(work);
         assertEquals(Arrays.asList("deploy"), names(loaded));
+        assertEquals("Project rules", loaded.context.get(0).content);
 
         knowledge.trust().set(work, ProjectTrust.Trust.UNTRUSTED);
         assertTrue(knowledge.load(work).skills.size() == 1);
+    }
+
+    @Test
+    public void instructionsComeTheUsersFirstThenFromTheTopDown() throws Exception {
+        knowledge.trust().set(repo.getParentFile(), ProjectTrust.Trust.TRUSTED);
+        file(home, ".assistant/AGENTS.md", "mine");
+        file(repo, "AGENTS.md", "not this one");
+        file(repo, "AGENTS.override.md", "root");
+        file(work, "CLAUDE.md", "nearest");
+
+        String prompt = knowledge.prompt(work);
+
+        assertEquals("<project_context>\nProject-specific instructions and guidelines:\n\n<project_instructions path=\""
+            + home + "/.assistant/AGENTS.md\">\nmine\n</project_instructions>\n\n<project_instructions path=\"" + repo
+            + "/AGENTS.override.md\">\nroot\n</project_instructions>\n\n<project_instructions path=\"" + work
+            + "/CLAUDE.md\">\nnearest\n</project_instructions>\n</project_context>", prompt);
+    }
+
+    @Test
+    public void aLongInstructionsFileIsCutAndSaysSo() throws Exception {
+        file(home, ".assistant/AGENTS.md", new String(new char[100_000]).replace('\0', 'a'));
+        String prompt = knowledge.prompt(null);
+        assertTrue(prompt.length() < AgentKnowledge.MOST_FILE_CHARS + 500);
+        assertTrue(prompt.contains("[cut here: the file is longer; read it for the rest]"));
     }
 }
