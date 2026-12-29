@@ -183,6 +183,14 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         default void setHomeContentAlpha(float alpha) {}
 
         /**
+         * What the drawer covers is drawn down to {@code bottomPx} (the drawer host's px) and no
+         * further: where the card's bottom corners begin while the drawer's own keyboard stands under
+         * it, NaN for all of it. It keeps the size it has with the keyboard down, and showed between
+         * the two cards.
+         */
+        default void endCoveredContentAt(float bottomPx) {}
+
+        /**
          * The gap the terminal pane leaves above the keyboard on the Terminal, in px: the plane
          * ends this far above the built-in keyboard the search raised. Negative keeps the gap
          * measured at the pull. See {@link AppDrawerKeyboardSeparation}.
@@ -2768,19 +2776,17 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // the pull stays where it is. A system keyboard keeps the band recipe.
         boolean keyboardSlides = k > 0f && mKeyboardBand != null && !keyboardStaysUp()
             && mImePinTopPx <= 0f;
-        float keyboardSlidePx = keyboardSlides
-            ? AppDrawerKeyboardSeparation.keyboardSlidePx(mHostLayout.getHeight(),
-                mKeyboardBand.topPx, k)
-            : 0f;
         // What rides the keyboard moves first; the rest's bottom then follows the band as drawn.
         // A band the drawer moves is told at every reveal, its slide at 0 being all of it (gone):
         // the frame a scroll's dismissal ends on, before the keyboard goes down for real, already
         // stands at the keyboard-down rest.
         boolean bandMoves = mKeyboardBand != null && hasRevealableKeyboard() && !keyboardStaysUp()
             && mImePinTopPx <= 0f;
-        mHost.keyboardBandSlid(!bandMoves ? -1f : keyboardSlides ? keyboardSlidePx
-            : AppDrawerKeyboardSeparation.keyboardSlidePx(mHostLayout.getHeight(),
-                mKeyboardBand.topPx, k));
+        float keyboardSlidePx = bandMoves
+            ? AppDrawerKeyboardSeparation.keyboardSlidePx(mHostLayout.getHeight(),
+                mKeyboardBand.topPx, k)
+            : 0f;
+        mHost.keyboardBandSlid(bandMoves ? keyboardSlidePx : -1f);
         Frame frame = AppDrawerTransitionGeometry.resolvePlaneFrame(dockRect, openRect, p, lift);
         boolean scrimAroundKeyboard = scrimRunsAroundKeyboard(k,
             mImePinTopPx > 0f, mKeyboardCardFrame != null);
@@ -2841,6 +2847,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         plane.setFrame(frame, mCurrentRadiusPx, p);
         if (mGlass != null) mGlass.invalidateOutline();
         applyRopeVisibleBottom(frame, k);
+        // Above the card's bottom corners, or a pane behind filled the notch beside each.
+        mHost.endCoveredContentAt(keyboardSlides ? frame.bottom - mCurrentRadiusPx : Float.NaN);
 
         // Inverted standardized dim: the scene behind the drawer (terminal, dock) darkens with
         // the drawer's own spring while the glass keeps its opacity. setBackgroundColor reuses
@@ -2866,8 +2874,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         applyKeyboardBand(p, frame.bottom, mImePinTopPx > 0f ? 0f
                 : AppDrawerKeyboardSeparation.bandRevealFraction(keyboardStaysUp(), k),
             keyboardExit, lowering);
-        // The drawer's own keyboard: its whole card, at full opacity, slid as one.
-        if (keyboardSlides) applyBand(keyboardBandView(), keyboardSlidePx, 0f, 1f);
+        // The drawer's own keyboard: its whole card, at full opacity, slid as one, and off the screen
+        // until its reveal begins (Docked's fade above starts with it whole, over the Dock). A close
+        // that lowered it leaves it faded out there.
+        if (keyboardSlides || bandMoves && !lowering) applyBand(keyboardBandView(), keyboardSlidePx, 0f, 1f);
         // After the bands: the hole follows the keyboard card where this frame has put it.
         if (scrimAroundKeyboard) applyKeyboardScrim(p);
         mHost.setHomeContentAlpha(AppDrawerHomeCoverPolicy.homeAlpha(p));
@@ -3159,6 +3169,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /** The scrub's layers and the keyboard's band, as the drawer found them. */
     private void handBandsBack() {
+        mHost.endCoveredContentAt(Float.NaN);
         applyGroupAlpha(mLettersFadeGroup, 1f);
         if (mKeyboardBandGone && mKeyboardView != null) {
             // Down and cut by the stack's writer: only what the drawer wrote goes back, its

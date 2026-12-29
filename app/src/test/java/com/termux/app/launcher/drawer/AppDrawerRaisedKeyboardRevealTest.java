@@ -164,6 +164,26 @@ public class AppDrawerRaisedKeyboardRevealTest {
         assertEquals(onItsWay, searchBarBottom(content));
     }
 
+    /**
+     * The drawer's first frame, before the keyboard has begun to slide in: Docked drew it whole at
+     * its place over the Dock, and off the screen again in the next frame (12-29).
+     */
+    @Test public void theKeyboardIsOffTheScreenUntilItSlidesIn() {
+        preferences.setAppLauncherDrawerSearchOnOpenEnabled(true);
+        raisedVisibility = View.VISIBLE;
+        settleOpen();
+        ReflectionHelpers.setField(controller, "mPlane",
+            new AppDrawerPlaneView(keyboard.getContext()));
+        Object reveal = ReflectionHelpers.getField(controller, "mReveal");
+        ReflectionHelpers.setField(reveal, "value", 0f);
+
+        ReflectionHelpers.callInstanceMethod(controller, "applyFrameNow",
+            ReflectionHelpers.ClassParameter.from(float.class, 0.05f));
+
+        assertTrue("drawn " + keyboard.getTranslationY() + " below its place",
+            keyboard.getTranslationY() >= HEIGHT - KEYBOARD_TOP);
+    }
+
     private static int searchBarBottom(@NonNull AppDrawerContentView content) {
         return ((View) ReflectionHelpers.getField(content, "mPill")).getBottom();
     }
