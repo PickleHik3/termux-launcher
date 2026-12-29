@@ -184,6 +184,9 @@ final class DockFeed {
         for (int i = 0; i < looks.length; i++) view.setModifierLook(i, looks[i]);
     });
     final Slot<Set<String>> dotPackages = slot(ControlBarView::setDotPackages);
+    /** The Assistant's model, for its item, and whether one of its chats waits for the user. */
+    final Slot<DockModel> dockModel = slot((view, model) -> view.setDockModel(model == null ? DockModel.UNKNOWN : model));
+    final Slot<Boolean> chatsWait = slot(ControlBarView::setChatsWait);
     /** What each view shows of the slot: the Dock when it holds a reading, the top spot when its row does. */
     final Slot<Reading> reading;
     /** Whether the top spot stands on screen; the Dock has no such state. */

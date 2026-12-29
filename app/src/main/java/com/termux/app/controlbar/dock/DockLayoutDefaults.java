@@ -304,6 +304,27 @@ public final class DockLayoutDefaults {
         return DockLayout.of(rows);
     }
 
+    /** The Assistant's buttons, in the order they stand. */
+    private static final List<String> ASSISTANT_ACTIONS = Collections.unmodifiableList(java.util.Arrays.asList(
+        "assistant.chats", "assistant.new_chat", "assistant.share_terminal", ControlBarToolOrder.id(ControlBarTool.SEARCH)));
+
+    /**
+     * The Assistant's page, under its text field: Chats, New chat, Share a terminal and Search on one plate, and the
+     * model at the end. Gone while you type: the field stands alone then.
+     */
+    @NonNull
+    public static DockLayout assistant() {
+        List<DockItem> items = new ArrayList<>();
+        int key = DockLayout.UNITS / 7, buttons = key * ASSISTANT_ACTIONS.size();
+        for (int i = 0; i < ASSISTANT_ACTIONS.size(); i++) {
+            items.add(DockItem.button(DockButton.of(DockAct.action(ASSISTANT_ACTIONS.get(i))), i * key, key));
+        }
+        items.add(DockItem.block(DockBlock.MODEL, buttons, DockLayout.UNITS - buttons));
+        DockTrim trim = DockTrim.of(Collections.singletonList(new DockGroup(0, 0, 1, buttons)), Collections.<DockDivider>emptyList());
+        return DockLayout.of(Collections.singletonList(new DockRow(Collections.singletonList(items),
+            Collections.singletonList(trim), DockRow.Show.KEYBOARD_DOWN, true, 1)));
+    }
+
     /** The page marks, an empty stretch, then Search | weather on one plate at the end. */
     @NonNull
     private static DockRow homeMarksRow(int cells) {

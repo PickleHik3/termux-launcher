@@ -251,7 +251,8 @@ public final class LauncherToolRegistry {
                 // A page change is its own read-out: the page slides in. Naming it on the pill
                 // ("Go to Widgets" over Home) was clutter, and wrong (developer, 2026-10-31).
                 TOOL_WALL_GO, TOOL_WALL_WIDGETS, TOOL_WALL_TERMINAL, TOOL_WALL_DISPLAY,
-                TOOL_WALL_ASSISTANT,
+                TOOL_WALL_ASSISTANT, TOOL_ASSISTANT_CHATS, TOOL_ASSISTANT_NEW_CHAT,
+                TOOL_ASSISTANT_SHARE_TERMINAL, TOOL_ASSISTANT_MODEL,
                 TOOL_PANE_FOCUS_LEFT, TOOL_PANE_FOCUS_RIGHT, TOOL_PANE_FOCUS_UP, TOOL_PANE_FOCUS_DOWN,
                 TOOL_WINDOW_NEW, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS,
                 TOOL_WORKSPACE_NEXT, TOOL_WORKSPACE_PREVIOUS,
@@ -482,6 +483,11 @@ public final class LauncherToolRegistry {
     public static final String TOOL_WALL_TERMINAL = "wall.terminal";
     public static final String TOOL_WALL_DISPLAY = "wall.display";
     public static final String TOOL_WALL_ASSISTANT = "wall.assistant";
+    /** The Assistant's page comes forward for each: its chats, a new one, a terminal to share, the model. */
+    public static final String TOOL_ASSISTANT_CHATS = "assistant.chats";
+    public static final String TOOL_ASSISTANT_NEW_CHAT = "assistant.new_chat";
+    public static final String TOOL_ASSISTANT_SHARE_TERMINAL = "assistant.share_terminal";
+    public static final String TOOL_ASSISTANT_MODEL = "assistant.model";
 
     public static final String TOOL_EXTRA_KEYS_EDIT = "extrakeys.edit";
     public static final String TOOL_MOUSE_TOGGLE = "mouse.toggle";
@@ -822,6 +828,22 @@ public final class LauncherToolRegistry {
             "Show the Assistant page, adding it first when there is none.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_assistant, R.string.tool_desc_wall_assistant, null);
+        addUi(map, TOOL_ASSISTANT_CHATS,
+            "Show the Assistant's chats.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_assistant_chats, R.string.tool_desc_assistant_chats, null);
+        addUi(map, TOOL_ASSISTANT_NEW_CHAT,
+            "Start a new chat with the Assistant.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_assistant_new_chat, R.string.tool_desc_assistant_new_chat, null);
+        addUi(map, TOOL_ASSISTANT_SHARE_TERMINAL,
+            "Pick a terminal the Assistant may read and type in.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_assistant_share_terminal, R.string.tool_desc_assistant_share_terminal, null);
+        addUi(map, TOOL_ASSISTANT_MODEL,
+            "Choose the Assistant's model.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_assistant_model, R.string.tool_desc_assistant_model, null);
         // The mouse key: bindable on the row, the in-app keyboard and a chord. It is the Dock's
         // Trackpad button; with the Display in front it swaps the keyboard for a touchpad.
         addUi(map, TOOL_MOUSE_TOGGLE,

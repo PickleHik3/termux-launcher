@@ -60,6 +60,9 @@ public final class ControlBarLayout {
         /** Home's and the wall's pages end {@code leftPx} and {@code rightPx} in from the sides: beside a rail. */
         void pagesBesideBar(int leftPx, int rightPx);
 
+        /** The same for the Assistant's page, beside the Dock of its own; told before {@link #pagesBesideBar}. */
+        default void assistantBesideBar(int leftPx, int rightPx) { }
+
         /** Runs {@code work} later on the main thread. */
         void post(@NonNull Runnable work);
 
@@ -246,6 +249,7 @@ public final class ControlBarLayout {
         mWorkspaces = workspaces;
         mLauncher = launcher;
         mBar.setFoldRowListener(() -> setFoldRow(mBar.foldRowPx()));
+        mBar.setEdgeListener(this::edgeMoved);
         // A minimised Float's pill came: it stands where the bar is now, and what stands clear of
         // the bar's top (Overview's sheet) clears the band too.
         mBar.setPillsListener(() -> {
@@ -325,7 +329,7 @@ public final class ControlBarLayout {
 
     /**
      * How tall the Dock stands on this frame while the launcher's keyboard moves under it over a
-     * Workspace and brings or takes rows of it, px; NaN with nothing to ride. Its top goes where the panes
+     * Workspace or the Assistant's page and brings or takes rows of it, px; NaN with nothing to ride. Its top goes where the panes
      * end ({@link KeyboardMove#roomLeftPx}): a row that shows with the keyboard down opens in what is left
      * between that top at its rest and the Dock's foot going on down. On a clock of its own it grew over
      * bare wallpaper the panes had left for it.
@@ -334,7 +338,8 @@ public final class ControlBarLayout {
         float offset = mStackTranslationPx;
         if (mRowsUpPx == mRowsDownPx || offset <= 0f || !mLauncher.launcherKeyboardShown()
             || mLauncher.phoneKeyboardShown() || mLauncher.stack().held() || mLauncher.stack().keyboardFloating()
-            || mSearch != null || mBar.homeInFront() || mBar.paletteOpen() || !mBar.form().ridesKeyboard()
+            || mSearch != null || mBar.homeInFront() && mBar.dockKind() != com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT
+            || mBar.paletteOpen() || !mBar.form().ridesKeyboard()
             || Float.isNaN(mDrawnBottomAbovePx)) return Float.NaN;
         int gap = marginPx();
         int upTop = ControlBarPlacement.settledBottomPx(floorPx(), stackDrawnPx(), 0f, gap) + mRowsUpPx;
@@ -1043,10 +1048,15 @@ public final class ControlBarLayout {
         // The rail is as wide as its columns: the same number apply() sized it by. The pages are
         // Home's, so it is Home's rail they stand beside, with a Workspace in front too.
         boolean beside = besideHomePages();
-        int inset = !beside ? 0 : railInsetPx(mBar.homeInFront() ? thicknessPx(form)
+        com.termux.app.controlbar.dock.DockLayoutKind front = mBar.dockKind();
+        int inset = !beside ? 0 : railInsetPx(front == com.termux.app.controlbar.dock.DockLayoutKind.HOME ? thicknessPx(form)
             : px(mBar.homeRailDp(mBar.typing())));
+        // The Assistant's page stands beside its own.
+        int assistant = !beside ? 0 : railInsetPx(front == com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT ? thicknessPx(form)
+            : px(mBar.restDp(com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT, true, mBar.typing())));
         boolean left = beside && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         // Full screen is a Workspace's: Home's pages keep what the bar keeps.
+        mLauncher.assistantBesideBar(left ? assistant : 0, left ? 0 : assistant);
         mLauncher.pagesBesideBar(left ? inset : 0, left ? 0 : inset);
         if (!form.ridesKeyboard()) {
             mRideTyPx = 0f;
@@ -1238,6 +1248,34 @@ public final class ControlBarLayout {
         mDockCoverListener.onDockCover(cover);
     }
 
+    /** The card goes to another height by itself, with nothing riding: a page that ends on it hears that too. */
+    private void edgeMoved() {
+        int outlineTop = Math.round(drawnOutlineTopAbovePx());
+        boolean moves = mBar.barView().fieldMoves();
+        if (outlineTop == mToldOutlineTopAbovePx && moves == mEdgeMoves) return;
+        mEdgeFloorPx = moves && mEdgeMoves ? Math.min(mEdgeFloorPx, outlineTop) : outlineTop;
+        mEdgeMoves = moves;
+        mToldOutlineTopAbovePx = outlineTop;
+        mLauncher.barRode();
+    }
+
+    /** The card's height moves by itself, and the lowest its top was on the way. */
+    private boolean mEdgeMoves;
+    private int mEdgeFloorPx;
+
+    /**
+     * Whether a page that ends on the card is carried by its edge now, over the keyboard's ride or as the card
+     * goes to another height by itself: it is laid out at {@link #pageFloorAbovePx} and cut to the edge.
+     */
+    public boolean carriesPage() {
+        return ridingKeyboard() || mEdgeMoves;
+    }
+
+    /** The lowest the card's top goes on that way, above the host's bottom. */
+    public int pageFloorAbovePx() {
+        return ridingKeyboard() ? rideFloorAbovePx() : mEdgeFloorPx;
+    }
+
     /** The outline's drawn top last told ({@link Host#barRode}); MIN_VALUE before the first. */
     private int mToldOutlineTopAbovePx = Integer.MIN_VALUE;
 
@@ -1393,10 +1431,15 @@ public final class ControlBarLayout {
      * Dock, out of sight, and back again on the return.
      */
     public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp) {
-        if (!mBar.homeInFront()) {
+        return pageTopInsetPx(reservedStackPx, keyboardUp, com.termux.app.controlbar.dock.DockLayoutKind.HOME);
+    }
+
+    /** As above for the page whose Dock is {@code dock}'s: Home's, or the Assistant's. */
+    public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp, @NonNull com.termux.app.controlbar.dock.DockLayoutKind dock) {
+        if (mBar.dockKind() != dock) {
             boolean typing = typingFor(keyboardUp);
             return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(), drawnOf(reservedStackPx), marginPx(),
-                px(formFor(keyboardUp, false).isRail() ? mBar.homeRailDp(typing) : mBar.homeLayoutDp(typing)));
+                px(mBar.restDp(dock, formFor(keyboardUp, false).isRail(), typing)));
         }
         ControlBarForm form = formFor(keyboardUp);
         boolean typing = typingFor(keyboardUp);

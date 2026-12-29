@@ -2109,6 +2109,10 @@
     <string name="tool_wall_terminal">Zum Terminal</string>
     <string name="tool_wall_display">Zum Display</string>
     <string name="tool_wall_assistant">Zum Assistenten</string>
+    <string name="tool_assistant_chats">Chats mit dem Assistenten</string>
+    <string name="tool_assistant_new_chat">Neuer Chat mit dem Assistenten</string>
+    <string name="tool_assistant_share_terminal">Ein Terminal mit dem Assistenten teilen</string>
+    <string name="tool_assistant_model">Modell des Assistenten</string>
     <string name="tool_wall_go">Zu einem Ort</string>
     <string name="tool_mouse_toggle">Touchpad</string>
     <string name="display_touchpad_exit_description">Touchpad schließen</string>
@@ -2293,6 +2297,10 @@
     <string name="tool_desc_wall_terminal">Zeigt das Terminal.</string>
     <string name="tool_desc_wall_display">Zeigt das Linux-Display.</string>
     <string name="tool_desc_wall_assistant">Zeigt die Assistent-Seite und fügt sie hinzu, wenn sie fehlt.</string>
+    <string name="tool_desc_assistant_chats">Zeigt deine Chats mit dem Assistenten.</string>
+    <string name="tool_desc_assistant_new_chat">Zeigt die Assistent-Seite mit einem leeren Chat.</string>
+    <string name="tool_desc_assistant_share_terminal">Wähle ein Terminal, das der Assistent lesen und in das er schreiben darf.</string>
+    <string name="tool_desc_assistant_model">Wähle das Modell, mit dem der Assistent antwortet.</string>
     <string name="tool_desc_wall_go">Zeigt einen gewählten Ort oder den links oder rechts daneben.</string>
     <string name="tool_desc_mouse_toggle">Bewegt mit einem Finger einen Mauszeiger über deine Bereiche. Auf dem Display ersetzt ein Touchpad die Tastatur.</string>
     <string name="tool_desc_window_new">Öffnet ein neues Fenster mit einer frischen Shell.</string>

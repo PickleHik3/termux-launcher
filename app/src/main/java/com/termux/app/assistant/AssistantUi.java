@@ -222,4 +222,57 @@ final class AssistantUi {
     static void setText(@NonNull TextView view, CharSequence text) {
         if (!view.getText().toString().contentEquals(text)) view.setText(text);
     }
+
+    /** A 44 dp pill; the caller colours it ({@link #filled}, {@link #outline}, {@link #tonal}). */
+    @NonNull
+    static com.google.android.material.button.MaterialButton pill(@NonNull Context context) {
+        com.google.android.material.button.MaterialButton b = new com.google.android.material.button.MaterialButton(context);
+        b.setAllCaps(false);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setMinHeight(dp(context, 44));
+        b.setMinimumHeight(dp(context, 44));
+        b.setInsetTop(0);
+        b.setInsetBottom(0);
+        b.setCornerRadius(dp(context, 22));
+        b.setMaxLines(1);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        b.setStateListAnimator(null);
+        return b;
+    }
+
+    static void outline(@NonNull com.google.android.material.button.MaterialButton b, @NonNull Palette p) {
+        dress(b, 0, p.onSurface);
+        b.setStrokeWidth(dp(b, 1));
+        b.setStrokeColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(p.onSurface, 56)));
+    }
+
+    static void filled(@NonNull com.google.android.material.button.MaterialButton b, @NonNull Palette p) {
+        dress(b, p.primary, p.onPrimary);
+        b.setStrokeWidth(0);
+    }
+
+    /** Quieter than filled, and made of the ink alone, so it reads on any glass. */
+    static void tonal(@NonNull com.google.android.material.button.MaterialButton b, @NonNull Palette p) {
+        dress(b, ColorUtils.setAlphaComponent(p.onSurface, 36), p.onSurface);
+        b.setStrokeWidth(0);
+    }
+
+    private static void dress(@NonNull com.google.android.material.button.MaterialButton b, int fill, int ink) {
+        b.setBackgroundTintList(ColorStateList.valueOf(fill));
+        b.setTextColor(ink);
+        b.setRippleColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 41)));
+        b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        b.setTextSize(15f);
+    }
+
+    /** What is typed or printed, from left to right in every language. */
+    @NonNull
+    static TextView mono(@NonNull Context context, float sp) {
+        TextView v = text(context);
+        v.setTypeface(android.graphics.Typeface.MONOSPACE);
+        v.setTextSize(sp);
+        v.setTextDirection(View.TEXT_DIRECTION_LTR);
+        return v;
+    }
 }

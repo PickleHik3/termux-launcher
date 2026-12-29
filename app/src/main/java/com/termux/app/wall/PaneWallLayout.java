@@ -2349,6 +2349,27 @@ public final class PaneWallLayout extends ViewGroup
         requestLayout();
     }
 
+    private int mAssistantLeftInsetPx;
+    private int mAssistantRightInsetPx;
+
+    /** {@link #setPagesSideInsetPx} for the Assistant's page, which has a Dock of its own width. */
+    public void setAssistantSideInsetPx(int leftPx, int rightPx) {
+        int left = Math.max(0, leftPx);
+        int right = Math.max(0, rightPx);
+        if (left == mAssistantLeftInsetPx && right == mAssistantRightInsetPx) return;
+        mAssistantLeftInsetPx = left;
+        mAssistantRightInsetPx = right;
+        requestLayout();
+    }
+
+    private int leftInsetPx(@NonNull View child) {
+        return pageKindOf(child) == PageKind.ASSISTANT ? mAssistantLeftInsetPx : mPagesLeftInsetPx;
+    }
+
+    private int rightInsetPx(@NonNull View child) {
+        return pageKindOf(child) == PageKind.ASSISTANT ? mAssistantRightInsetPx : mPagesRightInsetPx;
+    }
+
     /**
      * {@code kind}'s bottom inset as last set, read through its room ({@link PageKind#roomKind});
      * 0 for a page never given one.
@@ -2410,7 +2431,7 @@ public final class PaneWallLayout extends ViewGroup
             // A page parked off screen (INVISIBLE, see applyPagePositions) keeps its layout.
             if (child.getVisibility() != VISIBLE) continue;
             int childWidth = MeasureSpec.makeMeasureSpec(Math.max(0, width - getPaddingLeft()
-                - getPaddingRight() - mPagesLeftInsetPx - mPagesRightInsetPx
+                - getPaddingRight() - leftInsetPx(child) - rightInsetPx(child)
                 - frameMarginPx(child, margins.leftMargin, true)
                 - frameMarginPx(child, margins.rightMargin, true)), MeasureSpec.EXACTLY);
             int childHeight = MeasureSpec.makeMeasureSpec(Math.max(0, height - getPaddingTop()
@@ -2433,10 +2454,10 @@ public final class PaneWallLayout extends ViewGroup
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             if (child.getVisibility() != VISIBLE) continue;
-            int left = getPaddingLeft() + mPagesLeftInsetPx + frameMarginPx(child, margins.leftMargin, true);
+            int left = getPaddingLeft() + leftInsetPx(child) + frameMarginPx(child, margins.leftMargin, true);
             int top = getPaddingTop() + pageTopInsetPx(child)
                 + frameMarginPx(child, margins.topMargin, false);
-            int right = Math.max(left, r - l - getPaddingRight() - mPagesRightInsetPx
+            int right = Math.max(left, r - l - getPaddingRight() - rightInsetPx(child)
                 - frameMarginPx(child, margins.rightMargin, true));
             int bottom = Math.max(top, b - t - getPaddingBottom() - pageBottomInsetPx(child)
                 - frameMarginPx(child, margins.bottomMargin, false));

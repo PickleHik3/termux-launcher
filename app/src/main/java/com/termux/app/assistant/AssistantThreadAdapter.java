@@ -43,10 +43,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         void retry(long messageId);
 
-        void errorAction(@NonNull AssistantRows.Row row);
-
-        void useE2b(@NonNull AssistantRows.Row row);
-
         /** Apply on a settings card: writes its changes. */
         default void applyCard(long messageId) {
         }
@@ -57,10 +53,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         /** Not now on an offered settings card: it stays in the thread as "Not applied"; nothing is written. */
         default void declineCard(long messageId) {
-        }
-
-        /** The user's word on the command the answer asks about, its {@code step}th. */
-        default void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
         }
 
         /** Goes to the chat a waiting question waits for. */
@@ -95,10 +87,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void openNotification(@NonNull AssistantMissed.App app) {
         }
 
-        /** The user's word on sending their notifications to the online service. */
-        default void sendNotifications(long messageId, boolean sends) {
-        }
-
         /** Where the user can let the summary have the notifications, for the answer {@code messageId}. */
         default void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) {
         }
@@ -129,7 +117,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     private final Actions actions;
     private final InPlace inPlace;
-    private final Asked asked = new Asked();
     private AssistantUi.Palette palette;
     private List<AssistantRows.Row> rows = new ArrayList<>();
     /** Answers whose thinking is open; not saved, so a chat opens with every one closed. */
@@ -179,16 +166,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     }
 
     /**
-     * What the thread ends with that is read from its top, as a mark of its own: the command the user is
-     * asked about, or a summary of the notifications. Null for anything else.
+     * What the thread ends with that is read from its top, as a mark of its own: a summary of the
+     * notifications. Null for anything else.
      */
     @Nullable
     String readAtEnd() {
         AssistantRows.Row last = rows.isEmpty() ? null : rows.get(rows.size() - 1);
-        if (last == null) return null;
-        if (isSummary(last)) return "summary " + last.messageId;
-        if (!last.asks()) return null;
-        return last.messageId + " " + last.jobStep;
+        return last == null || !isSummary(last) ? null : "summary " + last.messageId;
     }
 
     /** The row {@link #readAtEnd()} starts with: the last, or the sentence over a summary's card. */
@@ -227,9 +211,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             case ANSWER: return new AnswerHolder(context, actions, inPlace, expandedThinking);
             case WAITING: return new StatusHolder(context, actions);
             case UNSURE: return StatusHolder.unsure(context);
-            case ERROR: return new ErrorHolder(context, actions);
+            case ERROR: return new ErrorHolder(context);
             case CARD: return new CardHolder(context, actions);
-            case JOB: return new JobHolder(context, actions, inPlace, expandedJobs, asked);
+            case JOB: return new JobHolder(context, actions, inPlace, expandedJobs);
             case MISSED: return new MissedHolder(context, actions);
             default: return new CutoffHolder(context);
         }
@@ -269,9 +253,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         return row.goesOn || row.type == AssistantRows.Type.MISSED && list.get(position - 1).messageId == row.messageId;
     }
 
-    /** Whether the row is steps with no card: only a step the user is asked about has one. */
-    private static boolean isPlainSteps(@NonNull AssistantRows.Row row) {
-        return row.job != null && !row.asks();
+    private static boolean isSteps(@NonNull AssistantRows.Row row) {
+        return row.job != null;
     }
 
     /** The room over a row, dp: 24 between messages, less within one. */
@@ -283,8 +266,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         // What a line opens, or folds away, comes right under it: the line has room of its own.
         if (above.folds) return 0;
         // Steps stand with the words that led to them, apart from the next ones; opened from a line they are one close list.
-        if (isPlainSteps(row)) return row.inFold ? 0 : 2;
-        return !isPlainSteps(above) || row.inFold != above.inFold ? 12 : row.inFold ? 4 : 8;
+        if (isSteps(row)) return row.inFold ? 0 : 2;
+        return !isSteps(above) || row.inFold != above.inFold ? 12 : row.inFold ? 4 : 8;
     }
 
     /** The room between rows, and the thin line beside the ones a folded answer opened. */
@@ -697,100 +680,38 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------- error
 
+    /** That an answer failed, as a quiet line. What can be done about the newest is in the field ({@link AssistantNoticeView}). */
     private static final class ErrorHolder extends Holder {
-        private final LinearLayout card;
         private final ImageView icon;
-        private final TextView title;
-        private final TextView body;
-        private final MaterialButton main;
-        private final MaterialButton alt;
-        private final Actions actions;
-        private AssistantRows.Row row;
+        private final TextView said;
 
-        ErrorHolder(@NonNull Context context, @NonNull Actions actions) {
-            super(new FrameLayout(context));
-            this.actions = actions;
-            card = new LinearLayout(context);
-            card.setOrientation(LinearLayout.HORIZONTAL);
-            int h = AssistantUi.dp(context, 16);
-            int v = AssistantUi.dp(context, 12);
-            card.setPadding(h, v, h, v);
+        ErrorHolder(@NonNull Context context) {
+            super(new LinearLayout(context));
+            LinearLayout line = (LinearLayout) itemView;
             icon = new ImageView(context);
             icon.setImageResource(R.drawable.ic_assistant_error);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(AssistantUi.dp(context, 20),
-                AssistantUi.dp(context, 20));
-            ip.setMarginEnd(AssistantUi.dp(context, 10));
-            ip.topMargin = AssistantUi.dp(context, 0);
-            card.addView(icon, ip);
-            LinearLayout col = new LinearLayout(context);
-            col.setOrientation(LinearLayout.VERTICAL);
-            title = AssistantUi.text(context);
-            body = AssistantUi.text(context);
-            col.addView(title);
-            col.addView(body);
-            LinearLayout buttons = new LinearLayout(context);
-            buttons.setOrientation(LinearLayout.HORIZONTAL);
-            buttons.setGravity(Gravity.START);
-            main = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-            alt = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-            LinearLayout.LayoutParams mainParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            mainParams.topMargin = AssistantUi.dp(context, 6);
-            buttons.addView(main, mainParams);
-            LinearLayout.LayoutParams altParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-            altParams.setMarginStart(AssistantUi.dp(context, 8));
-            altParams.topMargin = mainParams.topMargin;
-            buttons.addView(alt, altParams);
-            col.addView(buttons);
-            card.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-            card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            main.setOnClickListener(v1 -> {
-                if (row != null) actions.errorAction(row);
-            });
-            alt.setOnClickListener(v1 -> {
-                if (row != null) actions.useE2b(row);
-            });
+            int size = AssistantUi.dp(context, AssistantRail.ICON_DP);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(size, size);
+            ip.setMarginStart(AssistantUi.dp(context, AssistantRail.ICON_START_DP));
+            ip.setMarginEnd(AssistantUi.dp(context, BESIDE_ICON_DP - AssistantRail.ICON_START_DP - AssistantRail.ICON_DP));
+            line.addView(icon, ip);
+            said = AssistantUi.text(context);
+            line.addView(said, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
 
         @Override
         void bind(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
-            row = r;
             Context context = itemView.getContext();
             AssistantRows.ErrorKind kind = r.error == null ? AssistantRows.ErrorKind.OTHER : r.error;
-            card.setBackground(AssistantUi.fill(p.errorContainer, AssistantUi.dp(context, 16)));
-            AssistantUi.bodySmall(title, p.onErrorContainer);
-            AssistantUi.bodySmall(body, p.onErrorContainer);
-            title.setText(AssistantRows.errorTitle(kind));
-            int bodyRes = AssistantRows.errorBody(kind, r.offerE2b);
-            String said = kind == AssistantRows.ErrorKind.SAID ? AssistantMessage.serverWords(r.text) : "";
-            AssistantUi.setVisible(body, bodyRes != 0 || !said.isEmpty());
-            long liftsAt = AssistantRows.freeLimitLiftsAt(r);
-            long now = System.currentTimeMillis();
-            if (liftsAt > now) {
-                // A time today, else a date: a limit that lifts tomorrow does not read as later today.
-                body.setText(context.getString(R.string.assistant_error_free_limit_body_at,
-                    android.text.format.DateUtils.formatSameDayTime(liftsAt, now,
-                        java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)));
-            } else if (bodyRes != 0) {
-                body.setText(bodyRes);
-            } else {
-                body.setText(said);
-            }
-            icon.setColorFilter(p.onErrorContainer);
-            AssistantRows.ErrorAction action = AssistantRows.errorAction(kind);
-            main.setText(action == AssistantRows.ErrorAction.CHOOSE_MODEL ? R.string.assistant_choose_model
-                : R.string.assistant_try_again);
-            main.setTextColor(p.onErrorContainer);
-            main.setStrokeColor(android.content.res.ColorStateList.valueOf(p.onErrorContainer));
-            AssistantUi.setVisible(main, r.retry || action == AssistantRows.ErrorAction.CHOOSE_MODEL);
-            alt.setText(R.string.assistant_use_e2b);
-            alt.setTextColor(p.onErrorContainer);
-            alt.setStrokeColor(android.content.res.ColorStateList.valueOf(p.onErrorContainer));
-            AssistantUi.setVisible(alt, r.offerE2b && r.retry);
+            AssistantUi.bodySmall(said, p.onSurfaceVariant);
+            String title = context.getString(AssistantRows.errorTitle(kind));
+            // The server's own words are kept here once the field no longer has them.
+            String words = kind == AssistantRows.ErrorKind.SAID && !r.retry ? AssistantMessage.serverWords(r.text) : "";
+            said.setText(words.isEmpty() ? title : title + "\n" + words);
+            icon.setColorFilter(p.error);
+            // Beside the first line, however large the words are.
+            icon.setTranslationY((said.getLineHeight() - AssistantUi.dp(context, AssistantRail.ICON_DP)) / 2f);
         }
     }
 
@@ -825,12 +746,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             lines.setOrientation(LinearLayout.VERTICAL);
             card.addView(lines);
             buttons = new ButtonRow(context);
-            apply = pill(context);
+            apply = AssistantUi.pill(context);
             apply.setText(R.string.assistant_card_apply);
             apply.setOnClickListener(x -> {
                 if (row != null) actions.applyCard(row.messageId);
             });
-            notNow = pill(context);
+            notNow = AssistantUi.pill(context);
             notNow.setText(R.string.assistant_card_not_now);
             notNow.setOnClickListener(x -> {
                 if (row != null) actions.declineCard(row.messageId);
@@ -869,32 +790,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             return lp;
         }
 
-        /** A 44 dp pill; the caller colours it. */
-        private static MaterialButton pill(@NonNull Context context) {
-            MaterialButton b = new MaterialButton(context);
-            b.setAllCaps(false);
-            b.setMinWidth(0);
-            b.setMinimumWidth(0);
-            b.setMinHeight(AssistantUi.dp(context, 44));
-            b.setMinimumHeight(AssistantUi.dp(context, 44));
-            b.setInsetTop(0);
-            b.setInsetBottom(0);
-            b.setCornerRadius(AssistantUi.dp(context, 22));
-            b.setMaxLines(1);
-            b.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            return b;
-        }
-
-        private static void outline(@NonNull MaterialButton b, @NonNull AssistantUi.Palette p) {
-            b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0));
-            b.setStrokeWidth(AssistantUi.dp(b, 1));
-            b.setStrokeColor(android.content.res.ColorStateList.valueOf(
-                androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, 56)));
-            b.setTextColor(p.onSurface);
-            b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-            b.setTextSize(15f);
-        }
-
         @Override
         void bind(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
             row = r;
@@ -927,7 +822,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 apply.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
                     android.graphics.Typeface.NORMAL));
                 apply.setTextSize(15f);
-                outline(notNow, p);
+                AssistantUi.outline(notNow, p);
                 buttons.arrange(buttons.needsStack(AssistantUi.dp(context, 8)));
             }
             AssistantUi.setVisible(result, changes && !proposed);
@@ -946,8 +841,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 undo.setEnabled(state == SettingsCard.State.APPLIED);
             }
             for (SettingsCard.Link link : c.links) {
-                MaterialButton button = pill(context);
-                outline(button, p);
+                MaterialButton button = AssistantUi.pill(context);
+                AssistantUi.outline(button, p);
                 button.setGravity(Gravity.CENTER);
                 int found = TrmxSettings.foundAs(link.id);
                 String name = found == 0 ? link.title : context.getString(found);
@@ -1024,10 +919,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final LinearLayout card;
         private final LinearLayout apps;
         private final TextView heading;
-        private final TextView note;
-        private final AssistantAnswerRow answers;
-        private final MaterialButton send;
-        private final MaterialButton keep;
         private final MaterialButton allow;
         private AssistantRows.Row row;
 
@@ -1038,21 +929,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             card.setOrientation(LinearLayout.VERTICAL);
             heading = AssistantUi.text(context);
             card.addView(heading, wide());
-            note = AssistantUi.text(context);
-            LinearLayout.LayoutParams np = wide();
-            np.topMargin = AssistantUi.dp(context, 6);
-            card.addView(note, np);
-            answers = new AssistantAnswerRow(context);
-            send = CardHolder.pill(context);
-            send.setText(R.string.assistant_missed_send);
-            send.setOnClickListener(v -> actions.sendNotifications(row.messageId, true));
-            keep = CardHolder.pill(context);
-            keep.setText(R.string.assistant_missed_keep);
-            keep.setOnClickListener(v -> actions.sendNotifications(row.messageId, false));
-            answers.addView(send);
-            answers.addView(keep);
-            card.addView(answers, CardHolder.rowParams(context));
-            allow = CardHolder.pill(context);
+            allow = AssistantUi.pill(context);
             allow.setOnClickListener(v -> actions.allowNotifications(row.messageId, row.missed.kind));
             card.addView(allow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1075,7 +952,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantMissed missed = r.missed;
             if (missed == null) return;
             boolean summary = missed.kind == AssistantMissed.Kind.SUMMARY, asks = missed.kind == AssistantMissed.Kind.ASKS;
-            if (summary || asks) {
+            if (summary) {
                 GradientDrawable bg = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, 24));
                 bg.setStroke(AssistantUi.dp(context, 1), p.outlineVariant);
                 card.setBackground(bg);
@@ -1083,22 +960,17 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 card.setBackground(null);
             }
             // An app's row is pressed over the card's whole width.
-            int side = asks ? AssistantUi.dp(context, 14) : 0, ends = AssistantUi.dp(context, asks ? 14 : summary ? 6 : 0);
+            int side = asks ? AssistantUi.dp(context, ANSWER_INSET_DP) : 0, ends = AssistantUi.dp(context, summary ? 6 : 0);
             card.setPadding(side, ends, side, ends);
             AssistantUi.setVisible(heading, asks);
-            AssistantUi.setVisible(note, asks && r.retry);
-            AssistantUi.setVisible(answers, asks && r.retry);
             AssistantUi.setVisible(allow, !summary && !asks);
             AssistantUi.setVisible(apps, summary);
             if (asks) {
-                AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
+                // What it asked and nobody answered; while it can be answered the field asks.
+                AssistantUi.body(heading, p.onSurface);
                 heading.setText(r.text);
-                AssistantUi.bodySmall(note, p.onSurfaceVariant);
-                note.setText(R.string.assistant_missed_ask_note);
-                CardHolder.outline(send, p);
-                CardHolder.outline(keep, p);
             } else if (!summary) {
-                CardHolder.outline(allow, p);
+                AssistantUi.outline(allow, p);
                 allow.setText(missed.kind == AssistantMissed.Kind.NO_ACCESS ? R.string.bw_signals_notifications_allow
                     : R.string.assistant_missed_change);
             }
@@ -1155,129 +1027,48 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------ terminal job
 
-    /** The command asked about last, and since when. */
-    private static final class Asked {
-        /** The next command's card comes in the last one's place: taps meant for that one do nothing yet. */
-        static final long READ_MS = 700L;
-        private String command = "";
-        private long since;
-
-        void on(@NonNull AssistantRows.Row row, int step) {
-            String next = row.messageId + " " + step;
-            if (next.equals(command)) return;
-            command = next;
-            since = android.os.SystemClock.uptimeMillis();
-        }
-    }
-
     /**
-     * What an answer does: the step it asks about on a card with the user's three answers, the one at
-     * work with Open in Workspace, and afterwards a quiet line for each, which opens to all of it and
-     * what it printed. {@link AssistantRows#FOLDS_FROM} of them or more, in a row, are one line that opens to those.
+     * What an answer does: the newest steps of one at work, and afterwards a quiet line for each, which opens
+     * to all of it and what it printed. {@link AssistantRows#FOLDS_FROM} of them or more, in a row, are one line
+     * that opens to those. The step the user is asked about is no part of it: the field asks ({@link AssistantAskView}).
      */
     private static final class JobHolder extends Holder {
-        private final LinearLayout card;
-        private final TextView heading;
-        /** What the user is asked about, whole however long: they must see all of it. */
-        private final TextView command;
-        private final AssistantAskFrame.Command block;
+        private final LinearLayout column;
         private final StepColumn steps;
-        private final TextView note;
-        /** The note beside the heading, on a phone turned on its side: there is no line to spare for it. */
-        private final TextView noteBeside;
-        private final AssistantAnswerRow answers;
-        private final MaterialButton run;
-        private final MaterialButton refuse;
-        private final MaterialButton allow;
         private final FoldLine fold;
         /** The way to where it worked. */
         private final MaterialButton open;
         private final Actions actions;
         private final InPlace inPlace;
         private final Set<String> expanded;
-        private final Asked asked;
         private AssistantRows.Row row;
         private AssistantUi.Palette palette;
-        /** The question the command block shows, which is read from its top. */
-        private String asksAt = "";
 
-        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<String> expanded,
-                  @NonNull Asked asked) {
-            super(new AssistantAskFrame(context));
+        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<String> expanded) {
+            super(new FrameLayout(context));
+            this.actions = actions;
             this.inPlace = inPlace;
             this.expanded = expanded;
-            this.asked = asked;
-            card = new LinearLayout(context);
-            card.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout title = new LinearLayout(context);
-            title.setGravity(Gravity.CENTER_VERTICAL);
-            heading = AssistantUi.text(context);
-            title.addView(heading, own());
-            noteBeside = AssistantUi.text(context);
-            noteBeside.setSingleLine();
-            noteBeside.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            noteBeside.setGravity(Gravity.END);
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            bp.setMarginStart(AssistantUi.dp(context, 16));
-            title.addView(noteBeside, bp);
-            card.addView(title, wide());
+            column = new LinearLayout(context);
+            column.setOrientation(LinearLayout.VERTICAL);
             fold = new FoldLine(context);
             fold.setOnClickListener(v -> {
                 if (row == null) return;
                 if (row.folds) actions.unfold(row, !row.unfolded);
                 else toggle(row.key);
             });
-            card.addView(fold, own());
-            command = mono(context, 14f);
-            int side = AssistantUi.dp(context, 12), over = AssistantUi.dp(context, 10);
-            command.setPadding(side, over, side, over);
-            LinearLayout.LayoutParams cp = wide();
-            cp.topMargin = AssistantUi.dp(context, 10);
-            block = new AssistantAskFrame.Command(context, command);
-            card.addView(block, cp);
+            column.addView(fold, own());
             steps = new StepColumn(context);
-            card.addView(steps, wide());
-            note = AssistantUi.text(context);
-            LinearLayout.LayoutParams np = wide();
-            np.topMargin = AssistantUi.dp(context, 10);
-            card.addView(note, np);
-            answers = new AssistantAnswerRow(context);
-            run = CardHolder.pill(context);
-            run.setText(R.string.assistant_job_run);
-            run.setOnClickListener(v -> answer(actions, AssistantApprovals.Answer.RUN));
-            refuse = CardHolder.pill(context);
-            refuse.setText(R.string.assistant_job_refuse);
-            refuse.setOnClickListener(v -> answer(actions, AssistantApprovals.Answer.REFUSE));
-            answers.addView(run);
-            answers.addView(refuse);
-            card.addView(answers, CardHolder.rowParams(context));
-            allow = CardHolder.pill(context);
-            allow.setText(R.string.assistant_job_allow_chat);
-            allow.setOnClickListener(v -> answer(actions, AssistantApprovals.Answer.ALLOW_CHAT));
-            answers.addView(allow);
-            this.actions = actions;
-            open = tonal(context);
+            column.addView(steps, wide());
+            open = small(context);
             open.setOnClickListener(v -> {
                 if (row != null && row.jobGoesTo != null) actions.goToWorkspace(row.jobGoesToPane);
                 else actions.openTerminal();
             });
-            card.addView(open, own());
-            ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(
+            column.addView(open, own());
+            ((FrameLayout) itemView).addView(column, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        }
-
-        /** Puts the note where the screen has room for it. */
-        private void placeNote(boolean shown) {
-            android.content.res.Configuration screen = itemView.getResources().getConfiguration();
-            boolean beside = screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
-            AssistantUi.setVisible(note, shown && !beside);
-            AssistantUi.setVisible(noteBeside, shown && beside);
-        }
-
-        private void answer(@NonNull Actions actions, @NonNull AssistantApprovals.Answer answer) {
-            if (row == null || row.job == null || android.os.SystemClock.uptimeMillis() - asked.since < Asked.READ_MS) return;
-            actions.answerCommand(row.messageId, row.jobStep, answer);
+            column.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         }
 
         private static LinearLayout.LayoutParams wide() {
@@ -1289,14 +1080,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
 
         /** A small filled button; what is touched is as tall as a finger. */
-        private static MaterialButton tonal(@NonNull Context context) {
-            MaterialButton b = CardHolder.pill(context);
+        private static MaterialButton small(@NonNull Context context) {
+            MaterialButton b = AssistantUi.pill(context);
             int inset = AssistantUi.dp(context, 5), side = AssistantUi.dp(context, 14);
             b.setInsetTop(inset);
             b.setInsetBottom(inset);
             b.setPadding(side, 0, side, 0);
             b.setTextSize(14f);
-            b.setStateListAnimator(null);
             return b;
         }
 
@@ -1306,59 +1096,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             palette = p;
             Context context = itemView.getContext();
             AssistantJob job = r.job;
-            AssistantJob.Step last = job == null ? null : job.last();
-            if (last == null) return;
+            if (job == null || job.last() == null) return;
             boolean asking = r.asks();
-            if (asking) asked.on(r, r.jobStep);
-            String key = r.key + "#" + r.jobStep;
-            int side = asking ? AssistantUi.dp(context, 14) : 0;
-            if (asking) {
-                GradientDrawable bg = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, 24));
-                bg.setStroke(AssistantUi.dp(context, 1), p.outlineVariant);
-                card.setBackground(bg);
-            } else {
-                card.setBackground(null);
-            }
-            card.setPadding(side, side, side, asking ? AssistantUi.dp(context, 12) : 0);
-
-            AssistantUi.setVisible(heading, asking);
-            boolean changes = asking && (last.kind == AssistantJob.Kind.FILE || last.kind == AssistantJob.Kind.SETTING);
-            // A change sends nothing new: the model wrote it.
-            boolean noted = asking && !changes && !r.text.isEmpty();
-            placeNote(noted);
-            ((AssistantAskFrame) itemView).onTurned = () -> placeNote(noted);
-            AssistantUi.setVisible(answers, asking);
-            AssistantUi.setVisible(block, asking);
-            ((AssistantAskFrame) itemView).asksAbout(asking ? block : null);
-            if (asking) {
-                // A setting is named as Settings names it, not as something typed.
-                command.setTypeface(last.kind == AssistantJob.Kind.SETTING ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
-                command.setTextColor(p.onSurface);
-                block.setBackground(AssistantUi.fill(p.surfaceHighest, AssistantUi.dp(context, 12)));
-                if (!key.equals(asksAt)) block.scrollTo(0, 0);
-                asksAt = key;
-                show(last, command);
-                AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
-                run.setText(changes ? R.string.assistant_job_change : R.string.assistant_job_run);
-                refuse.setText(changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
-                heading.setText(last.kind == AssistantJob.Kind.SETTING ? context.getString(R.string.assistant_job_ask_setting)
-                    : last.kind == AssistantJob.Kind.FILE ? context.getString(R.string.assistant_job_ask_file)
-                    : last.kind == AssistantJob.Kind.PROGRAM ? context.getString(R.string.assistant_job_ask_command)
-                    : last.workspace == null ? context.getString(R.string.assistant_job_ask)
-                    : context.getString(last.builds() ? R.string.assistant_job_ask_build
-                        : last.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, last.workspace));
-                AssistantUi.bodySmall(note, p.onSurfaceVariant);
-                note.setText(context.getString(R.string.assistant_job_sent, r.text));
-                AssistantUi.bodySmall(noteBeside, p.onSurfaceVariant);
-                noteBeside.setText(note.getText());
-                run.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.primary));
-                run.setTextColor(p.onPrimary);
-                run.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-                run.setTextSize(15f);
-                CardHolder.outline(refuse, p);
-                CardHolder.outline(allow, p);
-                AssistantUi.setVisible(allow, !last.once);
-            }
 
             // Under a folded answer's line the steps are not folded once more.
             boolean folds = r.folds || !r.jobLive && !r.inFold && job.steps.size() >= AssistantRows.FOLDS_FROM;
@@ -1372,7 +1111,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
 
             // The newest are enough to follow it by; all of them are there once it is done.
-            int works = !r.jobLive ? 0 : Math.min(asking ? LIVE_STEPS - 1 : LIVE_STEPS, job.steps.size() - (asking ? 1 : 0));
+            int works = !r.jobLive ? 0 : Math.min(LIVE_STEPS, job.steps.size() - (asking ? 1 : 0));
             boolean lines = !r.jobLive && (!folds || unfolded && !r.folds);
             boolean looksIn = unfolded || r.inFold;
             boolean marks = folds || r.inFold;
@@ -1410,24 +1149,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             if (row == null) return;
             if (!expanded.remove(key)) expanded.add(key);
             inPlace.keep(row.key, () -> bind(row, palette));
-        }
-
-        /** The step's command, or its panes' under each other with their numbers, each line's rest under its command. */
-        private static void show(@NonNull AssistantJob.Step step, @NonNull TextView in) {
-            if (!step.builds()) {
-                in.setText(step.command);
-                return;
-            }
-            android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder();
-            String[] panes = step.command.split("\n");
-            for (int i = 0; i < panes.length; i++) {
-                int from = out.length();
-                String number = (i + 1) + "  ";
-                out.append(number).append(panes[i]).append(i == panes.length - 1 ? "" : "\n");
-                out.setSpan(new android.text.style.LeadingMarginSpan.Standard(0, Math.round(in.getPaint().measureText(number))),
-                    from, out.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            in.setText(out);
         }
 
         /** The steps under each other, each with a mark on the thin line where a {@link FoldLine} opened them. */
@@ -1471,7 +1192,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 setOrientation(VERTICAL);
                 line = new StepLine(context);
                 addView(line, wide());
-                printed = mono(context, 12f);
+                printed = AssistantUi.mono(context, 12f);
                 state = AssistantUi.text(context);
                 addView(printed, wide());
                 addView(state, wide());
@@ -1569,7 +1290,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 String[] lines = command.split("\n", panes ? -1 : 2);
                 int count = panes ? lines.length : 1;
                 if (words.getChildCount() > count) words.removeViews(count, words.getChildCount() - count);
-                while (words.getChildCount() < count) words.addView(mono(context, 13f), wide());
+                while (words.getChildCount() < count) words.addView(AssistantUi.mono(context, 13f), wide());
                 for (int i = 0; i < count; i++) {
                     TextView line = (TextView) words.getChildAt(i);
                     line.setTypeface(step.kind == AssistantJob.Kind.SETTING ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
@@ -1577,7 +1298,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                     line.setMaxLines(open ? Integer.MAX_VALUE : live && !panes ? 2 : 1);
                     line.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);
                     if (panes) line.setText((i + 1) + "  " + lines[i]);
-                    else if (open || live) JobHolder.show(step, line);
+                    else if (open || live) AssistantAskView.words(step, line);
                     else line.setText(lines[0]);
                 }
                 // The icon stands beside the first line, however large the words are.
@@ -1629,14 +1350,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 }
                 return false;
             }
-        }
-
-        private static TextView mono(@NonNull Context context, float sp) {
-            TextView v = AssistantUi.text(context);
-            v.setTypeface(android.graphics.Typeface.MONOSPACE);
-            v.setTextSize(sp);
-            v.setTextDirection(View.TEXT_DIRECTION_LTR);
-            return v;
         }
     }
 

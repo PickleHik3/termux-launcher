@@ -2356,6 +2356,10 @@
     <string name="tool_wall_terminal">Go to Terminal</string>
     <string name="tool_wall_display">Go to Display</string>
     <string name="tool_wall_assistant">Go to Assistant</string>
+    <string name="tool_assistant_chats">Assistant chats</string>
+    <string name="tool_assistant_new_chat">New chat with the Assistant</string>
+    <string name="tool_assistant_share_terminal">Share a terminal with the Assistant</string>
+    <string name="tool_assistant_model">Assistant’s model</string>
     <string name="tool_wall_go">Go to place</string>
     <string name="tool_mouse_toggle">Trackpad</string>
     <!-- The size in cells a pane drag will give its panes (ADR 0019): a divider's two panes, top/left first; a floating pane. -->
@@ -2547,6 +2551,10 @@
     <string name="tool_desc_wall_terminal">Show the terminal.</string>
     <string name="tool_desc_wall_display">Show the Linux display.</string>
     <string name="tool_desc_wall_assistant">Show the Assistant page, adding it when the wall has none.</string>
+    <string name="tool_desc_assistant_chats">Show your chats with the Assistant.</string>
+    <string name="tool_desc_assistant_new_chat">Show the Assistant’s page with an empty chat.</string>
+    <string name="tool_desc_assistant_share_terminal">Pick a terminal the Assistant may read and type in.</string>
+    <string name="tool_desc_assistant_model">Choose the model the Assistant answers with.</string>
     <string name="tool_desc_wall_go">Show a chosen place, or the one to the left or right.</string>
     <string name="tool_desc_mouse_toggle">Moves a mouse pointer over your panes with one finger. On the display, a touchpad takes the keyboard\'s place.</string>
     <string name="tool_desc_window_new">Open a new window with a fresh shell.</string>

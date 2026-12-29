@@ -26,8 +26,28 @@ final class AssistantPopupCard {
 
     @NonNull private final View owner;
     @Nullable private PopupWindow popup;
-    @Nullable private View content, at;
+    @Nullable private View content;
+    @Nullable private Anchor at;
     private float widthDp;
+
+    /** What the card opens at: where it is in the window now; false when it is not there any more. */
+    interface Anchor {
+        boolean inWindow(@NonNull Rect out);
+
+        @NonNull
+        static Anchor of(@NonNull View view) {
+            int[] at = new int[2];
+            return out -> {
+                if (!view.isShown()) return false;
+                view.getLocationInWindow(at);
+                out.set(at[0], at[1], at[0] + view.getWidth(), at[1] + view.getHeight());
+                return true;
+            };
+        }
+    }
+
+    /** Where {@link #at} was last. */
+    private final Rect from = new Rect();
 
     /** {@code owner}: a view of the page. */
     AssistantPopupCard(@NonNull View owner) {
@@ -40,7 +60,7 @@ final class AssistantPopupCard {
     }
 
     /** {@code gone} runs once it is closed, however. */
-    void show(@NonNull View content, @NonNull View at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
+    void show(@NonNull View content, @NonNull Anchor at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
               @Nullable Runnable gone) {
         dismiss();
         this.content = content;
@@ -87,18 +107,25 @@ final class AssistantPopupCard {
         ViewGroup host = isLayered() ? WindowLayers.host(owner.getRootView()::findViewById, PopupGlassPolicy.LAYER) : null;
         int edge = AssistantUi.dp(context, EDGE_DP), gap = AssistantUi.dp(context, GAP_DP);
         Rect room = ConfirmCard.viewport(owner, host);
-        int[] from = new int[2];
-        if (host != null) at.getLocationInWindow(from);
-        else at.getLocationOnScreen(from);
+        Rect now = new Rect();
+        // Gone meanwhile (the Dock turned to another page of its own): the card stays where it opened.
+        if (at != null && at.inWindow(now)) from.set(now);
+        Rect from = new Rect(this.from);
+        if (host == null) {
+            int[] window = new int[2], screen = new int[2];
+            owner.getLocationInWindow(window);
+            owner.getLocationOnScreen(screen);
+            from.offset(screen[0] - window[0], screen[1] - window[1]);
+        }
         int width = Math.min(AssistantUi.dp(context, widthDp), room.width() - 2 * edge);
         content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int wanted = Math.min(content.getMeasuredHeight(), AssistantUi.dp(context, MOST_DP)), top, bottom;
-        if (from[1] + at.getHeight() / 2 < room.centerY()) {
-            top = from[1] + at.getHeight() + gap;
+        if (from.centerY() < room.centerY()) {
+            top = from.bottom + gap;
             bottom = Math.min(top + wanted, room.bottom - gap);
         } else {
-            bottom = from[1] - gap;
+            bottom = from.top - gap;
             // On its side with the keyboard up there is no room above: down over the composer and the launcher's keyboard then.
             if (bottom - room.top - edge < Math.min(wanted, AssistantUi.dp(context, LEAST_DP))) {
                 bottom = Math.min(room.bottom - gap, room.top + edge + wanted);
@@ -106,7 +133,7 @@ final class AssistantPopupCard {
             top = Math.max(room.top + edge, bottom - wanted);
         }
         boolean rtl = owner.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-        int left = rtl ? from[0] + at.getWidth() - width : from[0];
+        int left = rtl ? from.right - width : from.left;
         left = Math.max(room.left + edge, Math.min(left, room.right - edge - width));
         return new Rect(left, top, left + width, bottom);
     }

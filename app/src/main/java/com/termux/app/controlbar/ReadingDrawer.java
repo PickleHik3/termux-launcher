@@ -329,6 +329,20 @@ final class ReadingDrawer {
     @Nullable private Drawable mItemTextSize;
     @Nullable private Drawable mItemGpu;
 
+    /** Draws the model item, and where the items' line ends, px. */
+    @Nullable private DockModelDrawer mModel;
+    @Nullable private Drawable mItemModel;
+    private float mLineEndPx;
+
+    void setModelArt(@NonNull DockModelDrawer model, @Nullable Drawable glyph) {
+        mModel = model;
+        mItemModel = glyph;
+    }
+
+    void setLineEndPx(float px) {
+        mLineEndPx = px;
+    }
+
     /** The glyphs of the items that are not readings. */
     void setItemArt(@Nullable Drawable bell, @Nullable Drawable textSize, @Nullable Drawable gpu) {
         mItemGpu = gpu;
@@ -352,6 +366,9 @@ final class ReadingDrawer {
         canvas.clipRect(cell);
         DockItemForm.Form form = DockItemForm.of(block, widthDp, lines);
         switch (form) {
+            case MODEL_LINE:
+                if (mModel != null) mModel.draw(canvas, cell, mLineEndPx);
+                break;
             case PLAIN:
                 drawPlainItem(canvas, block, cell, glyphs, clock, waiting, line);
                 break;
@@ -930,6 +947,10 @@ final class ReadingDrawer {
                 break;
             case TEXT_SIZE:
                 drawItemGlyph(canvas, block, cx, cy, glyph, glyphs);
+                break;
+            case MODEL:
+                drawItemGlyph(canvas, block, cx, cy, glyph, glyphs);
+                if (mModel != null) mModel.drawDot(canvas, cx + glyph / 2f, cy - glyph / 2f, dp(6f));
                 break;
             case CLOCK:
                 drawPlainClock(canvas, cell, clock);
@@ -1965,6 +1986,10 @@ final class ReadingDrawer {
             case TEXT_SIZE:
                 mScratch.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
                 mTools.drawIcon(canvas, mItemTextSize, mScratch, size, mKit.ink);
+                break;
+            case MODEL:
+                mScratch.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
+                mTools.drawIcon(canvas, mItemModel, mScratch, size, mKit.ink);
                 break;
             default:
                 break;

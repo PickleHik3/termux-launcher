@@ -18,6 +18,7 @@ public final class AssistantRideAdapter {
         /** The AI page is in front on a row-form bar (false: a rail, another page). */
         boolean standsOnRowBar();
         boolean crossing();
+        /** The bar's edge carries the page: over the keyboard, or on the bar's way to another height. */
         boolean ridingKeyboard();
         int rideFloorPx();
         float drawnOutlineTopAbovePx();

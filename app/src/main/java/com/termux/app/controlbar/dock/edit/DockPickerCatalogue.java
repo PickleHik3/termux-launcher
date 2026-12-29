@@ -31,7 +31,7 @@ public final class DockPickerCatalogue {
     static final List<DockBlock> WIDGETS = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
         DockBlock.PINNED_APPS, DockBlock.FREQUENT_APPS, DockBlock.MEDIA, DockBlock.PLACE, DockBlock.MARKS,
         DockBlock.CLOCK, DockBlock.BATTERY, DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER,
-        DockBlock.NOTIFICATIONS, DockBlock.GPU, DockBlock.AZ));
+        DockBlock.NOTIFICATIONS, DockBlock.GPU, DockBlock.AZ, DockBlock.MODEL));
 
     /** What the sheet offers first on Home's Dock, and on a Workspace's: an entry's {@link Entry#id} each. */
     private static final List<String> SUGGESTED_HOME = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
@@ -43,10 +43,16 @@ public final class DockPickerCatalogue {
         "action:pane.split", "action:clipboard.copy_selected", "action:voice.dictate", "action:pane.fullscreen",
         "action:terminal.search_scrollback", "key:left", "key:right"));
 
+    private static final List<String> SUGGESTED_ASSISTANT = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
+        "block:model", "action:assistant.chats", "action:assistant.new_chat", "action:assistant.share_terminal", "action:search",
+        "block:apps", "block:marks", "action:voice.dictate", "action:keyboard", "block:clock", "block:battery",
+        "action:wall.widgets", "action:wall.terminal"));
+
     /** The entries the sheet offers first for the layout of {@code kind}: those {@code editing} does not hold yet. */
     @NonNull
     public static List<String> suggested(@Nullable DockLayout editing, @NonNull DockLayoutKind kind) {
-        List<String> out = new ArrayList<>(kind == DockLayoutKind.HOME ? SUGGESTED_HOME : SUGGESTED_WORKSPACE);
+        List<String> out = new ArrayList<>(kind == DockLayoutKind.HOME ? SUGGESTED_HOME
+            : kind == DockLayoutKind.ASSISTANT ? SUGGESTED_ASSISTANT : SUGGESTED_WORKSPACE);
         if (editing == null) return out;
         for (DockRow row : editing.rows()) {
             if (row.frequentPage()) out.remove("block:" + DockBlock.FREQUENT_APPS.id());
@@ -124,10 +130,11 @@ public final class DockPickerCatalogue {
 
     /**
      * Whether {@code block} is offered for adding into {@code editing} of {@code kind}: each only
-     * while the layout holds none of it.
+     * while the layout holds none of it, and the model on the Assistant's Dock alone.
      */
     static boolean addable(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
                                    @NonNull DockBlock block) {
+        if (block == DockBlock.MODEL && kind != DockLayoutKind.ASSISTANT) return false;
         return editing == null || !placed(editing, block);
     }
 

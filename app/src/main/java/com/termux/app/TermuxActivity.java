@@ -1516,6 +1516,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public boolean launcherKeyboard() { return isInAppKeyboardEnabled(); }
         @Override public com.termux.app.window.FramePipeline frames() { return mFrames; }
+        @Override public com.termux.app.page.PageDock dock() { return mPageDock; }
         @Override public com.termux.app.chrome.DeclaredSlabs glassSlabs() {
             // Null before the pages and the glass service exist: the page then draws the stored frame.
             final com.termux.app.page.Pages pages = mPages;
@@ -15036,8 +15037,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 && mLastWallPage == com.termux.app.page.PageKind.ASSISTANT;
         }
         @Override public boolean crossing() { return mPageSlide.running(); }
-        @Override public boolean ridingKeyboard() { return mControlBarLayout.ridingKeyboard(); }
-        @Override public int rideFloorPx() { return mControlBarLayout.rideFloorAbovePx(); }
+        @Override public boolean ridingKeyboard() { return mControlBarLayout.carriesPage(); }
+        @Override public int rideFloorPx() { return mControlBarLayout.pageFloorAbovePx(); }
         @Override public float drawnOutlineTopAbovePx() {
             return mControlBarLayout.drawnOutlineTopAbovePx();
         }
@@ -15052,6 +15053,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** {@link #controlBarTopInsetPx}, made once: the pages' rooms read it on every rest. */
     private final com.termux.app.controlbar.ControlBarPlacement.BarTop mControlBarTopOfStack =
         this::controlBarTopInsetPx;
+    /** The same over the Assistant's own Dock. */
+    private final com.termux.app.controlbar.ControlBarPlacement.BarTop mAssistantDockTop =
+        this::assistantDockTopInsetPx;
+    /** What the Assistant's page stands in its Dock. */
+    private final com.termux.app.controlbar.PageDockLink mPageDock = new com.termux.app.controlbar.PageDockLink();
+
+    private int assistantDockTopInsetPx(int stackPx, boolean keyboardUp) {
+        return mControlBarLayout == null ? controlBarTopInsetPx(stackPx, keyboardUp) : mControlBarLayout.pageTopInsetPx(stackPx,
+            keyboardUp, com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT);
+    }
 
     /** {@code place}'s wall inset at its own rest, under the bar where it stands under one. */
     private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind place) {
@@ -15063,7 +15074,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : mControlBarLayout.besideHomePages()))
             return com.termux.app.place.PageRoom.wallInsetPx(room, mBottomKeptPx);
         return com.termux.app.controlbar.ControlBarPlacement.wallPageInsetPx(room, mBottomKeptPx,
-            keyboardUp, mControlBarTopOfStack);
+            keyboardUp, place == com.termux.app.page.PageKind.ASSISTANT ? mAssistantDockTop : mControlBarTopOfStack);
     }
 
     /**
@@ -25371,6 +25382,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.pairKeyboardGrip(keyboardGrip());
         syncKeyboardGrip();
         installAzJoinedRow(host);
+        mPageDock.attach(mControlBar, host);
         mControlBar.setFullScreenHost(new com.termux.app.controlbar.ControlBar.FullScreenHost() {
             @Override public void onFullScreenChanged(boolean fullScreen) {
                 // In the pass the desktop rendered it: the Workspaces are given or lose the bar's room
@@ -25955,6 +25967,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public int cutoutClearPx(int cutoutPx) {
             return trmxCutoutClearPx(cutoutPx);
+        }
+
+        @Override public void assistantBesideBar(int leftPx, int rightPx) {
+            if (mPaneWallController != null) mPaneWallController.wall().setAssistantSideInsetPx(leftPx, rightPx);
         }
 
         @Override public void pagesBesideBar(int leftPx, int rightPx) {
@@ -28093,6 +28109,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             }
             return mPaneWallController != null && mPaneWallController.goTo(page);
+        }
+
+        @Override public boolean assistant(@NonNull String tool) {
+            if (mPaneWallController == null) return false;
+            openAssistant();
+            View page = mPaneWallController.assistantView();
+            return page instanceof com.termux.app.assistant.AssistantPageView
+                && ((com.termux.app.assistant.AssistantPageView) page).dockAction(tool);
         }
 
         @Override @Nullable public TerminalSession openCommandPane(

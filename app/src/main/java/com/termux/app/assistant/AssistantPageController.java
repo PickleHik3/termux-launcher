@@ -23,6 +23,7 @@ import androidx.annotation.Nullable;
 import androidx.core.app.ActivityCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 import com.termux.R;
 import com.termux.ai.TaiFunction;
@@ -34,6 +35,7 @@ import com.termux.app.notice.AppNoticeHostView;
 import com.termux.ai.FirstUse;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.page.Page;
+import com.termux.app.page.PageDock;
 import com.termux.app.page.PageHost;
 import com.termux.terminal.TerminalSession;
 import com.termux.app.ReducedMotion;
@@ -118,6 +120,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable private SettingsRegistry deviceRegistry;
     private final View page;
     private final PageHost host;
+    /** What the page has of the Dock; null where it stands without one. */
+    @Nullable private final PageDock dock;
     private final Page self;
     private final AssistantChatView chatView;
     private final AssistantChatsView chatsView;
@@ -194,6 +198,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         faceViews.bindBot(bot);
         this.page = page;
         this.host = host;
+        dock = host.dock();
         this.self = self;
         this.chatView = chatView;
         this.chatsView = chatsView;
@@ -207,7 +212,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             : new Conversation(AssistantChatStore.getInstance(app), engine, Conversation.memoryIn(prefs()),
                 window::servingWindowTokens, io, main::post, System::currentTimeMillis);
         this.conversation.setObserver(this);
-        offers = new AssistantOffersController(app, chatView.offers(), prefs(), io, new AssistantOffersController.Host() {
+        offers = new AssistantOffersController(app, chatView.composer()::setOffer, prefs(), io, new AssistantOffersController.Host() {
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { AppNotice.show(context, message); }
         });
@@ -391,7 +396,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     private void render() {
         Conversation.Snapshot snap = conversation.snapshot();
-        chatView.setChatsAsk(snap.asksElsewhere);
+        if (dock != null) dock.setChatsWait(snap.asksElsewhere);
         // How it ended is being read: drawn now, the answer would lose its last words and stand as stopped for a moment.
         if (snap.ending) return;
         AssistantRows.Context rc = new AssistantRows.Context();
@@ -423,6 +428,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         written = snap.generatingId;
         writtenIn = snap.chatId;
         rc.unfolded = unfolded;
+        answerNotice = answerNotice(snap, rc.offerE2b);
+        rowsLeaveOut = rc.saidInField = saidInField();
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
         forceFollow = false;
         chatView.adapter().submit(rows);
@@ -431,9 +438,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateScreen();
         if (follow) chatView.followSoon();
         else chatView.updateJump();
-        chatView.setNewChatEnabled(!rows.isEmpty());
         chatView.composer().setGenerating(snap.generatingHere);
         renderShares();
+        AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
+        chatView.composer().setQuestion(asked == null ? null
+            : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName));
         makeRoomToAnswer(snap);
         updateChip();
         updateNotice();
@@ -474,8 +483,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         conversation.send(context.getString(R.string.assistant_missed_question));
     }
 
-    @Override
-    public void sendNotifications(long messageId, boolean sends) {
+    private void sendNotifications(long messageId, boolean sends) {
         notifications.setSends(sends);
         offerSummary();
         retry(messageId);
@@ -544,10 +552,14 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void onShareTerminal() {
+    public void onShareTerminal(@NonNull View at) {
+        shareTerminal(AssistantPopupCard.Anchor.of(at));
+    }
+
+    private void shareTerminal(@NonNull AssistantPopupCard.Anchor at) {
         AssistantModelStatus.Snapshot model = snapshot;
         sharePicker.show(AssistantShells.shared().toShare(sharingChat()),
-            model == null ? "" : modelName(model.defaultModel.modelId, false), chatView.composer(), palette, terminal -> {
+            model == null ? "" : modelName(model.defaultModel.modelId, false), context, at, palette, terminal -> {
                 AssistantShells.shared().share(sharingChat(), terminal);
                 renderShares();
             });
@@ -560,7 +572,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         renderShares();
     }
 
-    /** The status line above the composer: loading, thinking or responding while an answer is in progress. */
+    /** The quiet line under the chat: loading, waiting or thinking, until the answer has a word or a step. */
     private void updateAnswerStatus(@NonNull Conversation.Snapshot snap) {
         AssistantModelStatus.Snapshot model = snapshot;
         AssistantModelStatus.Kind kind = model == null ? AssistantModelStatus.Kind.NONE : model.defaultModel.state.kind;
@@ -718,19 +730,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         moodDoneId = messageId;
     }
 
-    /** The screen from {@link AssistantScreen}; the header, hero, title and composer follow it, each only on a change. */
+    /** The screen from {@link AssistantScreen}; the empty chat follows it, only on a change. */
     private void updateScreen() {
         AssistantScreen.State next = screen.state();
         if (next != appliedScreen) {
             appliedScreen = next;
             faceViews.setScreen(next);
         }
-        setTitleFor(next);
-    }
-
-    private void setTitleFor(@NonNull AssistantScreen.State s) {
-        chatView.setTitle(!s.chatTitle ? context.getString(R.string.assistant_title)
-            : conversation.title().isEmpty() ? context.getString(R.string.assistant_chat_title_new) : conversation.title());
     }
 
     /** What the controller hears of the engine: the mood tag always, and (page away) each change that ticks the bot. */
@@ -886,20 +892,59 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         forceFollow = true;
     }
 
-    @Override
-    public void errorAction(@NonNull AssistantRows.Row row) {
-        if (row.error != null && AssistantRows.errorAction(row.error) == AssistantRows.ErrorAction.CHOOSE_MODEL) {
-            openModelMenu();
-        } else {
-            retry(row.messageId);
-        }
+    /** What can be done about the newest answer, over the field: it failed, or it asks about the notifications. */
+    @Nullable
+    private AssistantNoticeView.Content answerNotice;
+    /** The answer it is about; the one whose failure the user closed; and the one the thread left out for it. */
+    private long answerNoticeId, closedFailure, rowsLeaveOut;
+
+    /** The answer the field speaks for now; 0 while something of the page's own goes before it. */
+    private long saidInField() {
+        return answerNotice == null || composerNotice != null || modelNotice() != null ? 0L : answerNoticeId;
     }
 
-    @Override
-    public void useE2b(@NonNull AssistantRows.Row row) {
+    @Nullable
+    private AssistantNoticeView.Content answerNotice(@NonNull Conversation.Snapshot snap, boolean offerE2b) {
+        AssistantMessage last = snap.messages.isEmpty() || !snap.pending.isEmpty() ? null : snap.messages.get(snap.messages.size() - 1);
+        if (last == null || last.isUser() || last.id == snap.generatingId || last.id == closedFailure) return null;
+        answerNoticeId = last.id;
+        AssistantMissed missed = last.missed();
+        if (missed != null && missed.kind == AssistantMissed.Kind.ASKS) {
+            return new AssistantNoticeView.Content(last.text, context.getString(R.string.assistant_missed_ask_note), -1, false,
+                context.getString(R.string.assistant_missed_keep), () -> sendNotifications(last.id, false),
+                context.getString(R.string.assistant_missed_send), () -> sendNotifications(last.id, true), false);
+        }
+        if (!AssistantMessage.STATE_ERROR.equals(last.state)) return null;
+        AssistantRows.ErrorKind kind = AssistantRows.errorKind(last.errorCode);
+        boolean e2b = kind == AssistantRows.ErrorKind.MEMORY && offerE2b;
+        boolean choose = AssistantRows.errorAction(kind) == AssistantRows.ErrorAction.CHOOSE_MODEL;
+        return new AssistantNoticeView.Content(context.getString(AssistantRows.errorTitle(kind)), errorBody(kind, last, offerE2b), -1, true,
+            e2b ? context.getString(R.string.assistant_use_e2b) : null, e2b ? () -> useE2b(last.id) : null,
+            context.getString(choose ? R.string.assistant_choose_model : R.string.assistant_try_again),
+            choose ? this::openModelMenu : () -> retry(last.id), false).closes(() -> {
+                closedFailure = last.id;
+                render();
+            });
+    }
+
+    @NonNull
+    private String errorBody(@NonNull AssistantRows.ErrorKind kind, @NonNull AssistantMessage failed, boolean offerE2b) {
+        if (kind == AssistantRows.ErrorKind.SAID) return AssistantMessage.serverWords(failed.errorCode == null ? "" : failed.errorCode);
+        long now = System.currentTimeMillis();
+        long liftsAt = kind == AssistantRows.ErrorKind.FREE_LIMIT && failed.errorCode != null ? AssistantMessage.freeLimitLiftsAt(failed.errorCode) : 0L;
+        // A time today, else a date: a limit that lifts tomorrow does not read as later today.
+        if (liftsAt > now) {
+            return context.getString(R.string.assistant_error_free_limit_body_at, android.text.format.DateUtils.formatSameDayTime(liftsAt, now,
+                java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT));
+        }
+        int body = AssistantRows.errorBody(kind, offerE2b);
+        return body == 0 ? "" : context.getString(body);
+    }
+
+    private void useE2b(long messageId) {
         status.setDefaultAssistantModel(AssistantModelStatus.MODEL_E2B, r -> {
             failures.remove(AssistantModelStatus.MODEL_E4B);
-            status.load(l -> conversation.retry(row.messageId));
+            status.load(l -> conversation.retry(messageId));
         });
     }
 
@@ -932,7 +977,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
+    public void onAnswer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
         // Also from the middle of a long command: what it leads to stands at the end.
         forceFollow |= AssistantApprovals.shared().answer(messageId, step, answer);
     }
@@ -1015,9 +1060,53 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     // ------------------------------------------------------------------------- chats
 
+    /** What the Dock's buttons and its model do on this page; false for an action that is not the page's. */
+    boolean dockAction(@NonNull String tool) {
+        switch (tool) {
+            case LauncherToolRegistry.TOOL_ASSISTANT_CHATS:
+                if (screen.chatsOpen()) closeChats();
+                else openChats();
+                return true;
+            case LauncherToolRegistry.TOOL_ASSISTANT_NEW_CHAT:
+                onNewChat();
+                return true;
+            case LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL:
+                shareTerminal(onDock(tool));
+                return true;
+            case LauncherToolRegistry.TOOL_ASSISTANT_MODEL:
+                openModelMenu();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Where the Dock has {@code tool}, or the field where it does not; a card stands over the field either way. */
+    @NonNull
+    private AssistantPopupCard.Anchor onDock(@NonNull String tool) {
+        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer());
+        android.graphics.Rect over = new android.graphics.Rect();
+        return out -> {
+            boolean stands = field.inWindow(over);
+            if (dock == null || !dock.inWindow(tool, out)) {
+                out.set(over);
+                return stands;
+            }
+            // Beside a side Dock the field is on the page.
+            if (stands && over.bottom <= out.top && over.left <= out.left && over.right >= out.right) out.top = over.top;
+            return true;
+        };
+    }
+
+    /** A new chat; from one that is still empty, the field to write in it. */
     @Override
     public void onNewChat() {
+        boolean fresh = chatView.isEmptyShown() && !screen.chatsOpen();
         if (screen.chatsOpen()) closeChats();
+        if (fresh) {
+            chatView.composer().field().requestFocus();
+            return;
+        }
         leaveChat();
         conversation.newChat();
     }
@@ -1044,11 +1133,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private void leaveChat() {
         bot.endSpeech();
         bot.setLook(null);
-    }
-
-    @Override
-    public void onChats() {
-        openChats();
     }
 
     boolean chatsOpen() { return screen.chatsOpen(); }
@@ -1233,14 +1317,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
     }
 
+    /** The model's name and how far on it is: in the Dock, and in the field while it stands there alone. */
     private void updateChip() {
         AssistantModelStatus.Snapshot snap = snapshot;
-        if (snap == null) {
-            chatView.setChip(AssistantModelPresenter.Chip.NO_MODEL, "");
-            return;
-        }
-        chatView.setChip(AssistantModelPresenter.chip(snap),
-            modelName(snap.defaultModel.modelId, true));
+        AssistantModelPresenter.Chip chip = snap == null ? AssistantModelPresenter.Chip.NO_MODEL : AssistantModelPresenter.chip(snap);
+        PageDock.Model state = chip == AssistantModelPresenter.Chip.READY ? PageDock.Model.READY
+            : chip == AssistantModelPresenter.Chip.LOADING ? PageDock.Model.BUSY
+            : chip == AssistantModelPresenter.Chip.NOT_LOADED ? PageDock.Model.IDLE : PageDock.Model.NONE;
+        String name = snap == null ? "" : modelName(snap.defaultModel.modelId, true);
+        chatView.composer().setModel(name, state);
+        if (dock != null) dock.setModel(name, state);
     }
 
     /** A remote model by its readable name; a local one by its full or short name. */
@@ -1252,7 +1338,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void updateNotice() {
-        chatView.notice().show(composerNotice != null ? composerNotice : modelNotice());
+        AssistantNoticeView.Content model = composerNotice == null ? modelNotice() : null;
+        chatView.composer().setNotice(composerNotice != null ? composerNotice : model != null ? model : answerNotice);
+        // The thread says what the field no longer does, and the other way round.
+        if (saidInField() != rowsLeaveOut) render();
     }
 
     @Nullable
@@ -1316,10 +1405,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                     percent >= 0 ? context.getString(R.string.assistant_notice_percent, percent) : "", Math.max(percent, 0), false,
                     null, null, context.getString(R.string.assistant_cancel), () -> cancelDownload(def.modelId), false);
             }
-            case LOADING:
-                if (!conversation.hasWaiting()) return null;
-                return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_loading_title, name),
-                    context.getString(R.string.assistant_notice_loading_body), -1, false, null, null, null, null, false);
             default:
                 return null;
         }
@@ -1348,18 +1433,22 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     // ------------------------------------------------------------------- model menu
 
     @Override
-    public void onChip() {
-        openModelMenu();
+    public void onModel(@NonNull View at) {
+        openModelMenu(AssistantPopupCard.Anchor.of(at));
     }
 
     private void openModelMenu() {
+        openModelMenu(onDock(LauncherToolRegistry.TOOL_ASSISTANT_MODEL));
+    }
+
+    private void openModelMenu(@NonNull AssistantPopupCard.Anchor at) {
         AssistantModelStatus.Snapshot snap = snapshot;
         if (snap == null || modelMenu.isShowing()) return;
         Context app = context.getApplicationContext();
         TaiRemoteSettings settings = new TaiRemoteSettings(app);
         String address = settings.baseUrl();
         if (!address.equals(onlineModelsOf)) onlineModels = null;
-        modelMenu.show(chatView.modelAnchor(), snap, online(settings), palette);
+        modelMenu.show(context, at, snap, online(settings), palette);
         if (!settings.isConfigured()) return;
         askService(() -> {
             List<String> ids = TaiRemoteProvider.clientFor(app, new TaiRemoteSettings(app).connection()).listModels().ids;
@@ -1459,6 +1548,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onFieldFocused(boolean focused) {
+        // It writes in the chat, so the list over that one goes.
+        if (focused && screen.chatsOpen()) closeChats();
         screen.setFieldFocused(focused);
         updateFace();
         typingFocusChanged(focused);
@@ -1538,19 +1629,17 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         };
         if (!asked || rationale) {
             composerNotice = new AssistantNoticeView.Content(context.getString(R.string.assistant_mic_title),
-                context.getString(R.string.assistant_mic_body), -1, false,
-                context.getString(R.string.assistant_not_now), notNow,
+                context.getString(R.string.assistant_mic_body), -1, false, null, null,
                 context.getString(R.string.assistant_mic_allow), () -> {
                     prefs().edit().putBoolean(KEY_MIC_ASKED, true).apply();
                     Activity a = activity();
                     if (a == null) return;
                     micRequestPending = true;
                     ActivityCompat.requestPermissions(a, new String[] {Manifest.permission.RECORD_AUDIO}, REQUEST_MIC);
-                }, false);
+                }, false).closes(notNow);
         } else {
             composerNotice = new AssistantNoticeView.Content(context.getString(R.string.assistant_mic_off_title),
-                context.getString(R.string.assistant_mic_off_body), -1, false,
-                context.getString(R.string.assistant_not_now), notNow,
+                context.getString(R.string.assistant_mic_off_body), -1, false, null, null,
                 context.getString(R.string.assistant_open_settings), () -> {
                     Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", context.getPackageName(), null));
@@ -1559,7 +1648,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                         context.startActivity(intent);
                     } catch (RuntimeException ignored) {
                     }
-                }, false);
+                }, false).closes(notNow);
         }
     }
 
@@ -1578,12 +1667,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         boolean never = need.stand == FirstUse.Stand.NEVER;
         composerNotice = new AssistantNoticeView.Content(context.getString(never
                 ? R.string.first_use_dictation_never : R.string.first_use_dictation_title),
-            never ? "" : FirstUse.dictationBody(context, need), -1, false,
-            context.getString(R.string.assistant_not_now), close,
+            never ? "" : FirstUse.dictationBody(context, need), -1, false, null, null,
             never ? null : context.getString(R.string.assistant_download), never ? null : () -> {
                 close.run();
                 FirstUse.download(context, TaiFunction.VOICE_TYPING);
-            }, true);
+            }, true).closes(close);
     }
 
     private void hideKeyboard() {

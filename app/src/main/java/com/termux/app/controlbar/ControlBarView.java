@@ -931,6 +931,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private static final int TOUCH_PINNED = 3;
     private static final int TOUCH_READING = 4;
     /** What a tap on the Text size item runs. */
+    static final String MODEL_ACTION = com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_MODEL;
     private static final String TEXT_SIZE_ACTION = com.termux.app.controlbar.dock.DockLayoutText.TEXT_SIZE_ACTION;
     /** The readings card page of the status item touched; null for an item with none (#494). */
     @Nullable private ReadingKind mReadingGlyph;
@@ -1071,6 +1072,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mReadingDrawer.setSkyDrawable(new com.termux.app.statusbar.WeatherIconDrawable(context));
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
             icon(R.drawable.ic_ms_speed));
+        mModelDrawer = new DockModelDrawer(mKit, mTools, icon(R.drawable.ic_assistant_chevron));
+        mReadingDrawer.setModelArt(mModelDrawer, icon(R.drawable.ic_ms_smart_toy));
         mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
         mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
             context.getString(R.string.dock_item_gpu), context.getString(R.string.dock_item_battery));
@@ -2043,6 +2046,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // What is under a finger may be gone or another: every gesture ends with nothing run.
         cancelGestures();
         boolean frequentComes = frequentPageComes(rows);
+        mFieldGrows = rows.fieldDp() > 0f && mButtonRows.fieldDp() > 0f && rows.fieldDp() != mButtonRows.fieldDp();
         mButtonRows = rows;
         mReadingDrawer.setPlayerLeaves(rows.playerLeaves());
         mRail.toStart();
@@ -2053,6 +2057,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A layout that lost the page in front shows its first.
         mDockPage = DockPages.pageOf(mDockPage, mDockPages);
         retargetMorph(false);
+        mFieldGrows = false;
         place();
         turnFrequentPage(frequentComes);
         if (glide && mGlide.begin(before, gridPieces(), plates, mButtonPills, rules, mButtonDividers)) startGlide();
@@ -2775,7 +2780,130 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** {@link #placement()} with a keyboard up or down ({@code typing}). */
     DockPlacement.Case placement(boolean typing) {
-        return mButtonRows.placement(typing);
+        // A side Dock has no field: with no row either there is nothing of it.
+        return mKit.form.isRail() && mButtonRows.gridRows(typing).isEmpty() ? DockPlacement.Case.EMPTY
+            : mButtonRows.placement(typing);
+    }
+
+    // ---- a page's field over the rows (PageDock) --------------------------------------------------
+
+    /** The field over the rows, as the bar sees it. */
+    interface FieldOver {
+        /** The card's edge is somewhere else on this frame. */
+        void edgeMoved();
+        /** Its height, px; 0 with nothing lent. */
+        int heightPx();
+        /** How far it shows, 0 to 1. */
+        float shown();
+    }
+
+    /** Null without a field. */
+    @Nullable private FieldOver mField;
+    /** Only the field took another height: the card's edge moves there, whatever Home's fold does. */
+    private boolean mFieldGrows;
+    /** The card's height moves for the field's sake ({@link #fieldMoves}). */
+    private boolean mFieldMoves;
+
+    /** Whether the card is on its way to another height because the field took one. */
+    boolean fieldMoves() {
+        return mFieldMoves && morphing();
+    }
+
+    /** Whether the card shows no row under the page's field, as while typing. */
+    boolean fieldAlone() {
+        return mButtonRows.gridRows(placedTyping()).isEmpty();
+    }
+
+    void setField(@Nullable FieldOver field) {
+        mField = field;
+        invalidate();
+    }
+
+    /**
+     * The field's plate, from just under the card's edge down to the field's foot: as the card goes to another
+     * height the plate goes with it, over a field that is that tall already.
+     */
+    private void drawFieldPlate(@NonNull Canvas canvas) {
+        float shown = mField == null || mStaged || mKit.form.isRail() ? 0f : mField.shown();
+        if (shown <= 0f || mField.heightPx() <= 0 || !drawsFieldPlate()) return;
+        float top = fieldEdgePx(), foot = fieldTopPx(mField.heightPx()) + mField.heightPx(), side = dp(SIDE_PAD_DP);
+        if (foot <= top) return;
+        int save = canvas.save();
+        canvas.translate(side, top);
+        if (shown < 1f) canvas.saveLayerAlpha(0f, 0f, getWidth() - 2 * side, foot - top, Math.round(255f * shown));
+        drawFieldPlate(canvas, Math.round(getWidth() - 2 * side), Math.round(foot - top));
+        canvas.restoreToCount(save);
+    }
+
+    /** Where the plate starts under the card's edge as it is drawn, own px. */
+    float fieldEdgePx() {
+        return outlineTopPx() + dp(ControlBarPlacement.PAD_DP);
+    }
+
+    /** What the field wears: the bar's ink and accent at a page's rest, or the case's once its plastic is in. */
+    interface FieldInks {
+        void wear(int ink, int accent);
+    }
+
+    @Nullable private FieldInks mFieldInks;
+    private int mFieldInk;
+    private int mFieldAccent;
+
+    void setFieldInks(@Nullable FieldInks inks) {
+        mFieldInks = inks;
+        mFieldInk = 0;
+        tellFieldInks();
+    }
+
+    /** Never a crossing's blend: the field is made of views, which take their colours once. */
+    private void tellFieldInks() {
+        if (mFieldInks == null || mRestInk == 0) return;
+        int ink = mKit.keptInk(mRestInk), accent = mKit.keptAccent();
+        if (ink == mFieldInk && accent == mFieldAccent) return;
+        mFieldInk = ink;
+        mFieldAccent = accent;
+        mFieldInks.wear(ink, accent);
+    }
+
+    /** The plate the field stands on, as a group of the rows has one: {@code width} by {@code height}, its corner one line's. */
+    void drawFieldPlate(@NonNull Canvas canvas, int width, int height) {
+        mFieldPlate.set(0f, 0f, width, height);
+        mKit.capsule.draw(canvas, mFieldPlate, pieceCornerPx(topCornerPx(), dp(FIELD_LINE_DP)), mKit.capsuleBacking, mKit.ink,
+            CapsuleLook.Role.TOOLS);
+    }
+
+    /** False in a case's plastic, which is the plate of all that stands on it. */
+    boolean drawsFieldPlate() {
+        com.termux.app.chrome.RetroCaseSkin skin = mKit.plastic();
+        return skin == null || !skin.hides();
+    }
+
+    @NonNull private final RectF mFieldPlate = new RectF();
+    /** The field's height with one line in it. */
+    static final float FIELD_LINE_DP = 48f;
+
+    /**
+     * Where the field's top is, own px, for a field {@code heightPx} tall. It hangs from the card's edge while
+     * that rides the keyboard or moves between two pages' Docks; else it stands on the rows, and the edge
+     * comes after it.
+     */
+    float fieldTopPx(int heightPx) {
+        if (ridesRows() || placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
+            return outlineTopPx() + dp(ControlBarPlacement.PAD_DP);
+        }
+        return roomTopPx() + dp(ControlBarPlacement.PAD_DP + mButtonRows.fieldDp()) - heightPx;
+    }
+
+    /** The rows show under the field alone, which hangs over them as the card opens or closes. */
+    private void cutUnderField(@NonNull Canvas canvas, float top) {
+        float field = dp(mButtonRows.fieldDp());
+        if (field <= 0f || mStaged) return;
+        canvas.clipRect(0f, fieldTopPx(Math.round(field)) + field - top, getWidth(), getHeight() - top);
+    }
+
+    /** Home's two layouts change places: the leaving items fade as the card goes to the other's height. */
+    void changeHomeLayout() {
+        if (mRows != null && mRows.home && !mStaged && !mKit.form.isRail()) beginPlaceMove();
     }
 
     /** A key has somewhere to go now, or none has: keys are dimmed without one. Redraws only. */
@@ -5305,6 +5433,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mKit.followCase();
         if (mClockArt != null) mClockArt.setInk(mKit.keptInk(mRestInk));
         int kept = mKit.keptAccent();
+        // Told after this frame: the field's views may ask for a layout, and this may be a draw.
+        if (mFieldInks != null && (mFieldInk != mKit.keptInk(mRestInk) || mFieldAccent != kept)) post(this::tellFieldInks);
         if (kept == mDeckAccent) return;
         mDeckAccent = kept;
         // The bead and the plain dot wear the accent: the deck is recorded again.
@@ -5563,7 +5693,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // morph lands at once. A morph out of the fold (the palette) starts where it is drawn.
             // Coming from a Workspace, whose dock is one row too, is neither.
             // A row that comes or goes by itself is no fold: the height moves there from where it stands.
-            boolean fromFold = wasHome && !moving && !mRowMoves && foldState(before);
+            boolean fromFold = wasHome && !moving && !mRowMoves && !mFieldGrows && foldState(before);
             boolean fold = fromFold && foldState(state);
             if (!fold && fromFold && mMorph.doneAt(now)) {
                 mMorph = new ControlBarMorph.Run(ControlBarFold.heightPx(twoRowsRoomPx(),
@@ -5575,6 +5705,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 || (moving && mPlaceFade);
             // Between Home and a Workspace the dock's height runs on the emphasized curve (#489).
             mMorph.retarget(target, now, jump, moving ? PlaceMorph.CURVE : null);
+            mFieldMoves = !jump && (mFieldGrows || mFieldMoves);
             if (jump) endMorphDrawing();
             if (!mMorph.doneAt(now)) postMorphFrame();
         }
@@ -6002,6 +6133,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     public void invalidateOutline() {
         super.invalidateOutline();
         syncGlassTop();
+        if (mField != null) mField.edgeMoved();
     }
 
     @Override
@@ -6175,7 +6307,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         } else if (mKit.form.isRail()) {
             placeGridRail(rows, width, height);
         } else {
-            placeGrid(rows, width, dp(ControlBarPlacement.PAD_DP), dp(SIDE_PAD_DP), dp(SIDE_PAD_DP));
+            placeGrid(rows, width, dp(ControlBarPlacement.PAD_DP + mButtonRows.underFieldDp(placedTyping())), dp(SIDE_PAD_DP), dp(SIDE_PAD_DP));
         }
     }
 
@@ -6791,6 +6923,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         drawSheetSeams(canvas);
         if (mRows == null) return;
+        drawFieldPlate(canvas);
         if (mPlaceStartMs >= 0L) {
             long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
             if (mSnapShown && placeMoving(now) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
@@ -6819,6 +6952,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             canvas.restoreToCount(save);
             return;
         }
+        cutUnderField(canvas, top);
         drawContent(canvas);
         canvas.restoreToCount(save);
     }
@@ -7179,6 +7313,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
             String time = clock ? mClock.text() : "";
             mReadingDrawer.beginItems();
+            mReadingDrawer.setLineEndPx(getWidth() - dp(SIDE_PAD_DP));
             mReadingDrawer.fitLines(mStatusItems, mGlyphs, mDotPackages.size());
             for (int i = 0; i < items; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
@@ -7302,6 +7437,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (inside(plate, cell)) return holdsReadingsOnly(plate);
         }
         return false;
+    }
+
+    @NonNull private final DockModelDrawer mModelDrawer;
+
+    /** A chat of the Assistant's waits for the user: its button's dot. */
+    void setChatsWait(@Nullable Boolean wait) {
+        String waits = Boolean.TRUE.equals(wait) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_CHATS : null;
+        if (mButtonDrawer.setWaits(waits) | mTurnDrawer.setWaits(waits)) invalidate();
+    }
+
+    /** What the model item says. */
+    void setDockModel(@NonNull DockModel model) {
+        if (model.equals(mModelDrawer.model())) return;
+        mModelDrawer.set(model, model.shown(getContext()));
+        if (mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.MODEL)) invalidate();
     }
 
     /** What the Notifications item lists beyond the bell, as last read. */
@@ -8291,6 +8441,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return cell != null && cellInWindow(cell, out);
     }
 
+    /** Where {@code block}'s item stands in the window; false when it is not on the Dock. */
+    boolean itemInWindow(@NonNull com.termux.app.controlbar.dock.DockBlock block, @NonNull Rect out) {
+        for (int i = 0; i < mStatusItems.count(); i++) {
+            StatusItemCells.Cell cell = mStatusItems.get(i);
+            if (cell.block == block) return cellInWindow(viewCell(cell.rect), out);
+        }
+        return false;
+    }
+
     private boolean cellInWindow(@NonNull Rect cell, @NonNull Rect out) {
         int[] at = new int[2];
         getLocationInWindow(at);
@@ -8321,6 +8480,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.widthDp, item.lines, x, y));
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
+        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.MODEL) {
+            mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(MODEL_ACTION), false);
         } else if (kind != null) {
             mListener.onReading(this, kind);
         }
@@ -9693,6 +9854,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (isItemNode(id)) {
             StatusItemCells.Cell item = itemOfNode(id);
             if (item == null) return null;
+            if (item.block == com.termux.app.controlbar.dock.DockBlock.MODEL) return mModelDrawer.model().spoken(context);
             String clock = item.block == com.termux.app.controlbar.dock.DockBlock.CLOCK ? mClock.text() : "";
             return StatusItemSpeech.of(context, item.block, mGlyphs, clock, mDotPackages.size());
         }

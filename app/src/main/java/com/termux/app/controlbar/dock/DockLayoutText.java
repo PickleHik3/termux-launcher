@@ -616,12 +616,15 @@ public final class DockLayoutText {
             } else {
                 problem(linuxKey, "Missing: write \"follow\" to share Terminal's arrangement, or its own lines.");
             }
+            // A file from before the Assistant's page had a Dock says nothing of it: it stands as it ships.
+            boolean stated = mFallback != null || hasLinesUnder(PREFIX + DockLayoutKind.ASSISTANT.id() + ".");
+            DockLayout assistant = stated ? readLayout(DockLayoutKind.ASSISTANT) : DockLayoutDefaults.assistant();
             reportUnused();
-            if (!mProblems.isEmpty() || home == null || terminal == null || (!linked && linux == null && mFallback == null)) {
+            if (!mProblems.isEmpty() || assistant == null || home == null || terminal == null || (!linked && linux == null && mFallback == null)) {
                 return new Result(null, mProblems);
             }
             DockLayouts layouts = new DockLayouts(paletteOnce(home), paletteOnce(terminal),
-                linked ? null : linux == null ? null : paletteOnce(linux), mDefined);
+                linked ? null : linux == null ? null : paletteOnce(linux), paletteOnce(assistant), mDefined);
             for (DockLimits.Problem found : DockLimits.all(layouts)) {
                 mProblems.add(new Problem(idOf(found, layouts), describe(found)));
             }

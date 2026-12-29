@@ -2,23 +2,30 @@ package com.termux.app.assistant;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.widget.ImageViewCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.termux.R;
 import com.termux.app.notice.NoticeButtons;
 
 /**
- * The one notice above the composer (sheets 02.9, 02.10, 03.8 and 04): no model, downloading,
- * loading, a model failure, and the microphone and speech-model asks. One view with a few content
- * states; it is told what to say and says nothing of its own. Opaque in both glass modes.
+ * What the page says over the text field ({@link AssistantComposer}): a missing or failed model, a download, an
+ * answer that failed, the microphone's ask, one of the app's own offers. A line with its button and a × where
+ * that is all of it; with more to say, the words over their buttons. It is told what to say and says nothing of
+ * its own, and it has no ground: the field's plate is under it.
  */
 final class AssistantNoticeView extends LinearLayout {
 
@@ -33,8 +40,11 @@ final class AssistantNoticeView extends LinearLayout {
         @Nullable final String primaryLabel;
         @Nullable final Runnable secondary;
         @Nullable final Runnable primary;
-        /** The primary button is the filled one (4.1's Download); otherwise tonal or outlined. */
+        /** The primary button is the filled one (Download); otherwise the quieter. */
         final boolean primaryFilled;
+        /** "Not now", as a × at the end of the first line; null for what goes by itself. */
+        @Nullable Runnable close;
+        @DrawableRes int icon;
 
         Content(@NonNull String title, @NonNull String body, int progress, boolean error,
                 @Nullable String secondaryLabel, @Nullable Runnable secondary,
@@ -48,40 +58,79 @@ final class AssistantNoticeView extends LinearLayout {
             this.primaryLabel = primaryLabel;
             this.primary = primary;
             this.primaryFilled = primaryFilled;
+            icon = error ? R.drawable.ic_assistant_error : 0;
+        }
+
+        @NonNull
+        Content closes(@NonNull Runnable close) {
+            this.close = close;
+            return this;
+        }
+
+        @NonNull
+        Content withIcon(@DrawableRes int icon) {
+            this.icon = icon;
+            return this;
         }
 
         /** The words and shape, without the actions. */
         boolean sameFace(@Nullable Content o) {
             return o != null && title.equals(o.title) && body.equals(o.body) && progress == o.progress
-                && error == o.error && primaryFilled == o.primaryFilled
+                && error == o.error && primaryFilled == o.primaryFilled && icon == o.icon
+                && (close == null) == (o.close == null)
                 && java.util.Objects.equals(secondaryLabel, o.secondaryLabel)
                 && java.util.Objects.equals(primaryLabel, o.primaryLabel);
         }
+
+        /** Said and answered on one line. */
+        boolean isLine() {
+            return body.isEmpty() && progress < 0 && secondaryLabel == null;
+        }
+
+        /** Its one button stands beside the title where that leaves the title enough ({@code wide}). */
+        boolean answersBeside(boolean wide) {
+            return secondaryLabel == null && (wide || body.isEmpty() && progress < 0);
+        }
     }
 
+    private final LinearLayout line;
+    private final ImageView icon;
     private final TextView title;
     private final TextView body;
     private final LinearProgressIndicator progress;
     private final NoticeButtons buttons;
     private final MaterialButton secondary;
     private final MaterialButton primary;
+    private final MaterialButton beside;
+    private final ImageButton close;
     @Nullable private Content shown;
-    @Nullable private Runnable secondaryAction;
-    @Nullable private Runnable primaryAction;
     private AssistantUi.Palette palette;
 
     AssistantNoticeView(@NonNull Context context, @NonNull AssistantUi.Palette palette) {
         super(context);
         this.palette = palette;
         setOrientation(VERTICAL);
-        int pad = AssistantUi.dp(context, 16);
-        setPadding(pad, pad, pad, pad);
+        line = new LinearLayout(context);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setMinimumHeight(AssistantUi.dp(context, 48));
+        icon = new ImageView(context);
+        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int size = AssistantUi.dp(context, 20);
+        LayoutParams ip = new LayoutParams(size, size);
+        ip.setMarginEnd(AssistantUi.dp(context, 10));
+        line.addView(icon, ip);
         title = AssistantUi.text(context);
+        title.setPadding(0, AssistantUi.dp(context, 6), 0, AssistantUi.dp(context, 6));
+        line.addView(title, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        beside = small(context);
+        LayoutParams bp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bp.setMarginStart(AssistantUi.dp(context, 8));
+        line.addView(beside, bp);
+        close = AssistantUi.iconButton(context, R.drawable.ic_assistant_close, R.string.assistant_not_now, 0, 20f, 40f);
+        line.addView(close, new LayoutParams(AssistantUi.dp(context, 40), AssistantUi.dp(context, 48)));
+        addView(line, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         body = AssistantUi.text(context);
-        addView(title, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LayoutParams bodyParams = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        bodyParams.topMargin = AssistantUi.dp(context, 4);
-        addView(body, bodyParams);
+        addView(body, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         progress = new LinearProgressIndicator(context);
         progress.setIndeterminate(false);
         progress.setMax(100);
@@ -91,24 +140,36 @@ final class AssistantNoticeView extends LinearLayout {
         progressParams.topMargin = AssistantUi.dp(context, 8);
         addView(progress, progressParams);
         buttons = new NoticeButtons(context);
-        secondary = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        primary = new MaterialButton(context);
-        LayoutParams btn = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        buttons.addView(secondary, btn);
-        LayoutParams btn2 = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        btn2.setMarginStart(AssistantUi.dp(context, 8));
-        buttons.addView(primary, btn2);
+        secondary = small(context);
+        primary = small(context);
+        buttons.addView(secondary, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LayoutParams pp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pp.setMarginStart(AssistantUi.dp(context, 8));
+        buttons.addView(primary, pp);
         LayoutParams buttonsParams = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        buttonsParams.topMargin = AssistantUi.dp(context, 8);
+        buttonsParams.topMargin = AssistantUi.dp(context, 4);
         addView(buttons, buttonsParams);
-        secondary.setOnClickListener(v -> {
-            if (secondaryAction != null) secondaryAction.run();
-        });
-        primary.setOnClickListener(v -> {
-            if (primaryAction != null) primaryAction.run();
-        });
+        secondary.setOnClickListener(v -> run(shown == null ? null : shown.secondary));
+        primary.setOnClickListener(v -> run(shown == null ? null : shown.primary));
+        beside.setOnClickListener(v -> run(shown == null ? null : shown.primary));
+        close.setOnClickListener(v -> run(shown == null ? null : shown.close));
         setVisibility(GONE);
         setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    }
+
+    private static void run(@Nullable Runnable action) {
+        if (action != null) action.run();
+    }
+
+    /** 34 dp to see, as tall as a finger to touch. */
+    @NonNull
+    private static MaterialButton small(@NonNull Context context) {
+        MaterialButton b = AssistantUi.pill(context);
+        int inset = AssistantUi.dp(context, 5), side = AssistantUi.dp(context, 14);
+        b.setInsetTop(inset);
+        b.setInsetBottom(inset);
+        b.setPadding(side, 0, side, 0);
+        return b;
     }
 
     void setPalette(@NonNull AssistantUi.Palette p) {
@@ -124,28 +185,31 @@ final class AssistantNoticeView extends LinearLayout {
     void show(@Nullable Content content) {
         if (content == null) {
             shown = null;
-            secondaryAction = null;
-            primaryAction = null;
             AssistantUi.setVisible(this, false);
             return;
         }
-        secondaryAction = content.secondary;
-        primaryAction = content.primary;
-        if (content.sameFace(shown) && getVisibility() == VISIBLE) {
-            shown = content;
-            return;
-        }
+        boolean same = content.sameFace(shown) && getVisibility() == VISIBLE;
+        // The actions are the newest's either way.
         shown = content;
-        int ink = content.error ? palette.onErrorContainer : palette.onSurface;
-        int inkVariant = content.error ? palette.onErrorContainer : palette.onSurfaceVariant;
-        setBackground(AssistantUi.fill(content.error ? palette.errorContainer : palette.surfaceHigh,
-            AssistantUi.dp(this, 20)));
-        AssistantUi.label(title, ink);
-        AssistantUi.bodySmall(body, inkVariant);
+        if (same) return;
+        boolean isLine = content.isLine();
+        int side = AssistantUi.dp(this, 14);
+        setPaddingRelative(side, isLine ? 0 : AssistantUi.dp(this, 4), content.close != null ? AssistantUi.dp(this, 4) : side,
+            isLine ? 0 : AssistantUi.dp(this, 8));
+        int back = content.close != null ? AssistantUi.dp(this, 10) : 0;
+        for (View v : new View[] {body, progress, buttons}) ((LayoutParams) v.getLayoutParams()).setMarginEnd(back);
+        if (isLine) AssistantUi.bodySmall(title, palette.onSurface);
+        else AssistantUi.typeWeight(title, 15f, 20f, 600, palette.onSurface);
+        AssistantUi.bodySmall(body, palette.onSurfaceVariant);
         // The type's leading would part a two-line title more than the title and the text under it.
         title.setLineSpacing(0f, 1f);
         body.setLineSpacing(0f, 1f);
         AssistantUi.setText(title, content.title);
+        AssistantUi.setVisible(icon, content.icon != 0);
+        if (content.icon != 0) icon.setImageResource(content.icon);
+        ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(content.error ? palette.error : palette.onSurfaceVariant));
+        AssistantUi.setVisible(close, content.close != null);
+        AssistantUi.tint(close, palette.onSurfaceVariant);
         AssistantUi.setVisible(body, !content.body.isEmpty());
         AssistantUi.setText(body, content.body);
         AssistantUi.setVisible(progress, content.progress >= 0);
@@ -154,37 +218,38 @@ final class AssistantNoticeView extends LinearLayout {
             progress.setTrackColor(ColorUtils.setAlphaComponent(palette.primary, 61));
             progress.setProgressCompat(content.progress, false);
         }
-        bindButton(secondary, content.secondaryLabel, false, content, false);
-        bindButton(primary, content.primaryLabel, true, content, content.primaryFilled);
-        AssistantUi.setVisible(buttons, content.primaryLabel != null || content.secondaryLabel != null);
+        boolean besides = content.answersBeside(wide);
+        button(beside, besides ? content.primaryLabel : null, content.primaryFilled);
+        button(primary, besides ? null : content.primaryLabel, content.primaryFilled);
+        button(secondary, content.secondaryLabel, false);
+        // Beside another, it is a word in the accent.
+        secondary.setBackgroundTintList(ColorStateList.valueOf(0));
+        secondary.setTextColor(palette.primary);
+        AssistantUi.setVisible(buttons, !besides && (content.primaryLabel != null || content.secondaryLabel != null));
         AssistantUi.setVisible(this, true);
     }
 
-    private void bindButton(@NonNull MaterialButton button, @Nullable String label, boolean isPrimary,
-                            @NonNull Content content, boolean filled) {
+    /** On its side the page is low and wide: what can stand beside goes there. */
+    private boolean wide = isWide(getResources().getConfiguration());
+
+    private static boolean isWide(@NonNull android.content.res.Configuration config) {
+        return config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    @Override
+    protected void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if (wide == isWide(config)) return;
+        wide = !wide;
+        setPalette(palette);
+    }
+
+    private void button(@NonNull MaterialButton button, @Nullable String label, boolean filled) {
         AssistantUi.setVisible(button, label != null);
         if (label == null) return;
         button.setText(label);
-        button.setMinHeight(AssistantUi.dp(this, 40));
-        if (content.error) {
-            // Outlined in the error container's ink.
-            button.setBackgroundTintList(ColorStateList.valueOf(0));
-            button.setTextColor(palette.onErrorContainer);
-            button.setStrokeColor(ColorStateList.valueOf(palette.onErrorContainer));
-            button.setStrokeWidth(AssistantUi.dp(this, 1));
-        } else if (isPrimary && filled) {
-            button.setBackgroundTintList(ColorStateList.valueOf(palette.primary));
-            button.setTextColor(palette.onPrimary);
-            button.setStrokeWidth(0);
-        } else if (isPrimary) {
-            button.setBackgroundTintList(ColorStateList.valueOf(palette.secondaryContainer));
-            button.setTextColor(palette.onSecondaryContainer);
-            button.setStrokeWidth(0);
-        } else {
-            // A text button in primary.
-            button.setBackgroundTintList(ColorStateList.valueOf(0));
-            button.setTextColor(palette.primary);
-            button.setStrokeWidth(0);
-        }
+        if (filled) AssistantUi.filled(button, palette);
+        else AssistantUi.tonal(button, palette);
+        button.setTextSize(14f);
     }
 }

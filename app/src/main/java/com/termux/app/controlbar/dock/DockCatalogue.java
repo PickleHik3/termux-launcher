@@ -153,6 +153,9 @@ public final class DockCatalogue {
         named(all, s, "wall.terminal", R.drawable.ic_rl_terminal, R.string.dock_name_go_workspace);
         action(all, s, "wall.display", R.drawable.ic_rl_display);
         action(all, s, "wall.assistant", R.drawable.ic_rl_assistant);
+        named(all, s, "assistant.chats", R.drawable.ic_assistant_chats, R.string.assistant_chats_button);
+        named(all, s, "assistant.new_chat", R.drawable.ic_rl_add, R.string.assistant_new_chat);
+        named(all, s, "assistant.share_terminal", R.drawable.ic_ms_terminal, R.string.assistant_share_terminal);
         action(all, s, "app.open_settings", R.drawable.ic_rl_settings);
 
         // Multiplexer: ADR 0054's set, Workspace, window, pane; then Window menu and Navigation mode.

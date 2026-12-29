@@ -629,6 +629,7 @@ final class DockButtonDrawer {
                         cell.centerY(), legendInk, true);
                     break;
             }
+            if (mWaits != null && mWaits.equals(button.tap().value()) && button.tap().kind() == DockAct.Kind.ACTION) drawWaits(canvas, cell);
             Layout up = i < mUpLegends.size() ? mUpLegends.get(i) : null;
             if (up != null) {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
@@ -654,6 +655,24 @@ final class DockButtonDrawer {
             }
             canvas.restoreToCount(printed);
         }
+    }
+
+    /** The action whose button has a dot at its glyph's corner: something there waits for the user. */
+    @Nullable private String mWaits;
+    private static final float WAITS_DP = 7f;
+
+    /** Whether that changed. */
+    boolean setWaits(@Nullable String action) {
+        if (java.util.Objects.equals(action, mWaits)) return false;
+        mWaits = action;
+        return true;
+    }
+
+    private void drawWaits(@NonNull Canvas canvas, @NonNull RectF cell) {
+        float glyph = dp(ToolDrawer.TOOL_ICON_DP) / 2f, dot = dp(WAITS_DP) / 2f;
+        mPlatePaint.setStyle(Paint.Style.FILL);
+        mPlatePaint.setColor(mKit.litInk());
+        canvas.drawCircle(cell.centerX() + glyph, cell.centerY() - glyph + dot, dot, mPlatePaint);
     }
 
     /** One of the Dock's page dots and the air between two, in dp, and the share of the ink of a page not in front. */
