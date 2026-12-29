@@ -17,6 +17,7 @@ import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.knowledge.AgentMemory;
 import com.termux.app.assistant.agent.knowledge.ProjectTrust;
 import com.termux.app.assistant.agent.tools.RememberTool;
+import com.termux.app.assistant.agent.tools.WriteTool;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -84,7 +85,7 @@ public class AssistantKnowledgeLoopTest {
             clock::get, null, new AssistantCards(), () -> "remote/claude-sonnet");
         engine.setTerminal(null, approvals);
         knowledge = new AgentKnowledge(home, new ProjectTrust(store), new AgentMemory(home, remembering::get));
-        ToolRegistry tools = new ToolRegistry().add(new RememberTool(knowledge.memory()));
+        ToolRegistry tools = new ToolRegistry().add(new WriteTool()).add(new RememberTool(knowledge.memory()));
         engine.setAgent(new AssistantAgent(tools, home, () -> ApprovalMode.FULL, () -> null,
             (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model),
             model -> 100_000).knowing(knowledge, store));
@@ -191,13 +192,16 @@ public class AssistantKnowledgeLoopTest {
     @Test
     public void whatIsKeptForLaterChatsIsAskedAboutEveryTime() throws Exception {
         replies.add(new String[]{"remember", "{\"action\":\"add\",\"text\":\"likes tea\"}"});
-        replies.add(new String[]{"remember", "{\"action\":\"add\",\"text\":\"lives in Pokhara\"}"});
+        replies.add(new String[]{"write", "{\"path\":\"AGENTS.md\",\"content\":\"one\\n\"}"});
+        replies.add(new String[]{"write", "{\"path\":\"AGENTS.md\",\"content\":\"two\\n\"}"});
+        replies.add(new String[]{"write", "{\"path\":\"notes.txt\",\"content\":\"three\\n\"}"});
         replies.add("Kept.");
         engine.send(chat, "remember that I like tea");
 
-        assertEquals(2, asked.size());
+        assertEquals(3, asked.size());
         assertEquals("remember\n+ likes tea", asked.get(0));
-        assertEquals("[true, true]", once.toString());
-        assertEquals("[likes tea, lives in Pokhara]", knowledge.memory().entries().toString());
+        assertTrue(asked.get(2).contains("+ two"));
+        assertEquals("[true, true, true]", once.toString());
+        assertEquals("[likes tea]", knowledge.memory().entries().toString());
     }
 }

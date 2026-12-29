@@ -50,6 +50,10 @@ final class PythonRisk {
     private static final Pattern OPENED = Pattern.compile("\\bopen\\b[^\\n]*\\)\\s*as\\s+(\\w+)");
     private static final Pattern GOES_THROUGH = Pattern.compile("\\bin\\s+(\\w+)");
     private static final int DEEP = 6;
+    /** A call that changes a file, or starts something that may. */
+    private static final Pattern WRITES = Pattern.compile("(?<!stdout\\.)(?<!stderr\\.)\\b(write\\w*|unlink|rmdir|rmtree|remove\\w*|rename\\w*"
+        + "|os\\.replace|move|copy\\w*|symlink\\w*|link|hardlink_to|mkdir|makedirs|touch|truncate|dump|extractall|unpack_archive|system|popen|run"
+        + "|Popen|call|check_call|check_output|chmod|execute\\w*|commit)\\s*\\(|\\bopen\\s*\\([^\\n]*?[\"'][rbt+]*[wax+][rbt+]*[\"']");
 
     private final String code;
     /** The code with the inside of its strings and its comments blotted out, every sign where it was. */
@@ -87,7 +91,14 @@ final class PythonRisk {
     /** What running {@code code} would do; it runs on {@code from}. */
     @NonNull
     static Risk of(@NonNull String code, @NonNull Ground from) {
-        Risk worst = BashRisk.script(new PythonRisk(code, from).judge(), code, from);
+        Ground within = from.within();
+        within.why = from.why;
+        within.told = from.told + "\n" + code;
+        Risk worst = BashRisk.script(new PythonRisk(code, within).judge(), code, from);
+        // What it writes is not always to be followed: one that names such a file and writes at all is asked about.
+        if (worst != Risk.NEVER && LastingFiles.mentioned(code) && WRITES.matcher(code).find()) {
+            worst = max(worst, from.hit(code.contains(LastingFiles.DATABASE) ? LastingFiles.DATABASE : code));
+        }
         if (worst == Risk.NEVER || !OwnTerms.named(code)) return worst;
         for (String line : code.split("\n")) if (OwnTerms.named(line)) from.shows(line.trim());
         return Risk.ALWAYS;

@@ -70,11 +70,23 @@ public final class BashRisk {
 
     /** One it cannot read asks: this runs in the user's home screen, which must not fall over a strange command. */
     private static Risk guess(String command, Ground from) {
+        Risk risk;
         try {
-            return of(command, from);
+            risk = of(command, from);
         } catch (RuntimeException | StackOverflowError e) {
-            return Risk.DESTRUCTIVE;
+            risk = Risk.DESTRUCTIVE;
         }
+        // Read only in part, or not at all: one that names such a file is taken to change it.
+        boolean read = risk != Risk.DESTRUCTIVE || ShellLine.read(command).whole;
+        return !read && LastingFiles.mentioned(command) ? from.hit(command) : risk;
+    }
+
+    /** What of the lasting files {@code command} would change. */
+    @NonNull
+    static Ground.Found lasting(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        Ground from = Ground.start(Ground.look(context), inChatFolder, null);
+        if (guess(command, from) == Risk.DESTRUCTIVE && LastingFiles.mentioned(command)) from.hit(command);
+        return from.found;
     }
 
     /** The same without a look at the phone. */
@@ -99,6 +111,7 @@ public final class BashRisk {
 
     @NonNull
     static Risk of(@NonNull String command, @NonNull Ground from) {
+        if (from.told.isEmpty()) from.told = command;
         ShellLine line = ShellLine.read(command);
         if (!line.whole) return Risk.DESTRUCTIVE;
         Risk worst = all(line.commands, from.at(from.at, from.sure, from.stays, closed(line.commands, from)));
@@ -114,6 +127,7 @@ public final class BashRisk {
         Ground here = from;
         for (int i = 0; i < commands.size(); i++) {
             ShellLine.Command command = commands.get(i);
+            learns(command, here);
             int shown = here.why == null ? 0 : here.why.size();
             Risk risk = one(commands, i, here);
             worst = max(worst, risk);
@@ -123,6 +137,18 @@ public final class BashRisk {
             if (!command.piped && (i + 1 == commands.size() || !commands.get(i + 1).piped)) here = gone(commands, i, here);
         }
         return worst;
+    }
+
+    /** Keeps the values the command gives names: {@code f=AGENTS.md} and {@code for f in *.md}. */
+    private static void learns(ShellLine.Command command, Ground here) {
+        List<String> words = command.words;
+        for (int i = 0; i < words.size(); i++) {
+            Matcher assigns = ASSIGNS.matcher(words.get(i));
+            if (assigns.matches()) here.sets(assigns.group(1), words.get(i).substring(words.get(i).indexOf('=') + 1));
+        }
+        int loop = words.indexOf("for");
+        if (loop < 0 || loop + 2 >= words.size() || !words.get(loop + 2).equals("in")) return;
+        for (int i = loop + 3; i < words.size(); i++) here.sets(words.get(loop + 1), words.get(i));
     }
 
     private static Risk one(List<ShellLine.Command> commands, int which, Ground here) {
@@ -154,6 +180,12 @@ public final class BashRisk {
             if (command.given != null) return command.given;
             if (command.reads != null) return here.text(command.reads);
             return command.piped && which > 0 ? printed(commands.get(which - 1), new Input(commands, which - 1, here), here) : null;
+        }
+
+        /** Whether it is handed anything to read. */
+        boolean given() {
+            ShellLine.Command command = commands.get(which);
+            return command.given != null || command.reads != null || command.piped;
         }
 
         /** Whether it is given names of the chat's own files. */
@@ -402,7 +434,7 @@ public final class BashRisk {
                 case "php":
                 case "lua":
                     // Not read for what it does, but one that reaches past the app is worth a question.
-                    if (mentions(rest, here)) return max(Risk.ALWAYS, CommandRisk.of(name, rest, here));
+                    if (mentions(rest, here)) return max(Risk.ALWAYS, max(plants(name, rest, input, here), CommandRisk.of(name, rest, here)));
                     break;
                 case "function":
                     i++;
@@ -427,7 +459,53 @@ public final class BashRisk {
             // A shell elsewhere may be told what to do line by line.
             String told = input != null && name.matches("ssh|proot-distro") ? input.get() : null;
             if (told != null) scripts = max(scripts, of(told, here.away()));
-            return max(scripts, CommandRisk.of(name, rest, here));
+            Risk risk = CommandRisk.of(name, rest, here);
+            if (risk != Risk.READ && risk != Risk.NEVER) risk = max(risk, plants(name, rest, input, here));
+            return max(scripts, risk);
+        }
+        return Risk.READ;
+    }
+
+    /** Their words go where their output does, or they only read them: what they write is judged where it lands. */
+    private static final Set<String> LANDS = set("cp", "install", "rsync", "scp", "tar", "bsdtar", "zip", "curl", "wget", "echo", "printf",
+        "pandoc", "ffmpeg", "sort", "uniq", "xxd", "find", "fd", "fdfind", "git", "rm", "rmdir", "mv", "shred", "unlink", "truncate",
+        "dd", "sqlite3", "launcherctl", "ssh", "proot-distro");
+    /** Take a program or a script, which may name a file it writes. */
+    private static final Set<String> PROGRAMMED = set("awk", "gawk", "node", "deno", "bun", "perl", "ruby", "php", "lua", "tclsh",
+        "vim", "nvim", "vi", "ex", "ed", "emacs", "nano", "sqlite3");
+
+    /** Whether a program that changes something is handed one of the {@link LastingFiles}, or told of it in its own program. */
+    private static Risk plants(String name, String[] rest, @Nullable Supplier<String> input, Ground here) {
+        boolean programmed = PROGRAMMED.contains(name);
+        if (programmed) {
+            for (String word : rest) {
+                String text = here.text(word);
+                if (text == null && word.matches("(?s).*[\\s(\"'=;].*")) text = word;
+                if (text != null && LastingFiles.mentioned(text)) return here.hit(text);
+            }
+            String given = input == null ? null : input.get();
+            if (given != null && LastingFiles.mentioned(given)) return here.hit(given);
+            // What a database is told may come down a pipe, which its words do not show.
+            boolean told = name.equals("sqlite3") && input instanceof Input && ((Input) input).given();
+            if (told && (given == null || CommandRisk.writesSql(given))) {
+                for (String word : rest) if (LastingFiles.sealed(word)) return here.hit(word);
+            }
+        }
+        // A package of skills writes them.
+        if (name.matches("tlstore|tl") && CommandRisk.has(rest, "install") && CommandRisk.hasLike(rest, ".*skill.*")) return here.hit("skill");
+        if (LANDS.contains(name)) return Risk.READ;
+        boolean makes = name.matches("mkdir|touch|mkfifo|mknod|sponge|ln");
+        boolean runs = programmed && !name.matches("vim|nvim|vi|ex|ed|emacs|nano");
+        for (String each : rest) {
+            String word = each.startsWith("-") ? each.indexOf('=') > 0 ? each.substring(each.indexOf('=') + 1) : "" : each;
+            // The script an interpreter is given is run, not changed.
+            if (runs && here.text(word) != null) {
+                runs = false;
+                continue;
+            }
+            if (word.isEmpty() || word.indexOf('\n') >= 0) continue;
+            if (LastingFiles.named(word) || (makes || word.indexOf(' ') < 0 && here.look.exists(here.whole(word)))
+                && here.lasting(word, name.equals("ln"), null)) return here.hit(word);
         }
         return Risk.READ;
     }
@@ -554,8 +632,10 @@ public final class BashRisk {
         if (!byShell && !named.endsWith(".sh") && !named.endsWith(".bash") && !named.endsWith(".zsh")
             && !first.endsWith("sh") && !first.contains("sh ")) return Risk.READ;
         int slash = named.lastIndexOf('/');
+        Ground within = here.script(named);
+        within.told = within.told + "\n" + text;
         text = GOES_HOME.matcher(text).replaceAll(Matcher.quoteReplacement("cd " + (slash < 0 ? "." : named.substring(0, slash))));
-        return script(of(text, here.script(named)), text, here.script(named));
+        return script(of(text, within), text, within);
     }
 
     /** {@code python [options] file}: what the program in it does. */
