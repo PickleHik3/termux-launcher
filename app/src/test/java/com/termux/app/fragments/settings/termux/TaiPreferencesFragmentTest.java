@@ -75,6 +75,9 @@ public class TaiPreferencesFragmentTest {
         assertFalse(page.findPreference("tai_remote_routing_row").isVisible());
         assertEquals("Android", value(page, "tai_voice_input"));
         assertEquals("Needs a voice", value(page, "tai_read_aloud"));
+        assertTrue("what it waits for stands out",
+            ((SettingsValuePreference) page.findPreference("tai_read_aloud")).isWaiting());
+        assertFalse(((SettingsValuePreference) page.findPreference("tai_voice_input")).isWaiting());
         assertEquals("Needs a model", value(page, "tai_feature_dawn_notes"));
         assertEquals("its page is off", "Off", value(page, "tai_feature_assistant"));
         assertEquals("No models yet", String.valueOf(page.findPreference("tai_model_centre").getSummary()));

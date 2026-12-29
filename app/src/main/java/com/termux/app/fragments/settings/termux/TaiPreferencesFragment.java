@@ -238,10 +238,10 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
             EnumSet<TaiFunction> off = EnumSet.noneOf(TaiFunction.class);
             if (prefs != null && !prefs.isTrmxAiPageEnabled()) off.add(TaiFunction.ASSISTANT);
             if (prefs != null && !prefs.isInAppKeyboardVoicePolishEnabled()) off.add(TaiFunction.TIDY_DICTATION);
-            Map<TaiFunction, String> values = new EnumMap<>(TaiFunction.class);
+            Map<TaiFunction, TaiFunctionRows.State> values = new EnumMap<>(TaiFunction.class);
             for (TaiFunction feature : TaiFunctionRows.ROW_FUNCTIONS) {
-                values.put(feature, app.getString(word(TaiFunctionRows.state(plans.plan(feature),
-                    off.contains(feature), feature == TaiFunction.VOICE_TYPING && android))));
+                values.put(feature, TaiFunctionRows.state(plans.plan(feature),
+                    off.contains(feature), feature == TaiFunction.VOICE_TYPING && android));
             }
             handler.post(() -> {
                 if (!isAdded()) return;
@@ -255,9 +255,12 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         });
     }
 
-    private void showValue(@NonNull String key, @Nullable String value) {
+    /** The row's word; what it waits for stands out from where the others run. */
+    private void showValue(@NonNull String key, @Nullable TaiFunctionRows.State state) {
         SettingsValuePreference row = findPreference(key);
-        if (row != null) row.setValue(value);
+        if (row == null || state == null) return;
+        row.setValue(getString(word(state)),
+            state == TaiFunctionRows.State.NEEDS_MODEL || state == TaiFunctionRows.State.NEEDS_VOICE);
     }
 
     @StringRes
