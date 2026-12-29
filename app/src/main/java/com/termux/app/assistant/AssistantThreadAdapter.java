@@ -211,7 +211,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             case ANSWER: return new AnswerHolder(context, actions, inPlace, expandedThinking);
             case WAITING: return new StatusHolder(context, actions);
             case UNSURE: return StatusHolder.unsure(context);
-            case ERROR: return new ErrorHolder(context);
+            case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
             case JOB: return new JobHolder(context, actions, inPlace, expandedJobs);
             case MISSED: return new MissedHolder(context, actions);
@@ -684,10 +684,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     private static final class ErrorHolder extends Holder {
         private final ImageView icon;
         private final TextView said;
+        /** Where the field no longer asks it, as under an answer. */
+        private final ImageButton retry;
+        @Nullable private AssistantRows.Row row;
 
-        ErrorHolder(@NonNull Context context) {
+        ErrorHolder(@NonNull Context context, @NonNull Actions actions) {
             super(new LinearLayout(context));
-            LinearLayout line = (LinearLayout) itemView;
+            LinearLayout root = (LinearLayout) itemView;
+            root.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout line = new LinearLayout(context);
+            root.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             icon = new ImageView(context);
             icon.setImageResource(R.drawable.ic_assistant_error);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -698,6 +704,18 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             line.addView(icon, ip);
             said = AssistantUi.text(context);
             line.addView(said, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            retry = AssistantUi.iconButton(context, R.drawable.ic_assistant_refresh, R.string.assistant_try_again, 0, 20f);
+            int touch = AssistantUi.dp(context, 40), pad = AssistantUi.dp(context, 10);
+            retry.setPadding(pad, pad, pad, pad);
+            retry.setMinimumWidth(touch);
+            retry.setMinimumHeight(touch);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(touch, touch);
+            // Its picture under the words.
+            rp.setMarginStart(AssistantUi.dp(context, BESIDE_ICON_DP) - pad);
+            root.addView(retry, rp);
+            retry.setOnClickListener(v -> {
+                if (row != null) actions.retry(row.messageId);
+            });
         }
 
         @Override
@@ -706,8 +724,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantRows.ErrorKind kind = r.error == null ? AssistantRows.ErrorKind.OTHER : r.error;
             AssistantUi.bodySmall(said, p.onSurfaceVariant);
             String title = context.getString(AssistantRows.errorTitle(kind));
-            // The server's own words are kept here once the field no longer has them.
-            String words = kind == AssistantRows.ErrorKind.SAID && !r.retry ? AssistantMessage.serverWords(r.text) : "";
+            // The field no longer has it once it stands here: the server's own words and the way to ask again are the line's.
+            String words = kind == AssistantRows.ErrorKind.SAID ? AssistantMessage.serverWords(r.text) : "";
+            row = r;
+            AssistantUi.setVisible(retry, r.retry);
+            AssistantUi.tint(retry, p.onSurfaceVariant);
             said.setText(words.isEmpty() ? title : title + "\n" + words);
             icon.setColorFilter(p.error);
             // Beside the first line, however large the words are.

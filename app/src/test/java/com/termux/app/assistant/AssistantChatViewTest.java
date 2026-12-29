@@ -126,6 +126,32 @@ public class AssistantChatViewTest {
         assertEquals(null, visibleText(chat, "Thinking"));
     }
 
+    /** Closed in the field, a failure stands in the thread with the way to ask again; an older one is only said. */
+    @Test
+    public void theNewestFailureInTheThreadCanBeTriedAgain() {
+        AssistantChatView chat = newChat();
+        AssistantMessage failed = answer(2, "", AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_TIMEOUT);
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "q"), failed), -1, new AssistantRows.Context()));
+        layout(chat, 1080, 2000);
+        String again = chat.getContext().getString(com.termux.R.string.assistant_try_again);
+        assertEquals(1, described(chat.thread(), again));
+        chat = newChat();
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "q"), failed, user(3, "r"),
+            answer(4, "", AssistantMessage.STATE_WAITING, null)), -1, new AssistantRows.Context()));
+        layout(chat, 1080, 2000);
+        assertEquals(0, described(chat.thread(), again));
+    }
+
+    private static int described(View view, String words) {
+        if (view.getVisibility() != View.VISIBLE) return 0;
+        int n = words.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription()) ? 1 : 0;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) n += described(group.getChildAt(i), words);
+        }
+        return n;
+    }
+
     private static AssistantChatView newChat() {
         Context context = themed();
         AssistantUi.Palette palette = AssistantUi.Palette.read(new View(context));
