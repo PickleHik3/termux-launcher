@@ -38,6 +38,9 @@ public class WindowSourceRulesTest {
     static final List<String> CYCLE_PAIRS = Arrays.asList(
         // element edge: cut when either side takes a Host
         "activities <-> fragments",
+        // not new: Delete all chats named the chat store in full since it was added, which the scan
+        // does not read. Cut when the Assistant's settings page takes its chats through a Host
+        "assistant <-> fragments",
         // element edge: cut when either side takes a Host
         "ai <-> launcher",
         // page and element edge: cut as the page steps (5 to 7) land

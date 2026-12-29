@@ -14,40 +14,36 @@ import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
 
 import com.termux.R;
-import com.termux.ai.ModelAvailability;
 import com.termux.ai.TaiDownloadHub;
-import com.termux.ai.TaiFeaturePlan;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
-import com.termux.ai.TaiManager;
+import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiModelStore;
 import com.termux.ai.TaiRemoteSettings;
-import com.termux.ai.TaiSettings;
 import com.termux.ai.TaiSpeechModels;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
-import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SegmentedPillPreference;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
+import com.termux.app.fragments.settings.SettingsRowRing;
 import com.termux.app.fragments.settings.SettingsValuePreference;
+import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-
-import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Settings › AI features, two questions on one page: where answers come from (the online model, the
- * models on this phone, which goes first) and what uses them (one row per feature, saying where it
- * runs now). The rest is under More. Nothing secret is shown here; the pages that show a key or
- * the endpoint keep themselves out of screenshots.
+ * Settings › AI features, the hub: what it can do (one row per feature, saying what you get and where
+ * it runs now), the models it runs on (the online one and those on this phone, by name, and which
+ * goes first), and Advanced. A feature's own settings are on its page. Nothing secret is shown here;
+ * the pages that show a key or the endpoint keep themselves out of screenshots.
  */
 @Keep
 public class TaiPreferencesFragment extends MaterialPreferenceFragment implements TaiDownloadHub.Listener {
@@ -56,7 +52,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
     private static final String KEY_LOCAL = "tai_model_centre";
     private static final String KEY_USE_FIRST = "tai_remote_routing_row";
 
-    /** The page is short, and its two questions are read together. */
+    /** The page is short, and its lists are read together. */
     @Override
     protected boolean wantsSectionChips() {
         return false;
@@ -64,22 +60,21 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    /**
+     * Whether Use first had something to decide when the models were last read
+     * ({@link TaiFunctionRows#bothCanAnswer}); kept across visits so the row is there as the page opens.
+     */
+    private static volatile boolean sBothCanAnswer;
     /** Models on this phone for the Local model row; re-read only when a download changes status. */
     private int installedCount = -1;
+    @NonNull private List<String> installedNames = new ArrayList<>();
     @NonNull private String downloadStatuses = "";
     @NonNull private TaiModelCentreRows.Summary downloads = TaiModelCentreRows.summarize(new ArrayList<>());
-    /** The model on this phone the Assistant uses, for the Local model row. */
-    @Nullable private String localModel;
-
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         Context context = getContext();
         if (context == null)
             return;
-        // The Assistant's rows are the only ones that save themselves.
-        RegistryPreferenceDataStore store = RegistryPreferenceDataStore.forDevice(context,
-            RegistryPreferenceDataStore.ignoringUnknownKeys());
-        getPreferenceManager().setPreferenceDataStore(store);
         setPreferencesFromResource(R.xml.termux_ai_preferences, rootKey);
         SettingsLayoutUtils.applyScreenLayout(this);
         openOnClick(KEY_ONLINE, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title, null);
@@ -93,7 +88,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
             return true;
         });
 
-        pickOnClick("tai_feature_assistant", TaiFunction.ASSISTANT);
+        openOnClick("tai_feature_assistant", AssistantPreferencesFragment.class, R.string.tai_fn_name_assistant, null);
         openOnClick("tai_voice_input", KeyboardVoicePreferencesFragment.class,
             R.string.settings_keyboard_sub_voice_title, null);
         openOnClick("tai_feature_tidy_dictation", KeyboardVoicePreferencesFragment.class,
@@ -102,13 +97,10 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         pickOnClick("tai_feature_app_categories", TaiFunction.APP_CATEGORIES);
         pickOnClick("tai_feature_dawn_notes", TaiFunction.EMBEDDINGS);
 
-        configureBenchmarkRow();
-        openOnClick("tai_local_api", TaiApiPreferencesFragment.class, R.string.termux_ai_local_api_title, null);
         openOnClick("tai_advanced", TaiAdvancedPreferencesFragment.class, R.string.termux_ai_zone_advanced_title, null);
-        onClick("tai_delete_all_chats", this::confirmDeleteAllChats);
-        AssistantAgentRows.bind(this, store);
-        store.bind(getPreferenceScreen());
-        AssistantAgentRows.refresh(this);
+        // Before the page's view is made: a search hit on Use first must find it hidden while it is, so
+        // that the ring waits for the read that shows it.
+        refreshOnline(context);
     }
 
     private void onClick(@NonNull String key, @NonNull Runnable action) {
@@ -145,6 +137,8 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
     public void onStart() {
         super.onStart();
         Context context = getContext();
+        // A model imported from a file leaves no download behind: read what is installed again.
+        installedCount = -1;
         // The Local model row's summary and progress line follow the hub's pushes; no polling.
         if (context != null) TaiDownloadHub.get(context).addListener(this);
     }
@@ -164,9 +158,6 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         if (context == null) return;
         refreshOnline(context);
         refreshFeatures(context);
-        refreshBenchmarkRow(context);
-        refreshChatsRow(context);
-        AssistantAgentRows.refresh(this);
     }
 
     @Override
@@ -179,16 +170,17 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         if (!worker.isShutdown()) worker.execute(task);
     }
 
-    // ---------------------------------------------------------------- where answers come from
+    // ---------------------------------------------------------------- models
 
-    /** "Groq · gpt-oss-120b" once an online model is set up, and only then a choice of which goes first. */
+    /** "Groq · gpt-oss-120b" once an online model is set up; {@link #refreshFeatures} shows Use first. */
     private void refreshOnline(@NonNull Context context) {
         String online = TaiRemotePreferencesFragment.rowSummary(context);
         Preference row = findPreference(KEY_ONLINE);
         if (row != null) row.setSummary(online != null ? online : getString(R.string.tai_remote_row_summary_off));
         SegmentedPillPreference useFirst = findPreference(KEY_USE_FIRST);
         if (useFirst == null) return;
-        useFirst.setVisible(online != null);
+        // Until the models are read again, as they last stood: the row does not come and go on each visit.
+        useFirst.setVisible(online != null && sBothCanAnswer);
         useFirst.showValue(new TaiRemoteSettings(context).routing());
     }
 
@@ -208,21 +200,34 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         // progress tick does not, so the store is read only when some status moved.
         if (installedCount < 0 || !statuses.toString().equals(downloadStatuses)) {
             boolean first = installedCount < 0;
-            installedCount = new TaiModelStore(context).getInstalledUserModels().size();
+            Map<String, TaiModelSpec> installed = new TaiModelStore(context).getInstalledUserModels();
+            TaiFunctionLabels labels = new TaiFunctionLabels(context, installed);
+            List<String> names = new ArrayList<>(installed.size());
+            for (String id : installed.keySet()) names.add(labels.modelName(id));
+            installedNames = names;
+            installedCount = installed.size();
             downloadStatuses = statuses.toString();
             if (!first) refreshFeatures(context);
         }
         showLocal();
     }
 
-    /** "Gemma 4 E2B · 2 models · 1 downloading". */
+    /**
+     * The models on this phone by name, "Gemma 4 E2B, Whisper Base · 1 downloading"; with more than a
+     * line holds, the first of them and how many there are ({@link TaiFunctionRows#namesOnRow}).
+     */
     private void showLocal() {
         TaiModelCentreRowPreference row = findPreference(KEY_LOCAL);
         if (row == null || installedCount < 0) return;
         List<String> parts = new ArrayList<>();
-        if (localModel != null) parts.add(localModel);
-        parts.add(installedCount == 0 ? getString(R.string.tai_local_none)
-            : getResources().getQuantityString(R.plurals.tai_local_count, installedCount, installedCount));
+        List<String> names = TaiFunctionRows.namesOnRow(installedNames);
+        boolean busy = downloads.downloading > 0 || downloads.paused > 0;
+        // The first model on its way says so alone: "1 downloading", not "No models yet" beside it.
+        if (installedCount == 0 && !busy) parts.add(getString(R.string.tai_local_none));
+        else if (installedCount > 0) parts.add(TextUtils.join(", ", names));
+        if (names.size() < installedNames.size()) {
+            parts.add(getResources().getQuantityString(R.plurals.tai_local_count, installedCount, installedCount));
+        }
         if (downloads.downloading > 0) parts.add(getString(R.string.tai_local_downloading, downloads.downloading));
         else if (downloads.paused > 0) parts.add(getString(R.string.tai_local_paused, downloads.paused));
         String text = TextUtils.join(" · ", parts);
@@ -230,30 +235,30 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         row.setProgress(downloads.downloading > 0, downloads.progress);
     }
 
-    // ---------------------------------------------------------------- what uses it
+    // ---------------------------------------------------------------- features
 
     /** Each feature's row says where it runs now; read off the main thread, from the plan a load would use. */
     private void refreshFeatures(@NonNull Context context) {
         Context app = context.getApplicationContext();
+        boolean homeOff = TrmxSettings.homeIsOff(context);
         runInBackground(() -> {
             TaiFunctionModels models = TaiFunctionModels.forContext(app);
             TaiFeaturePlans plans = TaiFeaturePlans.forContext(app, models);
-            Map<TaiFunction, String> values = new EnumMap<>(TaiFunction.class);
+            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, true);
+            // Android's own speech engine: no model of the launcher's.
+            boolean android = prefs != null && !prefs.isInAppKeyboardVoiceOnDevice()
+                && (prefs.isInAppKeyboardVoiceEngineChosen() || TaiSpeechModels.resolveActive(app) == null);
+            // The two features with a switch of their own: the Assistant's page, which needs Home, and tidying.
+            EnumSet<TaiFunction> off = EnumSet.noneOf(TaiFunction.class);
+            if (homeOff || (prefs != null && !prefs.isTrmxAiPageEnabled())) off.add(TaiFunction.ASSISTANT);
+            if (prefs != null && !prefs.isInAppKeyboardVoicePolishEnabled()) off.add(TaiFunction.TIDY_DICTATION);
+            Map<TaiFunction, TaiFunctionRows.State> values = new EnumMap<>(TaiFunction.class);
             for (TaiFunction feature : TaiFunctionRows.ROW_FUNCTIONS) {
-                values.put(feature, app.getString(answer(TaiFunctionRows.runsOn(plans.plan(feature)))));
+                values.put(feature, TaiFunctionRows.state(models, plans.plan(feature),
+                    off.contains(feature), feature == TaiFunction.VOICE_TYPING && android));
             }
-            TermuxAppSharedPreferences keyboard = TermuxAppSharedPreferences.build(app, true);
-            if (keyboard != null && !keyboard.isInAppKeyboardVoiceOnDevice()
-                && (keyboard.isInAppKeyboardVoiceEngineChosen() || TaiSpeechModels.resolveActive(app) == null)) {
-                // Android's own speech engine: no model of the launcher's.
-                values.put(TaiFunction.VOICE_TYPING, app.getString(R.string.tai_answer_android));
-            }
-            if (keyboard != null && !keyboard.isInAppKeyboardVoicePolishEnabled()) {
-                values.put(TaiFunction.TIDY_DICTATION, app.getString(R.string.tai_fn_off));
-            }
-            TaiFeaturePlan assistant = plans.plan(TaiFunction.ASSISTANT);
-            String local = TaiFunctionRows.runsOn(assistant) != TaiFunctionRows.RunsOn.LOCAL ? null
-                : new TaiFunctionLabels(app, ModelAvailability.get(app).models()).modelName(assistant.requestModel());
+            // Which goes first is a question only while both can answer something.
+            boolean both = TaiFunctionRows.bothCanAnswer(models);
             handler.post(() -> {
                 if (!isAdded()) return;
                 showValue("tai_feature_assistant", values.get(TaiFunction.ASSISTANT));
@@ -262,113 +267,35 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
                 showValue("tai_read_aloud", values.get(TaiFunction.READ_ALOUD));
                 showValue("tai_feature_app_categories", values.get(TaiFunction.APP_CATEGORIES));
                 showValue("tai_feature_dawn_notes", values.get(TaiFunction.EMBEDDINGS));
-                localModel = local;
-                showLocal();
-            });
-        });
-    }
-
-    private void showValue(@NonNull String key, @Nullable String value) {
-        SettingsValuePreference row = findPreference(key);
-        if (row != null) row.setValue(value);
-    }
-
-    @StringRes
-    private static int answer(@NonNull TaiFunctionRows.RunsOn runsOn) {
-        switch (runsOn) {
-            case LOCAL: return R.string.tai_answer_local;
-            case ONLINE: return R.string.tai_answer_online;
-            case RULES: return R.string.tai_fn_rules_only;
-            case OFF: return R.string.tai_fn_off;
-            default: return R.string.tai_answer_not_set;
-        }
-    }
-
-    // ---------------------------------------------------------------- more
-
-    private void configureBenchmarkRow() {
-        Preference row = findPreference("tai_benchmark");
-        if (row == null) return;
-        row.setOnPreferenceClickListener(preference -> {
-            TaiBenchHomeFragment.open(getActivity(), null);
-            return true;
-        });
-    }
-
-    /**
-     * Reads the last run and the fastest ranked speed off the main thread and, when there is a
-     * result to show, appends it to the Benchmark row's summary. Cheap enough for {@link #onResume};
-     * left at the plain summary otherwise.
-     */
-    private void refreshBenchmarkRow(@NonNull Context context) {
-        Preference row = findPreference("tai_benchmark");
-        if (row == null) return;
-        Context appContext = context.getApplicationContext();
-        runInBackground(() -> {
-            JSONObject benchmarks;
-            try {
-                benchmarks = TaiManager.getInstance(appContext).benchHost().benchmarks();
-            } catch (JSONException | RuntimeException e) {
-                benchmarks = null;
-            }
-            TaiBenchLeaderboard.Board board = TaiBenchLeaderboard.read(benchmarks, TaiBenchHomeFragment.versions());
-            double bestTps = board.bestTps();
-            long lastRunMs = board.lastRunMs;
-            handler.post(() -> {
-                if (!isAdded()) return;
-                Preference current = findPreference("tai_benchmark");
-                if (current == null) return;
-                if (bestTps > 0.0 && lastRunMs > 0L) {
-                    current.setSummary(getString(R.string.tai_bench_pref_summary_run,
-                        TaiBenchLeaderboard.formatTpsValue(bestTps), TaiBenchViews.ago(lastRunMs)));
-                } else {
-                    current.setSummary(R.string.tai_bench_pref_summary);
+                sBothCanAnswer = both;
+                Preference useFirst = findPreference(KEY_USE_FIRST);
+                if (useFirst != null && useFirst.isVisible() != both) {
+                    useFirst.setVisible(both);
+                    // A search hit on the row landed before it was there to point at.
+                    if (both) SettingsRowRing.ringIfAsked(this);
                 }
             });
         });
     }
 
-    /** Reads the chat count off the main thread and writes it to the Delete all chats row. */
-    private void refreshChatsRow(@NonNull Context context) {
-        final Context app = context.getApplicationContext();
-        new Thread(() -> {
-            int count = com.termux.app.assistant.AssistantChatStore.getInstance(app)
-                .listChats(null).size();
-            handler.post(() -> showChatCount(count));
-        }, "ChatCount").start();
+    /** The row's word; what it waits for stands out from where the others run. */
+    private void showValue(@NonNull String key, @Nullable TaiFunctionRows.State state) {
+        SettingsValuePreference row = findPreference(key);
+        if (row == null || state == null) return;
+        row.setValue(getString(word(state)),
+            state == TaiFunctionRows.State.NEEDS_MODEL || state == TaiFunctionRows.State.NEEDS_VOICE);
     }
 
-    private void showChatCount(int count) {
-        Preference row = findPreference("tai_delete_all_chats");
-        if (!isAdded() || row == null) return;
-        row.setEnabled(count > 0);
-        row.setSummary(count > 0
-            ? getResources().getQuantityString(R.plurals.tai_chats_on_phone, count, count)
-            : getString(R.string.tai_chats_none));
-    }
-
-    /** Sheet 05.6: confirm, then delete; no snackbar and no undo. */
-    private void confirmDeleteAllChats() {
-        Context context = getContext();
-        if (context == null) return;
-        final Context app = context.getApplicationContext();
-        new Thread(() -> {
-            int count = com.termux.app.assistant.AssistantChatStore.getInstance(app)
-                .listChats(null).size();
-            handler.post(() -> {
-                Context now = getContext();
-                if (!isAdded() || now == null || count <= 0) return;
-                new com.google.android.material.dialog.MaterialAlertDialogBuilder(now)
-                    .setTitle(R.string.tai_delete_all_chats_dialog_title)
-                    .setMessage(getResources().getQuantityString(
-                        R.plurals.tai_delete_all_chats_dialog_message, count, count))
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(R.string.tai_delete_all_chats_confirm, (d, w) -> {
-                        com.termux.app.assistant.AssistantEngine.getInstance(app).deleteAllChats();
-                        showChatCount(0);
-                    })
-                    .show();
-            });
-        }, "ChatCount").start();
+    @StringRes
+    private static int word(@NonNull TaiFunctionRows.State state) {
+        switch (state) {
+            case LOCAL: return R.string.tai_answer_local;
+            case ONLINE: return R.string.tai_answer_online;
+            case ANDROID: return R.string.tai_answer_android;
+            case RULES: return R.string.tai_fn_rules_only;
+            case OFF: return R.string.tai_fn_off;
+            case NEEDS_VOICE: return R.string.tai_answer_needs_voice;
+            default: return R.string.tai_answer_needs_model;
+        }
     }
 }

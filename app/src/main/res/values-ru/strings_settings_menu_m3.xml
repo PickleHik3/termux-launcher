@@ -115,7 +115,7 @@
     <string name="termux_ai_status_loaded">Модель загружена</string>
     <string name="termux_ai_local_api_title">Локальный API</string>
     <string name="termux_ai_local_api_summary">Адрес, токен и доступ по сети</string>
-    <string name="termux_ai_advanced_summary">Параметры моделей, свои значения и память</string>
+    <string name="termux_ai_advanced_summary">Тест скорости, локальный API, параметры и журналы</string>
     <string name="termux_ai_runtime_row_logs_title">Журналы среды</string>
     <string name="termux_ai_runtime_row_logs_summary">Просмотр диагностического вывода среды</string>
     <string name="termux_ai_endpoint_header">Адрес</string>

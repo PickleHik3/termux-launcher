@@ -115,7 +115,7 @@
     <string name="termux_ai_status_loaded">Modèle chargé</string>
     <string name="termux_ai_local_api_title">API locale</string>
     <string name="termux_ai_local_api_summary">Point d’accès, jeton et accès réseau</string>
-    <string name="termux_ai_advanced_summary">Paramètres, réglages par modèle et mémoire</string>
+    <string name="termux_ai_advanced_summary">Test de performance, API locale, paramètres et journaux</string>
     <string name="termux_ai_runtime_row_logs_title">Journaux d’exécution</string>
     <string name="termux_ai_runtime_row_logs_summary">Consulter la sortie de diagnostic</string>
     <string name="termux_ai_endpoint_header">Point d’accès</string>

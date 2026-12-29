@@ -41,19 +41,30 @@ public final class LauncherSettings {
 
     @Nullable private static volatile Screen sResumed;
     @Nullable private static SettingsRegistry sRegistry;
+    /** The application {@link #sRegistry} was built for, when the first caller had one. */
+    @Nullable private static Context sRegistryApp;
     @Nullable private static SettingsApplier sApplier;
 
     private LauncherSettings() {}
 
-    /** The registry over the device's stores, built on first use; {@code adapters} only then. */
+    /**
+     * The registry over the device's stores, built on first use; {@code adapters} only then. It is
+     * the application's: a process has one, but a test run gives each test a new one, and a registry
+     * kept from the last would save where this one's screens do not read.
+     */
     @NonNull
     public static synchronized SettingsRegistry registry(@NonNull Context context,
                                                          @NonNull Adapters adapters) {
+        Context application = context.getApplicationContext();
+        if (sRegistry != null && application != null && sRegistryApp != null
+                && application != sRegistryApp) {
+            sRegistry = null;
+        }
         if (sRegistry == null) {
-            Context app = context.getApplicationContext() != null
-                ? context.getApplicationContext() : context;
+            Context app = application != null ? application : context;
             sRegistry = new SettingsRegistry(new DeviceStores(app), SettingDeclarations.ALL,
                 adapters.forDevice(app), RunnableChoices.forDevice());
+            sRegistryApp = application;
         }
         return sRegistry;
     }

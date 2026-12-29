@@ -2,14 +2,14 @@
 <!-- Model Centre: Functions | Installed | Get models, and the function picker sheet
      (tai-device-tiers spec section 4). -->
 <resources>
-    <!-- AI features: where answers come from, and what uses them. -->
-    <string name="tai_sources_header">Where answers come from</string>
-    <string name="tai_features_header">What uses it</string>
-    <string name="tai_more_header">More</string>
+    <!-- AI features: what it can do, and the models it runs on. -->
+    <string name="tai_sources_header">Models</string>
+    <string name="tai_features_header">Features</string>
     <string name="tai_use_first_title">Use first</string>
     <string name="tai_answer_online">Online</string>
     <string name="tai_answer_local">Local</string>
-    <string name="tai_answer_not_set">Not set</string>
+    <string name="tai_answer_needs_model">Needs a model</string>
+    <string name="tai_answer_needs_voice">Needs a voice</string>
     <string name="tai_local_none">No models yet</string>
     <string name="tai_local_downloading">%1$d downloading</string>
     <string name="tai_local_paused">%1$d paused</string>
@@ -31,6 +31,14 @@
     <string name="tai_fn_name_read_aloud">Read aloud</string>
     <string name="tai_fn_name_app_categories">App categories</string>
     <string name="tai_fn_name_embeddings">Search by meaning</string>
+    <!-- What you get from each, under its name on AI features. -->
+    <string name="tai_fn_line_assistant">A chat page to the left of Home</string>
+    <string name="tai_fn_line_voice_typing">Speak instead of typing</string>
+    <string name="tai_fn_line_tidy_dictation">Cleans up what you said</string>
+    <string name="tai_fn_line_read_aloud">Reads text out loud</string>
+    <string name="tai_fn_line_app_categories">Sorts the app drawer into categories</string>
+    <string name="tai_fn_line_embeddings">Finds settings by meaning</string>
+    <string name="tai_fn_model_title">Model</string>
 
     <!-- What a function row says. -->
     <string name="tai_fn_automatic">Automatic (%1$s)</string>

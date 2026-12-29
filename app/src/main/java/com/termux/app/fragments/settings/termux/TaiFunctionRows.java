@@ -133,6 +133,62 @@ final class TaiFunctionRows {
     }
 
     /**
+     * The word at the end of a feature's row on AI features. {@link #OFF} is only ever a choice (the
+     * user's, or a feature that stays off until asked for); a feature that is wanted and has nothing to
+     * run on says what it needs.
+     */
+    enum State { ONLINE, LOCAL, ANDROID, RULES, OFF, NEEDS_MODEL, NEEDS_VOICE }
+
+    /**
+     * @param switchedOff the feature's own switch is off
+     * @param android     Android's speech service does it, with no model of the launcher's
+     */
+    @NonNull
+    static State state(@NonNull TaiFunctionModels models, @NonNull TaiFeaturePlan plan, boolean switchedOff,
+                       boolean android) {
+        if (switchedOff) return State.OFF;
+        if (android) return State.ANDROID;
+        switch (runsOn(plan)) {
+            case ONLINE: return State.ONLINE;
+            case LOCAL: return State.LOCAL;
+            case RULES: return State.RULES;
+            default: break;
+        }
+        if (plan.without == TaiTierPolicy.WithoutModel.OFF) return State.OFF;
+        // Tidy dictation without a model passes the text on as it was said. That is "off" where it was
+        // chosen: by the user, or by this phone's tier with a model at hand it could have taken. A
+        // model would change nothing there, so the row does not ask for one.
+        if (plan.without == TaiTierPolicy.WithoutModel.RAW_TEXT) {
+            TaiFunctionModels.Source source = models.resolve(plan.feature).source;
+            if (source == TaiFunctionModels.Source.PICK) return State.OFF;
+            if (source == TaiFunctionModels.Source.AUTOMATIC && !models.candidates(plan.feature).isEmpty()) {
+                return State.OFF;
+            }
+        }
+        return plan.feature == TaiFunction.READ_ALOUD ? State.NEEDS_VOICE : State.NEEDS_MODEL;
+    }
+
+    /**
+     * Whether "Use first" decides anything: some feature the online model may run also has a model on
+     * this phone that can. With an online model and only a speech model here, Local would change nothing.
+     */
+    static boolean bothCanAnswer(@NonNull TaiFunctionModels models) {
+        for (TaiFunction feature : ROW_FUNCTIONS) {
+            if (models.remoteModelFor(feature) != null && !models.candidates(feature).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The names the Local model row prints: all of up to three, or the first two when there are more,
+     * and the row then counts them too, "Gemma 4 E2B, Whisper Base · 5 models".
+     */
+    @NonNull
+    static List<String> namesOnRow(@NonNull List<String> names) {
+        return names.size() <= 3 ? names : names.subList(0, 2);
+    }
+
+    /**
      * What a plan reads as: "Automatic (Gemma 4 E2B) · GPU", "Gemma 4 E4B · CPU · 1.6× faster" for a
      * pick, "Online · gpt-x", "Rules only", "Raw text", "Off", or "Not set · Add a model" when nothing
      * is usable. Where it runs is said for the chat functions; the others always run on the CPU.

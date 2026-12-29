@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- AI features: where answers come from, and what uses them. -->
-    <string name="tai_sources_header">De dónde vienen las respuestas</string>
-    <string name="tai_features_header">Qué usa la IA</string>
-    <string name="tai_more_header">Más</string>
+    <string name="tai_sources_header">Modelos</string>
+    <string name="tai_features_header">Funciones</string>
     <string name="tai_use_first_title">Usar primero</string>
     <string name="tai_answer_online">En línea</string>
     <string name="tai_answer_local">Local</string>
-    <string name="tai_answer_not_set">Sin definir</string>
+    <string name="tai_answer_needs_model">Necesita un modelo</string>
+    <string name="tai_answer_needs_voice">Necesita una voz</string>
     <string name="tai_local_none">Aún no hay modelos</string>
     <string name="tai_local_downloading">%1$d descargándose</string>
     <string name="tai_local_paused">%1$d en pausa</string>
@@ -26,6 +26,13 @@
     <string name="tai_fn_name_read_aloud">Leer en voz alta</string>
     <string name="tai_fn_name_app_categories">Categorías de apps</string>
     <string name="tai_fn_name_embeddings">Búsqueda por significado</string>
+    <string name="tai_fn_line_assistant">Una página de chat a la izquierda de Inicio</string>
+    <string name="tai_fn_line_voice_typing">Habla en vez de escribir</string>
+    <string name="tai_fn_line_tidy_dictation">Pule lo que has dicho</string>
+    <string name="tai_fn_line_read_aloud">Lee texto en voz alta</string>
+    <string name="tai_fn_line_app_categories">Ordena el cajón de apps en categorías</string>
+    <string name="tai_fn_line_embeddings">Encuentra ajustes por su significado</string>
+    <string name="tai_fn_model_title">Modelo</string>
     <string name="tai_fn_automatic">Automático (%1$s)</string>
     <string name="tai_fn_automatic_bare">Automático</string>
     <string name="tai_fn_rules_only">Solo reglas</string>

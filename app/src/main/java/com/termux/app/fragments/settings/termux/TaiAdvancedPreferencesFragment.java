@@ -16,11 +16,16 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.TaiDiagnostics;
 import com.termux.ai.TaiLoadBudget;
+import com.termux.ai.TaiManager;
 import com.termux.ai.TaiSettings;
+import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SegmentedPillPreference;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.notice.AppNotice;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,6 +73,8 @@ public class TaiAdvancedPreferencesFragment extends MaterialPreferenceFragment {
             R.array.termux_ai_idle_unload_entries, R.array.termux_ai_idle_unload_values, "10"),
     };
 
+    private static final String KEY_BENCHMARK = "tai_benchmark";
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final TaiRuntimePoll worker = new TaiRuntimePoll(this::isAdded);
 
@@ -78,6 +85,19 @@ public class TaiAdvancedPreferencesFragment extends MaterialPreferenceFragment {
         getPreferenceManager().setSharedPreferencesName(TaiSettings.PREFS_NAME);
         setPreferencesFromResource(R.xml.tai_advanced_preferences, rootKey);
         SettingsLayoutUtils.applyScreenLayout(this);
+        Preference benchmark = findPreference(KEY_BENCHMARK);
+        if (benchmark != null) benchmark.setOnPreferenceClickListener(preference -> {
+            TaiBenchHomeFragment.open(getActivity(), null);
+            return true;
+        });
+        Preference api = findPreference("tai_local_api");
+        if (api != null) api.setOnPreferenceClickListener(preference -> {
+            if (getActivity() instanceof SettingsActivity) {
+                ((SettingsActivity) getActivity()).openScreen(TaiApiPreferencesFragment.class,
+                    R.string.termux_ai_local_api_title, null);
+            }
+            return true;
+        });
         Preference parameters = findPreference("tai_parameters_defaults");
         if (parameters != null) {
             parameters.setOnPreferenceClickListener(preference -> {
@@ -103,9 +123,41 @@ public class TaiAdvancedPreferencesFragment extends MaterialPreferenceFragment {
         refreshOverrides();
     }
 
+    /**
+     * Appends the fastest ranked speed and when it was measured to the Benchmark row, once there is a
+     * result; read off the main thread, and cheap enough for every return to the page.
+     */
+    private void refreshBenchmarkRow() {
+        Context context = getContext();
+        if (context == null || findPreference(KEY_BENCHMARK) == null) return;
+        Context app = context.getApplicationContext();
+        worker.run(() -> {
+            JSONObject benchmarks;
+            try {
+                benchmarks = TaiManager.getInstance(app).benchHost().benchmarks();
+            } catch (JSONException | RuntimeException e) {
+                benchmarks = null;
+            }
+            TaiBenchLeaderboard.Board board = TaiBenchLeaderboard.read(benchmarks, TaiBenchHomeFragment.versions());
+            double bestTps = board.bestTps();
+            long lastRunMs = board.lastRunMs;
+            handler.post(() -> {
+                Preference row = isAdded() ? findPreference(KEY_BENCHMARK) : null;
+                if (row == null) return;
+                if (bestTps > 0.0 && lastRunMs > 0L) {
+                    row.setSummary(getString(R.string.tai_bench_pref_summary_run,
+                        TaiBenchLeaderboard.formatTpsValue(bestTps), TaiBenchViews.ago(lastRunMs)));
+                } else {
+                    row.setSummary(R.string.tai_bench_pref_summary);
+                }
+            });
+        });
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        refreshBenchmarkRow();
         if (getActivity() != null) getActivity().setTitle(R.string.termux_ai_zone_advanced_title);
         refreshOverrides();
     }
