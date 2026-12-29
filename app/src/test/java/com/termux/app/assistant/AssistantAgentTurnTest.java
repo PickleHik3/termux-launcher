@@ -24,7 +24,7 @@ public class AssistantAgentTurnTest {
     public void whatIsPrintedNeverPutsAStepBackAsItWas() throws Exception {
         File dir = new File(System.getProperty("java.io.tmpdir"));
         ToolContext context = new ToolContext(1, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
-        AssistantAgentTurn turn = new AssistantAgentTurn(new AssistantApprovals(), 1, 2, () -> false, job -> { }, () -> 0, () -> context);
+        AssistantAgentTurn turn = new AssistantAgentTurn(new AssistantApprovals(), 1, 2, () -> false, job -> { }, () -> 0, () -> { }, () -> context);
         turn.onCall("a", new LsTool(), new JSONObject(), Risk.READ);
         Thread printing = new Thread(() -> turn.onProgress("late"));
         synchronized (turn) {

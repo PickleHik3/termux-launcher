@@ -474,4 +474,33 @@ public class AgentLoopTest {
         assertEquals(AgentLoop.End.CUT_OFF, run(ApprovalMode.AUTO, 10).end);
         assertTrue(transcript.fit(100_000, 0, "m").messages.toString().contains("Half an"));
     }
+
+    @Test
+    public void anAnswerThatOnlySpeaksOfACallsMarkupIsNotAskedAgain() throws Exception {
+        String[] answers = {
+            "Harmony marks a channel with <|channel|> and names the tool as to=functions.look in its header.",
+            "A raw reply looks so:\n```\n<|start|>assistant<|channel|>commentary to=functions.look <|message|>{}<|call|>\n```",
+            "The call ends with `<|call|>`",
+        };
+        for (String answer : answers) {
+            bodies.clear();
+            transcript.addUser("what is it?");
+            replies.add(answer);
+            assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+            assertEquals(answer, 1, bodies.size());
+        }
+        String[] leaked = {
+            "assistantcommentary to=functions.look code{\"a\":1}",
+            "to=functions.look {}",
+            "<|channel|>analysis<|message|>I should look.<|end|><|start|>assistant<|channel|>commentary to=functions.look<|message|>{}<|call|>",
+            "{\"a\":1}<|call|>",
+        };
+        for (String reply : leaked) {
+            bodies.clear();
+            transcript.addUser("look");
+            replies.addAll(List.of(reply, "Done."));
+            assertEquals(AgentLoop.End.ANSWERED, run(ApprovalMode.AUTO, 10).end);
+            assertEquals(reply, 2, bodies.size());
+        }
+    }
 }

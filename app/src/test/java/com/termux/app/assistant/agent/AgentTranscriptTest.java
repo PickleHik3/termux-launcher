@@ -2,6 +2,7 @@ package com.termux.app.assistant.agent;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
@@ -112,7 +113,7 @@ public class AgentTranscriptTest {
         t.addAssistant(long_('a'), List.of(), null);
         t.addUser("second");
         t.addAssistant(long_('b'), List.of(), null);
-        t.addSteered("steered", List.of());
+        t.addSteered("steered", "steered", List.of());
 
         AgentTranscript.Fit fit = t.fit(600, 0, "m");
 
@@ -162,5 +163,18 @@ public class AgentTranscriptTest {
         read.addUser("real question " + long_('q'));
         for (JSONObject each : kept) read.addKept(each);
         assertEquals(t.fit(3000, 0, "m").messages.toString(), read.fit(3000, 0, "m").messages.toString());
+    }
+
+    @Test
+    public void aStepWithMoreResultsThanAreKeptStillLetsTheOlderPartBeSummedUp() throws Exception {
+        AgentTranscript t = new AgentTranscript();
+        t.addUser("read them all " + long_('q'));
+        t.addAssistant("", List.of(call("a", "{}"), call("b", "{}"), call("c", "{}"), call("d", "{}")), null);
+        for (String id : new String[] {"a", "b", "c", "d"}) t.addResult(id, long_('x'));
+        assertNotNull(t.olderPart(100));
+        t.sumUp("asked to read", 100);
+        JSONArray sent = t.fit(100_000, 0, "m").messages;
+        assertEquals(6, sent.length());
+        assertEquals("a", sent.getJSONObject(2).getString("tool_call_id"));
     }
 }

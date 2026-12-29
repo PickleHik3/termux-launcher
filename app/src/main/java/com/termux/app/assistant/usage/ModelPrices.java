@@ -28,15 +28,9 @@ public final class ModelPrices {
         Price(double input, double output, double cacheRead, double cacheWrite, double[][] tiers) {
             this.input = input;
             this.output = output;
-            this.cacheRead = kept(cacheRead, input);
-            this.cacheWrite = kept(cacheWrite, input);
+            this.cacheRead = cacheRead;
+            this.cacheWrite = cacheWrite;
             this.tiers = tiers;
-            for (double[] tier : tiers) for (int i = 3; i < 5; i++) tier[i] = kept(tier[i], tier[1]);
-        }
-
-        /** A service with no price of its own for what it keeps is taken to charge it as any other. */
-        private static double kept(double price, double input) {
-            return price > 0 ? price : input;
         }
 
         /** What {@code usage} comes to, in dollars. A request past a tier's length pays that tier's price for all of it. */
@@ -103,6 +97,11 @@ public final class ModelPrices {
         return new Price(input, output, price.optDouble("cacheRead", input), price.optDouble("cacheWrite", input), new double[0][]);
     }
 
+    /** A service with no price of its own for what it keeps is taken to charge it as any other. */
+    private static double kept(double price, double input) {
+        return price > 0 ? price : input;
+    }
+
     /** {@code [input, output, cacheRead, cacheWrite, [above, input, output, cacheRead, cacheWrite]…]}. */
     @Nullable
     private static Price listed(JSONArray price) {
@@ -112,8 +111,10 @@ public final class ModelPrices {
             JSONArray tier = price.optJSONArray(i + 4);
             if (tier == null) return null;
             for (int j = 0; j < 5; j++) tiers[i][j] = tier.optDouble(j, 0);
+            for (int j = 3; j < 5; j++) tiers[i][j] = kept(tiers[i][j], tiers[i][1]);
         }
-        return new Price(price.optDouble(0), price.optDouble(1), price.optDouble(2), price.optDouble(3), tiers);
+        double input = price.optDouble(0);
+        return new Price(input, price.optDouble(1), kept(price.optDouble(2), input), kept(price.optDouble(3), input), tiers);
     }
 
     @NonNull

@@ -25,6 +25,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * One answer of an agent: the model is asked, the tools it calls are run and their results sent
@@ -95,6 +96,10 @@ public final class AgentLoop {
         }
 
         default void onResult(@NonNull String callId, @NonNull ToolResult result) {
+        }
+
+        /** The request just made came to nothing and is sent again: what it gave so far is given again. */
+        default void onResend() {
         }
 
         /** The chat has outgrown the model's window: its older part is being written down. */
@@ -281,6 +286,7 @@ public final class AgentLoop {
                 || !failed.get() && reply.calls().isEmpty() && isLeakedCall(reply.text);
             if (again && retries < RETRIES_MOST) {
                 if (!pause(retryMs << retries++, context)) return new Outcome(End.STOPPED, worked);
+                listener.onResend();
                 step--;
                 continue;
             }
@@ -289,6 +295,7 @@ public final class AgentLoop {
                 if (tooLong.get() && !recovered && request.compaction.enabled && reply.text.length() == 0
                     && sumUp(request, transcript, context, listener, hooks, Math.max(2000, transcript.tokens() / 4), null)) {
                     recovered = true;
+                    listener.onResend();
                     step--;
                     continue;
                 }
@@ -367,7 +374,7 @@ public final class AgentLoop {
     }
 
     private static void deliver(List<AgentSteer> steered, AgentTranscript transcript) {
-        for (AgentSteer steer : steered) transcript.addSteered(steer.text, steer.images);
+        for (AgentSteer steer : steered) transcript.addSteered(steer.text, steer.typed, steer.images);
     }
 
     /** A call looked at: what would run it, or why it will not run. */
@@ -566,10 +573,24 @@ public final class AgentLoop {
         return false;
     }
 
-    /** Whether a reply's text is a call in the model's own markup, which some services pass on as words. */
+    /** Markdown's code: what stands in it is shown, not meant. */
+    private static final Pattern CODE = Pattern.compile("(?s)```.*?(```|\\z)|`[^`\\n]*`");
+    private static final Pattern MARKUP = Pattern.compile("<\\|call\\|>|<\\|channel\\|>|to=functions\\.");
+    /** How a reply that is a call begins: with the markup's header, before any word of an answer. */
+    private static final Pattern MARKUP_HEAD = Pattern.compile(
+        "^\\s*(<\\|(start|channel|constrain)\\|>(assistant|analysis|commentary|final)|(assistant)?(commentary|analysis)?\\s*to=functions\\.[\\w-])");
+    /** The markup, the words of its header and a call's arguments. */
+    private static final Pattern MARKUP_PARTS = Pattern.compile(
+        "(?s)<\\|\\w+\\|>|to=functions\\.[\\w.-]+|\\{.*\\}|\\b(assistant(commentary|analysis)?|analysis|commentary|final|json|code)\\b");
+
+    /**
+     * Whether a reply's text is a call in the model's own markup, which some services pass on as words. An
+     * answer that speaks of that markup, or quotes it, has a sense of its own and is kept: it is paid for.
+     */
     private static boolean isLeakedCall(@NonNull CharSequence said) {
-        String text = said.toString();
-        return text.contains("<|call|>") || text.contains("<|channel|>") || text.contains("to=functions.");
+        String text = CODE.matcher(said).replaceAll("");
+        return MARKUP.matcher(text).find()
+            && (MARKUP_HEAD.matcher(text).find() || MARKUP_PARTS.matcher(text).replaceAll("").trim().isEmpty());
     }
 
     /** Whether a service refused a request for being longer than its model takes. Services word it in many ways. */

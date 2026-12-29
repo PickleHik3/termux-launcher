@@ -61,4 +61,10 @@ public class TokenUsageTest {
         assertNotNull(prices.of("http://192.168.1.5:8080/v1", "m-1"));
         assertEquals("what cannot be read does not hide the list", 4, prices.of("https://a.com", "m-2").output, 0);
     }
+
+    @Test
+    public void aNoughtTheUserWroteForKeptTokensIsFree() {
+        ModelPrices prices = new ModelPrices(LISTED, "{\"m\":{\"input\":3,\"output\":15,\"cacheRead\":0,\"cacheWrite\":0}}");
+        assertEquals(0, prices.of("https://a.com", "m").of(new TokenUsage(0, 1_000_000, 1_000_000, 0, 0, false, null)), 1e-12);
+    }
 }

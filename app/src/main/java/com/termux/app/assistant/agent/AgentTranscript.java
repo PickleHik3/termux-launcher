@@ -38,6 +38,8 @@ public final class AgentTranscript {
     private static final String STEERED = "_tai_steer";
     /** On an answer: how long the chat was with it, prompt and tools included, as its service counted. Never sent. */
     private static final String MEASURED = "_tai_tokens";
+    /** On a kept steered command: what the model was told for it. Never sent. */
+    private static final String EXPANDED = "_tai_expanded";
     /** What a service wants back with a call. */
     private static final String EXTRA = "extra_content";
     /** The most of the window kept free for the answer. */
@@ -88,9 +90,13 @@ public final class AgentTranscript {
      * A question the user sent into the answer being made. It stands where the model got it, and the
      * keeper is told it as it was sent, so a chat put together again has it at the same place.
      */
-    void addSteered(@NonNull String text, @NonNull List<AgentImage> images) {
+    void addSteered(@NonNull String text, @NonNull String typed, @NonNull List<AgentImage> images) {
         joinSteered(text, images);
-        if (onAppend != null) onAppend.accept(pictured(message("user", text), images));
+        if (onAppend == null) return;
+        JSONObject kept = pictured(message("user", typed), images);
+        // A command is kept as typed, with what it stood for.
+        if (!text.equals(typed)) put(kept, EXPANDED, text);
+        onAppend.accept(kept);
     }
 
     private void joinSteered(String text, List<AgentImage> images) {
@@ -107,7 +113,8 @@ public final class AgentTranscript {
     /** A message as an earlier answer of this class made it, or the mark it left where it summed the chat up. */
     public void addKept(@NonNull JSONObject message) {
         if ("user".equals(message.optString("role"))) {
-            joinSteered(message.optString("content"), AgentImage.read(message.optJSONArray(AgentImage.IMAGES)));
+            joinSteered(message.optString(EXPANDED, message.optString("content")),
+                AgentImage.read(message.optJSONArray(AgentImage.IMAGES)));
             return;
         }
         if (!COMPACTION.equals(message.optString("role"))) {

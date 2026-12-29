@@ -196,6 +196,10 @@ public final class AssistantEngine implements Conversation.Runner {
         long thinkStartMs = -1L;
         long thinkEndMs = -1L;
         long lastThinkPersistMs;
+        /** How long {@link #thinking} was as the request at hand was made. */
+        int thoughtBefore;
+        /** The notifications may not go to this answer's model: a summary it makes is made without them. */
+        boolean untold;
         @Nullable String errorCode;
         /** What the user's shared terminals showed as the answer began; null for none. */
         @Nullable String shown;
@@ -822,7 +826,9 @@ public final class AssistantEngine implements Conversation.Runner {
             for (Waiting each : taken) {
                 if (!pictured(g, each)) continue;
                 g.delivering.add(each);
-                out.add(new AgentSteer(each.text, each.images));
+                AssistantAgent expander = agent;
+                String expanded = expander == null ? null : expander.expand(g.chatId, each.text);
+                out.add(new AgentSteer(expanded == null ? each.text : expanded, each.text, each.images));
             }
         }
         return out;
@@ -850,6 +856,7 @@ public final class AssistantEngine implements Conversation.Runner {
     private void keepStep(Generation g, @NonNull JSONObject message) {
         // What an extension added is kept with the answer too, and is no question of the user's.
         if (!AssistantMessage.ROLE_USER.equals(message.optString("role")) || message.has("_tai_custom")) {
+            if (g.untold && AgentTranscript.isSummaryMark(message)) markUntold(message);
             store.appendAgentStep(g.chatId, g.messageId, message.toString());
             return;
         }
@@ -1220,7 +1227,7 @@ public final class AssistantEngine implements Conversation.Runner {
         // Questions still waiting come after whatever is summed up now.
         while (end > 0 && (stored.get(end - 1).isUser() || AssistantMessage.STATE_WAITING.equals(stored.get(end - 1).state))) end--;
         boolean tells = tells(true);
-        java.util.Map<Long, List<String>> steps = store.agentSteps(g.chatId);
+        java.util.Map<Long, List<String>> steps = sendable(stored, store.agentSteps(g.chatId), tells);
         List<AssistantMessage> history = history(stored.subList(0, end), steps, tells);
         AssistantMessage last = null;
         for (AssistantMessage m : history) if (!m.isUser()) last = m;
@@ -1228,7 +1235,10 @@ public final class AssistantEngine implements Conversation.Runner {
         if (tells) for (AssistantMessage m : stored) g.tellsNotifications |= AssistantMissed.isCard(m.card);
         AgentTranscript transcript = AssistantAgentTurn.transcript(history, steps);
         List<String> marks = new java.util.ArrayList<>();
-        transcript.keepWith(message -> marks.add(message.toString()));
+        transcript.keepWith(message -> {
+            if (!tells) markUntold(message);
+            marks.add(message.toString());
+        });
         String name = nameOf(modelId);
         ToolContext context = new ToolContext(g.chatId, 0L, agent.folder(g.chatId), agent.home, () -> g.stopped, piece -> { },
             agent.activated(g.chatId));
@@ -1524,8 +1534,49 @@ public final class AssistantEngine implements Conversation.Runner {
     /** The chat as an agent's model is sent it. */
     @NonNull
     private AgentTranscript transcript(long chatId, @NonNull List<AssistantMessage> stored, boolean tells) {
-        java.util.Map<Long, List<String>> steps = store.agentSteps(chatId);
+        java.util.Map<Long, List<String>> steps = sendable(stored, store.agentSteps(chatId), tells);
         return AssistantAgentTurn.transcript(history(stored, steps, tells), steps);
+    }
+
+    /** On the mark of a summary made while the notifications might not go: they are no part of it. */
+    private static final String WITHOUT_NOTIFICATIONS = "_tai_without_notifications";
+
+    /**
+     * {@code steps} without the summaries that may tell of notifications, where those may not go
+     * ({@code tells} false): the ones made after a card of them was in the chat, unless made without it.
+     * What they stood for is sent again, the card left out.
+     */
+    @NonNull
+    private static java.util.Map<Long, List<String>> sendable(@NonNull List<AssistantMessage> stored,
+                                                              @NonNull java.util.Map<Long, List<String>> steps, boolean tells) {
+        long card = Long.MAX_VALUE;
+        for (AssistantMessage m : stored) if (!tells && AssistantMissed.isCard(m.card)) card = Math.min(card, m.id);
+        if (card == Long.MAX_VALUE) return steps;
+        java.util.Map<Long, List<String>> out = new java.util.HashMap<>(steps);
+        for (java.util.Map.Entry<Long, List<String>> answer : out.entrySet()) {
+            if (answer.getKey() < card) continue;
+            List<String> kept = new java.util.ArrayList<>(answer.getValue());
+            kept.removeIf(AssistantEngine::mayTellNotifications);
+            answer.setValue(kept);
+        }
+        return out;
+    }
+
+    private static boolean mayTellNotifications(@NonNull String step) {
+        try {
+            JSONObject kept = new JSONObject(step);
+            return AgentTranscript.isSummaryMark(kept) && !kept.has(WITHOUT_NOTIFICATIONS);
+        } catch (JSONException e) {
+            return false;
+        }
+    }
+
+    private static void markUntold(@NonNull JSONObject mark) {
+        try {
+            mark.put(WITHOUT_NOTIFICATIONS, true);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** The messages an agent's chat is put together from. */
@@ -1552,6 +1603,7 @@ public final class AssistantEngine implements Conversation.Runner {
         keepExpansion(agent, g.chatId, stored);
         String name = nameOf(modelId);
         AgentTranscript transcript = transcript(g.chatId, stored, tells);
+        g.untold = !tells;
         AssistantTerminal shell = terminal;
         String shown = shell == null ? null : AssistantTerminalTools.shown(shell.shared(g.chatId), agent.window(name));
         if (shown != null) {
@@ -1562,7 +1614,7 @@ public final class AssistantEngine implements Conversation.Runner {
         transcript.keepWith(message -> keepStep(g, message));
         ToolContext[] made = new ToolContext[1];
         AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
-            job -> onJob(g, job), () -> stepSaid(g), () -> made[0]);
+            job -> onJob(g, job), () -> stepSaid(g), () -> forgetThought(g), () -> made[0]);
         g.agent = turn;
         ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.outputs(g.chatId), agent.home, () -> g.stopped,
             turn::onProgress, agent.activated(g.chatId))
@@ -1577,6 +1629,9 @@ public final class AssistantEngine implements Conversation.Runner {
             g.cancelSent.set(false);
             // A request sent again after one that came to nothing starts clean. What a step said is kept by then.
             resetRound(g);
+            synchronized (g) {
+                g.thoughtBefore = g.thinking.length();
+            }
             g.errorCode = null;
             stopIfUnfit(g);
             ChatTransport.Call call = start(g, body, event -> {
@@ -1790,13 +1845,29 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /** Forgets what an answer was set up with, to set it up again. */
-    private static void forgetTurn(Generation g) {
+    private void forgetTurn(Generation g) {
         resetRound(g);
         g.toolsRefused = false;
         g.errorCode = null;
         g.shortlist = null;
         g.registry = null;
         g.agent = null;
+        synchronized (g) {
+            g.thoughtBefore = 0;
+        }
+        forgetThought(g);
+    }
+
+    /** What the request at hand thought goes: it is sent again, and thinks it again. */
+    private void forgetThought(Generation g) {
+        String left;
+        synchronized (g) {
+            if (g.thinking.length() <= g.thoughtBefore) return;
+            g.thinking.setLength(g.thoughtBefore);
+            if (g.thoughtBefore == 0) g.thinkStartMs = g.thinkEndMs = -1L;
+            left = g.thinking.toString();
+        }
+        store.setThinking(g.messageId, left, null);
     }
 
     /**

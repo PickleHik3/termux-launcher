@@ -45,6 +45,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @NonNull private final Consumer<AssistantJob> onChange;
     /** The step's words are whole: what was streamed so far is no longer the newest. Says how long the answer is with them. */
     @NonNull private final IntSupplier onStep;
+    /** A request is sent again: what it gave so far goes. */
+    @NonNull private final Runnable onResend;
     /** What the tools of this answer are given; asked for when a call needs it. */
     @NonNull private final Supplier<ToolContext> context;
     @NonNull private volatile AssistantJob job = AssistantJob.NONE;
@@ -63,8 +65,9 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         new java.util.concurrent.atomic.AtomicInteger(-1000);
 
     AssistantAgentTurn(@NonNull AssistantApprovals approvals, long chatId, long messageId, @NonNull BooleanSupplier stopped,
-                       @NonNull Consumer<AssistantJob> onChange, @NonNull IntSupplier onStep,
+                       @NonNull Consumer<AssistantJob> onChange, @NonNull IntSupplier onStep, @NonNull Runnable onResend,
                        @NonNull Supplier<ToolContext> context) {
+        this.onResend = onResend;
         this.context = context;
         this.approvals = approvals;
         this.chatId = chatId;
@@ -149,6 +152,11 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @NonNull
     AssistantJob job() {
         return job;
+    }
+
+    @Override
+    public void onResend() {
+        onResend.run();
     }
 
     @Override

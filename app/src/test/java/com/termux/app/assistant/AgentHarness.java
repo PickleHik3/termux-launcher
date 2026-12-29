@@ -36,6 +36,8 @@ abstract class AgentHarness {
     /** One reply of the model: what happens while it is awaited, then its words, calls or error. */
     static final class Reply {
         String words = "";
+        /** What the model thinks before it says anything. */
+        String thinks = "";
         /** Each {@code {tool, arguments}}. */
         final List<String[]> calls = new ArrayList<>();
         Runnable during;
@@ -112,6 +114,9 @@ abstract class AgentHarness {
 
                 @Override public void await() throws Exception {
                     if (reply.during != null) reply.during.run();
+                    if (!reply.thinks.isEmpty()) {
+                        sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("reasoning_content", reply.thinks))));
+                    }
                     if (reply.error != null && reply.after == null) {
                         sink.onEvent(reply.error);
                     } else {
