@@ -337,7 +337,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         Preference speech = findPreference(KEY_SPEECH_MODEL);
         if (speech != null) {
             // An address of the user's own: only they know whether it turns speech into text, and with which model.
-            speech.setVisible(custom && inUse && settings.format() == TaiRemoteFormat.OPENAI);
+            speech.setVisible(custom && inUse && settings.format() != TaiRemoteFormat.MESSAGES);
             String named = settings.speechModel();
             speech.setSummary(named.isEmpty() ? getString(R.string.tai_remote_speech_model_summary_none) : named);
         }

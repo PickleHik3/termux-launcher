@@ -81,6 +81,19 @@ public class TaiRemoteSpeechTest {
         assertNull(TaiRemoteSpeech.available(settings));
     }
 
+    /** OpenAI's Responses format is spoken by servers that have OpenAI's other addresses: speech stays. */
+    @Test
+    public void theResponsesFormatKeepsTheServicesSpeech() {
+        settings.useAddress("https://api.openai.com/v1");
+        TaiRemoteSpeech.Service chat = TaiRemoteSpeech.available(settings);
+        assertNotNull(chat);
+        settings.useAddress("https://api.openai.com/v1/responses");
+        assertEquals(TaiRemoteFormat.RESPONSES, settings.format());
+        TaiRemoteSpeech.Service responses = TaiRemoteSpeech.available(settings);
+        assertNotNull("typing the Responses address took Dictation's service away", responses);
+        assertEquals(chat.model, responses.model);
+    }
+
     /** An address of the user's own has it once they name its speech model, and another address starts without. */
     @Test
     public void anAddressOfTheUsersOwnNeedsItsSpeechModelNamed() {
