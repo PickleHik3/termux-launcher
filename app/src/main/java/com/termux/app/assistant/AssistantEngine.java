@@ -117,7 +117,7 @@ public final class AssistantEngine implements Conversation.Runner {
         }
 
         /**
-         * An extension dealt with a question itself (ADR 0079): it is in the chat no more, or never
+         * An extension dealt with a question itself (ADR 0081): it is in the chat no more, or never
          * reaches the answer it was sent into, and no answer to it comes.
          */
         default void onHandled(long chatId, @NonNull String text) {
@@ -179,7 +179,7 @@ public final class AssistantEngine implements Conversation.Runner {
     private AssistantApprovals approvals = AssistantApprovals.shared();
     /** How an online model that takes tools is answered (ADR 0078); null means every model is guided. */
     @Nullable private volatile AssistantAgent agent;
-    /** The user's extensions (ADR 0079); null for none. */
+    /** The user's extensions (ADR 0081); null for none. */
     @Nullable private volatile AssistantExtensions extensions;
     /** Writes down what online requests take; null for nobody. */
     @Nullable private volatile UsageMeter meter;

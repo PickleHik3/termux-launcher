@@ -40,7 +40,7 @@ import java.util.function.BooleanSupplier;
 import static com.termux.app.assistant.extensions.PiMessages.object;
 
 /**
- * The Assistant's extensions (ADR 0079): which were found and which the user enabled, the host that runs
+ * The Assistant's extensions (ADR 0081): which were found and which the user enabled, the host that runs
  * them, and what they keep, show and offer. Every method that reads or asks is for a background thread;
  * {@link #stopped}, {@link #chatDeleted} and {@link #allChatsDeleted} may be called from any.
  */

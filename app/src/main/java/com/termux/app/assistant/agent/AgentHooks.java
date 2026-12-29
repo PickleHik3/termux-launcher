@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.function.BiFunction;
 
 /**
- * Where an answer of the {@link AgentLoop} can be listened to and changed, for extensions (ADR 0079).
+ * Where an answer of the {@link AgentLoop} can be listened to and changed, for extensions (ADR 0081).
  * {@link #NONE} does nothing and costs nothing. A hook can block a call or change what it is given, never
  * answer for the user: the loop judges what comes out of {@link #beforeCall} as it judges any call, and
  * the {@link AgentLoop.Gate} is not one of them.

@@ -1972,7 +1972,7 @@ com.termux.privileged.ShizukuBackend.areListenersRegistered()
 com.termux.privileged.ShizukuBackend.context
 com.termux.privileged.lane.PrivilegedLaneBinding.isBinding()
 com.termux.privileged.lane.RootLaneCommands.spawnArgv(String, String[], String[])
-# What the Assistant's harness offers a page that is still to be made (ADR 0078, 0079; the developer, 2026-12-29).
+# What the Assistant's harness offers a page that is still to be made (ADR 0078, 0081; the developer, 2026-12-29).
 # A line goes once the page uses it, like any other here.
 com.termux.app.assistant.AssistantChatExport
 com.termux.app.assistant.AssistantChatStore.copyChat(long, long, long, LongFunction)

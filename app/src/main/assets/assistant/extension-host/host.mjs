@@ -1,4 +1,4 @@
-// Hosts the Assistant's pi extensions in a Node process of their own (ADR 0079). The Java agent keeps the
+// Hosts the Assistant's pi extensions in a Node process of their own (ADR 0081). The Java agent keeps the
 // loop, the models, the approvals and the storage; this process only runs extension code and says what it wants.
 // Protocol: one JSON object a line, split on LF only, over two descriptors of its own (--in-fd, --out-fd) so
 // that nothing an extension prints or reads can get between the two sides.

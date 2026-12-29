@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** The rules of ADR 0079, through the engine, with a host the test writes. */
+/** The rules of ADR 0081, through the engine, with a host the test writes. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class AssistantExtensionLoopTest extends ExtensionHarness {
