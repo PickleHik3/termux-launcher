@@ -42,9 +42,17 @@ public final class SettingsSearchIndex {
         @NonNull public final SettingsTree.Section section;
         @NonNull final String titleLower;
         @NonNull final String summaryLower;
+        @NonNull final String termsLower;
 
         public Entry(@NonNull String title, @Nullable String summary, @NonNull String breadcrumb,
                      @NonNull String screenClass, @Nullable String key, @NonNull SettingsTree.Section section) {
+            this(title, summary, null, breadcrumb, screenClass, key, section);
+        }
+
+        /** @param terms the row's {@code search_terms}: words it is found by without showing them */
+        Entry(@NonNull String title, @Nullable String summary, @Nullable String terms, @NonNull String breadcrumb,
+              @NonNull String screenClass, @Nullable String key, @NonNull SettingsTree.Section section) {
+            this.termsLower = terms == null ? "" : terms.toLowerCase(Locale.ROOT);
             this.title = title;
             this.breadcrumb = breadcrumb;
             this.screenClass = screenClass;
@@ -58,6 +66,12 @@ public final class SettingsSearchIndex {
         @NonNull
         public String summaryWords() {
             return summaryLower;
+        }
+
+        /** The words the row is found by without showing them, lower case; among {@link #summaryWords} too. */
+        @NonNull
+        public String searchTerms() {
+            return termsLower;
         }
     }
 
@@ -214,8 +228,8 @@ public final class SettingsSearchIndex {
                 // own is: a list its page fills in, found by those words and by its heading.
                 String listTerms = row.peekExtras() == null ? null : row.peekExtras().getString("search_terms");
                 if (listTerms != null && row.getTitle() != null && row.getKey() != null) {
-                    out.add(new Entry(row.getTitle().toString(), listTerms, breadcrumb, screen.className, row.getKey(),
-                        screen.section));
+                    out.add(new Entry(row.getTitle().toString(), listTerms, listTerms, breadcrumb, screen.className,
+                        row.getKey(), screen.section));
                 }
                 collect((PreferenceGroup) row, breadcrumb, screen, out);
                 continue;
@@ -232,7 +246,7 @@ public final class SettingsSearchIndex {
             String terms = row.peekExtras() == null ? null : row.peekExtras().getString("search_terms");
             String searchable = summary == null ? terms
                 : terms == null ? summary.toString() : summary + " " + terms;
-            out.add(new Entry(title.toString(), searchable, breadcrumb,
+            out.add(new Entry(title.toString(), searchable, terms, breadcrumb,
                 screen.className, row.getKey(), screen.section));
         }
     }
