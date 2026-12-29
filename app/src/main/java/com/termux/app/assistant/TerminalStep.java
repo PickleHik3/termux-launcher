@@ -85,9 +85,15 @@ final class TerminalStep {
     /** How it ended: {@code exit}, or null when it was cut short. */
     @NonNull
     static String foot(@Nullable Integer exit, long ms) {
-        String time = String.format(Locale.ROOT, ms < 60_000 ? "%.1f s" : "%.0f s", ms / 1000.0);
+        String time = time(ms);
         if (exit == null) return "\033[33m■ " + time + PLAIN;
         return exit == 0 ? "\033[32m✓ " + time + PLAIN : "\033[31m✕ " + exit + " · " + time + PLAIN;
+    }
+
+    @NonNull
+    static String time(long ms) {
+        return ms < 60_000 ? String.format(Locale.ROOT, "%.1f s", ms / 1000.0)
+            : ms / 60_000 + " min" + (ms % 60_000 < 1000 ? "" : " " + ms % 60_000 / 1000 + " s");
     }
 
     /** The ground goes on to the edge. On a full row there is nothing left to colour, and clearing would take its last letter. */

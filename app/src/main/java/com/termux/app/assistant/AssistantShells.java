@@ -8,7 +8,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.tools.BashTool;
-import com.termux.app.notice.TerminalDress;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.ShellForeground;
 import com.termux.terminal.TerminalEmulator;
@@ -69,8 +68,6 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         boolean onScreen(@NonNull TerminalSession shell, @NonNull Rect text, @NonNull Rect corner);
         /** Goes to the AI page. */
         void openPage();
-        /** What a note over a terminal wears. */
-        @Nullable TerminalDress.Source dress();
     }
 
     private static final long LOOK_MS = 100L;
@@ -281,12 +278,6 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     void openPage() {
         Host host = hostRef.get();
         if (host != null) host.openPage();
-    }
-
-    @Override @Nullable
-    public TerminalDress.Source dress() {
-        Host host = hostRef.get();
-        return host == null ? null : host.dress();
     }
 
     @Override @Nullable
@@ -526,12 +517,6 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             thread.start();
             return next;
         };
-    }
-
-    @Override
-    public boolean showsPrograms(long chatId) {
-        AssistantShown last = shown.get(chatId);
-        return last != null && last.isInTerminal();
     }
 
     @Override

@@ -67,6 +67,11 @@ public final class BashTool implements AgentTool {
         }
     };
 
+    /** The argument that opens the terminal window for a command, and what the model reads of it. */
+    public static final String SHOW = "show";
+    public static final String SHOW_SAYS = "true opens the terminal window for the user to watch: for what they asked to see, or a long "
+        + "job worth watching. Leave it out for all else: the chat names each command, and they can open the window themselves";
+
     static final long SCRIPT_MOST_BYTES = 64 * 1024;
     private static final int SCRIPT_LINES_SHOWN = 40;
     /** What is kept of the output while it runs: the start and, of the rest, the end. */
@@ -94,7 +99,7 @@ public final class BashTool implements AgentTool {
 
     @NonNull @Override public JSONObject parameters() throws JSONException {
         return new Schema().string("command", "The command line", true)
-            .integer("timeout", "Timeout in seconds (optional, no default timeout)").build();
+            .integer("timeout", "Timeout in seconds (optional, no default timeout)").bool(SHOW, SHOW_SAYS).build();
     }
 
     /** The command itself: it is what the user is asked about. */

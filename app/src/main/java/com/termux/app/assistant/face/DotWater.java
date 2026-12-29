@@ -31,8 +31,6 @@ final class DotWater {
     private static final float APART_DP = 6.1f;
     private static final float[] ROW_OUT_DP = {0f, 5.5f, 11f};
     private static final float[] ROW_RIM = {1f, .36f, .18f};
-    /** The loose dots between the small face and its corner. */
-    private static final int MIST = 150;
     /** The window's opening is worked out on this grid and drawn finer. */
     static final int MASK_COLS = 48, MASK_ROWS = 36, MASK_FINE = 3;
     static final int MASK_W = MASK_COLS * MASK_FINE, MASK_H = MASK_ROWS * MASK_FINE;
@@ -60,8 +58,8 @@ final class DotWater {
 
     private final int slots;
     private final float[] slotShare, slotOut, slotX, slotY;
-    /** How bright a slot is: on the outline {@code rim}, in the corner {@code mist} (0 for an outline slot). */
-    private final float[] rim, mist;
+    /** How bright a slot on the outline is. */
+    private final float[] rim;
     private final int rimSlots;
     private final int[] order;
 
@@ -115,13 +113,12 @@ final class DotWater {
         }
         int row = Math.max(24, Math.round(outline / (APART_DP * density)));
         rimSlots = row;
-        slots = 3 * row + MIST;
+        slots = 3 * row;
         slotShare = new float[slots];
         slotOut = new float[slots];
         slotX = new float[slots];
         slotY = new float[slots];
         rim = new float[slots];
-        mist = new float[slots];
         for (int k = 0; k < 3; k++) {
             for (int i = 0; i < row; i++) {
                 int s = k * row + i;
@@ -129,13 +126,6 @@ final class DotWater {
                 slotOut[s] = (ROW_OUT_DP[k] + (k == 0 ? 0f : 2f * rng.nextFloat() - 1f)) * density;
                 rim[s] = ROW_RIM[k];
             }
-        }
-        for (int s = 3 * row; s < slots; s++) {
-            // Round the small face, thinner with the distance; its angle and distance stand in for a share.
-            float far = (float) Math.pow(rng.nextFloat(), 1.5) * 44f;
-            slotShare[s] = -2.5f + rng.nextFloat() * 3.2f;
-            slotOut[s] = 34f + far;
-            mist[s] = .8f - far / 60f;
         }
         order = order(rng);
         cell = CELL_DP * density;
@@ -184,17 +174,10 @@ final class DotWater {
         this.corner.set(corner);
         this.window.set(window.x, window.y, window.w, window.h, window.r);
         fullKnown = false;
-        float scale = corner.cell / (2.55f * density);
         for (int s = 0; s < slots; s++) {
-            if (mist[s] > 0f) {
-                float far = slotOut[s] * density * scale;
-                slotX[s] = corner.cx + (float) Math.cos(slotShare[s]) * far;
-                slotY[s] = corner.cy + (float) Math.sin(slotShare[s]) * far;
-            } else {
-                window.at(slotShare[s], slotOut[s], bez);
-                slotX[s] = bez[0];
-                slotY[s] = bez[1];
-            }
+            window.at(slotShare[s], slotOut[s], bez);
+            slotX[s] = bez[0];
+            slotY[s] = bez[1];
         }
         for (int i = 0; i < count; i++) {
             boolean f = i < BotRaster.CELLS;
@@ -314,7 +297,6 @@ final class DotWater {
         int to = Math.min(slots, claimNext + n);
         for (; claimNext < to; claimNext++) {
             int s = order[claimNext];
-            if (mist[s] > 0f && window.distance(slotX[s], slotY[s]) > -5f * density) continue;
             int best = -1;
             float b = Float.MAX_VALUE;
             for (int i = 0; i < count; i++) {
@@ -356,10 +338,6 @@ final class DotWater {
     /** A place's brightness on the outline, for a dot that has one; 0 for any other. */
     float rimOf(int dot) {
         return slotOf[dot] < 0 ? 0f : rim[slotOf[dot]];
-    }
-
-    float mistOf(int dot) {
-        return slotOf[dot] < 0 ? 0f : mist[slotOf[dot]];
     }
 
     boolean hasSlot(int dot) {
@@ -523,18 +501,6 @@ final class DotWater {
         keep = v;
         v = v2;
         v2 = keep;
-    }
-
-    /** How far the face has drawn together in the corner, 0 to 1. */
-    float gathered() {
-        float sum = 0f;
-        int n = 0;
-        for (int i = 0; i < BotRaster.CELLS; i++) {
-            if (!goes[i] || outFrom(sheet.face.gx[i], sheet.face.gy[i]) >= .5f) continue;
-            sum += look[i];
-            n++;
-        }
-        return n == 0 ? 0f : clamp(sum / n);
     }
 
     /**

@@ -115,4 +115,14 @@ public final class TaiRemoteProvider {
     private static JSONObject notConfigured() throws JSONException {
         return TaiRemoteClient.source(503, "remote_not_configured", "No online model is set up.");
     }
+
+    /** Asks {@code connection}'s model whether it understands images, and keeps the answer. Asks the server: not for the UI thread. */
+    public static void learnImages(@NonNull Context context, @NonNull TaiRemoteSettings.Connection connection) {
+        TaiRemoteClient.ImageVerdict verdict = clientFor(context, connection).probeImages(connection.modelId);
+        TaiRemoteSettings now = new TaiRemoteSettings(context);
+        // Something else was saved meanwhile: the answer no longer applies.
+        if (!connection.equals(now.connection())) return;
+        now.setProbedImages(verdict == TaiRemoteClient.ImageVerdict.IMAGES ? Boolean.TRUE
+            : verdict == TaiRemoteClient.ImageVerdict.TEXT_ONLY ? Boolean.FALSE : null);
+    }
 }

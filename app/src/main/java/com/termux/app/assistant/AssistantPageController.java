@@ -26,6 +26,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 import com.termux.R;
 import com.termux.ai.TaiFunction;
+import com.termux.ai.TaiFunctionModels;
+import com.termux.ai.TaiRemoteProvider;
+import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.notice.AppNoticeHostView;
 import com.termux.ai.FirstUse;
@@ -68,11 +71,10 @@ import java.util.concurrent.Executors;
  */
 final class AssistantPageController implements Conversation.Observer, AssistantModelStatus.Observer,
     AssistantChatView.Listener, AssistantComposer.Listener, AssistantThreadAdapter.Actions,
-    AssistantChatsView.ImeListener, AssistantModelSheet.Host {
+    AssistantChatsView.ImeListener, AssistantModelMenu.Host {
 
     static final String PREFS = com.termux.ai.AgentAnswers.PREFS;
     /** The user hid the page's terminal. */
-    private static final String KEY_TERMINAL_HIDDEN = "terminal_hidden";
     private static final String KEY_MIC_ASKED = "mic_asked";
     private static final int REQUEST_MIC = 0x4153;
     /** How long a delete can be undone: as long as its notice holds, and it may first wait for another to end. */
@@ -127,6 +129,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantOffersController offers;
     private final AssistantTerminalStage stage;
     private final AssistantAway away;
+    /** One card stands over the page at a time. */
+    private final AssistantPopupCard popup;
     private final AssistantSharePicker sharePicker;
     private final AssistantMissedSource notifications;
     private final AssistantMissedOffer missedOffer;
@@ -153,7 +157,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable private AssistantModelStatus.Snapshot snapshot;
     @Nullable private AssistantNoticeView.Content composerNotice;
     private boolean micRequestPending;
-    @Nullable private AssistantModelSheet sheet;
+    private final AssistantModelMenu modelMenu;
+    /** What the online service last said it has, and the address of that. */
+    @Nullable private List<String> onlineModels;
+    @NonNull private String onlineModelsOf = "";
     /** What the notice of the last delete offers; null when that is over. */
     @Nullable private Runnable undoDelete;
     private long deletedId;
@@ -204,13 +211,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { AppNotice.show(context, message); }
         });
-        stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot,
-            AssistantShells.shared(),
-            () -> prefs().getBoolean(KEY_TERMINAL_HIDDEN, false), () -> {
-                chatView.onWindowChanged();
-                // The rows name what the window does not show.
-                scheduleRender();
-            });
+        AssistantTerminalWindow terminal = new AssistantTerminalWindow(context);
+        stage = new AssistantTerminalStage(chatView.sheet(), terminal, bot, AssistantShells.shared(), () -> {
+            chatView.onWindowChanged();
+            // A tap on a step opens the window while it is closed.
+            scheduleRender();
+        });
+        terminal.setActions(this::openTerminal, stage::dismiss);
         away = new AssistantAway(context, engine, AssistantShells.shared(), this.faceClock, new AssistantAway.Host() {
             @Override public android.view.ViewGroup layer() {
                 return com.termux.app.window.WindowLayers.host(page.getRootView()::findViewById, com.termux.app.window.WindowLayer.CHROME);
@@ -223,7 +230,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 AssistantShells.shared().openPage();
             }
         });
-        sharePicker = new AssistantSharePicker(page);
+        popup = new AssistantPopupCard(page);
+        sharePicker = new AssistantSharePicker(popup);
+        modelMenu = new AssistantModelMenu(popup, this);
         notifications = new AssistantMissedSource(app);
         missedOffer = new AssistantMissedOffer(notifications, io, this::offerSummary);
         appIcons = new AssistantAppIcons(AssistantUi.dp(context, AssistantThreadAdapter.APP_ICON_DP), io);
@@ -288,8 +297,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         // shown or not; otherwise the page stops watching the model.
         if (!watchesModelAway(conversation.awaitingModel(), snapshot)) status.removeObserver(this);
         if (dictation.isActive()) dictation.cancel();
-        if (sheet != null) sheet.dismiss();
-        sharePicker.dismiss();
+        popup.dismiss();
         missedOffer.onHidden();
         appIcons.clear();
         conversation.detach();
@@ -398,14 +406,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.offerE2b = model != null && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
             && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.DOWNLOADING
             && !AssistantModelStatus.sameModel(model.defaultModel.modelId, AssistantModelStatus.MODEL_E2B);
-        // The window first: a row says what it does not show.
+        // The window first: the rows open it while it is closed.
         stage.render(snap.chatId, snap.generatingHere ? snap.generatingId : 0L, snap.job);
         rc.job = snap.job;
         rc.missed = snap.missed;
         rc.waits = snap.waits;
         rc.waitsTitle = snap.waitsTitle;
-        rc.terminalInView = stage.shows(snap.generatingId);
-        rc.terminalHides = stage.canHide(snap.generatingId);
+        rc.terminalTakes = stage.takes(snap.generatingId);
         rc.terminalShows = stage.canShow(snap.generatingId);
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
         rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
@@ -882,7 +889,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void errorAction(@NonNull AssistantRows.Row row) {
         if (row.error != null && AssistantRows.errorAction(row.error) == AssistantRows.ErrorAction.CHOOSE_MODEL) {
-            openModelSheet();
+            openModelMenu();
         } else {
             retry(row.messageId);
         }
@@ -955,11 +962,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         staysPut = false;
     }
 
-    /** As the user leaves it, it stays: for the next answer, any chat, and after a restart. */
     @Override
-    public void hideTerminal(boolean hide) {
-        prefs().edit().putBoolean(KEY_TERMINAL_HIDDEN, hide).apply();
-        stage.onHiddenChanged();
+    public void showTerminal() {
+        stage.show();
+    }
+
+    /** What they read is what they want to see: the face takes the terminal back. */
+    @Override
+    public void onThreadDragged() {
+        stage.dismiss();
     }
 
     @Override
@@ -1202,7 +1213,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         for (AssistantModelStatus.Entry e : new AssistantModelStatus.Entry[] {next.gemmaE2b, next.gemmaE4b}) {
             if (e.state.kind == AssistantModelStatus.Kind.READY) failures.remove(e.modelId);
         }
-        if (sheet != null) sheet.refresh();
+        modelMenu.onModels(next);
         updateChip();
         updateNotice();
         offerSummary();
@@ -1252,7 +1263,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantModelPresenter.Failure failure = failures.get(def.modelId);
         if (failure == null) failure = AssistantModelPresenter.Failure.NONE;
         String name = modelName(def.modelId, false);
-        Runnable choose = this::openModelSheet;
+        Runnable choose = this::openModelMenu;
         Runnable tryAgain = () -> {
             failures.remove(def.modelId);
             if (def.state.kind == AssistantModelStatus.Kind.DOWNLOADED) status.load(r -> render());
@@ -1327,20 +1338,68 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         failures.put(modelId, text.contains("space") || text.contains("storage") ? AssistantModelPresenter.Failure.NO_SPACE
             : text.contains("memory") ? AssistantModelPresenter.Failure.NO_MEMORY
             : AssistantModelPresenter.Failure.DOWNLOAD_FAILED);
-        if (sheet != null) sheet.refresh();
+        failuresChanged();
     }
 
-    // ------------------------------------------------------------------- model sheet host
+    private void failuresChanged() {
+        if (snapshot != null) modelMenu.onModels(snapshot);
+    }
+
+    // ------------------------------------------------------------------- model menu
 
     @Override
     public void onChip() {
-        openModelSheet();
+        openModelMenu();
     }
 
-    private void openModelSheet() {
-        if (sheet != null && sheet.isShowing()) return;
-        sheet = new AssistantModelSheet(context, status, palette, this);
-        sheet.show();
+    private void openModelMenu() {
+        AssistantModelStatus.Snapshot snap = snapshot;
+        if (snap == null || modelMenu.isShowing()) return;
+        Context app = context.getApplicationContext();
+        TaiRemoteSettings settings = new TaiRemoteSettings(app);
+        String address = settings.baseUrl();
+        if (!address.equals(onlineModelsOf)) onlineModels = null;
+        modelMenu.show(chatView.modelAnchor(), snap, online(settings), palette);
+        if (!settings.isConfigured()) return;
+        askService(() -> {
+            List<String> ids = TaiRemoteProvider.clientFor(app, new TaiRemoteSettings(app).connection()).listModels().ids;
+            main.post(() -> {
+                TaiRemoteSettings now = new TaiRemoteSettings(app);
+                if (!address.equals(now.baseUrl())) return;
+                // A service that cannot be reached now has not lost its models.
+                if (!ids.isEmpty() || onlineModels == null) onlineModels = ids;
+                onlineModelsOf = address;
+                modelMenu.onOnline(online(now));
+            });
+        });
+    }
+
+    /** Beside {@link #io}: a service may take its time, and the chats are kept there. */
+    private static void askService(@NonNull Runnable request) {
+        Thread thread = new Thread(request, "assistant-service");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    @NonNull
+    private AssistantModelMenu.Online online(@NonNull TaiRemoteSettings settings) {
+        return new AssistantModelMenu.Online(settings.isConfigured(), settings.modelId(), settings.usedModels(), onlineModels);
+    }
+
+    @Override
+    public void chooseOnline(@NonNull String id) {
+        Context app = context.getApplicationContext();
+        new TaiRemoteSettings(app).setModelId(id);
+        status.setDefaultAssistantModel(TaiFunctionModels.REMOTE_PREFIX + id, r -> render());
+        askService(() -> {
+            TaiRemoteSettings now = new TaiRemoteSettings(app);
+            if (now.probedImages() == null) TaiRemoteProvider.learnImages(app, now.connection());
+        });
+    }
+
+    @Override
+    public void openService() {
+        open(SettingsActivity.createFragmentIntent(context, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title));
     }
 
     @NonNull
@@ -1355,7 +1414,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             failures.remove(modelId);
             status.load(l -> {
                 if (!l.ok && isMemory(l)) failures.put(modelId, AssistantModelPresenter.Failure.NO_MEMORY);
-                if (sheet != null) sheet.refresh();
+                failuresChanged();
                 render();
             });
         });
@@ -1377,16 +1436,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void unload() {
-        status.unload(null);
-    }
-
-    @Override
     public void loadAgain(@NonNull String modelId) {
         failures.remove(modelId);
         status.load(l -> {
             if (!l.ok && isMemory(l)) failures.put(modelId, AssistantModelPresenter.Failure.NO_MEMORY);
-            if (sheet != null) sheet.refresh();
+            failuresChanged();
             render();
         });
     }
@@ -1399,11 +1453,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             context.startActivity(intent);
         } catch (RuntimeException ignored) {
         }
-    }
-
-    @Override
-    public void dismissed() {
-        sheet = null;
     }
 
     // -------------------------------------------------------------------------- dictation

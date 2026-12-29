@@ -399,7 +399,7 @@ public class AssistantChatViewTest {
         for (int i = 0; i < 40; i++) said.append("\n\nLine ").append(i);
         AssistantRows.Context context = new AssistantRows.Context();
         context.generatingId = 2;
-        AssistantJob runs = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, -1);
+        AssistantJob runs = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, -1, false);
         for (String printed : new String[] {"", "one\ntwo\nthree\nfour"}) {
             context.job = runs.lastBecame(AssistantJob.State.RUNNING, null, printed);
             boolean follow = printed.isEmpty() || chat.followsEnd();
@@ -459,8 +459,44 @@ public class AssistantChatViewTest {
         return chat;
     }
 
+    /** The newest three are there to follow it by, and a tap on one opens the terminal. */
+    @Test
+    public void aWorkingAnswersStepsAreLinesThatOpenTheTerminal() {
+        int[] opened = {0};
+        Context context = themed();
+        AssistantChatView chat = new AssistantChatView(context, AssistantUi.Palette.read(new View(context)), new AssistantThreadAdapter.Actions() {
+            @Override public void copy(@NonNull String text) { }
+            @Override public void share(@NonNull String text) { }
+            @Override public void retry(long messageId) { }
+            @Override public void errorAction(@NonNull AssistantRows.Row row) { }
+            @Override public void useE2b(@NonNull AssistantRows.Row row) { }
+            @Override public void showTerminal() { opened[0]++; }
+        });
+        org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(chat);
+        AssistantJob job = AssistantJob.NONE;
+        for (String command : new String[] {"one", "two", "three"}) job = ran(job, AssistantJob.Kind.PROGRAM, command, AssistantJob.State.DONE, "printed");
+        job = job.with("four", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 4, false)
+            .lastBecame(AssistantJob.State.RUNNING, null, "printing");
+        AssistantRows.Context rc = new AssistantRows.Context();
+        rc.generatingId = 2;
+        rc.job = job;
+        rc.terminalTakes = rc.terminalShows = true;
+        List<AssistantMessage> messages = Arrays.asList(user(1, "build it"), answer(2, "Now.", AssistantMessage.STATE_STREAMING, null));
+        chat.adapter().submit(AssistantRows.build(messages, -1, rc));
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(700 * d));
+        assertEquals("build it | Now. | two | three | four", said(chat, null));
+        assertEquals("build it | Now. | two | three | four", said(chat, "two"));
+        assertEquals(1, opened[0]);
+        // No terminal takes it: the chat shows what it prints, and a tap does nothing.
+        rc.terminalTakes = rc.terminalShows = false;
+        chat.adapter().submit(AssistantRows.build(messages, -1, rc));
+        layout(chat, Math.round(360 * d), Math.round(700 * d));
+        assertEquals("build it | Now. | two | three | four | printing", said(chat, null));
+    }
+
     private static AssistantJob ran(AssistantJob job, AssistantJob.Kind kind, String command, AssistantJob.State state, String printed) {
-        return job.with(command, AssistantJob.State.RUNNING, null, 0, false, kind, 4).lastBecame(state, state == AssistantJob.State.DONE ? 0 : null, printed);
+        return job.with(command, AssistantJob.State.RUNNING, null, 0, false, kind, 4, false).lastBecame(state, state == AssistantJob.State.DONE ? 0 : null, printed);
     }
 
     @Test
@@ -574,7 +610,7 @@ public class AssistantChatViewTest {
         StringBuilder said = new StringBuilder();
         for (int i = 0; i < 12; i++) {
             said.append(i == 0 ? "" : "\n\n").append("Now part ").append(i);
-            job = job.with("make", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PROGRAM, said.length());
+            job = job.with("make", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PROGRAM, said.length(), false);
         }
         List<AssistantMessage> messages = Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
             said + "\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson()));

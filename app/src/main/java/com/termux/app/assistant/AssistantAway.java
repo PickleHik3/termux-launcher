@@ -16,7 +16,6 @@ import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
 import com.termux.app.assistant.mood.MoodEngine;
-import com.termux.app.notice.TerminalDress;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
@@ -27,7 +26,7 @@ import java.util.Map;
 
 /**
  * The Assistant in the Workspace it works in, while the AI page is away: a small card at the upper right of
- * that Workspace, with the face that watches and Stop, and words once it needs the user. It is there only while the user
+ * that Workspace, with the face that watches, what it runs and Stop. It is there only while the user
  * looks at that Workspace, and leaves a moment after the answer. Chats work side by side: the card is the
  * one's whose Workspace is looked at. Main thread.
  */
@@ -40,9 +39,6 @@ final class AssistantAway {
 
         /** Where it stands, and the upper right terminal beside it; false while its Workspace is not looked at. */
         boolean onScreen(@NonNull TerminalSession shell, @NonNull Rect text, @NonNull Rect corner);
-
-        /** What a note over a terminal wears. */
-        @Nullable TerminalDress.Source dress();
     }
 
     interface Host {
@@ -185,6 +181,9 @@ final class AssistantAway {
         place();
         Worker worker = seen;
         if (shown && card != null && worker != null) {
+            // Of the Workspace it sets up, the name: the panes are seen.
+            String runs = worker.step.builds() && worker.step.workspace != null ? worker.step.workspace : TerminalStep.command(worker.step.command);
+            card.runs(runs.trim().split("\n", 2)[0]);
             card.say(worker.works ? worker.asks() ? AssistantAwayCard.Says.ASKS : AssistantAwayCard.Says.WORKS
                 : worker.stopped ? AssistantAwayCard.Says.STOPPED : AssistantAwayCard.Says.DONE);
             if (!worker.works) {
@@ -238,7 +237,7 @@ final class AssistantAway {
     private void show(@NonNull ViewGroup layer) {
         AssistantAwayCard now = card;
         if (now == null) {
-            card = now = new AssistantAwayCard(context, shells.dress(), this::stop, () -> {
+            card = now = new AssistantAwayCard(context, this::stop, () -> {
                 if (seen != null) host.open(seen.chatId);
             });
             bot = new BotDirector(clock, new java.util.Random(), new MoodEngine(MoodEngine.PAGE_HALF_LIFE_SCALE));

@@ -40,9 +40,9 @@ public class AssistantModelPresenterTest {
     }
 
     @Test
-    public void remoteNameIsTheServersId() {
+    public void aRemoteModelIsCalledByItsName() {
         assertTrue(AssistantModelPresenter.isRemote(remote(true).defaultModel.modelId));
-        assertEquals("qwen3-32b", AssistantModelPresenter.remoteName(remote(true).defaultModel.modelId));
+        assertEquals("Qwen3 32B", AssistantModelPresenter.remoteName(remote(true).defaultModel.modelId));
         assertFalse(AssistantModelPresenter.isRemote(AssistantModelStatus.MODEL_E2B));
     }
 }

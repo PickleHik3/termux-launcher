@@ -17,7 +17,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.assistant.face.FaceClock;
-import com.termux.app.notice.TerminalDress;
 import com.termux.terminal.TerminalSession;
 
 import org.junit.Before;
@@ -61,7 +60,6 @@ public class AssistantAwayTest {
                 return looked && (front == null || front == shell);
             }
 
-            @Nullable @Override public TerminalDress.Source dress() { return null; }
         }, new FaceClock() {
             @Override public long nowMs() { return 0L; }
 
@@ -99,14 +97,24 @@ public class AssistantAwayTest {
         return card == null || card.getVisibility() != View.VISIBLE ? null : card;
     }
 
-    /** What the card says in words, "" for the face alone. */
+    /** What is touched of it: inside its shadow. */
+    private ViewGroup surface() {
+        return (ViewGroup) ((ViewGroup) card()).getChildAt(0);
+    }
+
+    private boolean stop() {
+        return surface().getChildAt(surface().getChildCount() - 1).performClick();
+    }
+
+    /** What the card says in words. */
     private String words() {
-        ViewGroup card = (ViewGroup) card();
-        for (int i = 0; i < card.getChildCount(); i++) {
-            View each = card.getChildAt(i);
-            if (each instanceof TextView && each.getVisibility() == View.VISIBLE) return ((TextView) each).getText().toString();
+        ViewGroup words = (ViewGroup) surface().getChildAt(1);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < words.getChildCount(); i++) {
+            TextView each = (TextView) words.getChildAt(i);
+            if (each.getVisibility() == View.VISIBLE) out.append(out.length() == 0 ? "" : ": ").append(each.getText());
         }
-        return "";
+        return out.toString();
     }
 
     @Test
@@ -116,18 +124,18 @@ public class AssistantAwayTest {
         assertNull("its own terminal is on the page", card());
         inWorkspace(AssistantJob.State.RUNNING);
         pass(1_000);
-        assertEquals("", words());
+        assertEquals("Working on it: htop", words());
         looked = false;
         pass(1_000);
         assertNull(card());
         looked = true;
         inWorkspace(AssistantJob.State.ASKING);
         pass(1_000);
-        assertEquals("Waiting for your answer", words());
+        assertEquals("Waiting for your answer: htop", words());
         runner.ends();
         pass(1_000);
         assertEquals("See the answer", words());
-        assertTrue(card().performClick());
+        assertTrue(surface().performClick());
         assertEquals("[open 4]", did.toString());
         pass(AssistantAway.DONE_MS);
         assertEquals(0, layer.getChildCount());
@@ -138,8 +146,7 @@ public class AssistantAwayTest {
         inWorkspace(AssistantJob.State.RUNNING);
         away.start();
         pass(1_000);
-        ViewGroup card = (ViewGroup) card();
-        assertTrue(card.getChildAt(card.getChildCount() - 1).performClick());
+        assertTrue(stop());
         pass(800);
         assertEquals("[stop 4]", did.toString());
         assertEquals("Stopped", words());
@@ -157,13 +164,12 @@ public class AssistantAwayTest {
         front = other;
         away.start();
         pass(1_000);
-        assertEquals("Waiting for your answer", words());
-        assertTrue(card().performClick());
+        assertEquals("Waiting for your answer: make", words());
+        assertTrue(surface().performClick());
         front = pane;
         pass(1_000);
-        assertEquals("", words());
-        ViewGroup card = (ViewGroup) card();
-        assertTrue(card.getChildAt(card.getChildCount() - 1).performClick());
+        assertEquals("Working on it: htop", words());
+        assertTrue(stop());
         assertEquals("[open 5, stop 4]", did.toString());
     }
 
@@ -173,7 +179,7 @@ public class AssistantAwayTest {
         inWorkspace(AssistantJob.State.RUNNING);
         away.start();
         pass(1_000);
-        assertEquals("", words());
+        assertEquals("Working on it: htop", words());
         looked = false;
         pass(1_000);
         runner.ends();

@@ -181,7 +181,7 @@ final class AssistantTerminalTools {
             }
 
             @NonNull @Override public String description() {
-                return "Run one command in a real terminal of your own, which the user watches, and get what it printed and its "
+                return "Run one command in a real terminal of your own, which the user can look into, and get what it printed and its "
                     + "exit code. It keeps its directory and variables between commands. Returns after a minute at most, with "
                     + "\"still running\" for a program that goes on: look again with " + READ + ", answer it with " + TYPE
                     + ". Use bash instead for anything that just runs and ends."
@@ -189,7 +189,9 @@ final class AssistantTerminalTools {
             }
 
             @NonNull @Override public JSONObject parameters() throws JSONException {
-                return schema("command", "string", "the command line", true);
+                JSONObject schema = schema("command", "string", "the command line", true);
+                schema.getJSONObject("properties").put(BashTool.SHOW, new JSONObject().put("type", "boolean").put("description", BashTool.SHOW_SAYS));
+                return schema;
             }
 
             @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {

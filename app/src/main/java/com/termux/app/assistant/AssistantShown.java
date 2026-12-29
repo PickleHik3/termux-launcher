@@ -45,21 +45,16 @@ final class AssistantShown implements BashTool.Shown {
     private long tookMs;
     @Nullable private Integer exit;
     private boolean over;
-    private volatile boolean begun, refused, dropped;
+    private volatile boolean refused, dropped;
 
-    /** {@code changed}: {@link #isInTerminal()} is no longer what it was. */
+    /** {@code changed}: {@link #isForTerminal()} is no longer what it was. */
     AssistantShown(@NonNull String command, @NonNull Runnable changed) {
         this.changed = changed;
         // Nothing in it acts on the terminal: a line's end is all that is left of what is no text.
         this.command = PrintedText.forTerminal().take(command.trim());
     }
 
-    /** Whether its terminal shows it; until then, and when it never does, what it prints is seen elsewhere. */
-    boolean isInTerminal() {
-        return begun && !refused;
-    }
-
-    /** Whether its terminal shows it, or may once its shell is ready. */
+    /** Whether its terminal shows it, or may once its shell is ready; when not, what it prints is seen elsewhere. */
     boolean isForTerminal() {
         return !refused;
     }
@@ -124,8 +119,6 @@ final class AssistantShown implements BashTool.Shown {
                 refuse();
                 return;
             }
-            begun = true;
-            changed.run();
             for (String next; (next = next()) != null; Thread.sleep(TURN_MS)) {
                 if (!paper.print(next)) {
                     refuse();

@@ -24657,7 +24657,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void panesChanged() { rebuildDrawerSessions(); }
         @Override public boolean goTo(@NonNull TerminalSession shell) { return terminalHost().goToShell(shell); }
         @Override public com.termux.app.wall.AiPagePlace page() { return aiPagePlace(); }
-        @Override public TerminalDress.Source dress() { return terminalDressSource(); }
     });
 
     // ---- The tiling desktop (#418) ------------------------------------------

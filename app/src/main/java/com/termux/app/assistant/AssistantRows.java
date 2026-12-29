@@ -68,10 +68,8 @@ public final class AssistantRows {
         public boolean folds, unfolded;
         /** It is one of those rows. */
         public boolean inFold;
-        /** The page's window shows the terminal; the shell is there to be opened. */
-        public boolean jobInView, jobOpens;
-        /** The page's terminal can be hidden, or shown again. */
-        public boolean jobHides, jobShows;
+        /** The terminal takes what the newest step prints; a tap on a step opens the page's window; the shell can go to a Workspace. */
+        public boolean jobTaken, jobShows, jobOpens;
         /** The Workspace it worked in, by name, while that is open. */
         @Nullable public String jobGoesTo;
         /** The pane there, 0 for the newest. */
@@ -156,8 +154,7 @@ public final class AssistantRows {
             row.job = job;
             row.jobStep = to;
             row.jobLive = live;
-            row.jobInView = live && context.terminalInView;
-            row.jobHides = live && context.terminalHides;
+            row.jobTaken = live && context.terminalTakes;
             row.jobShows = live && context.terminalShows;
             boolean elsewhere = live && job.last() != null && job.last().workspace != null;
             // The one terminal and each Workspace are gone to from the last steps that were taken there.
@@ -169,8 +166,8 @@ public final class AssistantRows {
             }
             row.jobGoesToPane = away == null ? 0 : away.pane;
             row.jobGoesTo = away != null && context.stillThere.test(away.pane, away.workspace) ? away.workspace : null;
-            // What the window shows changes nothing here: the row stays as it is while a finger is on its buttons.
-            row.cardSignature = (row.jobInView ? "in view " + to : job.signature()) + " " + live + " " + row.jobInView + " " + row.jobOpens + " " + row.jobHides
+            // What a terminal takes is no part of the row: that stays as it is while a finger is on it.
+            row.cardSignature = job.signature(!row.jobTaken) + " " + live + " " + row.jobTaken + " " + row.jobOpens
                 + " " + row.jobShows + " " + row.jobGoesTo;
             return row;
         }
@@ -256,10 +253,8 @@ public final class AssistantRows {
         public long unsureRowId;
         /** What the running answer has done in the terminal; null for nothing. */
         @Nullable public AssistantJob job;
-        /** The page's window shows the terminal now; the chat has a shell that can be opened. */
-        public boolean terminalInView, terminalOpens;
-        /** The user can hide the window now, or have it back. */
-        public boolean terminalHides, terminalShows;
+        /** As {@link Row#jobTaken}, {@link Row#jobShows} and {@link Row#jobOpens}. */
+        public boolean terminalTakes, terminalShows, terminalOpens;
         /** Whether a pane the chat worked in is still there, by its number (0: the Workspace set up last) and name. */
         @NonNull public java.util.function.BiPredicate<Integer, String> stillThere = (pane, name) -> false;
         /** What the chat's waiting questions wait for, null for the model; and the title of the chat it names. */

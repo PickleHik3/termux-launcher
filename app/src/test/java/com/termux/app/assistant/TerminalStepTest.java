@@ -57,6 +57,6 @@ public class TerminalStepTest {
     public void theLastLineSaysHowItEnded() {
         assertEquals("✓ 8.4 s", words(TerminalStep.foot(0, 8_400)));
         assertEquals("✕ 127 · 0.1 s", words(TerminalStep.foot(127, 96)));
-        assertEquals("■ 125 s", words(TerminalStep.foot(null, 125_000)));
+        assertEquals("■ 2 min 5 s", words(TerminalStep.foot(null, 125_000)));
     }
 }

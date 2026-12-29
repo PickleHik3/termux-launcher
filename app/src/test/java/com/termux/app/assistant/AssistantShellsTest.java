@@ -208,7 +208,6 @@ public class AssistantShellsTest {
 
         @Override public void openPage() { }
 
-        @Override public com.termux.app.notice.TerminalDress.Source dress() { return null; }
     };
     /** The shells to start, for a Workspace, and those started; and where each was put. */
     private final List<Bash> next = new ArrayList<>(), started = new ArrayList<>();
@@ -321,7 +320,7 @@ public class AssistantShellsTest {
         open(true);
         program(1, "git status", "\033[31mM a.txt\033[0m\n");
         program(1, "printf x", "x");
-        assertTrue(shells.showsPrograms(1));
+        assertTrue(shells.takesPrograms(1));
         assertEquals("❯ git status\nM a.txt\n✓ 0 s\n\n❯ printf x\nx\n✓ 0 s\n~ $", shown());
         assertTrue(bash.ran.isEmpty());
         // What runs in the shell after it has its own output and end.
@@ -348,14 +347,14 @@ public class AssistantShellsTest {
         open(true);
         run("serve");
         program(1, "echo hidden", "hidden\n");
-        assertFalse(shells.showsPrograms(1));
+        assertFalse(shells.takesPrograms(1));
         assertFalse(bash.shows().contains("hidden"));
         bash.write(new byte[] {3}, 0, 1);
         program(1, "echo seen", "seen\n");
-        assertTrue(shells.showsPrograms(1));
+        assertTrue(shells.takesPrograms(1));
         shells.onMovedOut(bash);
         program(1, "echo hidden", "hidden\n");
-        assertFalse(shells.showsPrograms(1));
+        assertFalse(shells.takesPrograms(1));
         assertFalse(bash.shows().contains("hidden"));
     }
 
@@ -367,7 +366,7 @@ public class AssistantShellsTest {
         until(() -> bash.shows().contains("one"));
         bash.typedMs = 5L;
         program.print("two\n");
-        until(() -> !shells.showsPrograms(1));
+        until(() -> !shells.takesPrograms(1));
         assertFalse(bash.shows().contains("two"));
     }
 

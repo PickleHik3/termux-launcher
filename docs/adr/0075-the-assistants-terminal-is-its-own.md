@@ -22,10 +22,16 @@ printed, try again. An on-device model gets none of this: help and settings are 
    stands at a question, when it has been silent a while, or after a minute as "still running"
    (`AssistantShells#run`). The shell's own prompt marks say when it ended and how, so the
    Assistant's shell loads them itself.
-4. **It is watched.** While the terminal works it shows in a window the page's dots open, with the
-   face small in its corner (`AssistantTerminalStage`, `AssistantWatch`). It is the one terminal
-   view of the pane controller, hosted as a Terminal widget's is (`HostedOwner`); its size stays
-   that of the page with the keyboard down, and over the keyboard it slides.
+4. **It can be watched.** It shows in a window the page's dots open, with the face small in its
+   header, beside the folder, "Open in Workspace" and "Hide" (`AssistantTerminalStage`,
+   `AssistantWatch`). The window opens when the model asks for it with a command (`show`), or when
+   the user taps a step; work goes on without it, named in the chat step by step. A window the model
+   opened closes a moment after the answer, one the user opened stays. Hide, or a scroll of the chat,
+   sends it back into the face, and for that answer the model cannot open it again. The chat is not
+   laid out for it: the window stands over its top. (Until 2026-12-29 it opened for every command.)
+   It is the one terminal view of the pane controller, hosted as a Terminal widget's is
+   (`HostedOwner`); its size stays that of the page with the keyboard down, and over the keyboard it
+   slides.
 5. **What it did stays in the chat** as a job under the answer (`AssistantJob`): each command, what
    it printed and how it ended.
 6. **It may set up a Workspace of new panes, asked for as one step.** "Make me a dashboard" is a job
@@ -34,8 +40,10 @@ printed, try again. An on-device model gets none of this: help and settings are 
    number, and no other pane but one shared with the chat (9). They are the user's at once: what runs
    in them outlives the answer and the chat, and Stop ends only the step under way. It does not move,
    split or close what the user has: for that the Assistant says how, as with any other question.
-7. **Away from its page it is a face and Stop.** Over the Workspace it works in stands a small card
-   (`AssistantAway`), with words only when it needs the user or has ended.
+7. **Away from its page it is a face, what it runs and Stop.** Over the Workspace it works in stands a
+   small card (`AssistantAway`), raised as a menu is (`PhysicalSurface`), so it does not read as part of
+   the terminals under it. (Until 2026-12-29 it wore their glass and had words only when it needed the
+   user or had ended.)
 8. **A chat's own shell is a bash that reads none of the user's files; a pane is the shell the user has.**
    (Amended 2026-12-29.) The chat's shell is the agent's to work in. Set up by a line typed at the
    user's fish, it showed that line as gibberish once a plugin closed the brackets in it, and refused

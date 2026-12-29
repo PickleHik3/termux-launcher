@@ -170,6 +170,14 @@ final class AssistantUi {
         return b;
     }
 
+    /** The drawable a pressed row of a list is lit with. */
+    @DrawableRes
+    static int selectable(@NonNull Context context) {
+        android.util.TypedValue value = new android.util.TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true);
+        return value.resourceId;
+    }
+
     @NonNull
     static android.graphics.drawable.Drawable rippleBackground(@NonNull Context context) {
         android.util.TypedValue value = new android.util.TypedValue();
