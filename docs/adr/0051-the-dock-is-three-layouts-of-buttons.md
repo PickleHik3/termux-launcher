@@ -205,3 +205,10 @@ terminal and others only on Home), and each answer was wrong for someone.
   of the two arrangements, so nothing is laid out on the way, and it is one step below Android 10 and with
   animations off. When the Dock's height changes with it, the rows above ride on its top edge, those below
   stand (`DockRowMove`); the top bar changes in one step.
+- **The Assistant's widget (2026-12-29).** The Go to Assistant button became a widget that shows what the
+  Assistant is doing and lets the user answer it from any page (glossary, "Assistant's widget"). It is told
+  by the engine, not by the page, and does not start the engine. It draws only while it goes from one state
+  to the next: a status that moved on its own would be looked at all day and cost a frame each time.
+- **A button's hint has no Edit Dock (2026-12-29).** The row stood between the words and the button, 44 dp of
+  it, so the words read far from what they explain. The card stands 4 dp from the button. Edit Dock is in
+  edit mode and in a held app's menu.

@@ -63,6 +63,11 @@
     <string name="dock_item_text_size">Textgröße</string>
     <string name="dock_item_clock">Uhr</string>
     <string name="dock_item_model">Modell</string>
+    <string name="dock_item_assistant">Assistent</string>
+    <string name="dock_assistant_works">Arbeitet</string>
+    <string name="dock_assistant_asks">Wartet auf dich</string>
+    <string name="dock_assistant_done">Fertig</string>
+    <string name="dock_assistant_failed">Fehler</string>
     <string name="dock_item_media">Wiedergabe</string>
     <string name="dock_editor_card_text">Neuer Text</string>
     <string name="dock_editor_text">Text</string>

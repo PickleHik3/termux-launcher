@@ -3,7 +3,6 @@
     <string name="dock_hint_no_target">Fonctionne avec un terminal ou une appli Linux au premier plan.</string>
     <string name="dock_hint_up">Balayez vers le haut pour %1$s.</string>
     <string name="dock_hint_see">Voir ce que fait ce bouton</string>
-    <string name="dock_hint_edit">Modifier le Dock</string>
     <string name="dock_hint_locked">%1$s reste activé</string>
     <string name="dock_hint_tool_keyboard">Affiche ou masque le clavier.</string>
     <string name="dock_hint_tool_new_terminal">Ouvre un nouveau terminal.</string>

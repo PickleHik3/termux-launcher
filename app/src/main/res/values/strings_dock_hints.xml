@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The card a held button of the launcher's own shows: one line on what it does, and the row at its foot. -->
+<!-- The card a held button of the launcher's own shows: one line on what it does. -->
 <resources>
     <string name="dock_hint_no_target">Works while a terminal or a Linux app is in front.</string>
     <!-- %1$s names the button's second key. -->
     <string name="dock_hint_up">Swipe up for %1$s.</string>
     <string name="dock_hint_see">See what it does</string>
-    <string name="dock_hint_edit">Edit Dock</string>
     <!-- Said over a modifier key that now stays on; %1$s is Ctrl, Alt, Shift or Fn. -->
     <string name="dock_hint_locked">%1$s stays on</string>
     <string name="dock_hint_tool_keyboard">Shows or hides the keyboard.</string>

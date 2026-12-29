@@ -122,6 +122,31 @@ public final class AssistantEngine implements Conversation.Runner {
          */
         default void onHandled(long chatId, @NonNull String text) {
         }
+
+        /** An answer ended, as {@code state} ({@link AssistantMessage}) says; before its last {@link #onMessageChanged}. */
+        default void onEnded(long chatId, long messageId, @NonNull String state) {
+        }
+    }
+
+    /** Who hears of every answer from the first on ({@link #watch}). */
+    private static final List<Listener> WATCHERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** {@code watcher} hears this engine once there is one: asking does not make it, which reads the chats. */
+    static synchronized void watch(@NonNull Listener watcher) {
+        if (WATCHERS.contains(watcher)) return;
+        WATCHERS.add(watcher);
+        if (sInstance != null) sInstance.addListener(watcher);
+    }
+
+    static synchronized void unwatch(@NonNull Listener watcher) {
+        WATCHERS.remove(watcher);
+        if (sInstance != null) sInstance.removeListener(watcher);
+    }
+
+    /** The engine if something has needed it; null before. */
+    @Nullable
+    static synchronized AssistantEngine started() {
+        return sInstance;
     }
 
     /** The window the model serves, in tokens. */
@@ -329,6 +354,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setMissed(new AssistantMissedSource(app));
             sInstance.setImages(new File(app.getFilesDir(), "assistant/images"));
             sInstance.setExtensions(AssistantExtensions.forApp(app, sInstance.store, sInstance.extensionsApp()));
+            for (Listener watcher : WATCHERS) sInstance.addListener(watcher);
         }
         return sInstance;
     }
@@ -2482,6 +2508,11 @@ public final class AssistantEngine implements Conversation.Runner {
         store.setThinking(g.messageId, thinking, thinkingMs);
         holdUndelivered(g);
         clear(g);
+        // As it was stored: one the user stopped ended stopped, whatever this thread was told.
+        String ended = state;
+        notifier.execute(() -> {
+            for (Listener l : listeners) l.onEnded(g.chatId, g.messageId, ended);
+        });
         notifyMessage(g.chatId, g.messageId);
         notifyChats();
         drainWaiting();

@@ -69,6 +69,12 @@ public final class AssistantModelPresenter {
             || kind == AssistantModelStatus.Kind.REMOTE_READY;
     }
 
+    /** A model as the user reads it: an online one by its readable name, one on this phone by its full or short name. */
+    @NonNull
+    static String nameOf(@NonNull android.content.Context context, @NonNull String modelId, boolean shortForm) {
+        return isRemote(modelId) ? remoteName(modelId) : context.getString(shortForm ? shortName(modelId) : fullName(modelId));
+    }
+
     /** Whether the model is a remote one ({@code remote/<id>}). */
     public static boolean isRemote(@NonNull String modelId) {
         return TaiFunctionModels.isRemote(modelId);
