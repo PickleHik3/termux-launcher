@@ -12,7 +12,7 @@ import java.io.IOException;
 
 /**
  * The bring-your-own-key provider as the rest of the app sees it: one server, OpenAI-compatible
- * or of Anthropic's Messages format ({@link TaiRemoteFormat}), the user configured in TAI settings, addressed by the model name {@code remote/<model id>}.
+ * or of Anthropic's Messages or OpenAI's Responses format ({@link TaiRemoteFormat}), the user configured in TAI settings, addressed by the model name {@code remote/<model id>}.
  * That namespace stays outside {@link TaiModelSpec}/{@link TaiModelStore} on purpose: a remote
  * model has no file, no backend and no catalogue entry.
  *

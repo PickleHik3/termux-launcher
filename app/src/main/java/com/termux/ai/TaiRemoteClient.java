@@ -72,6 +72,7 @@ public final class TaiRemoteClient {
     public static final String NO_TOOLS = "remote_no_tools";
     static final String PATH_CHAT = "/chat/completions";
     static final String PATH_MESSAGES = "/messages";
+    static final String PATH_RESPONSES = "/responses";
     private static final long FIND_FORMAT_TIMEOUT_MS = 10_000L;
     private static final int CONNECT_TIMEOUT_CAP_MS = 15_000;
     private static final int MAX_ERROR_BODY_CHARS = 400;
@@ -298,7 +299,7 @@ public final class TaiRemoteClient {
             return TaiManager.openAiError(source(400, "bad_request", "The request body is not JSON."));
         }
         outgoing.remove("stream");
-        if (format == TaiRemoteFormat.MESSAGES) outgoing = TaiMessagesFormat.request(outgoing);
+        outgoing = translated(format, outgoing);
         long started = System.currentTimeMillis();
         try {
             Reply reply = sendWithRetries(outgoing, timeoutMs, cancel);
@@ -340,9 +341,9 @@ public final class TaiRemoteClient {
             return;
         }
         outgoing.put("stream", true);
-        if (format == TaiRemoteFormat.MESSAGES) outgoing = TaiMessagesFormat.request(outgoing);
+        outgoing = translated(format, outgoing);
         JSONObject wanted = outgoing;
-        for (String key : TUNING) if (outgoing.has(key) && REFUSED.contains(refusal(wanted, key))) outgoing = without(outgoing, key);
+        for (String key : TUNING) if (has(outgoing, key) && REFUSED.contains(refusal(wanted, key))) outgoing = without(outgoing, key);
         long started = System.currentTimeMillis();
         boolean reached = false;
         HttpURLConnection connection = null;
@@ -361,7 +362,7 @@ public final class TaiRemoteClient {
                     for (String key : TUNING) {
                         // What was refused may be one chat's thought, which says nothing of the model.
                         boolean thought = key.equals("thinking") && TaiMessagesFormat.sendsThoughts(wanted);
-                        if (wanted.has(key) && !outgoing.has(key) && !thought) REFUSED.add(refusal(wanted, key));
+                        if (has(wanted, key) && !has(outgoing, key) && !thought) REFUSED.add(refusal(wanted, key));
                     }
                     break;
                 }
@@ -409,14 +410,17 @@ public final class TaiRemoteClient {
             };
             SseReader reader = new SseReader();
             TaiMessagesFormat.Stream messages = format == TaiRemoteFormat.MESSAGES ? new TaiMessagesFormat.Stream() : null;
+            TaiResponsesFormat.Stream responses = format == TaiRemoteFormat.RESPONSES ? new TaiResponsesFormat.Stream() : null;
             try (BufferedReader lines = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = lines.readLine()) != null) {
                     String data = reader.accept(line);
-                    if (data != null && deliver(data, messages, told)) return;
+                    if (data != null && (responses != null ? deliverResponses(data, responses, apiKey, told)
+                        : deliver(data, messages, told))) return;
                 }
                 String rest = reader.finish();
-                if (rest != null && deliver(rest, messages, told)) return;
+                if (rest != null && (responses != null ? deliverResponses(rest, responses, apiKey, told)
+                    : deliver(rest, messages, told))) return;
             }
             if (cancel.isCancelled()) {
                 emitError(sink, cancelledSource());
@@ -448,8 +452,7 @@ public final class TaiRemoteClient {
                 .put("model", model)
                 .put("max_tokens", 32)
                 .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", content)));
-            Reply reply = sendWithRetries(format == TaiRemoteFormat.MESSAGES ? TaiMessagesFormat.request(body) : body,
-                PROBE_TIMEOUT_MS);
+            Reply reply = sendWithRetries(translated(format, body), PROBE_TIMEOUT_MS);
             logExchange("POST", pathOf(format) + " (image probe)", reply.status, 0L);
             boolean answered = reply.status >= 200 && reply.status < 300;
             return judgeProbe(reply.status, answered ? parseReply(format, reply.body).toString() : reply.body);
@@ -494,7 +497,7 @@ public final class TaiRemoteClient {
     @NonNull
     public static String normalizeBaseUrl(@Nullable String url) {
         String value = trimSlashes(url);
-        for (String path : new String[] {PATH_CHAT, PATH_MESSAGES}) {
+        for (String path : new String[] {PATH_CHAT, PATH_MESSAGES, PATH_RESPONSES}) {
             int at = value.length() - path.length();
             if (at > 0 && value.regionMatches(true, at, path, 0, path.length())) return trimSlashes(value.substring(0, at));
         }
@@ -511,8 +514,8 @@ public final class TaiRemoteClient {
     /** Where a chat goes in {@code format}. A Messages address may stand with or without its {@code /v1}. */
     @NonNull
     static String chatEndpoint(@NonNull String baseUrl, @NonNull TaiRemoteFormat format) {
-        return format == TaiRemoteFormat.MESSAGES ? endpoint(versioned(baseUrl), "messages")
-            : endpoint(baseUrl, "chat/completions");
+        return format == TaiRemoteFormat.MESSAGES ? endpoint(versioned(baseUrl), pathOf(format))
+            : endpoint(baseUrl, pathOf(format));
     }
 
     /** Anthropic lists twenty models at a time unless asked for more. */
@@ -530,12 +533,33 @@ public final class TaiRemoteClient {
 
     @NonNull
     private static String pathOf(@NonNull TaiRemoteFormat format) {
-        return format == TaiRemoteFormat.MESSAGES ? "messages" : "chat/completions";
+        switch (format) {
+            case MESSAGES: return "messages";
+            case RESPONSES: return "responses";
+            default: return "chat/completions";
+        }
+    }
+
+    /** The chat body as {@code format} takes it. */
+    @NonNull
+    private static JSONObject translated(@NonNull TaiRemoteFormat format, @NonNull JSONObject chat) throws JSONException {
+        switch (format) {
+            case MESSAGES: return TaiMessagesFormat.request(chat);
+            case RESPONSES: return TaiResponsesFormat.request(chat);
+            default: return chat;
+        }
     }
 
     @NonNull
-    private static JSONObject parseReply(@NonNull TaiRemoteFormat format, @NonNull String body) throws JSONException {
+    private JSONObject parseReply(@NonNull TaiRemoteFormat format, @NonNull String body) throws JSONException {
         JSONObject reply = new JSONObject(body);
+        if (format == TaiRemoteFormat.RESPONSES) {
+            JSONObject failed = TaiResponsesFormat.failure(reply);
+            if (failed == null) return TaiResponsesFormat.reply(reply);
+            JSONObject error = failed.getJSONObject("error");
+            return TaiManager.openAiError(source(error.getInt("status_code"), error.getString("code"),
+                redact(error.getString("message"), apiKey)));
+        }
         return format == TaiRemoteFormat.MESSAGES ? TaiMessagesFormat.reply(reply) : reply;
     }
 
@@ -654,8 +678,11 @@ public final class TaiRemoteClient {
     @Nullable
     private static JSONObject retryBody(@NonNull TaiRemoteFormat format, @NonNull JSONObject sent, int status,
                                         @Nullable String errorBody) throws JSONException {
-        return format == TaiRemoteFormat.MESSAGES ? TaiMessagesFormat.retryBody(sent, status, errorBody)
-            : retryBody(sent, status, errorBody);
+        switch (format) {
+            case MESSAGES: return TaiMessagesFormat.retryBody(sent, status, errorBody);
+            case RESPONSES: return TaiResponsesFormat.retryBody(sent, status, errorBody);
+            default: return retryBody(sent, status, errorBody);
+        }
     }
 
     @Nullable
@@ -700,7 +727,8 @@ public final class TaiRemoteClient {
     }
 
     /** What an answer goes on without when a service does not take it. */
-    private static final String[] TUNING = {"temperature", "reasoning_effort", "output_config", "thinking"};
+    private static final String[] TUNING = {"temperature", "reasoning_effort", "output_config", "thinking",
+        "top_p", "reasoning.summary", "reasoning", "include"};
     /**
      * The values of those a service would not take from a model and then answered without, until the process
      * ends: an agent asks once a step, and each would be refused first. As few as the user tries out. One may
@@ -715,10 +743,21 @@ public final class TaiRemoteClient {
         return all.toString();
     }
 
+    /** Whether {@code body} has {@code key}; a dot names a key inside an object, as {@code reasoning.summary}. */
+    private static boolean has(@NonNull JSONObject body, @NonNull String key) {
+        int dot = key.indexOf('.');
+        if (dot < 0) return body.has(key);
+        JSONObject outer = body.optJSONObject(key.substring(0, dot));
+        return outer != null && outer.has(key.substring(dot + 1));
+    }
+
+    /** A copy of {@code sent} without {@code key}, named as in {@link #has}. */
     @NonNull
     private static JSONObject without(@NonNull JSONObject sent, @NonNull String key) throws JSONException {
         JSONObject retry = new JSONObject(sent.toString());
-        retry.remove(key);
+        int dot = key.indexOf('.');
+        if (dot < 0) retry.remove(key);
+        else retry.getJSONObject(key.substring(0, dot)).remove(key.substring(dot + 1));
         return retry;
     }
 
@@ -963,6 +1002,30 @@ public final class TaiRemoteClient {
     }
 
     /**
+     * As {@link #deliver}, for the events of a Responses stream, which ends with its own last event.
+     * An error's words are cleared of the key.
+     */
+    static boolean deliverResponses(@NonNull String data, @NonNull TaiResponsesFormat.Stream stream,
+                                    @Nullable String apiKey, @NonNull TaiManager.OpenAiStreamSink sink)
+        throws IOException, JSONException {
+        JSONObject event;
+        try {
+            event = new JSONObject(data.trim());
+        } catch (JSONException e) {
+            return deliver(data, null, sink); // [DONE], a keep-alive.
+        }
+        // A server or a proxy of its own may send a bare error.
+        if (!event.has("type")) return deliver(redact(data, apiKey), null, sink);
+        JSONObject chunk = stream.accept(event);
+        if (chunk == null) return false;
+        if (chunk.has("error")) return deliver(redact(chunk.toString(), apiKey), null, sink);
+        sink.onEvent(chunk);
+        if (!TaiResponsesFormat.Stream.ends(event)) return false;
+        sink.onDone();
+        return true;
+    }
+
+    /**
      * Removes {@code secrets} and every {@code Authorization}/{@code x-api-key}/{@code Bearer} value from a line
      * bound for a log, the event log or the diagnostics file.
      */
@@ -1001,7 +1064,10 @@ public final class TaiRemoteClient {
 
     // ---------------------------------------------------------------- transport
 
-    /** One for each key {@link #retryBody} takes out or renames, so these are all there are. */
+    /**
+     * One for each key {@link #retryBody} takes out or renames, so these are all there are. A Responses
+     * body has more that could be refused, but no model or server refuses more than these at once.
+     */
     private static final int MAX_BODY_RETRIES = 4;
 
     static final class Reply {

@@ -24,7 +24,7 @@
     <string name="tai_remote_url_bad_scheme">Usa una dirección que empiece por https:// o http://.</string>
     <string name="tai_remote_url_public_http">Usa https con servidores de internet. http sin cifrar solo funciona en este teléfono y en tu propia red.</string>
     <string name="tai_remote_url_malformed">Escribe una dirección como https://api.openai.com/v1.</string>
-    <string name="tai_remote_base_url_note">Funciona con servidores compatibles con OpenAI y Anthropic Messages.</string>
+    <string name="tai_remote_base_url_note">Funciona con servidores compatibles con OpenAI, OpenAI Responses y Anthropic Messages.</string>
 
     <string name="tai_remote_format_title">Formato</string>
     <string name="tai_remote_format_openai">Compatible con OpenAI</string>
