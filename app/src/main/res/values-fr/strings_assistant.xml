@@ -178,6 +178,7 @@
     <string name="assistant_didnt_catch">Je n’ai pas compris</string>
     <string name="assistant_mic_title">La dictée a besoin du micro.</string>
     <string name="assistant_mic_body">Android demande une seule fois. Le son reste sur ce téléphone.</string>
+    <string name="assistant_mic_body_online">Android demande une seule fois. Votre voix est envoyée à %1$s.</string>
     <string name="assistant_mic_allow">Autoriser le micro</string>
     <string name="assistant_mic_off_title">L’accès au micro est désactivé.</string>
     <string name="assistant_mic_off_body">Activez-le pour Trmx Launcher dans les paramètres de l’appli.</string>

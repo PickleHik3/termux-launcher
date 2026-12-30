@@ -2480,6 +2480,7 @@
     <string name="voice_input_permission_denied">Mikrofonzugriff verweigert</string>
     <string name="voice_input_permission_title">Mikrofon für das Diktat</string>
     <string name="voice_input_permission_message">Das Diktat auf diesem Handy hört nur vom Start bis zum Ende zu. Deine Stimme bleibt auf dem Handy.</string>
+    <string name="voice_input_permission_message_online">Das Diktat hört nur vom Start bis zum Ende zu. Deine Stimme wird an %1$s gesendet.</string>
     <string name="voice_input_permission_allow">Erlauben</string>
     <string name="voice_input_permission_dismiss">Nicht jetzt</string>
     <string name="voice_input_language_fallback">Zu diesem Tastaturlayout ist keine Sprache bekannt – Englisch wird verwendet</string>

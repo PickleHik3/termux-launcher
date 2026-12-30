@@ -179,6 +179,7 @@
     <string name="assistant_didnt_catch">Didn\'t catch that</string>
     <string name="assistant_mic_title">Dictation needs the microphone.</string>
     <string name="assistant_mic_body">Android asks once. Audio stays on this phone.</string>
+    <string name="assistant_mic_body_online">Android asks once. Your voice is sent to %1$s.</string>
     <string name="assistant_mic_allow">Allow microphone</string>
     <string name="assistant_mic_off_title">Microphone access is off.</string>
     <string name="assistant_mic_off_body">Turn it on for Trmx Launcher in app settings.</string>

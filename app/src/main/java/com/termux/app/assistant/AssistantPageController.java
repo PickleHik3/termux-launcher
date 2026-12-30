@@ -1907,8 +1907,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             updateNotice();
         };
         if (!asked || rationale) {
+            com.termux.ai.TaiRemoteSpeech.Service online = com.termux.ai.TaiRemoteSpeech.picked(context);
             composerNotice = new AssistantNoticeView.Content(context.getString(R.string.assistant_mic_title),
-                context.getString(R.string.assistant_mic_body), -1, false, null, null,
+                online == null ? context.getString(R.string.assistant_mic_body)
+                    : context.getString(R.string.assistant_mic_body_online, online.name), -1, false, null, null,
                 context.getString(R.string.assistant_mic_allow), () -> {
                     prefs().edit().putBoolean(KEY_MIC_ASKED, true).apply();
                     Activity a = activity();
