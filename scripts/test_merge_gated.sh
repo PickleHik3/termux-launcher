@@ -123,6 +123,8 @@ case_drop_being_cut() {
     out=$(cd scripts && ./merge-gated.sh a 2>&1); is "exit" $? 3; has "says what to do" "$out" "CUT_OK=1"; is "nothing merged" "$(at main)" "$before"
     out=$(CUT_OK=1 mg a); is "with the developer's yes" $? 0
     git push -q origin v1.2.3-pre.1; out=$(mg b); is "once published" $? 0
+    git tag -a v1.2.3-pre.2 -m drop -m "base: main $(at main)"; git push -q origin main:refs/heads/cut/v1.2.3-pre.2
+    out=$(mg c1); is "once it is being built" $? 0
 }
 case_drop_cut_during_checks() {
     export STUB_SLEEP=1; before=$(at main); mg a > out-a & local p=$!; until_checking

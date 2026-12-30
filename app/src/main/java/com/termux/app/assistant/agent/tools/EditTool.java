@@ -90,13 +90,13 @@ public final class EditTool implements AgentTool {
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         File file = context.resolve(Schema.need(args, "path"));
-        if (!file.isFile()) return ToolResult.error("No such file: " + file);
+        if (!file.isFile()) return ToolResult.error("No such file: " + context.nameOf(file));
         JSONArray edits = edits(args);
         if (edits == null || edits.length() == 0) return ToolResult.error("Missing argument: edits");
         String text = Files.text(file, Files.MOST_EDIT_BYTES);
         // Written back it would lose every letter that could not be read.
         if (text.getBytes(StandardCharsets.UTF_8).length != file.length()) {
-            return ToolResult.error(file + " is not UTF-8 text, so edit would damage it; nothing was changed. Change it with a command that knows its encoding.");
+            return ToolResult.error(context.nameOf(file) + " is not UTF-8 text, so edit would damage it; nothing was changed. Change it with a command that knows its encoding.");
         }
         Places places = new Places(text);
         List<int[]> spans = new ArrayList<>();
@@ -129,6 +129,6 @@ public final class EditTool implements AgentTool {
         }
         out.append(text, from, text.length());
         Files.write(file, out.toString());
-        return ToolResult.ok("Changed " + file + " in " + spans.size() + (spans.size() == 1 ? " place." : " places."));
+        return ToolResult.ok("Changed " + context.nameOf(file) + " in " + spans.size() + (spans.size() == 1 ? " place." : " places."));
     }
 }

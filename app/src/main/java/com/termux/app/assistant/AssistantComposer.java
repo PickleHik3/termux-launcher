@@ -63,6 +63,9 @@ final class AssistantComposer extends FrameLayout {
         /** The chat goes back to its own folder. */
         default void onFolderOff() { }
 
+        /** They take the chat out of the sandbox. */
+        default void onSandboxOff() { }
+
         /** The {@code index}th picture goes. */
         default void onPictureOff(int index) { }
 
@@ -460,12 +463,14 @@ final class AssistantComposer extends FrameLayout {
         AssistantUi.setVisible(chipScroll, chips.getChildCount() + extras.getChildCount() > 0);
     }
 
+    private boolean sandbox;
     @Nullable private String folder;
     @NonNull private List<java.io.File> pictures = Collections.emptyList();
 
     /** The folder the chat works in, as it is written, null for its own; and the pictures the next question goes with. */
-    void setExtras(@Nullable String folder, @NonNull List<java.io.File> pictures) {
-        if (java.util.Objects.equals(folder, this.folder) && pictures.equals(this.pictures)) return;
+    void setExtras(boolean sandbox, @Nullable String folder, @NonNull List<java.io.File> pictures) {
+        if (sandbox == this.sandbox && java.util.Objects.equals(folder, this.folder) && pictures.equals(this.pictures)) return;
+        this.sandbox = sandbox;
         this.folder = folder;
         boolean asksAnew = pictures.size() != this.pictures.size();
         this.pictures = new java.util.ArrayList<>(pictures);
@@ -477,6 +482,16 @@ final class AssistantComposer extends FrameLayout {
     private void fillExtras() {
         Context c = getContext();
         extras.removeAllViews();
+        if (sandbox) {
+            LinearLayout chip = chip(chipIcon(R.drawable.ic_ms_deployed_code), 18f, () -> {
+                if (listener != null) listener.onSandboxOff();
+            });
+            TextView words = (TextView) chip.getChildAt(1);
+            words.setTextColor(palette.onSurface);
+            words.setText(R.string.assistant_sandbox_title);
+            chip.getChildAt(2).setContentDescription(c.getString(R.string.assistant_sandbox_off));
+            extras.addView(chip, chipGap());
+        }
         if (folder != null) {
             LinearLayout chip = chip(chipIcon(R.drawable.ic_symbol_folder), 18f, () -> {
                 if (listener != null) listener.onFolderOff();

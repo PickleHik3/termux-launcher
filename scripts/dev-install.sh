@@ -5,12 +5,12 @@
 #
 # Staging (./gradlew :app:assembleStaging) is the release build's R8 shrinking,
 # still debuggable. BUILD_TYPE=debug installs the unshrunk debug APK instead.
-# Pong's development builds are staging (the default); a diagnostic round may be debug, and before
-# a cut pong runs the base as staging. BUILD_TYPE=release is for a drop
+# Pong's development builds are staging (the default); a diagnostic round may be debug.
+# BUILD_TYPE=release is for a drop
 # candidate on pong, a day before a pre-release cut: release builds have no ABI splits and come out
 # unsigned without the CI's TERMUX_RELEASE_* variables, so this takes the universal APK,
-# keeps only arm64-v8a's native libs, drops the bootstraps and signs it with the same test
-# key every build uses. Staging and release are built here, versioned
+# keeps only arm64-v8a's native libs, drops the bootstraps and signs it as every
+# build is: with the test key, and the release key over it where that is on this machine (ADR 0088). Staging and release are built here, versioned
 # <versionName>+dev.<sha> (".dirty" with uncommitted changes) so About tells them apart;
 # TERMUX_APP_VERSION_NAME overrides the version, NO_BUILD=1 installs the last build as is.
 #
@@ -60,6 +60,11 @@ PY
 "$BT/apksigner" sign --ks "$REPO/app/testkey_untrusted.jks" \
   --ks-key-alias alias --ks-pass pass:xrj45yWGLbsO7W0v --key-pass pass:xrj45yWGLbsO7W0v \
   "$WORK/aligned.apk"
+# A phone that has a release signed with the release key takes only that key (ADR 0088).
+if [ -f "$REPO/app/release-lineage.bin" ]; then
+  if [ -f "${RELEASE_KEYSTORE:-$HOME/.config/trmx-release-key/release.jks}" ]; then "$REPO/scripts/sign-apk.sh" "$WORK/aligned.apk"
+  else echo "no release key here: this build goes over other test builds, not over a release" >&2; fi
+fi
 
 ls -la "$WORK/aligned.apk"
 if [ -n "${SIGNED_APK:-}" ]; then cp "$WORK/aligned.apk" "$SIGNED_APK"; echo "signed APK: $SIGNED_APK"; fi

@@ -92,6 +92,9 @@ public final class AssistantStorage {
     /** All of it, each kind's chats with the largest first. */
     public static final class Kept {
         private final Map<Kind, List<Item>> items = new EnumMap<>(Kind.class);
+        /** What is installed and saved in the sandbox, and whether a chat works in it now. */
+        public long sandboxBytes;
+        public boolean sandboxWorks;
         /** What the tools printed takes most of the chats' room. */
         public boolean mostlyTools;
 
@@ -108,7 +111,7 @@ public final class AssistantStorage {
         }
 
         public long bytes() {
-            long bytes = 0;
+            long bytes = sandboxBytes;
             for (Kind each : Kind.values()) bytes += bytes(each);
             return bytes;
         }
@@ -117,11 +120,13 @@ public final class AssistantStorage {
     private final AssistantChatStore store;
     private final Map<Kind, File> roots = new EnumMap<>(Kind.class);
     private final LongPredicate works;
+    private final File sandbox;
 
     /** {@code works}: whether the chat of that id writes an answer now. */
     AssistantStorage(@NonNull AssistantChatStore store, @NonNull File home, @Nullable File pictures, @NonNull LongPredicate works) {
         this.store = store;
         this.works = works;
+        sandbox = AssistantSandbox.folder(home);
         roots.put(Kind.FILES, new File(home, ".assistant/chats"));
         roots.put(Kind.OUTPUT, new File(home, ".assistant/output"));
         if (pictures != null) roots.put(Kind.PICTURES, pictures);
@@ -152,6 +157,10 @@ public final class AssistantStorage {
         }
         put(kept, Kind.CHATS, chats);
         kept.mostlyTools = tools > all / 2;
+        Tally tally = new Tally();
+        count(tally, sandbox.toPath(), Long.MAX_VALUE);
+        kept.sandboxBytes = tally.bytes;
+        for (long chat : titles.keySet()) kept.sandboxWorks |= works.test(chat) && store.inSandbox(chat);
         return kept;
     }
 
@@ -171,22 +180,32 @@ public final class AssistantStorage {
         Tally tally = new Tally();
         long until = mostMs == Long.MAX_VALUE ? Long.MAX_VALUE : System.nanoTime() / 1_000_000L + mostMs;
         for (long chat : chats) {
-            Path folder = new File(roots.get(kind), String.valueOf(chat)).toPath();
-            walk(folder, new SimpleFileVisitor<Path>() {
-                @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
-                    tally.add(folder.relativize(file).toString(), attributes.size());
-                    if (until == Long.MAX_VALUE || System.nanoTime() / 1_000_000L < until) return FileVisitResult.CONTINUE;
-                    tally.whole = false;
-                    return FileVisitResult.TERMINATE;
-                }
-
-                @Override public FileVisitResult visitFileFailed(Path file, IOException e) {
-                    return FileVisitResult.CONTINUE;
-                }
-            });
+            count(tally, new File(roots.get(kind), String.valueOf(chat)).toPath(), until);
             if (!tally.whole) break;
         }
         return tally;
+    }
+
+    /** Adds what is in {@code folder}, until that time. */
+    private static void count(Tally tally, Path folder, long until) {
+        walk(folder, new SimpleFileVisitor<Path>() {
+            @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+                tally.add(folder.relativize(file).toString(), attributes.size());
+                if (until == Long.MAX_VALUE || System.nanoTime() / 1_000_000L < until) return FileVisitResult.CONTINUE;
+                tally.whole = false;
+                return FileVisitResult.TERMINATE;
+            }
+
+            @Override public FileVisitResult visitFileFailed(Path file, IOException e) {
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    /** Removes the sandbox, with what was installed and saved in it; not while a chat works there. */
+    void deleteSandbox() {
+        for (AssistantChat chat : store.listChats(null)) if (works.test(chat.id) && store.inSandbox(chat.id)) return;
+        AssistantSandbox.delete(sandbox);
     }
 
     /**
@@ -225,7 +244,7 @@ public final class AssistantStorage {
         return out;
     }
 
-    private static void clear(File folder, boolean keepFolder) {
+    static void clear(File folder, boolean keepFolder) {
         Path top = folder.toPath();
         walk(top, new SimpleFileVisitor<Path>() {
             @Override public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
@@ -240,6 +259,10 @@ public final class AssistantStorage {
             }
 
             @Override public FileVisitResult visitFileFailed(Path file, IOException e) {
+                // A folder that cannot be read is made so, once.
+                File shut = file.toFile();
+                if (Files.isDirectory(file, java.nio.file.LinkOption.NOFOLLOW_LINKS) && !shut.canRead()
+                    && shut.setReadable(true) && shut.setExecutable(true)) clear(shut, false);
                 return remove(file);
             }
 

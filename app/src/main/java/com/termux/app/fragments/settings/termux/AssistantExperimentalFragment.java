@@ -18,6 +18,7 @@ import androidx.preference.SwitchPreferenceCompat;
 
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.assistant.AssistantSandbox;
 import com.termux.app.assistant.phone.PhoneSettings;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
@@ -33,7 +34,7 @@ import com.termux.privileged.lane.PrivilegedLaneBinding;
 @Keep
 public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
     private static final String KEY_PHONE = "assistant_phone_control", KEY_LANE = "assistant_phone_lane",
-        KEY_OVERLAY = "assistant_phone_overlay", KEY_CLOSED = "assistant_phone_closed";
+        KEY_OVERLAY = "assistant_phone_overlay", KEY_CLOSED = "assistant_phone_closed", KEY_SANDBOX = "assistant_sandbox";
 
     @Override
     protected boolean wantsSectionChips() {
@@ -54,6 +55,11 @@ public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
             // Its process runs for this too, or no longer. One that stays is left alone: programs may run in it.
             if (runs != PrivilegedPolicyStore.isLaneWanted(row.getContext())) PrivilegedLaneBinding.getInstance().applyPolicy();
             showPhone(Boolean.TRUE.equals(on));
+            return true;
+        });
+        SwitchPreferenceCompat sandbox = findPreference(KEY_SANDBOX);
+        if (sandbox != null) sandbox.setOnPreferenceChangeListener((row, on) -> {
+            new AssistantSandbox(row.getContext()).setOn(Boolean.TRUE.equals(on));
             return true;
         });
         opens(KEY_LANE, PrivilegedAccessPreferencesFragment.class, R.string.termux_privileged_access_preferences_title);
@@ -88,6 +94,8 @@ public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
         boolean on = new PhoneSettings(activity).isOn();
         SwitchPreferenceCompat phone = findPreference(KEY_PHONE);
         if (phone != null) phone.setChecked(on);
+        SwitchPreferenceCompat sandbox = findPreference(KEY_SANDBOX);
+        if (sandbox != null) sandbox.setChecked(new AssistantSandbox(activity).isOn());
         showPhone(on);
     }
 

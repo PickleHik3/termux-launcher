@@ -444,8 +444,7 @@ fonts, links, copy, prompt jumps, kitty images, sixel and keyboard are the same 
   see this through mode 2027.
 - Text sizing (OSC 66) prints as plain text; tlstore's headings fall back to one size.
 - iTerm2 images are not shown.
-- A kitty temporary-file transfer (`t=t`) is read only from the app's temporary folder; tools such
-  as `kitten icat` notice and send the pixels directly instead.
+- A kitty temporary-file transfer (`t=t`) is read only from the app's own files, where `$TMPDIR` is.
 
 If the app crashes in native code while a libghostty pane is open, new panes use Termux until the app
 is updated, so a fault cannot bring the home screen down twice; force-stopping the app does not

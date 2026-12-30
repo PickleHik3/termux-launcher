@@ -1,47 +1,123 @@
 name: Attach APKs To Release
 
+# Builds the APKs of one or more releases and attaches them. The two native libraries (the Wayland host and
+# the Ghostty terminal core) are the same in every edition, so they are built once and shared, and kept in the
+# branch's cache until their sources change: with them each edition used to take 16 to 20 minutes, 10 to 12 of
+# those for the libraries.
+#
+# scripts/cut-prerelease.sh starts it on the base branch, for commits whose tags are not pushed yet. By hand,
+# for releases that exist, from v2.0.0-pre.18 on: gh workflow run attach_debug_apks_to_release.yml --ref v2-redesign -f release_tag="v2.0.0 nix-v2.0.0"
+# An older one is built by its own version of this file: --ref <its tag>.
+run-name: ${{ inputs.label || format('APKs {0}', inputs.release_tag) }}
+
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Existing release tag to upload APKs to (for example: v1.0.0, nix-v1.0.0, vaj-v1.0.0, trmx-v1.0.0, or a pre-release channel drop such as v1.1.0-pre.1 / nix-v1.1.0-pre.1)'
+        description: 'Releases to build, with spaces between: v1.0.0 nix-v1.0.0 vaj-v1.0.0 trmx-v1.0.0. One whose tag is not pushed yet: v1.1.0-pre.1=<full commit>'
+        required: true
+        type: string
+      label:
+        description: 'What to call this run (cut-prerelease.sh finds its own by it)'
         required: false
         type: string
+      dry_run:
+        description: 'Build only: nothing is attached, the APKs stay with this run for a day'
+        required: false
+        type: boolean
+        default: false
+
+# id-token and attestations: the build record at the end.
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+env:
+  ZIG_VERSION: 0.17.0
 
 jobs:
-  attach-apks:
+  plan:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        package_variant: [ apt-android-7 ]
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
+    outputs:
+      releases: ${{ steps.plan.outputs.releases }}
+      natives: ${{ steps.plan.outputs.natives }}
     steps:
       - name: Clone repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
-          ref: ${{ env.GITHUB_REF }}
+          filter: blob:none
+      - name: Work out what to build
+        id: plan
+        env:
+          RELEASES: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          releases='[]' natives='[]'
+          for word in $RELEASES; do
+            tag="${word%%=*}"; ref="refs/tags/$tag"
+            [ "$tag" = "$word" ] || ref="${word#*=}"
+            variant=apt-android-7
+            case "$tag" in
+              nix-v*) edition=nix app=com.termux.launcher.nix abis="universal arm64-v8a x86_64" variant=nix ;;
+              vaj-v*) edition=vaj app=io.vaj.tl abis="arm64-v8a" ;;
+              trmx-v*) edition=trmx app=io.trmx.tl abis="arm64-v8a x86_64" ;;
+              v*) edition=termux app=com.termux abis="universal arm64-v8a armeabi-v7a x86_64" ;;
+              *) echo "::error::'$tag' must be vX.Y.Z, nix-vX.Y.Z, vaj-vX.Y.Z or trmx-vX.Y.Z"; exit 1 ;;
+            esac
+            git fetch -q --depth 1 --filter=blob:none origin "$ref"
+            commit="$(git rev-parse 'FETCH_HEAD^{commit}')"
+            # A library's key is what it is built from, so editions that share it share the build.
+            key() { { echo "$1"; git ls-tree -r "$commit" -- gradle.properties "${@:2}"; } | sha256sum | cut -c1-16; }
+            wayland="$(key rust wayland-host scripts/build-wayland-host.sh)"
+            ghostty="$(key "zig $ZIG_VERSION" terminal-emulator/ghostty)"
+            releases="$(jq -c --arg tag "$tag" --arg version "${tag#"${tag%%v[0-9]*}"v}" --arg commit "$commit" \
+              --arg edition "$edition" --arg app "$app" --arg abis "$abis" --arg variant "$variant" \
+              --arg wayland "$wayland" --arg ghostty "$ghostty" --argjson pushed "$([ "$tag" = "$word" ] && echo true || echo false)" \
+              '. + [$ARGS.named]' <<<"$releases")"
+            natives="$(jq -c --arg commit "$commit" --arg wayland "$wayland" --arg ghostty "$ghostty" \
+              '. + [{lib: "wayland", key: $wayland, commit: $commit}, {lib: "ghostty", key: $ghostty, commit: $commit}]
+               | unique_by(.lib, .key)' <<<"$natives")"
+          done
+          [ "$releases" != '[]' ] || { echo "::error::no release was named"; exit 1; }
+          echo "releases=$releases" >> "$GITHUB_OUTPUT"
+          echo "natives=$natives" >> "$GITHUB_OUTPUT"
+          jq . <<<"$releases"; jq . <<<"$natives"
 
-      - name: Setup java 21 as required by gradle
-        uses: actions/setup-java@v5
+  native:
+    needs: plan
+    name: ${{ matrix.lib }} library
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.natives) }}
+    steps:
+      - name: Take the library built before from the same sources
+        id: built
+        uses: actions/cache@v6
         with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Setup Zig for the libghostty-vt terminal engine (-Pghostty=true)
+          path: native/${{ matrix.lib }}
+          key: release-${{ matrix.lib }}-${{ matrix.key }}
+      - name: Clone repository
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.commit }}
+      - name: Setup Zig
+        if: steps.built.outputs.cache-hit != 'true' && matrix.lib == 'ghostty'
         uses: mlugg/setup-zig@v2
         with:
-          version: 0.17.0
-      - name: Setup Rust for the Wayland compositor host (on by default, -Pwayland=false turns it off)
+          version: ${{ env.ZIG_VERSION }}
+          use-cache: false
+      - name: Setup Rust
+        if: steps.built.outputs.cache-hit != 'true' && matrix.lib == 'wayland'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android,armv7-linux-androideabi
-      - name: Install the Wayland host's build tools
-        run: sudo apt-get install -y --no-install-recommends meson ninja-build bison
-      - name: Cache the Wayland host build (cargo, cargo-ndk, libxkbcommon)
-        uses: actions/cache@v4
+      # Read only: unit_tests.yml keeps it, on the same branch.
+      - name: Take the unit tests' Rust build as a start
+        if: steps.built.outputs.cache-hit != 'true' && matrix.lib == 'wayland'
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -50,171 +126,204 @@ jobs:
             wayland-host/target
           key: wayland-host-${{ runner.os }}-${{ hashFiles('wayland-host/Cargo.lock', 'wayland-host/patches/*', 'scripts/build-wayland-host.sh') }}
           restore-keys: wayland-host-${{ runner.os }}-
-      - name: Install cargo-ndk
-        run: command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
-
-      - name: Build and attach APKs to release
-        shell: bash {0}
+      - name: Build it
+        if: steps.built.outputs.cache-hit != 'true'
         env:
-          PACKAGE_VARIANT: ${{ matrix.package_variant }}
-          RELEASE_TAG_INPUT: ${{ github.event.inputs.release_tag }}
+          LIB: ${{ matrix.lib }}
+        run: |
+          set -euo pipefail
+          ndk="$(sed -n 's/^ndkVersion=//p' gradle.properties)"
+          if [ ! -d "$ANDROID_HOME/ndk/$ndk" ]; then
+            { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" >/dev/null
+          fi
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ndk"
+          case "$LIB" in
+            wayland)
+              sudo apt-get install -y --no-install-recommends meson ninja-build bison
+              command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
+              bash scripts/build-wayland-host.sh native/wayland ;;
+            ghostty)
+              bash terminal-emulator/ghostty/build-libghostty.sh "$PWD/native/ghostty" arm64-v8a x86_64 ;;
+          esac
+      - name: Hand it to the editions
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.lib }}-${{ matrix.key }}
+          path: native/${{ matrix.lib }}
+          if-no-files-found: error
+          overwrite: true
+          # Building only a failed edition again takes it from here, maybe days later.
+          retention-days: 7
+
+  apks:
+    needs: [ plan, native ]
+    name: ${{ matrix.tag }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.releases) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.commit }}
+      - name: Setup java 21 as required by gradle
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Take the Wayland library
+        uses: actions/download-artifact@v8
+        with:
+          name: wayland-${{ matrix.wayland }}
+          path: native/wayland
+      - name: Take the Ghostty library
+        uses: actions/download-artifact@v8
+        with:
+          name: ghostty-${{ matrix.ghostty }}
+          path: native/ghostty
+
+      - name: Build the APKs
+        env:
+          TAG: ${{ matrix.tag }}
+          VERSION: ${{ matrix.version }}
+          COMMIT: ${{ matrix.commit }}
+          PUSHED: ${{ matrix.pushed }}
+          APP_ID: ${{ matrix.app }}
+          ABIS: ${{ matrix.abis }}
+          DRY_RUN: ${{ inputs.dry_run }}
           TERMUX_RELEASE_STORE_FILE: ${{ secrets.TERMUX_RELEASE_STORE_FILE }}
           TERMUX_RELEASE_STORE_PASSWORD: ${{ secrets.TERMUX_RELEASE_STORE_PASSWORD }}
           TERMUX_RELEASE_KEY_ALIAS: ${{ secrets.TERMUX_RELEASE_KEY_ALIAS }}
           TERMUX_RELEASE_KEY_PASSWORD: ${{ secrets.TERMUX_RELEASE_KEY_PASSWORD }}
+          # Read by app/build.gradle: the APK names, and one APK per ABI plus universal.
+          TERMUX_APK_VERSION_TAG: v${{ matrix.version }}_${{ matrix.edition }}
+          TERMUX_PACKAGE_VARIANT: ${{ matrix.variant }}
+          TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: 1
+          GRADLE_MAX_ATTEMPTS: 2
         run: |
-          exit_on_error() {
-              echo "$1"
-              echo "Release workflow aborted. Existing release/tag (if any) were left unchanged."
-              exit 1
-          }
+          set -euo pipefail
+          fail() { echo "::error title=$TAG::$1"; exit 1; }
 
-          echo "Setting vars"
-          RELEASE_VERSION_NAME="${GITHUB_REF/refs\/tags\//}"
-          if [ -n "$RELEASE_TAG_INPUT" ]; then
-            RELEASE_VERSION_NAME="$RELEASE_TAG_INPUT"
-          fi
-          # Tags: vX.Y.Z (Termux edition), nix-vX.Y.Z, vaj-vX.Y.Z, trmx-vX.Y.Z. Strip the edition prefix and the v.
-          case "$RELEASE_VERSION_NAME" in
-            nix-v*) EDITION="nix"; RELEASE_VERSION_PLAIN="${RELEASE_VERSION_NAME#nix-v}" ;;
-            vaj-v*) EDITION="vaj"; RELEASE_VERSION_PLAIN="${RELEASE_VERSION_NAME#vaj-v}" ;;
-            trmx-v*) EDITION="trmx"; RELEASE_VERSION_PLAIN="${RELEASE_VERSION_NAME#trmx-v}" ;;
-            v*) EDITION="termux"; RELEASE_VERSION_PLAIN="${RELEASE_VERSION_NAME#v}" ;;
-            *) exit_on_error "Release tag '$RELEASE_VERSION_NAME' must be vX.Y.Z, nix-vX.Y.Z, vaj-vX.Y.Z or trmx-vX.Y.Z." ;;
+          version="$(sed -nE 's/^\s+versionName "([^"]+)"$/\1/p' app/build.gradle | head -n 1)"
+          [ "$version" = "$VERSION" ] || fail "app/build.gradle has versionName '$version', not '$VERSION'"
+          # GitHub's Pre-release flag is reserved for the pre-release channel: an X.Y.Z-pre.N release carries
+          # it, a stable one on any edition does not (editions use --latest=false).
+          case "$VERSION" in
+            *-pre.*) channel=true ;;
+            *-*) fail "the channel's versions are X.Y.Z-pre.N, not '$VERSION'" ;;
+            *) channel=false ;;
           esac
-          CURRENT_VERSION_NAME_REGEX='\s+versionName "([^"]+)"$'
-          CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
-
-          if [ "$RELEASE_VERSION_PLAIN" != "$CURRENT_VERSION_NAME" ]; then
-            exit_on_error "Release tag '$RELEASE_VERSION_NAME' (version '$RELEASE_VERSION_PLAIN') does not match app/build.gradle versionName '$CURRENT_VERSION_NAME'."
+          if [ "$DRY_RUN" != true ]; then
+            release="$(gh release view "$TAG" --json body,isPrerelease)"
+            [ -n "$(jq -r '.body | gsub("\\s"; "")' <<<"$release")" ] || fail "the release has no notes yet; write them, then run this again"
+            [ "$(jq -r .isPrerelease <<<"$release")" = "$channel" ] || fail "the release's Pre-release flag must be $channel: gh release edit $TAG --prerelease=$channel --latest=false"
           fi
 
-          HAS_RELEASE_SIGNING=1
-          for env_var in TERMUX_RELEASE_STORE_FILE TERMUX_RELEASE_STORE_PASSWORD TERMUX_RELEASE_KEY_ALIAS TERMUX_RELEASE_KEY_PASSWORD; do
-            if [ -z "${!env_var}" ]; then
-              HAS_RELEASE_SIGNING=0
-            fi
-          done
-          if [ "$HAS_RELEASE_SIGNING" -eq 0 ]; then
-            # Published APKs are signed with the repository's test key: it is the certificate every
-            # earlier release and every companion app (…api, …styling, …boot) carries, so a release
-            # build installs over them and keeps the sharedUserId pairing. The password is the one
-            # in app/build.gradle's debug signing config.
+          if [ -z "$TERMUX_RELEASE_STORE_FILE" ] || [ -z "$TERMUX_RELEASE_STORE_PASSWORD" ] || [ -z "$TERMUX_RELEASE_KEY_ALIAS" ] || [ -z "$TERMUX_RELEASE_KEY_PASSWORD" ]; then
+            # Gradle signs with the repository's test key: it is the certificate every earlier release
+            # and companion app (…api, …styling, …boot) carries, and the one the X11 loader inside the
+            # APK trusts. The release key goes over it in the step below (ADR 0088). The password is
+            # the one in app/build.gradle's debug signing config.
             echo "Release signing secrets not set; signing with app/testkey_untrusted.jks."
-            TERMUX_RELEASE_STORE_FILE="$PWD/app/testkey_untrusted.jks"
-            TERMUX_RELEASE_STORE_PASSWORD="xrj45yWGLbsO7W0v"
-            TERMUX_RELEASE_KEY_ALIAS="alias"
-            TERMUX_RELEASE_KEY_PASSWORD="xrj45yWGLbsO7W0v"
+            export TERMUX_RELEASE_STORE_FILE="$PWD/app/testkey_untrusted.jks"
+            export TERMUX_RELEASE_STORE_PASSWORD="xrj45yWGLbsO7W0v"
+            export TERMUX_RELEASE_KEY_ALIAS="alias"
+            export TERMUX_RELEASE_KEY_PASSWORD="xrj45yWGLbsO7W0v"
           fi
 
-          RELEASE_BODY="$(gh release view "$RELEASE_VERSION_NAME" --json body --jq '.body' | tr -d '[:space:]')"
-          if [ -z "$RELEASE_BODY" ]; then
-            exit_on_error "Release notes are empty for '$RELEASE_VERSION_NAME'. Add changelog/release notes before attaching APKs."
-          fi
+          # A second attempt is for the network (a store file once answered 503); it keeps what was built.
+          ./.github/scripts/gradle_retry.sh ./gradlew -Pghostty=true -PnativeLibs="$PWD/native" :app:assembleRelease ||
+            fail "the build failed"
 
-          # GitHub's Pre-release flag is reserved for the pre-release channel:
-          # a <edition->vX.Y.Z-pre.N tag must carry it; a stable tag must
-          # not carry it on any edition (editions use --latest=false).
-          RELEASE_IS_PRERELEASE="$(gh release view "$RELEASE_VERSION_NAME" --json isPrerelease --jq '.isPrerelease')"
-          case "$RELEASE_VERSION_PLAIN" in
-            *-pre.*)
-              if [ "$RELEASE_IS_PRERELEASE" != "true" ]; then
-                exit_on_error "'$RELEASE_VERSION_NAME' is a pre-release channel tag but its GitHub release is not flagged Pre-release. Run: gh release edit $RELEASE_VERSION_NAME --prerelease --latest=false, then re-run."
-              fi ;;
-            *-*)
-              exit_on_error "Version '$RELEASE_VERSION_PLAIN' has a prerelease part that is not '-pre.N'. The pre-release channel uses X.Y.Z-pre.N only." ;;
-            *)
-              if [ "$RELEASE_IS_PRERELEASE" = "true" ]; then
-                exit_on_error "'$RELEASE_VERSION_NAME' is a stable tag but its GitHub release is flagged Pre-release. Stable editions use --latest=false instead. Run: gh release edit $RELEASE_VERSION_NAME --prerelease=false --latest=false, then re-run."
-              fi ;;
-          esac
-
-          if ! printf "%s" "$RELEASE_VERSION_PLAIN" | grep -qP '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'; then
-           exit_on_error "The versionName '$RELEASE_VERSION_PLAIN' is not a valid version as per semantic version '2.0.0' spec in the format 'major.minor.patch(-prerelease)(+buildmetadata)'. https://semver.org/spec/v2.0.0.html."
-          fi
-
-          APK_DIR_PATH="./app/build/outputs/apk/release"
-          # termux-app_v<versionName>_<edition>_<abi>.apk
-          APK_VERSION_TAG="v${RELEASE_VERSION_PLAIN}_${EDITION}"
-          APK_BASENAME_PREFIX="termux-app_$APK_VERSION_TAG"
-
-          export TERMUX_RELEASE_STORE_FILE="${TERMUX_RELEASE_STORE_FILE}"
-          export TERMUX_RELEASE_STORE_PASSWORD="${TERMUX_RELEASE_STORE_PASSWORD}"
-          export TERMUX_RELEASE_KEY_ALIAS="${TERMUX_RELEASE_KEY_ALIAS}"
-          export TERMUX_RELEASE_KEY_PASSWORD="${TERMUX_RELEASE_KEY_PASSWORD}"
-
-          echo "Building APKs for 'APK_VERSION_TAG' release"
-          export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG" # Used by app/build.gradle
-          export TERMUX_PACKAGE_VARIANT="$PACKAGE_VARIANT" # Used by app/build.gradle
-          export TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS=1 # Used by app/build.gradle: one APK per ABI plus universal
-          # Maven Central's Google mirror first: Central answers the runners with 429 at times.
-          MIRROR=(--init-script "$PWD/.github/scripts/central-mirror.init.gradle")
-          if ! ./gradlew "${MIRROR[@]}" :app:verifyReleaseHardening :app:processReleaseMainManifest; then
-            exit_on_error "Release hardening checks failed."
-          fi
-          RELEASE_MANIFEST_PATH="$(find ./app/build/intermediates -name AndroidManifest.xml | grep -E '/release(/|$)' | head -n 1)"
-          if [ -z "$RELEASE_MANIFEST_PATH" ] || ! test -f "$RELEASE_MANIFEST_PATH"; then
-            exit_on_error "Could not locate merged release manifest for non-debuggable validation."
-          fi
-          if grep -q 'android:debuggable="true"' "$RELEASE_MANIFEST_PATH"; then
-            exit_on_error "Merged release manifest is debuggable: $RELEASE_MANIFEST_PATH"
-          fi
-          if ! ./gradlew "${MIRROR[@]}" -Pghostty=true :app:assembleRelease; then
-            exit_on_error "Build failed for '$APK_VERSION_TAG' release."
-          fi
-
-          echo "Checking the built APKs are not debuggable"
-          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)"
-          if [ -z "$AAPT2" ]; then
-            exit_on_error "aapt2 not found under $ANDROID_HOME/build-tools."
-          fi
-          for apk in "$APK_DIR_PATH"/*.apk; do
-            if "$AAPT2" dump badging "$apk" | grep -q application-debuggable; then
-              exit_on_error "Built APK is debuggable: $apk"
-            fi
+          cd app/build/outputs/apk/release
+          prefix="termux-app_$TERMUX_APK_VERSION_TAG"
+          aapt2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          apks=()
+          for abi in $ABIS; do
+            apk="${prefix}_$abi.apk"
+            [ -f "$apk" ] || fail "no $apk was built, only: $(ls)"
+            badging="$("$aapt2" dump badging "$apk")"
+            grep -q "^package: name='$APP_ID' .*versionName='$VERSION'" <<<"$badging" || fail "$apk is $(head -n 1 <<<"$badging"), not $APP_ID $VERSION: a merge took the wrong identity"
+            ! grep -q application-debuggable <<<"$badging" || fail "$apk is debuggable"
+            apks+=("$apk")
+          done
+          inside="$(unzip -l "${prefix}_arm64-v8a.apk")"
+          for lib in libtlwayland libtermux-ghostty; do
+            grep -q "lib/arm64-v8a/$lib.so" <<<"$inside" || fail "the arm64 APK carries no $lib.so"
           done
 
-          echo "Validating APKs"
-          for abi in universal arm64-v8a armeabi-v7a x86_64; do
-            if ! test -f "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_$abi.apk"; then
-              files_found="$(ls "$APK_DIR_PATH")"
-              exit_on_error "Failed to find built APK at '$APK_DIR_PATH/${APK_BASENAME_PREFIX}_$abi.apk'. Files found: "$'\n'"$files_found"
-            fi
-          done
-
-          echo "Generating sha25sums file"
-          if ! (cd "$APK_DIR_PATH"; sha256sum \
-            "${APK_BASENAME_PREFIX}_universal.apk" \
-            "${APK_BASENAME_PREFIX}_arm64-v8a.apk" \
-            "${APK_BASENAME_PREFIX}_armeabi-v7a.apk" \
-            "${APK_BASENAME_PREFIX}_x86_64.apk" \
-            > "${APK_BASENAME_PREFIX}_sha256sums"); then
-            exit_on_error "Generate sha25sums failed for '$APK_VERSION_TAG' release."
+      # A step of its own, so that the key is never in Gradle's environment. A stable needs this as much as
+      # a pre-release: without the lineage it is refused by everybody who comes from an older release.
+      - name: Sign with the release key
+        env:
+          EDITION: ${{ matrix.edition }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          # This is the checkout of the release's own commit, which may be older than the script.
+          if [ ! -e scripts/sign-apk.sh ]; then
+            case "$EDITION" in
+              termux|trmx) [ -z "$RELEASE_KEYSTORE_BASE64" ] || { echo "::error::this commit is from before the release key; its APKs would be refused over a newer release"; exit 1; } ;;
+            esac
+            echo "this commit is from before scripts/sign-apk.sh: its APKs keep the test key"; exit 0
           fi
+          scripts/sign-apk.sh --edition "$EDITION" app/build/outputs/apk/release/termux-app_v*.apk
 
-          echo "Attaching APKs to github release"
-          ASSETS_TO_UPLOAD=(
-            "${APK_BASENAME_PREFIX}_universal.apk"
-            "${APK_BASENAME_PREFIX}_arm64-v8a.apk"
-            "${APK_BASENAME_PREFIX}_armeabi-v7a.apk"
-            "${APK_BASENAME_PREFIX}_x86_64.apk"
-            "${APK_BASENAME_PREFIX}_sha256sums"
-          )
+      - name: Attach the APKs to the release
+        env:
+          TAG: ${{ matrix.tag }}
+          VERSION: ${{ matrix.version }}
+          EDITION: ${{ matrix.edition }}
+          COMMIT: ${{ matrix.commit }}
+          PUSHED: ${{ matrix.pushed }}
+          ABIS: ${{ matrix.abis }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=$TAG::$1"; exit 1; }
+          cd app/build/outputs/apk/release
+          prefix="termux-app_v${VERSION}_$EDITION"
+          apks=()
+          for abi in $ABIS; do apks+=("${prefix}_$abi.apk"); done
+          sha256sum "${apks[@]}" > "${prefix}_sha256sums"
+          cat "${prefix}_sha256sums"
 
-          for asset_name in "${ASSETS_TO_UPLOAD[@]}"; do
-            if gh release view "$RELEASE_VERSION_NAME" --json assets --jq '.assets[].name' | grep -Fxq "$asset_name"; then
-              echo "Deleting existing asset: $asset_name"
-              if ! gh release delete-asset "$RELEASE_VERSION_NAME" "$asset_name" --yes; then
-                exit_on_error "Failed to delete existing release asset '$asset_name'."
-              fi
-            fi
-          done
+          [ "$DRY_RUN" != true ] || exit 0
+          # A drop cut again while this ran has its draft on another commit: these APKs are not that drop's.
+          target="$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)"
+          [ "$PUSHED" = true ] || [ "$target" = "$COMMIT" ] || fail "the draft is for $target now, not $COMMIT"
+          gh release upload "$TAG" "${apks[@]}" "${prefix}_sha256sums" --clobber
 
-          if ! gh release upload "$RELEASE_VERSION_NAME" \
-            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_universal.apk" \
-            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_arm64-v8a.apk" \
-            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_armeabi-v7a.apk" \
-            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_x86_64.apk" \
-            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_sha256sums"; then
-            exit_on_error "Attach APKs to release failed for '$APK_VERSION_TAG' release."
-          fi
+      # GitHub signs who built the APKs and from what, which their signature cannot say: it is made with the
+      # public test key. Left to itself actions/attest names the commit the run was started on, the base branch's
+      # for every edition, so the record is written here, with the commit that was checked out. To check an APK:
+      #   gh attestation verify <file>.apk --repo PickleHik3/termux-launcher
+      - name: Write the build record
+        if: ${{ !inputs.dry_run }}
+        env:
+          TAG: ${{ matrix.tag }}
+          COMMIT: ${{ matrix.commit }}
+          WORKFLOW_COMMIT: ${{ github.workflow_sha }}
+        run: ./.github/scripts/build_record.sh > "$RUNNER_TEMP/build-record.json"
+      - name: Attest the APKs
+        if: ${{ !inputs.dry_run }}
+        uses: actions/attest@v4
+        with:
+          subject-path: app/build/outputs/apk/release/termux-app_v*.apk
+          predicate-type: https://slsa.dev/provenance/v1
+          predicate-path: ${{ runner.temp }}/build-record.json
+
+      - name: Keep the APKs with this run
+        if: inputs.dry_run
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.tag }}
+          path: app/build/outputs/apk/release/termux-app_v*
+          compression-level: 0
+          overwrite: true
+          retention-days: 1

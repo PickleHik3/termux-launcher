@@ -159,19 +159,21 @@ public class AssistantComposerTest {
         AssistantComposer c = composer();
         StringBuilder gone = new StringBuilder();
         c.setListener(new Heard() {
+            @Override public void onSandboxOff() { gone.append("sandbox "); }
             @Override public void onFolderOff() { gone.append("folder "); }
             @Override public void onPictureOff(int index) { gone.append(index).append(' '); }
         });
         String plain = c.field().getHint().toString();
-        c.setExtras("~/site", java.util.Arrays.asList(new java.io.File("/p/a"), new java.io.File("/p/b")));
+        c.setExtras(true, "~/site", java.util.Arrays.asList(new java.io.File("/p/a"), new java.io.File("/p/b")));
         layout(c, dp(c, 358));
         View off = find(c, c.getContext().getString(R.string.assistant_folder_off, "~/site"));
         assertTrue(onScreenTop(c, off) < onScreenTop(c, c.field()));
         assertEquals(c.getContext().getString(R.string.assistant_composer_hint_pictures), c.field().getHint().toString());
         off.performClick();
         find(c, c.getContext().getString(R.string.assistant_picture_off)).performClick();
-        assertEquals("folder 0 ", gone.toString());
-        c.setExtras(null, Collections.emptyList());
+        find(c, c.getContext().getString(R.string.assistant_sandbox_off)).performClick();
+        assertEquals("folder 0 sandbox ", gone.toString());
+        c.setExtras(false, null, Collections.emptyList());
         assertNull(find(c, c.getContext().getString(R.string.assistant_picture_off)));
         assertEquals(plain, c.field().getHint().toString());
         layout(c, dp(c, 358));

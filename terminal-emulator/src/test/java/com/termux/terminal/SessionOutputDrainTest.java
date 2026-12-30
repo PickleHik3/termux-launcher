@@ -262,6 +262,23 @@ public class SessionOutputDrainTest {
             mTurnBytes.size() >= FLOOD_BYTES / (mostSlices * TerminalSession.DRAIN_SLICE_BYTES));
     }
 
+    /**
+     * A few bytes can be a lot of work: a picture sent as a file is one short escape sequence. When
+     * the first of them has used the budget up, the turn ends there.
+     */
+    @Test
+    public void aTurnWhoseFirstBytesAreSlowEndsAfterThem() {
+        TerminalSession session = sessionOnTestLooper();
+        long[] now = {0};
+        session.mNanoClock = () -> now[0] += TerminalSession.DRAIN_BUDGET_NANOS;
+        byte[] bytes = burst();
+        assertTrue(session.mProcessToTerminalIOQueue.write(bytes, 0, bytes.length));
+        session.onProcessOutputQueued();
+        mLooper.poll().run();
+        assertEquals(TerminalSession.FIRST_DRAIN_SLICE_BYTES, session.mLastTurnBytes);
+        assertFalse("The rest waits for a turn of its own", mLooper.isEmpty());
+    }
+
     @Test
     public void aFloodOnTheRealClockKeepsItsTurnsShort() throws Exception {
         TerminalSession session = sessionOnTestLooper();

@@ -435,6 +435,8 @@ which chats it comes from, the largest first, and tap a chat there to delete wha
 - **Chats** are your questions, the answers, and what the Assistant's tools printed, which is most of it in a long chat.
 - **Pictures** are copies of the ones in your chats, and **Long output** is the whole of what a program printed when it
   was too long for the model. Both go with their chat.
+- **Sandbox** is there once a chat has [worked in one](#let-a-chat-work-in-a-sandbox). Tap it to delete all that was
+  installed or saved in it. The files made in chats and your projects are not in it.
 
 **Keep tool output** says how long the printed text stays after a chat was last used: 30 days, 7 days, or until you
 delete it. After that its first and last lines stay. Your questions, the answers and your files are never shortened.
@@ -442,7 +444,7 @@ Long output goes after 7 days, or earlier when all of it passes 100 MB. A chat k
 whatever you choose here. The launcher does this once a day, while the
 phone charges and nobody uses it. If you had the Assistant before this page came, it keeps everything until you choose.
 
-**Delete all Assistant data** deletes all four kinds, and asks about the files with a tick of their own. Your settings,
+**Delete all Assistant data** deletes all of these, and asks about the files with a tick of their own. Your settings,
 sign-ins and keys, instructions, memory, skills, extensions, answers about projects, usage totals and AI models stay,
 and so does everything else in your home folder.
 
@@ -466,6 +468,31 @@ run commands. What you add stands above your message; tap its **×** to take it 
   field asks whether to use them. Say **Use** only for a project you trust: the Assistant follows them like your
   own words. **Use** for a folder that holds several projects counts for all of them. Change your answer in
   **Settings › AI › Assistant › Projects**.
+
+## Let a chat work in a sandbox
+<!-- asked: run the assistant's commands apart from my termux | sandbox for the assistant | let ai install packages without touching my setup | use alpine linux packages with the assistant | is the sandbox safe | delete the sandbox | command refused because the sandbox is not set up -->
+
+A chat can run its commands in a separate Linux folder instead of your Termux. Use it to try packages, or to run
+Linux programs Termux does not have, and throw all of it away afterwards. This is new and may not work well yet, so
+turn it on first in **Settings › AI › Experimental › Sandbox**.
+
+Then tap **Add** in a chat and pick **Work in a sandbox**. The first time, the launcher sets it up: it downloads
+Alpine Linux, about 8 MB. **Sandbox** then stands above your message; tap its **×** to take the chat out again.
+
+- **What the chat's commands see** is the Linux folder, the chat's own folder and the **Project folder** you gave it.
+  The rest of your home is not there. What the Assistant changes in your project is changed for good: it asks before
+  it writes over or deletes a file of yours, as everywhere.
+- **What it installs stays** for every chat that works in the sandbox. Inside the sandbox it deletes without asking.
+- **Programs come from Alpine**, with `apk`. A program made for another Linux system may not start.
+- **It is slower** where many small programs or files are involved, such as Git in a large project. A program that is
+  left running stops when its command ends.
+- **It is separate, not protected.** A program in it runs as the launcher does. It cannot read your other files by their
+  path, but one written to break out can. It also sees which programs run outside and the variables they were started
+  with, such as an API key you export in a terminal. Don't use it to run something you believe is harmful.
+
+The Assistant itself and its sign-ins stay outside, and so do its [extensions](#add-extensions-to-the-assistant): what
+they run is not in the sandbox. The chat cannot use your terminals or [your apps](#let-the-assistant-use-your-apps)
+meanwhile. [Storage](#see-and-free-the-room-the-assistant-takes) shows how large the sandbox is, and deletes it.
 
 ## Let the Assistant use your apps
 <!-- asked: can the assistant control my phone | let ai tap and type in other apps | phone control | experimental ai settings | why can the assistant not open my bank app | assistant hides stop button settings -->

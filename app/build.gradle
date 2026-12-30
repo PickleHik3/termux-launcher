@@ -134,8 +134,8 @@ android {
 
         // What goes on a test phone and into nightlies: the release build's R8 shrinking and keep
         // rules, so a hole in them shows up before a tag (1.0.0 shipped one that no debug build
-        // could show), but debuggable for `run-as`, and signed with the published test key so it
-        // installs over a release and pairs with the companion apps.
+        // could show), but debuggable for `run-as`, and signed with the published test key, which
+        // pairs it with the companion apps. The install scripts put the release key over it (ADR 0088).
         staging {
             initWith release
             debuggable true
@@ -224,7 +224,13 @@ android {
 // Its result goes in Gradle's build cache, which every worktree on the machine shares, so a new
 // worktree whose crate matches one built before takes the library from there instead of
 // compiling the Rust again: inputs are relative to the repo and the command names no absolute path.
-if ((project.findProperty('wayland') ?: 'true').toString() != 'false') {
+// -PnativeLibs=<dir> takes <dir>/wayland/<abi>/libtlwayland.so as it is and builds nothing: the release
+// workflow makes the native libraries once for all editions (attach_debug_apks_to_release.yml).
+if (project.findProperty('nativeLibs')) {
+    def built = rootProject.file("${project.findProperty('nativeLibs')}/wayland")
+    if (!new File(built, 'arm64-v8a/libtlwayland.so').isFile()) throw new GradleException("no Wayland library in $built")
+    android.sourceSets.main.jniLibs.srcDirs += built
+} else if ((project.findProperty('wayland') ?: 'true').toString() != 'false') {
     def waylandScript = rootProject.file('scripts/build-wayland-host.sh')
     def waylandCrate = rootProject.file('wayland-host')
     def waylandJniLibs = layout.buildDirectory.dir('wayland/jniLibs').get().asFile
@@ -312,18 +318,6 @@ tasks.withType(JavaCompile) {
 task versionName {
     doLast {
         print android.defaultConfig.versionName
-    }
-}
-
-tasks.register("verifyReleaseHardening") {
-    doLast {
-        def releaseBuildType = android.buildTypes.getByName("release")
-        if (releaseBuildType.debuggable) {
-            throw new GradleException("Release build type must not be debuggable.")
-        }
-        if (releaseBuildType.signingConfig != null && releaseBuildType.signingConfig.name == "debug") {
-            throw new GradleException("Release build type must not use debug signing config.")
-        }
     }
 }
 

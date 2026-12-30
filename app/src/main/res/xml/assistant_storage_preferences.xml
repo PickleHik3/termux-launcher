@@ -1,5 +1,5 @@
 <!-- Settings › AI › Assistant › Storage: what the Assistant keeps, how long, and deleting it. Each of the first four
-     rows opens the chats it is made of. -->
+     rows opens the chats it is made of; the sandbox, of no one chat, is there once it is set up. -->
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <com.termux.app.fragments.settings.SettingsFootnotePreference
@@ -22,6 +22,11 @@
         <com.termux.app.fragments.settings.SettingsValuePreference
             app:key="assistant_storage_output"
             app:title="@string/assistant_storage_output"
+            app:persistent="false"/>
+        <com.termux.app.fragments.settings.SettingsValuePreference
+            app:key="assistant_storage_sandbox"
+            app:title="@string/assistant_sandbox_title"
+            app:isPreferenceVisible="false"
             app:persistent="false"/>
     </PreferenceCategory>
 

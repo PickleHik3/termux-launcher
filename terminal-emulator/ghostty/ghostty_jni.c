@@ -1735,12 +1735,54 @@ JNIEXPORT jint JNICALL Java_com_termux_terminal_GhosttyNative_nativeCompress(
 // runs on the session's thread between writes, and an image handle or pixel pointer is looked up
 // and copied out within the one entry point that uses it (guides/images.md, Lifetime).
 
+// The library deletes a t=t file itself, inside vt_write, with its only call to unlinkat. That can
+// hold the main thread for most of a second (see KittyTempFiles), so the linker sends the call here
+// (--wrap=unlinkat in build-libghostty.sh) and the Java class both cores use takes the file.
+static JavaVM* temp_files_vm;
+static jclass temp_files;
+static jmethodID temp_files_delete;
+
+static void temp_files_init(JavaVM* vm) {
+    JNIEnv* env = NULL;
+    if ((*vm)->GetEnv(vm, (void**) &env, JNI_VERSION_1_6) != JNI_OK) return;
+    jclass found = (*env)->FindClass(env, "com/termux/terminal/KittyTempFiles");
+    if (found == NULL) { clear_exception(env); return; }
+    temp_files = (*env)->NewGlobalRef(env, found);
+    (*env)->DeleteLocalRef(env, found);
+    if (temp_files == NULL) return;
+    temp_files_delete = (*env)->GetStaticMethodID(env, temp_files, "delete", "([B)Z");
+    if (temp_files_delete == NULL) clear_exception(env);
+    temp_files_vm = vm;
+}
+
+int __real_unlinkat(int dir, const char* path, int flags);
+int __wrap_unlinkat(int dir, const char* path, int flags);
+
+int __wrap_unlinkat(int dir, const char* path, int flags) {
+    JNIEnv* env = NULL;
+    // The library names the file by its full path, so dir does not matter.
+    if (temp_files_delete != NULL && path[0] == '/' && flags == 0
+        && (*temp_files_vm)->GetEnv(temp_files_vm, (void**) &env, JNI_VERSION_1_6) == JNI_OK) {
+        jsize n = (jsize) strlen(path);
+        jbyteArray arr = (*env)->NewByteArray(env, n);
+        jboolean gone = JNI_FALSE;
+        if (arr != NULL) {
+            (*env)->SetByteArrayRegion(env, arr, 0, n, (const jbyte*) path);
+            gone = (*env)->CallStaticBooleanMethod(env, temp_files, temp_files_delete, arr);
+            (*env)->DeleteLocalRef(env, arr);
+        }
+        if ((*env)->ExceptionCheck(env)) { clear_exception(env); gone = JNI_FALSE; }
+        if (gone) return 0;
+    }
+    return __real_unlinkat(dir, path, flags);
+}
+
 // The PNG decoder is process-wide and not thread-safe, so it goes in when the library loads,
 // before any terminal exists.
 JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* reserved) {
-    (void) vm;
     (void) reserved;
     ghostty_sys_set(GHOSTTY_SYS_OPT_DECODE_PNG, (const void*) ghostty_png_decode);
+    temp_files_init(vm);
     return JNI_VERSION_1_6;
 }
 

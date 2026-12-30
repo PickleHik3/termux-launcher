@@ -141,11 +141,14 @@ final class KittyImageStore {
 
     /** One extra animation frame; the root frame's pixels are the entry's own bitmap. */
     static final class Frame {
+        /** What the client calls it; see {@link Entry#lastFrameNumber}. */
+        int number;
         Bitmap bitmap;
         int gapMs;
         int byteCount;
 
-        Frame(Bitmap bitmap, int gapMs, int byteCount) {
+        Frame(int number, Bitmap bitmap, int gapMs, int byteCount) {
+            this.number = number;
             this.bitmap = bitmap;
             this.gapMs = gapMs;
             this.byteCount = byteCount;
@@ -205,6 +208,11 @@ final class KittyImageStore {
         final List<Frame> frames = new ArrayList<>();
         /** Frames accepted against the quota whose decode has not landed yet. */
         int pendingFrames;
+        /**
+         * The number the client gives its newest frame; the root is 1. A client counts what it sent,
+         * so a frame folded or dropped for memory leaves a gap here and never renumbers the rest.
+         */
+        int lastFrameNumber = 1;
         /** Where the next fold falls, so thinning walks the animation instead of eating its front. */
         int thinCursor;
         /**
@@ -598,30 +606,50 @@ final class KittyImageStore {
 
     private long totalFrameBytes;
 
-    /** Frame count including the root frame, so protocol frame numbers are 1..frameCount. */
+    /** Frame count including the root frame, so positions are 1..frameCount. */
     static int frameCount(Entry entry) {
         return 1 + entry.frames.size();
     }
 
-    /** The pixels of 1-based protocol frame {@code number}, or null while its decode is in flight. */
-    static Bitmap frameBitmap(Entry entry, int number) {
-        if (number == 1) return entry.bitmap;
-        return entry.frames.get(number - 2).bitmap;
+    /**
+     * The position (1 is the root) of the frame the client calls {@code number}, or 0 when it never
+     * sent one. A frame that was folded or dropped answers as the one before it, which is what the
+     * animation shows in its place.
+     */
+    static int positionOf(Entry entry, int number) {
+        if (number < 1 || number > entry.lastFrameNumber) return 0;
+        int position = frameCount(entry);
+        while (position > 1 && entry.frames.get(position - 2).number > number) position--;
+        return position;
     }
 
-    static int frameGap(Entry entry, int number) {
-        if (number == 1) return entry.rootGapMs;
-        return entry.frames.get(number - 2).gapMs;
+    /** Whether the frame the client calls {@code number} is still here itself, at {@code position}. */
+    private static boolean isFrameAt(Entry entry, int position, int number) {
+        return number == (position == 1 ? 1 : entry.frames.get(position - 2).number);
     }
 
+    /** The pixels of the frame at {@code position}, or null while the root's decode is in flight. */
+    static Bitmap frameBitmap(Entry entry, int position) {
+        if (position == 1) return entry.bitmap;
+        return entry.frames.get(position - 2).bitmap;
+    }
+
+    static int frameGap(Entry entry, int position) {
+        if (position == 1) return entry.rootGapMs;
+        return entry.frames.get(position - 2).gapMs;
+    }
+
+    /** Set the gap of the client's frame {@code number}; nothing when it is no longer here. */
     static void setFrameGap(Entry entry, int number, int gapMs) {
+        int position = positionOf(entry, number);
+        if (position == 0 || !isFrameAt(entry, position, number)) return;
         gapMs = Math.max(0, gapMs);
         int previous;
-        if (number == 1) {
+        if (position == 1) {
             previous = entry.rootGapMs;
             entry.rootGapMs = gapMs;
         } else {
-            Frame frame = entry.frames.get(number - 2);
+            Frame frame = entry.frames.get(position - 2);
             previous = frame.gapMs;
             frame.gapMs = gapMs;
         }
@@ -629,8 +657,8 @@ final class KittyImageStore {
     }
 
     /**
-     * Whether one more accepted frame would break the per-image frame count, counting frames whose
-     * decode has not landed yet. A frame is charged where it is accepted and credited where it
+     * Whether one more accepted frame would break the per-image frame count, counting frames still
+     * waiting for their turn. A frame is charged where it is accepted and credited where it
      * commits, and the two are a decode apart: an animation arrives as one burst, and a gate that
      * counted only committed frames would wave the whole burst through against a ledger that stays
      * empty until the last of it lands.
@@ -792,36 +820,47 @@ final class KittyImageStore {
 
     void addFrame(Entry entry, Bitmap bitmap, int byteCount, int gapMs) {
         gapMs = Math.max(0, gapMs);
-        entry.frames.add(new Frame(bitmap, gapMs, byteCount));
+        entry.frames.add(new Frame(++entry.lastFrameNumber, bitmap, gapMs, byteCount));
         entry.animationDurationMs += gapMs;
         spendFrameBytes(byteCount);
     }
 
-    /** Replace the pixels of 1-based frame {@code number} after an edit or composition. */
-    void replaceFrameBitmap(Entry entry, int number, Bitmap bitmap, int byteCount) {
+    /** Replace the pixels of the frame at {@code position} after an edit or composition. */
+    void replaceFrameBitmap(Entry entry, int position, Bitmap bitmap, int byteCount) {
         notePixelsChanged(entry);
-        if (number == 1) {
+        if (position == 1) {
             totalBytes += byteCount - entry.byteCount;
             entry.bitmap = bitmap;
             entry.byteCount = byteCount;
             return;
         }
-        Frame frame = entry.frames.get(number - 2);
+        Frame frame = entry.frames.get(position - 2);
         spendFrameBytes(byteCount - frame.byteCount);
         frame.bitmap = bitmap;
         frame.byteCount = byteCount;
     }
 
     /**
-     * Delete 1-based frame {@code number}, kitty's {@code d=f} semantics: deleting the root
-     * promotes frame 2 to root, and the current-frame index follows the surviving frames.
-     * Returns false when the image has no extra frames to delete.
+     * Delete the client's frame {@code number}, kitty's {@code d=f} semantics: deleting the root
+     * promotes frame 2 to root, later frames move down by one, and the current-frame index follows
+     * the surviving frames. A frame that is already gone only gives up its number. Returns false
+     * when the image has no extra frames to delete.
      */
     boolean removeFrame(Entry entry, int number) {
         if (entry.frames.isEmpty()) return false;
-        number = Math.min(Math.max(1, number), frameCount(entry));
+        number = Math.min(Math.max(1, number), entry.lastFrameNumber);
+        int position = positionOf(entry, number);
+        // Without its own frame 2 the root is what shows as frame 2, and stays as that.
+        boolean here = number == 1 ? entry.frames.get(0).number == 2 : isFrameAt(entry, position, number);
+        if (here) removeFrameAt(entry, position);
+        for (Frame frame : entry.frames) if (frame.number > number) frame.number--;
+        entry.lastFrameNumber--;
+        return true;
+    }
+
+    private void removeFrameAt(Entry entry, int position) {
         int removedGap;
-        if (number == 1) {
+        if (position == 1) {
             Frame promoted = entry.frames.remove(0);
             removedGap = entry.rootGapMs;
             // The promoted frame's bytes move from the frame quota to the image quota.
@@ -831,19 +870,18 @@ final class KittyImageStore {
             entry.byteCount = promoted.byteCount;
             entry.rootGapMs = promoted.gapMs;
         } else {
-            Frame removed = entry.frames.remove(number - 2);
+            Frame removed = entry.frames.remove(position - 2);
             removedGap = removed.gapMs;
             spendFrameBytes(-removed.byteCount);
         }
         entry.animationDurationMs = Math.max(0, entry.animationDurationMs - removedGap);
-        int removedIndex = number - 1;
+        int removedIndex = position - 1;
         if (entry.currentFrame > entry.frames.size()) {
             entry.currentFrame = entry.frames.size();
         } else if (removedIndex < entry.currentFrame) {
             entry.currentFrame--;
         }
         notePixelsChanged(entry);
-        return true;
     }
 
     /** Whether this entry can advance at all, kitty's {@code image_is_animatable}. */

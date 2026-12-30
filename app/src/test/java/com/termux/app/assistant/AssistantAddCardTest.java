@@ -50,6 +50,8 @@ public class AssistantAddCardTest {
         String a = folder("a");
         assertEquals(Collections.singletonList(a),
             card.likely(null, Collections.singletonList(home.getPath() + "/gone"), Arrays.asList(home.getPath(), "/", a)));
+        assertEquals("deleting the sandbox would delete it", Collections.singletonList(a),
+            card.likely(null, Collections.emptyList(), Arrays.asList(folder(".assistant/sandbox/root/root/app"), a)));
     }
 
     @Test

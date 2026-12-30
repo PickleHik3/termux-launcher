@@ -80,8 +80,8 @@ benchmarked only on the fixed list and its tuned descriptions.
     category, so categories can be made over ssh as well as in the drawer.
 16. **Where a review waits.** (22 December, the developer's choice over a notice and a dialog.) A row
     above the categories stays until it is answered. It says one thing at a time: a sort running,
-    moves to review, a sort that did not finish with Try again, or the AI category. An offer that
-    goes by itself in three seconds is missed.
+    apps with a better place (decision 21), or a sort that did not finish with Try again. An offer that
+    goes by itself in three seconds is missed. While the row says anything, no pill asks beside it.
 
 17. **The built-in rules go first, and only sure answers skip the model.** (22 December.) Google Play
     declares Productivity for banks, VPNs and the dialer alike, and Social for browsers; the rules
@@ -114,11 +114,14 @@ benchmarked only on the fixed list and its tuned descriptions.
     nothing is filed in it for you, and that default is not offered. Its name counts in English, US
     spelling included, and in the phone's language. "AI" in an app's name says nothing until the AI
     category is there.
-21. **One offer for both, after AI.** The row above the categories offers one thing at a time: the AI
-    category first, then Devices & Home and Personalisation together, each app with where it is and
-    where it would go. "No thanks" is for good. Apps placed by hand, or filed in a category you made,
-    are not listed and do not move; an unticked app is held where it is. A section for one of them
-    typed into `app-categories.conf` takes it, as with AI.
+21. **One question for everything that waits.** (30 December, the developer's word, in place of "one
+    offer for both, after AI".) Every newer default the phone lacks and a model's moves to review are one
+    row and one card, each app once, under the category it would go to, with where it is now. An app in
+    both goes where the offer puts it, unless the model chose a category you made. A new category is taken
+    when one of its apps is ticked and turned down for good when none is; Don't move turns all of it
+    down. Apps placed by hand, or filed in a category you made, are not offered a newer default; an
+    unticked app of a category that was taken is held where it is. A section for one of them typed into
+    `app-categories.conf` takes it, as with AI.
 
 22. **What the split did to the model's accuracy** (27 December). On pong, the app's batched prompt
     over 114 installed apps, with an answer key written before either run (not the set behind the

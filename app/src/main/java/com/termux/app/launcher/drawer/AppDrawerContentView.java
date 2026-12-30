@@ -560,6 +560,10 @@ public final class AppDrawerContentView extends FrameLayout
                 return mShelf;
             }
 
+            @NonNull @Override public View anchor() {
+                return AppDrawerContentView.this;
+            }
+
             @NonNull @Override public List<LauncherAppEntry> catalogue() {
                 return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext())
                     .getDrawerApps();
@@ -929,6 +933,17 @@ public final class AppDrawerContentView extends FrameLayout
         mCategoryList.markSuggestOffered();
     }
 
+    /** Runs {@code then} once it is known whether a category is on offer: now, or in a moment. */
+    void whenCategoryOffersKnown(@NonNull Runnable then) {
+        mCategoryEditing.whenOffersKnown(then);
+    }
+
+    /** How many apps wait to be moved to a better category. */
+    int proposedCategoryMoves() {
+        com.termux.app.launcher.data.LauncherCategoryProposal proposal = mCategoryEditing.proposed();
+        return proposal == null ? 0 : proposal.moves.size();
+    }
+
     /** Shows the category moves waiting for review, if any. */
     public void reviewCategoryMoves() {
         mCategoryEditing.review();
@@ -1230,6 +1245,7 @@ public final class AppDrawerContentView extends FrameLayout
             cancelCellLongPresses();
             leaveEdit(AppDrawerEditModel.Leave.DRAWER_CLOSED);
             mCornerTab.reset();
+            mCategoryEditing.dismissCards();
             // The drawer is closing, not torn down: what it shows stays, through the close (or
             // Back blanks the card to "Nothing here yet" for the whole of it) and on to the next
             // open, which then has nothing to build.

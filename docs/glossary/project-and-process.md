@@ -20,7 +20,7 @@ _Avoid_: cap, quota (in prose; `frameQuotaForThisDevice` is the code's name for 
 Forks of the Termux plugins (termux-api, termux-styling, termux-boot), one branch per edition and
 released on their own cadence, not with a launcher cut. A plugin is only granted the launcher's
 permissions when it shares that edition's `sharedUserId` and signature, so each edition needs its
-own build; all are signed with the shared `testkey_untrusted.jks`, which is why an F-Droid
+own build, signed with the launcher's key (ADR 0088), which is why an F-Droid
 plugin never pairs. The Nix edition's are TLNix API, Styling and Boot.
 _Avoid_: plugins, add-ons (the README's word for the same apps)
 
@@ -107,7 +107,8 @@ _Avoid_: managers, helpers
 
 **Staging build**:
 `assembleStaging`: the release build's R8 shrinking and keep rules, but debuggable (so `run-as`
-works) and signed with the published test key. Nightlies and phones get this build. A debug build
+works) and signed with the published test key, with the release key over it where a script or nightly has that key.
+Nightlies and phones get this build. A debug build
 skips R8, so it cannot show a hole in the keep rules.
 _Avoid_: release build (that is the published, non-debuggable type), debug build
 

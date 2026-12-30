@@ -268,6 +268,11 @@ public final class PopupGlass {
         mInkRoot = root;
     }
 
+    /** {@code added} came into the content since the slab was placed (a list's row): it wears the inks the rest does. */
+    public void inkAdded(@NonNull View added) {
+        if (!java.util.Arrays.equals(mInks, mThemeInks)) reinkTree(added);
+    }
+
     /** The slab: the caller's content goes in after its layers. */
     @NonNull
     public FrameLayout root() {

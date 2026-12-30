@@ -1,115 +1,138 @@
 #!/usr/bin/env bash
 # Cut a pre-release channel drop on every edition.
 #
-#   scripts/cut-prerelease.sh [--publish] [--pong-ok] [--installs-ok] [--base <ref>] [--only termux|nix|vaj|trmx] X.Y.Z-pre.N [branch ...]
+#   scripts/cut-prerelease.sh [--prepare | --publish] [options] X.Y.Z-pre.N [branch ...]
 #   scripts/cut-prerelease.sh --discard X.Y.Z-pre.N
+#
+#   (neither)     a trial: cut it here, run lint, and say everything that stands in the way of publishing.
+#                 Nothing leaves this machine. What the drop is cut from is settled here: what is merged into
+#                 the base later is not in it, unless you --discard it and cut again
+#   --prepare     then all that takes time, side by side and unseen: the APKs as draft releases, the base's
+#                 unit tests, the release phone. Nothing is tagged or published
+#   --publish     the tags and the releases, a minute after a --prepare. Without one it does all of that first,
+#                 and the phone's pictures are only seen once the drop is out
+#   --discard     drop a cut that was not published, its drafts included
+#
+# Run the same command again after anything stopped it: what was done for these commits is not done twice.
+#
+#   --base REF               what the drop is cut from (default: git config claude.mainBranch, else dev)
+#   --installs-ok CODE       the install checks were made        } the cut prints the code beside what it is
+#   --edition-diff-ok CODE   the editions' changes were read     } about, and a later change makes a new one
+#   --suite-red-ok           publish on red unit tests or lint   } on the developer's word only
+#   --phone-ok               publish without the release phone   }
+#   --only termux|nix|vaj|trmx
 #
 # `pre` is the channel's own, persistent branch: features bound for the channel are merged into it
 # (pull requests target it); what is ready is cherry-picked onto dev at a stable minor cut.
-# A drop brings `pre` level with <base> (default: git config claude.mainBranch, else dev), merges
-# each extra branch named on the command line, and adds one `release: vX.Y.Z-pre.N` commit setting
-# versionName, tagged vX.Y.Z-pre.N. The Nix, VAJ and Trmx builds come from three disposable branches
-# rebuilt per drop in worktrees:
+# A drop brings `pre` level with <base>, merges each extra branch named on the command line, and adds
+# one `release: vX.Y.Z-pre.N` commit setting versionName, tagged vX.Y.Z-pre.N. The Nix, VAJ and Trmx
+# builds come from three disposable branches rebuilt per drop in worktrees:
 #   pre-nix  = the edition's previous drop tag + merge nix-edition    + merge pre   tag nix-vX.Y.Z-pre.N
 #   pre-vaj  = the edition's previous drop tag + merge io-vaj-package + merge pre   tag vaj-vX.Y.Z-pre.N
 #   pre-trmx = the edition's previous drop tag + merge trmx-edition   + merge pre   tag trmx-vX.Y.Z-pre.N
 # The previous drop's tag already holds pre merged into the edition, so pre merges onto it cleanly;
 # onto the edition branch itself it conflicts in every file a promotion cherry-picked. With no
 # earlier drop the branch starts from the edition branch. Each keeps its edition's identity
-# (applicationId is checked after the merge, and the edition's difference from pre is compared with
-# the previous drop's: a change stops --publish until it was read, then --edition-diff-ok); only
-# versionName follows pre. A merge conflict stops the script with the
-# merge left in place: resolve it in that worktree (identity and versionName to the branch's side,
-# as for a release cut), commit, and re-run; merges already done are skipped. The release body is
-# project-docs/prerelease-notes.md as it is on pre after the merges.
+# (applicationId is checked after the merge); only versionName follows pre. Conflicts in README.md go to
+# the edition's side and in .github to pre's, since no APK is made from the first and GitHub builds a drop
+# with the base's workflow. Any other conflict is left in its worktree: resolve it there (identity and
+# versionName to the branch's side), commit, and run again; merges already done are skipped. The release
+# body is project-docs/prerelease-notes.md as it is on pre after the merges.
 #
-# The unit tests' CI result for <base> (scripts/unit-tests-status.sh) is read first: a red one stops
-# the cut unless --suite-red-ok is passed on the developer's word; none or one still running warns.
-# Then what pong runs (PONG_DEVICE, default pong, read through `ad`): the base's own commit as a
-# shrunk build (staging or release, as scripts/pong-install.sh and dev-install.sh name them
-# <versionName>+dev.<sha>), since only R8 shows a hole in the keep rules and pong's day-to-day
-# rounds may be debug. Anything else stops --publish unless --pong-ok is passed on the developer's
-# word; a dry run warns. Another session's lease on the phone is waited on for up to five minutes
-# before a publish (then it stops, naming the holder); a phone that is off or unreachable warns.
-# PONG_DEVICE is a name from ad's targets or an address, not an emulator serial. Branches named on
-# the command line are not checked: try each on pong, then put the base's staging build back.
-# Last, when the drop changes what a first install or an upgrade runs, --publish stops until the two
-# install checks were made: a fresh install (on the Trmx edition too, where you also pkg install
-# something and run it), and an upgrade over the previous stable with a customised look. Pass
-# --installs-ok after them.
+# What can stop a drop:
+#   lint       `gradle-slot :app:lintDebug` on the cut, at once, unless CI's run on the base is green
+#              already. CI finds the same errors 20 minutes later.
+#   tests      CI's unit tests on the base commit. --prepare starts a run when there is none.
+#   editions   an edition's difference from pre should be the previous drop's: identity only. Any other
+#              line is content that reached one side only. Read them, then --edition-diff-ok CODE.
+#              Documentation and .github don't count.
+#   installs   when what a first install or an upgrade runs changed since the drop before: a fresh install (on
+#              the Trmx edition too, where you also pkg install something and run it), and an upgrade over the
+#              previous stable with a customised look. Then --installs-ok CODE.
+#   phone      the release phone (RELEASE_PHONE, default htc) takes the drop as a staging build, since only R8
+#              shows a hole in the keep rules, and goes through `app-driver.sh smoke` on it. Look at its pictures
+#              before --publish.
+#              Another session's lease on the phone is waited for, up to half an hour.
+#   APKs       .github/workflows/attach_debug_apks_to_release.yml builds the four editions in one run.
+# Pong is the developer's phone and holds up nothing. When a drop changes gestures or motion, offer them the
+# staging build first (in the pre worktree: NO_BUILD=1 scripts/pong-install.sh): a swipe of theirs has found
+# what no check here looks for.
 #
-# Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
-# inspection and the publish commands are printed. With --publish: compile the editions, push pre
-# and the tags, create the GitHub releases as drafts (--prerelease --latest=false), dispatch the APK
-# build on each tag, wait for the builds, publish them with the plain tag last, and retire the drop before: its releases become drafts (kept with their APKs and tags, for a bug
-# report that names the build), and drafts beyond the newest KEEP_RETIRED drops are deleted, tag
-# kept. The public list shows one pre-release per edition. The edition branches themselves are
-# never pushed; their tags carry the commits.
+# Every release starts as a draft on a commit of the branch cut/<tag>, so a build that fails costs no version
+# number: the tags are pushed when all of it passed, and a number whose tag is out is never used again.
+# Obtainium takes a repo's newest published release by date, whatever its edition, and skips drafts
+# (project-docs/active/obtainium-channels-research.md), so the plain tag is published last, a few seconds
+# after the others: a user without an edition filter gets the Termux build. That publish also fires the
+# Discord post. Then the drop before is retired: its releases become drafts (kept with their APKs and tags,
+# for a bug report that names the build), and drafts beyond the newest KEEP_RETIRED drops are deleted, tag
+# kept. The public list shows one pre-release per edition. With immutable releases on in the repo's settings
+# GitHub refuses to make a published one a draft: those stay public instead, as many, and the public list
+# shows them. The edition branches themselves are never pushed; their tags carry the commits.
 #
-# --discard drops a cut that was not published: the edition worktrees and branches, the local tags,
-# and pre back where the cut found it (recorded in git config when the cut starts, so a commit of
+# --discard removes the edition worktrees and branches, the local tags, the drafts and their cut/ branches,
+# and puts pre back where the cut found it (recorded in git config when the cut starts, so a commit of
 # your own on pre survives). It refuses once a tag is on origin. A cut that exists only
 # here also makes scripts/merge-gated.sh stop a merge into the base, so discard one you abandon.
 set -euo pipefail
 
 REPO_SLUG="PickleHik3/termux-launcher"
-# Retired drops kept as drafts per edition; older drafts are deleted (their tags stay).
+# Retired drops kept per edition, as drafts or, once immutable, public; older ones are deleted (their tags stay).
 KEEP_RETIRED=2
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WT_DIR="$ROOT/.claude/worktrees"
 NOTES="project-docs/prerelease-notes.md"
 GRADLE="app/build.gradle"
+BUILDS="attach_debug_apks_to_release.yml"
+PHONE="${RELEASE_PHONE:-htc}"
+AD="${AD:-$HOME/.claude/skills/android-control/ad}"
+POLL="${CUT_POLL_SECONDS:-20}"
 if command -v gradle-slot >/dev/null; then GRADLE_CMD=(gradle-slot --); else GRADLE_CMD=(./gradlew); fi
+mkdir -p "$WT_DIR"
 
-die() { echo "cut-prerelease: $*" >&2; exit 1; }
+say() { echo "cut-prerelease: $*" >&2; }
+die() { say "$*"; exit 1; }
+[[ "$POLL" =~ ^[0-9]+$ ]] || die "CUT_POLL_SECONDS is whole seconds, not '$POLL'"
+usage() { sed -n '2,/^#   --only/{s/^# \{0,1\}//;p}' "$0"; exit "$1"; }
 
-PUBLISH=0
-DISCARD=0
+MODE=trial
 SUITE_RED_OK=0
-PONG_OK=0
-EDITION_DIFF_OK=0
-INSTALLS_OK=0
+PHONE_OK=0
+EDITION_DIFF_OK=""
+INSTALLS_OK=""
 BASE="$(git -C "$ROOT" config --get claude.mainBranch || echo dev)"
 ONLY=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        --publish) PUBLISH=1; shift ;;
-        --discard) DISCARD=1; shift ;;
+        --prepare|--publish|--discard) MODE="${1#--}"; shift ;;
         --suite-red-ok) SUITE_RED_OK=1; shift ;;
-        --pong-ok) PONG_OK=1; shift ;;
-        --edition-diff-ok) EDITION_DIFF_OK=1; shift ;;
-        --installs-ok) INSTALLS_OK=1; shift ;;
-        --base) [ $# -ge 2 ] || die "--base needs a ref"; BASE="$2"; shift 2 ;;
-        --only) [ $# -ge 2 ] || die "--only needs termux, nix, vaj or trmx"; ONLY="$2"; shift 2 ;;
-        -h|--help) sed -n '2,/^set -euo/{/^set -euo/!p}' "$0"; exit 0 ;;
+        --phone-ok) PHONE_OK=1; shift ;;
+        --edition-diff-ok|--installs-ok|--base|--only)
+            [ $# -ge 2 ] || die "$1 needs a value"
+            case "$1" in
+                --edition-diff-ok) EDITION_DIFF_OK="$2" ;; --installs-ok) INSTALLS_OK="$2" ;;
+                --base) BASE="$2" ;; --only) ONLY="$2" ;;
+            esac
+            shift 2 ;;
+        -h|--help) sed -n '2,/^set -euo/{/^set -euo/!{s/^# \{0,1\}//;p}}' "$0"; exit 0 ;;
         --*) die "unknown option $1" ;;
         *) break ;;
     esac
 done
-[ $# -ge 1 ] || die "usage: $0 [--publish] [--pong-ok] [--installs-ok] [--base <ref>] [--only termux|nix|vaj|trmx] X.Y.Z-pre.N [branch ...] | --discard X.Y.Z-pre.N"
+[ $# -ge 1 ] || usage 1 >&2
 VERSION="$1"; shift
 EXTRA=("$@")
 
-printf '%s' "$VERSION" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-pre\.[1-9][0-9]*$' \
+grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-pre\.[1-9][0-9]*$' <<<"$VERSION" \
     || die "version must be X.Y.Z-pre.N (got '$VERSION')"
-
-# The checks still owed (agent-drivable, then the developer's): shown, not gated, so a drop never
-# ships an unseen item unknowingly. Items are the "- " lines of each file.
-for CHECKS in project-docs/device-checks.md project-docs/developer-checks.md; do
-    [ "$DISCARD" -eq 1 ] && break
-    if [ -f "$CHECKS" ] && grep -q '^- ' "$CHECKS"; then
-        echo "cut-prerelease: checks still owed ($CHECKS):" >&2
-        grep '^- ' "$CHECKS" | cut -c1-120 | sed 's/^/    /' >&2
-    fi
-done
 
 # The plain tag last: its publish fires the Discord post that links the others.
 ALL_EDITIONS=(nix vaj trmx termux)
 EDITIONS=("${ALL_EDITIONS[@]}")
-git fetch -q origin pre nix-edition io-vaj-package trmx-edition 2>/dev/null && EDITION_REF="origin/" || { echo "cut-prerelease: warning: could not fetch origin; using local branches" >&2; EDITION_REF=""; }
+cd "$ROOT"
+git fetch -q origin pre nix-edition io-vaj-package trmx-edition 2>/dev/null && EDITION_REF="origin/" || { say "warning: could not fetch origin; using local branches"; EDITION_REF=""; }
 # The editions start from their previous drop's tag, which another machine may have cut. On its own
 # line: a tag that differs from origin's fails this fetch, and that must not cost the one above.
-git fetch -q --tags origin 2>/dev/null || echo "cut-prerelease: warning: could not fetch origin's tags (one here differs from origin's?); using the tags this clone has" >&2
+git fetch -q --tags origin 2>/dev/null || say "warning: could not fetch origin's tags (one here differs from origin's?); using the tags this clone has"
 src_of()    { case "$1" in nix) echo "${EDITION_REF}nix-edition" ;; vaj) echo "${EDITION_REF}io-vaj-package" ;; trmx) echo "${EDITION_REF}trmx-edition" ;; esac; }
 branch_of() { case "$1" in termux) echo pre ;; nix) echo pre-nix ;; vaj) echo pre-vaj ;; trmx) echo pre-trmx ;; esac; }
 tag_of()    { case "$1" in termux) echo "v$VERSION" ;; nix) echo "nix-v$VERSION" ;; vaj) echo "vaj-v$VERSION" ;; trmx) echo "trmx-v$VERSION" ;; esac; }
@@ -125,14 +148,34 @@ prev_tag_of() { # <edition>
     local cur; cur="$(tag_of "$1")"
     { git tag --list | grep -E "$(tag_re_of "$1")" || true; echo "$cur"; } | sort -V -u | grep -B1 -x -F "$cur" | grep -vx -F "$cur" || true
 }
-# Where the cut found pre, kept in this repository's git config from the first run of a cut until
-# it is published or discarded: --discard returns pre there.
-before_key() { echo "cutprerelease.$VERSION.before"; }
+# What this cut remembers in this repository's git config until it is published or discarded: where it found
+# pre (--discard returns pre there), and which steps passed for which commit of pre.
+KEEP="cutprerelease.$VERSION"
+PRE_HEAD=""
+commit_of() { git rev-parse --verify --quiet "refs/tags/$(tag_of "$1")^{commit}"; }
+mark() { git config "$KEEP.$1" "$PRE_HEAD"; }
+marked() { [ "$(git config --get "$KEEP.$1" || true)" = "$PRE_HEAD" ]; }
 # The worktree that has <branch> out, or nothing.
 wt_with() { git worktree list --porcelain | awk -v b="branch refs/heads/$1" '/^worktree /{w=substr($0,10)} $0==b{print w}'; }
+# "draft", "published" or "none"; a GitHub that does not answer is none of them.
+release_state() { # <tag>
+    local out
+    if out="$(gh release view "$1" --repo "$REPO_SLUG" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>&1)"; then echo "$out"
+    elif [[ "$out" == *"release not found"* ]]; then echo none
+    else die "could not ask GitHub about the release $1: $out"; fi
+}
+# The branches the candidates were pushed to, those that are on origin.
+candidates_on_origin() {
+    local e refs=()
+    for e in "${ALL_EDITIONS[@]}"; do refs+=("refs/heads/cut/$(tag_of "$e")"); done
+    git ls-remote --heads origin "${refs[@]}" | cut -f2
+}
+drop_candidates() {
+    local refs; mapfile -t refs < <(candidates_on_origin)
+    [ ${#refs[@]} -eq 0 ] || git push -q origin --delete "${refs[@]}"
+}
 
-cd "$ROOT"
-if [ "$DISCARD" -eq 1 ]; then
+if [ "$MODE" = discard ]; then
     for e in "${ALL_EDITIONS[@]}"; do
         rc=0; git ls-remote --exit-code --tags origin "refs/tags/$(tag_of "$e")" >/dev/null 2>&1 || rc=$?
         [ "$rc" -ne 0 ] || die "tag $(tag_of "$e") is on origin: that drop is published or being published; nothing was discarded"
@@ -141,7 +184,7 @@ if [ "$DISCARD" -eq 1 ]; then
     PRE_WT="$(wt_with pre)"
     [ -z "$PRE_WT" ] || [ -z "$(git -C "$PRE_WT" status --porcelain --untracked-files=no)" ] || die "$PRE_WT has uncommitted changes; nothing was discarded"
     head="$(git rev-parse --verify --quiet refs/heads/pre)" || die "there is no local pre branch; nothing was discarded"
-    before="$(git config --get "$(before_key)" || true)"
+    before="$(git config --get "$KEEP.before" || true)"
     if [ -n "$before" ] && [ "$head" != "$before" ]; then
         # Where the cut found pre. Only the cut's own commits may lie beyond it: its merges, the
         # versionName alignment and the release commit. Anything else is someone's work.
@@ -154,7 +197,17 @@ $foreign"
     elif [ -z "$before" ] && [ "$head" != "$(git rev-parse origin/pre)" ]; then
         die "pre is at $(git rev-parse --short "$head") and this cut left no record of where it began; if every commit of origin/pre..pre is the cut's, reset pre to origin/pre by hand"
     fi
-    git config --unset "$(before_key)" 2>/dev/null || true
+    if [ -n "$(candidates_on_origin)" ]; then # it was prepared
+        gh run list --repo "$REPO_SLUG" --workflow "$BUILDS" --limit 20 --json databaseId,displayTitle,status \
+            --jq ".[] | select((.displayTitle | startswith(\"APKs $VERSION (\")) and .status != \"completed\") | .databaseId" \
+            | while read -r run; do gh run cancel "$run" --repo "$REPO_SLUG" >/dev/null || true; done
+        for e in "${ALL_EDITIONS[@]}"; do
+            state="$(release_state "$(tag_of "$e")")"
+            [ "$state" != draft ] || { gh release delete "$(tag_of "$e")" --repo "$REPO_SLUG" --yes >/dev/null; echo "deleted the draft $(tag_of "$e")"; }
+        done
+        drop_candidates
+    fi
+    git config --remove-section "$KEEP" 2>/dev/null || true
     for e in "${ALL_EDITIONS[@]}"; do
         [ "$e" = termux ] && continue
         wt="$(wt_with "$(branch_of "$e")")"
@@ -165,132 +218,116 @@ $foreign"
     echo "discarded v$VERSION"
     exit 0
 fi
-git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || die "base ref '$BASE' does not exist"
+# --- out ----------------------------------------------------------------------------------------------
+# The drop before this one, per edition: every other published pre-release becomes a draft, unless it is
+# immutable, and those beyond the newest KEEP_RETIRED are deleted. A release that cannot be found is skipped;
+# the tag is never touched. Read-only listing first, so a failing gh never half-retires. An
+# edition's first drop has none to retire.
+retire_previous() { # <edition> <this drop's tag>
+    local re; re="$(tag_re_of "$1")"
+    gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease,isImmutable \
+        --jq '.[] | select(.isPrerelease and (.isDraft or .isImmutable | not)) | .tagName' \
+        | { grep -E "$re" | grep -vx "$2" || true; } | while read -r old; do
+            gh release edit "$old" --repo "$REPO_SLUG" --draft >/dev/null && echo "retired $old to a draft"
+        done
+    gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease,isImmutable,createdAt \
+        --jq '[.[] | select(.isPrerelease and (.isDraft or .isImmutable))] | sort_by(.createdAt) | reverse | .[].tagName' \
+        | { grep -E "$re" | grep -vx "$2" || true; } | tail -n +"$((KEEP_RETIRED + 1))" | while read -r old; do
+            gh release delete "$old" --repo "$REPO_SLUG" --yes && echo "deleted $old (tag kept)"
+        done
+}
+put_out() {
+    local e t wt
+    for e in "${EDITIONS[@]}"; do # termux is last in EDITIONS
+        t="$(tag_of "$e")"
+        case "$(release_state "$t")" in
+            draft) gh release edit "$t" --repo "$REPO_SLUG" --draft=false --latest=false >/dev/null; echo "published $t"; sleep $((POLL > 3 ? 3 : POLL)) ;;
+            published) echo "$t was out already" ;;
+            *) die "there is no release $t, though its tag is out; create it by hand from $NOTES at that tag" ;;
+        esac
+    done
+    for e in "${EDITIONS[@]}"; do retire_previous "$e" "$(tag_of "$e")"; done
+    drop_candidates
+    for e in "${EDITIONS[@]}"; do
+        [ "$e" != termux ] || continue
+        wt="$(wt_with "$(branch_of "$e")")"
+        [ -z "$wt" ] || git worktree remove --force "$wt"
+        git branch -q -D "$(branch_of "$e")" 2>/dev/null || true
+    done
+    git config --remove-section "$KEEP" 2>/dev/null || true
+    echo "published after $((SECONDS / 60)) min"
+}
+
+# A tag on origin means N was used, but for a cut from here whose tags are out and whose releases are not all
+# published yet: that one goes on, whatever has moved since.
+TAGS_OUT=0
+for e in "${EDITIONS[@]}"; do
+    there="$(git ls-remote origin "refs/tags/$(tag_of "$e")" "refs/tags/$(tag_of "$e")^{}" | tail -1 | cut -f1)" || die "could not ask origin for its tags"
+    [ -n "$there" ] || continue
+    git config --get "$KEEP.before" >/dev/null && [ "$there" = "$(commit_of "$e")" ] || die "tag $(tag_of "$e") already exists on origin; N is never reused"
+    TAGS_OUT=1
+done
+if [ "$TAGS_OUT" -eq 1 ]; then
+    [ "$MODE" = publish ] || die "the tags are out already; --publish finishes it"
+    read -ra EDITIONS <<<"$(git config --get "$KEEP.editions")" # all that were tagged, whatever --only says now
+    put_out
+    exit 0
+fi
+
+# --- what the drop is cut from ------------------------------------------------------------------------
+# Settled by the first run that gets as far as cutting (see "$KEEP.base" below). A later one goes on from that
+# commit, so that a merge into the base in the meantime does not undo what was prepared.
+CUT_FROM="$(git config --get "$KEEP.base" || true)"
+if [ -n "$CUT_FROM" ]; then
+    [ "${CUT_FROM% *}" = "$BASE" ] || die "$VERSION was cut from ${CUT_FROM% *}: name that with --base, or --discard $VERSION first"
+    BASE_COMMIT="${CUT_FROM##* }"
+else
+    BASE_COMMIT="$(git rev-parse --verify --quiet "$BASE^{commit}")" || die "base ref '$BASE' does not exist"
+fi
+BASE_TIP="$BASE"
+if [ "$MODE" != trial ]; then
+    git fetch -q origin "+refs/heads/$BASE:refs/remotes/origin/$BASE" 2>/dev/null \
+        || die "$BASE is no branch on origin, and GitHub builds and tests a drop on its base branch"
+    git merge-base --is-ancestor "$BASE_COMMIT" "origin/$BASE" || die "$BASE has commits here that origin/$BASE lacks; push them first"
+    BASE_TIP="origin/$BASE"
+fi
+later="$(git rev-list --count "$BASE_COMMIT..$BASE_TIP")"
+[ "$later" -eq 0 ] || say "warning: $BASE has $later newer commits that are not in this drop, which is cut from $(git rev-parse --short "$BASE_COMMIT"); to take them in: --discard $VERSION, then cut again"
 # The editions come from origin: work on one that was never pushed would be left out without a word.
 for e in "${EDITIONS[@]}"; do
-    [ "$e" != termux ] && [ -n "$EDITION_REF" ] || continue
+    [ "$e" != termux ] && [ -n "$EDITION_REF" ] && ! commit_of "$e" >/dev/null || continue
     b="$(src_of "$e")"; b="${b#"$EDITION_REF"}"
     git rev-parse --verify --quiet "refs/heads/$b" >/dev/null || continue
     n="$(git rev-list --count "origin/$b..refs/heads/$b")"
     [ "$n" -eq 0 ] || die "$b has $n commits here that origin/$b lacks, and the drop is cut from origin's; push it first"
 done
-# The unit tests and lint CI ran on the base: a known red stops the cut, an unknown one is said.
-read -r SUITE SUITE_URL SUITE_ABOUT <<<"$("$ROOT/scripts/unit-tests-status.sh" --commit "$(git rev-parse "$BASE^{commit}")")"
-case "$SUITE" in
-    green) echo "unit tests: green on $BASE ($(git rev-parse --short "$BASE"))" ;;
-    red)
-        [ "$SUITE_RED_OK" -eq 1 ] || die "CI is red (unit tests or lint) on $BASE ($(git rev-parse --short "$BASE"); $SUITE_ABOUT): $SUITE_URL. Fix them first; --suite-red-ok cuts anyway, on the developer's word"
-        echo "cut-prerelease: warning: CI is red (unit tests or lint) on $BASE ($SUITE_URL); cutting anyway (--suite-red-ok)" >&2 ;;
-    running) echo "cut-prerelease: warning: unit tests are still running on $BASE ($SUITE_URL); wait for them before --publish" >&2 ;;
-    *) echo "cut-prerelease: warning: no unit-test result for $BASE at $(git rev-parse --short "$BASE") (CI runs nightly and after some merges, so a newer base has none; or not pushed); start one with gh workflow run unit_tests.yml --repo PickleHik3/termux-launcher --ref v2-redesign, or run scripts/full-suite.sh and gradle-slot :app:lintDebug, before --publish" >&2 ;;
-esac
-# What pong runs: the base's commit as a shrunk build, or --publish stops.
-PONG_DEVICE="${PONG_DEVICE:-pong}"
-AD="${AD:-$HOME/.claude/skills/android-control/ad}"
-# ad keeps a device's lease under its name with anything but [A-Za-z0-9._-] made "_".
-PONG_KEY="${PONG_DEVICE//[^A-Za-z0-9._-]/_}"
-# Who holds the phone's lease now ("<key> is leased by <owner> for ...", " (you)" at the end when
-# it is this session's), or nothing.
-pong_lease_line() { "$AD" lease status 2>/dev/null | awk -v k="$PONG_KEY is leased by " 'index($0, k) == 1' || true; }
-# Sets PONG_V to the launcher's versionName on the phone, or PONG_HELD when another session holds
-# its lease; fails when neither was found (the phone is off or unreachable). ad's acquire never
-# touches the phone, so a refusal means another session holds it: a publish that it would stop
-# waits up to five minutes for it, a dry run or --pong-ok does not. A lease this session holds is
-# read under as it is, never acquired again (that would cut its time and purpose) nor released.
-PONG_V=""
-PONG_HELD=""
-pong_version() {
-    local line acquired=0 purpose="cut-prerelease: read the launcher's version"
-    [ -x "$AD" ] || return 1
-    line="$(pong_lease_line)"
-    case "$line" in
-        *" (you)") ;;
-        *)
-            if ! "$AD" -s "$PONG_DEVICE" lease acquire "$purpose" >/dev/null 2>&1; then
-                PONG_HELD="$(pong_lease_line)"
-                PONG_HELD="${PONG_HELD:-$PONG_KEY is leased by another session}"
-                [ "$PUBLISH" -eq 1 ] && [ "$PONG_OK" -eq 0 ] || return 1
-                echo "cut-prerelease: $PONG_HELD; waiting up to 5 min for it" >&2
-                if ! timeout 300 "$AD" -s "$PONG_DEVICE" lease acquire --wait "$purpose" >/dev/null 2>&1; then
-                    line="$(pong_lease_line)"
-                    PONG_HELD="${line:-$PONG_HELD}"
-                    return 1
-                fi
-                PONG_HELD=""
-            fi
-            acquired=1 ;;
-    esac
-    PONG_V="$(timeout 90 "$AD" -s "$PONG_DEVICE" shell "dumpsys package com.termux" 2>/dev/null \
-        | sed -n 's/^ *versionName=//p' | head -1 | tr -d '\r')" || true
-    [ "$acquired" -eq 0 ] || "$AD" -s "$PONG_DEVICE" lease release >/dev/null 2>&1 || true
-    [ -n "$PONG_V" ]
+# The unit tests and lint CI ran on the base: "green", "red", "running" or "none", then the run's page.
+# "none" is also what comes back when GitHub does not answer, so it is believed the third time.
+suite() {
+    local n said
+    for n in 1 2 3; do
+        said="$("$ROOT/scripts/unit-tests-status.sh" --commit "$BASE_COMMIT")"
+        [[ "$said" == none* && "$n" -lt 3 ]] || break
+        sleep $((POLL > 4 ? 4 : POLL))
+    done
+    echo "$said"
 }
-PONG_PROBLEM=""
-PONG_FIX="install a staging build of $BASE (scripts/pong-install.sh) and use it first"
-if pong_version; then
-    pong_meta="${PONG_V#*+dev.}"
-    pong_sha="${pong_meta%%.*}"
-    pong_kind="${pong_meta#"$pong_sha"}"
-    if [ "$pong_meta" = "$PONG_V" ]; then
-        PONG_PROBLEM="$PONG_DEVICE runs $PONG_V, which names no commit"
-    elif [ -n "$pong_kind" ]; then
-        PONG_PROBLEM="$PONG_DEVICE runs $PONG_V, a ${pong_kind#.} build, not staging or release"
-    elif [ "$(git rev-parse --verify --quiet "$pong_sha^{commit}" || true)" != "$(git rev-parse "$BASE^{commit}")" ]; then
-        PONG_PROBLEM="$PONG_DEVICE runs $PONG_V, not $BASE ($(git rev-parse --short "$BASE"))"
-    else
-        echo "$PONG_DEVICE: runs $BASE as a shrunk build ($PONG_V)"
-    fi
-elif [ -n "$PONG_HELD" ]; then
-    PONG_PROBLEM="what $PONG_DEVICE runs could not be read: $PONG_HELD"
-    PONG_FIX="run the cut again once that session lets go of it"
-else
-    echo "cut-prerelease: warning: could not read what $PONG_DEVICE runs; put a staging build of $BASE on it (scripts/pong-install.sh) before --publish" >&2
-fi
-if [ -n "$PONG_PROBLEM" ]; then
-    if [ "$PUBLISH" -eq 1 ] && [ "$PONG_OK" -eq 0 ]; then
-        die "$PONG_PROBLEM; $PONG_FIX, or pass --pong-ok on the developer's word"
-    elif [ "$PONG_OK" -eq 1 ]; then
-        echo "cut-prerelease: warning: $PONG_PROBLEM; going on (--pong-ok)" >&2
-    else
-        echo "cut-prerelease: warning: $PONG_PROBLEM; before --publish, $PONG_FIX" >&2
-    fi
-fi
+SUITE_START="gh workflow run unit_tests.yml --repo $REPO_SLUG --ref $BASE"
+red_suite() { echo "CI is red (unit tests or lint) on $BASE ($*). Fix that first; --suite-red-ok publishes anyway, on the developer's word"; }
+read -r SUITE SUITE_ABOUT <<<"$(suite)"
+case "$SUITE" in
+    green) echo "unit tests: green on $BASE ($(git rev-parse --short "$BASE_COMMIT"))" ;;
+    red) [ "$SUITE_RED_OK" -eq 1 ] || die "$(red_suite "$SUITE_ABOUT")"; say "warning: CI is red on $BASE ($SUITE_ABOUT); going on (--suite-red-ok)" ;;
+    running) echo "unit tests: running on $BASE ($SUITE_ABOUT)" ;;
+    *) echo "unit tests: no result for $BASE at $(git rev-parse --short "$BASE_COMMIT") yet; --prepare starts a run, or now: $SUITE_START" ;;
+esac
 git rev-parse --verify --quiet "refs/heads/pre" >/dev/null || die "branch pre does not exist locally; git branch pre origin/pre"
 for b in "${EXTRA[@]}"; do
     git rev-parse --verify --quiet "$b^{commit}" >/dev/null || die "branch '$b' does not exist"
 done
-# The two install checks are owed only when something they run changed since the drop before.
 prev_drop="$(prev_tag_of termux)"
-INSTALLS=""
-[ -z "$prev_drop" ] || INSTALLS="$(for b in "$BASE" "${EXTRA[@]}"; do git diff --name-only "$prev_drop...$b" -- \
-    app/src/main/java/com/termux/app/upgrade app/src/main/java/com/termux/app/TermuxInstaller.java \
-    app/src/main/java/com/termux/app/setup app/src/main/java/com/termux/app/install \
-    'app/src/main/java/com/termux/app/Bootstrap*.java' '*/src/main/*Migration.java' \
-    '*/src/main/*Upgrade.java' '*/src/main/*/AppearanceReset.java'; done | sort -u)"
-# The Trmx edition rewrites what a first install downloads, with code of its own.
-if [[ " ${EDITIONS[*]} " == *" trmx "* ]]; then
-    prev_trmx="$(prev_tag_of trmx)"
-    if [ -z "$prev_trmx" ]; then trmx_installs="the Trmx edition, whose first drop this is"; else
-        trmx_installs="$(git diff --name-only "$prev_trmx" "$(src_of trmx)" -- repath app/src/main/assets/repath \
-            app/src/main/java/com/termux/app/RepathTool.java app/src/main/java/com/termux/app/TermuxInstaller.java)"
-    fi
-    INSTALLS="$(printf '%s\n%s\n' "$INSTALLS" "$trmx_installs" | sed '/^$/d' | sort -u)"
-fi
-if [ -n "$INSTALLS" ] && [ "$INSTALLS_OK" -eq 0 ]; then
-    INSTALLS_SAY="since $prev_drop this drop changes what a first install or an upgrade runs:
-$(sed 's/^/    /' <<<"$INSTALLS")
-Make the two install checks on an emulator: a fresh install (on the Trmx edition too, where you also
-pkg install something and run it), and an upgrade over the previous stable with a customised look"
-    [ "$PUBLISH" -eq 0 ] || die "$INSTALLS_SAY, then publish with --installs-ok"
-    echo "cut-prerelease: warning: $INSTALLS_SAY before --publish" >&2
-fi
-# A tag on origin means N was used; a local one is a dry run's or an interrupted run's, and is
-# accepted below only where it already points at the commit this run would tag.
-for e in "${EDITIONS[@]}"; do
-    git ls-remote --exit-code --tags origin "refs/tags/$(tag_of "$e")" >/dev/null 2>&1 && die "tag $(tag_of "$e") already exists on origin; N is never reused"
-done
 if [ -n "$(git status --porcelain -- "$GRADLE" "$NOTES")" ]; then
-    echo "cut-prerelease: warning: uncommitted changes to $GRADLE or $NOTES in this checkout are not part of the drop (it builds from '$BASE')." >&2
+    say "warning: uncommitted changes to $GRADLE or $NOTES in this checkout are not part of the drop (it builds from '$BASE')"
 fi
 
 version_in() { grep -m1 -E '^\s+versionName "' "$1/$GRADLE" | sed -r 's/.*"([^"]+)".*/\1/'; }
@@ -309,23 +346,46 @@ set_version() { # <dir> <version> <message>
 tag_head() { # <dir> <tag> [<note>]
     if git rev-parse --verify --quiet "refs/tags/$2" >/dev/null; then
         [ "$(git rev-parse "refs/tags/$2^{commit}")" = "$(git -C "$1" rev-parse HEAD)" ] \
-            || die "local tag $2 points elsewhere than $1's HEAD; a stale dry run? git tag -d $2 and re-run"
+            || die "$2 was cut before, and what goes in it has changed since: $0 --discard $VERSION, then cut again"
         return 0
     fi
     git -C "$1" tag -a "$2" -m "$2" ${3:+-m "$3"}
 }
-version_of_ref() { git show "$1:$GRADLE" | grep -m1 -E '^\s+versionName "' | sed -r 's/.*"([^"]+)".*/\1/'; }
+version_of_ref() { git show "$1:$GRADLE" | sed -rn 's/^\s+versionName "([^"]+)".*/\1/p' | sed -n 1p; }
 # Merges <ref> into the worktree's branch unless it is already in. The branch's versionName is
-# first set to <ref>'s, so that one line (which every release: commit rewrites) never conflicts;
-# a real conflict stops the script with the merge left in place.
-merge_into() { # <dir> <ref> <what>
+# first set to <ref>'s, so that one line (which every release: commit rewrites) never conflicts.
+# <side> is the edition's side of the merge, for an edition: what no APK is made from settles itself
+# by it. Any other conflict is left in place, and the merge fails.
+merge_into() { # <dir> <ref> <what> [ours|theirs]
+    local left out
     if git -C "$1" merge-base --is-ancestor "$2" HEAD; then return 0; fi
     set_version "$1" "$(version_of_ref "$2")" "chore: align versionName with $3 for the merge"
-    if ! git -C "$1" merge --no-ff --no-edit "$2" >/dev/null; then
-        echo "cut-prerelease: merging $3 into $(git -C "$1" rev-parse --abbrev-ref HEAD) conflicts in:" >&2
-        git -C "$1" diff --name-only --diff-filter=U >&2
-        die "resolve it in $1 (identity and versionName to the branch's side), commit, and re-run; the merge is left in place"
-    fi
+    if out="$(git -C "$1" merge --no-ff --no-edit "$2" 2>&1)"; then return 0; fi
+    git -C "$1" rev-parse --verify --quiet MERGE_HEAD >/dev/null || die "could not merge $3 in $1: $out"
+    [ $# -lt 4 ] || settle "$1" "$4"
+    left="$(git -C "$1" diff --name-only --diff-filter=U)"
+    if [ -z "$left" ]; then git -C "$1" commit -q --no-edit; return 0; fi
+    say "merging $3 into $(git -C "$1" rev-parse --abbrev-ref HEAD) conflicts in:
+$left
+resolve it in $1 (identity and versionName to the branch's side), commit, and run again; the merge is left in place"
+    return 1
+}
+settle() { # <dir> <the edition's side: ours|theirs>
+    local f t other=theirs; [ "$2" = ours ] || other=ours
+    while read -r f; do
+        case "$f" in
+            README.md) # its own words on the lines both changed, everything else from both
+                t="$(mktemp -d)"
+                git -C "$1" show ":1:$f" > "$t/base" 2>/dev/null || true
+                if git -C "$1" show ":2:$f" > "$t/ours" 2>/dev/null && git -C "$1" show ":3:$f" > "$t/theirs" 2>/dev/null; then
+                    git merge-file -p "--$2" "$t/ours" "$t/base" "$t/theirs" > "$1/$f"
+                    git -C "$1" add -- "$f"
+                fi
+                rm -rf "$t" ;;
+            .github/*)
+                if git -C "$1" checkout -q "--$other" -- "$f" 2>/dev/null; then git -C "$1" add -- "$f"; else git -C "$1" rm -q --cached -- "$f"; rm -f "$1/$f"; fi ;;
+        esac
+    done < <(git -C "$1" diff --name-only --diff-filter=U)
 }
 # A worktree on an existing branch, or a fresh one reset to <start>; refuses to drop uncommitted work.
 worktree_on() { # <dir> <branch> [<start>]
@@ -336,7 +396,7 @@ worktree_on() { # <dir> <branch> [<start>]
         git worktree remove --force "$1"
     fi
     git worktree prune
-    if [ $# -ge 3 ]; then git worktree add -B "$2" "$1" "$3" >/dev/null; else git worktree add "$1" "$2" >/dev/null; fi
+    if [ $# -ge 3 ]; then git worktree add -q -B "$2" "$1" "$3"; else git worktree add -q "$1" "$2"; fi
 }
 
 # --- pre: the persistent channel branch, brought level with base plus the named branches ---------
@@ -354,9 +414,15 @@ fi
 if [ -n "$EDITION_REF" ] && ! git -C "$PRE_WT" merge -q --ff-only origin/pre 2>/dev/null; then
     die "local pre and origin/pre have diverged; reconcile them first"
 fi
-git config --get "$(before_key)" >/dev/null || git config "$(before_key)" "$(git -C "$PRE_WT" rev-parse HEAD)"
-merge_into "$PRE_WT" "$BASE" "$BASE"
-for b in "${EXTRA[@]}"; do merge_into "$PRE_WT" "$b" "branch '$b'"; done
+git config --get "$KEEP.before" >/dev/null || git config "$KEEP.before" "$(git -C "$PRE_WT" rev-parse HEAD)"
+if ! commit_of termux >/dev/null; then
+    merge_into "$PRE_WT" "$BASE_COMMIT" "$BASE" || exit 1
+    for b in "${EXTRA[@]}"; do merge_into "$PRE_WT" "$b" "branch '$b'" || exit 1; done
+else
+    for b in "${EXTRA[@]}"; do
+        git -C "$PRE_WT" merge-base --is-ancestor "$b" HEAD || say "warning: '$b' has commits that are not in this drop; to take them in: --discard $VERSION, then cut again"
+    done
+fi
 [ -f "$PRE_WT/$NOTES" ] || die "$NOTES is missing from pre"
 if ! grep -qE '^- ' "$PRE_WT/$NOTES" || grep -qE '^- Nothing yet' "$PRE_WT/$NOTES"; then
     die "$NOTES still has its placeholder lines; write the drop's notes first"
@@ -386,161 +452,288 @@ PY
 )
 rm -f "$prev_notes"
 [ -z "$highlights_problem" ] || die "$NOTES $highlights_problem"
+git config "$KEEP.base" "$BASE $BASE_COMMIT"
 if [[ " ${EDITIONS[*]} " == *" termux "* ]]; then
     set_version "$PRE_WT" "$VERSION" "release: v$VERSION"
-    tag_head "$PRE_WT" "v$VERSION" "base: $BASE $(git rev-parse "$BASE^{commit}")"
-    echo "pre = $(git -C "$PRE_WT" rev-parse --short HEAD) (base $BASE at $(git rev-parse --short "$BASE")), tag v$VERSION"
+    tag_head "$PRE_WT" "v$VERSION" "base: $BASE $BASE_COMMIT"
+    echo "pre = $(git -C "$PRE_WT" rev-parse --short HEAD) (base $BASE at $(git rev-parse --short "$BASE_COMMIT")), tag v$VERSION"
 fi
 PRE_HEAD="$(git -C "$PRE_WT" rev-parse HEAD)"
-# Where an edition's tag is cut from: pre's own worktree, or its disposable branch's.
-wt_of() { [ "$1" = termux ] && echo "$PRE_WT" || echo "$WT_DIR/$(branch_of "$1")"; }
+
+# --- jobs beside this one -------------------------------------------------------------------------
+LINT_PID="" PHONE_PID=""
+stop_job() { # <pid> with its children
+    local p; for p in $(pgrep -P "$1" 2>/dev/null); do stop_job "$p"; done
+    kill "$1" 2>/dev/null || true
+}
+leave() {
+    [ -z "$LINT_PID" ] || stop_job "$LINT_PID"
+    # Without the phone's lease, "done" does nothing.
+    [ -z "$PHONE_PID" ] || { stop_job "$PHONE_PID"; SLOT="$PHONE" "$PRE_WT/scripts/app-driver.sh" "done" >/dev/null 2>&1 || true; }
+}
+trap leave EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+LINT_LOG="$WT_DIR/cut-lint.log" LINT_REPORT="$PRE_WT/app/build/reports/lint-results-debug.txt"
+# CI linted the base; it covers the cut too when only the version differs.
+if ! marked lint && [ "$SUITE_RED_OK" -eq 0 ] \
+    && { [ "$SUITE" != green ] || [ "$(git diff --name-only "$BASE_COMMIT" "$PRE_HEAD")" != "$GRADLE" ]; }; then
+    [ -e "$PRE_WT/local.properties" ] || [ ! -f "$ROOT/local.properties" ] || cp "$ROOT/local.properties" "$PRE_WT/"
+    # Lint reads no native library, and in a new worktree the two take longer to build than it runs. Gradle
+    # knows the second task only with ghostty=true, and refuses to leave out one it does not know.
+    lint=(-Pghostty=true :app:lintDebug)
+    [ ! -d "$PRE_WT/wayland-host" ] || lint+=(-x :app:buildWaylandHost)
+    [ ! -d "$PRE_WT/terminal-emulator/ghostty" ] || lint+=(-x :terminal-emulator:buildGhostty)
+    rm -f "$LINT_REPORT"
+    (cd "$PRE_WT" && exec "${GRADLE_CMD[@]}" -q "${lint[@]}") > "$LINT_LOG" 2>&1 &
+    LINT_PID=$!
+fi
 
 # --- the edition builds: disposable branches, each its edition plus pre ---------------------------
-for e in "${EDITIONS[@]}"; do
-    [ "$e" = termux ] && continue
-    wt="$WT_DIR/$(branch_of "$e")"
-    prev="$(prev_tag_of "$e")"
-    worktree_on "$wt" "$(branch_of "$e")" "${prev:-$(src_of "$e")}"
+# An edition's own lines: its difference from pre, without what is no part of the check.
+own_lines() { # <pre's commit> <the edition's> [pathspec ...]
+    git diff -U0 "$1" "$2" -- "${@:3}" | grep -vE '^(index |@@ )|versionName "' || true
+}
+CODE_PATHS=(. ':!*.md' ':!docs' ':!project-docs' ':!.github')
+code_of() { sha256sum | cut -c1-8; }
+cut_edition() { # the loop's own $e, $wt and $prev; fails on a conflict, which stays in the worktree
     # What the edition branch gained since the previous drop; nothing to do when that is nothing.
-    [ -z "$prev" ] || merge_into "$wt" "$(src_of "$e")" "$(src_of "$e")"
-    merge_into "$wt" "$PRE_HEAD" "pre"
+    if [ -n "$prev" ]; then merge_into "$wt" "$(src_of "$e")" "$(src_of "$e")" theirs || return 1; fi
+    merge_into "$wt" "$PRE_HEAD" "pre" ours || return 1
     got="$(grep -m1 -E '^\s+applicationId\s' "$wt/$GRADLE" | sed -r 's/.*"([^"]+)".*/\1/')"
     [ "$got" = "$(appid_of "$e")" ] || die "$(branch_of "$e") has applicationId '$got', expected '$(appid_of "$e")'; the merge took the wrong identity"
     [ "$(version_in "$wt")" = "$VERSION" ] || die "$(branch_of "$e") has versionName '$(version_in "$wt")', expected '$VERSION'"
     tag_head "$wt" "$(tag_of "$e")"
-    echo "$(branch_of "$e") = $(git -C "$wt" rev-parse --short HEAD) from ${prev:-$(src_of "$e")}, tag $(tag_of "$e")"
-    # The edition's difference from pre should be the previous drop's: identity only. Any other
-    # line is content that reached one side only, and wants a look before publishing.
+}
+STUCK=()
+OWN_CHANGES="$WT_DIR/cut-edition-changes.txt"
+: > "$OWN_CHANGES"
+for e in "${EDITIONS[@]}"; do
+    [ "$e" = termux ] && continue
+    wt="$WT_DIR/$(branch_of "$e")"
+    prev="$(prev_tag_of "$e")"
+    if head="$(commit_of "$e")"; then # cut by an earlier run
+        [ "$(git rev-parse --verify --quiet "refs/heads/$(branch_of "$e")" || echo "$head")" = "$head" ] && git merge-base --is-ancestor "$PRE_HEAD" "$head" \
+            || die "$(tag_of "$e") was cut before, and what goes in it has changed since: $0 --discard $VERSION, then cut again"
+        worktree_on "$wt" "$(branch_of "$e")" "$head"
+    else
+        worktree_on "$wt" "$(branch_of "$e")" "${prev:-$(src_of "$e")}"
+        cut_edition || { STUCK+=("$(branch_of "$e")"); continue; }
+        head="$(commit_of "$e")"
+    fi
+    echo "$(branch_of "$e") = $(git rev-parse --short "$head") from ${prev:-$(src_of "$e")}, tag $(tag_of "$e")"
     plain_prev="v${prev#*-v}"
-    if [ -n "$prev" ] && git rev-parse --verify --quiet "refs/tags/$plain_prev" >/dev/null; then
-        no_noise() { grep -vE '^(index |@@ )|versionName "' || true; }
-        changed="$(diff <(git diff -U0 "$plain_prev" "$prev" | no_noise) <(git diff -U0 "$PRE_HEAD" "$(git -C "$wt" rev-parse HEAD)" | no_noise) | grep -E '^[<>]' || true)"
-        if [ -z "$changed" ]; then
-            echo "  its difference from pre is the same as $prev's"
-        else
-            echo "  its difference from pre changed since $prev; check every line is the edition's own:"
-            # Reads to the end: a reader that stops early would end the script here (pipefail).
-            printf '%s\n' "$changed" | cut -c1-160 | awk 'NR <= 30 {print "    " $0} END {if (NR > 30) print "    and " NR - 30 " more"}'
-            [ "$PUBLISH" -ne 1 ] || [ "$EDITION_DIFF_OK" -eq 1 ] \
-                || die "nothing was pushed: read those lines, then publish with --edition-diff-ok"
+    if [ -z "$prev" ]; then
+        echo "  its first drop: all of its difference from pre is new"
+        { echo "== $e, first drop"; own_lines "$PRE_HEAD" "$head" "${CODE_PATHS[@]}"; } >> "$OWN_CHANGES"
+    elif git rev-parse --verify --quiet "refs/tags/$plain_prev" >/dev/null; then
+        # "<" was the edition's own line in the drop before and is not any more, ">" is new.
+        changed="$(diff <(own_lines "$plain_prev" "$prev" "${CODE_PATHS[@]}") <(own_lines "$PRE_HEAD" "$head" "${CODE_PATHS[@]}") | grep -E '^[<>]' || true)"
+        if [ -z "$changed" ]; then echo "  its difference from pre is the same as $prev's"; else
+            echo "  its difference from pre changed since $prev"
+            printf '== %s since %s\n%s\n' "$e" "$prev" "$changed" >> "$OWN_CHANGES"
         fi
-    elif [ -z "$prev" ]; then
-        echo "  its first drop, so there is no earlier difference from pre to compare; read it: git diff $PRE_HEAD $(tag_of "$e")"
-        [ "$PUBLISH" -ne 1 ] || [ "$EDITION_DIFF_OK" -eq 1 ] \
-            || die "nothing was pushed: read that difference, then publish with --edition-diff-ok"
+        cmp -s <(own_lines "$plain_prev" "$prev" docs/en) <(own_lines "$PRE_HEAD" "$head" docs/en) \
+            || echo "  its guide pages differ in another way than in $prev; the app's Assistant reads them: git diff $(git rev-parse --short "$PRE_HEAD") $(tag_of "$e") -- docs/en"
     fi
 done
 echo "notes = $PRE_WT/$NOTES (same content on every edition)"
 
-# An edition can merge cleanly and still not compile: its own code may call what the base renamed or
-# dropped. A public tag burns N, so each one compiles first. The log of one that fails stays beside
-# its worktree. Without the native display, whose build takes minutes and has no Java in it.
-compile_editions() {
-    local e wt ok=0 pids=()
-    for e in "${EDITIONS[@]}"; do
-        [ "$e" = termux ] && continue
-        wt="$(wt_of "$e")"
-        [ -e "$wt/local.properties" ] || [ ! -f "$ROOT/local.properties" ] || cp "$ROOT/local.properties" "$wt/"
-        (cd "$wt" && "${GRADLE_CMD[@]}" -q -Pwayland=false :app:compileReleaseJavaWithJavac) > "$wt.compile.log" 2>&1 &
-        pids+=("$e:$!")
-    done
-    for e in "${pids[@]}"; do
-        wt="$(wt_of "${e%%:*}")"
-        if wait "${e#*:}"; then
-            echo "$(branch_of "${e%%:*}") compiles"
-            rm -f "$wt.compile.log"
+# --- what is owed before publishing -----------------------------------------------------------------
+if [ -n "$LINT_PID" ]; then
+    if wait "$LINT_PID"; then LINT_PID=""; mark lint; echo "lint: clean"; else
+        LINT_PID=""
+        errors="$(grep -hE ': Error: ' "$LINT_REPORT" 2>/dev/null | sed "s#$PRE_WT/##" | sort -u | head -10 || true)"
+        if [ -n "$errors" ]; then say "lint found errors ($LINT_LOG). --discard $VERSION, correct them on $BASE, cut again:
+$errors"
         else
-            ok=1
-            echo "cut-prerelease: $(branch_of "${e%%:*}") does not compile ($wt.compile.log):" >&2
-            grep -m5 -A1 -E 'error:|What went wrong' "$wt.compile.log" >&2 || true
+            why="$(sed -n '/^\* What went wrong:/,/^\* Try:/{//!p}' "$LINT_LOG" | sed -n 1,8p)"
+            say "lint did not get to its end, which says nothing about the code; run this again ($LINT_LOG):
+${why:-$(tail -5 "$LINT_LOG")}"
         fi
+        STUCK+=(lint)
+    fi
+fi
+[ ${#STUCK[@]} -eq 0 ] || die "nothing was pushed: ${STUCK[*]} first, as said above"
+
+OWED=()
+owe() { # <option> <the code given> <the code wanted> <what>
+    if [ "$2" = "$3" ]; then echo "$1: made for this cut"; return; fi
+    [ -z "$2" ] || say "$1 $2 was for something else: what it covers has changed since"
+    say "$4"
+    OWED+=("$1 $3")
+}
+if [ -s "$OWN_CHANGES" ]; then
+    owe --edition-diff-ok "$EDITION_DIFF_OK" "$(code_of < "$OWN_CHANGES")" "the editions' own lines changed; check that each is the edition's own ($OWN_CHANGES):
+$(cut -c1-160 "$OWN_CHANGES" | awk 'NR <= 40 {print "    " $0} END {if (NR > 40) print "    and " NR - 40 " more"}')"
+fi
+# The two install checks are owed only when something they run changed since the drop before.
+INSTALL_PATHS=(app/src/main/java/com/termux/app/upgrade app/src/main/java/com/termux/app/TermuxInstaller.java
+    app/src/main/java/com/termux/app/setup app/src/main/java/com/termux/app/install
+    'app/src/main/java/com/termux/app/Bootstrap*.java' '*/src/main/*Migration.java'
+    '*/src/main/*Upgrade.java' '*/src/main/*/AppearanceReset.java')
+# The Trmx edition rewrites what a first install downloads, with code of its own.
+TRMX_PATHS=(repath app/src/main/assets/repath app/src/main/java/com/termux/app/RepathTool.java app/src/main/java/com/termux/app/TermuxInstaller.java)
+installs_since() { # git diff's options: what the install checks cover, plain and Trmx
+    local prev_trmx
+    [ -z "$prev_drop" ] || git diff "$@" "$prev_drop" "$PRE_HEAD" -- "${INSTALL_PATHS[@]}"
+    if [[ " ${EDITIONS[*]} " == *" trmx "* ]]; then
+        prev_trmx="$(prev_tag_of trmx)"
+        if [ -z "$prev_trmx" ]; then echo "the Trmx edition, whose first drop this is"
+        else git diff "$@" "$prev_trmx" "$(tag_of trmx)" -- "${TRMX_PATHS[@]}"; fi
+    fi
+}
+INSTALLS="$(installs_since --name-only | sort -u)"
+if [ -n "$INSTALLS" ]; then
+    owe --installs-ok "$INSTALLS_OK" "$(installs_since | code_of)" "since $prev_drop this drop changes what a first install or an upgrade runs:
+$(sed 's/^/    /' <<<"$INSTALLS")
+Make the two install checks on an emulator or the HTC: a fresh install (on the Trmx edition too, on an
+emulator, where you also pkg install something and run it), and an upgrade over the previous stable with a customised look"
+fi
+if [ "$MODE" = trial ]; then
+    echo
+    echo "Nothing was pushed. Next: $0 --prepare --base $BASE${ONLY:+ --only $ONLY}${OWED[*]:+ ${OWED[*]}} $VERSION${EXTRA[*]:+ ${EXTRA[*]}}"
+    [ ${#OWED[@]} -eq 0 ] || echo "(each code once its check above is made)"
+    echo "To drop this cut: $0 --discard $VERSION"
+    exit 0
+fi
+[ ${#OWED[@]} -eq 0 ] || die "nothing was pushed: make the checks above, then run this again with ${OWED[*]}"
+
+# --- the slow part, side by side ----------------------------------------------------------------------
+
+# The build run of these very commits is known by its name: "<id> <green|red|running>", or nothing.
+TARGETS=""
+for e in "${EDITIONS[@]}"; do TARGETS+="${TARGETS:+ }$(tag_of "$e")=$(commit_of "$e")"; done
+LABEL="APKs $VERSION ($(code_of <<<"$TARGETS"))"
+build_run() {
+    gh run list --repo "$REPO_SLUG" --workflow "$BUILDS" --event workflow_dispatch --limit 20 --json databaseId,displayTitle,status,conclusion \
+        --jq "map(select(.displayTitle == \"$LABEL\"))[0] // empty
+            | \"\(.databaseId) \(if .status != \"completed\" then \"running\" elif .conclusion == \"success\" then \"green\" else \"red\" end)\""
+}
+until_build() { # <green|red|running|any>...: until the run is in one of these states, two minutes at most
+    local n id state
+    for n in $(seq 30); do
+        read -r id state <<<"$(build_run)" || true
+        [[ -z "$id" || " $* " != *" $state "* ]] || return 0
+        sleep $((POLL > 4 ? 4 : POLL))
     done
+    die "GitHub shows no run called '$LABEL' that is $*; run this again"
+}
+start_builds() {
+    local e t refs=() run id="" state="" empty=0
+    for e in "${EDITIONS[@]}"; do refs+=("+$(commit_of "$e"):refs/heads/cut/$(tag_of "$e")"); done
+    git push -q origin "${refs[@]}"
+    for e in "${EDITIONS[@]}"; do
+        t="$(tag_of "$e")"
+        case "$(release_state "$t")" in
+            none) gh release create "$t" --repo "$REPO_SLUG" --draft --prerelease --latest=false --target "$(commit_of "$e")" --title "$t" --notes-file "$PRE_WT/$NOTES" >/dev/null; empty=1 ;;
+            draft) gh release edit "$t" --repo "$REPO_SLUG" --target "$(commit_of "$e")" --notes-file "$PRE_WT/$NOTES" >/dev/null ;;
+            published) die "$t is published already" ;;
+            *) exit 1 ;;
+        esac
+    done
+    run="$(build_run)" || die "could not ask GitHub for its build runs; run this again"
+    read -r id state <<<"$run" || true
+    # A draft made just now has no APKs, whatever an earlier run did.
+    [ "$state" != green ] || [ "$empty" -eq 0 ] || state=again
+    case "$state" in
+        green) echo "APKs: built already" ;;
+        again) gh run rerun "$id" --repo "$REPO_SLUG" >/dev/null; until_build running green; echo "APKs: run $id is building again, for a draft that was gone" ;;
+        running) echo "APKs: building (run $id)" ;;
+        red) gh run rerun "$id" --failed --repo "$REPO_SLUG" >/dev/null; until_build running green; echo "APKs: what failed in run $id is building again" ;;
+        *) gh workflow run "$BUILDS" --repo "$REPO_SLUG" --ref "$BASE" -f "release_tag=$TARGETS" -f "label=$LABEL" >/dev/null
+            until_build running green red; echo "APKs: building ('$LABEL')" ;;
+    esac
+}
+start_suite() {
+    [ "$SUITE" = none ] || return 0
+    [ "$(git rev-parse "origin/$BASE")" = "$BASE_COMMIT" ] \
+        || die "CI never tested $(git rev-parse --short "$BASE_COMMIT") and tests only $BASE's head, which moved on; --discard this cut and cut again"
+    gh workflow run unit_tests.yml --repo "$REPO_SLUG" --ref "$BASE" >/dev/null
+    echo "unit tests: started on $BASE"
+    for _ in $(seq 30); do
+        read -r SUITE SUITE_ABOUT <<<"$(suite)"
+        [ "$SUITE" = none ] || return 0
+        sleep $((POLL > 4 ? 4 : POLL))
+    done
+    die "no unit test run appeared for $BASE; run this again"
+}
+
+# The drop as a staging build on the release phone. The phone is asked for first, since another session may
+# hold it while this builds.
+PHONE_LOG="$WT_DIR/cut-phone.log" PHONE_SHOTS="$WT_DIR/cut-phone"
+phone_check() {
+    local lease ok=1 apk="$PRE_WT/app/build/outputs/apk/staging/termux-app_apt-android-7-staging_arm64-v8a.apk"
+    "$AD" -s "$PHONE" lease acquire --wait --for 60 "v$VERSION: install the drop and go through it" & lease=$!
+    (cd "$PRE_WT" && TERMUX_APP_VERSION_NAME="$VERSION+dev.$(git rev-parse --short=9 HEAD)" \
+        "${GRADLE_CMD[@]}" -q -Pghostty=true :app:assembleStaging) || { stop_job "$lease"; echo "the staging build failed"; return 1; }
+    # Once the phone has had a build with the release key it takes only that key (ADR 0088). A copy, so that
+    # Gradle still knows its own.
+    if [ -f "$PRE_WT/app/release-lineage.bin" ] && [ -f "${RELEASE_KEYSTORE:-$HOME/.config/trmx-release-key/release.jks}" ]; then
+        cp "$apk" "$WT_DIR/cut-phone.apk"; apk="$WT_DIR/cut-phone.apk"
+        "$PRE_WT/scripts/sign-apk.sh" "$apk" || { stop_job "$lease"; rm -f "$apk"; echo "signing the staging build failed"; return 1; }
+    fi
+    wait "$lease" || { echo "no turn on $PHONE"; return 1; }
+    export SLOT="$PHONE" OUT="$PHONE_SHOTS" PKG=com.termux AD
+    if "$PRE_WT/scripts/app-driver.sh" update "$apk" \
+        && "$PRE_WT/scripts/app-driver.sh" smoke; then ok=0; fi
+    "$PRE_WT/scripts/app-driver.sh" "done" || true
+    rm -f "$WT_DIR/cut-phone.apk"
     return "$ok"
 }
 
-if [ "$PUBLISH" -ne 1 ]; then
-    echo
-    echo "Nothing was pushed. Inspect the worktrees, then publish with:"
-    echo "  git -C '$PRE_WT' push origin pre"
-    for e in "${EDITIONS[@]}"; do
-        wt="$(wt_of "$e")"; t="$(tag_of "$e")"
-        echo "  git -C '$wt' push origin '$t'"
-        echo "  gh release create '$t' --repo $REPO_SLUG --draft --prerelease --latest=false --title '$t' --notes-file '$PRE_WT/$NOTES'"
-        echo "  gh workflow run attach_debug_apks_to_release.yml --repo $REPO_SLUG --ref '$t' -f release_tag='$t'"
+wait_for_all() {
+    local pending said="" id state about
+    while :; do
+        pending=()
+        if [ "$SUITE_RED_OK" -eq 0 ] && [ "$SUITE" != green ]; then
+            read -r SUITE about <<<"$(suite)"
+            case "$SUITE" in
+                green) echo "unit tests: green" ;;
+                red) read -r id state <<<"$(build_run)" || true
+                    [ "$state" != running ] || gh run cancel "$id" --repo "$REPO_SLUG" >/dev/null || true
+                    die "nothing was tagged: $(red_suite "$about")" ;;
+                none) die "the unit test run on $BASE was cancelled; run this again to start another" ;;
+                *) pending+=("unit tests") ;;
+            esac
+        fi
+        if [ -n "$PHONE_PID" ]; then
+            if kill -0 "$PHONE_PID" 2>/dev/null; then pending+=("$PHONE")
+            elif wait "$PHONE_PID"; then PHONE_PID=""; mark phone; echo "$PHONE: installed, opened and no crash; look at $PHONE_SHOTS/*.png"
+            else PHONE_PID=""; die "nothing was tagged: $PHONE did not pass ($PHONE_LOG): $(grep -E '^FAIL|failed|no turn|^ad: ' "$PHONE_LOG" | tail -3 | tr '\n' ' ')"; fi
+        fi
+        read -r id state <<<"$(build_run)" || true
+        case "$state" in
+            green) ;;
+            red) die "nothing was tagged: the APK build failed (gh run view $id --repo $REPO_SLUG --log-failed). When it was GitHub's or the network's fault, run this again: only what failed is built again" ;;
+            *) pending+=("APKs") ;;
+        esac
+        [ ${#pending[@]} -gt 0 ] || return 0
+        [ "${pending[*]}" = "$said" ] || { said="${pending[*]}"; echo "$((SECONDS / 60)) min: waiting for $(IFS=,; echo "${pending[*]}" | sed 's/,/, /g')"; }
+        sleep "$POLL"
     done
-    echo "  (wait for the attach runs, then publish nix, vaj, trmx and the plain tag last:"
-    echo "   gh release edit <tag> --repo $REPO_SLUG --draft=false --latest=false)"
-    echo "or re-run this script with --publish, which also retires the previous drop (drafts, then"
-    echo "deletes beyond the newest $KEEP_RETIRED drafts per edition). To discard the drop:"
-    echo "  $0 --discard $VERSION"
+}
+
+[ "$SUITE_RED_OK" -eq 1 ] || start_suite
+start_builds
+if [ "$PHONE_OK" -eq 0 ] && ! marked phone; then
+    rm -rf "$PHONE_SHOTS"
+    phone_check > "$PHONE_LOG" 2>&1 &
+    PHONE_PID=$!
+fi
+wait_for_all
+# The sums go up with the APKs, in one step of a run that is green now.
+for e in "${EDITIONS[@]}"; do
+    files="$(gh release view "$(tag_of "$e")" --repo "$REPO_SLUG" --json assets --jq '.assets[].name')" || die "could not ask GitHub what the draft $(tag_of "$e") holds; run this again"
+    [[ "$files" == *.apk* && "$files" == *_sha256sums* ]] || die "nothing was tagged: the draft $(tag_of "$e") holds no APKs. --discard $VERSION, then cut again"
+done
+if [ "$MODE" = prepare ]; then
+    echo "ready after $((SECONDS / 60)) min: the releases are drafts with their APKs, and nothing is tagged. The same command with --publish puts them out"
     exit 0
 fi
+TAG_REFS=(); for e in "${EDITIONS[@]}"; do TAG_REFS+=("refs/tags/$(tag_of "$e")"); done
+git config "$KEEP.editions" "${EDITIONS[*]}"
+git push -q --atomic origin "$PRE_HEAD:refs/heads/pre" "${TAG_REFS[@]}"
 
-# The drop before this one, per edition: every other published pre-release becomes a draft, and
-# drafts beyond the newest KEEP_RETIRED are deleted. A release that cannot be found is skipped;
-# the tag is never touched. Read-only listing first, so a failing gh never half-retires. An
-# edition's first drop has none to retire.
-retire_previous() { # <edition> <this drop's tag>
-    local re; re="$(tag_re_of "$1")"
-    gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease \
-        --jq '.[] | select(.isPrerelease and (.isDraft|not)) | .tagName' \
-        | { grep -E "$re" | grep -vx "$2" || true; } | while read -r old; do
-            gh release edit "$old" --repo "$REPO_SLUG" --draft >/dev/null && echo "retired $old to a draft"
-        done
-    gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease,createdAt \
-        --jq '[.[] | select(.isPrerelease and .isDraft)] | sort_by(.createdAt) | reverse | .[].tagName' \
-        | { grep -E "$re" || true; } | tail -n +"$((KEEP_RETIRED + 1))" | while read -r old; do
-            gh release delete "$old" --repo "$REPO_SLUG" --yes && echo "deleted draft $old (tag kept)"
-        done
-}
-
-# Obtainium picks a repo's newest published release by date, whatever its edition, and skips drafts
-# (project-docs/active/obtainium-channels-research.md). So every release is created as a draft, its
-# APKs are attached while nobody can see it, and only then are they published, the editions
-# first and the plain tag last, a few seconds apart: a user without an edition filter gets the
-# Termux build, and nobody is offered a release that has no APK yet. The plain tag's publish also
-# fires the Discord post. A re-run skips a release that already exists, so no tag gets two drafts.
-newest_attach_run() { # <tag> -> id of the newest attach run dispatched on it, or nothing
-    gh run list --repo "$REPO_SLUG" --workflow attach_debug_apks_to_release.yml --branch "$1" \
-        --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty'
-}
-attach_run_after() { # <tag> <id before dispatch> -> the new run's id, waiting for it to appear
-    local id
-    for _ in $(seq 30); do
-        id="$(newest_attach_run "$1")"
-        [ -n "$id" ] && [ "$id" != "$2" ] && { echo "$id"; return; }
-        sleep 4
-    done
-    die "no new attach run appeared for $1"
-}
-
-echo "compiling the editions before anything is pushed (a few minutes)"
-compile_editions || die "nothing was pushed: commit the fix in that worktree, delete that edition's local tag (git tag -d <edition>-v$VERSION) and run this again; the next drop starts from the tag and keeps the fix"
-git -C "$PRE_WT" push -q origin pre
-declare -A RUN
-for e in "${EDITIONS[@]}"; do
-    wt="$(wt_of "$e")"; t="$(tag_of "$e")"
-    git -C "$wt" push -q origin "$t"
-    gh release view "$t" --repo "$REPO_SLUG" >/dev/null 2>&1 \
-        || gh release create "$t" --repo "$REPO_SLUG" --draft --prerelease --latest=false --title "$t" --notes-file "$PRE_WT/$NOTES"
-    before="$(newest_attach_run "$t")"
-    gh workflow run attach_debug_apks_to_release.yml --repo "$REPO_SLUG" --ref "$t" -f "release_tag=$t"
-    RUN[$e]="$(attach_run_after "$t" "$before")"
-    echo "$t: draft created, attach run ${RUN[$e]}"
-done
-for e in "${EDITIONS[@]}"; do
-    gh run watch "${RUN[$e]}" --repo "$REPO_SLUG" --exit-status >/dev/null \
-        || die "the attach run for $(tag_of "$e") failed; the releases are still drafts and the tags are pushed, so this command cannot run again (N is never reused). Fix it, start that tag's run again (gh workflow run attach_debug_apks_to_release.yml --repo $REPO_SLUG --ref <tag> -f release_tag=<tag>), then publish nix, vaj, trmx and the plain tag last (gh release edit <tag> --repo $REPO_SLUG --draft=false --latest=false) and retire the drop before by hand."
-done
-for e in "${EDITIONS[@]}"; do # termux is last in EDITIONS
-    t="$(tag_of "$e")"
-    gh release edit "$t" --repo "$REPO_SLUG" --draft=false --latest=false >/dev/null
-    echo "published $t"
-    sleep 3
-done
-for e in "${EDITIONS[@]}"; do
-    retire_previous "$e" "$(tag_of "$e")"
-    if [ "$e" != termux ]; then git worktree remove "$(wt_of "$e")"; git branch -q -D "$(branch_of "$e")"; fi
-done
-git config --unset "$(before_key)" 2>/dev/null || true
-echo "published"
+put_out

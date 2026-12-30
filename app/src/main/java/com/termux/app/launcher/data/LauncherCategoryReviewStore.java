@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * Keeps the one set of moves waiting to be reviewed (a newer one replaces it) and the question a
- * model has not answered yet ({@link LauncherCategoryAsk}), and applies the moves the person ticks.
+ * model has not answered yet ({@link LauncherCategoryAsk}), and files the moves the person ticks.
  * The drawer and the drawer's settings page both offer the review; whichever is in front hears of
  * every change through {@link #setListener}.
  */
@@ -64,6 +64,12 @@ public final class LauncherCategoryReviewStore {
     public void clear() {
         preferences.edit().remove(PREFS_KEY_REVIEW_V1).apply();
         notifyChanged();
+    }
+
+    /** Drops {@code answered}; a review that took its place while it was on screen stays. */
+    void clear(@NonNull Review answered) {
+        Review waiting = pending();
+        if (waiting != null && waiting.moves.equals(answered.moves)) clear();
     }
 
     /** What was asked and has no answer yet: being worked on now, or failed. */
@@ -111,23 +117,8 @@ public final class LauncherCategoryReviewStore {
     }
 
     /**
-     * Writes the ticked moves into {@code app-categories.conf} and drops the review. Blocking: the
-     * file.
-     */
-    @WorkerThread
-    public void apply(@NonNull List<Move> accepted) throws IOException {
-        // A category deleted since the moves were proposed takes no apps: its section would bring
-        // it back.
-        com.termux.app.launcher.drawer.AppDrawerCategoryList list = new LauncherCategoryListStore(context).current();
-        List<Move> standing = new java.util.ArrayList<>();
-        for (Move move : accepted) if (list.fromSlug(move.toSlug) != null) standing.add(move);
-        apply(LauncherCategoryFile.defaultFile(), standing);
-        clear();
-    }
-
-    /**
-     * Files moves the person accepted outside a review (the AI offer named them), leaving any
-     * review that waits as it is. A move to where the app already is holds it there.
+     * Files the moves of an answer ({@link LauncherCategoryProposal}), leaving any review that waits as
+     * it is. A move to where the app already is holds it there.
      */
     @WorkerThread
     public void file(@NonNull List<Move> accepted) throws IOException {
