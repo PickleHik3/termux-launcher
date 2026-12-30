@@ -149,6 +149,12 @@ final class AssistantModelMenu {
         return content != null;
     }
 
+    @VisibleForTesting
+    @Nullable
+    RecyclerView listForTest() {
+        return list;
+    }
+
     void show(@NonNull Context context, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantModelStatus.Snapshot models, @NonNull Online online,
               @Nullable AssistantChatMeter.Reading chat, @NonNull AssistantUi.Palette p) {
         LinearLayout content = new LinearLayout(context);
@@ -180,10 +186,12 @@ final class AssistantModelMenu {
     private void showChosen() {
         RecyclerView list = this.list;
         if (list == null) return;
-        list.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+        // What a view asks for in its own layout is forgotten at the end of that: its parent is listened to.
+        View around = content;
+        around.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View v, int left, int top, int right, int bottom, int wasLeft, int wasTop, int wasRight, int wasBottom) {
-                list.removeOnLayoutChangeListener(this);
+                around.removeOnLayoutChangeListener(this);
                 LinearLayoutManager lines = (LinearLayoutManager) list.getLayoutManager();
                 int at = 0;
                 while (at < rows.size() && !rows.get(at).chosen) at++;
@@ -233,10 +241,11 @@ final class AssistantModelMenu {
     }
 
     void onOnline(@NonNull Online online) {
+        // One that was there already stays where it is.
+        boolean first = this.online != null && this.online.all == null && list != null && !list.canScrollVertically(-1);
         this.online = online;
-        boolean atTop = list != null && !list.canScrollVertically(-1);
         remake();
-        if (atTop) showChosen();
+        if (first) showChosen();
     }
 
     void onChat(@Nullable AssistantChatMeter.Reading chat) {

@@ -1,0 +1,106 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.view.View;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** The model card with a service of hundreds of models: it makes the rows it shows, and opens at the model in use. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class AssistantModelCardTest {
+    private static final int IN_USE = 60;
+
+    private static AssistantModelMenu.Online online(List<String> all) {
+        return new AssistantModelMenu.Online(true, "model-" + IN_USE, Collections.emptyList(), all);
+    }
+
+    @Test
+    public void ofHundredsOnlyTheRowsAroundTheModelInUseAreMade() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_Light);
+        FrameLayout page = new FrameLayout(activity);
+        activity.setContentView(page);
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page), new Host());
+        List<String> all = new ArrayList<>();
+        for (int i = 0; i < 500; i++) all.add("model-" + i);
+
+        open(menu, activity, page, online(null));
+        RecyclerView list = settled(menu);
+        // The heading, the one in use, that the rest is being fetched, and the phone's two.
+        assertEquals(5, list.getAdapter().getItemCount());
+
+        menu.onOnline(online(all));
+        // At once, for it is measured to find its place: all of them are never made.
+        assertTrue(list.getChildCount() + " rows made", list.getChildCount() < 30);
+        settled(menu);
+        assertEquals(503, list.getAdapter().getItemCount());
+        assertTrue("the one in use is shown", shows(list, IN_USE + 1));
+
+        // Asked again, the list stays where the user took it.
+        list.scrollToPosition(0);
+        settled(menu);
+        menu.onOnline(online(all));
+        settled(menu);
+        assertTrue(shows(list, 0));
+
+        // Opened with the list known from before.
+        open(menu, activity, page, online(all));
+        assertTrue("the one in use is shown", shows(settled(menu), IN_USE + 1));
+    }
+
+    private static void open(AssistantModelMenu menu, Activity activity, View page, AssistantModelMenu.Online online) {
+        AssistantModelStatus.Entry remote = new AssistantModelStatus.Entry("remote/model-" + IN_USE,
+            new AssistantModelStatus.State(AssistantModelStatus.Kind.REMOTE_READY, -1));
+        AssistantModelStatus.State away = new AssistantModelStatus.State(AssistantModelStatus.Kind.NOT_DOWNLOADED, -1);
+        menu.show(activity, AssistantPopupCard.Anchor.of(page), new AssistantModelStatus.Snapshot(remote,
+            new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E2B, away),
+            new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E4B, away)), online, null, AssistantUi.Palette.read(page));
+    }
+
+    private static boolean shows(RecyclerView list, int row) {
+        LinearLayoutManager lines = (LinearLayoutManager) list.getLayoutManager();
+        return lines.findFirstVisibleItemPosition() <= row && row <= lines.findLastVisibleItemPosition();
+    }
+
+    /** After the window's own layout passes. */
+    private static RecyclerView settled(AssistantModelMenu menu) {
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200));
+        RecyclerView list = menu.listForTest();
+        assertTrue(list.getHeight() > 0);
+        return list;
+    }
+
+    private static final class Host implements AssistantModelMenu.Host {
+        @NonNull @Override public Map<String, AssistantModelPresenter.Failure> failures() { return new HashMap<>(); }
+        @Override public void choose(@NonNull String modelId) { }
+        @Override public void chooseOnline(@NonNull String id) { }
+        @Override public void download(@NonNull String modelId) { }
+        @Override public void cancelDownload(@NonNull String modelId) { }
+        @Override public void loadAgain(@NonNull String modelId) { }
+        @Override public void freeUpSpace() { }
+        @Override public void openService() { }
+        @Override public void openAiSettings() { }
+    }
+}

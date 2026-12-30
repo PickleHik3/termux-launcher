@@ -410,13 +410,13 @@ public final class AssistantEngine implements Conversation.Runner {
         if (modelId == null) return null;
         boolean remote = TaiCallerRequests.isRemoteModel(modelId);
         if (agent == null || !remote || toolless(modelId)) {
-            // No agent's: the model gets what of the chat fits, so one that is longer fills the window and no more.
+            // No agent's: the model gets what of the chat fits.
             int window = windowSource.servingWindowTokens(), used = 0;
             if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
             for (AssistantMessage m : withoutCards(store.messages(chatId), tells(remote))) {
-                if (ContextFitter.isSendable(m)) used += ContextFitter.estimateTokens(m.text);
+                if (ContextFitter.isSendable(m)) used += ContextFitter.estimateTokens(ContextFitter.sentText(m));
             }
-            return new ContextUsage(Math.min(used, window), window, 0, false);
+            return ContextUsage.ofWhatFits(used, window);
         }
         String name = nameOf(modelId);
         return AgentLoop.contextOf(transcript(chatId, store.messages(chatId), tells(true)), agent.system(chatId, name, moodLine(modelId), store.folder(chatId)),

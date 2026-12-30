@@ -1571,10 +1571,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             : chip == AssistantModelPresenter.Chip.LOADING ? PageDock.Model.BUSY
             : chip == AssistantModelPresenter.Chip.NOT_LOADED ? PageDock.Model.IDLE : PageDock.Model.NONE;
         String name = snap == null ? "" : modelName(snap.defaultModel.modelId, true);
-        // The ring is an online chat's; the card has the numbers of any.
-        AssistantChatMeter.Reading reading = snap != null && conversation.openChatId() > 0L
-            && AssistantModelPresenter.isRemote(snap.defaultModel.modelId) ? meter.reading() : null;
-        int percent = reading == null ? com.termux.app.page.ModelMark.NO_RING : reading.context.percent();
+        // The ring is that of a chat that has begun and goes to its model whole; the card has the numbers of any.
+        AssistantChatMeter.Reading reading = meter.reading();
+        int percent = reading == null || reading.context.onlyWhatFits || conversation.openChatId() <= 0L ? com.termux.app.page.ModelMark.NO_RING : reading.context.percent();
         chatView.composer().setModel(name, state, percent);
         if (dock != null) dock.setModel(name, state, percent);
     }
