@@ -18,8 +18,9 @@ The developer chose on 2026-12-30 that the app writes it, and only when it finds
    folders, or the way to them while they are not there, so an agent that is installed while the launcher runs finds the
    skill a few seconds later. A home folder
    without a coding agent gets nothing.
-2. **A link in `~/.claude/skills`** is made when Claude Code is there. The others read `~/.agents/skills`.
-3. **What the user changed or deleted is left so.** The launcher keeps a digest of what it wrote. When the files are
+2. **A link in `~/.claude/skills`** is made when Claude Code is there. The others read `~/.agents/skills`. Where that is a
+   file or a broken link of the user's, Claude Code gets none.
+3. **What the user changed or deleted is left so**, the link too. The launcher keeps a digest of what it wrote. When the files are
    not that any more, it writes nothing, and the Assistant's Skills page says so and can put the launcher's own back.
 4. **tlstore's copy is replaced.** Its files carry no date (they are packed that way), so one that nobody touched is known.
    The item stays for older launchers, and it is the only way to the skill for reading aloud.

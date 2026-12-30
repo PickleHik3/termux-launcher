@@ -315,7 +315,7 @@ launcherctl layout set <kind> FILE
   `look.tint`, `look.film_grain`, `look.edge_width`, and the own values of the Dock
   (`look.control-bar.opacity`, `.blur`), the keyboard (`look.keyboard.*`) and the windows
   (`look.windows.*`); `follow` puts an own value back on the Look.
-- `look`: Global's `depth`, `shine`, `vibrancy`, `corners`, `margin`, `opacity`, `tint`, `colour`;
+- `look`: Global's `depth`, `shine`, `vibrancy`, `corners` and `margin`;
   with `--element background`, the Terminal's `opacity`, `blur` and `dim`. A property that moved to
   `config` is refused with the setting to use.
 - `layout set` replaces the whole document, so start from `layout get` and change one field; a

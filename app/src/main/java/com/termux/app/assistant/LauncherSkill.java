@@ -47,7 +47,11 @@ import java.util.concurrent.TimeUnit;
 public final class LauncherSkill {
     public static final String NAME = "termux-launcher";
     private static final String ASSETS = "agent-skill/" + NAME, STAMP = ".written-by-launcher", DOCS = "docs";
-    private static final String PREFS = "launcher_skill", WRITTEN = "written";
+    private static final String PREFS = "launcher_skill";
+    /** What was done once. */
+    private static final String WRITTEN = "written", LINKED = "linked";
+    /** For all that write or look at it: the watch, the Skills page and Put back. */
+    private static final Object LOCK = new Object();
     /** The programs of the agents that read it. */
     private static final List<String> AGENTS = Arrays.asList("claude", "codex", "opencode", "pi");
     /** An install writes more than one file, and tlstore puts a skill of its own there. */
@@ -69,11 +73,11 @@ public final class LauncherSkill {
         @NonNull Map<String, byte[]> files() throws IOException;
     }
 
-    /** Whether it was written once: a preference, as the folder it is about may be gone. */
-    interface Written {
-        boolean get();
+    /** What was done once: preferences, as the folder they are about may be gone. */
+    interface Done {
+        boolean has(@NonNull String what);
 
-        void set();
+        void set(@NonNull String what);
     }
 
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor(run -> {
@@ -83,19 +87,21 @@ public final class LauncherSkill {
     });
     @Nullable private static Watch sWatch;
 
-    private final File home, bin, folder;
+    private final File home, bin, folder, next, old;
     private final String build;
     private final Source source;
-    private final Written written;
+    private final Done done;
 
     @VisibleForTesting
-    LauncherSkill(@NonNull File home, @NonNull File bin, @NonNull String build, @NonNull Source source, @NonNull Written written) {
+    LauncherSkill(@NonNull File home, @NonNull File bin, @NonNull String build, @NonNull Source source, @NonNull Done done) {
         this.home = home;
         this.bin = bin;
         this.build = build;
         this.source = source;
-        this.written = written;
+        this.done = done;
         folder = new File(home, ".agents/skills/" + NAME);
+        next = new File(folder.getParentFile(), "." + NAME + ".new");
+        old = new File(folder.getParentFile(), "." + NAME + ".old");
     }
 
     @NonNull
@@ -108,13 +114,13 @@ public final class LauncherSkill {
                 read(app.getAssets(), ASSETS, "", files);
                 if (!files.containsKey("SKILL.md")) throw new IOException("The app has no skill");
                 return files;
-            }, new Written() {
-                @Override public boolean get() {
-                    return kept.getBoolean(WRITTEN, false);
+            }, new Done() {
+                @Override public boolean has(@NonNull String what) {
+                    return kept.getBoolean(what, false);
                 }
 
-                @Override public void set() {
-                    kept.edit().putBoolean(WRITTEN, true).apply();
+                @Override public void set(@NonNull String what) {
+                    kept.edit().putBoolean(what, true).apply();
                 }
             });
     }
@@ -142,7 +148,7 @@ public final class LauncherSkill {
             observers.clear();
             LauncherSkill skill = forApp(app);
             for (Map.Entry<File, Set<String>> each : appearsIn(skill.awaited()).entrySet()) {
-                FileObserver observer = new FileObserver(each.getKey().getPath(), FileObserver.CREATE | FileObserver.MOVED_TO) {
+                FileObserver observer = new FileObserver(each.getKey().getPath(), FileObserver.CREATE | FileObserver.MOVED_TO | FileObserver.ATTRIB) {
                     @Override
                     public void onEvent(int event, @Nullable String name) {
                         if (each.getValue().contains(name)) again();
@@ -151,7 +157,8 @@ public final class LauncherSkill {
                 observers.add(observer);
                 observer.startWatching();
             }
-            if (skill.keep()) AssistantGuideFiles.keep(app);
+            skill.keep();
+            if (skill.leadsToGuide()) AssistantGuideFiles.keep(app);
         }
 
         private synchronized void again() {
@@ -201,26 +208,46 @@ public final class LauncherSkill {
 
     /** Writes it where an agent is there to read it, unless it is the user's. True when the launcher's own lies there then. */
     @WorkerThread
-    synchronized boolean keep() {
-        if (!agentThere()) return false;
-        try {
-            State state = state();
-            if (state == State.CHANGED || state == State.GONE) return false;
-            if (state == State.NONE || !build.equals(stamp()[0])) write();
-            link();
+    boolean keep() {
+        synchronized (LOCK) {
+            if (!agentThere()) return false;
+            try {
+                State state = state();
+                if (state == State.CHANGED || state == State.GONE) return false;
+                if (state == State.NONE || !build.equals(stamp(folder)[0])) write();
+            } catch (IOException | RuntimeException e) {
+                Logger.logStackTraceWithMessage("LauncherSkill", "The skill was not written", e);
+                return false;
+            }
+            link(false);
             return true;
-        } catch (IOException | RuntimeException e) {
-            Logger.logStackTraceWithMessage("LauncherSkill", "The skill was not written", e);
-            return false;
         }
     }
 
     /** The launcher's own in place of whatever lies there, as the user asked for it. */
     @WorkerThread
-    public synchronized void putBack(@NonNull Context context) throws IOException {
-        write();
-        link();
+    public void putBack(@NonNull Context context) throws IOException {
+        putBack();
         AssistantGuideFiles.keep(context);
+    }
+
+    @VisibleForTesting
+    void putBack() throws IOException {
+        synchronized (LOCK) {
+            write();
+            link(true);
+        }
+    }
+
+    /** Whether what lies there, the user's own too, sends an agent to the guide that the launcher writes. */
+    @WorkerThread
+    boolean leadsToGuide() {
+        Path docs = new File(folder, DOCS).toPath();
+        try {
+            return Files.isSymbolicLink(docs) && Files.readSymbolicLink(docs).equals(AssistantGuideFiles.folder(home).toPath());
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private boolean agentThere() {
@@ -236,13 +263,22 @@ public final class LauncherSkill {
 
     @NonNull
     @WorkerThread
-    public synchronized State state() {
+    public State state() {
+        synchronized (LOCK) {
+            return look();
+        }
+    }
+
+    private State look() {
         Path at = folder.toPath();
-        if (!Files.exists(at, LinkOption.NOFOLLOW_LINKS)) return written.get() ? State.GONE : State.NONE;
+        if (!Files.exists(at, LinkOption.NOFOLLOW_LINKS)) {
+            // The old one set aside and no new one: the launcher was ended between the two.
+            return done.has(WRITTEN) && !Files.exists(old.toPath(), LinkOption.NOFOLLOW_LINKS) ? State.GONE : State.NONE;
+        }
         if (Files.isSymbolicLink(at) || !folder.isDirectory()) return State.CHANGED;
         try {
-            String[] stamp = stamp();
-            if (stamp.length == 2) return digest().equals(stamp[1]) ? State.KEPT : State.CHANGED;
+            String[] stamp = stamp(folder);
+            if (stamp.length == 2) return digest(folder).equals(stamp[1]) ? State.KEPT : State.CHANGED;
             return isAsPacked() ? State.NONE : State.CHANGED;
         } catch (IOException e) {
             return State.CHANGED;
@@ -251,23 +287,23 @@ public final class LauncherSkill {
 
     /** The build that wrote it, and what it wrote; empty when it was not the launcher. */
     @NonNull
-    private String[] stamp() throws IOException {
-        File stamp = new File(folder, STAMP);
+    private static String[] stamp(File in) throws IOException {
+        File stamp = new File(in, STAMP);
         return stamp.isFile() ? new String(Files.readAllBytes(stamp.toPath()), StandardCharsets.UTF_8).split("\n") : new String[0];
     }
 
     /** tlstore's skill has files without a date in it: one with a date was written by somebody since. */
     private boolean isAsPacked() throws IOException {
-        List<Path> files = files();
+        List<Path> files = files(folder);
         for (Path each : files) if (Files.getLastModifiedTime(each, LinkOption.NOFOLLOW_LINKS).toMillis() != 0L) return false;
         return !files.isEmpty();
     }
 
     /** All in the folder but the stamp and the guide, which lies elsewhere. */
     @NonNull
-    private List<Path> files() throws IOException {
+    private static List<Path> files(File in) throws IOException {
         List<Path> out = new ArrayList<>();
-        Path top = folder.toPath();
+        Path top = in.toPath();
         Files.walkFileTree(top, new SimpleFileVisitor<Path>() {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
@@ -281,11 +317,11 @@ public final class LauncherSkill {
     }
 
     @NonNull
-    private String digest() throws IOException {
+    private static String digest(File in) throws IOException {
         try {
             MessageDigest all = MessageDigest.getInstance("SHA-256");
-            for (Path file : files()) {
-                all.update((folder.toPath().relativize(file) + "\n").getBytes(StandardCharsets.UTF_8));
+            for (Path file : files(in)) {
+                all.update((in.toPath().relativize(file) + "\n").getBytes(StandardCharsets.UTF_8));
                 all.update(Files.isSymbolicLink(file) ? Files.readSymbolicLink(file).toString().getBytes(StandardCharsets.UTF_8) : Files.readAllBytes(file));
             }
             StringBuilder hex = new StringBuilder();
@@ -296,9 +332,9 @@ public final class LauncherSkill {
         }
     }
 
+    /** Whole at each moment: the new one is finished beside the old one, which goes when the new one is in its place. */
     private void write() throws IOException {
         Map<String, byte[]> files = source.files();
-        File next = new File(folder.getParentFile(), "." + NAME + ".new");
         delete(next.toPath());
         for (Map.Entry<String, byte[]> each : files.entrySet()) {
             Path file = new File(next, each.getKey()).toPath();
@@ -306,22 +342,35 @@ public final class LauncherSkill {
             Files.write(file, each.getValue());
         }
         Files.createSymbolicLink(new File(next, DOCS).toPath(), AssistantGuideFiles.folder(home).toPath());
-        delete(folder.toPath());
+        Files.write(new File(next, STAMP).toPath(), (build + "\n" + digest(next)).getBytes(StandardCharsets.UTF_8));
+        if (Files.exists(folder.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            delete(old.toPath());
+            Files.move(folder.toPath(), old.toPath(), StandardCopyOption.ATOMIC_MOVE);
+        }
         Files.move(next.toPath(), folder.toPath(), StandardCopyOption.ATOMIC_MOVE);
-        Files.write(new File(folder, STAMP).toPath(), (build + "\n" + digest()).getBytes(StandardCharsets.UTF_8));
-        written.set();
+        done.set(WRITTEN);
+        delete(old.toPath());
     }
 
-    /** Claude Code looks in a folder of its own. What lies there is left alone. */
-    private void link() throws IOException {
-        File claude = new File(home, ".claude");
+    /**
+     * Claude Code looks in a folder of its own. What lies there is left alone, and so is a link the user took away, unless
+     * they {@code ask} for the launcher's skill. Without the link the others still have the skill.
+     */
+    private void link(boolean asked) {
+        File claude = new File(home, ".claude"), skills = new File(claude, "skills");
         boolean there = claude.isDirectory();
         for (File each : bins()) there |= new File(each, "claude").canExecute();
-        if (!there) return;
-        Path link = new File(claude, "skills/" + NAME).toPath();
-        if (Files.exists(link, LinkOption.NOFOLLOW_LINKS)) return;
-        Files.createDirectories(java.util.Objects.requireNonNull(link.getParent()));
-        Files.createSymbolicLink(link, folder.toPath());
+        Path link = new File(skills, NAME).toPath();
+        if (!there || Files.exists(link, LinkOption.NOFOLLOW_LINKS) || !asked && done.has(LINKED) && skills.isDirectory()) return;
+        // It may be a link itself, to where the user keeps their skills; what is no folder is theirs too.
+        if (!skills.isDirectory() && Files.exists(skills.toPath(), LinkOption.NOFOLLOW_LINKS)) return;
+        try {
+            if (!skills.isDirectory() && !skills.mkdirs()) return;
+            Files.createSymbolicLink(link, folder.toPath());
+            done.set(LINKED);
+        } catch (IOException | RuntimeException e) {
+            Logger.logStackTraceWithMessage("LauncherSkill", "Claude Code has no link to the skill", e);
+        }
     }
 
     /** Follows no link: the guide stays. */

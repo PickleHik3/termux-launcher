@@ -1,5 +1,6 @@
 package com.termux.app.assistant;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -23,14 +24,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** When the launcher writes its skill, and when it keeps its hands off. */
 public class LauncherSkillTest {
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
-    private final AtomicBoolean written = new AtomicBoolean();
+    private final Set<String> done = new HashSet<>();
     private File home, bin;
 
     @Before
@@ -45,9 +45,9 @@ public class LauncherSkillTest {
             files.put("SKILL.md", says.getBytes(StandardCharsets.UTF_8));
             files.put("references/launcherctl.md", "Commands".getBytes(StandardCharsets.UTF_8));
             return files;
-        }, new LauncherSkill.Written() {
-            @Override public boolean get() { return written.get(); }
-            @Override public void set() { written.set(true); }
+        }, new LauncherSkill.Done() {
+            @Override public boolean has(String what) { return done.contains(what); }
+            @Override public void set(String what) { done.add(what); }
         });
     }
 
@@ -95,6 +95,11 @@ public class LauncherSkillTest {
         assertEquals(State.CHANGED, next.state());
         assertFalse(next.keep());
         assertEquals("Mine", says(".agents/skills/termux-launcher/SKILL.md"));
+        assertTrue("its guide is still the launcher's to renew", next.leadsToGuide());
+
+        next.putBack();
+        assertEquals("Two", says(".agents/skills/termux-launcher/SKILL.md"));
+        assertEquals(State.KEPT, next.state());
     }
 
     @Test
@@ -142,6 +147,25 @@ public class LauncherSkillTest {
         Files.createSymbolicLink(at(".agents/skills/termux-launcher"), mine.toPath());
         assertFalse(skill("1", "One").keep());
         assertEquals(0, mine.list().length);
+        Files.write(new File(mine, "notes.md").toPath(), "Mine".getBytes(StandardCharsets.UTF_8));
+        skill("1", "One").putBack();
+        assertEquals("One", says(".agents/skills/termux-launcher/SKILL.md"));
+        assertEquals("only the link goes", 1, mine.list().length);
+    }
+
+    /** The launcher can be ended at any moment, and what it left half done is not the user's doing. */
+    @Test
+    public void aWriteThatWasCutShortIsDoneAgain() throws Exception {
+        program(new File(bin, "pi"));
+        skill("1", "One").keep();
+        Files.move(at(".agents/skills/termux-launcher"), at(".agents/skills/.termux-launcher.old"));
+        Files.createDirectories(at(".agents/skills/.termux-launcher.new"));
+        LauncherSkill next = skill("2", "Two");
+        assertEquals(State.NONE, next.state());
+        assertTrue(next.keep());
+        assertEquals("Two", says(".agents/skills/termux-launcher/SKILL.md"));
+        assertEquals(State.KEPT, next.state());
+        assertArrayEquals(new String[] {"termux-launcher"}, new File(home, ".agents/skills").list());
     }
 
     @Test
@@ -157,6 +181,29 @@ public class LauncherSkillTest {
         Files.createDirectories(at(".claude/skills/termux-launcher"));
         skill("2", "Two").keep();
         assertFalse(Files.isSymbolicLink(at(".claude/skills/termux-launcher")));
+
+        Files.delete(at(".claude/skills/termux-launcher"));
+        assertTrue(skill("2", "Two").keep());
+        assertFalse("the user took it away", Files.exists(at(".claude/skills/termux-launcher")));
+        skill("2", "Two").putBack();
+        assertEquals("Two", says(".claude/skills/termux-launcher/SKILL.md"));
+    }
+
+    /** On Android a folder that is a link cannot be "created" again, as it can here. */
+    @Test
+    public void theOthersHaveTheSkillWhereClaudeCodeCannotBeGivenIt() throws Exception {
+        program(new File(bin, "claude"));
+        Files.createDirectories(at(".claude"));
+        Files.write(at(".claude/skills"), "A file".getBytes(StandardCharsets.UTF_8));
+        assertTrue(skill("1", "One").keep());
+        skill("1", "One").putBack();
+        assertEquals("A file", says(".claude/skills"));
+
+        Files.delete(at(".claude/skills"));
+        File mine = folder.newFolder("dotfiles");
+        Files.createSymbolicLink(at(".claude/skills"), mine.toPath());
+        assertTrue(skill("1", "One").keep());
+        assertEquals("One", says(".claude/skills/termux-launcher/SKILL.md"));
     }
 
     @Test
