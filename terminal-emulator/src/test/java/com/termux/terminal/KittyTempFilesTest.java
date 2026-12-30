@@ -72,6 +72,16 @@ public class KittyTempFilesTest extends TestCase {
         assertEquals(0, mDir.list().length);
     }
 
+    /** Named instead of a picture, a program's folder keeps its place and what is in it. */
+    public void testAFolderStaysWhereItIs() throws Exception {
+        File file = write("tty-graphics-protocol-1", 1);
+        assertFalse(KittyTempFiles.delete(mDir));
+        assertFalse("left to the library, which cannot delete it either",
+            KittyTempFiles.delete(mDir.getPath().getBytes(StandardCharsets.UTF_8)));
+        assertTrue(file.exists());
+        assertTrue(mWork.isEmpty());
+    }
+
     public void testAMissingFileIsNotDeleted() {
         assertFalse(KittyTempFiles.delete(new File(mDir, "tty-graphics-protocol-none")));
         assertTrue(mWork.isEmpty());

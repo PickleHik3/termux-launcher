@@ -1,5 +1,7 @@
 package com.termux.terminal;
 
+import androidx.annotation.Nullable;
+
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executor;
@@ -28,17 +30,38 @@ final class KittyTempFiles {
 
     private KittyTempFiles() {}
 
+    /**
+     * Take {@code file} off its path. Returns where it is now, for {@link #deleteLater}, or null when
+     * it stays: a folder a program names by mistake is left alone, as deleting it would leave it.
+     */
+    @Nullable
+    static File take(File file) {
+        if (!file.isFile()) return null;
+        File taken = new File(file.getPath() + "." + COUNT.incrementAndGet() + ".done");
+        return file.renameTo(taken) ? taken : null;
+    }
+
+    static void deleteLater(File taken) {
+        deleter.execute(taken::delete);
+    }
+
     /** Delete {@code file}: gone from its path when this returns. False when it could not be. */
     static boolean delete(File file) {
-        File done = new File(file.getPath() + "." + COUNT.incrementAndGet() + ".done");
-        if (!file.renameTo(done)) return file.delete();
-        deleter.execute(done::delete);
+        File taken = take(file);
+        if (taken == null) return file.delete();
+        deleteLater(taken);
         return true;
     }
 
-    /** {@link #delete(File)} for the Fast core, whose library deletes files itself (ghostty_jni.c). */
+    /**
+     * {@link #delete(File)} for the Fast core, whose library deletes files itself (ghostty_jni.c).
+     * False leaves the file to the library, which then deletes it as it always did.
+     */
     @SuppressWarnings("unused")
     static boolean delete(byte[] path) {
-        return delete(new File(new String(path, StandardCharsets.UTF_8)));
+        File taken = take(new File(new String(path, StandardCharsets.UTF_8)));
+        if (taken == null) return false;
+        deleteLater(taken);
+        return true;
     }
 }
