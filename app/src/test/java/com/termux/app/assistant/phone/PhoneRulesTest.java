@@ -120,6 +120,8 @@ public class PhoneRulesTest {
         assertEquals(Effect.DELETES, scroll(CHAT, Effect.DELETES, node("RecyclerView", "s", "")));
         assertEquals(Effect.BUYS, scroll(CHAT, Effect.NONE, node("SeekBar", "", "Slide to pay")));
         assertEquals(Effect.SETS, scroll(SETTINGS, Effect.NONE, node("SeekBar", "", "Brightness")));
+        assertEquals("over a button a drawn finger does nothing", Effect.NONE,
+            scroll(CHAT, Effect.NONE, node("Button", "c", "Call"), node("TextView", "", "Call", "in", 0), node("EditText", "e", "I pay later")));
         assertEquals("a call that a finger answers", Effect.CALLS, scroll(CHAT, Effect.NONE, node("TextView", "", "Swipe up to answer")));
     }
 

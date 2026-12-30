@@ -76,7 +76,7 @@ final class PhoneRules {
         Effect seen = named(node.type.contains("Button") ? label : shortened(label), node.id);
         // A button without a name beside something written may well be the one that sends it.
         if (seen == Effect.NONE && label.isEmpty() && !screen.written().isEmpty()) seen = Effect.SENDS;
-        if (seen == Effect.NONE && words.in(PhoneWords.Kind.YES, shortened(label))) seen = beside(screen);
+        if (seen == Effect.NONE && words.in(PhoneWords.Kind.YES, shortened(label))) seen = about(screen.allWords());
         if (seen == Effect.NONE && app.settings && (screen.switchOf(node) != null || node.type.contains("Button") || node.type.contains("SeekBar"))) {
             seen = Effect.SETS;
         }
@@ -101,12 +101,15 @@ final class PhoneRules {
         return words.in(PhoneWords.Kind.SEARCH, about) ? said : said == Effect.NONE ? Effect.SENDS : said;
     }
 
-    /** Moving a slider, {@code node}, or the page. Where nothing scrolls a finger moves something else, as on a call that is answered so. */
+    /**
+     * Moving a slider, {@code node}, or the page. Where nothing scrolls a finger moves something else, as on a call that is
+     * answered so. A text says that then, and no button does: a finger drawn over one presses nothing.
+     */
     @NonNull
     Effect scroll(@NonNull PhoneScreen screen, @Nullable PhoneScreen.Node node, @NonNull App app, @NonNull Effect said) {
         Effect seen = Effect.NONE;
         if (node != null && node.slides()) seen = app.settings ? Effect.SETS : named(screen.label(node), node.id);
-        else if (!screen.scrolls()) seen = beside(screen);
+        else if (!screen.scrolls()) seen = about(screen.texts());
         return seen != Effect.NONE ? seen : said;
     }
 
@@ -125,8 +128,7 @@ final class PhoneRules {
 
     /** What a dialog is about whose button says only Yes. */
     @NonNull
-    private Effect beside(@NonNull PhoneScreen screen) {
-        String all = screen.allWords();
+    private Effect about(@NonNull String all) {
         for (PhoneWords.Kind kind : new PhoneWords.Kind[] {PhoneWords.Kind.BUY, PhoneWords.Kind.DELETE, PhoneWords.Kind.CALL, PhoneWords.Kind.SEND}) {
             if (words.in(kind, all)) return effect(kind);
         }

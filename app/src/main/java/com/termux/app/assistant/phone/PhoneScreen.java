@@ -172,8 +172,20 @@ public final class PhoneScreen {
     /** All it says, for a button that alone says only Yes. */
     @NonNull
     String allWords() {
+        return allWords(true);
+    }
+
+    /** What it says beside its buttons and fields. */
+    @NonNull
+    String texts() {
+        return allWords(false);
+    }
+
+    @NonNull
+    private String allWords(boolean buttons) {
         StringBuilder out = new StringBuilder();
         for (Node node : nodes) {
+            if (!buttons && (node.pressed() || node.field() || node.in >= 0)) continue;
             String says = words(node);
             if (!says.isEmpty()) out.append(says).append('\n');
         }
