@@ -572,9 +572,9 @@ final class AssistantChatView extends LinearLayout {
         face.startOver();
     }
 
-    /** Step {@code index} of the answer {@code messageId} is what the field asks about: it leaves that for the thread. */
-    void setAsked(long messageId, int index) {
-        ride.setAsked(AssistantThreadAdapter.pieceOf(messageId, index));
+    /** The field asks about a step of the answer {@code messageId}, which leaves that for the thread. */
+    void setAsked(long messageId) {
+        ride.setAsked(AssistantThreadAdapter.workOf(messageId));
     }
 
     @Override

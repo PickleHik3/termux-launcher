@@ -48,6 +48,11 @@ public interface AgentTool {
         return path instanceof String ? name() + " " + path : name();
     }
 
+    /** How many lines this call gives a file and how many it takes from it, before it is made; null for a tool that changes none. */
+    @Nullable default int[] linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return null;
+    }
+
     /**
      * What a yes "for this chat" to one of its calls covers, by name: a yes to changing files is
      * none to changing settings.

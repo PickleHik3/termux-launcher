@@ -24,14 +24,11 @@ final class AssistantGround extends Drawable {
     private final Path path = new Path();
     private final RectF box = new RectF();
     private float[] radii = new float[8];
-    private int fill, edge, cut;
-    private float edgePx;
+    private int fill, cut;
 
-    void wear(int fill, int edge, float edgePx, @NonNull float[] radii) {
-        if (this.fill == fill && this.edge == edge && this.edgePx == edgePx && Arrays.equals(this.radii, radii)) return;
+    void wear(int fill, @NonNull float[] radii) {
+        if (this.fill == fill && Arrays.equals(this.radii, radii)) return;
         this.fill = fill;
-        this.edge = edge;
-        this.edgePx = edgePx;
         this.radii = radii;
         shape();
     }
@@ -49,8 +46,7 @@ final class AssistantGround extends Drawable {
 
     private void shape() {
         Rect b = getBounds();
-        float in = edge == 0 ? 0f : edgePx / 2f;
-        box.set(b.left + in, b.top + in, b.right - in, Math.max(b.top + in, b.bottom - cut - in));
+        box.set(b.left, b.top, b.right, Math.max(b.top, b.bottom - cut));
         path.rewind();
         path.addRoundRect(box, radii, Path.Direction.CW);
         invalidateSelf();
@@ -58,15 +54,7 @@ final class AssistantGround extends Drawable {
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        if (fill >>> 24 != 0) {
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(fill);
-            canvas.drawPath(path, paint);
-        }
-        if (edge == 0) return;
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(edgePx);
-        paint.setColor(edge);
+        paint.setColor(fill);
         canvas.drawPath(path, paint);
     }
 

@@ -250,12 +250,14 @@ public final class AssistantEngine implements Conversation.Runner {
         final StringBuilder released = new StringBuilder();
         /** The model's thinking, as streamed; guarded by the generation like {@link #text}. */
         final StringBuilder thinking = new StringBuilder();
-        /** First thinking delta and the first answer text after it (or the end); -1 until then. */
-        long thinkStartMs = -1L;
-        long thinkEndMs = -1L;
+        /** When the thinking at hand began and when its newest words came; -1 while it does not think. */
+        long thinkStartMs = -1L, thoughtAtMs = -1L;
+        /** How long it thought before that, without what it said and did between; -1 for not at all. */
+        long thoughtMs = -1L;
         long lastThinkPersistMs;
-        /** How long {@link #thinking} was as the request at hand was made. */
+        /** How long {@link #thinking} was as the request at hand was made, and {@link #thoughtMs}. */
         int thoughtBefore;
+        long thoughtMsBefore = -1L;
         /** The notifications may not go to this answer's model: a summary it makes is made without them. */
         boolean untold;
         @Nullable String errorCode;
@@ -2316,6 +2318,7 @@ public final class AssistantEngine implements Conversation.Runner {
             resetRound(g);
             synchronized (g) {
                 g.thoughtBefore = g.thinking.length();
+                g.thoughtMsBefore = g.thoughtMs;
             }
             g.errorCode = null;
             stopIfUnfit(g);
@@ -2449,6 +2452,7 @@ public final class AssistantEngine implements Conversation.Runner {
                 synchronized (g) {
                     begins = g.text.length() == 0;
                 }
+                endThinking(g, clock.getAsLong());
                 // After a step the answer stands at a new paragraph already.
                 appendDelta(g, begins && words.startsWith("\n\n") ? words.substring(2) : words);
             }
@@ -2516,6 +2520,8 @@ public final class AssistantEngine implements Conversation.Runner {
      * kept, so that a process that ends during the calls leaves the words they stand after. Gives their length.
      */
     private int stepSaid(Generation g) {
+        // From its last thought on it wrote the call, and what the call takes is no thinking either.
+        endThinking(g, g.thoughtAtMs);
         // What the filter held back belongs to these words.
         flushMoodTag(g);
         String said;
@@ -2650,6 +2656,7 @@ public final class AssistantEngine implements Conversation.Runner {
         g.agent = null;
         synchronized (g) {
             g.thoughtBefore = 0;
+            g.thoughtMsBefore = -1L;
         }
         forgetThought(g);
     }
@@ -2657,13 +2664,16 @@ public final class AssistantEngine implements Conversation.Runner {
     /** What the request at hand thought goes: it is sent again, and thinks it again. */
     private void forgetThought(Generation g) {
         String left;
+        Long ms;
         synchronized (g) {
             if (g.thinking.length() <= g.thoughtBefore) return;
             g.thinking.setLength(g.thoughtBefore);
-            if (g.thoughtBefore == 0) g.thinkStartMs = g.thinkEndMs = -1L;
+            g.thinkStartMs = -1L;
+            g.thoughtMs = g.thoughtMsBefore;
             left = g.thinking.toString();
+            ms = g.thoughtMs < 0L ? null : g.thoughtMs;
         }
-        store.setThinking(g.messageId, left, null);
+        store.setThinking(g.messageId, left, ms);
     }
 
     /**
@@ -3010,11 +3020,18 @@ public final class AssistantEngine implements Conversation.Runner {
     private void appendThinking(Generation g, String delta) {
         long now = clock.getAsLong();
         String snapshot = null;
+        Long ms;
         boolean notify;
         synchronized (g) {
             if (g.done) return;
-            if (g.thinkStartMs < 0L) g.thinkStartMs = now;
+            if (g.thinkStartMs < 0L) {
+                g.thinkStartMs = now;
+                // What it thinks after a step is another paragraph.
+                if (g.thinking.length() > 0) g.thinking.append("\n\n");
+            }
+            g.thoughtAtMs = now;
             g.thinking.append(delta);
+            ms = g.thoughtMs < 0L ? null : g.thoughtMs;
             if (now - g.lastThinkPersistMs >= PERSIST_INTERVAL_MS) {
                 g.lastThinkPersistMs = now;
                 snapshot = g.thinking.toString();
@@ -3022,21 +3039,27 @@ public final class AssistantEngine implements Conversation.Runner {
             notify = now - g.lastNotifyMs >= NOTIFY_INTERVAL_MS;
             if (notify) g.lastNotifyMs = now;
         }
-        if (snapshot != null) store.setThinking(g.messageId, snapshot, null);
+        if (snapshot != null) store.setThinking(g.messageId, snapshot, ms);
         if (notify || snapshot != null) notifyMessage(g.chatId, g.messageId);
     }
 
-    /** The first answer text after thinking ends it: saves the thinking with its time at once. */
+    /** The first text or step after thinking ends it, at {@code now}: saves the thinking with its time at once. */
     private void endThinking(Generation g, long now) {
         String snapshot;
         long ms;
         synchronized (g) {
-            if (g.done || g.thinkStartMs < 0L || g.thinkEndMs >= 0L) return;
-            g.thinkEndMs = now;
-            ms = now - g.thinkStartMs;
+            if (g.done || g.thinkStartMs < 0L) return;
+            ms = thought(g, now);
             snapshot = g.thinking.toString();
         }
         store.setThinking(g.messageId, snapshot, ms);
+    }
+
+    /** Counts the thinking at hand up to {@code now}, and gives how long it was with all before it. Called with {@code g} held. */
+    private static long thought(Generation g, long now) {
+        if (g.thinkStartMs >= 0L) g.thoughtMs = Math.max(0L, g.thoughtMs) + now - g.thinkStartMs;
+        g.thinkStartMs = -1L;
+        return g.thoughtMs;
     }
 
     /** All of the answer: what it said before its work, and what it says now. Called with {@code g} held. */
@@ -3070,10 +3093,9 @@ public final class AssistantEngine implements Conversation.Runner {
                 errorCode = null;
             }
             text = whole(g);
-            if (g.thinkStartMs >= 0L) {
-                if (g.thinkEndMs < 0L) g.thinkEndMs = now;
+            if (g.thinking.length() > 0) {
                 thinking = g.thinking.toString();
-                thinkingMs = g.thinkEndMs - g.thinkStartMs;
+                thinkingMs = thought(g, now);
             }
         }
         Long duration = null;

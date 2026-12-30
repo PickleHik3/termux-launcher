@@ -258,10 +258,12 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         called = callId;
         runs.put(callId, risk);
         String said = tool.summary(args, context.get());
+        int[] lines = tool.linesChanged(args, context.get());
         become(job -> {
             stepOf.put(callId, job.steps.size());
-            return job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
+            AssistantJob next = job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
                 place == null ? 0 : place.pane, place != null && place.usersOwn, kind, risk, saidChars, args.optBoolean(BashTool.SHOW));
+            return lines == null ? next : next.lastCounts(lines[0], lines[1]);
         });
     }
 

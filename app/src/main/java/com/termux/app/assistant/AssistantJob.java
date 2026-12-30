@@ -73,10 +73,14 @@ public final class AssistantJob {
         /** When it began to run, by the clock; not kept. How long it ran, ms; -1 while it does and where nobody said. */
         final long startedMs;
         public final long tookMs;
+        /** How many lines a change to a file gave it and took from it; -1 where nobody counted. */
+        final int plus, minus;
 
         private Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
              @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, @Nullable Risk risk, int at,
-             boolean shown, long startedMs, long tookMs, long chat) {
+             boolean shown, long startedMs, long tookMs, long chat, int plus, int minus) {
+            this.plus = plus;
+            this.minus = minus;
             this.chat = chat;
             this.shown = shown;
             this.startedMs = startedMs;
@@ -112,6 +116,24 @@ public final class AssistantJob {
         /** It ended and said that it failed. */
         public boolean failed() {
             return state == State.DONE && exitCode != null && exitCode != 0;
+        }
+
+        /** It is a command line, which ends with a code and takes its time. */
+        boolean isCommand() {
+            return kind == Kind.COMMAND || kind == Kind.PROGRAM;
+        }
+
+        /** The file it makes or changes, as the model named it; null for any other step. */
+        @Nullable
+        String file() {
+            if (kind != Kind.FILE || !command.startsWith("write ") && !command.startsWith("edit ")) return null;
+            String path = command.substring(command.indexOf(' ') + 1).split("\n", 2)[0].trim();
+            return path.isEmpty() ? null : path;
+        }
+
+        /** That file was there: {@code write} says of one that all of it goes. */
+        boolean edits() {
+            return command.startsWith("edit ") || command.contains("\n- ");
         }
     }
 
@@ -150,28 +172,6 @@ public final class AssistantJob {
     Step plan() {
         for (int i = steps.size() - 1; i >= 0; i--) if (steps.get(i).kind == Kind.PLAN) return steps.get(i);
         return null;
-    }
-
-    /** Whether steps {@code from} to {@code to} are nothing but the checklist. */
-    boolean onlyPlans(int from, int to) {
-        for (int i = from; i < to; i++) if (steps.get(i).kind != Kind.PLAN) return false;
-        return true;
-    }
-
-    /** How many steps the user is told of: writing the checklist down is none, unless that is all there is. */
-    int counted() {
-        int n = 0;
-        for (Step step : steps) if (step.kind != Kind.PLAN) n++;
-        return n == 0 ? steps.size() : n;
-    }
-
-    /** The commands that ran, so not the ones refused or still asked about. */
-    int ran() {
-        int n = 0;
-        for (Step step : steps) {
-            if (step.state != State.REFUSED && step.state != State.ASKING) n += step.builds() ? step.command.split("\n").length : 1;
-        }
-        return n;
     }
 
     /** Its newest step in a Workspace or a terminal of the user's; null while it kept to its own terminal. */
@@ -229,7 +229,7 @@ public final class AssistantJob {
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
                       @NonNull Kind kind, @Nullable Risk risk, int at, boolean shown) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L, 0L));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L, 0L, -1, -1));
         return new AssistantJob(next);
     }
 
@@ -267,7 +267,7 @@ public final class AssistantJob {
         // Of one read back from the store nobody knows when it began.
         boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
         next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.risk, step.at,
-            step.shown, started, timed ? Math.max(0L, now - started) : -1L, step.chat));
+            step.shown, started, timed ? Math.max(0L, now - started) : -1L, step.chat, step.plus, step.minus));
         return new AssistantJob(next);
     }
 
@@ -277,7 +277,7 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, workspace, pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus));
         return new AssistantJob(next);
     }
 
@@ -287,7 +287,18 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, chat));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, chat, step.plus, step.minus));
+        return new AssistantJob(next);
+    }
+
+    /** The newest step gives a file {@code plus} lines and takes {@code minus} from it. */
+    @NonNull
+    AssistantJob lastCounts(int plus, int minus) {
+        List<Step> next = new ArrayList<>(steps);
+        int index = next.size() - 1;
+        Step step = next.get(index);
+        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, plus, minus));
         return new AssistantJob(next);
     }
 
@@ -318,6 +329,7 @@ public final class AssistantJob {
                 if (step.at >= 0) each.put("at", step.at);
                 if (step.chat > 0L) each.put("chat", step.chat);
                 if (step.tookMs >= 0L) each.put("ms", step.tookMs);
+                if (step.plus >= 0) each.put("plus", step.plus).put("minus", step.minus);
                 out.put(each);
             }
             return new JSONObject().put("steps", out).toString();
@@ -340,7 +352,7 @@ public final class AssistantJob {
                     each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, false,
                     each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND,
                     each.has("risk") ? Risk.valueOf(each.getString("risk")) : null, each.optInt("at", -1),
-                    false, -1L, each.optLong("ms", -1L), each.optLong("chat", 0L)));
+                    false, -1L, each.optLong("ms", -1L), each.optLong("chat", 0L), each.optInt("plus", -1), each.optInt("minus", -1)));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

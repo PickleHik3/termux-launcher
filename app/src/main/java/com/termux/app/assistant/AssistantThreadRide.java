@@ -115,6 +115,8 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     private final Map<String, Ride> rides = new HashMap<>();
     private final List<View> pieces = new ArrayList<>();
     private final List<Ghost> ghosts = new ArrayList<>();
+    /** Where something was seen that is no more. */
+    private final List<Seen> leftOver = new ArrayList<>();
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @Nullable private Bitmap picture;
     private long ghostsSince;
@@ -122,7 +124,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     private long shownAt;
     private boolean armed, rests = true, startsOver = true;
     private int height;
-    /** The piece that stands for what the field asked about, once it is here. */
+    /** What the name of the piece begins with that stands for what the field asked about, once it is here. */
     @Nullable private String answered;
     /** What moves set out in the last frame, from rest; and how long all late frames held it up, ms. */
     private boolean setOut;
@@ -169,7 +171,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         startsOver = false;
     }
 
-    /** The piece that will stand for what the field asks about now. */
+    /** The piece whose name begins with {@code name} will stand for what the field asks about now, if it does not yet. */
     void setAsked(@NonNull String name) {
         answered = name;
     }
@@ -311,6 +313,9 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
                 over = false;
                 off = was.top - top;
                 cut = Math.max(0f, top + off + piece.getHeight() - was.bottom);
+                // It closed: what stood at its lower end goes as a piece does that is gone.
+                float left = was.bottom - was.top - piece.getHeight();
+                if (picture != null && left >= 1f) leftOver.add(new Seen(was.bottom - left, was.bottom));
             } else if (over) {
                 off = above;
             } else if (name.startsWith("u")) {
@@ -320,8 +325,9 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             } else {
                 off = 0f;
                 // The card opens, or what the field asked about goes on here: seen from the first as far as there is room.
-                fades = !name.equals(OPENS) && !name.equals(answered);
-                if (name.equals(answered)) answered = null;
+                boolean asked = answered != null && name.startsWith(answered);
+                fades = !name.equals(OPENS) && !asked;
+                if (asked) answered = null;
             }
             if (was != null && ride != null) {
                 // Nothing changed for it: it goes on as it was.
@@ -354,11 +360,16 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             rides.put(name, next);
         }
         rests = false;
-        if (picture == null) return;
-        for (Seen gone : before.values()) {
+        leftOver.addAll(before.values());
+        if (picture == null) {
+            leftOver.clear();
+            return;
+        }
+        for (Seen gone : leftOver) {
             Rect at = new Rect(0, Math.max(0, Math.round(gone.top)), picture.getWidth(), Math.min(picture.getHeight(), Math.round(gone.bottom)));
             if (at.height() > 0) ghosts.add(new Ghost(at));
         }
+        leftOver.clear();
         ghostsSince = time;
         if (ghosts.isEmpty()) forgetPicture();
     }

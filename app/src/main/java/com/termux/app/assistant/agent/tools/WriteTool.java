@@ -53,6 +53,19 @@ public final class WriteTool implements AgentTool {
         return Preview.cut(name() + " " + path + replaces + (content.isEmpty() ? "" : "\n" + Preview.lines("+ ", content)));
     }
 
+    @NonNull @Override public int[] linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
+        String path = args.optString("path"), before = "";
+        File old = path.isEmpty() ? null : context.resolve(path);
+        try {
+            if (old != null && old.isFile()) before = Files.text(old, Files.MOST_EDIT_BYTES);
+        } catch (java.io.IOException | RuntimeException e) {
+            // What cannot be read is not compared.
+            return new int[] {LineDiff.lines(args.optString("content")).length, 0};
+        }
+        LineDiff diff = LineDiff.of(before, args.optString("content"));
+        return new int[] {diff.plus, diff.minus};
+    }
+
     /** A new file is a change wherever it lies; replacing one outside the chat's folder changes the user's own. */
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         Object path = args.opt("path");

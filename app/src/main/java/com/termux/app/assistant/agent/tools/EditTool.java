@@ -47,10 +47,23 @@ public final class EditTool implements AgentTool {
             JSONObject edit = edits.optJSONObject(i);
             if (edit == null) continue;
             String old = edit.optString("oldText"), now = edit.optString("newText");
-            out.append('\n').append(lasting ? Preview.all("- ", old) : Preview.lines("- ", old)).append('\n')
-                .append(lasting ? Preview.all("+ ", now) : Preview.lines("+ ", now));
+            String change = lasting ? Preview.all("- ", old) + '\n' + Preview.all("+ ", now) : Preview.change(old, now);
+            if (!change.isEmpty()) out.append('\n').append(change);
         }
         return lasting ? Preview.lasting(out.toString()) : Preview.cut(out.toString());
+    }
+
+    @NonNull @Override public int[] linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
+        int[] changed = new int[2];
+        JSONArray edits = edits(args);
+        for (int i = 0; edits != null && i < edits.length(); i++) {
+            JSONObject edit = edits.optJSONObject(i);
+            if (edit == null) continue;
+            LineDiff diff = LineDiff.of(edit.optString("oldText"), edit.optString("newText"));
+            changed[0] += diff.plus;
+            changed[1] += diff.minus;
+        }
+        return changed;
     }
 
     @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {

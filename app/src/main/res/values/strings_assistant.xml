@@ -137,6 +137,37 @@
         <item quantity="one">%1$d step</item>
         <item quantity="other">%1$d steps</item>
     </plurals>
+    <string name="assistant_work_wrote">Wrote %1$s</string>
+    <string name="assistant_work_writing">Writing %1$s</string>
+    <string name="assistant_work_changed">Changed %1$s</string>
+    <string name="assistant_work_changing">Changing %1$s</string>
+    <string name="assistant_work_wrote_changed">Wrote %1$s, then changed it</string>
+    <string name="assistant_work_ran">Ran %1$s</string>
+    <string name="assistant_work_running">Running %1$s</string>
+    <string name="assistant_work_looked">Looked around</string>
+    <string name="assistant_work_looking">Looking around</string>
+    <string name="assistant_work_code">code %1$d</string>
+    <string name="assistant_work_lines">%1$d lines added, %2$d removed</string>
+    <plurals name="assistant_work_files">
+        <item quantity="one">Worked on %1$d file</item>
+        <item quantity="other">Worked on %1$d files</item>
+    </plurals>
+    <plurals name="assistant_work_files_now">
+        <item quantity="one">Working on %1$d file</item>
+        <item quantity="other">Working on %1$d files</item>
+    </plurals>
+    <plurals name="assistant_work_commands">
+        <item quantity="one">Ran %1$d command</item>
+        <item quantity="other">Ran %1$d commands</item>
+    </plurals>
+    <plurals name="assistant_work_commands_now">
+        <item quantity="one">Running %1$d command</item>
+        <item quantity="other">Running %1$d commands</item>
+    </plurals>
+    <plurals name="assistant_work_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
+    </plurals>
     <string name="assistant_status_asking">Waiting for your answer</string>
     <string name="assistant_away_working">Working on it</string>
     <string name="assistant_away_done">See the answer</string>

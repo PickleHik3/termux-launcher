@@ -136,6 +136,47 @@
         <item quantity="many">%1$d шагов</item>
         <item quantity="other">%1$d шага</item>
     </plurals>
+    <string name="assistant_work_wrote">Создан файл %1$s</string>
+    <string name="assistant_work_writing">Создаёт %1$s</string>
+    <string name="assistant_work_changed">Изменён файл %1$s</string>
+    <string name="assistant_work_changing">Изменяет %1$s</string>
+    <string name="assistant_work_wrote_changed">Файл %1$s создан, затем изменён</string>
+    <string name="assistant_work_ran">Выполнено: %1$s</string>
+    <string name="assistant_work_running">Выполняет %1$s</string>
+    <string name="assistant_work_looked">Просмотр завершён</string>
+    <string name="assistant_work_looking">Смотрит, что есть</string>
+    <string name="assistant_work_code">код %1$d</string>
+    <string name="assistant_work_lines">Добавлено строк: %1$d, удалено: %2$d</string>
+    <plurals name="assistant_work_files">
+        <item quantity="one">Работа с %1$d файлом</item>
+        <item quantity="few">Работа с %1$d файлами</item>
+        <item quantity="many">Работа с %1$d файлами</item>
+        <item quantity="other">Работа с %1$d файлами</item>
+    </plurals>
+    <plurals name="assistant_work_files_now">
+        <item quantity="one">Работает с %1$d файлом</item>
+        <item quantity="few">Работает с %1$d файлами</item>
+        <item quantity="many">Работает с %1$d файлами</item>
+        <item quantity="other">Работает с %1$d файлами</item>
+    </plurals>
+    <plurals name="assistant_work_commands">
+        <item quantity="one">Выполнена %1$d команда</item>
+        <item quantity="few">Выполнены %1$d команды</item>
+        <item quantity="many">Выполнено %1$d команд</item>
+        <item quantity="other">Выполнено %1$d команды</item>
+    </plurals>
+    <plurals name="assistant_work_commands_now">
+        <item quantity="one">Выполняет %1$d команду</item>
+        <item quantity="few">Выполняет %1$d команды</item>
+        <item quantity="many">Выполняет %1$d команд</item>
+        <item quantity="other">Выполняет %1$d команды</item>
+    </plurals>
+    <plurals name="assistant_work_failed">
+        <item quantity="one">%1$d с ошибкой</item>
+        <item quantity="few">%1$d с ошибкой</item>
+        <item quantity="many">%1$d с ошибкой</item>
+        <item quantity="other">%1$d с ошибкой</item>
+    </plurals>
     <string name="assistant_status_asking">Ждёт вашего ответа</string>
     <string name="assistant_away_working">Работаю над этим</string>
     <string name="assistant_away_done">Посмотреть ответ</string>
