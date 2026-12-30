@@ -588,8 +588,8 @@ through `rish`. That is a strong switch and not a wall: a script can be written 
 
 With an [online model](#online-model), the Assistant can open web pages, read them, click and type, such as "find the
 opening hours of the library and put them in my notes". This is new and may not work well yet, so turn it on first in
-**Settings › AI › Experimental › Web browser**. It uses terminal-browser, which the page installs for you: about 194 MB to
-download and 1 GB on the phone. Only the Termux edition has it.
+**Settings › AI › Experimental › Web browser**. It uses terminal-browser, which the page installs for you: about 280 MB to
+download and 1.5 GB on the phone. Only the Termux edition has it.
 
 - **You don't see the page** while it works. When a page needs you, to sign in or to solve a puzzle, the Assistant asks to
   show it to you in a pane. Do your part there, close the pane, and tell the Assistant to go on.

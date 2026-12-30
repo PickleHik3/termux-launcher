@@ -49,5 +49,7 @@ A click by a place in a picture, uploads and scripts run in the page are left ou
   waits that long for it.
 - What a button does is guessed by its words. A page can lie, also about which of its actions only read.
 - A site that tells people by a phone's window size gets a page for phones; one that refuses such browsers refuses.
+- On a phone with few packages it takes 1.5 GB and a download of 280 MB (measured on the hub phone, 2026-12-31): Termux's
+  `apt` adds packages that others only recommend, such as clang, which the browser runs without.
 - The store builds the browser for the Termux edition only. Elsewhere the switch is not shown unless the program is there.
 - Downloads go to `~/.assistant/web/downloads`, or in the user's own profile where theirs go. Nobody is asked about them.
