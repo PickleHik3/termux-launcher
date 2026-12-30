@@ -225,14 +225,11 @@ public class AssistantShellsTest {
         @Override public void killShell(@NonNull TerminalSession shell) { ((Bash) shell).killed = true; }
 
         @Nullable @Override public Integer inFront(@NonNull TerminalSession shell) {
-            return ((Bash) shell).inFront ? 99 : ((Bash) shell).self;
+            return ((Bash) shell).inFront ? 99 : ((Bash) shell).busyInFile ? 98 : ((Bash) shell).self;
         }
 
-        @Nullable @Override public String shellAt(int pid) { return pid == 99 ? null : shellName != null ? shellName : bash != null && bash.fish ? "fish" : "bash"; }
-
-        @Nullable @Override public String promptOf(@NonNull TerminalSession shell) {
-            return ((Bash) shell).busyInFile ? null : shellAt(inFront(shell));
-        }
+        /** 99 is a program, 98 a shell whose start-up file runs one. */
+        @Nullable @Override public String shellAt(int pid) { return pid >= 98 ? null : shellName != null ? shellName : bash != null && bash.fish ? "fish" : "bash"; }
 
         @NonNull @Override public List<OpenTerminal> openTerminals() { return open; }
 

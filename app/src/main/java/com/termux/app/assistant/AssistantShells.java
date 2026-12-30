@@ -58,10 +58,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         void closeShell(@NonNull TerminalSession shell);
         /** The process group in front in the shell's terminal, its own pid for the shell; null when that cannot be read. */
         @Nullable Integer inFront(@NonNull TerminalSession shell);
-        /** The name of the shell that process {@code pid} is, with nothing given to run; null for a program. */
+        /** The name of the shell at its prompt that process {@code pid} is; null for a program, and while its start-up file runs one. */
         @Nullable String shellAt(int pid);
-        /** The name of the shell at its prompt in {@code shell}'s terminal; null while anything runs there, from its start-up file too. */
-        @Nullable String promptOf(@NonNull TerminalSession shell);
         /** The user's terminals, the one they looked at last first. */
         @NonNull List<OpenTerminal> openTerminals();
         /** Draws {@code shell} in {@code slot}, at the slot's size; false when a Workspace has it. */
@@ -603,7 +601,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @Nullable
     private static String promptOf(@NonNull Host host, @NonNull TerminalSession shell) {
         com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
-        return emulator == null || !shell.isRunning() || emulator.isAlternateBufferActive() ? null : host.promptOf(shell);
+        if (emulator == null || !shell.isRunning() || emulator.isAlternateBufferActive()) return null;
+        Integer front = host.inFront(shell);
+        return front == null ? null : host.shellAt(front);
     }
 
     /** Takes the chat's shell to a Workspace. Main thread. */
