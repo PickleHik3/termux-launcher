@@ -14,7 +14,8 @@ _Avoid_: window card (a window's card is Rename and Close only), window menu, ch
 **Pane pill** (decided 2026-11-30; moved into the **titlebar** 2026-12-02):
 The short capsule at the right end of a **pane**'s **titlebar**, in the focus colour on the
 focused pane; a Home **Float**'s wears its **pane colour** instead. Dragging it picks the pane up at once (a **tab group** whole); a tap grows it into
-four floating glass buttons: minimise, maximise, float and close (`PaneButtons`). It no longer opens
+four floating glass buttons: minimise, maximise, float and close (`PaneButtons`), led by a swipe
+button while the pane's program reads the mouse (who gets its sideways swipes). It no longer opens
 the **pane card**. Spec: `project-docs/active/terl-title-bar-2026-12-02.md`.
 _Avoid_: header, tab strip, grip, pill (alone), window pill
 

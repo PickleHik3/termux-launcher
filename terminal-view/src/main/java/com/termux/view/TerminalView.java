@@ -2378,9 +2378,12 @@ public final class TerminalView extends View {
         return mHoldExempt;
     }
 
-    /** Whether a finger down now has held and is the program's mouse: its drag is nobody else's. */
+    /** A real mouse's button is down on a program that reads the mouse. */
+    private boolean mMousePressed;
+
+    /** Whether a finger that held, or a real mouse, is the program's mouse now: its drag is nobody else's. */
     public boolean isHoldingMouse() {
-        return mHoldGesture.isHeld();
+        return mMousePressed || mHoldGesture.isHeld();
     }
 
     /**
@@ -2771,11 +2774,12 @@ public final class TerminalView extends View {
             return true;
         final int action = event.getAction();
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
-            mSmoothDragActive = false;
+            mSmoothDragActive = mMousePressed = false;
         if (action == MotionEvent.ACTION_CANCEL && !mSmoothFlingActive && !mSmoothSettleActive)
             retireScrollCache();
         if (action == MotionEvent.ACTION_DOWN) {
             com.termux.terminal.TouchDownListener.fire();
+            mMousePressed = event.isFromSource(InputDevice.SOURCE_MOUSE) && mEmulator.isMouseTrackingActive();
             mTouchDownX = event.getX();
             mTouchDownY = event.getY();
             mScrollDelivery.reset();
