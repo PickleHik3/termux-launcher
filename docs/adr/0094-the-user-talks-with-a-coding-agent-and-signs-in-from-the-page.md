@@ -1,0 +1,59 @@
+---
+status: accepted
+date: 2026-12-30
+---
+
+# The user talks with a coding agent on the Assistant page, and signs in there
+
+[ADR 0091](0091-the-assistant-gives-work-to-coding-agents.md) lets the Assistant give work to Claude Code, Codex, OpenCode
+and pi. It needs an online model, which most users who have a Claude or ChatGPT subscription have no key for, and each agent
+had to be signed in to in a terminal first.
+
+The developer chose on 2026-12-30: the agents stand in the model list; the sign-in is done as t3code does it, from a button
+and the user's browser, by one way for all agents; the ways with an API key stay; what else an agent has (memory, skills,
+settings) is as in t3code, its own.
+
+## Decision
+
+1. **The agents stand in the model list**, above the models, while "Other agents" is on, and only those that are installed.
+   What is picked answers in new chats from then on, also after a restart. A chat stays with whom it began: a pick in one that
+   has begun opens a new chat.
+2. **It is a chat like any other.** It is an `agent_runs` row with no name and no parent. So its chat is called by its first
+   question, stands in the Chats list and counts for the folders used last. The agent gets the user's words and nothing besides:
+   what 0091 tells an agent that works in the background is left out. All of 0091's rules on questions, Stop and "Open in
+   terminal" hold.
+3. **It needs no model of the launcher's.** Its folder is chosen before the first question, for an agent's conversation belongs
+   to the folder it began in. If that folder is gone the question is not sent. The sandbox is not for agents.
+4. **Memory, skills and settings are the agent's own**, as in a terminal. Nothing is passed on from one agent to another, nor
+   between an agent and the Assistant.
+5. **One way to sign in, for all four** (`AgentAccounts`): the agent's own command (`claude auth login`, `codex login`,
+   `opencode auth login`, `pi auth login`) runs in a terminal nobody sees. The page it wants to open is written to a file by a
+   stand-in for `xdg-open`, or else read from what it prints, and opens in the user's browser. The browser tells the command by
+   itself, as both are on this phone. Claude Code and pi also take a code; "Paste code" hands them what the user copied.
+6. **The launcher opens only pages of Anthropic and OpenAI there**, and never reads, keeps or logs a sign-in. The code goes
+   from the clipboard to the agent's command; what the command printed is forgotten with it. What is copied has to look like
+   such a code (it ends in `#` and the long random word the page was opened with), as a user may have just copied a password.
+7. **Whether the user is signed in is the agent's to say.** Claude Code and Codex have a command for it, and only their plain
+   "no" is shown as one. pi and OpenCode work with many services and have no such answer: their sign-in, with a ChatGPT account,
+   stands in their card, and beside "Try again" after an answer that failed.
+8. **A sign-in ends the agent's programs that idle**, and those at work after their turn. Codex reads its account when it
+   starts, and the link keeps a program for two minutes: "Try again" would fail again.
+9. **No Fork in such a chat.** The copy would be the Assistant's, and send what was said with the agent to the service of its
+   model.
+
+## Accounts
+
+This replaces what 0091 said on sign-ins. The launcher starts the unmodified program the user installed, and the user signs in
+on Anthropic's or OpenAI's own page. Anthropic's page on this (read 2026-12-30) says that others may not offer Claude.ai login
+in their own applications, that users may sign in to an unmodified Claude Code, and that running Claude Code in a product needs
+its commercial terms. Its help pages say that `claude -p`, which the link uses, draws from the subscription, and that Anthropic
+may change that. Whether a button that starts Claude Code's own sign-in is within these words is not said there. The developer
+knows this and settles it with Anthropic before a release. pi offers a sign-in with a Claude account too; it is left out, as pi
+is not Claude Code.
+
+## Limits
+
+- The commands and their words are those of Claude Code 2.1.358, Codex 0.180.0, OpenCode 2.7.0 and pi 1.12.0. They were tried on
+  a computer up to the browser page, and with a wrong code. A sign-in that ends well was tried with a stand-in only.
+- Codex, OpenCode and pi all wait for the browser at port 1455. One sign-in runs at a time, and one that is not finished ends
+  after ten minutes.

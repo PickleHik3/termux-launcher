@@ -5,11 +5,11 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.link.CodingAgent;
 
-/** A coding agent that works in a chat of its own (ADR 0091), as the store has it. */
+/** A coding agent that works in a chat of its own (ADR 0091), as the store has it; or that the user talks with themselves (ADR 0094). */
 final class StartedAgent {
     final long chatId;
     @NonNull final CodingAgent kind;
-    /** What who started it calls it. */
+    /** What who started it calls it; "" for one the user talks with themselves. */
     @NonNull final String name;
     /** The user's own name for its model; null for the agent's choice. */
     @Nullable final String model;
@@ -27,9 +27,20 @@ final class StartedAgent {
         this.parent = parent;
     }
 
-    /** What its chat is called. */
+    /** The one that is to answer in the chat to come. */
+    @NonNull
+    static StartedAgent toCome(@NonNull CodingAgent kind) {
+        return new StartedAgent(0L, kind, "", null, null, 0L);
+    }
+
+    /** The user chose it to talk with: nobody gave it work, and its chat is one like any other. */
+    boolean usersOwn() {
+        return name.isEmpty();
+    }
+
+    /** What its chat is called, and it in a question. */
     @NonNull
     static String title(@NonNull CodingAgent kind, @NonNull String name) {
-        return kind.title + " · " + name;
+        return name.isEmpty() ? kind.title : kind.title + " · " + name;
     }
 }

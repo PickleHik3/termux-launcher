@@ -1895,19 +1895,41 @@ public final class AssistantEngine implements Conversation.Runner {
      */
     @Override
     public boolean setFolder(long chatId, @Nullable String path) {
-        AssistantAgent agent = this.agent;
         // An agent's conversation belongs to the folder it began in.
         if (isGenerating(chatId) || store.agentOf(chatId) != null) return false;
         if (path == null || path.trim().isEmpty()) return store.setFolder(chatId, null);
+        String folder = folderAt(path);
+        return folder != null && store.setFolder(chatId, folder);
+    }
+
+    /** The folder {@code path} names; null when there is none. */
+    @Nullable
+    private String folderAt(@NonNull String path) {
+        AssistantAgent agent = this.agent;
         String said = path.trim();
         if (agent != null && (said.equals("~") || said.startsWith("~/"))) said = agent.home.getPath() + said.substring(1);
         File folder = new File(said);
-        if (!folder.isAbsolute() || !folder.isDirectory()) return false;
+        if (!folder.isAbsolute() || !folder.isDirectory()) return null;
         try {
-            return store.setFolder(chatId, folder.getCanonicalPath());
+            return folder.getCanonicalPath();
         } catch (IOException e) {
-            return false;
+            return null;
         }
+    }
+
+    /** The user signed in with {@code agent}: from the next message on it answers with that account. Off the main thread. */
+    void signedIn(@NonNull com.termux.app.assistant.link.CodingAgent agent) {
+        AgentLinks links = this.links;
+        if (links != null) links.renew(agent);
+    }
+
+    /** A chat the user has with a coding agent themselves (ADR 0094): it is answered as those are that the Assistant gives work to. */
+    @Override
+    public long beginWith(@NonNull com.termux.app.assistant.link.CodingAgent kind, @Nullable String folder) {
+        String works = folder == null ? null : folderAt(folder);
+        if (links == null || folder != null && works == null) return -1L;
+        StartedAgent made = store.startAgent(kind, "", null, 0L, works, clock.getAsLong());
+        return made == null ? -1L : made.chatId;
     }
 
     /** The folder of the user's the chat works in; null for its own. Off the main thread. */
@@ -2484,7 +2506,7 @@ public final class AssistantEngine implements Conversation.Runner {
         AgentEnd end;
         try {
             if (!context.workDir.isDirectory() && !context.workDir.mkdirs()) throw new IOException("There is no folder " + context.workDir);
-            end = links.turn(other, context.workDir, other.session == null ? AT_WORK + text : text, host, stop -> {
+            end = links.turn(other, context.workDir, other.session == null && !other.usersOwn() ? AT_WORK + text : text, host, stop -> {
                 g.call = new ChatTransport.Call() {
                     @Override public void cancel() {
                         stop.run();

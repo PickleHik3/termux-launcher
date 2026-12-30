@@ -53,6 +53,9 @@ user; two at once on phones with up to 6 GB, four above; behind a switch on the 
 
 ## Accounts
 
+*Replaced by [ADR 0094](0094-the-user-talks-with-a-coding-agent-and-signs-in-from-the-page.md), which has the user sign in from
+the page, by the agent's own command.*
+
 The launcher starts the program the user installed, as they would. It never reads, asks for or passes on a sign-in: the
 agent does that itself, in a terminal. Anthropic's page on this (read 2026-12-30) allows an unmodified Claude Code in which
 each user signs in through Anthropic's own way, and rules out offering that sign-in or sending requests with it. It also

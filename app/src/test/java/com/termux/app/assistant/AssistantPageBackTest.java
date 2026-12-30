@@ -75,6 +75,45 @@ public class AssistantPageBackTest {
         assertEquals(1, lowered);
     }
 
+    /** Seen on an emulator on 2026-12-30: a page that is built with an agent picked before drew itself too early, and the launcher did not start. */
+    @Test public void aPageIsBuiltAndShownWithTheAgentThatWasPicked() {
+        OtherAgentSettings agents = new OtherAgentSettings(androidx.test.core.app.ApplicationProvider.getApplicationContext());
+        agents.setOn(true);
+        agents.setPicked(com.termux.app.assistant.link.CodingAgent.CLAUDE);
+        AssistantPageView view = page();
+        view.controllerForTest().onShown();
+        assertTrue(says(view, "Claude Code"));
+        view.controllerForTest().onHidden();
+        agents.setOn(false);
+        view = page();
+        view.controllerForTest().onShown();
+        assertFalse("switched off", says(view, "Claude Code"));
+        view.controllerForTest().onHidden();
+    }
+
+    @Test public void aModelPickedAfterAnAgentHasTheAssistantAnswerAgain() {
+        OtherAgentSettings agents = new OtherAgentSettings(androidx.test.core.app.ApplicationProvider.getApplicationContext());
+        agents.setOn(true);
+        AssistantPageView view = page();
+        view.controllerForTest().onShown();
+        view.controllerForTest().chooseAgent(com.termux.app.assistant.link.CodingAgent.CODEX);
+        assertEquals(com.termux.app.assistant.link.CodingAgent.CODEX, agents.picked());
+        assertTrue(says(view, "Codex"));
+        view.controllerForTest().chooseOnline("some-model");
+        assertEquals(null, agents.picked());
+        assertFalse(says(view, "Codex"));
+        view.controllerForTest().onHidden();
+        agents.setOn(false);
+    }
+
+    private static boolean says(View view, String words) {
+        if (view instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) view).getText())) return true;
+        if (view.getContentDescription() != null && view.getContentDescription().toString().contains(words)) return true;
+        if (!(view instanceof ViewGroup)) return false;
+        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) if (says(((ViewGroup) view).getChildAt(i), words)) return true;
+        return false;
+    }
+
     @Test public void backWithNothingRaisedIsNotHandled() {
         AssistantPageView view = page();
         assertFalse(view.onBack());

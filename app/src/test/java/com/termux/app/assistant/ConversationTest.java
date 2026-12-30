@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 
+import com.termux.app.assistant.link.CodingAgent;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -215,6 +217,54 @@ public class ConversationTest {
         c.send("and here");
         settle();
         assertFalse(runner.calls.subList(calls, runner.calls.size()).toString().contains("send "));
+    }
+
+    @Test public void anAgentThatWasPickedHasTheNewChatsAndNoOther() {
+        long old = chatWith("hello", "hi");
+        runner.store = store;
+        c.setModelReady(false);
+        c.attach();
+        c.open(old);
+        settle();
+        c.setNext(CodingAgent.CLAUDE);
+        assertNull("one that has begun stays whose it is", c.snapshot().agent);
+
+        c.newChat();
+        c.setSandbox(true);
+        c.setNext(CodingAgent.CODEX);
+        assertFalse("no agent runs in there", c.snapshot().sandbox);
+        assertEquals(CodingAgent.CODEX, c.snapshot().agent.kind);
+        assertTrue(c.snapshot().agent.usersOwn());
+        c.setFolder("/home/app");
+        c.send("fix it");
+        settle();
+        long made = c.openChatId();
+        assertTrue(runner.calls + "", runner.calls.indexOf("begin codex /home/app") >= 0 && runner.calls.contains("send " + made + " fix it"));
+        assertEquals(CodingAgent.CODEX, c.snapshot().agent.kind);
+        assertEquals("/home/app", c.snapshot().folder);
+
+        c.newChat();
+        assertEquals("and the next one too", CodingAgent.CODEX, c.snapshot().agent.kind);
+        c.setNext(null);
+        assertNull(c.snapshot().agent);
+        c.open(made);
+        settle();
+        assertEquals(CodingAgent.CODEX, c.snapshot().agent.kind);
+    }
+
+    /** It would go on in the wrong folder for good. */
+    @Test public void anAgentWhoseFolderIsGoneIsNotAsked() {
+        runner.store = store;
+        runner.refusesFolders = true;
+        c.attach();
+        settle();
+        c.setNext(CodingAgent.CLAUDE);
+        c.setFolder("/gone");
+        c.send("fix it");
+        settle();
+        assertEquals(1, observer.foldersRefused);
+        assertFalse(runner.calls + "", runner.calls.toString().contains("send "));
+        assertTrue(c.openChatId() <= 0L);
     }
 
     @Test public void anAnswerThatTakesNothingLeavesTheQuestionForAfterIt() {

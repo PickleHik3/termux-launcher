@@ -141,6 +141,7 @@
     <string name="assistant_away_working">Working on it</string>
     <string name="assistant_away_done">See the answer</string>
     <string name="assistant_code">Code</string>
+    <string name="assistant_code_to_terminal">Type it in a terminal</string>
     <string name="assistant_copied">Copied</string>
     <string name="assistant_cutoff">Older messages are past what the model can see</string>
     <string name="assistant_jump_latest">Jump to latest</string>

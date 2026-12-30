@@ -289,6 +289,60 @@ public class OtherAgentsTest {
         assertTrue(sent.get(sent.size() - 1) + "", String.join("\n", sent.get(sent.size() - 1)).contains("agent writer (Claude Code) is done. It said:]\nI was told"));
     }
 
+    /** Codex reads its account when it starts, and a program stays for two minutes: "Try again" would fail again. */
+    @Test
+    public void aSignInReachesTheProgramsThatRunAlready() throws Exception {
+        long own = engine.beginWith(CodingAgent.CLAUDE, null), other = engine.beginWith(CodingAgent.CLAUDE, null);
+        assertTrue(engine.send(own, "fail signed-out"));
+        untilEnded(own);
+        assertTrue(engine.send(other, "hold gate"));
+        puppet.awaitHeld("gate");
+        engine.signedIn(CodingAgent.CODEX);
+        assertTrue(engine.send(own, "say Same"));
+        until("the same one answered", () -> puppet.told.size() == 3 && !engine.isGenerating(own));
+        assertEquals("another agent's sign-in ends none", 2, puppet.starts.size());
+
+        engine.signedIn(CodingAgent.CLAUDE);
+        assertTrue(engine.send(own, "say New"));
+        until("a new one answered", () -> puppet.told.size() == 4 && !engine.isGenerating(own));
+        assertEquals(3, puppet.starts.size());
+        assertTrue("it goes on with the conversation: " + puppet.starts, puppet.starts.get(2).contains(" session-"));
+        assertTrue("one at work is not cut", engine.isGenerating(other));
+        puppet.letGo("gate");
+        untilEnded(other);
+        assertEquals(AssistantMessage.STATE_COMPLETE, last(other).state);
+        assertTrue(engine.send(other, "say Later"));
+        until("the other's new one answered", () -> puppet.told.size() == 5 && !engine.isGenerating(other));
+        assertEquals("it ended after its turn", 4, puppet.starts.size());
+    }
+
+    /** ADR 0094: no model of the Assistant's has a part in it. */
+    @Test
+    public void theUserTalksWithAnAgentThemselves() throws Exception {
+        engine.setModelReady(false);
+        File project = new File(home, "app");
+        assertTrue(project.mkdirs());
+        long own = engine.beginWith(CodingAgent.CLAUDE, project.getPath());
+        assertTrue(own > 0L);
+        assertTrue(engine.send(own, "say Hello"));
+        untilEnded(own);
+        assertEquals("Hello", last(own).text.trim());
+        assertTrue("no model was asked", sent.isEmpty());
+        assertEquals("it hears the user and nothing besides", "say Hello", puppet.told.get(0));
+        assertTrue(store.agentOf(own).usersOwn());
+        // A chat like any other: called by its question, in the list, and its folder is one the user uses.
+        assertEquals("say Hello", store.chat(own).title);
+        assertEquals(own, store.listChats(null).get(0).id);
+        assertEquals(Arrays.asList(project.getPath()), store.folders());
+        assertFalse("it stays in the folder it began in", engine.setFolder(own, home.getPath()));
+        assertTrue(engine.send(own, "say Again"));
+        until("the second answer", () -> puppet.told.size() == 2 && !engine.isGenerating(own));
+        assertEquals("say Again", puppet.told.get(1));
+        assertEquals("in one conversation", 1, puppet.starts.size());
+
+        assertEquals("a folder that is gone", -1L, engine.beginWith(CodingAgent.CLAUDE, home + "/gone"));
+    }
+
     /** The agent here only asks for it. */
     @Test
     public void whatNeverRunsFromAChatNeverRunsFromAnAgent() throws Exception {
