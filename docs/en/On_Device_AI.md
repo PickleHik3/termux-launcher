@@ -289,13 +289,15 @@ and you stay where you are unless you ask it to take you there.
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the
   chat's own folder, `~/.assistant/chats`. Choose what it asks about with **Ask before** (below).
 - **A script is read before it runs.** When a shell or Python script would delete or overwrite something
-  of yours, the question shows those lines. Programs in other languages are not looked through, so keep a
+  of yours, the question shows those lines. What a program has `launcherctl` do is looked at again as it
+  happens, and may ask while the program runs. Programs in other languages are not looked through, so keep a
   backup of what matters.
 - **It has its own terminal**, one for each chat. It reads or types in one of yours only when you
   share it (below).
 - **You see it work.** The chat names each command, and how long it took once it is done. Tap a running
   one to open the terminal in the upper part of the AI page. The Assistant opens it by itself when there is
-  something to watch. **Hide terminal**, at its upper right, closes it, and so does scrolling the chat;
+  something to watch. It can also open terminals with a name, such as "tests" for a build that should not hold
+  up the rest. They stay out of sight, and **Go to** in the chat opens one in a Workspace. **Hide terminal**, at its upper right, closes it, and so does scrolling the chat;
   **Open in Workspace**, beside it, makes that terminal one of yours. On a phone turned on its side there is
   no room for it, and the chat shows the last lines the command printed. In a Workspace it sets up, a small
   card at the upper right says what it runs; tap it to go back to the chat.

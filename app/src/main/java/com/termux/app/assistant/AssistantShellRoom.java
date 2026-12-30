@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.HostedOwner;
+import com.termux.app.terminal.PaneRequest;
 import com.termux.app.terminal.ShellForeground;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.shellwatch.ShellWatch;
@@ -29,8 +30,9 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
         boolean sizeLikeATerminal(@NonNull TerminalSession shell);
         /** The Workspaces; null before they are built and after they are gone. */
         @Nullable TilingDesktop desktop();
-        /** Starts {@code program} in a terminal, in the folder terminals start in; null when none can start. */
-        @Nullable TerminalSession createTerminal(@NonNull String program, @NonNull String[] arguments);
+        /** Starts {@code program} in a terminal called {@code name}, in {@code cwd}, null for where terminals start; null when none can start. */
+        @Nullable TerminalSession createTerminal(@NonNull String program, @NonNull String[] arguments, @Nullable String cwd,
+                                                 @Nullable String name);
         /** A shell became a pane. */
         void panesChanged();
         boolean goTo(@NonNull TerminalSession shell);
@@ -62,19 +64,51 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
     }
 
     @Override @Nullable
-    public TerminalSession createShell(boolean own) {
-        List<String> bash = own ? AssistantBash.terminal() : null;
-        TerminalSession shell = bash == null ? service.createShell(null)
-            : host.createTerminal(bash.get(0), bash.subList(1, bash.size()).toArray(new String[0]));
+    public TerminalSession createShell(boolean own, @Nullable String cwd, @Nullable String name, @Nullable String caller) {
+        List<String> bash = own ? AssistantBash.terminal(true, caller) : null;
+        TerminalSession shell = bash == null ? service.createShell(cwd)
+            : host.createTerminal(bash.get(0), bash.subList(1, bash.size()).toArray(new String[0]), cwd, name);
         if (shell != null && !host.sizeLikeATerminal(shell)) {
             shell.updateSize(LONE_COLUMNS, LONE_ROWS, LONE_CELL_PX, 2 * LONE_CELL_PX);
         }
         return shell;
     }
 
+    @Override @Nullable
+    public TerminalSession createBeside(@Nullable String handle, boolean own, @Nullable String cwd, @NonNull String name) {
+        TilingDesktop desktop = host.desktop();
+        if (desktop == null) return null;
+        // What the user's own programs run is no slower than what they type.
+        PaneRequest request = PaneRequest.window(own ? AssistantBash.terminal(false, null) : java.util.Collections.emptyList());
+        request.cwd = cwd;
+        request.title = name;
+        request.focus = false;
+        request.stays = false;
+        TerminalSession beside = handle == null ? null : service.liveShell(handle);
+        long pane = beside == null ? 0L : paneOf(desktop, beside);
+        if (pane != 0L) request.from = pane;
+        TerminalSession shell = desktop.open(request);
+        if (shell != null) host.panesChanged();
+        return shell;
+    }
+
+    /** The pane that shows {@code shell}; 0 for none. */
+    private static long paneOf(@NonNull TilingDesktop desktop, @NonNull TerminalSession shell) {
+        for (TilingPane pane : desktop.panes()) if (desktop.paneShell(pane.id()) == shell) return pane.id();
+        return 0L;
+    }
+
     @Override
     public void killShell(@NonNull TerminalSession shell) {
         service.killShell(shell);
+    }
+
+    @Override
+    public void closeShell(@NonNull TerminalSession shell) {
+        TilingDesktop desktop = host.desktop();
+        long pane = desktop == null ? 0L : paneOf(desktop, shell);
+        if (pane == 0L || !desktop.closeShellPaneNow(pane)) service.killShell(shell);
+        else host.panesChanged();
     }
 
     @Override @Nullable
@@ -154,7 +188,7 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
             if (window != null) panes.removeWindow(window);
             AssistantShells.shared().onMovedOut(shell);
             TilingDesktop desktop = host.desktop();
-            if (desktop == null || !desktop.adoptShell(shell, false)) return false;
+            if (desktop == null || !desktop.adoptShell(shell, AssistantShells.shared().nameOf(shell))) return false;
             host.panesChanged();
         }
         return host.goTo(shell);

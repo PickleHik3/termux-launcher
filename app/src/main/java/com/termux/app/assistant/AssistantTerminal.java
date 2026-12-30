@@ -24,7 +24,7 @@ interface AssistantTerminal {
         final boolean running;
         /** Why nothing could be done, in words for the model; null when it was. */
         @Nullable final String problem;
-        /** The terminal closed under the command: it ran, unlike with every other {@link #problem}. */
+        /** The terminal closed under the command: it ran, unlike with every {@link #problem}. */
         final boolean closed;
 
         Result(@NonNull String output, @Nullable Integer exitCode, boolean running) {
@@ -48,6 +48,12 @@ interface AssistantTerminal {
         @NonNull
         static Result closed() {
             return new Result("", null, false, "The terminal closed.", true);
+        }
+
+        /** The same where its last words are known: the command took the shell along, as {@code exit 4} does. */
+        @NonNull
+        static Result closedWith(@NonNull String output, int exitCode) {
+            return new Result(output, exitCode, false, null, true);
         }
 
         /** The user no longer shares the terminal: what runs there runs on, unread. */
@@ -115,6 +121,29 @@ interface AssistantTerminal {
      */
     @Nullable
     String workspaceOf(long chatId, int pane);
+
+    /** The pane {@code chatId} works in under the name {@code name}: 0 for its own terminal, -1 for none. */
+    default int paneCalled(long chatId, @NonNull String name) {
+        return -1;
+    }
+
+    /**
+     * Opens a terminal of {@code chatId}'s own called {@code name}, out of sight, as its first is: its pane, or
+     * -1 when none could be opened.
+     */
+    default int openCalled(long chatId, @NonNull String name, @NonNull BooleanSupplier cancelled) {
+        return -1;
+    }
+
+    /** The pane the next one to open will be. */
+    default int paneNext(long chatId) {
+        return 1;
+    }
+
+    /** Whether a shell that reaches past the app, adb's or root's, was opened in {@code pane} and not left. Any thread. */
+    default boolean reaches(long chatId, int pane) {
+        return false;
+    }
 
     /** Whether {@code pane} is a terminal of the user's, shared with the chat; not one the Assistant set up. */
     boolean isShared(long chatId, int pane);
