@@ -184,11 +184,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     /**
      * What the thread ends with that is read from its top, as a mark of its own: a summary of the
-     * notifications. Null for anything else.
+     * notifications, or the open checklist of the answer at work. Null for anything else.
      */
     @Nullable
     String readAtEnd() {
         AssistantRows.Row last = rows.isEmpty() ? null : rows.get(rows.size() - 1);
+        if (last != null && last.plan != null && expandedJobs.contains("p" + last.messageId)) return "plan " + last.messageId;
         return last == null || !isSummary(last) ? null : "summary " + last.messageId;
     }
 

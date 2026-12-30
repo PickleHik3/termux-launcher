@@ -112,6 +112,8 @@ final class AssistantChatView extends LinearLayout {
                 keepInPlace(key, change);
                 return;
             }
+            // Opened anew, a long checklist is at its top anew.
+            scrolledPast = null;
             change.run();
             followSoon();
         });

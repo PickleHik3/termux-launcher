@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -603,6 +604,62 @@ public class AssistantChatViewTest {
         for (int i = 0; i < 40 && !chat.atBottom(); i++) drag(chat.thread(), 200);
         layout(chat, w, h);
         assertTrue("Scrolled by the user, it stays there", chat.atBottom());
+    }
+
+    /** Seen with thirty steps: the list opened on its last ones, with the one at hand far above. */
+    @Test
+    public void anOpenChecklistTallerThanTheRoomIsReadFromItsTop() {
+        for (int steps : new int[] {3, 40}) {
+            AssistantChatView chat = attached();
+            float d = chat.getResources().getDisplayMetrics().density;
+            int w = Math.round(360 * d), h = Math.round(640 * d);
+            chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
+            StringBuilder list = new StringBuilder("1/" + steps + " Part 1");
+            for (int i = 1; i <= steps; i++) list.append(i == 1 ? "\n●\tPart " : "\n○\tPart ").append(i);
+            AssistantRows.Context context = new AssistantRows.Context();
+            context.generatingId = 2;
+            context.job = ran(AssistantJob.NONE, AssistantJob.Kind.PLAN, list.toString(), AssistantJob.State.DONE, "")
+                .with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 4, false);
+            List<AssistantMessage> messages = new ArrayList<>();
+            for (int i = 0; i < 20; i++) messages.add(user(10 + i, "and " + i));
+            messages.add(answer(2, "Now.", AssistantMessage.STATE_STREAMING, null));
+            chat.adapter().submit(AssistantRows.build(messages, -1, context));
+            layout(chat, w, h);
+            chat.followEnd();
+            layout(chat, w, h);
+            assertTrue(chat.atBottom());
+            String line = "1/" + steps + " Part 1";
+            for (int turn = 0; turn < 2; turn++) {
+                View tapped = tap(chat, line);
+                assertNotNull(tapped);
+                chat.followEnd();
+                layout(chat, w, h);
+                int top = topOf(chat, tapped);
+                assertTrue(steps + " steps, at " + top, top >= 0 && top < h);
+                assertEquals(steps == 3, chat.atBottom());
+                // What is written meanwhile does not take the reader away from it.
+                context.job = context.job.lastBecame(AssistantJob.State.RUNNING, null, "one\ntwo");
+                chat.adapter().submit(AssistantRows.build(messages, -1, context));
+                if (chat.followsEnd()) chat.followEnd();
+                layout(chat, w, h);
+                if (steps > 3) assertEquals(top, topOf(chat, tapped));
+                if (steps > 3 && turn == 0) {
+                    for (int i = 0; i < 40 && !chat.atBottom(); i++) drag(chat.thread(), 200);
+                    layout(chat, w, h);
+                    assertTrue("Scrolled by the user, it stays there", chat.atBottom());
+                }
+                tapped.performClick();
+                chat.followEnd();
+                layout(chat, w, h);
+                assertTrue("closed", chat.atBottom());
+            }
+        }
+    }
+
+    private static int topOf(AssistantChatView chat, View line) {
+        android.graphics.Rect at = new android.graphics.Rect();
+        chat.thread().offsetDescendantRectToMyCoords(line, at);
+        return at.top;
     }
 
     /** Seen on an emulator: one layout pass measured the page at two heights, and the opening was cut to its end. */
