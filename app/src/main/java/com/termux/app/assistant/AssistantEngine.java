@@ -435,13 +435,15 @@ public final class AssistantEngine implements Conversation.Runner {
         }, new File(app.getFilesDir(), "assistant/agents"), clock);
         // Each is a program of some hundred megabytes.
         setLinks(links, com.termux.ai.TaiDeviceTier.from(com.termux.ai.TaiDeviceTier.deviceRamClassBytes(app)) == com.termux.ai.TaiDeviceTier.TIER_1 ? 2 : 4);
-        OtherAgents agents = new OtherAgents(this, store, agent, links, new OtherAgentSettings(app)::isOn, (folder, words, gone) -> {
-            File git = AssistantBash.program("git");
-            if (git == null) throw new IOException("git is not installed");
+        OtherAgents.Git git = (folder, words, gone) -> {
+            File program = AssistantBash.program("git");
+            if (program == null) throw new IOException("git is not installed");
             List<String> argv = new java.util.ArrayList<>(words);
-            argv.add(0, git.getPath());
+            argv.add(0, program.getPath());
             return bash.failure(argv, folder, gone);
-        });
+        };
+        storage().setGit(git);
+        OtherAgents agents = new OtherAgents(this, store, agent, links, new OtherAgentSettings(app)::isOn, git);
         OtherAgentTools.addTo(agent.tools, agents);
         others = agents;
     }

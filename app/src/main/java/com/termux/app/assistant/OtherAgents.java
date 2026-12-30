@@ -67,6 +67,8 @@ final class OtherAgents {
     }
 
     static final int NAME_MOST = 32;
+    /** What the names of the branches made here begin with. */
+    static final String BRANCHES = "agent/";
     private static final long LOOKS_MS = 200L;
     /** Of its last words, what whoever started it is told unasked. */
     private static final int NEWS_CHARS = 1_500;
@@ -192,7 +194,7 @@ final class OtherAgents {
     }
 
     private static String branchFor(StartedAgent its) {
-        return "agent/" + its.name + "-" + its.chatId;
+        return BRANCHES + its.name + "-" + its.chatId;
     }
 
     @Nullable

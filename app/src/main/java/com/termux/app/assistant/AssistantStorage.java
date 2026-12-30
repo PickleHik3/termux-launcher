@@ -121,6 +121,7 @@ public final class AssistantStorage {
     private final Map<Kind, File> roots = new EnumMap<>(Kind.class);
     private final LongPredicate works;
     private final File sandbox;
+    @Nullable private volatile OtherAgents.Git git;
 
     /** {@code works}: whether the chat of that id writes an answer now. */
     AssistantStorage(@NonNull AssistantChatStore store, @NonNull File home, @Nullable File pictures, @NonNull LongPredicate works) {
@@ -130,6 +131,11 @@ public final class AssistantStorage {
         roots.put(Kind.FILES, new File(home, ".assistant/chats"));
         roots.put(Kind.OUTPUT, new File(home, ".assistant/output"));
         if (pictures != null) roots.put(Kind.PICTURES, pictures);
+    }
+
+    /** What tells a project that an agent's copy of it was deleted. */
+    void setGit(@NonNull OtherAgents.Git git) {
+        this.git = git;
     }
 
     @NonNull
@@ -220,12 +226,20 @@ public final class AssistantStorage {
         // A command left running goes on, and keeps the file it writes.
         if (kind == Kind.OUTPUT) SavedOutput.trim(root, 0, Long.MAX_VALUE, each -> !each.equals(name));
         // Its terminal may stand in the folder of a chat that is still there.
+        else if (kind == Kind.FILES) clearFiles(new File(root, name), there);
         else clear(new File(root, name), there);
     }
 
     /** Removes what was made in a chat that is being deleted. */
     void deleteFiles(long chatId) {
-        clear(new File(roots.get(Kind.FILES), String.valueOf(chatId)), false);
+        clearFiles(new File(roots.get(Kind.FILES), String.valueOf(chatId)), false);
+    }
+
+    private void clearFiles(File folder, boolean keepFolder) {
+        OtherAgents.Git git = this.git;
+        AgentCopies copies = new AgentCopies(folder);
+        clear(folder, keepFolder);
+        if (git != null) copies.forget(git);
     }
 
     /** Removes what is left of chats that are no more. Ids are not given twice: one begun meanwhile keeps its own. */

@@ -438,6 +438,40 @@ public class OtherAgentsTest {
         assertNull("one that could not start leaves nothing", agents.called(chat, "fifth"));
     }
 
+    /** Seen on an emulator: the branch stayed, and git would not delete it, as a copy that was gone still used it. */
+    @Test
+    public void aProjectForgetsACopyWhoseFilesTheUserDeleted() throws Exception {
+        File project = new File(home, "app"), hook = new File(project, ".git/hooks/reference-transaction"), ran = new File(home, "ran");
+        assertTrue(project.mkdirs());
+        Files.write(new File(project, "a.txt").toPath(), "one".getBytes(StandardCharsets.UTF_8));
+        for (String[] each : new String[][] {{"init", "-q"}, {"add", "."}, {"commit", "-qm", "first"}}) assertNull(git(project, each));
+        StartedAgent plain = agents.start(chat, "plain", "claude", null, "write b.txt two", project, true, () -> false);
+        untilEnded(plain.chatId);
+        StartedAgent kept = agents.start(chat, "kept", "claude", null, "write b.txt two", project, true, () -> false);
+        untilEnded(kept.chatId);
+        for (String[] each : new String[][] {{"add", "."}, {"commit", "-qm", "its own"}}) assertNull(git(agents.folder(kept), each));
+        assertTrue(hook.getParentFile().isDirectory() || hook.getParentFile().mkdirs());
+        Files.write(hook.toPath(), ("#!/bin/sh\ntouch " + ran).getBytes(StandardCharsets.UTF_8));
+        assertTrue(hook.setExecutable(true));
+        AssistantStorage storage = new AssistantStorage(store, home, null, id -> false);
+        storage.setGit((folder, words, gone) -> git(folder, words.toArray(new String[0])));
+        for (StartedAgent each : new StartedAgent[] {plain, kept}) {
+            File copy = agents.folder(each);
+            assertTrue(copy.isDirectory());
+            store.deleteChat(each.chatId);
+            storage.deleteFiles(each.chatId);
+            assertFalse(copy.exists());
+        }
+        String[] noted = new File(project, ".git/worktrees").list();
+        assertTrue("no copy is noted", noted == null || noted.length == 0);
+        assertFalse("nothing of the project's was run", ran.exists());
+        assertTrue(hook.delete());
+        assertNotNull("a branch with nothing of its own is gone", git(project, "rev-parse", "--verify", "agent/plain-" + plain.chatId));
+        assertNull("work that was committed stays", git(project, "rev-parse", "--verify", "agent/kept-" + kept.chatId));
+        assertNull("and is the user's to delete", git(project, "branch", "-D", "agent/kept-" + kept.chatId));
+        assertEquals("one", text(new File(project, "a.txt")));
+    }
+
     /** Runs git, and gives what it said when it failed. */
     @Nullable
     private static String git(File folder, String... words) throws IOException {
