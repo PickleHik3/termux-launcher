@@ -54,6 +54,8 @@ public class AssistantProjectAskTest {
                 if (trusted == null) said.remove(folder);
                 else said.put(folder, trusted);
             }
+
+            @NonNull @Override public java.util.Map<String, Boolean> projectTrusts() { return said; }
         }), new AgentMemory(home, () -> true));
     }
 
@@ -99,6 +101,24 @@ public class AssistantProjectAskTest {
         AssistantProjectAsk later = ask();
         later.folder(docs.getPath());
         assertNull(later.content());
+    }
+
+    /** Settings › AI › Assistant › Projects, while the chat that works in the folder stays open. */
+    @Test
+    public void anAnswerTakenBackInSettingsIsAskedForInTheOpenChat() throws Exception {
+        file(site, "AGENTS.md", "Use tabs.");
+        AssistantProjectAsk ask = ask();
+        ask.folder(site.getPath());
+        ask.content().primary.run();
+        assertNull(ask.content());
+        knowledge.trust().change(site.getPath(), ProjectTrust.Trust.ASKS);
+        ask.folder(site.getPath());
+        ask.look();
+        assertNotNull(ask.content());
+        // And one given there takes the question away.
+        knowledge.trust().change(site.getPath(), ProjectTrust.Trust.TRUSTED);
+        ask.look();
+        assertNull(ask.content());
     }
 
     @Test

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_set_uses_header">Ce qu’il utilise</string>
+    <string name="assistant_memory_title">Mémoire</string>
+    <string name="assistant_memory_line">Ce qu’il retient de vous.</string>
+    <string name="assistant_skills_title">Skills</string>
+    <string name="assistant_skills_line">Ce qu’on lui a appris.</string>
+    <string name="assistant_extensions_title">Extensions</string>
+    <string name="assistant_extensions_line">Des programmes qui lui donnent plus d’outils.</string>
+    <string name="assistant_projects_title">Projets</string>
+    <string name="assistant_projects_line">Les dossiers dont il peut suivre les instructions.</string>
+    <string name="assistant_keeps_failed">Cela n’a pas fonctionné</string>
+    <string name="assistant_memory_switch">Retenir des choses sur moi</string>
+    <string name="assistant_memory_switch_line">L’Assistant garde de courts faits et commence chaque nouveau chat avec eux.</string>
+    <string name="assistant_memory_facts">Faits</string>
+    <string name="assistant_memory_add">Ajouter un fait</string>
+    <string name="assistant_memory_change">Modifier le fait</string>
+    <string name="assistant_memory_hint">J’utilise les unités métriques</string>
+    <string name="assistant_memory_full">La mémoire est pleine. Supprimez d’abord un fait.</string>
+    <string name="assistant_memory_notes">Notes plus longues dans ~/.assistant/memory : %1$s</string>
+    <string name="assistant_skills_lede">Un skill apprend à l’Assistant un type de travail. C’est un dossier avec un SKILL.md dans ~/.agents/skills ou ~/.assistant/skills.</string>
+    <string name="assistant_skills_none">Aucun skill trouvé.</string>
+    <string name="assistant_skills_problems">Problèmes</string>
+    <string name="assistant_projects_lede">Quand un dossier a ses propres instructions ou skills, l’Assistant demande s’il doit les utiliser. Modifiez votre réponse ici.</string>
+    <string name="assistant_projects_none">Aucun dossier ne vous a encore été soumis.</string>
+    <string name="assistant_projects_ask">Redemander</string>
+    <string name="assistant_extensions_lede">Les extensions conçues pour pi fonctionnent aussi ici. Placez-les dans ~/.assistant/extensions ou ajoutez un paquet.</string>
+    <string name="assistant_extensions_setup">Configurer les extensions</string>
+    <string name="assistant_extensions_setup_line">Installe Node.js et pi, qui les exécutent. Occupe jusqu’à 400 Mo.</string>
+    <string name="assistant_extensions_none">Aucune extension trouvée.</string>
+    <string name="assistant_extensions_add">Ajouter un paquet</string>
+    <string name="assistant_extensions_add_hint">npm:name ou git:github.com/owner/name</string>
+    <string name="assistant_extensions_add_bad">Commencez par npm: ou git:</string>
+    <string name="assistant_extension_changed">Ses fichiers ont changé, elle a donc été désactivée.</string>
+    <string name="assistant_extension_error">Impossible de la charger.</string>
+    <string name="assistant_extension_warning">Une extension est un programme. Elle peut exécuter des commandes, modifier vos fichiers et lire vos chats et vos clés API enregistrées, le tout sans demander. N’activez que ce en quoi vous avez confiance.</string>
+    <string name="assistant_extension_turn_off">Désactiver</string>
+</resources>

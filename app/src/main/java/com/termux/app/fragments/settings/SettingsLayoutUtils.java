@@ -230,6 +230,7 @@ public final class SettingsLayoutUtils {
         "tai_huggingface_token", "tai_endpoint_copy", "tai_share_diagnostics",
         "tai_runtime_logs",
         "tai_remote_test", "tai_remote_remove", "tai_delete_all_chats",
+        "assistant_memory_add", "assistant_extensions_add", "assistant_extensions_setup",
         "speech_output_sample",
         "settings_backup_export", "settings_backup_import",
         "settings_backup_export_models", "settings_backup_import_models",

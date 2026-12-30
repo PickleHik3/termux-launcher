@@ -286,6 +286,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateFace();
         stage.onShown();
         AssistantShells.shared().setSharedChanged(this::scheduleRender);
+        // Settings may have changed what was said of the folder; one the chat has only now is looked at below.
+        projectAsk.look();
         conversation.attach();
         render();
         // What was counted while nobody looked was not read.

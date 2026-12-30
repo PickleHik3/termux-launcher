@@ -33,6 +33,8 @@ final class ExtensionFiles {
     private static final long BYTES_MOST = 200L * 1024 * 1024;
     /** What a package installed by {@link ExtensionPackages} keeps about itself. */
     static final String PACKAGE_SOURCE = "source.json";
+    /** Beside the packages: where the next one is fetched to. */
+    static final String STAGING = ".staging";
 
     private static final Pattern IMPORT = Pattern.compile("(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)[\"'`]([^\"'`\\n]+)[\"'`]");
 
@@ -55,6 +57,8 @@ final class ExtensionFiles {
         in(assistant, ExtensionInfo.Kind.ASSISTANT, out);
         in(pi, ExtensionInfo.Kind.PI, out);
         for (File folder : sorted(packages)) {
+            // One being fetched, or cut off meanwhile, is no package yet.
+            if (folder.getName().equals(STAGING)) continue;
             JSONObject source = json(new File(folder, PACKAGE_SOURCE));
             if (source == null) continue;
             List<File> entries = packageEntries(new File(folder, source.optString("root")));

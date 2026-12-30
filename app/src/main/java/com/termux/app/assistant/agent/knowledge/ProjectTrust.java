@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Whether the user trusts what a folder says. Skills, instructions and templates that lie in a project
@@ -25,6 +27,9 @@ public final class ProjectTrust {
 
         /** Null forgets the decision. */
         void setProjectTrust(@NonNull String folder, @Nullable Boolean trusted);
+
+        /** Every decision there is, by folder. */
+        @NonNull Map<String, Boolean> projectTrusts();
     }
 
     @NonNull private final Store store;
@@ -57,5 +62,17 @@ public final class ProjectTrust {
 
     public void set(@NonNull File folder, @NonNull Trust trust) {
         store.setProjectTrust(TextFiles.canonical(folder), trust == Trust.ASKS ? null : trust == Trust.TRUSTED);
+    }
+
+    /** Every folder something was said of, by its whole path, and whether it is trusted. */
+    @NonNull
+    public Map<String, Boolean> answers() {
+        return new TreeMap<>(store.projectTrusts());
+    }
+
+    /** Changes what was said of a folder {@link #answers} gave, or forgets it with {@link Trust#ASKS}. */
+    public void change(@NonNull String folder, @NonNull Trust trust) {
+        // As it is kept: what the path leads to may be another folder by now.
+        store.setProjectTrust(folder, trust == Trust.ASKS ? null : trust == Trust.TRUSTED);
     }
 }

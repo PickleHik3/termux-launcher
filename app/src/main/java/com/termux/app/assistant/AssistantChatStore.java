@@ -14,9 +14,11 @@ import com.termux.app.assistant.usage.UsageLedger;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -683,6 +685,18 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         try (Cursor c = database.rawQuery("SELECT trusted FROM project_trust WHERE folder = ?", new String[]{folder})) {
             return c.moveToFirst() ? c.getInt(0) != 0 : null;
         }
+    }
+
+    @NonNull
+    @Override
+    public synchronized Map<String, Boolean> projectTrusts() {
+        Map<String, Boolean> out = new HashMap<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT folder, trusted FROM project_trust", null)) {
+            while (c.moveToNext()) out.put(c.getString(0), c.getInt(1) != 0);
+        }
+        return out;
     }
 
     @Override

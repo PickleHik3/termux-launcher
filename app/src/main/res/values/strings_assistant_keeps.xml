@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › AI › Assistant › Memory, Skills, Extensions and Projects. -->
+<resources>
+    <string name="assistant_set_uses_header">What it uses</string>
+    <string name="assistant_memory_title">Memory</string>
+    <string name="assistant_memory_line">What it remembers about you.</string>
+    <string name="assistant_skills_title">Skills</string>
+    <string name="assistant_skills_line">What it has been taught.</string>
+    <string name="assistant_extensions_title">Extensions</string>
+    <string name="assistant_extensions_line">Programs that give it more tools.</string>
+    <string name="assistant_projects_title">Projects</string>
+    <string name="assistant_projects_line">Folders whose instructions it may follow.</string>
+    <string name="assistant_keeps_failed">That didn’t work</string>
+    <string name="assistant_memory_switch">Remember things about me</string>
+    <string name="assistant_memory_switch_line">The Assistant keeps short facts and starts every new chat with them.</string>
+    <string name="assistant_memory_facts">Facts</string>
+    <string name="assistant_memory_add">Add a fact</string>
+    <string name="assistant_memory_change">Change the fact</string>
+    <string name="assistant_memory_hint">I use metric units</string>
+    <string name="assistant_memory_full">The memory is full. Delete a fact first.</string>
+    <string name="assistant_memory_notes">Longer notes in ~/.assistant/memory: %1$s</string>
+    <string name="assistant_skills_lede">A skill teaches the Assistant one kind of work. It is a folder with a SKILL.md in ~/.agents/skills or ~/.assistant/skills.</string>
+    <string name="assistant_skills_none">No skills found.</string>
+    <string name="assistant_skills_problems">Problems</string>
+    <string name="assistant_projects_lede">When a folder has instructions or skills of its own, the Assistant asks whether to use them. Change your answer here.</string>
+    <string name="assistant_projects_none">You haven’t been asked about a folder yet.</string>
+    <string name="assistant_projects_ask">Ask again</string>
+    <string name="assistant_extensions_lede">Extensions made for pi work here too. Put them in ~/.assistant/extensions, or add a package.</string>
+    <string name="assistant_extensions_setup">Set up extensions</string>
+    <string name="assistant_extensions_setup_line">Installs Node.js and pi, which run them. Takes up to 400 MB.</string>
+    <string name="assistant_extensions_none">No extensions found.</string>
+    <string name="assistant_extensions_add">Add a package</string>
+    <string name="assistant_extensions_add_hint">npm:name or git:github.com/owner/name</string>
+    <string name="assistant_extensions_add_bad">Start with npm: or git:</string>
+    <string name="assistant_extension_changed">Its files changed, so it was turned off.</string>
+    <string name="assistant_extension_error">It couldn’t be loaded.</string>
+    <string name="assistant_extension_warning">An extension is a program. It can run commands, change your files, and read your chats and saved API keys, all without asking. Turn on only what you trust.</string>
+    <string name="assistant_extension_turn_off">Turn off</string>
+</resources>
