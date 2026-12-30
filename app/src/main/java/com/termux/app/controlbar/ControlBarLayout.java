@@ -364,6 +364,19 @@ public final class ControlBarLayout {
     private float mFromTopPx;
     private float mFromOffsetPx;
 
+    /** A ride begins while the Dock still goes to another height at rest: true when it is to go on from where that got. */
+    private boolean setsOutFromDrawn() {
+        boolean fromUp = mStackTranslationPx < heldKeysPx() / 2f;
+        float drawn = mBar.barView().outlineHeightPx();
+        if (drawn <= 0f || Math.abs(drawn - (fromUp ? mRowsUpPx : mRowsDownPx)) <= 1f) return false;
+        int gap = marginPx();
+        mFromRowsPx = drawn;
+        mFromTopPx = drawn + (fromUp ? ControlBarPlacement.settledBottomPx(floorPx(), stackDrawnPx(), 0f, gap)
+            : downRestBottomPx(floorPx(), gap));
+        mFromOffsetPx = fromUp ? 0f : heldKeysPx();
+        return true;
+    }
+
     /** The Dock's two heights as this pass reads them. */
     private void readRows(int upPx, int downPx) {
         if (upPx == mRowsUpPx && downPx == mRowsDownPx) return;
@@ -386,8 +399,9 @@ public final class ControlBarLayout {
     /** The rows of a frame of the ride, swapped in place: its bounds hold either end's. At rest a pass swaps them. */
     private void rideRows() {
         float rows = rowsRidePx();
-        boolean typing = rowsTyping(rows);
         if (Float.isNaN(rows)) mFromRowsPx = Float.NaN;
+        else if (!mBar.barView().ridesRows() && setsOutFromDrawn()) rows = rowsRidePx();
+        boolean typing = rowsTyping(rows);
         if (!Float.isNaN(rows)) {
             mBar.rideRows(rows, (int) Math.ceil(Math.max(rows, Math.max(mRowsUpPx, mRowsDownPx))));
             if (typing != mBar.typing()) mBar.setTyping(typing);

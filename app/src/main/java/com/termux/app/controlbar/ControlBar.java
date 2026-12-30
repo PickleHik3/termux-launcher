@@ -1699,6 +1699,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     void rideRows(float heightPx, int tallestPx) {
         mView.rideRows(heightPx, tallestPx);
+        // The bar may be drawn where it was: its field hangs from the edge that moved.
+        if (mField != null) mField.place();
     }
 
     /** Stands the folded tabs' row {@code offPx} below where it is laid out over the bar. */

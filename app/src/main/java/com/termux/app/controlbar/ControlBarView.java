@@ -5763,7 +5763,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /** The outline's drawn height now, px: the view's height at rest or for a rail. */
-    private float outlineHeightPx() {
+    float outlineHeightPx() {
         if (mMorph == null) return getHeight();
         if (ridesRows()) return mRowsRidePx;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
@@ -5775,7 +5775,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private float mRowsRidePx = Float.NaN;
     private int mRowsTallestPx;
 
-    private boolean ridesRows() {
+    boolean ridesRows() {
         return !Float.isNaN(mRowsRidePx) && !paletteOpen();
     }
 
