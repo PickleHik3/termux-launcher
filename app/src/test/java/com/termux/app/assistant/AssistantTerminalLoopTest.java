@@ -516,6 +516,29 @@ public class AssistantTerminalLoopTest {
         assertTrue(store.agentSteps(chat).isEmpty());
     }
 
+    /** Stop waits for nobody, and a command takes its time to die: until then it writes. */
+    @Test
+    public void whatADeletedChatsCommandWritesAsItDiesIsRemovedToo() throws Exception {
+        engine.setStorage(new AssistantStorage(store, home, null, id -> engine.generatingChats().contains(id)), plan -> { });
+        File made = new File(home, ".assistant/chats/" + chat);
+        whileRunning = () -> {
+            engine.deleteChat(chat, true);
+            try {
+                Thread.sleep(500);
+                assertTrue(made.isDirectory() || made.mkdirs());
+                java.nio.file.Files.write(new File(made, "a.o").toPath(), new byte[9]);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        };
+        replies.addAll(java.util.Arrays.asList(run("mkdir a"), "never sent"));
+        agent.activated(chat).addAll(AssistantTerminalTools.NAMES);
+        assertTrue(engine.send(chat, "build it"));
+        assertTrue(typed.toString(), typed.contains("mkdir a"));
+        for (int i = 0; i < 50 && new File(made, "a.o").exists(); i++) Thread.sleep(100);
+        assertFalse(new File(made, "a.o").exists());
+    }
+
     @Test
     public void theNextQuestionKnowsWhatRanBefore() throws Exception {
         ask("make it", run("mkdir site"), "Made.");

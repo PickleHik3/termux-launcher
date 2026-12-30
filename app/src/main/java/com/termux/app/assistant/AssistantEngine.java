@@ -672,14 +672,10 @@ public final class AssistantEngine implements Conversation.Runner {
         approvals.forgetChat(chatId);
         AssistantStorage storage = this.storage;
         AssistantAgent agent = this.agent;
-        // In line behind what stops the chat's commands, and once its answer has ended: it would write into what is
-        // being removed. What a command left in the background still writes until it is ended stays, and can be deleted.
+        // In line behind what stops the chat's commands: one that still ran would write into what is being removed.
         controlExecutor.execute(() -> {
             if (agent != null) agent.chatDeleted(chatId);
-            if (files && storage != null) removeFiles(() -> {
-                for (int i = 0; i < 25 && works(chatId); i++) android.os.SystemClock.sleep(200L);
-                storage.deleteFiles(chatId);
-            });
+            if (files && storage != null) removeFiles(() -> storage.deleteFiles(chatId));
         });
         deleteImages(chatId);
         AssistantExtensions extensions = this.extensions;
@@ -697,9 +693,29 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
+    /**
+     * Until no stopped answer's thread is left, 5 s at most: it goes on until its command is dead. What a command left
+     * in the background still writes stays, and can be deleted.
+     */
+    private void awaitStopped() {
+        long until = android.os.SystemClock.uptimeMillis() + 5_000L;
+        synchronized (lock) {
+            while (!running.keySet().containsAll(lines.keySet())) {
+                long left = until - android.os.SystemClock.uptimeMillis();
+                if (left <= 0L) return;
+                try {
+                    lock.wait(left);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        }
+    }
+
     /** On a thread of its own: a project can be a hundred thousand files, and Stop waits for nobody. */
     private void removeFiles(Runnable work) {
         Thread thread = daemon(() -> {
+            awaitStopped();
             work.run();
             notifyChats();
         }, "assistant-files");
@@ -1409,7 +1425,10 @@ public final class AssistantEngine implements Conversation.Runner {
                 }
                 synchronized (lock) {
                     next = lines.get(g.chatId).poll();
-                    if (next == null) lines.remove(g.chatId);
+                    if (next == null) {
+                        lines.remove(g.chatId);
+                        lock.notifyAll();
+                    }
                 }
             }
         });
