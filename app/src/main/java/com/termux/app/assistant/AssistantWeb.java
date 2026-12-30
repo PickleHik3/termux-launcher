@@ -303,7 +303,7 @@ public final class AssistantWeb implements WebBrowser.Program {
         }
 
         @NonNull @Override public String type(@NonNull String text) {
-            return app.getString(R.string.assistant_phone_type, text);
+            return app.getString(R.string.assistant_phone_type, Acts.inOneLine(text));
         }
 
         @NonNull @Override public String choose(@NonNull String option) {

@@ -75,6 +75,12 @@ public final class Acts {
         return words.in(ActWords.Kind.SEARCH, says + " " + spaced(id));
     }
 
+    /** What is typed, in one line with its breaks marked: a step's line shows no more than the first of what it says. */
+    @NonNull
+    public static String inOneLine(@NonNull String typed) {
+        return typed.trim().replaceAll("\\s*\\n\\s*", " ↵ ");
+    }
+
     /** {@code label}, or "" for one too long to be a button's. */
     @NonNull
     public static String shortened(@NonNull String label) {
