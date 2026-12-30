@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_web_title">Navigateur web</string>
-    <string name="assistant_web_line">L’Assistant peut ouvrir et utiliser des pages web. Demande un téléchargement de 280 Mo.</string>
+    <string name="assistant_web_line">L’Assistant peut ouvrir et utiliser des pages web. Demande un téléchargement de 230 Mo.</string>
     <string name="assistant_web_line_there">L’Assistant peut ouvrir et utiliser des pages web.</string>
     <string name="assistant_web_install">Installer le navigateur</string>
-    <string name="assistant_web_install_line">Prend environ 1,5 Go sur le téléphone.</string>
+    <string name="assistant_web_install_line">Prend environ 1,2 Go sur le téléphone.</string>
     <string name="assistant_web_update">Mettre à jour le navigateur</string>
     <string name="assistant_web_sent">Ce que la page affiche est envoyé à %1$s.</string>
     <string name="assistant_web_opened">Avec vos connexions dans terminal-browser. Dans ce chat, il peut ensuite lire et utiliser %1$s en votre nom.</string>

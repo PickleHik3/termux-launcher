@@ -2,10 +2,10 @@
 <!-- The browser the Assistant opens pages in: its switch and its install, what the user reads of a step, its place on the Storage page. -->
 <resources>
     <string name="assistant_web_title">Web browser</string>
-    <string name="assistant_web_line">The Assistant can open and use web pages. Needs a 280 MB download.</string>
+    <string name="assistant_web_line">The Assistant can open and use web pages. Needs a 230 MB download.</string>
     <string name="assistant_web_line_there">The Assistant can open and use web pages.</string>
     <string name="assistant_web_install">Install the browser</string>
-    <string name="assistant_web_install_line">Takes about 1.5 GB on the phone.</string>
+    <string name="assistant_web_install_line">Takes about 1.2 GB on the phone.</string>
     <string name="assistant_web_update">Update the browser</string>
     <string name="assistant_web_sent">What the page shows is sent to %1$s.</string>
     <string name="assistant_web_opened">With your sign-ins in terminal-browser. In this chat it can then read and use %1$s as you.</string>

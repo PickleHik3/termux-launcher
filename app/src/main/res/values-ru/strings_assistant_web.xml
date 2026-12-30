@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_web_title">Веб-браузер</string>
-    <string name="assistant_web_line">Ассистент может открывать веб-страницы и работать с ними. Нужно скачать 280 МБ.</string>
+    <string name="assistant_web_line">Ассистент может открывать веб-страницы и работать с ними. Нужно скачать 230 МБ.</string>
     <string name="assistant_web_line_there">Ассистент может открывать веб-страницы и работать с ними.</string>
     <string name="assistant_web_install">Установить браузер</string>
-    <string name="assistant_web_install_line">Занимает на телефоне около 1,5 ГБ.</string>
+    <string name="assistant_web_install_line">Занимает на телефоне около 1,2 ГБ.</string>
     <string name="assistant_web_update">Обновить браузер</string>
     <string name="assistant_web_sent">То, что показывает страница, отправляется в %1$s.</string>
     <string name="assistant_web_opened">С вашими входами в terminal-browser. В этом чате он сможет читать %1$s и работать там от вашего имени.</string>
