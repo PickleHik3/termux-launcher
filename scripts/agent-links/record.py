@@ -25,6 +25,8 @@ SCRIPTS = {
     "DELETE": [("sh", "rm -rf ../other"), "Deleted, or not."],
 }
 
+TYPES = set()
+
 def pick(text):
     for word, steps in SCRIPTS.items():
         if word in text: return steps
@@ -109,6 +111,8 @@ class H(BaseHTTPRequestHandler):
         self.ev("message_stop", {"type": "message_stop"})
 
     def answers(self, body):
+        # In a terminal a program goes on reading, and what Codex types there it does not ask about.
+        TYPES.update(t["name"] for t in body.get("tools", []) if "tty" in ((t.get("parameters") or {}).get("properties") or {}))
         text, results = "", 0
         items = body.get("input", [])
         for m in items if isinstance(items, list) else []:
@@ -214,6 +218,7 @@ def main():
                     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "PI_OFFLINE": "1", "TAPE": tape, "AGENT": program}
                 ran = subprocess.run(["java", "-cp", classes, "Talk", agent, os.path.abspath(__file__), work, own, allows, words], env=env, capture_output=True, text=True, timeout=180)
                 print(" ", talk, ran.stdout.strip() or ran.stderr.strip())
+                if TYPES: sys.exit("Codex offers its model terminals: CodexWire has to switch that off")
                 places = [(work, "/work"), (own, "/agent-home"), (root, "/around"), (os.path.expanduser("~"), "/home/user"), (getpass.getuser(), "user"), (os.uname().nodename, "host")]
                 # OpenCode is spoken with in two forms; for the first, put `npx -y opencode-ai@1` on the path as opencode.
                 name = agent + ("1" if agent == "opencode" and version.startswith("1.") else "")

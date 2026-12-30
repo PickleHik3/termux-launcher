@@ -37,9 +37,9 @@ final class CodexWire extends AgentWire {
     }
 
     @NonNull @Override List<String> words() {
-        // Helpers of its own and goals work on after the turn, when nobody answers what they ask. Without unified_exec a
-        // command ends with its step: into one that runs on, Codex could type what nobody has seen.
-        return Arrays.asList("app-server", "--disable", "multi_agent", "--disable", "multi_agent_v2", "--disable", "goals", "--disable", "unified_exec");
+        // Helpers of its own and goals work on after the turn, when nobody answers what they ask. Without
+        // unified_exec_tty nothing it starts has a keyboard: into one that runs on, Codex would type without asking.
+        return Arrays.asList("app-server", "--disable", "multi_agent", "--disable", "multi_agent_v2", "--disable", "goals", "--disable", "unified_exec_tty");
     }
 
     @Override void open() throws IOException {
