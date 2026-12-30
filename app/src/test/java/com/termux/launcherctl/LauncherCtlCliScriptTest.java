@@ -492,6 +492,14 @@ public class LauncherCtlCliScriptTest {
         assertEquals("{\"text\":\"" + text.toString().replace("\n", "\\n") + "\"}", request.body);
     }
 
+    @Test
+    public void agentSessionsHelpPostsNothing() throws Exception {
+        Run help = run("p1", "agent", "session", "--help", "--agent", "claude", "--id", "s1");
+        assertEquals(0, help.code);
+        assertTrue(help.out, help.out.startsWith("launcherctl agent - "));
+        assertTrue(server.requests.isEmpty());
+    }
+
     /** A newline typed into a pane is Enter: only --enter presses that at the end. */
     @Test
     public void aLineFromStdinIsTypedWithoutItsEnd() throws Exception {

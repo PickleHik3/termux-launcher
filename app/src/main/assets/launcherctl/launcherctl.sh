@@ -1197,7 +1197,10 @@ case "$GROUP $SUB" in
   'window open') args "$OPEN_OPTIONS" window_open "$@" ;;
   'window '*) args '' window "$@" ;;
   'workspace '*) args 'json' workspace "$@" ;;
-  'agent session') agent_session "$@" ;;
+  'agent session')
+    case "${1:-}" in -h|--help) group_help agent; exit 0 ;; esac
+    agent_session "$@"
+    ;;
   'agent '*) args 'agent= pane=' agent "$@" ;;
   'notify ') args '~ title= id= urgency= pane= close=' notify "$@" ;;
   'progress ') args 'pane=' progress "$@" ;;

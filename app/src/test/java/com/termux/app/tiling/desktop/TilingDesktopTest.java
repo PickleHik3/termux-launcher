@@ -7526,6 +7526,22 @@ public class TilingDesktopTest {
         assertEquals(1, panes.windows().get(0).panes.size());
     }
 
+    @Test public void theApiSeesEveryWindowAWideViewShows() {
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(2000, 1200));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        for (String each : new String[] {"htop", "make"}) openFor(desktop, PaneRequest.window(Arrays.asList(each)), true);
+        idle();
+        int seen = 0;
+        List<com.termux.app.terminal.TrmxPanes.Window> windows =
+            new DesktopPanes(desktop, () -> false, () -> { }).windows();
+        for (com.termux.app.terminal.TrmxPanes.Window window : windows) if (window.panes.get(0).onScreen) seen++;
+        assertEquals(3, windows.size());
+        assertEquals(2, seen);
+    }
+
     @Test public void aPaneWithAFloatFocusedOpensInTheTiles() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

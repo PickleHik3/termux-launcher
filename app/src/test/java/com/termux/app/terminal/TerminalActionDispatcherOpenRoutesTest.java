@@ -172,6 +172,10 @@ public class TerminalActionDispatcherOpenRoutesTest {
         assertFalse(host.lastRequest.focus);
         assertEquals("the chat's own", workspace, open("caller", "assistant-7").getInt("workspace"));
         assertFalse(host.lastRequest.newWorkspace);
+        // A shell in tmux still names the pane tmux was started in, which has closed.
+        open("caller", "0b0f3c52-7d0e-4a53-9f0a-2f6f3a1c9d11");
+        assertTrue(host.lastRequest.focus);
+        assertFalse(host.lastRequest.newWorkspace);
     }
 
     @Test public void paneOpen_joinsTheWorkspaceTheAssistantMade() throws JSONException {

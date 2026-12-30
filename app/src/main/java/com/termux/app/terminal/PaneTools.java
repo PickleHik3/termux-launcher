@@ -217,14 +217,24 @@ final class PaneTools {
         return null;
     }
 
-    /** Who asks: a pane's id or a name; a shell that no pane shows, as a chat's own, asks for whoever opened it. */
+    /**
+     * Who asks: a pane's id or a name. A shell that no pane shows, as a chat's own, asks for whoever opened
+     * it; where nobody did it is a pane since closed, which a shell in tmux still names: as if none was given.
+     */
     @Nullable
     private static String caller(@NonNull TrmxPanes desktop, @NonNull JSONObject arguments) {
         String caller = text(arguments, "caller");
-        if (caller == null || find(desktop, caller) != null) return caller;
-        String opener = AgentPaneRegistry.getInstance().openerOf(caller);
-        return opener != null ? opener : caller;
+        while (caller != null && find(desktop, caller) == null) {
+            String opener = AgentPaneRegistry.getInstance().openerOf(caller);
+            if (opener == null) return SHELL_ID.matcher(caller).matches() ? null : caller;
+            caller = opener;
+        }
+        return caller;
     }
+
+    /** What a shell is called, and no program: {@link TerminalSession#mHandle}. */
+    private static final java.util.regex.Pattern SHELL_ID =
+        java.util.regex.Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
 
     /** The Workspace of the pane {@code caller} opened last that is still there, or null. */
     @Nullable

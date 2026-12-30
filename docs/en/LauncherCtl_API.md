@@ -203,11 +203,11 @@ running at all.
   `launcherctl` sends the folder it runs in.
 - `title` — the pane's name, shown in its title bar.
 - `focus` — `true` goes to the new pane; `false` leaves the user where they are, with their focus and a
-  pane in full screen as they were. The default is `true`, and `false` for a `caller` that no pane shows.
+  pane in full screen as they were. The default is `true`, and `false` for a program without a pane.
 - `from` — the pane it starts from: a new pane splits it, a new window stands right of its window. An
   unknown one is 404 `pane_not_found`.
 - `caller` — who is asking: the id of the pane the program runs in, or any name for a program with none.
-  It is what `from` defaults to when it is a pane in a Workspace; one that has gone is no error. What a
+  It is what `from` defaults to when it is a pane in a Workspace; one that has gone counts as none given. What a
   caller without a pane opens goes to the Workspace of the last pane it opened, and to a new one the first
   time; the Assistant's own terminal counts as its chat. `launcherctl` sends `$TERMUX_LAUNCHER_PANE`, else
   `$LAUNCHERCTL_CALLER`. Without `from` and `caller`
