@@ -468,10 +468,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             addView(marks, mp);
         }
 
-        void show(@NonNull String words, @NonNull int[] inks, boolean starts, boolean ends, boolean opens, @NonNull AssistantUi.Palette p) {
+        /** {@code says}: what the marks' colours say, for the ear. */
+        void show(@NonNull String words, @Nullable String says, @NonNull int[] inks, boolean starts, boolean ends, boolean opens, @NonNull AssistantUi.Palette p) {
             AssistantUi.meta(label, p.onSurfaceVariant);
             chevron.setColorFilter(p.onSurfaceVariant);
             label.setText(words);
+            label.setContentDescription(says == null ? null : words + ". " + says);
             marks.show(inks);
             float[] radii = cardCorners(this, starts, ends, opens);
             ground(this, p.stepLook, 0, radii);
@@ -786,7 +788,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
             boolean ends = r.ends && r.text.isEmpty();
             ground(thinkingCard, p.stepLook, 0, CARD_DP, r.starts, ends);
-            thinkingHeader.show(thinkingLabel(thinkingHeader.getContext(), r), NO_MARKS, r.starts, ends, false, p);
+            thinkingHeader.show(thinkingLabel(thinkingHeader.getContext(), r), null, NO_MARKS, r.starts, ends, false, p);
             thinkingHeader.setBackground(null);
             AssistantUi.bodySmall(thinkingText, p.onSurfaceVariant);
             applyThinkingOpen(r);
@@ -1453,7 +1455,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 int[] inks = inks(job, p, !unfolded);
                 int told = inks.length == 0 ? job.counted() : inks.length;
                 fold.show(job.ran() == 0 ? context.getString(R.string.assistant_job_refused)
-                    : context.getResources().getQuantityString(R.plurals.assistant_job_steps, told, told), inks, r.starts, r.ends && shown == 0, r.opensUnder && shown == 0, p);
+                    : context.getResources().getQuantityString(R.plurals.assistant_job_steps, told, told), touched(job, p) ? context.getString(R.string.assistant_step_own) : null, inks, r.starts, r.ends && shown == 0, r.opensUnder && shown == 0, p);
                 fold.setOpen(unfolded);
             }
             for (int i = 0; i < shown; i++) {
@@ -1473,6 +1475,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             open.setText(r.jobGoesTo != null ? context.getString(R.string.assistant_job_go, r.jobGoesTo) : context.getString(R.string.assistant_job_open));
             open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.secondaryContainer));
             open.setTextColor(p.onSecondaryContainer);
+        }
+
+        /** Whether a step in it touched something of the user's; one that lost something stands on its own and says so. */
+        private static boolean touched(@NonNull AssistantJob job, @NonNull AssistantUi.Palette p) {
+            for (AssistantJob.Step step : job.steps) if (AssistantStepLook.of(step, p).says == R.string.assistant_step_own) return true;
+            return false;
         }
 
         /** The colour of each step a fold tells of; {@code apart}: those that lost something stand on their own. */

@@ -419,8 +419,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private long written, writtenIn;
     /** The page just came: what it asks stood there already. */
     private boolean arrives;
-    /** The question that was asked last. */
-    @Nullable private String ticked;
+    /** The questions that were felt, or stood there already: going from one chat to another and back is no news. */
+    private final java.util.Set<String> ticked = new java.util.HashSet<>();
     /** The chat whose rows are shown. */
     private long rowsOf;
     /** What stands beside the face, as last shown. */
@@ -496,8 +496,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             chatView.setAsked(snap.generatingId, snap.job.steps.size() - 1);
             String question = snap.generatingId + "." + snap.job.steps.size();
             // Felt once, by who has the page before them.
-            if (!question.equals(ticked) && shown && !arrives && page.hasWindowFocus()) page.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
-            ticked = question;
+            if (ticked.add(question) && shown && !arrives && page.hasWindowFocus()) page.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
         }
         arrives = false;
         makeRoomToAnswer(snap);

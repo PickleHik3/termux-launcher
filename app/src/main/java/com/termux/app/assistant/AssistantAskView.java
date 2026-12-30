@@ -54,7 +54,7 @@ final class AssistantAskView extends LinearLayout {
     private static final int GROUND_INSET_DP = 5, GROUND_RADIUS_DP = 20;
     /** How far in from its sides the buttons stand, dp. */
     static final int SIDE_DP = GROUND_INSET_DP + 10;
-    private static final int MARK_DP = 20;
+    private static final int MARK_DP = 20, WORDS_DOWN_DP = 2;
     private static final float ANSWER_SP = 14f;
     /** The next question comes in the last one's place: taps meant for that one do nothing yet. */
     private static final long READ_MS = 700L;
@@ -86,7 +86,7 @@ final class AssistantAskView extends LinearLayout {
         LinearLayout words = new LinearLayout(context);
         words.setOrientation(VERTICAL);
         // The first line's middle is the icon's.
-        words.setPadding(0, AssistantUi.dp(context, 2), 0, 0);
+        words.setPadding(0, AssistantUi.dp(context, WORDS_DOWN_DP), 0, 0);
         place = AssistantUi.text(context);
         LayoutParams pp = wide();
         pp.bottomMargin = AssistantUi.dp(context, 2);
@@ -230,6 +230,9 @@ final class AssistantAskView extends LinearLayout {
         boolean low = isLow();
         int side = AssistantUi.dp(this, SIDE_DP);
         setPadding(side, AssistantUi.dp(this, GROUND_INSET_DP + (low ? 6 : 10)), side, AssistantUi.dp(this, GROUND_INSET_DP + (low ? 2 : 5)));
+        // Beside the first line, however large the words are.
+        android.graphics.Paint.FontMetrics first = (place.getVisibility() == VISIBLE ? place : command).getPaint().getFontMetrics();
+        mark.setTranslationY(Math.max(0f, AssistantUi.dp(this, WORDS_DOWN_DP) + (first.descent - first.ascent - AssistantUi.dp(this, MARK_DP)) / 2f));
         ((LayoutParams) answers.getLayoutParams()).topMargin = AssistantUi.dp(this, low ? 2 : 6);
         block.leastPx = AssistantUi.dp(this, low ? LEAST_LOW_DP : LEAST_DP);
         block.setFadingEdgeLength(AssistantUi.dp(this, low ? 7 : 28));

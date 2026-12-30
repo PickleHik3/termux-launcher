@@ -142,7 +142,7 @@ public final class AssistantRows {
                 && durationMs == r.durationMs && ttftMs == r.ttftMs && tokens == r.tokens
                 && thinking.equals(r.thinking) && thinkingMs == r.thinkingMs && thinkingLive == r.thinkingLive
                 && cardSignature.equals(r.cardSignature) && inFold == r.inFold && pictures.equals(r.pictures)
-                && starts == r.starts && ends == r.ends && face == r.face;
+                && starts == r.starts && ends == r.ends && face == r.face && opensUnder == r.opensUnder;
         }
 
         /** Its last step waits for the user's word, which the field asks for. */

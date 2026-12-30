@@ -133,6 +133,24 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     AssistantThreadRide(@NonNull RecyclerView thread) {
         this.thread = thread;
         thread.setClipChildren(false);
+        thread.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
+            @Override public void onChildViewAttachedToWindow(@NonNull View row) { }
+
+            // It may come back as it is, or as another row, when nothing moves any more.
+            @Override public void onChildViewDetachedFromWindow(@NonNull View row) {
+                rest(row);
+            }
+        });
+    }
+
+    /** Every piece in {@code view} stands in its place, whole. */
+    private static void rest(@NonNull View view) {
+        if (view.getTag(R.id.assistant_piece) != null) {
+            show(view, 0f, 0, 0, 1f);
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) rest(group.getChildAt(i));
+        }
     }
 
     /** Names a piece; its parents let it be drawn outside of them. */
@@ -182,6 +200,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             before.put(nameOf(piece), new Seen(top, top + (clip == null ? piece.getHeight() : clip.bottom)));
         }
         if (!goes || pieces.isEmpty()) return;
+        ghosts.clear();
         picture = Bitmap.createBitmap(thread.getWidth(), height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(picture);
         for (int i = 0; i < thread.getChildCount(); i++) {

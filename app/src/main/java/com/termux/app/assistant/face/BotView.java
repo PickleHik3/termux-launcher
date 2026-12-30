@@ -42,7 +42,6 @@ final class BotView extends View implements BotDirector.Sink {
     /** Each dot's step, -1 for one like the sheet's. */
     private final byte[] stepOf = new byte[BotRaster.CELLS];
     @Nullable private float[] coverage, head;
-    /** Where the small face's head has turned after its eyes, cells. */
     /** 1 with the face lit, 0 with its dots like any other's. */
     private float light = 1f;
     /** The same for a place with no room for a face ({@link DotSheetView#standAt}). */

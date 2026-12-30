@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.assistant.agent.Risk;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -235,6 +237,30 @@ public class AssistantInboxTest {
         assertFalse(AssistantInboxRow.answeredHere(inbox.rows(ends).get(0)));
         asks(5, 52, "cd a\nrm -r b");
         assertFalse(AssistantInboxRow.answeredHere(inbox.rows(ends).get(0)));
+    }
+
+    /** The same red as in its chat, and the same words for the ear. */
+    @Test
+    public void whatLosesSomethingIsRedInTheListToo() {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).get();
+        activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        AssistantUi.Palette p = AssistantUi.Palette.read(new android.view.View(activity));
+        String hard = activity.getString(com.termux.R.string.assistant_step_lose);
+        for (Risk risk : new Risk[] {Risk.DESTRUCTIVE, Risk.OVERWRITE}) {
+            runner.answering(5, 50);
+            runner.job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false, AssistantJob.Kind.PROGRAM, risk, -1, false);
+            inbox.onMessageChanged(5, 50);
+            AssistantInboxRow row = new AssistantInboxRow(activity, null);
+            row.bind(new AssistantInboxRow.Shown(inbox.rows(ends).get(0), "Tidy", null, false), "", p);
+            ArrayList<android.view.View> found = new ArrayList<>();
+            row.findViewsWithText(found, activity.getString(com.termux.R.string.assistant_job_run), android.view.View.FIND_VIEWS_WITH_TEXT);
+            int fill = 0;
+            for (android.view.View view : found) {
+                if (view instanceof com.google.android.material.button.MaterialButton) fill = view.getBackgroundTintList().getDefaultColor();
+            }
+            assertEquals(risk == Risk.DESTRUCTIVE, fill == p.stepLoseInk);
+            assertEquals(risk == Risk.DESTRUCTIVE, row.getContentDescription().toString().contains(hard));
+        }
     }
 
     // ---------------------------------------------------------------------------------- notifications

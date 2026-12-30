@@ -199,9 +199,12 @@ final class AssistantInboxRow extends LinearLayout {
         AssistantUi.setVisible(answers, here);
         AssistantUi.setVisible(chevron, row.needs && !here && !next.inDock);
         chevron.setColorFilter(p.onSurfaceVariant);
-        AssistantUi.tonal(run, p);
+        // As the question in the chat has it: red for the eye, words for the ear.
+        boolean loses = row.asked != null && row.asked.what.loses();
+        if (loses) AssistantUi.filledToLose(run, p);
+        else AssistantUi.tonal(run, p);
         AssistantUi.tonal(refuse, p);
-        setContentDescription(title.getText() + ", " + when + ", " + says.getText());
+        setContentDescription(title.getText() + ", " + when + ", " + (loses ? c.getString(R.string.assistant_step_lose) + ". " : "") + says.getText());
     }
 
     private android.graphics.drawable.Drawable dot(int color) {

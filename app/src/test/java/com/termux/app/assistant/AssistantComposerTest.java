@@ -268,7 +268,6 @@ public class AssistantComposerTest {
         assertTrue("Run is not the button it always is", fills[0] != fills[1]);
     }
 
-    /** The developer: "i absolutely do not like wasted rows". A line stands over the command only to name a place. */
     /** Whether an app may be used is asked with who gets to see it, and each time: there is no "always". */
     @Test
     public void aQuestionAboutAnAppSaysWhoSeesItAndHasTwoAnswers() {
@@ -289,6 +288,7 @@ public class AssistantComposerTest {
         }
     }
 
+    /** The developer: "i absolutely do not like wasted rows". A line stands over the command only to name a place. */
     @Test
     public void aShortQuestionIsItsCommandAndOneRowOfAnswers() {
         AssistantComposer c = composer();

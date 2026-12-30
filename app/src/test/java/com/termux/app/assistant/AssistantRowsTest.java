@@ -120,6 +120,8 @@ public class AssistantRowsTest {
         assertTrue(!rows.get(2).ends && !rows.get(3).starts && !rows.get(3).ends);
         assertEquals("Done.", rows.get(4).text);
         context.terminalAt = 9L;
+        List<AssistantRows.Row> closed = build(Arrays.asList(user(1, "look"), worked("I look. Done.", AssistantMessage.STATE_COMPLETE, job)), -1, context);
+        assertFalse("its card is drawn again when only the terminal goes", rows.get(2).equals(closed.get(2)));
         for (AssistantRows.Row row : build(Arrays.asList(user(1, "look"), worked("I look. Done.", AssistantMessage.STATE_COMPLETE, job)), -1, context)) {
             assertTrue(row.type != AssistantRows.Type.TERMINAL);
         }

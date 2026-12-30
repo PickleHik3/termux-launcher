@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.animation.ValueAnimator;
@@ -23,6 +24,7 @@ import org.robolectric.shadows.ShadowValueAnimator;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** What is seen of the chat's bubbles from frame to frame, after something in it changed. */
@@ -250,6 +252,25 @@ public class AssistantThreadRideTest {
         // Only that one: a phone that draws few frames is not slowed down in each.
         long from = ride.clock(now);
         assertEquals(300L, ride.clock(now + 300) - from);
+    }
+
+    /** A row that leaves in mid-move is kept for later: it comes back when nothing moves. */
+    @Test
+    public void whatLeavesInMidMoveIsLeftAtRest() {
+        answer(100);
+        frame(0);
+        frame(32);
+        List<View> left = Arrays.asList(piece("u0"), piece("a"));
+        assertTrue(left.get(0).getTranslationY() > 1f && left.get(1).getAlpha() < 1f);
+        names.clear();
+        heights.clear();
+        layOut();
+        for (View view : left) {
+            assertNull(view.getParent());
+            assertEquals(0f, view.getTranslationY(), 0f);
+            assertEquals(1f, view.getAlpha(), 0f);
+            assertNull(view.getClipBounds());
+        }
     }
 
     @Test

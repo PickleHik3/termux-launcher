@@ -14,6 +14,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.termux.app.assistant.agent.Risk;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -623,6 +625,28 @@ public class AssistantChatViewTest {
             layout(chat, w, h);
             assertEquals(open ? 27 : 3, chat.adapter().getItemCount());
             assertEquals(top, chat.thread().getLayoutManager().findViewByPosition(1).getTop());
+        }
+    }
+
+    /** The marks on a fold are colours: what they tell of is said too. */
+    @Test
+    public void aFoldSaysThatItTouchedSomethingOfTheUsers() {
+        for (Risk risk : new Risk[] {Risk.OVERWRITE, Risk.READ}) {
+            AssistantChatView chat = attached();
+            float d = chat.getResources().getDisplayMetrics().density;
+            AssistantJob job = AssistantJob.NONE;
+            for (int i = 0; i < 5; i++) {
+                job = job.with("edit", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PROGRAM, i == 2 ? risk : Risk.READ, 4, false);
+            }
+            chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "tidy"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
+                "So.\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson())), -1, new AssistantRows.Context()));
+            layout(chat, Math.round(360 * d), Math.round(700 * d));
+            String steps = chat.getResources().getQuantityString(com.termux.R.plurals.assistant_job_steps, 5, 5);
+            ArrayList<View> found = new ArrayList<>();
+            chat.thread().findViewsWithText(found, steps, View.FIND_VIEWS_WITH_TEXT);
+            assertEquals(1, found.size());
+            CharSequence said = found.get(0).getContentDescription();
+            assertEquals(risk == Risk.READ ? null : steps + ". " + chat.getContext().getString(com.termux.R.string.assistant_step_own), said == null ? null : said.toString());
         }
     }
 
