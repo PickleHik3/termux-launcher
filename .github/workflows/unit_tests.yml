@@ -7,8 +7,7 @@ name: Unit tests
 # the default branch. It skips a night whose v2-redesign head was already tested.
 # scripts/merge-gated.sh runs only the contract tests and the patterns a merge names, so this is
 # what notices two merges that pass alone and fail together. scripts/unit-tests-status.sh reads
-# the result back for merge-gated.sh and cut-prerelease.sh. dev and pre run the same suite inside
-# debug_build.yml.
+# the result back for merge-gated.sh and cut-prerelease.sh, which starts a run for a drop whose base has none.
 on:
   workflow_dispatch:
 

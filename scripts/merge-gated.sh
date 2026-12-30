@@ -21,8 +21,9 @@
 #         worktree; the log's path is printed.
 # Exit 2: conflicts, not merged. Merge the branch named in the output into BRANCH in its own
 #         worktree, resolve, commit, have that commit reviewed, then run this again.
-# Exit 3: a pre-release drop is cut from this branch and not published (its vX.Y.Z-pre.N tag is
-#         here and not on origin). A merge now is left out of that drop unless it is cut again,
+# Exit 3: a pre-release drop is cut from this branch and not on its way out (its vX.Y.Z-pre.N tag is
+#         here, and origin has neither the tag nor the branch cut/<tag> that it is built from). A merge
+#         now is left out of that drop unless it is cut again,
 #         so nothing was merged: ask the developer whether this goes in the drop. With their
 #         yes, run again with CUT_OK=1 and tell the session that is cutting; an abandoned cut
 #         goes with scripts/cut-prerelease.sh --discard.
@@ -149,8 +150,8 @@ stop_for_a_cut() {
     if [ -n "$cut" ] && [ "${CUT_OK:-}" != 1 ]; then
         cut_base=$(git tag -l --format='%(contents:body)' "$cut" | sed -n 's/^base: .* \([0-9a-f]\{40\}\)$/\1/p')
         if [ -n "$cut_base" ] && git merge-base --is-ancestor "$cut_base" "$base" 2> /dev/null; then
-            timeout 20 git ls-remote --exit-code --tags origin "refs/tags/$cut" > /dev/null 2>&1 9>&-
-            # 2 is "origin has no such tag"; any other failure is the network's, and the push reports it.
+            timeout 20 git ls-remote --exit-code origin "refs/tags/$cut" "refs/heads/cut/$cut" > /dev/null 2>&1 9>&-
+            # 2 is "origin has neither"; any other failure is the network's, and the push reports it.
             if [ $? -eq 2 ]; then
                 echo "$cut is cut from $here and not published: $branch was NOT merged." >&2
                 sed -n '/^# Exit 3:/,/--discard\.$/p' "$SELF" | sed 's/^# *//' >&2

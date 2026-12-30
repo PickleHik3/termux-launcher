@@ -88,7 +88,12 @@ dependencies {
 // Experimental libghostty-vt terminal core, only with -Pghostty=true: builds the pinned library and
 // its JNI shim into build/ghostty/jniLibs for arm64-v8a and x86_64 (see ghostty/build-libghostty.sh).
 // Other builds, armeabi-v7a and CI carry no native core and always use the Java one.
-if ((project.findProperty('ghostty') ?: 'false').toString() == 'true') {
+// -PnativeLibs=<dir> takes <dir>/ghostty/<abi>/libtermux-ghostty.so as it is (see app/build.gradle).
+if (project.findProperty('nativeLibs')) {
+    def built = rootProject.file("${project.findProperty('nativeLibs')}/ghostty")
+    if (!new File(built, 'arm64-v8a/libtermux-ghostty.so').isFile()) throw new GradleException("no Ghostty library in $built")
+    android.sourceSets.main.jniLibs.srcDirs += built
+} else if ((project.findProperty('ghostty') ?: 'false').toString() == 'true') {
     def ghosttyScript = file('ghostty/build-libghostty.sh')
     def ghosttyJniLibs = layout.buildDirectory.dir('ghostty/jniLibs').get().asFile
     def ghosttyHostLib = layout.buildDirectory.dir('ghostty/host').get().asFile
