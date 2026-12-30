@@ -37,15 +37,17 @@ final class CodexWire extends AgentWire {
     }
 
     @NonNull @Override List<String> words() {
-        // Helpers of its own and goals work on after the turn, when nobody answers what they ask.
-        return Arrays.asList("app-server", "--disable", "multi_agent", "--disable", "multi_agent_v2", "--disable", "goals");
+        // Helpers of its own and goals work on after the turn, when nobody answers what they ask. Without unified_exec a
+        // command ends with its step: into one that runs on, Codex could type what nobody has seen.
+        return Arrays.asList("app-server", "--disable", "multi_agent", "--disable", "multi_agent_v2", "--disable", "goals", "--disable", "unified_exec");
     }
 
     @Override void open() throws IOException {
         out.send(json("id", HELLO, "method", "initialize", "params",
             json("clientInfo", json("name", "termux_launcher", "title", "Termux Launcher", "version", "2"))));
         out.send(json("method", "initialized"));
-        JSONObject about = json("cwd", start.folder.getPath(), "approvalPolicy", "untrusted", "sandbox", "workspace-write");
+        // Signed in with ChatGPT it would have a model of its own say yes in the user's place.
+        JSONObject about = json("cwd", start.folder.getPath(), "approvalPolicy", "untrusted", "approvalsReviewer", "user", "sandbox", "workspace-write");
         if (start.model != null) AgentCall.put(about, "model", start.model);
         if (start.session != null) AgentCall.put(about, "threadId", start.session);
         out.send(json("id", THREAD, "method", start.session == null ? "thread/start" : "thread/resume", "params", about));
@@ -167,6 +169,8 @@ final class CodexWire extends AgentWire {
         switch (method) {
             case "item/commandExecution/requestApproval":
             case "item/fileChange/requestApproval":
+                // Something else than the item's own command, such as keys for one that runs: what it names is not what it asks.
+                if (!about.optString("kind", "command").equals("command")) return json("decision", "decline");
                 List<AgentCall> calls = items.get(id);
                 if (calls == null) {
                     // Nothing says what it would do, unless the question itself does.

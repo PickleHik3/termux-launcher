@@ -24,7 +24,9 @@ user; two at once on phones with up to 6 GB, four above; behind a switch on the 
    recorded from the real programs (`scripts/agent-links/record.py`), and the tests play it back.
 3. **Its steps are judged as the Assistant's are.** The same rules say what is asked, and "Ask before" holds for it too;
    what never runs from a chat never runs from an agent. The question names the agent and goes to the user. Whoever started
-   it cannot answer it. The agent's own settings may allow more: the link has it ask all the same.
+   it cannot answer it. The agent's own settings may allow more: the link has it ask all the same, for the tools of MCP
+   servers too. Codex could answer in the user's place with a model of its own, and type into a program that runs on; the
+   link switches off both.
 4. **Four tools**: `agent_start`, `agent_status`, `agent_send`, `agent_stop`. An agent that was started this way gets none
    of them, nor does a chat in the sandbox, which they would reach around.
 5. **An answer that gave work away is done when that work is.** It waits, at no cost, until one of its agents ends or the

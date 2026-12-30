@@ -145,6 +145,23 @@ public class AgentLinkTest {
     }
 
     @Test
+    /** Keys for a program that runs come with that program's command: allowing it again would allow whatever they say. */
+    @Test
+    public void codexTypesNothingIntoWhatRuns() throws Exception {
+        CodexWire wire = new CodexWire(new AgentWire.Start(new File("/work"), null, null, 0));
+        List<JSONObject> told = new ArrayList<>();
+        wire.out = told::add;
+        Notes notes = new Notes(true);
+        wire.read(new JSONObject("{\"method\":\"item/started\",\"params\":{\"item\":{\"id\":\"i\",\"type\":\"commandExecution\",\"command\":\"bash\"}}}"), notes);
+        for (String kind : new String[] {"command", "writeStdin", "humanCommand"}) {
+            wire.read(new JSONObject("{\"id\":1,\"method\":\"item/commandExecution/requestApproval\",\"params\":{\"itemId\":\"i\",\"command\":\"bash\",\"kind\":\"" + kind + "\"}}"), notes);
+        }
+        List<String> decisions = new ArrayList<>();
+        for (JSONObject each : told) decisions.add(each.getJSONObject("result").getString("decision"));
+        assertEquals(Arrays.asList("accept", "decline", "decline"), decisions);
+        assertEquals(Arrays.asList("begins bash bash", "asks bash bash"), notes.events);
+    }
+
     public void openCodeIsAskedForEachStep() throws Exception {
         makes(CodingAgent.OPENCODE, null, "begins bash ls -la", "asks bash ls -la", "ends 0",
             "begins bash echo hi > made.txt && rm -f gone.txt", "asks bash echo hi > made.txt && rm -f gone.txt", "ends 0",
