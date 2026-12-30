@@ -3,12 +3,14 @@ package com.termux.app.assistant.agent;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class AgentTranscriptTest {
@@ -35,6 +37,44 @@ public class AgentTranscriptTest {
         t.addAssistant("", List.of(call("b", "{\"command\":\"two\"}")), null);
         t.addResult("b", long_('y'));
         return t;
+    }
+
+    @Test
+    public void anOldChatsLongResultsKeepTheirEndsAndNothingElseChanges() throws Exception {
+        List<String> kept = new ArrayList<>();
+        AgentTranscript t = new AgentTranscript();
+        t.addUser("first");
+        t.keepWith(message -> kept.add(message.toString()));
+        t.addAssistant("", List.of(call("a", "{\"command\":\"" + long_('c') + "\"}")), null, 900);
+        t.addResult("a", "first\n" + long_('x') + "\nlast");
+        t.addAssistant("", List.of(call("b", "{}")), null);
+        t.addResult("b", "short");
+        t.addAssistant(long_('w'), List.of(), null, 9000);
+
+        List<String> made = AgentTranscript.shortened(kept);
+        String cut = new JSONObject(made.get(1)).getString("content");
+        assertEquals("a", new JSONObject(made.get(1)).getString("tool_call_id"));
+        assertTrue(cut, cut.startsWith("first\nxxx") && cut.endsWith("xxx\nlast") && cut.contains("characters are no longer kept"));
+        assertTrue(cut.length() < 2200);
+        assertNull(made.get(2));
+        assertNull(made.get(3));
+        // The calls and the words stay; how long the chat was then says nothing now.
+        for (int i : new int[] {0, 4}) {
+            JSONObject before = new JSONObject(kept.get(i));
+            before.remove("_tai_tokens");
+            assertEquals(before.toString(), made.get(i));
+        }
+        kept.set(1, made.get(1));
+        assertNull(AgentTranscript.shortened(kept));
+    }
+
+    /** A character of two halves is never cut in two. */
+    @Test
+    public void aLongLineIsCutBetweenCharacters() throws Exception {
+        String faces = "x" + "\uD83D\uDE00".repeat(4000);
+        String cut = new JSONObject(AgentTranscript.shortened(List.of(new JSONObject().put("role", "tool").put("content", faces)
+            .toString())).get(0)).getString("content");
+        assertEquals(cut, new String(cut.getBytes("UTF-8"), "UTF-8"));
     }
 
     @Test

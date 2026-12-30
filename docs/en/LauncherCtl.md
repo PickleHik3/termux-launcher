@@ -1,33 +1,40 @@
 # launcherctl
 <!-- asked: how do I control the launcher from a shell script | launcherctl command not found in my terminal | open apps from command line -->
 
-`launcherctl` drives the launcher from a shell: open apps, open and drive panes and windows, post
-notifications, report progress, use the clipboard, read notification history, raise or lower
-the keyboard, and reach a few phone functions (vibration, the torch, the battery, volume, toasts and
-the wallpaper). It is installed in `$PREFIX/bin` when the launcher starts, and works from any
-shell, script or coding agent on the phone. For local AI models the companion command is `tai`;
-see [On-device AI](On_Device_AI.md).
+`launcherctl` drives the launcher from a shell: open apps, open and drive panes and windows, go to a
+Workspace, post notifications, use the clipboard, change settings, and reach a few phone functions
+(vibration, the torch, the battery, volume, the wallpaper). It is installed in `$PREFIX/bin` when the
+launcher starts, and works from any shell or script on the phone. Coding agents and the
+[Assistant](On_Device_AI.md#let-the-assistant-run-commands) use it to work in the launcher; you may never need more than
+`launcherctl launch`. For local AI models the companion command is `tai`; see
+[On-device AI](On_Device_AI.md).
 
 ## How it works
 <!-- asked: how do I find my launcherctl endpoint and token | launcherctl gave me an error pane_not_found | check launcherctl help -->
 
+- `launcherctl --help` lists every command. `launcherctl <command> --help` (for example
+  `launcherctl pane --help`) says what one takes and what it answers. A command that needs more words,
+  run without them, prints the same help and does nothing.
+- A command prints JSON, or lines of text where its help says so. It exits 0 when it worked, 1 when the
+  launcher refused (the reason is in `code` and `message`), and 2 when the command line was wrong.
+- Text that starts with a dash goes after `--`.
 - It talks to the launcher's local server, using the address and token in `~/.launcherctl/endpoint`
-  and `~/.launcherctl/token`. If they are missing, open the launcher once.
-- The launcher only has to be running, not on screen. A command that needs the screen says so.
-- Output is JSON. On an error it prints the server's answer (such as `not_owned` or
-  `pane_not_found`) and exits 1; a mistake in the command line exits 2.
-- `launcherctl --help` prints the full usage, and `launcherctl <group> --help` (for example
-  `launcherctl pane --help`) one group's commands, flags and what they do. A group that needs a
-  command, run without one, prints the same help and exits 2 instead of doing anything. The HTTP
-  routes behind each command are in [LauncherCtl API](LauncherCtl_API.md).
+  and `~/.launcherctl/token`. If they are missing, open the launcher once. The launcher has to be
+  running, not on the screen; a command that needs the screen says so. The HTTP routes are in
+  [LauncherCtl API](LauncherCtl_API.md).
 
-**The ownership rule.** A pane or window opened through `launcherctl` belongs to the opener:
-`write`, `read`, `wait`, `resize` and `close` only work on panes and windows opened this way.
-`list`, `current`, `get` and `focus` work on every pane. Your own shells cannot be typed into or
-read by a script.
+**Workspaces, windows and panes.** A Workspace is a numbered screen, a row of windows. A window is one
+screenful of panes. A pane is one terminal or Linux app. A pane has an `id` and a short `number`, and
+the commands take either. A window's id is the number of its first pane.
 
-Commands that report about "this pane" (`agent`, `notify`, `progress`) use `$TERMUX_LAUNCHER_PANE`,
-which every launcher shell has, unless `--pane ID` names another.
+**What a script may touch.** `write`, `read`, `wait` and `close` work only on panes that were opened with
+`launcherctl`: a script cannot type into your own terminals or read them. Looking, going to a pane and
+resizing one work on every pane. **Settings → Workspace → Windows & panes → Let programs and agents
+control panes** switches it all off.
+
+**This pane.** Every terminal in the launcher has its pane's id in `$TERMUX_LAUNCHER_PANE`. `pane open` and
+`window open` start from it, and `agent`, `notify` and `progress` report for it unless `--pane ID` names
+another.
 
 ## launch
 <!-- asked: how do I open whatsapp from the command line | launcherctl launch did not find my app | start an app -->
@@ -36,11 +43,26 @@ which every launcher shell has, unless `--pane ID` names another.
 launcherctl launch <app name, package, or activity>
 ```
 
-Opens an Android app, matched by name, package or activity; exact matches rank first. A Linux app
-from the drawer opens on [the Linux display](X11_Display.md).
+Opens the app that matches best by name, package or activity. When several match equally well it opens
+none, answers `ambiguous` and lists them. A Linux app from the drawer opens on
+[the Linux display](X11_Display.md).
 
 ```sh
 launcherctl launch whatsapp
+```
+
+## apps
+<!-- asked: how do I list installed apps from the shell | which name does launcherctl launch want | find an app's package name -->
+
+```text
+launcherctl apps [QUERY] [--json]
+```
+
+Lists the apps in the drawer, one per line: the name, a tab, and the id `launch` takes. `QUERY` keeps
+those with these words in their name or package.
+
+```sh
+launcherctl apps mail
 ```
 
 ## action
@@ -56,91 +78,126 @@ edit mode or Settings, change the focused pane's size. `list` prints one action 
 tabs: its id, its name in the palette, and `NAME=` for each value it takes. The launcher has to be on
 screen.
 
-Not every action is open to a script. Closing a pane, pasting, copying or sharing a terminal's text,
+A script may not run every action. Closing a pane, pasting, copying or sharing a terminal's text,
 dictation, restarting the phone and a few more are refused with `needs_user`: pick those in the
 palette yourself. New panes and windows are refused too, since [`pane open`](#pane) and
 [`window open`](#window) do that and give the script a pane of its own.
 
 ```sh
 launcherctl action run wall.widgets       # Home
-launcherctl action run workspace.go.2
+launcherctl action run overview.toggle
 launcherctl action list | grep -i drawer
+```
+
+## workspace
+<!-- asked: how do I go to a workspace from a script | launcherctl workspace_not_found | name a workspace from the shell -->
+
+```text
+launcherctl workspace list [--json]
+launcherctl workspace go N|NAME
+launcherctl workspace rename N|NAME NEW-NAME
+```
+
+`list` prints one line per Workspace, separated by tabs: its number, its name, how many windows and panes
+it has, and `current` for the one in front. `go` takes you there. `rename` with an empty name (`''`)
+takes the name away.
+
+A Workspace exists while something is in it. To make one, open a pane or a window with
+`--workspace new`, or with `--workspace NAME` for one with a name. Numbers move up when an earlier
+Workspace closes, so a script does better with a name.
+
+```sh
+launcherctl window open --workspace notes -- vim notes.md
+launcherctl workspace go notes
 ```
 
 ## pane
 <!-- asked: how do I open a new terminal pane | I cannot write to a pane I did not open | list open panes -->
 
 ```text
-launcherctl pane open [--cwd DIR] [--title NAME] [--tag TAG] [--no-focus] [--print-id]
-                      [--from ID] [--direction right|left|down|up]
-                      [--size 0.1-0.9 | --columns N | --rows N] [--] [CMD ARGS...]
+launcherctl pane open [options] [--] [CMD ARGS...]
 launcherctl pane current
-launcherctl pane get <id>
 launcherctl pane list
-launcherctl pane focus <id>
-launcherctl pane resize <id> --size 0.1-0.9 | --columns N | --rows N
-launcherctl pane write <id> [--enter] <text>      (or the text on stdin)
-launcherctl pane read <id> [--lines N]
-launcherctl pane wait <id> (--match TEXT | --regex RE) [--timeout MS] [--lines N]
-launcherctl pane close <id>
+launcherctl pane get ID
+launcherctl pane focus ID
+launcherctl pane resize ID --size 0.1-0.9 | --columns N | --rows N
+launcherctl pane write ID [--enter] [TEXT...]      (or the text on stdin)
+launcherctl pane read ID [--lines N] [--text]
+launcherctl pane wait ID --match TEXT | --regex RE [--timeout MS] [--lines N]
+launcherctl pane close ID
 ```
 
-- `open` splits a new pane off the pane the command runs in and prints its `id`. With a command it
-  runs that command in your login shell, and the shell stays when the command ends. It starts in
-  the folder the command runs in unless `--cwd` names another. `--no-focus` leaves the keyboard
-  where it is; `--tag` is a label `list` reports back; `--print-id` prints only the new pane's id,
-  one line, instead of the JSON, so `id=$(launcherctl pane open --print-id …)` needs no parsing.
-- Where the pane goes: it splits the focused tile, and Auto tile chooses the side and the size. `--from`,
-  `--direction`, `--size`, `--columns` and `--rows` are accepted and ignored. On Home, or with a
-  floating pane focused, `open` adds a new window instead.
-- Auto tile sizes the panes: `resize` is still accepted, and answers `no_split`.
-- `list` prints every window and pane. Each pane reports its `window`, whether it floats, and its
-  `geometry`: left, top, columns and rows in cells within its window. `list` also prints
-  `features`, what this launcher's pane commands can do (`info`, `wait` and `print-id` are the
-  newest), for a script that may meet an older launcher.
-- `current` prints the pane the command runs in, the way `get` prints any pane of the current
-  session: the record `list` has, plus its window. Outside a launcher pane (`$TERMUX_LAUNCHER_PANE`
-  unset) it says so and exits 2.
-- `write` types into the pane; `--enter` presses Enter after it. At most 16 KiB per call.
-- `read` prints the last lines of the pane, 60 by default, up to 500.
-- `wait` returns as soon as one of the pane's last lines (60 by default, `--lines` for more)
-  contains `TEXT`, or matches the regular expression `RE`, and prints that line as `text`. Text
-  already in the pane counts. It gives up after `--timeout` milliseconds, 30000 by default and at
-  most 300000, with `timeout`, or with `pane_not_running` when the pane's shell ends first; both
-  exit 1. A timeout does not mean the command did not run, only that the text did not appear: read
-  the pane before running it again.
+**`open`** splits the pane the command runs in. Where there is no room for another pane, the new one gets
+a window of its own. With a command it runs that in your login shell, and the shell stays when the
+command ends.
+
+| Option | What it does |
+| --- | --- |
+| `--direction right\|left\|down\|up` | The side the new pane takes; without it, across the longer side |
+| `--size 0.1-0.9` | Its part of the room, half by default. Or `--columns N`, or `--rows N` |
+| `--title NAME` | What its title bar says |
+| `--cwd DIR` | The folder it starts in, by default the one the command runs in |
+| `--from ID` | Split that pane instead |
+| `--workspace N\|NAME\|new` | Open it in that Workspace; a name there is none of makes one called so |
+| `--no-focus` | Stay where you are. `--focus`, the default in a terminal, goes to the new pane |
+| `--close` | Close the pane when the command ends. `--keep`, the default, keeps its shell |
+| `--tag TAG` | A label `list` shows with the pane |
+| `--print-id` | Print only the new pane's id |
+
+A program that has no pane of its own, such as the Assistant, gets a new Workspace for the first pane it
+opens, the next ones join it there, and you stay where you are.
+
+**`list`** prints every window of every Workspace with its panes. `current` and `get` print one pane and
+its window. A pane's record has its `id`, `number`, `kind` (`shell`, `linux_app` or `display`), `name`,
+`title`, `cwd`, `window`, `workspace`, `focused`, `visible`, `floating`, `columns`, `rows` and
+`geometry`, its place in the window in cells. A Linux app has a `number` and no `id`.
+
+**`resize`** gives a pane a part of the room it shares with its neighbour, or a width or height in cells. A
+pane that stands alone in that direction answers `no_split`.
+
+**`write`** types into the pane, and `--enter` presses Enter after the text. Every other word after the id is typed
+as it stands, dashes and all; a text that starts with a dash goes after `--`. From stdin the newlines at the
+end are left out. At most 16 KiB per call.
+
+**`read`** prints the pane's last lines, 60 by default and 500 at most, as `text` in JSON. With `--text` it
+prints just the lines.
+
+**`wait`** returns as soon as one of the pane's last lines contains `TEXT`, or matches the regular
+expression `RE`, and prints that line as `text`. Lines already there count. It gives up with `timeout`
+after `--timeout` milliseconds, 30000 by default and at most 300000, or with `pane_not_running` when
+the pane's shell ends first. After a timeout the command may still be running: read the pane before you
+run it again.
 
 ```sh
 id=$(launcherctl pane open --print-id --title tests --no-focus)
 launcherctl pane write "$id" --enter 'make test'
 launcherctl pane wait "$id" --regex 'passed|failed' --timeout 120000
-launcherctl pane read "$id" --lines 40
-launcherctl pane open --no-focus -- htop   # splits the focused pane
-launcherctl pane current | jq .pane.geometry                          # with jq installed
+launcherctl pane read "$id" --lines 40 --text
+launcherctl pane close "$id"
+launcherctl pane open --direction down --size 0.3 --no-focus -- htop
 ```
 
 ## window
 <!-- asked: how do I open a new full screen window | window close will not close my pane | open a window -->
 
 ```text
-launcherctl window open [--cwd DIR] [--title NAME] [--no-focus] [--print-id] [--] CMD ARGS...
+launcherctl window open [options] [--] [CMD ARGS...]
 launcherctl window list
-launcherctl window focus <id>
-launcherctl window close <id>
+launcherctl window focus ID
+launcherctl window close ID
 ```
 
-`open` opens a whole new full-size window with its own title, not a pane beside the one on screen.
-The command is required, and the window closes when it ends. `--cwd` is the folder it starts in,
-the folder the command runs in by default; `--no-focus` keeps the current window in front while
-the new one runs behind it. The `pane` commands reach the new window's pane by its `id` (also
-printed as `pane`); `--print-id` prints only that id.
+`open` makes a window with one pane, right of the window the command runs in, whatever **Auto tile** is set
+to. The window closes when its command ends; without a command it holds a shell. It takes the options of
+`pane open` but for `--direction` and the sizes, and here `--close` is the default. The `id` it prints is
+the pane's, for the `pane` commands; `windowId` is the window's.
 
-`list` prints the same windows and panes as `pane list`. `focus` brings a window to the front;
-`close` closes one opened with `window open`, and only while every pane in it was opened that way.
-Both take a window's `id` from `list`, or the `id` of any pane in it.
+`list` prints what `pane list` prints. `focus` goes to the window and the pane last used in it. `close`
+closes every pane in it, and only when all of them were opened with `launcherctl`. `ID` is a window's id
+from the list, or the id or number of any pane in it.
 
 ```sh
-id=$(launcherctl window open --print-id --title tlstore --no-focus -- tlstore)
+launcherctl window open --title monitor --no-focus -- htop
 ```
 
 ## agent
@@ -180,19 +237,18 @@ launcherctl notify --title Build '42 tests passed'
 ```
 
 ## progress
-<!-- asked: how do I report progress from a script | my pane still asks for attention after a failed build | progress ring -->
+<!-- asked: how do I mark a pane that failed | my pane still asks for attention after a failed build | progress from a script -->
 
 ```text
 launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]
 ```
 
-Reports how far a command has got, as the OSC 9;4 escape does. `error` marks the pane as needing
-you until you go to it. The percentage is kept with the pane, but 2.0 draws no progress ring for it.
-`error` and `paused` keep the last percentage when none is given. Always `clear` when the work is
-done.
+`error` marks this pane as needing you, until you go to it or a `clear`. The other states are kept with
+the pane, as the OSC 9;4 escape keeps them, and are shown nowhere: to say how far something is, print it
+in the pane or use [`notify`](#notify).
 
 ```sh
-launcherctl progress 42; launcherctl progress clear
+make || launcherctl progress error
 ```
 
 ## clipboard
@@ -319,6 +375,24 @@ otherwise. Long by default; `--short` for a brief one.
 
 ```sh
 launcherctl toast --short 'build done'
+```
+
+## root
+<!-- asked: how do I turn wifi off from a script | launcherctl root says root_unavailable | reboot the phone from the shell -->
+
+```text
+launcherctl root lock
+launcherctl root reboot [recovery|bootloader]
+launcherctl root wifi|data|airplane|dnd on|off
+```
+
+What Android lets only root do, on a phone with root access given to the launcher; without it they answer
+`root_unavailable`. `lock` turns the screen off. `dnd on` lets priority notifications through. `reboot`
+works only while **Let launcherctl restart the phone** is on, under **Settings → System → Permissions &
+services → Shizuku**.
+
+```sh
+launcherctl root wifi off
 ```
 
 ## motion-log

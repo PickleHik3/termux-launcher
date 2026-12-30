@@ -214,6 +214,57 @@ public final class AgentTranscript {
         return false;
     }
 
+    /** A result longer than this may be cut, and what is left of one that was is shorter. */
+    public static final int LONG_RESULT_CHARS = 4000;
+    private static final int END_CHARS = 1000;
+
+    /**
+     * The kept messages of a chat nobody used for long, with each long result of a tool cut to its first and last
+     * lines: null for a message that stays as it is, and null altogether when none was long.
+     */
+    @Nullable
+    public static List<String> shortened(@NonNull List<String> kept) {
+        List<String> out = new ArrayList<>(Collections.nCopies(kept.size(), null));
+        boolean cut = false;
+        for (int i = 0; i < kept.size(); i++) {
+            if (kept.get(i).length() <= LONG_RESULT_CHARS) continue;
+            JSONObject message = read(kept.get(i));
+            String text = message == null || !"tool".equals(message.optString("role")) ? "" : message.optString("content");
+            if (text.length() <= LONG_RESULT_CHARS) continue;
+            out.set(i, put(message, "content", ends(text)).toString());
+            cut = true;
+        }
+        if (!cut) return null;
+        // How long the chat was with the whole of them says nothing any more.
+        for (int i = 0; i < kept.size(); i++) {
+            if (out.get(i) != null || !kept.get(i).contains(MEASURED)) continue;
+            JSONObject message = read(kept.get(i));
+            if (message != null && message.remove(MEASURED) != null) out.set(i, message.toString());
+        }
+        return out;
+    }
+
+    @Nullable
+    private static JSONObject read(String json) {
+        try {
+            return new JSONObject(json);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    private static String ends(String text) {
+        int head = text.lastIndexOf('\n', END_CHARS), tail = text.indexOf('\n', text.length() - END_CHARS) + 1;
+        // A line longer than that is cut where it is, but never within a character.
+        if (head < END_CHARS / 2) head = Character.isLowSurrogate(text.charAt(END_CHARS)) ? END_CHARS - 1 : END_CHARS;
+        if (tail == 0 || tail > text.length() - END_CHARS / 2) {
+            tail = text.length() - END_CHARS;
+            if (Character.isLowSurrogate(text.charAt(tail))) tail++;
+        }
+        return text.substring(0, head) + "\n[... " + (tail - head) + " characters are no longer kept: this is an old chat ...]\n"
+            + text.substring(tail);
+    }
+
     /** Whether a kept message is the mark of a summary, which is no work of an answer's. */
     public static boolean isSummaryMark(@NonNull JSONObject kept) {
         return COMPACTION.equals(kept.optString("role"));

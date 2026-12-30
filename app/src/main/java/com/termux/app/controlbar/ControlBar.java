@@ -2143,9 +2143,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.dockModel.set(model);
     }
 
-    /** A chat of the Assistant's waits for the user: its button says so. */
-    void setChatsWait(boolean wait) {
-        mFeed.chatsWait.set(wait);
+    /** So many chats and agents wait for the user's answer: the Chats button says so. */
+    public void setChatsWait(int waiting) {
+        mFeed.chatsWait.set(waiting);
     }
 
     /** Who gives the Assistant's widget its face, and answers a tap on it. */

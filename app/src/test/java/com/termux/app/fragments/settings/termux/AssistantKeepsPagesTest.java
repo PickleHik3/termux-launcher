@@ -22,6 +22,7 @@ import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.assistant.AssistantChatStore;
 import com.termux.app.assistant.AssistantEngine;
+import com.termux.app.fragments.settings.SettingsValuePreference;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,7 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-/** AI › Assistant › Memory, Skills, Projects and Extensions. */
+/** AI › Assistant › Memory, Skills, Projects, Extensions and Storage. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class AssistantKeepsPagesTest {
@@ -107,6 +108,24 @@ public class AssistantKeepsPagesTest {
         PreferenceFragmentCompat page = open(AssistantExtensionsFragment.class, R.string.assistant_extensions_title);
         until(() -> page.findPreference(AssistantExtensionsFragment.KEY_SETUP) != null);
         assertNull(page.findPreference(AssistantExtensionsFragment.KEY_ADD));
+    }
+
+    @Test
+    public void storageShowsWhatIsKeptAndAnUpdatedPhoneKeepsItAll() throws Exception {
+        AssistantChatStore store = AssistantChatStore.getInstance(context);
+        long chat = store.createChat(1);
+        store.appendMessage(chat, "user", "Fix the test", "complete", 2);
+        AssistantEngine.getInstance(context).setKeepDays(0);
+        PreferenceFragmentCompat page = open(AssistantStorageFragment.class, R.string.assistant_storage_title);
+        until(() -> page.findPreference(AssistantStorageFragment.KEY_DELETE_CHATS).isEnabled());
+        assertEquals("12 B", ((SettingsValuePreference) page.findPreference("assistant_storage_chats")).getValue());
+        assertFalse(page.findPreference("assistant_storage_files").isEnabled());
+        ListPreference keep = page.findPreference(AssistantStorageFragment.KEY_KEEP);
+        assertEquals(context.getString(R.string.assistant_storage_keep_all), keep.getEntry());
+        assertTrue(keep.callChangeListener("7"));
+        until(() -> store.keepDays() == 7);
+        store.deleteChat(chat);
+        store.setKeepDays(30);
     }
 
     @Test

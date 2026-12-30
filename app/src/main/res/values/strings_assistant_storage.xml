@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › AI › Assistant › Storage, and the question before a chat is deleted. -->
+<resources>
+    <string name="assistant_storage_title">Storage</string>
+    <string name="assistant_storage_line">What it keeps on this phone.</string>
+    <string name="assistant_storage_total">The Assistant uses %1$s.</string>
+    <string name="assistant_storage_files">Files made in chats</string>
+    <string name="assistant_storage_chats">Chats</string>
+    <string name="assistant_storage_pictures">Pictures</string>
+    <string name="assistant_storage_output">Long output</string>
+    <string name="assistant_storage_mostly_tools">Tool output is most of it.</string>
+    <string name="assistant_storage_none">None</string>
+    <string name="assistant_storage_keep">Keep tool output</string>
+    <string name="assistant_storage_keep_30">30 days after a chat was last used</string>
+    <string name="assistant_storage_keep_7">7 days after a chat was last used</string>
+    <string name="assistant_storage_keep_all">Until I delete it</string>
+    <string name="assistant_storage_keep_note">Once a day, while the phone charges and isn’t in use, older tool output is cut to its first and last lines. Your questions, the answers and your files stay. Long output goes after 7 days, past 100 MB, or past 20 in one chat.</string>
+    <string name="assistant_storage_keep_all_note">Nothing is deleted by itself, but a chat keeps only its 20 newest long outputs.</string>
+    <string name="assistant_storage_delete_data">Delete all Assistant data</string>
+    <string name="assistant_storage_delete_data_line">Settings, keys, memory and skills stay.</string>
+    <string name="assistant_storage_delete_data_title">Delete all Assistant data?</string>
+    <string name="assistant_storage_delete_data_body">Chats: %1$s\nPictures: %2$s\nLong output: %3$s\n\nThis can’t be undone.</string>
+    <string name="assistant_storage_files_stay">The files made in them stay.</string>
+    <string name="assistant_storage_files_lede">Files the Assistant made in a chat’s own folder. They stay when the chat is deleted, unless you choose to delete them too.</string>
+    <string name="assistant_storage_pictures_lede">Copies of the pictures in your chats. The originals are not here.</string>
+    <string name="assistant_storage_output_lede">When a program prints more than the model can read, all of it is saved here.</string>
+    <string name="assistant_storage_nothing">Nothing here.</string>
+    <string name="assistant_storage_gone">Deleted chat</string>
+    <string name="assistant_storage_works">Working now</string>
+    <plurals name="assistant_storage_file_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <plurals name="assistant_storage_picture_count">
+        <item quantity="one">%1$d picture</item>
+        <item quantity="other">%1$d pictures</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_files_title">
+        <item quantity="one">Delete %1$d file?</item>
+        <item quantity="other">Delete %1$d files?</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_pictures_title">
+        <item quantity="one">Delete %1$d picture?</item>
+        <item quantity="other">Delete %1$d pictures?</item>
+    </plurals>
+    <plurals name="assistant_storage_more_files">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <string name="assistant_storage_chat_stays">The chat stays. This can’t be undone.</string>
+    <string name="assistant_storage_no_undo">This can’t be undone.</string>
+    <plurals name="assistant_delete_files_there">
+        <item quantity="one">Also delete %1$d file made there (%2$s)</item>
+        <item quantity="other">Also delete %1$d files made there (%2$s)</item>
+    </plurals>
+    <plurals name="assistant_delete_files_in_chats">
+        <item quantity="one">Also delete %1$d file made in chats (%2$s)</item>
+        <item quantity="other">Also delete %1$d files made in chats (%2$s)</item>
+    </plurals>
+    <string name="assistant_delete_files_uncounted">Also delete the files made there</string>
+    <string-array name="assistant_storage_keep_entries">
+        <item>@string/assistant_storage_keep_30</item>
+        <item>@string/assistant_storage_keep_7</item>
+        <item>@string/assistant_storage_keep_all</item>
+    </string-array>
+    <string-array name="assistant_storage_keep_values" translatable="false">
+        <item>30</item>
+        <item>7</item>
+        <item>0</item>
+    </string-array>
+</resources>

@@ -245,10 +245,9 @@ Workspaces are separate and stay as you saved them.
 ## Let programs open panes
 <!-- asked: how do I let a program open its own pane | a program closed a pane I was using | launcherctl pane -->
 
-Programs you run can open, switch and close panes of their own with `launcherctl pane`: beside or
-below the pane they run in, at a share of it, or as a full-size window. A program can type into,
-read, wait on, resize and close only the panes and windows it opened, never yours. See
-[launcherctl](LauncherCtl.md).
+Programs you run can open, switch and close panes of their own with `launcherctl`: beside or below the
+pane they run in, in a window of their own, or in another Workspace. A program can type into, read and
+close only the panes it opened, never yours. See [launcherctl](LauncherCtl.md).
 
 ```sh
 launcherctl pane open --no-focus -- htop

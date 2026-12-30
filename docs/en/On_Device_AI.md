@@ -280,6 +280,10 @@ tools: the Assistant notices this at the first question and carries on without t
 It can also set up a Workspace for you: "make a dashboard with a clock and what is running" opens a new
 Workspace with a pane for each program, and goes there while it works.
 
+It works in the launcher itself with [launcherctl](LauncherCtl.md): it can open an app, look at which
+windows are open, go to a Workspace, or open a pane. The panes it opens stand together in one Workspace,
+and you stay where you are unless you ask it to take you there.
+
 - **It asks before it changes what is yours.** Changing, moving or deleting a file of yours, or changing
   a setting, waits for your **Run** or **Don't run**. **Allow for this chat** lasts for that chat until the
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the
@@ -379,12 +383,30 @@ An extension cannot ask you a question of its own yet: it gets no answer.
 Ask something, start another chat with **New chat** and ask there too: with an [online model](#online-model) the
 Assistant works on up to four chats at the same time. Each has its own answer, terminal and **Stop**.
 
-- **The Chats list says what each is doing**: **Working**, **Waits for your answer** or **Waiting**. A dot on
-  the Chats button means a chat you are not looking at waits for your answer.
+- **The Chats list says what each is doing**: **Working**, **Waits for your answer** or **Waiting**.
 - **A question that has to wait says what for.** With four chats at work it goes out as soon as one of them
   is done.
 - **A local model answers one chat at a time.** The waiting question names the chat that is being answered,
   and **Stop that answer** ends that one so yours comes next.
+
+## See what waits for you
+<!-- asked: what does the number on the chats button mean | which agent is waiting for me | how do I know when the assistant is done | the assistant needs my answer while I use another app | turn off the assistant's notifications | snooze a question from the assistant | see claude code and codex in one list -->
+
+The Chats list starts with what waits for you, from the Assistant's chats and from coding agents such as Claude Code or
+Codex in your terminals.
+
+- **Needs you** has the questions. When the Assistant wants to run a command you read it there and tap **Run** or
+  **Don't run**. Tap a row to go to its chat or terminal.
+- **Finished** has the chats and agents that ended while you looked elsewhere.
+- **The number on the Chats button** counts what needs you, without the chat you are looking at.
+- **A row goes away** when you answer or look. Swipe it off to be rid of it sooner, or hold it for **Later**: in an
+  hour, this evening or tomorrow. The chat or terminal itself stays, and a new question brings the row back. Holding a
+  chat's row also offers **Delete chat**.
+
+**While you use another app** the Assistant uses notifications: one for each question, and a quiet one while it works
+that then says how it ended. Tap one to open the chat. They need the launcher's **App notifications** permission under
+**Settings › System › Permissions & services**. To turn one kind off, hold a notification: **Questions** and **At work**
+are separate in Android's settings. Agents in terminals send [notifications of their own](Notifications.md#notifications-from-the-shell).
 
 ## Find and delete chats
 <!-- asked: where are my old chats | how do I delete a chat | delete several chats at once | clear the assistant's history | find something I asked before -->
@@ -397,7 +419,30 @@ the list opens the older ones.
 - **Delete the older ones**: tap the trash can on the **History** page. The 15 newest stay.
 - **Undo a delete**: tap the message that shows at the top for a few seconds.
 
-To delete every chat, use **Delete all chats** at the end of **Settings › AI › Assistant**.
+When the Assistant made files in a chat, the question before it is deleted offers to delete them too. Leave that empty
+and the files stay in `~/.assistant/chats`. To delete every chat, use **Delete all chats** in
+[Storage](#see-and-free-the-room-the-assistant-takes).
+
+## See and free the room the Assistant takes
+<!-- asked: how much storage does the assistant use | the assistant takes too much space | delete the assistant's data without losing my settings | where are the files the assistant made | does the assistant delete old chats | free up space from ai chats -->
+
+**Settings › AI › Assistant › Storage** shows how much the Assistant keeps on your phone, in four kinds. Tap one to see
+which chats it comes from, the largest first, and tap a chat there to delete what it has.
+
+- **Files made in chats** are yours: only you delete them. They stay when a chat is deleted unless you tick them.
+- **Chats** are your questions, the answers, and what the Assistant's tools printed, which is most of it in a long chat.
+- **Pictures** are copies of the ones in your chats, and **Long output** is the whole of what a program printed when it
+  was too long for the model. Both go with their chat.
+
+**Keep tool output** says how long the printed text stays after a chat was last used: 30 days, 7 days, or until you
+delete it. After that its first and last lines stay. Your questions, the answers and your files are never shortened.
+Long output goes after 7 days, or earlier when all of it passes 100 MB. A chat keeps its 20 newest long outputs at most,
+whatever you choose here. The launcher does this once a day, while the
+phone charges and nobody uses it. If you had the Assistant before this page came, it keeps everything until you choose.
+
+**Delete all Assistant data** deletes all four kinds, and asks about the files with a tick of their own. Your settings,
+sign-ins and keys, instructions, memory, skills, extensions, answers about projects, usage totals and AI models stay,
+and so does everything else in your home folder.
 
 ## Give the Assistant a terminal, a picture or a folder
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal | send a photo to the assistant | ask about a screenshot | make the assistant work in my project | does the assistant read AGENTS.md of my project -->

@@ -62,7 +62,7 @@ public class AssistantForkExportTest extends AgentHarness {
         assertEquals("user: go on", sent.get(4));
         assertEquals(4, store.messages(chat).size());
 
-        engine.chatDeleted(chat);
+        engine.chatDeleted(chat, false);
         store.deleteChat(chat);
         assertEquals("its steps outlive the chat it came from", 2, store.agentSteps(fork).size());
         assertEquals(-1L, engine.fork(chat, store.messages(fork).get(0).id));
@@ -116,7 +116,7 @@ public class AssistantForkExportTest extends AgentHarness {
 
         long fork = engine.fork(chat, store.messages(chat).get(1).id);
         AssistantEngine.GoneBack back = engine.goBack(chat, store.messages(chat).get(0).id);
-        engine.chatDeleted(chat);
+        engine.chatDeleted(chat, false);
 
         String path = AgentImage.read(store.messages(fork).get(0).images).get(0).path;
         assertTrue(path, path.contains("/kept/" + fork + "/"));

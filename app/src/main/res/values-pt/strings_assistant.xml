@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_chats_button">Chats</string>
-    <string name="assistant_chats_button_asks">Chats. Um deles aguarda sua resposta</string>
     <string name="assistant_new_chat">Novo chat</string>
     <string name="assistant_chat_title_new">Novo chat</string>
     <string name="assistant_title">Assistente</string>

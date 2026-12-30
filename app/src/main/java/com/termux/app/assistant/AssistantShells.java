@@ -963,6 +963,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         endOwn(chatId);
         shell = new Shell(session, own);
         shells.put(chatId, shell);
+        // While no pane shows it, launcherctl in it speaks for the chat.
+        com.termux.app.terminal.AgentPaneRegistry.getInstance().note(AssistantBash.caller(chatId), session.mHandle);
         if (!own) session.write(FIRST_LINE);
         if (opened != null) opened.run();
         return shell;
@@ -1123,6 +1125,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (in == 0L) return 0L;
         building.remove(shell);
         shell.moved = true;
+        // What the chat opens with launcherctl next goes to the same Workspace.
+        com.termux.app.terminal.AgentPaneRegistry.getInstance().note(AssistantBash.caller(chatId), shell.session.mHandle);
         List<Shell> all = panes.computeIfAbsent(chatId, id -> new ArrayList<>());
         all.add(shell);
         shell.number = all.size();

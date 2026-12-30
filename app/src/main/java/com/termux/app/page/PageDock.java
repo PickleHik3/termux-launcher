@@ -27,9 +27,6 @@ public interface PageDock {
      */
     void setModel(@NonNull String name, @NonNull Model state, int percent);
 
-    /** Whether the Chats button wears a dot: a chat waits for the user. */
-    void setChatsWait(boolean wait);
-
     /**
      * The plate the Dock would stand the field on, for one at the page's own foot; null while the Dock draws
      * none ({@link Seat#wear} comes again when that changes).

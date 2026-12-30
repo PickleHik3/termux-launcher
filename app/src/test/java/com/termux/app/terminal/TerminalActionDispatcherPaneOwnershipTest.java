@@ -85,26 +85,30 @@ public class TerminalActionDispatcherPaneOwnershipTest {
         assertFalse(AgentPaneRegistry.getInstance().isOwned(owned));
     }
 
-    @Test public void setSize_refusesTheUsersShellAndBadSizesThenStopsAtTheSessionCheck() throws JSONException {
-        assertEquals(403, dispatcher.execute("pane.set_size",
-            new JSONObject().put("id", usersShell.mHandle).put("size", 0.5)).getInt("_statusCode"));
+    @Test public void setSize_sizesAnyPaneAndSaysWhyItCannot() throws JSONException {
         assertEquals(404, dispatcher.execute("pane.set_size",
             new JSONObject().put("id", "nope").put("size", 0.5)).getInt("_statusCode"));
         assertEquals(400, dispatcher.execute("pane.set_size",
             new JSONObject().put("size", 0.5)).getInt("_statusCode"));
-        String owned = openOwned();
+        String id = usersShell.mHandle;
         assertEquals("no size, columns or rows", 400, dispatcher.execute("pane.set_size",
-            new JSONObject().put("id", owned)).getInt("_statusCode"));
+            new JSONObject().put("id", id)).getInt("_statusCode"));
         assertEquals("a share outside the range", 400, dispatcher.execute("pane.set_size",
-            new JSONObject().put("id", owned).put("size", 7)).getInt("_statusCode"));
+            new JSONObject().put("id", id).put("size", 7)).getInt("_statusCode"));
         assertEquals("columns that are not a count", 400, dispatcher.execute("pane.set_size",
-            new JSONObject().put("id", owned).put("columns", -3)).getInt("_statusCode"));
-        JSONObject refused = dispatcher.execute("pane.set_size",
-            new JSONObject().put("id", owned).put("size", 0.5));
-        // The fixture has no pane controller, so the route stops at its session check; with one,
-        // the same call ends in the 409 no_split refusal.
-        assertEquals(409, refused.getInt("_statusCode"));
-        assertEquals("no_session", refused.getString("error"));
+            new JSONObject().put("id", id).put("columns", -3)).getInt("_statusCode"));
+        assertTrue(host.calls.isEmpty());
+
+        JSONObject done = dispatcher.execute("pane.set_size", new JSONObject().put("id", id).put("columns", "30"));
+        assertTrue(done.toString(), done.getBoolean("ok"));
+        assertEquals(id, done.getJSONObject("pane").getString("id"));
+        assertEquals(java.util.Collections.singletonList("size 1 0.0 30 0"), host.calls);
+        host.sized = TrmxPanes.Sized.ALONE;
+        assertEquals("no_split", dispatcher.execute("pane.set_size",
+            new JSONObject().put("id", id).put("size", 0.5)).getString("error"));
+        host.sized = TrmxPanes.Sized.NOT_TILED;
+        assertEquals("pane_not_tiled", dispatcher.execute("pane.set_size",
+            new JSONObject().put("id", id).put("size", 0.5)).getString("error"));
     }
 
     @Test public void anUnknownIdIs404AndAMissingIdIs400BeforeOwnershipIsAsked() throws JSONException {

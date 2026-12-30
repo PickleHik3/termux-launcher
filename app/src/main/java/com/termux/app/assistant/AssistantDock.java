@@ -28,6 +28,9 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         /** The widget shows {@code now}. */
         void show(@NonNull DockAssistant now);
 
+        /** The Chats button says that {@code waiting} wait for the user's answer. */
+        void waiting(int waiting);
+
         boolean isPageInFront();
 
         /** Goes to the page; the view it is, or null while there is none. */
@@ -39,6 +42,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     private final Host host;
     private final AssistantStatus status;
     private final AssistantStatus.Listener listener = this::onStatus;
+    private final AssistantInbox.Listener inbox;
     private final AssistantPopupCard card;
     private final Context context;
     @Nullable private AssistantStatus.Asked open;
@@ -47,17 +51,21 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     public AssistantDock(@NonNull View bar, @NonNull Host host) {
         this.host = host;
         status = AssistantStatus.shared();
+        inbox = () -> host.waiting(AssistantInbox.shared().needs());
         card = new AssistantPopupCard(bar, true);
         context = bar.getContext();
     }
 
     public void start() {
         status.setListener(listener);
+        AssistantInbox.shared().addListener(inbox);
+        inbox.onInbox();
     }
 
     public void stop() {
         close();
         status.dropListener(listener);
+        AssistantInbox.shared().removeListener(inbox);
     }
 
     private void onStatus(@NonNull DockAssistant now) {

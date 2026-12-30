@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -41,13 +42,15 @@ import static org.junit.Assert.assertTrue;
  */
 public class LauncherCtlCliScriptTest {
 
-    private static final String[] GROUPS = {"launch", "action", "pane", "window", "agent", "notify", "progress",
+    private static final String[] GROUPS = {"launch", "apps", "action", "workspace", "pane", "window", "agent", "notify", "progress",
         "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "layout", "volume", "toast",
-        "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media"};
+        "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media", "root"};
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
     private File script;
+    /** What LAUNCHERCTL_CALLER is in the next run; null for unset. */
+    @Nullable private String caller;
     private File home;
     private File work;
     private FakeServer server;
@@ -57,8 +60,7 @@ public class LauncherCtlCliScriptTest {
         Assume.assumeTrue("needs sh", new File("/bin/sh").canExecute());
         Assume.assumeTrue("needs curl", onPath("curl"));
         script = folder.newFile("launcherctl");
-        Files.write(script.toPath(), LauncherCtlApiServer.launcherctlCliScript("/bin")
-            .getBytes(StandardCharsets.UTF_8));
+        Files.write(script.toPath(), scriptText().getBytes(StandardCharsets.UTF_8));
         home = folder.newFolder("home");
         work = folder.newFolder("work");
         server = new FakeServer();
@@ -93,7 +95,7 @@ public class LauncherCtlCliScriptTest {
 
     @Test
     public void aGroupThatNeedsACommandExplainsItselfInsteadOfActing() throws Exception {
-        for (String group : new String[]{"launch", "pane", "window", "agent", "progress", "clipboard",
+        for (String group : new String[]{"launch", "workspace", "root", "pane", "window", "agent", "progress", "clipboard",
                 "keyboard", "torch", "wallpaper", "x11", "linux-app", "media", "config", "layout"}) {
             Run bare = run(null, group);
             assertEquals(group, 2, bare.code);
@@ -127,7 +129,20 @@ public class LauncherCtlCliScriptTest {
             {"pane", "wait", "p1", "--match", "a", "--lines", "-3"},
             {"pane", "wait", "--help-me"},
             {"pane", "current"},
-            {"window", "open"},
+            {"pane", "current", "x"},
+            {"pane", "open", "--title", "--tag", "x"},
+            {"pane", "write", "p1", "--entr", "ls"},
+            {"pane", "resize", "p1"},
+            {"workspace", "nonsense"},
+            {"workspace", "list", "2"},
+            {"workspace", "go"},
+            {"workspace", "rename", "2"},
+            {"progress", "nonsense"},
+            {"notify"},
+            {"notify", "--title"},
+            {"toast"},
+            {"battery", "x"},
+            {"root", "nonsense"},
             {"window", "open", "--title"},
             {"window", "focus"},
             {"pane", "nonsense"},
@@ -274,17 +289,107 @@ public class LauncherCtlCliScriptTest {
         assertEquals("{\"ok\":false,\"error\":\"pane_open_failed\"}\n", refused.out);
     }
 
+    /** The launcher weighs who asks (ADR 0083); a pane that has gone is its to deal with, in one request. */
     @Test
-    public void paneOpenFromThisPaneFallsBackToTheFocusedOneWithTheSameRequest() throws Exception {
-        server.answer(404, "application/json", "{\"ok\":false,\"error\":\"pane_not_found\"}");
+    public void openSaysWhichPaneOrProgramAsks() throws Exception {
         server.answer(200, "text/plain; charset=utf-8", "new-1\n");
-        Run opened = run("gone", "pane", "open", "--print-id");
+        Run opened = run("p7", "pane", "open", "--print-id");
         assertEquals(opened.err, 0, opened.code);
-        assertEquals("new-1\n", opened.out);
-        assertTrue(server.requests.poll().body.contains("\"from\":\"gone\""));
-        String retry = server.requests.poll().body;
-        assertFalse(retry, retry.contains("\"from\""));
-        assertTrue(retry, retry.contains("\"print\":\"id\""));
+        String fromPane = server.requests.poll().body;
+        assertTrue(fromPane, fromPane.contains("\"caller\":\"p7\""));
+        assertFalse("the launcher decides whether to go there", fromPane.contains("\"focus\""));
+
+        caller = "assistant-7";
+        server.answer(200, "application/json", "{\"ok\":true}");
+        run(null, "window", "open", "--workspace", "my notes", "--", "htop");
+        String fromProgram = server.requests.poll().body;
+        assertTrue(fromProgram, fromProgram.contains("\"caller\":\"assistant-7\""));
+        assertFalse(fromProgram, fromProgram.contains("\"focus\""));
+        assertTrue(fromProgram, fromProgram.contains("\"workspace\":\"my notes\""));
+
+        server.answer(200, "application/json", "{\"ok\":true}");
+        run(null, "window", "open", "--focus");
+        assertTrue("asked to", server.requests.poll().body.contains("\"focus\":true"));
+        caller = null;
+        server.answer(200, "application/json", "{\"ok\":true}");
+        assertEquals("no command: a shell", 0, run(null, "window", "open").code);
+        assertFalse(server.requests.poll().body.contains("\"caller\""));
+    }
+
+    /** What a command prints of its own options must not become the pane's (and the other way round). */
+    @Test
+    public void whatFollowsTheCommandIsTheCommands() throws Exception {
+        server.answer(200, "application/json", "{\"ok\":true}");
+        run(null, "pane", "open", "--direction", "down", "--size=0.3", "htop", "-d", "5", "--title", "x");
+        String body = server.requests.poll().body;
+        assertTrue(body, body.contains("\"command\":[\"htop\",\"-d\",\"5\",\"--title\",\"x\"]"));
+        assertTrue(body, body.contains("\"size\":\"0.3\"") || body.contains("\"size\":0.3"));
+        assertFalse(body, body.contains("\"title\""));
+    }
+
+    /** What is to be typed, copied or shown arrives as it was written, dashes and all. */
+    @Test
+    public void aTextKeepsItsOwnDashes() throws Exception {
+        String[][] calls = {
+            {"df -h", "pane", "write", "p1", "--enter", "df", "-h"},
+            {"git checkout -- f", "pane", "write", "p1", "git", "checkout", "--", "f"},
+            {"git --help", "pane", "write", "p1", "git", "--help", "--enter"},
+            {"--version -n", "pane", "write", "p1", "--", "--version", "-n"},
+            {"- milk", "pane", "write", "p1", "- milk"},
+            {"- milk", "clipboard", "copy", "- milk"},
+            {"-rf -- x", "clipboard", "copy", "-rf", "--", "x"},
+            {"-n", "clipboard", "copy", "--", "-n"},
+            {"a -- b -h", "toast", "--short", "a", "--", "b", "-h"},
+            {"built in -v mode", "notify", "--title", "T", "built", "in", "-v", "mode"},
+            {"built", "notify", "built", "--title", "T"},
+            {"maps -x", "launch", "maps", "-x"},
+        };
+        for (String[] call : calls) {
+            server.answer(200, "application/json", "{\"ok\":true}");
+            Run run = run(null, Arrays.copyOfRange(call, 1, call.length));
+            assertEquals(Arrays.toString(call) + run.err, 0, run.code);
+            Request request = server.requests.poll();
+            assertNotNull(Arrays.toString(call), request);
+            assertTrue(Arrays.toString(call) + " " + request.body, request.body.contains("\"" + call[0] + "\""));
+            assertEquals(Arrays.toString(call), Arrays.asList(call).contains("--enter"), request.body.contains("\"enter\":true"));
+            assertEquals(Arrays.toString(call), Arrays.asList(call).contains("--title"), request.body.contains("\"title\":\"T\""));
+        }
+    }
+
+    @Test
+    public void workspacesAndAppsPrintLinesAndGoByName() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "1\tnotes\t1\t2\tcurrent\n");
+        Run listed = run(null, "workspace", "list");
+        assertEquals(listed.err, 0, listed.code);
+        assertEquals("1\tnotes\t1\t2\tcurrent\n", listed.out);
+        assertEquals("GET /v1/workspaces?format=text", server.requests.poll().line);
+
+        server.answer(200, "application/json", "{\"ok\":true}");
+        run(null, "workspace", "go", "my notes");
+        assertEquals("POST /v1/workspaces/my notes/focus", decoded(server.requests.poll().line));
+
+        server.answer(200, "application/json", "{\"ok\":true}");
+        run(null, "workspace", "rename", "2", "");
+        Request rename = server.requests.poll();
+        assertEquals("POST /v1/workspaces/2/name", decoded(rename.line));
+        assertEquals("{\"name\":\"\"}", rename.body);
+
+        server.answer(200, "text/plain; charset=utf-8", "YouTube\tcom.google.android.youtube\n");
+        Run apps = run(null, "apps", "you", "tube");
+        assertEquals(apps.err, 0, apps.code);
+        assertEquals("YouTube\tcom.google.android.youtube\n", apps.out);
+        String asked = server.requests.poll().line;
+        assertTrue(asked, asked.startsWith("GET /v1/apps?") && asked.contains("format=text") && decoded(asked).contains("query=you tube"));
+    }
+
+    @Test
+    public void paneReadPrintsJustTheTextWhenAsked() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "ok\n12 passed\n");
+        Run read = run(null, "pane", "read", "12", "--lines", "5", "--text");
+        assertEquals(read.err, 0, read.code);
+        assertEquals("ok\n12 passed\n", read.out);
+        String asked = server.requests.poll().line;
+        assertTrue(asked, asked.startsWith("GET /v1/panes/12/text?") && asked.contains("lines=5") && asked.contains("format=text"));
     }
 
     @Test
@@ -348,7 +453,7 @@ public class LauncherCtlCliScriptTest {
         assertEquals(applied.err, 0, applied.code);
         Request apply = server.requests.poll();
         assertEquals("POST /v1/config", apply.line);
-        assertEquals("{\"op\":\"apply\",\"text\":\"# mine\\ncutout.inset = \\\"120\\\"\"}", apply.body);
+        assertEquals("{\"op\":\"apply\",\"text\":\"# mine\\ncutout.inset = \\\"120\\\"\\n\"}", apply.body);
     }
 
     @Test
@@ -384,15 +489,42 @@ public class LauncherCtlCliScriptTest {
         assertEquals(result.err, 0, result.code);
         Request request = server.requests.poll();
         assertEquals("POST /v1/clipboard", request.line);
-        assertEquals("{\"text\":\"" + text.toString().trim().replace("\n", "\\n") + "\"}", request.body);
+        assertEquals("{\"text\":\"" + text.toString().replace("\n", "\\n") + "\"}", request.body);
     }
 
     @Test
-    public void theScriptsWaitCeilingIsTheServers() {
-        String text = LauncherCtlApiServer.launcherctlCliScript("/bin");
+    public void agentSessionsHelpPostsNothing() throws Exception {
+        Run help = run("p1", "agent", "session", "--help", "--agent", "claude", "--id", "s1");
+        assertEquals(0, help.code);
+        assertTrue(help.out, help.out.startsWith("launcherctl agent - "));
+        assertTrue(server.requests.isEmpty());
+    }
+
+    /** A newline typed into a pane is Enter: only --enter presses that at the end. */
+    @Test
+    public void aLineFromStdinIsTypedWithoutItsEnd() throws Exception {
+        File input = new File(work, "line.txt");
+        Files.write(input.toPath(), "cd x\nmake test\n".getBytes(StandardCharsets.UTF_8));
+        server.answer(200, "application/json", "{\"ok\":true}");
+        Run result = runReading(input, null, "pane", "write", "p1");
+        assertEquals(result.err, 0, result.code);
+        assertEquals("{\"text\":\"cd x\\nmake test\"}", server.requests.poll().body);
+    }
+
+    @Test
+    public void theScriptsWaitCeilingIsTheServers() throws IOException {
+        String text = scriptText();
         assertTrue(text.contains("WAIT_MAX_MS=" + PaneWait.MAX_TIMEOUT_MS + "\n"));
         assertTrue(text.contains("WAIT_DEFAULT_MS=" + PaneWait.DEFAULT_TIMEOUT_MS + "\n"));
         assertTrue(text.startsWith("#!/bin/sh\n"));
+    }
+
+    /** The script as it is installed, for the host's own sh. */
+    @NonNull
+    private static String scriptText() throws IOException {
+        File source = new File("src/main/assets/launcherctl/launcherctl.sh");
+        return LauncherCtlApiServer.launcherctlCliScript(
+            new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8), "/bin");
     }
 
     private Run run(@Nullable String pane, String... args) throws Exception {
@@ -411,6 +543,7 @@ public class LauncherCtlCliScriptTest {
         env.put("PATH", path == null ? "/usr/bin:/bin" : path);
         env.put("HOME", home.getAbsolutePath());
         if (pane != null) env.put("TERMUX_LAUNCHER_PANE", pane);
+        if (caller != null) env.put("LAUNCHERCTL_CALLER", caller);
         builder.redirectInput(ProcessBuilder.Redirect.from(input));
         Process process = builder.start();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
@@ -429,6 +562,11 @@ public class LauncherCtlCliScriptTest {
             for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
         } catch (IOException ignored) {
         }
+    }
+
+    /** A request line with its percent escapes read, as the server reads them. */
+    private static String decoded(String line) throws IOException {
+        return java.net.URLDecoder.decode(line, "UTF-8");
     }
 
     private static boolean onPath(@NonNull String program) {

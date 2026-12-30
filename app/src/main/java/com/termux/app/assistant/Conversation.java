@@ -56,6 +56,11 @@ final class Conversation {
         @Nullable AssistantMessage message(long messageId);
 
         void deleteChat(long chatId);
+
+        /** How chats ended that their user has not looked at since, the newest first. */
+        @NonNull default List<AssistantChatStore.End> ends() {
+            return Collections.emptyList();
+        }
     }
 
     /** What answers the questions. {@link AssistantEngine} is the production adapter. */
@@ -161,8 +166,8 @@ final class Conversation {
         default void chatBegun(long chatId) {
         }
 
-        /** A chat was deleted for good: what was kept for it goes. */
-        default void chatDeleted(long chatId) {
+        /** A chat was deleted for good: what was kept for it goes, and what was made in it when {@code files}. */
+        default void chatDeleted(long chatId, boolean files) {
         }
     }
 
@@ -260,8 +265,6 @@ final class Conversation {
         /** What this chat's waiting questions wait for, and the title of the chat it names; null when none waits. */
         @Nullable Waits waits;
         @NonNull String waitsTitle = "";
-        /** Another chat waits for the user's word. */
-        boolean asksElsewhere;
         /** The answer has just ended and the store is being read for how: what is on screen stands till then. */
         boolean ending;
 
@@ -325,9 +328,15 @@ final class Conversation {
         @NonNull final String query;
         /** The older chats, not the newest. */
         final boolean history;
+        /** For what waits for the user: how chats ended, and every chat by its id. Empty in a search and on History. */
+        @NonNull final List<AssistantChatStore.End> ends;
+        @NonNull final Map<Long, AssistantChat> chats;
 
         ChatList(@NonNull List<AssistantChatGroups.Item> items, @NonNull Map<Long, Preview> previews,
-                 boolean anyChats, @NonNull String query, boolean history) {
+                 boolean anyChats, @NonNull String query, boolean history,
+                 @NonNull List<AssistantChatStore.End> ends, @NonNull Map<Long, AssistantChat> chats) {
+            this.ends = ends;
+            this.chats = chats;
             this.history = history;
             this.items = items;
             this.previews = previews;
@@ -391,6 +400,8 @@ final class Conversation {
     private Set<Long> deleted = Collections.emptySet();
     /** The one of them that was open, or -1. */
     private long deletedOpen = -1L;
+    /** What was made in them goes too, once they do. */
+    private boolean deletedFiles;
 
     Conversation(@NonNull Store store, @NonNull Runner runner, @NonNull Memory memory,
                  @NonNull IntSupplier windowTokens, @NonNull Executor io, @NonNull Executor main,
@@ -467,9 +478,6 @@ final class Conversation {
         if (waiting != null) {
             now.waits = here && waiting.id != writing ? new Waits(Waits.What.THIS_ANSWER, -1L) : runner.waits(waiting.id);
             if (now.waits.chatId == waitsChatId) now.waitsTitle = waitsTitle;
-        }
-        for (Map.Entry<Long, Work> each : work().entrySet()) {
-            now.asksElsewhere |= each.getKey() != chatId && each.getValue() == Work.ASKS;
         }
         return now;
     }
@@ -837,9 +845,13 @@ final class Conversation {
 
     // ------------------------------------------------------------------------ delete, undo
 
-    /** The chats leave the open page and the lists at once; the store keeps them until {@link #commitDelete()}. */
-    void delete(@NonNull Collection<Long> ids) {
+    /**
+     * The chats leave the open page and the lists at once; the store keeps them until {@link #commitDelete()}, and so
+     * does what was made in them, which goes with them when {@code files}.
+     */
+    void delete(@NonNull Collection<Long> ids, boolean files) {
         commitDelete();
+        deletedFiles = files;
         deleted = new LinkedHashSet<>(ids);
         boolean open = deleted.contains(chatId);
         deletedOpen = open ? chatId : -1L;
@@ -878,16 +890,22 @@ final class Conversation {
     /** Removes the chats waiting to be deleted from storage, for good. */
     void commitDelete() {
         final Set<Long> gone = deleted;
+        final boolean files = deletedFiles;
         if (gone.isEmpty()) return;
         deleted = Collections.emptySet();
         io.execute(() -> {
-            for (long id : gone) {
-                AssistantCards.shared().forget(store.messages(id));
-                store.deleteChat(id);
+            try {
+                for (long id : gone) {
+                    AssistantCards.shared().forget(store.messages(id));
+                    store.deleteChat(id);
+                }
+            } catch (RuntimeException e) {
+                // A phone with no room left keeps the chat, and the list shows it again.
+                android.util.Log.w("Conversation", "Could not delete: " + e.getMessage());
             }
             runner.setAside(gone, false);
         });
-        for (long id : gone) runner.chatDeleted(id);
+        for (long id : gone) runner.chatDeleted(id, files);
         loadRecent();
         changed(Change.LISTS);
     }
@@ -935,7 +953,10 @@ final class Conversation {
         io.execute(() -> {
             List<AssistantChat> chats = without(gone, store.listChats(query.isEmpty() ? null : query));
             List<AssistantChat> newest = newest(AssistantChatGroups.NEWEST, gone);
-            boolean any = !newest.isEmpty();
+            boolean any = !newest.isEmpty(), whole = !history && query.isEmpty();
+            Map<Long, AssistantChat> byId = new HashMap<>();
+            if (whole) for (AssistantChat chat : chats) byId.put(chat.id, chat);
+            List<AssistantChatStore.End> ends = whole ? store.ends() : Collections.emptyList();
             int older = 0;
             if (history) {
                 Set<Long> listed = new HashSet<>();
@@ -956,7 +977,9 @@ final class Conversation {
                 for (AssistantChat chat : chats) items.add(new AssistantChatGroups.Item(null, chat));
             }
             if (older > 0) items.add(new AssistantChatGroups.Item(older));
-            ChatList list = new ChatList(items, previews, any, query, history);
+            // A line on what an older one said, whose row stands with the newest now.
+            for (AssistantChatStore.End end : ends) if (byId.containsKey(end.chatId)) previews.computeIfAbsent(end.chatId, id -> previewOf(id, query));
+            ChatList list = new ChatList(items, previews, any, query, history, ends, byId);
             main.execute(() -> {
                 Observer o = observer;
                 if (o != null) o.onChatList(list);

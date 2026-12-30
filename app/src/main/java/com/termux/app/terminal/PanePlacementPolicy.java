@@ -35,11 +35,6 @@ public final class PanePlacementPolicy {
         return new int[]{left, top, Math.max(0, right - left), Math.max(0, bottom - top)};
     }
 
-    /** How many whole cells of {@code cellPixels} fit in {@code pixels}; 0 when either is unknown. */
-    public static int cellsIn(int pixels, int cellPixels) {
-        return pixels <= 0 || cellPixels <= 0 ? 0 : pixels / cellPixels;
-    }
-
     private static float clamp01(float value) {
         return Math.max(0f, Math.min(1f, value));
     }

@@ -106,7 +106,7 @@ public class ConversationEngineTest {
         c.open(a);
         c.send("question");
         assertTrue(ConversationFakes.answers(engine));
-        c.delete(Collections.singleton(a));
+        c.delete(Collections.singleton(a), false);
         assertFalse("the answer was stopped at once", ConversationFakes.answers(engine));
         c.commitDelete();
         stream.runAll();
@@ -125,7 +125,7 @@ public class ConversationEngineTest {
             bodies.clear();
             c.setModelReady(true);
             assertEquals("the phone's model answers one chat", Collections.singletonList(a), engine.generatingChats());
-            c.delete(Arrays.asList(a, b));
+            c.delete(Arrays.asList(a, b), false);
             stream.runAll();
             assertEquals("the place it left went to no deleted chat", 0, bodies.size());
             if (undone) c.undoDelete(a);

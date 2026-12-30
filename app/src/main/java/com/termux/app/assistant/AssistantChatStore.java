@@ -160,6 +160,12 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE TABLE IF NOT EXISTS harness_switches (name TEXT PRIMARY KEY, turned_on INTEGER NOT NULL)");
             // A phone that had chats before this was there keeps everything until its user says otherwise.
             if (first) opened.execSQL("INSERT OR IGNORE INTO harness_switches (name, turned_on) VALUES ('keep_days', " + KEEP_DAYS + ")");
+            // How a chat's last answer ended, until its user looks at the chat (ADR 0085).
+            opened.execSQL("CREATE TABLE IF NOT EXISTS ends (chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, "
+                + "state TEXT NOT NULL, ended_ms INTEGER NOT NULL, later_ms INTEGER NOT NULL DEFAULT 0)");
+            // The launcher's process went while these were written.
+            opened.execSQL("INSERT OR REPLACE INTO ends (chat_id, state, ended_ms) SELECT m.chat_id, '" + AssistantMessage.STATE_STOPPED
+                + "', c.updated_ms FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.state = '" + AssistantMessage.STATE_STREAMING + "'");
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
             opened.update("messages", stopped, "state = ?",
@@ -647,6 +653,94 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return harnessValue("keep_days", 0);
     }
 
+    public void setKeepDays(int days) {
+        setHarnessValue("keep_days", days);
+    }
+
+    /**
+     * What each chat takes, in bytes, and how much of that its agents' steps are: a chat with nothing in it has no
+     * entry. It reads beside whoever writes: an answer being saved does not wait for it.
+     */
+    @NonNull
+    Map<Long, long[]> sizes() {
+        Map<Long, long[]> out = new HashMap<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        StringBuilder message = new StringBuilder("0");
+        for (String column : new String[] {"text", "thinking", "card", "guide", "job", "images"}) {
+            message.append(" + ifnull(length(CAST(").append(column).append(" AS BLOB)), 0)");
+        }
+        String json = "length(CAST(json AS BLOB))";
+        try (Cursor c = database.rawQuery("SELECT chat_id, SUM(bytes), SUM(steps) FROM ("
+            + "SELECT chat_id, " + message + " AS bytes, 0 AS steps FROM messages"
+            + " UNION ALL SELECT chat_id, " + json + ", " + json + " FROM agent_steps"
+            + " UNION ALL SELECT chat_id, " + json + ", 0 FROM extension_entries"
+            + " UNION ALL SELECT chat_id, length(CAST(memory AS BLOB)), 0 FROM chat_memory) GROUP BY chat_id", null)) {
+            while (c.moveToNext()) out.put(c.getLong(0), new long[] {c.getLong(1), c.getLong(2)});
+        }
+        return out;
+    }
+
+    /** The chats nobody used since {@code beforeMs} with a step longer than {@code chars}, oldest first. */
+    @NonNull
+    synchronized List<Long> longSteps(long beforeMs, int chars) {
+        List<Long> out = new ArrayList<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT id FROM chats WHERE updated_ms < ? AND EXISTS "
+                // Not an argument: those are text, and a length is never more than a text.
+                + "(SELECT 1 FROM agent_steps WHERE chat_id = chats.id AND length(json) > " + chars + ") ORDER BY id",
+            new String[]{String.valueOf(beforeMs)})) {
+            while (c.moveToNext()) out.add(c.getLong(0));
+        }
+        return out;
+    }
+
+    /**
+     * Has the chat's steps be what {@code of} makes of them, a list as long with null for one that stays, or null for
+     * none changed; unless the chat was used since {@code beforeMs}.
+     */
+    synchronized void rewriteSteps(long chatId, long beforeMs, @NonNull java.util.function.UnaryOperator<List<String>> of) {
+        SQLiteDatabase database = getDb();
+        AssistantChat chat = chat(chatId);
+        if (database == null || chat == null || chat.updatedMs >= beforeMs) return;
+        List<Long> ids = new ArrayList<>();
+        List<String> steps = new ArrayList<>();
+        try (Cursor c = database.rawQuery("SELECT id, json FROM agent_steps WHERE chat_id = ? AND length(CAST(json AS BLOB)) <= "
+            + ROW_BYTES + " ORDER BY id", new String[]{String.valueOf(chatId)})) {
+            while (c.moveToNext()) {
+                ids.add(c.getLong(0));
+                steps.add(c.getString(1));
+            }
+        }
+        List<String> made = of.apply(steps);
+        if (made == null) return;
+        database.beginTransaction();
+        try {
+            for (int i = 0; i < ids.size(); i++) {
+                if (made.get(i) == null) continue;
+                ContentValues values = new ContentValues();
+                values.put("json", made.get(i));
+                database.update("agent_steps", values, "id = ?", new String[]{String.valueOf(ids.get(i))});
+            }
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /** Gives the phone at once the room of what was deleted: until then it also stands in the write-ahead log. */
+    synchronized void compact() {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        try (Cursor c = database.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null)) {
+            c.moveToFirst();
+        } catch (RuntimeException e) {
+            // Somebody reads: the next save does it.
+            Log.i(LOG_TAG, "The log stays for now: " + e.getMessage());
+        }
+    }
+
     private synchronized int harnessValue(String name, int otherwise) {
         SQLiteDatabase database = getDb();
         if (database == null) return otherwise;
@@ -892,29 +986,91 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
 
     /** Removes a chat and its messages. */
     public synchronized void deleteChat(long chatId) {
-        SQLiteDatabase database = getDb();
-        if (database == null) return;
         // Explicit, so it does not depend on foreign keys being enforced.
-        database.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("agent_steps", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("steers", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("chat_memory", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("extension_entries", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("input_due", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
+        String[] chat = {String.valueOf(chatId)};
+        atOnce(database -> {
+            for (String table : OF_A_CHAT) database.delete(table, "chat_id = ?", chat);
+            database.delete("chats", "id = ?", chat);
+        });
     }
 
-    /** Removes every chat; the later settings row calls this. */
+    /** Removes every chat. */
     public synchronized void deleteAllChats() {
+        atOnce(database -> {
+            for (String table : OF_A_CHAT) database.delete(table, null, null);
+            database.delete("chats", null, null);
+        });
+    }
+
+    private static final String[] OF_A_CHAT = {"messages", "agent_steps", "steers", "chat_memory", "extension_entries", "input_due", "ends"};
+
+    /** All of it or nothing: with no room left halfway, a chat keeps its words. */
+    private void atOnce(@NonNull java.util.function.Consumer<SQLiteDatabase> work) {
         SQLiteDatabase database = getDb();
         if (database == null) return;
-        database.delete("messages", null, null);
-        database.delete("agent_steps", null, null);
-        database.delete("steers", null, null);
-        database.delete("chat_memory", null, null);
-        database.delete("extension_entries", null, null);
-        database.delete("input_due", null, null);
-        database.delete("chats", null, null);
+        database.beginTransaction();
+        try {
+            work.accept(database);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /** How a chat's last answer ended, which its user has not seen. */
+    static final class End {
+        final long chatId;
+        /** {@link AssistantMessage#STATE_COMPLETE}, {@code STATE_ERROR}, or {@code STATE_STOPPED} with the launcher's process. */
+        @NonNull final String state;
+        final long endedMs;
+        /** The list does not show it before then. */
+        final long laterMs;
+
+        End(long chatId, @NonNull String state, long endedMs, long laterMs) {
+            this.chatId = chatId;
+            this.state = state;
+            this.endedMs = endedMs;
+            this.laterMs = laterMs;
+        }
+
+        @NonNull
+        End later(long untilMs) {
+            return new End(chatId, state, endedMs, untilMs);
+        }
+    }
+
+    /** Takes the place of the chat's last one; a chat that is gone gets none. */
+    synchronized void addEnd(@NonNull End end) {
+        writeEnd("REPLACE", end);
+    }
+
+    /** The same, unless the chat has one again. */
+    synchronized void restoreEnd(@NonNull End end) {
+        writeEnd("IGNORE", end);
+    }
+
+    private void writeEnd(@NonNull String or, @NonNull End end) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        database.execSQL("INSERT OR " + or + " INTO ends (chat_id, state, ended_ms, later_ms) SELECT id, ?, ?, ? FROM chats WHERE id = ?",
+            new Object[] {end.state, end.endedMs, end.laterMs, end.chatId});
+    }
+
+    synchronized void removeEnd(long chatId) {
+        SQLiteDatabase database = getDb();
+        if (database != null) database.delete("ends", "chat_id = ?", new String[]{String.valueOf(chatId)});
+    }
+
+    @Override
+    @NonNull
+    public synchronized List<End> ends() {
+        List<End> out = new ArrayList<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT chat_id, state, ended_ms, later_ms FROM ends ORDER BY ended_ms DESC", null)) {
+            while (c.moveToNext()) out.add(new End(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3)));
+        }
+        return out;
     }
 
     /** First line of the text, whitespace collapsed, at most {@link #TITLE_MAX_CHARS} characters. */

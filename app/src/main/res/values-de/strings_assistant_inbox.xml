@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_group_needs">Braucht dich</string>
+    <string name="assistant_group_finished">Fertig</string>
+    <string name="assistant_inbox_runs">Will %1$s ausführen</string>
+    <string name="assistant_inbox_changes">Will %1$s ändern</string>
+    <string name="assistant_inbox_builds">Will den Workspace „%1$s“ einrichten</string>
+    <string name="assistant_inbox_failed">Fehlgeschlagen</string>
+    <string name="assistant_inbox_stopped">Gestoppt, als der Launcher neu startete</string>
+    <string name="assistant_inbox_on_home">Startbildschirm</string>
+    <string name="assistant_inbox_workspace">Workspace %1$d</string>
+    <string name="assistant_inbox_later">Später</string>
+    <string name="assistant_inbox_remove">Von der Liste nehmen</string>
+    <string name="assistant_inbox_removed">Von der Liste genommen</string>
+    <string name="assistant_inbox_hour">In einer Stunde</string>
+    <string name="assistant_inbox_tonight">Heute Abend</string>
+    <string name="assistant_inbox_tomorrow">Morgen</string>
+    <string name="assistant_inbox_delete">Chat löschen</string>
+    <string name="assistant_notice_asks">Hat eine Frage an dich</string>
+    <string name="assistant_notice_channel_asks">Fragen</string>
+    <string name="assistant_notice_channel_work">Bei der Arbeit</string>
+    <plurals name="assistant_notice_works">
+        <item quantity="one">%d Chat arbeitet</item>
+        <item quantity="other">%d Chats arbeiten</item>
+    </plurals>
+    <plurals name="assistant_notice_ended">
+        <item quantity="one">%d Chat ist fertig</item>
+        <item quantity="other">%d Chats sind fertig</item>
+    </plurals>
+    <plurals name="assistant_chats_button_asks">
+        <item quantity="one">Chats. %d wartet auf deine Antwort</item>
+        <item quantity="other">Chats. %d warten auf deine Antwort</item>
+    </plurals>
+</resources>

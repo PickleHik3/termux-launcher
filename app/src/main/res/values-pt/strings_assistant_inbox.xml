@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_group_needs">Precisa de você</string>
+    <string name="assistant_group_finished">Concluídos</string>
+    <string name="assistant_inbox_runs">Quer executar %1$s</string>
+    <string name="assistant_inbox_changes">Quer alterar %1$s</string>
+    <string name="assistant_inbox_builds">Quer montar o Workspace “%1$s”</string>
+    <string name="assistant_inbox_failed">Falhou</string>
+    <string name="assistant_inbox_stopped">Parou quando o launcher reiniciou</string>
+    <string name="assistant_inbox_on_home">Início</string>
+    <string name="assistant_inbox_workspace">Workspace %1$d</string>
+    <string name="assistant_inbox_later">Mais tarde</string>
+    <string name="assistant_inbox_remove">Remover da lista</string>
+    <string name="assistant_inbox_removed">Removido da lista</string>
+    <string name="assistant_inbox_hour">Em uma hora</string>
+    <string name="assistant_inbox_tonight">Hoje à noite</string>
+    <string name="assistant_inbox_tomorrow">Amanhã</string>
+    <string name="assistant_inbox_delete">Excluir chat</string>
+    <string name="assistant_notice_asks">Tem uma pergunta para você</string>
+    <string name="assistant_notice_channel_asks">Perguntas</string>
+    <string name="assistant_notice_channel_work">Trabalhando</string>
+    <plurals name="assistant_notice_works">
+        <item quantity="one">%d chat trabalhando</item>
+        <item quantity="many">%d chats trabalhando</item>
+        <item quantity="other">%d chats trabalhando</item>
+    </plurals>
+    <plurals name="assistant_notice_ended">
+        <item quantity="one">%d chat concluído</item>
+        <item quantity="many">%d chats concluídos</item>
+        <item quantity="other">%d chats concluídos</item>
+    </plurals>
+    <plurals name="assistant_chats_button_asks">
+        <item quantity="one">Chats. %d aguarda sua resposta</item>
+        <item quantity="many">Chats. %d aguardam sua resposta</item>
+        <item quantity="other">Chats. %d aguardam sua resposta</item>
+    </plurals>
+</resources>

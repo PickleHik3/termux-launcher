@@ -76,9 +76,9 @@ _Avoid_: docs bundle, embeddings, knowledge base
 
 **Launcherctl**:
 The launcher's localhost HTTP server and its command-line tool. The server exposes the OpenAI- and
-Ollama-compatible endpoint, model management, app launch, the pane routes a shell uses to drive
-terminal panes of its own, notifications, progress, clipboard and the device commands. `launcherctl`
-is the client for everything but AI, and `tai` is the client for the model routes. Both read
+Ollama-compatible endpoint, model management, app launch, the routes a program drives Workspaces, windows
+and panes of its own with (ADR 0083), notifications, progress, clipboard and the device commands. The
+Assistant's agent is the first user of `launcherctl`, people's scripts the second. `launcherctl` is the client for everything but AI, and `tai` is the client for the model routes. Both read
 `~/.launcherctl/endpoint` and `~/.launcherctl/token`. See `docs/en/LauncherCtl_API.md`.
 _Avoid_: the API server, the launcher daemon
 

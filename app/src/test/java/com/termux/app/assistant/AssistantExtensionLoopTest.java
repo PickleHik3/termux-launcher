@@ -273,7 +273,7 @@ public class AssistantExtensionLoopTest extends ExtensionHarness {
         engine.send(chat, "hi");
         store.appendExtensionEntry(chat, 1, "{}");
         store.deleteChat(chat);
-        engine.chatDeleted(chat);
+        engine.chatDeleted(chat, false);
         waitFor(() -> host.heard.contains("close"));
         assertTrue(store.extensionEntries(chat).isEmpty());
     }
