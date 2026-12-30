@@ -80,5 +80,6 @@ The lineage:     $LINEAGE (public)
 3. For builds from this computer to go over a release on a phone, leave release.jks where it is and put the
    password in a file "password" beside it (chmod 600). Otherwise move release.jks away from here:
    dev-install.sh and pong-install.sh stop when they find the key without its password.
-4. Commit app/release-lineage.bin and SECURITY.md.
+4. Commit app/release-lineage.bin and SECURITY.md, with no drop prepared and unpublished: its commit has no
+   lineage, so its APKs can't be built any more.
 TEXT
