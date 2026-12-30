@@ -368,10 +368,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         return row.goesOn || row.type == AssistantRows.Type.MISSED && list.get(position - 1).messageId == row.messageId;
     }
 
-    private static boolean isSteps(@NonNull AssistantRows.Row row) {
-        return row.job != null;
-    }
-
     /** The room over a row, dp: what is one answer stands close, what the user says a little further off. */
     static int roomAbove(@NonNull List<AssistantRows.Row> list, int position) {
         if (position == 0) return 0;
@@ -1688,14 +1684,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
      */
     private static final class TailHolder extends Holder {
         private final TextView says;
-        private final InPlace inPlace;
         private final Set<String> expanded;
         @Nullable private AssistantRows.Row row;
         private AssistantUi.Palette palette;
 
         TailHolder(@NonNull Context context, @NonNull InPlace inPlace, @NonNull Set<String> expanded) {
             super(new LinearLayout(context));
-            this.inPlace = inPlace;
             this.expanded = expanded;
             LinearLayout line = (LinearLayout) itemView;
             View face = new View(context);

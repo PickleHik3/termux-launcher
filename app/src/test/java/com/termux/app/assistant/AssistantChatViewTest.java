@@ -128,6 +128,25 @@ public class AssistantChatViewTest {
         assertEquals(0, described(chat.thread(), again));
     }
 
+    /** Seen on an emulator: a chat shorter than its room stands low in it, and the way to its end stood over that. */
+    @Test
+    public void theWayBackGoesOnceTheEndIsInView() {
+        AssistantChatView chat = attached();
+        chat.showEmpty(false);
+        String words = String.join("\n\n", java.util.Collections.nCopies(60, "A line of a long answer."));
+        String back = chat.getContext().getString(com.termux.R.string.assistant_jump_latest);
+        List<AssistantMessage> all = Arrays.asList(user(1, "q"), answer(2, words, AssistantMessage.STATE_COMPLETE, null));
+        chat.submit(AssistantRows.build(all, -1, new AssistantRows.Context()));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        chat.thread().scrollBy(0, -chat.getHeight());
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals(1, described(chat, back));
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "q"), answer(2, "Short.", AssistantMessage.STATE_COMPLETE, null)),
+            -1, new AssistantRows.Context()));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals(0, described(chat, back));
+    }
+
     private static int described(View view, String words) {
         if (view.getVisibility() != View.VISIBLE) return 0;
         int n = words.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription()) ? 1 : 0;
@@ -148,6 +167,9 @@ public class AssistantChatViewTest {
     private static AssistantChatView attached() {
         AssistantChatView chat = newChat();
         org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(chat);
+        com.termux.app.window.FramePipeline frames = new com.termux.app.window.FramePipeline();
+        frames.attach(chat.getRootView());
+        chat.setFrames(frames);
         ShadowLooper.idleMainLooper();
         return chat;
     }

@@ -29,10 +29,6 @@ final class DotBatch {
         paint.setStrokeCap(Paint.Cap.ROUND);
     }
 
-    void setCap(Paint.Cap cap) {
-        paint.setStrokeCap(cap);
-    }
-
     void start(int most) {
         count = 0;
         if (xs.length >= most) return;
@@ -73,7 +69,7 @@ final class DotBatch {
             if (ends[g] == from) continue;
             int level = g / 2;
             float radius = RADIUS_LEAST_DP * density * (float) Math.pow(RADIUS_STEP, RADII - 1 - level / ALPHAS);
-            paint.setStrokeWidth(2f * radius * (paint.getStrokeCap() == Paint.Cap.SQUARE ? DotSheetView.SQUARE_SIZE : 1f));
+            paint.setStrokeWidth(2f * radius);
             paint.setColor((g & 1) == 1 ? accent : plain);
             paint.setAlpha(Math.round(255f * ALPHA_LEAST * (float) Math.pow(ALPHA_STEP, level % ALPHAS)));
             canvas.drawPoints(points, 2 * from, 2 * (ends[g] - from), paint);

@@ -19,6 +19,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
+import com.termux.app.window.FramePipeline;
+import com.termux.app.window.FrameStep;
 import com.termux.app.assistant.face.BotBand;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.DotSheetView;
@@ -82,10 +84,10 @@ final class AssistantChatView extends LinearLayout {
     private final Foot foot;
     private final AssistantChatFace face;
     private AssistantThreadRide ride;
-    private final android.view.ViewTreeObserver.OnPreDrawListener frames = () -> {
-        frame();
-        return true;
-    };
+    /** Runs {@link #frame} before each frame the window draws. */
+    @Nullable private FramePipeline frames;
+    /** The rows were laid out since the last frame. */
+    private boolean laidOut;
     /** There is something to read: the thread has the whole page, and the face goes small with it. */
     private boolean inChat;
     private AssistantUi.Palette palette;
@@ -145,6 +147,7 @@ final class AssistantChatView extends LinearLayout {
                 super.onLayoutCompleted(state);
                 placing = false;
                 held = null;
+                laidOut = true;
             }
 
             @Override
@@ -551,6 +554,16 @@ final class AssistantChatView extends LinearLayout {
         long time = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         ride.frame(time);
         face.frame(time);
+        if (!laidOut) return;
+        laidOut = false;
+        updateJump();
+    }
+
+    /** The window's frames, which what moves here goes with. */
+    void setFrames(@NonNull FramePipeline pipeline) {
+        frames = pipeline;
+        pipeline.bind(FrameStep.ASSISTANT_THREAD, this::frame);
+        pipeline.arm(FrameStep.ASSISTANT_THREAD, isAttachedToWindow());
     }
 
     /** What is shown next is another chat. */
@@ -567,13 +580,13 @@ final class AssistantChatView extends LinearLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        getViewTreeObserver().addOnPreDrawListener(frames);
+        if (frames != null) frames.arm(FrameStep.ASSISTANT_THREAD, true);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        getViewTreeObserver().removeOnPreDrawListener(frames);
+        if (frames != null) frames.arm(FrameStep.ASSISTANT_THREAD, false);
         face.startOver();
         stopSettling();
         easeEnd();
@@ -986,7 +999,8 @@ final class AssistantChatView extends LinearLayout {
 
     void updateJump() {
         int range = thread.computeVerticalScrollRange();
-        int offset = thread.computeVerticalScrollOffset();
+        // A chat shorter than its room stands at the lower end of it: that is less than nothing scrolled.
+        int offset = Math.max(0, thread.computeVerticalScrollOffset());
         int extent = thread.computeVerticalScrollExtent();
         AssistantUi.setVisible(jump, extent > 0 && range - offset - extent > JUMP_FROM_DP * density);
     }

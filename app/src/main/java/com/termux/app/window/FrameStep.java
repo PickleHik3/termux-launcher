@@ -72,6 +72,13 @@ public enum FrameStep {
     LINUX_LAYER,
 
     /**
+     * The Assistant's chat ({@code AssistantChatView}): armed while the page is attached, it reads before every
+     * drawn frame where that frame's layout put the bubbles and the face, and draws those that moved on their
+     * way there. It asks for a frame only while something moves: at rest it costs nothing.
+     */
+    ASSISTANT_THREAD,
+
+    /**
      * What stands under the Workspace: the screen effect's tint of the wallpaper
      * ({@code RetroVeilView#followBehind}) and the Wallpaper tint's holes
      * ({@code GroundStripView#followHoles}): armed while either is in
@@ -94,7 +101,7 @@ public enum FrameStep {
 
     /** Whether this step runs only in the pre-draw hook, against the frame's settled layout. */
     boolean drawStep() {
-        return this == WORKSPACE_GROUND || this == GLASS_COMMIT;
+        return this == ASSISTANT_THREAD || this == WORKSPACE_GROUND || this == GLASS_COMMIT;
     }
 
     /**

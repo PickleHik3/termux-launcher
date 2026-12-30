@@ -29,6 +29,7 @@ public final class BotBand {
         public float bandDp;
         public float cellDp;
 
+        @androidx.annotation.VisibleForTesting
         public boolean visible() {
             return bandDp > 0f && cellDp > 0f;
         }
