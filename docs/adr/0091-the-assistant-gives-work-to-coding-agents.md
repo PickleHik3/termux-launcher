@@ -30,7 +30,8 @@ user; two at once on phones with up to 6 GB, four above; behind a switch on the 
 4. **Four tools**: `agent_start`, `agent_status`, `agent_send`, `agent_stop`. An agent that was started this way gets none
    of them, nor does a chat in the sandbox, which they would reach around.
 5. **An answer that gave work away is done when that work is.** It waits, at no cost, until one of its agents ends or the
-   user says something, and is told by a note from the launcher. Stop stops them with it. Once the answer is over, news of an
+   user says something, and is told by a note from the launcher. Stop stops them with it, also those that wait for a place.
+   Nothing an agent was to do begins by itself after the launcher was closed. Once the answer is over, news of an
    agent waits for the next question.
 6. **The second agent in one Git project works in a worktree** on a branch of its own, `agent/NAME-CHAT`. The first works in
    the project itself, as the user expects of one agent. When the user deletes a copy's files, the project is told, and a

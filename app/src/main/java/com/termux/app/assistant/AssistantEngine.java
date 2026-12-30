@@ -200,6 +200,8 @@ public final class AssistantEngine implements Conversation.Runner {
     private volatile int mostAgents = 2;
     /** The chats whose waiting questions take no turn, under {@link #lock}. */
     private final java.util.Set<Long> aside = new java.util.HashSet<>();
+    /** The agents' chats whose waiting answers are being stopped: none of them begins now. Under {@link #lock}. */
+    private final java.util.Set<Long> halted = new java.util.HashSet<>();
     private volatile boolean modelReady = true;
     @Nullable private volatile File images;
     @Nullable private volatile AssistantStorage storage;
@@ -1408,7 +1410,7 @@ public final class AssistantEngine implements Conversation.Runner {
             List<AssistantMessage> told = new java.util.ArrayList<>();
             synchronized (lock) {
                 for (AssistantMessage w : waiting) {
-                    if (aside.contains(w.chatId)) continue;
+                    if (aside.contains(w.chatId) || halted.contains(w.chatId)) continue;
                     // One that was stopped before it ran still ends this very question.
                     if (!chats.add(w.chatId) || running.containsKey(w.chatId)) continue;
                     Generation g = new Generation(w.chatId, null, w.id);
@@ -1578,8 +1580,13 @@ public final class AssistantEngine implements Conversation.Runner {
         synchronized (g.started) {
             started = new java.util.ArrayList<>(g.started);
         }
-        for (long agent : started) stopAgent(agent);
+        // First those that wait: one that ends would leave them its place.
+        List<Long> waiting = new java.util.ArrayList<>();
+        for (long agent : started) if (haltIfWaiting(agent)) waiting.add(agent);
+        started.removeAll(waiting);
+        for (long agent : started) stop(agent);
         controlExecutor.execute(() -> {
+            for (long agent : waiting) stopWaiting(agent);
             cancelCall(g);
             try {
                 finish(g, AssistantMessage.STATE_STOPPED, null);
@@ -1603,12 +1610,38 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /** Stops the agent of chat {@code chatId} for who started it, who need not be told then. */
+    @androidx.annotation.WorkerThread
     void stopAgent(long chatId) {
+        if (haltIfWaiting(chatId)) stopWaiting(chatId);
+        else stop(chatId);
+    }
+
+    /** Whether the agent of chat {@code chatId} is at no work, and then begins none until {@link #stopWaiting}. */
+    private boolean haltIfWaiting(long chatId) {
         synchronized (lock) {
             Generation g = runningIn(chatId);
             if (g != null) g.quiet = true;
+            else halted.add(chatId);
+            return g == null;
         }
-        stop(chatId);
+    }
+
+    /** What waits for a place in the halted chat {@code chatId} is stopped as it stands. */
+    private void stopWaiting(long chatId) {
+        try {
+            for (AssistantMessage each : store.waiting()) {
+                if (each.chatId != chatId) continue;
+                store.updateMessage(each.id, each.text, AssistantMessage.STATE_STOPPED, null, clock.getAsLong());
+                notifyMessage(chatId, each.id);
+            }
+        } catch (RuntimeException | OutOfMemoryError e) {
+            Log.e(LOG_TAG, "The waiting answer could not be stopped: " + e);
+        } finally {
+            synchronized (lock) {
+                halted.remove(chatId);
+            }
+        }
+        notifyChats();
     }
 
     /** The answer chat {@code parent} is writing gave work to the agent of {@code chatId}, which stops with it. */
@@ -1889,8 +1922,8 @@ public final class AssistantEngine implements Conversation.Runner {
 
     @NonNull
     @Override
-    public java.util.Map<Long, Conversation.Work> brokenOff(long parent) {
-        return store.brokenOff(parent);
+    public java.util.Map<Long, Conversation.Work> offWork(long parent) {
+        return store.offWork(parent);
     }
 
     /** The folders of the user's that chats work in, the one of the newest chat first. Off the main thread. */

@@ -312,14 +312,68 @@ public class OtherAgentsTest {
         untilEnded(chat);
         until("it has stopped", () -> AssistantMessage.STATE_STOPPED.equals(last(one).state));
         assertEquals("Holding one.", last(one).text.trim());
-        assertEquals(java.util.Collections.singletonMap(one, Conversation.Work.STOPPED), engine.brokenOff(chat));
+        assertEquals(java.util.Collections.singletonMap(one, Conversation.Work.STOPPED), engine.offWork(chat));
         assertTrue("who stopped it knows", store.agentsWithNews(chat).isEmpty());
         until("its turn is over", () -> owed.get() == 0);
         assertTrue(engine.send(one, "say Back"));
         untilEnded(one);
         assertEquals("Back", last(one).text.trim());
-        assertTrue("it went on", engine.brokenOff(chat).isEmpty());
+        assertTrue("it went on", engine.offWork(chat).isEmpty());
         assertEquals("in the same conversation", 1, puppet.starts.size());
+    }
+
+    /** Two work at once: the third would get the place of the first that is stopped. */
+    @Test
+    public void stopReachesTheAgentsThatWaitForAPlace() throws Exception {
+        for (String each : new String[] {"one", "two", "three"}) calls("agent_start", "agent", "claude", "name", each, "task", "hold " + each);
+        says("Started.");
+        assertTrue(engine.send(chat, "Go"));
+        puppet.awaitHeld("one");
+        puppet.awaitHeld("two");
+        until("the third waits", () -> sent.size() == 4 && agents.stands(its3()).state == OtherAgents.State.WAITING);
+        assertEquals(java.util.Collections.singletonMap(its("three").chatId, Conversation.Work.WAITS), engine.offWork(chat));
+        engine.stop(chat);
+        untilEnded(chat);
+        until("all is over", () -> owed.get() == 0);
+        assertEquals(2, puppet.told.size());
+        assertFalse(puppet.told.toString(), puppet.told.toString().contains("hold three"));
+        assertEquals(3, engine.offWork(chat).size());
+        long three = its("three").chatId;
+        assertEquals(AssistantMessage.STATE_STOPPED, last(three).state);
+        // One alone, that waits.
+        StartedAgent a = begin("a", "hold a"), b = begin("b", "hold b"), c = begin("c", "hold c");
+        puppet.awaitHeld("a");
+        puppet.awaitHeld("b");
+        until("the third waits", () -> agents.stands(c).state == OtherAgents.State.WAITING);
+        agents.stop(c);
+        assertEquals(OtherAgents.State.STOPPED, agents.stands(c).state);
+        agents.send(c, "say Back", false);
+        puppet.letGo("a");
+        untilEnded(c.chatId);
+        assertEquals("Back", last(c.chatId).text.trim());
+        assertFalse(puppet.told.toString(), puppet.told.toString().contains("hold c"));
+        puppet.letGo("b");
+        for (StartedAgent each : new StartedAgent[] {a, b}) untilEnded(each.chatId);
+    }
+
+    private StartedAgent its3() {
+        return agents.called(chat, "three");
+    }
+
+    /** Seen with Claude Code 2.1.358: what is sent during its closing words gets a turn of its own, after the result of the first. */
+    @Test
+    public void whatIsSaidDuringTheLastWordsIsAnsweredToo() throws Exception {
+        long one = begin("one", "close one").chatId, two = begin("two", "close two").chatId;
+        for (String each : new String[] {"one", "two"}) puppet.awaitHeld(each);
+        for (long each : new long[] {one, two}) assertTrue(engine.steer(each, "say Back"));
+        until("both were sent", () -> puppet.running.stream().allMatch(each -> each.waiting() == 1));
+        puppet.letGo("one");
+        untilEnded(one);
+        assertEquals("Holding one.\n\nHeld one.\n\nBack", last(one).text.trim());
+        engine.stop(two);
+        untilEnded(two);
+        until("all is over", () -> owed.get() == 0);
+        assertEquals("after a Stop nothing more is done", 1, java.util.Collections.frequency(puppet.told, "say Back"));
     }
 
     @Test
@@ -362,7 +416,7 @@ public class OtherAgentsTest {
         untilEnded(failed.chatId);
         untilEnded(dead.chatId);
         assertEquals(AssistantMessage.STATE_ERROR, last(failed.chatId).state);
-        assertEquals(Conversation.Work.FAILED, engine.brokenOff(chat).get(failed.chatId));
+        assertEquals(Conversation.Work.FAILED, engine.offWork(chat).get(failed.chatId));
         assertEquals("Overloaded", agents.stands(failed).words);
         assertEquals("Please sign in", agents.stands(dead).words);
         says("I see.");
@@ -427,6 +481,12 @@ public class OtherAgentsTest {
         assertEquals("one", text(a));
         assertEquals("two", text(new File(agents.folder(second), "a.txt")));
         assertEquals("its own copy is its own", new ArrayList<>(), asked);
+        File copy = agents.folder(second).getParentFile();
+        String told = "In " + copy + ", not " + project + "-old, ~/app.py or /x" + project + ".\nwrite " + copy + "/src/a.txt two";
+        assertEquals(told, puppet.told.get(1).substring(puppet.told.get(1).lastIndexOf("In ")));
+        agents.send(second, "write $HOME/app/b.txt three", false);
+        untilEnded(second.chatId);
+        assertEquals("three", text(new File(copy, "b.txt")));
         puppet.letGo("first");
         untilEnded(first.chatId);
         // Alone, it works in the project itself unless a copy is asked for.
@@ -452,9 +512,15 @@ public class OtherAgentsTest {
         StartedAgent kept = agents.start(chat, "kept", "claude", null, "write b.txt two", project, true, () -> false);
         untilEnded(kept.chatId);
         for (String[] each : new String[][] {{"add", "."}, {"commit", "-qm", "its own"}}) assertNull(git(agents.folder(kept), each));
+        StartedAgent lacks = agents.start(chat, "lacks", "claude", null, "say x", project, true, () -> false);
+        untilEnded(lacks.chatId);
         assertTrue(hook.getParentFile().isDirectory() || hook.getParentFile().mkdirs());
         Files.write(hook.toPath(), ("#!/bin/sh\ntouch " + ran).getBytes(StandardCharsets.UTF_8));
         assertTrue(hook.setExecutable(true));
+        // Git fetches what is missing in a project that says it was cloned in part, with a program the project names.
+        for (String[] each : new String[][] {{"core.repositoryFormatVersion", "1"}, {"extensions.partialClone", "origin"}, {"remote.origin.promisor", "true"},
+            {"remote.origin.url", "ssh://nowhere.invalid/x"}, {"core.sshCommand", "touch " + ran + "; false"}}) assertNull(git(project, "config", each[0], each[1]));
+        Files.write(new File(project, ".git/refs/heads/agent/lacks-" + lacks.chatId).toPath(), "0123456789012345678901234567890123456789\n".getBytes(StandardCharsets.UTF_8));
         AssistantStorage storage = new AssistantStorage(store, home, null, id -> false);
         storage.setGit((folder, words, gone) -> git(folder, words.toArray(new String[0])));
         for (StartedAgent each : new StartedAgent[] {plain, kept, lacks}) {
@@ -481,12 +547,6 @@ public class OtherAgentsTest {
         argv.addAll(Arrays.asList(words));
         Process git = new ProcessBuilder(argv).directory(folder).redirectErrorStream(true).start();
         try (BufferedReader out = new BufferedReader(new InputStreamReader(git.getInputStream(), StandardCharsets.UTF_8))) {
-        File copy = agents.folder(second).getParentFile();
-        String told = "In " + copy + ", not " + project + "-old, ~/app.py or /x" + project + ".\nwrite " + copy + "/src/a.txt two";
-        assertEquals(told, puppet.told.get(1).substring(puppet.told.get(1).lastIndexOf("In ")));
-        agents.send(second, "write $HOME/app/b.txt three", false);
-        untilEnded(second.chatId);
-        assertEquals("three", text(new File(copy, "b.txt")));
             String said = out.lines().collect(Collectors.joining("\n"));
             return git.waitFor() == 0 ? null : said;
         } catch (InterruptedException e) {
@@ -504,31 +564,30 @@ public class OtherAgentsTest {
         puppet.awaitHeld("one");
         until("its session is kept", () -> its("one").session != null);
         assertEquals("session-1", its("one").session);
+        begin("two", "hold two");
+        puppet.awaitHeld("two");
+        StartedAgent waits = begin("three", "hold three");
+        until("the third waits", () -> agents.stands(waits).state == OtherAgents.State.WAITING);
         // Another launcher over the same store, as after its process was killed.
         AssistantChatStore next = new AssistantChatStore(db);
-        assertEquals(AssistantMessage.STATE_STOPPED, OtherAgents.last(next, one.chatId).state);
-        assertEquals(1, next.agentsWithNews(chat).size());
+        for (StartedAgent each : new StartedAgent[] {one, waits}) assertEquals(AssistantMessage.STATE_STOPPED, OtherAgents.last(next, each.chatId).state);
+        assertTrue("nothing begins by itself", next.waiting().isEmpty());
+        assertEquals(3, next.agentsWithNews(chat).size());
         next.close();
         rest();
         for (PuppetAgent.Its each : puppet.running) each.destroy();
         assertTrue(engine.send(one.chatId, "say Back"));
         untilEnded(one.chatId);
-        assertEquals("a new program takes up its conversation", home + " session-1", puppet.starts.get(1));
+        assertEquals("a new program takes up its conversation", home + " session-1", puppet.starts.get(puppet.starts.size() - 1));
         assertEquals("say Back", puppet.told.get(puppet.told.size() - 1));
     }
 
     @Test
     public void aChatThatIsDeletedTakesItsAgentsAlong() throws Exception {
         StartedAgent its = begin("one", "say x");
-        StartedAgent lacks = agents.start(chat, "lacks", "claude", null, "say x", project, true, () -> false);
-        untilEnded(lacks.chatId);
         untilEnded(its.chatId);
         assertEquals(1, puppet.running.size());
         File made = new File(home, ".assistant/chats/" + its.chatId + "/made");
-        // Git fetches what is missing in a project that says it was cloned in part, with a program the project names.
-        for (String[] each : new String[][] {{"core.repositoryFormatVersion", "1"}, {"extensions.partialClone", "origin"}, {"remote.origin.promisor", "true"},
-            {"remote.origin.url", "ssh://nowhere.invalid/x"}, {"core.sshCommand", "touch " + ran + "; false"}}) assertNull(git(project, "config", each[0], each[1]));
-        Files.write(new File(project, ".git/refs/heads/agent/lacks-" + lacks.chatId).toPath(), "0123456789012345678901234567890123456789\n".getBytes(StandardCharsets.UTF_8));
         assertTrue(made.getParentFile().isDirectory() || made.getParentFile().mkdirs());
         Files.write(made.toPath(), new byte[7]);
         assertEquals("what it made is part of the chat's", 7, new AssistantStorage(store, home, null, id -> false)

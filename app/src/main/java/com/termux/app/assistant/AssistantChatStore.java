@@ -171,15 +171,16 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE TABLE IF NOT EXISTS agent_runs (chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, "
                 + "kind TEXT NOT NULL, name TEXT NOT NULL, model TEXT, session TEXT, parent INTEGER NOT NULL DEFAULT 0, news INTEGER NOT NULL DEFAULT 0)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_runs_parent ON agent_runs(parent)");
-            opened.execSQL("UPDATE agent_runs SET news = 1 WHERE chat_id IN (SELECT chat_id FROM messages WHERE state = '"
-                + AssistantMessage.STATE_STREAMING + "')");
+            // What an agent was to do next does not begin by itself in another run of the launcher.
+            String cut = "(state = '" + AssistantMessage.STATE_STREAMING + "' OR state = '" + AssistantMessage.STATE_WAITING
+                + "' AND chat_id IN (SELECT chat_id FROM agent_runs))";
+            opened.execSQL("UPDATE agent_runs SET news = 1 WHERE chat_id IN (SELECT chat_id FROM messages WHERE " + cut + ")");
             // The launcher's process went while these were written.
             opened.execSQL("INSERT OR REPLACE INTO ends (chat_id, state, ended_ms) SELECT m.chat_id, '" + AssistantMessage.STATE_STOPPED
-                + "', c.updated_ms FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.state = '" + AssistantMessage.STATE_STREAMING + "'");
+                + "', c.updated_ms FROM messages m JOIN chats c ON c.id = m.chat_id WHERE " + cut);
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
-            opened.update("messages", stopped, "state = ?",
-                new String[]{AssistantMessage.STATE_STREAMING});
+            opened.update("messages", stopped, cut, null);
             holdUndelivered(opened);
             db = opened;
         } catch (RuntimeException e) {
@@ -617,17 +618,19 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return out;
     }
 
-    /** Those of them whose last answer broke off, and how. */
+    /** Those of them that are at no work and not done with it either: one waits for a place, was stopped or failed. */
     @NonNull
-    synchronized java.util.Map<Long, Conversation.Work> brokenOff(long parent) {
+    synchronized java.util.Map<Long, Conversation.Work> offWork(long parent) {
         java.util.Map<Long, Conversation.Work> out = new java.util.HashMap<>();
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery("SELECT r.chat_id, m.state FROM agent_runs r JOIN messages m"
-            + " ON m.id = (SELECT MAX(id) FROM messages WHERE chat_id = r.chat_id) WHERE r.parent = ? AND m.state IN (?, ?)",
-            new String[]{String.valueOf(parent), AssistantMessage.STATE_STOPPED, AssistantMessage.STATE_ERROR})) {
+            + " ON m.id = (SELECT MAX(id) FROM messages WHERE chat_id = r.chat_id) WHERE r.parent = ? AND m.state IN (?, ?, ?)",
+            new String[]{String.valueOf(parent), AssistantMessage.STATE_STOPPED, AssistantMessage.STATE_ERROR, AssistantMessage.STATE_WAITING})) {
             while (c.moveToNext()) {
-                out.put(c.getLong(0), AssistantMessage.STATE_ERROR.equals(c.getString(1)) ? Conversation.Work.FAILED : Conversation.Work.STOPPED);
+                String state = c.getString(1);
+                out.put(c.getLong(0), AssistantMessage.STATE_ERROR.equals(state) ? Conversation.Work.FAILED
+                    : AssistantMessage.STATE_WAITING.equals(state) ? Conversation.Work.WAITS : Conversation.Work.STOPPED);
             }
         }
         return out;

@@ -500,8 +500,9 @@ public class ConversationTest {
         settle();
         observer.changes.clear();
         runner.emitMessage(id + 5, 9);
+        // It may be that of an agent the open chat started.
+        settle();
         assertTrue(observer.changes.isEmpty());
-        assertTrue(io.work.isEmpty());
     }
 
     @Test public void theChatListsAreReadAgainWhenChatsChange() {
@@ -955,15 +956,20 @@ public class ConversationTest {
         settle();
         assertEquals(Conversation.Work.WORKS, c.snapshot().work.get(agent));
         runner.alsoAnswering(-1L, 0L, null);
-        runner.brokenOff.put(agent, Conversation.Work.FAILED);
+        runner.offWork.put(agent, Conversation.Work.FAILED);
         runner.emitMessage(agent, 77);
         settle();
         assertEquals("with the chat still being answered", Conversation.Work.FAILED, c.snapshot().work.get(agent));
         assertNull("the list of chats says it in its own words", c.work().get(agent));
+        // It is told to go on, and finds no place: it was never at work in between.
+        runner.offWork.put(agent, Conversation.Work.WAITS);
+        runner.emitMessage(agent, 78);
+        settle();
+        assertEquals(Conversation.Work.WAITS, c.snapshot().work.get(agent));
         runner.ends();
         c.open(agent);
         settle();
-        runner.brokenOff.clear();
+        runner.offWork.clear();
         c.open(here);
         assertTrue("nothing is left of it", c.snapshot().work.isEmpty());
         settle();

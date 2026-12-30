@@ -129,9 +129,9 @@ final class ConversationFakes {
 
         Conversation.Waits waits = Conversation.Waits.FOR_MODEL;
         /** What agents' answers broke off with, by their chat. */
-        Map<Long, Conversation.Work> brokenOff = new HashMap<>();
+        Map<Long, Conversation.Work> offWork = new HashMap<>();
 
-        @NonNull @Override public Map<Long, Conversation.Work> brokenOff(long parent) { return new HashMap<>(brokenOff); }
+        @NonNull @Override public Map<Long, Conversation.Work> offWork(long parent) { return new HashMap<>(offWork); }
 
         void ends() {
             generating = false;

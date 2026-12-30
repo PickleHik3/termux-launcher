@@ -1760,6 +1760,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     private static int saysOf(@NonNull Conversation.Work work) {
         switch (work) {
             case ASKS: return R.string.assistant_chat_asks;
+            case WAITS: return R.string.assistant_chat_waits;
             case STOPPED: return R.string.assistant_stopped;
             case FAILED: return R.string.assistant_inbox_failed;
             default: return R.string.assistant_chat_works;

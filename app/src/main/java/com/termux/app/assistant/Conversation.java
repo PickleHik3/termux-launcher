@@ -177,8 +177,8 @@ final class Conversation {
             return null;
         }
 
-        /** Those of the agents chat {@code parent} started whose last answer broke off, and how. Off the main thread. */
-        @NonNull default Map<Long, Work> brokenOff(long parent) {
+        /** Those of the agents chat {@code parent} started that are at no work and not done with it either, and why. Off the main thread. */
+        @NonNull default Map<Long, Work> offWork(long parent) {
             return Collections.emptyMap();
         }
 
@@ -234,7 +234,7 @@ final class Conversation {
     }
 
     /** What a chat that is being answered does; and how an agent's last answer broke off, which its line in the chat that gave it work says. */
-    enum Work { WORKS, ASKS, STOPPED, FAILED }
+    enum Work { WORKS, ASKS, WAITS, STOPPED, FAILED }
 
     /** Where the open chat is remembered between launches. */
     interface Memory {
@@ -438,7 +438,7 @@ final class Conversation {
     /** The {@link #work()} the page was last told of. */
     private Map<Long, Work> toldWork = Collections.emptyMap();
     /** The agents the open chat started whose last answer broke off. */
-    private Map<Long, Work> brokenOff = Collections.emptyMap();
+    private Map<Long, Work> offWork = Collections.emptyMap();
     /** The answer last seen being written here, until the store was read after its end. */
     private long wroteId;
     /** The stale answer the store was last read again for ({@link #rereadStale}); 0 for none. */
@@ -529,7 +529,7 @@ final class Conversation {
         now.sandbox = sandbox;
         now.agent = agent;
         now.startedIn = startedIn;
-        now.work = new LinkedHashMap<>(brokenOff);
+        now.work = new LinkedHashMap<>(offWork);
         now.work.putAll(work());
         now.steered = steered;
         if (here) now.queued = queued;
@@ -585,14 +585,14 @@ final class Conversation {
 
     // ---------------------------------------------------------------------- engine events
 
-    /** A chat that is not open is no longer answered: when that was an agent's, its line here says how it went. */
-    private void readBrokenOff() {
+    /** A chat that is not open is not being answered: when that is an agent's, its line here says that it waits, or how it went. */
+    private void readOffWork() {
         final long id = chatId;
         io.execute(() -> {
-            Map<Long, Work> now = runner.brokenOff(id);
+            Map<Long, Work> now = runner.offWork(id);
             main.execute(() -> {
-                if (id != chatId || now.equals(brokenOff)) return;
-                brokenOff = now;
+                if (id != chatId || now.equals(offWork)) return;
+                offWork = now;
                 changed(Change.STREAMED);
             });
         });
@@ -603,12 +603,12 @@ final class Conversation {
         if (!work.equals(toldWork)) {
             toldWork = work;
             changed(Change.LISTS);
-            if (changedChat != chatId) {
-                changed(Change.STREAMED);
-                if (chatId > 0L && !work.containsKey(changedChat)) readBrokenOff();
-            }
+            if (changedChat != chatId) changed(Change.STREAMED);
         }
-        if (changedChat != chatId) return;
+        if (changedChat != chatId) {
+            if (chatId > 0L && !work.containsKey(changedChat)) readOffWork();
+            return;
+        }
         if (messageId == runner.generatingMessageId(chatId) && contains(messageId)) changed(Change.STREAMED);
         else reload();
     }
@@ -659,7 +659,7 @@ final class Conversation {
         folder = null;
         sandbox = false;
         agent = null;
-        brokenOff = Collections.emptyMap();
+        offWork = Collections.emptyMap();
         startedIn = null;
         cutIndex = -1;
         title = "";
@@ -697,7 +697,7 @@ final class Conversation {
             boolean boxed = id > 0 && runner.inSandbox(id);
             StartedAgent answers = id > 0 ? runner.agentOf(id) : null;
             AssistantChat parent = answers == null || answers.parent <= 0L ? null : store.chat(answers.parent);
-            Map<Long, Work> broken = id > 0 ? runner.brokenOff(id) : Collections.<Long, Work>emptyMap();
+            Map<Long, Work> broken = id > 0 ? runner.offWork(id) : Collections.<Long, Work>emptyMap();
             Map<Long, List<AssistantEngine.Steered>> asked = id > 0 ? runner.steeredIn(id)
                 : Collections.<Long, List<AssistantEngine.Steered>>emptyMap();
             List<AssistantMessage> loaded = id > 0 ? store.messages(id) : Collections.<AssistantMessage>emptyList();
@@ -727,7 +727,7 @@ final class Conversation {
                         folder = works;
                         sandbox = boxed;
                         agent = answers;
-                        brokenOff = broken;
+                        offWork = broken;
                         startedIn = parent == null ? null : parent.title;
                     }
                     cutIndex = cutResult;
