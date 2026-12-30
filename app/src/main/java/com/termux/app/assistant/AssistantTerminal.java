@@ -116,6 +116,24 @@ interface AssistantTerminal {
     @Nullable
     String workspaceOf(long chatId, int pane);
 
+    /** The pane {@code chatId} works in under the name {@code name}: 0 for its own terminal, -1 for none. */
+    default int paneCalled(long chatId, @NonNull String name) {
+        return -1;
+    }
+
+    /**
+     * Opens a terminal of {@code chatId}'s own called {@code name}, out of sight, as its first is: its pane, or
+     * -1 when none could be opened.
+     */
+    default int openCalled(long chatId, @NonNull String name, @NonNull BooleanSupplier cancelled) {
+        return -1;
+    }
+
+    /** The pane the next one to open will be. */
+    default int paneNext(long chatId) {
+        return 1;
+    }
+
     /** Whether {@code pane} is a terminal of the user's, shared with the chat; not one the Assistant set up. */
     boolean isShared(long chatId, int pane);
 

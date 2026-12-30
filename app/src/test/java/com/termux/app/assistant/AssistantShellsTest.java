@@ -39,6 +39,8 @@ public class AssistantShellsTest {
         private boolean silentStarts;
         /** Killed by the page. */
         private boolean killed;
+        /** What runs has a question, and ends with the answer. */
+        private boolean asking;
         /** Its start-up file runs until then; what is typed meanwhile is echoed and waits. */
         private long startsAt;
         private final StringBuilder waiting = new StringBuilder();
@@ -89,6 +91,11 @@ public class AssistantShellsTest {
                 } else if (c != '\r' && c != '\n') {
                     line.append(c);
                     print(String.valueOf(c));
+                } else if (asking) {
+                    print("\r\nyou said " + line + "\r\n");
+                    line.setLength(0);
+                    inFront = asking = false;
+                    prompt(0);
                 } else if (fish && line.indexOf("; do ") > 0) {
                     print("\r\nfish: 'do' is no command\r\n\033]133;A\007~ $ " + line);
                 } else if (line.chars().filter(q -> q == '\'').count() % 2 == 1) {
@@ -123,9 +130,14 @@ public class AssistantShellsTest {
                     print("serving on 3000\r\n");
                     return;
                 }
+                if (command.startsWith("ask")) {
+                    inFront = asking = true;
+                    print("Continue? [Y/n] ");
+                    return;
+                }
                 print("ran " + command + "\r\n");
             }
-            prompt(0);
+            prompt(command.startsWith("fail ") ? Integer.parseInt(command.substring(5)) : 0);
         }
 
         /** What the user types in it does not come through here: a test says when. */
@@ -169,7 +181,15 @@ public class AssistantShellsTest {
 
         @Override public boolean hasOwnBash() { return ownBash; }
 
-        @Nullable @Override public TerminalSession createShell(boolean own) {
+        @Nullable @Override public TerminalSession createBeside(@Nullable String handle, boolean own, @Nullable String cwd,
+                                                                @NonNull String name) {
+            beside.add(handle + " " + cwd + " " + name);
+            return createShell(own, cwd, name);
+        }
+
+        @Override public void closeShell(@NonNull TerminalSession shell) { ((Bash) shell).killed = true; }
+
+        @Nullable @Override public TerminalSession createShell(boolean own, @Nullable String cwd, @Nullable String name) {
             asked.add(own);
             if (room == 0) {
                 refused++;
@@ -211,7 +231,7 @@ public class AssistantShellsTest {
     };
     /** The shells to start, for a Workspace, and those started; and where each was put. */
     private final List<Bash> next = new ArrayList<>(), started = new ArrayList<>();
-    private final List<String> placed = new ArrayList<>();
+    private final List<String> placed = new ArrayList<>(), beside = new ArrayList<>();
     /** The user's terminals. */
     private final List<OpenTerminal> open = new ArrayList<>();
     private Runnable whenPlaced = () -> { };
@@ -224,6 +244,100 @@ public class AssistantShellsTest {
 
     private AssistantTerminal.Result run(String command) {
         return shells.run(1, 0, command, 300, () -> false);
+    }
+
+    private final NamedTerminals named = new NamedTerminals(shells);
+
+    private NamedTerminals.Answer named(String caller, String name, String command, boolean start) throws Exception {
+        return named.run(caller, name, command, null, 20_000, start, () -> false);
+    }
+
+    /** {@code count} shells that say when a command ends, for the terminals that open next. */
+    private void ready(int count) {
+        ownBash = true;
+        for (int i = 0; i < count; i++) next.add(new Bash(true, 0L));
+        shells.attach(host);
+    }
+
+    @Test
+    public void aNamedTerminalGivesOutputAndExitCodeAndIsThereForTheNextCommand() throws Exception {
+        ready(2);
+        NamedTerminals.Answer failed = named("assistant-1", "tests", "fail 2", false);
+        assertEquals("ran fail 2", failed.text.trim());
+        assertEquals(2, failed.exit);
+        assertTrue(failed.note, failed.note.startsWith("exit 2 after "));
+        assertTrue(failed.lines(), failed.lines().matches("(?s)ran fail 2\\s*\n2 exit 2 after .*\n"));
+        assertEquals(0, named("assistant-1", "tests", "ls", false).exit);
+        assertEquals("one terminal for one name", 1, started.size());
+        assertEquals("ran ls", named.read("assistant-1", "tests", 0).text.trim());
+        assertTrue("out of sight until it is shown", shells.owns(started.get(0)) && placed.isEmpty() && beside.isEmpty());
+
+        // Another chat has names of its own.
+        assertEquals("no_such_terminal", named.read("assistant-2", "tests", 0).code);
+        assertEquals("no_such_terminal", named.stop("assistant-2", "tests").code);
+        // What a script in that terminal asks, its chat asks.
+        assertEquals("ran ls", named.read(started.get(0).mHandle, "tests", 0).text.trim());
+
+        for (String wrong : new String[] {"12", "a b", "-x", "a/b", "abcdefghijklmnopqrstuvwxyz1234567"}) {
+            assertEquals(wrong, "bad_name", named("assistant-1", wrong, "ls", false).code);
+        }
+        shells.endChat(1);
+        assertTrue("it goes with its chat", started.get(0).killed);
+    }
+
+    @Test
+    public void whatIsStartedGoesOnAndTheTerminalTakesNothingElse() throws Exception {
+        ready(1);
+        NamedTerminals.Answer web = named("assistant-1", "web", "serve 3000", true);
+        assertEquals(web.note, 0, web.exit);
+        assertEquals("serving on 3000", web.text.trim());
+        assertEquals("web is running", web.note);
+        NamedTerminals.Answer second = named("assistant-1", "web", "ls", false);
+        assertEquals("busy", second.code);
+        assertEquals(NamedTerminals.REFUSED, second.exit);
+        assertTrue(second.note, second.note.contains("serve 3000"));
+
+        assertEquals("serving on 3000", named.await("assistant-1", "web", "on 3000", 5_000, () -> false).text.trim());
+        NamedTerminals.Answer still = named.await("assistant-1", "web", null, 300, () -> false);
+        assertEquals(NamedTerminals.GOES_ON, still.exit);
+        assertEquals("running", still.fields.getString("state"));
+        String status = named.status("assistant-1", "Home 1").text;
+        assertTrue(status, status.startsWith("In front: Home 1\nweb  running ") && status.contains("serve 3000  | serving on 3000"));
+
+        assertEquals(130, named.send("assistant-1", "web", null, "ctrl+c", () -> false).code == null
+            ? named.await("assistant-1", "web", null, 5_000, () -> false).exit : -1);
+        assertEquals("not_running", named.send("assistant-1", "web", "ls", null, () -> false).code);
+        assertEquals("bad_request", named.send("assistant-1", "web", null, "f13", () -> false).code);
+        assertEquals(0, named.stop("assistant-1", "web").exit);
+        assertTrue(started.get(0).killed);
+        assertEquals("no_such_terminal", named.read("assistant-1", "web", 0).code);
+    }
+
+    @Test
+    public void aQuestionEndsTheWaitAndTakesItsAnswer() throws Exception {
+        ready(1);
+        NamedTerminals.Answer asks = named("assistant-1", "tests", "ask", false);
+        assertEquals(asks.note, NamedTerminals.GOES_ON, asks.exit);
+        assertEquals("asks", asks.fields.getString("state"));
+        assertTrue(asks.note, asks.note.contains("launcherctl send tests"));
+        named.send("assistant-1", "tests", "y", null, () -> false);
+        assertEquals(0, named.await("assistant-1", "tests", null, 5_000, () -> false).exit);
+        assertTrue(named.read("assistant-1", "tests", 0).text.contains("you said y"));
+    }
+
+    @Test
+    public void aProgramInAPaneGetsAWindowBesideItAndOutlivesTheChats() throws Exception {
+        ready(2);
+        assertEquals(0, named("pane-7", "tests", "ls", false).exit);
+        assertEquals("[pane-7 null tests]", beside.toString());
+        assertFalse("it stands in a Workspace, where the user has it", shells.owns(started.get(0)));
+        assertEquals(0, named("assistant-1", "tests", "ls", false).exit);
+        assertEquals("another caller, another terminal", 2, started.size());
+        shells.endAllChats();
+        assertFalse(started.get(0).killed);
+        assertTrue(started.get(1).killed);
+        assertEquals(0, named.stop("pane-7", "tests").exit);
+        assertTrue(started.get(0).killed);
     }
 
     private void open(boolean ownMarks) {
@@ -271,7 +385,7 @@ public class AssistantShellsTest {
     @Test
     public void theSetUpIsAFileTheAppBrings() throws Exception {
         String home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH;
-        List<String> own = AssistantBash.terminal();
+        List<String> own = AssistantBash.terminal(true);
         for (String file : new String[] {AssistantShells.FIRST_LINE.trim().substring(2).replace("~", home), own.get(own.indexOf("--rcfile") + 1)}) {
             assertEquals(home + "/.termux/shell-integration", new java.io.File(file).getParent());
             assertTrue(file, java.util.Arrays.asList(androidx.test.core.app.ApplicationProvider.getApplicationContext()

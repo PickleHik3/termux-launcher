@@ -159,6 +159,24 @@ public class BashRiskTest {
             assertEquals(command, true, BashRisk.setsLauncher(command));
         }
         assertEquals(false, BashRisk.setsLauncher("launcherctl config get a.b; echo set"));
+        assertEquals(true, BashRisk.setsLauncher("launcherctl settings set a.b c"));
+    }
+
+    /** A command run in a terminal by its name is judged as that command; what only looks at one's own is free. */
+    @Test
+    public void aNamedTerminalAsksForWhatRunsInIt() {
+        is(Risk.READ, "launcherctl run tests -- ls -la", "launcherctl run tests --timeout 5m -- 'git status | head'", "launcherctl status",
+            "launcherctl read web --lines 20", "launcherctl wait web --for ready", "launcherctl stop web", "launcherctl send web --key ctrl+c",
+            "launcherctl run --help", "launcherctl run tests", "launcherctl settings find dark theme", "launcherctl settings get theme.mode",
+            "launcherctl --help all");
+        is(Risk.CHANGE, "launcherctl run tests -- make test", "launcherctl start web -- npm run dev", "launcherctl start web -- 'cd app && npm run dev'",
+            "launcherctl send web y", "launcherctl send web --key enter", "launcherctl show web");
+        is(Risk.DESTRUCTIVE, "launcherctl run t -- rm -rf ~/x", "launcherctl run t -- 'cd ~ && rm -rf x'", "launcherctl start t --cwd ~ -- rm -rf build",
+            "launcherctl send t rm -rf ~/x", "launcherctl send t -- 'rm -rf ~/x'", "launcherctl run t $x", "launcherctl send py \"import shutil; shutil.rmtree('/sdcard')\"",
+            "launcherctl run t -- rm -rf ~/x --help");
+        is(Risk.ALWAYS, "launcherctl run t -- su", "launcherctl run t -- 'sudo ls'", "launcherctl settings set assistant.ask_before deleting_only",
+            "launcherctl run t -- launcherctl config set assistant.ask_before deleting_only");
+        is(Risk.OVERWRITE, "launcherctl settings set theme.mode dark");
     }
 
     /** The other side of it: what is everyday work asks no more than before. */

@@ -73,10 +73,11 @@ public final class AssistantBash implements BashTool.Starter {
     /**
      * What starts the bash of a chat's own terminal, the program first. Its set-up is a file it is
      * given, so nothing is typed at it, and no file of the user's can answer or print into it.
+     * {@code lowest}: it and what it runs give way to everything else.
      */
     @NonNull
-    static List<String> terminal() {
-        List<String> argv = lowest();
+    static List<String> terminal(boolean lowest) {
+        List<String> argv = lowest ? lowest() : new ArrayList<>();
         argv.add(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/env");
         for (Map.Entry<String, String> each : likeLogin().entrySet()) argv.add(each.getKey() + "=" + each.getValue());
         java.util.Collections.addAll(argv, shell(), "--noprofile", "--rcfile", SET_UP, "-i");
@@ -171,7 +172,15 @@ public final class AssistantBash implements BashTool.Starter {
      */
     @NonNull
     static String caller(long chatId) {
-        return "assistant-" + chatId;
+        return CALLER + chatId;
+    }
+
+    private static final String CALLER = "assistant-";
+
+    /** The chat {@link #caller} was said of; 0 for any other program. */
+    static long chatOf(@NonNull String caller) {
+        String number = caller.startsWith(CALLER) ? caller.substring(CALLER.length()) : "";
+        return number.matches("[1-9][0-9]{0,17}") ? Long.parseLong(number) : 0L;
     }
 
     @NonNull

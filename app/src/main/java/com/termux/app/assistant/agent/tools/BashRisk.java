@@ -38,7 +38,7 @@ public final class BashRisk {
     private static final Pattern TAKES = Pattern.compile("(xargs|parallel) (-[0rtpx]*[dnPLsaEjNS]|--(max-args|max-procs|max-chars|max-lines|delimiter|arg-file|jobs|delay))"
         + "|timeout (-[sk]|--signal|--kill-after)|nice (-n|--adjustment)|ionice -[cnp]|env (-[uCS]|--unset|--chdir)|exec -a|time (-[fo]|--format|--output)"
         + "|stdbuf -[ioe]|watch (-n|--interval)");
-    private static final Pattern SETS_LAUNCHER = Pattern.compile("\\blauncherctl\\s+(config|look|layout|wallpaper)\\s+(set|reset|apply)\\b");
+    private static final Pattern SETS_LAUNCHER = Pattern.compile("\\blauncherctl\\s+(config|settings|look|layout|wallpaper)\\s+(set|reset|apply)\\b");
     /** What may name a place outside the folder a command runs in, for a variable to hold. */
     private static final Pattern REACHES_OUT = Pattern.compile("~|\\.\\.|(^|[\\s=\"':])/");
     private static final Pattern NAME = Pattern.compile("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)");
@@ -111,10 +111,15 @@ public final class BashRisk {
     @NonNull
     public static Risk typed(@NonNull String text, boolean reaching, @NonNull ToolContext context) {
         Ground from = Ground.start(Ground.look(context), false, null);
-        Risk worst = guess(text, reaching ? from.phone() : from);
-        if (reaching) worst = max(worst, Risk.ALWAYS);
+        Risk worst = typed(text, reaching ? from.phone() : from, Ground.start(Ground.look(context), false, null));
+        return reaching ? max(worst, Risk.ALWAYS) : worst;
+    }
+
+    @NonNull
+    static Risk typed(@NonNull String text, @NonNull Ground shell, @NonNull Ground program) {
+        Risk worst = guess(text, shell);
         try {
-            Risk python = PythonRisk.of("import os, shutil, subprocess\n" + text, Ground.start(Ground.look(context), false, null));
+            Risk python = PythonRisk.of("import os, shutil, subprocess\n" + text, program);
             if (python.compareTo(Risk.OVERWRITE) >= 0) worst = max(worst, python);
         } catch (RuntimeException | StackOverflowError e) {
             worst = max(worst, Risk.DESTRUCTIVE);

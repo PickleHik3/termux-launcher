@@ -26,7 +26,7 @@ import java.util.function.Supplier;
  * so a value the setting does not allow is refused; what was changed stands on the answer's card,
  * where Undo puts it back. The rest of the launcher the model drives with launcherctl in bash.
  */
-final class AssistantLauncherTool implements AgentTool {
+public final class AssistantLauncherTool implements AgentTool {
     static final String NAME = "launcher";
     private static final String SEARCH = "settings_search";
     private static final String GET = "settings_get";
@@ -119,10 +119,15 @@ final class AssistantLauncherTool implements AgentTool {
     @NonNull
     private static ToolResult search(@NonNull SettingsRegistry settings, @NonNull String query) {
         if (query.isEmpty()) return ToolResult.error("Missing argument: query");
+        String found = found(settings, query);
+        return ToolResult.ok(found.isEmpty()
+            ? "No setting matches those words. Try others; `launcherctl config list` in bash prints every setting." : found);
+    }
+
+    /** The settings {@code query} is about, one a line with its id, what it holds and what it allows; "" for none. */
+    @NonNull
+    public static String found(@NonNull SettingsRegistry settings, @NonNull String query) {
         AssistantSettingsTurn.Shortlist found = AssistantSettingsTurn.lookup(settings, query);
-        if (found.offered.isEmpty() && found.linked.isEmpty()) {
-            return ToolResult.ok("No setting matches those words. Try others; `launcherctl config list` in bash prints every setting.");
-        }
         StringBuilder out = new StringBuilder();
         for (AssistantSettingsTurn.Candidate each : found.offered) {
             out.append(line(each.declaration, each.current)).append('\n');
@@ -131,7 +136,7 @@ final class AssistantLauncherTool implements AgentTool {
             out.append(each.title).append(" | only the user can change this one, in Settings: tell them to search Settings for \"")
                 .append(each.title).append("\"\n");
         }
-        return ToolResult.ok(out.toString());
+        return out.toString();
     }
 
     @NonNull

@@ -37,7 +37,7 @@ public final class ConfigCommand {
                                      @NonNull SettingsApplier applier, @NonNull JSONObject request,
                                      @NonNull LayoutSettingsAdapter.Main main) throws JSONException {
         String op = request.optString("op", "");
-        if (!op.equals("list") && !op.equals("export") && !op.equals("apply"))
+        if (!op.equals("list") && !op.equals("find") && !op.equals("export") && !op.equals("apply"))
             return handle(registry, applier, request);
         try {
             return main.call(() -> handle(registry, applier, request));
@@ -74,12 +74,19 @@ public final class ConfigCommand {
             case "list":
                 return "text".equals(request.optString("format", "")) ? listText(registry)
                     : list(registry);
+            case "find": {
+                String query = request.optString("query", "").trim();
+                if (query.isEmpty()) return error("bad_request", "'query' is required", null);
+                String found = com.termux.app.assistant.AssistantLauncherTool.found(registry, query).trim();
+                return found.isEmpty() ? error("no_match", "No setting matches those words; launcherctl config list shows them all", null)
+                    .put("_statusCode", 404) : ok().put(TEXT, found);
+            }
             case "export":
                 return ConfigFileCommand.export(registry);
             case "apply":
                 return ConfigFileCommand.apply(registry, applier, request);
             default:
-                return error("bad_request", "'op' must be get, set, list, export or apply", null);
+                return error("bad_request", "'op' must be get, set, find, list, export or apply", null);
         }
     }
 

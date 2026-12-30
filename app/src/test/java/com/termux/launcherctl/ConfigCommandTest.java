@@ -230,7 +230,7 @@ public class ConfigCommandTest {
     public void anUnknownOpIsA400() throws Exception {
         JSONObject answer = handle("{\"op\":\"frobnicate\"}");
         assertEquals(400, answer.getInt("_statusCode"));
-        assertEquals("'op' must be get, set, list, export or apply", answer.getString("message"));
+        assertEquals("'op' must be get, set, find, list, export or apply", answer.getString("message"));
     }
 
     @Test

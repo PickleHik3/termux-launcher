@@ -26,6 +26,13 @@ final class AssistantShellText {
     @NonNull
     static String output(@NonNull TerminalEmulator emulator, @NonNull String command, boolean ended,
                          boolean marks, @NonNull String prompt) {
+        return output(emulator, command, ended, marks, prompt, ROWS_MOST);
+    }
+
+    /** The same with {@code most} rows of it, the last ones. */
+    @NonNull
+    static String output(@NonNull TerminalEmulator emulator, @NonNull String command, boolean ended,
+                         boolean marks, @NonNull String prompt, int most) {
         TerminalContent content = emulator.getContent();
         int bottom = content.screenRows() - 1;
         int until = bottom;
@@ -35,7 +42,7 @@ final class AssistantShellText {
             from = emulator.findPromptRow(from, true);
         }
         boolean marked = from != Integer.MIN_VALUE;
-        int first = Math.max(-content.historyRows(), until - ROWS_MOST + 1);
+        int first = Math.max(-content.historyRows(), until - most + 1);
         boolean cut = marked && from < first;
         if (!marked || cut) from = first;
         if (until < from) return "";

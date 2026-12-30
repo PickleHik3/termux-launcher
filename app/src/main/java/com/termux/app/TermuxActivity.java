@@ -24759,8 +24759,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new TerminalWidgetHost(), new com.termux.app.assistant.AssistantShellRoom.Host() {
         @Override public boolean sizeLikeATerminal(@NonNull TerminalSession shell) { return seedTrmxPaneSize(shell); }
         @Override public com.termux.app.tiling.desktop.TilingDesktop desktop() { return mTilingDesktop; }
-        @Override public TerminalSession createTerminal(@NonNull String program, @NonNull String[] arguments) {
-            return TermuxActivity.this.createTerminal(program, arguments, null, null, false, false);
+        @Override public TerminalSession createTerminal(@NonNull String program, @NonNull String[] arguments,
+                                                        @Nullable String cwd, @Nullable String name) {
+            return TermuxActivity.this.createTerminal(program, arguments, cwd, name, false, false);
         }
         @Override public void panesChanged() { rebuildDrawerSessions(); }
         @Override public boolean goTo(@NonNull TerminalSession shell) { return terminalHost().goToShell(shell); }
