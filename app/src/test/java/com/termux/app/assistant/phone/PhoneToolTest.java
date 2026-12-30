@@ -380,6 +380,7 @@ public class PhoneToolTest {
         assertEquals(Risk.READ, tool.risk(args("action", "tap", "x", 5, "y", 5, "what", "Map", "does", "nothing"), context));
         String asks = tool.summary(args("action", "tap", "x", 5, "y", 5, "what", "Buy", "does", "buy"), context);
         assertTrue(asks, asks.contains("Buy") && !asks.contains("canvas"));
+        refused("say in \"what\"", "action", "tap", "x", 5, "y", 5);
         tool.run(args("action", "tap", "x", 5, "y", 7, "what", "Buy", "does", "buy"), context);
         JSONObject request = asked.get(asked.size() - 1);
         assertFalse("not the board as a whole", request.has("node"));

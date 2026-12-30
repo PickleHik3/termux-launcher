@@ -168,7 +168,7 @@ public final class PhoneTool implements AgentTool {
     /** Whether what the model {@code sees} is what the app {@code says}, or part of it, and no more. */
     private static boolean isNamed(@NonNull String says, @NonNull String sees) {
         Set<String> seen = words(sees);
-        return says.equals(sees) || !seen.isEmpty() && words(says).containsAll(seen);
+        return !says.isEmpty() && (says.equals(sees) || !seen.isEmpty() && words(says).containsAll(seen));
     }
 
     @NonNull
