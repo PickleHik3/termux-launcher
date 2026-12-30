@@ -122,7 +122,7 @@ jobs:
       # Read only: unit_tests.yml keeps it, on the same branch.
       - name: Take the unit tests' Rust build as a start
         if: steps.built.outputs.cache-hit != 'true' && matrix.lib == 'wayland'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry
