@@ -84,6 +84,8 @@ public class OtherAgentsTest {
         db = new File(cache, "agents_" + System.nanoTime() + ".db");
         home = new File(cache, "agents_home_" + System.nanoTime()).getCanonicalFile();
         assertTrue(home.mkdirs());
+        // As on GitHub, where all of this lies in our own checkout.
+        assertTrue(new File(cache, ".git").mkdirs());
         store = new AssistantChatStore(db);
         engine = new AssistantEngine(store, this::start, () -> 4096, counted(stream), counted(control), counted(main), System::currentTimeMillis, null,
             new AssistantCards(), () -> "remote/one");

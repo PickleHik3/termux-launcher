@@ -103,7 +103,7 @@ public class AssistantExperimentalPageTest {
         assertFalse(shown(page, "assistant_web_category"));
         SwitchPreferenceCompat web = java.util.Objects.requireNonNull(page.findPreference("assistant_web"));
         assertFalse(web.isChecked());
-        assertEquals("the size of the download is said before it is wanted", "The Assistant can open and use web pages. Needs a 194 MB download.", String.valueOf(web.getSummary()));
+        assertEquals("the size of the download is said before it is wanted", "The Assistant can open and use web pages. Needs a 280 MB download.", String.valueOf(web.getSummary()));
         assertFalse(shown(page, "assistant_web_install"));
         assertTrue(web.callChangeListener(true));
         assertTrue(new com.termux.app.assistant.web.WebSettings(context).isOn());

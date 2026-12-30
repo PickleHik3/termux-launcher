@@ -10,9 +10,9 @@ import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.widget.AppCompatTextView;
 import androidx.core.graphics.ColorUtils;
 
 /** What a change took from a file and gave it: a line that goes on red, one that comes on green. It scrolls sideways. */
@@ -56,7 +56,7 @@ final class AssistantDiffView extends HorizontalScrollView {
         lines.setText(said);
     }
 
-    private static final class Lines extends TextView {
+    private static final class Lines extends AppCompatTextView {
         private final Paint paint = new Paint();
         private int gives, takes;
 

@@ -2,7 +2,6 @@ package com.termux.app.assistant;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
 import com.termux.app.assistant.link.CodingAgent;
@@ -228,11 +227,11 @@ final class OtherAgents {
         return null;
     }
 
-    /** The Git project {@code folder} is in; null for none. */
+    /** The Git project {@code folder} is in; null for none. What the user's home itself lies in is none of theirs. */
     @Nullable
-    @VisibleForTesting
-    static File projectOf(@NonNull File folder) {
-        for (File at = folder; at != null; at = at.getParentFile()) if (new File(at, ".git").exists()) return at;
+    private File projectOf(@NonNull File folder) {
+        File over = agent.home.getParentFile();
+        for (File at = folder; at != null && !at.equals(over); at = at.getParentFile()) if (new File(at, ".git").exists()) return at;
         return null;
     }
 
