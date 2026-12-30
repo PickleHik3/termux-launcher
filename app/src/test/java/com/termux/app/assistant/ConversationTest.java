@@ -500,8 +500,9 @@ public class ConversationTest {
         settle();
         observer.changes.clear();
         runner.emitMessage(id + 5, 9);
+        // It may be that of an agent the open chat started.
+        settle();
         assertTrue(observer.changes.isEmpty());
-        assertTrue(io.work.isEmpty());
     }
 
     @Test public void theChatListsAreReadAgainWhenChatsChange() {
@@ -662,6 +663,54 @@ public class ConversationTest {
         c.commitDelete();
         settle();
         assertEquals(15, store.chats.size());
+    }
+
+    /** Seen on an emulator: a deleted chat's two agents came up in the list, and one that worked would have gone on. */
+    @Test public void theAgentsAChatStartedGoAndComeBackWithIt() {
+        long a = chatWith("one", "two");
+        long agent = chatWith("make it", "made"), other = chatWith("x", "y");
+        store.startedBy.put(agent, a);
+        c.open(agent);
+        settle();
+        runner.answering(agent, 55);
+        c.delete(Collections.singleton(a), true);
+        settle();
+        assertTrue("it no longer works", runner.calls.contains("stop " + agent));
+        assertTrue(c.isDeleted(agent));
+        assertEquals("nor is it on the page", -1L, c.openChatId());
+        assertEquals(Collections.singletonList(other), listedNow());
+        assertTrue(c.undoDelete(a));
+        settle();
+        assertEquals(java.util.Arrays.asList(other, agent, a), listedNow());
+        assertEquals(agent, c.openChatId());
+        c.delete(Collections.singleton(a), true);
+        settle();
+        c.commitDelete();
+        settle();
+        assertEquals(Collections.singleton(other), store.chats.keySet());
+        assertEquals(java.util.Arrays.asList(a + " with files", agent + " with files"), runner.gone);
+    }
+
+    /** The user's next step may come before the store was asked for them, and a chat may start one as it is deleted. */
+    @Test public void anAgentNotYetKnownOfGoesWithItsChatToo() {
+        long a = chatWith("one", "two"), agent = chatWith("make it", "made"), late = chatWith("more", "made");
+        store.startedBy.put(agent, a);
+        c.delete(Collections.singleton(a), false);
+        assertTrue(c.undoDelete(a));
+        settle();
+        assertFalse("it came back before", c.isDeleted(agent));
+        c.delete(Collections.singleton(a), false);
+        settle();
+        store.startedBy.put(late, a);
+        c.commitDelete();
+        settle();
+        assertTrue(store.chats.isEmpty());
+        assertEquals(java.util.Arrays.asList(String.valueOf(a), String.valueOf(agent), String.valueOf(late)), runner.gone);
+    }
+
+    private List<Long> listedNow() {
+        load("", false);
+        return listed();
     }
 
     /** What the two pages show together, as they are read one after the other. */
@@ -895,6 +944,38 @@ public class ConversationTest {
 
     // ------------------------------------------------------------------ another chat's answer
 
+    /** An agent's line in the chat that gave it work: what it does now, and after that how it went. */
+    @Test public void anAgentThatBrokeOffIsSaidSoWhereItWasGivenWork() {
+        long agent = chatWith("build it", ""), here = chatWith("hi", "");
+        memory.saved = here;
+        c.attach();
+        settle();
+        runner.answering(here, 90);
+        runner.alsoAnswering(agent, 77, AssistantJob.NONE);
+        runner.emitMessage(agent, 77);
+        settle();
+        assertEquals(Conversation.Work.WORKS, c.snapshot().work.get(agent));
+        runner.alsoAnswering(-1L, 0L, null);
+        runner.offWork.put(agent, Conversation.Work.FAILED);
+        runner.emitMessage(agent, 77);
+        settle();
+        assertEquals("with the chat still being answered", Conversation.Work.FAILED, c.snapshot().work.get(agent));
+        assertNull("the list of chats says it in its own words", c.work().get(agent));
+        // It is told to go on, and finds no place: it was never at work in between.
+        runner.offWork.put(agent, Conversation.Work.WAITS);
+        runner.emitMessage(agent, 78);
+        settle();
+        assertEquals(Conversation.Work.WAITS, c.snapshot().work.get(agent));
+        runner.ends();
+        c.open(agent);
+        settle();
+        runner.offWork.clear();
+        c.open(here);
+        assertTrue("nothing is left of it", c.snapshot().work.isEmpty());
+        settle();
+        assertTrue(c.snapshot().work.isEmpty());
+    }
+
     /** Nothing on the open chat shows it otherwise, and the other one waits until somebody says a word. */
     @Test public void thePageHearsThatAnotherChatWaitsForTheUser() {
         long other = chatWith("build it");
@@ -945,4 +1026,29 @@ public class ConversationTest {
         settle();
         assertFalse("a process that died mid-answer leaves it so, and that is shown", c.snapshot().ending);
     }
+
+    // ------------------------------------------------------------------ an agent's chat
+
+    @Test public void anAgentsChatNeedsNoModelOfTheAssistants() {
+        long parent = chatWith("fix it", "On it."), child = chatWith("run the tests", "Done.");
+        runner.agents.put(child, new StartedAgent(child, com.termux.app.assistant.link.CodingAgent.CODEX, "tests", null, "s1", parent));
+        c.attach();
+        c.setModelReady(false);
+        c.open(child);
+        settle();
+        assertEquals("tests", c.snapshot().agent.name);
+        assertEquals("Chat " + parent, c.snapshot().startedIn);
+        c.send("once more");
+        settle();
+        assertEquals("it goes at once", "send " + child + " once more", runner.calls.get(runner.calls.size() - 1));
+        c.open(parent);
+        assertNull("nothing of it stands in the next chat while that is read", c.snapshot().agent);
+        settle();
+        assertNull(c.snapshot().agent);
+        assertNull(c.snapshot().startedIn);
+        c.send("and mine");
+        settle();
+        assertFalse("the Assistant's waits for its model", runner.calls.contains("send " + parent + " and mine"));
+    }
+
 }

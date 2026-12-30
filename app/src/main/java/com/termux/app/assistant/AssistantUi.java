@@ -18,6 +18,7 @@ import androidx.core.widget.ImageViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.OnGlass;
 
 /**
  * Sizes, type and colour roles of the Assistant page's views (sheet 01's tokens), in one place so
@@ -84,8 +85,18 @@ final class AssistantUi {
         void grounds(boolean dark) {
             bubble = androidx.core.graphics.ColorUtils.blendARGB(surfaceHigh, surfaceHighest, .5f);
             stepLook = surfaceHigh;
-            stepMake = androidx.core.graphics.ColorUtils.blendARGB(stepLook, primaryContainer, dark ? .42f : .7f);
+            stepMake = made(dark ? .42f : .7f);
             marks(dark);
+        }
+
+        /** {@code share} of the accent's container in the card, and less of one so near the words' own colour that they would be lost on it. */
+        private int made(float share) {
+            int fill;
+            do {
+                fill = OnGlass.opaque(ColorUtils.blendARGB(stepLook, primaryContainer, share));
+                share -= .05f;
+            } while (share > .1f && ColorUtils.calculateContrast(OnGlass.opaque(onSurfaceVariant), fill) < 4.5);
+            return fill;
         }
 
         /** Amber and red say the same whatever the theme's accent is, so they are no roles of it. */

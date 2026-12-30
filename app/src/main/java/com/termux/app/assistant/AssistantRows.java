@@ -24,7 +24,7 @@ public final class AssistantRows {
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
         MODEL_STOPPED, TIMEOUT, EMPTY, OTHER, NOT_LOADED, NOT_DOWNLOADED, MEMORY,
-        SERVER_BUSY, FREE_LIMIT, MODEL_GONE, KEY_REFUSED, SAID, OFFLINE
+        SERVER_BUSY, FREE_LIMIT, MODEL_GONE, KEY_REFUSED, SAID, AGENT, OFFLINE
     }
 
     /** The one action an error row offers beside the standard ones. */
@@ -82,6 +82,8 @@ public final class AssistantRows {
         public boolean inFold;
         /** The terminal takes what the newest step prints; a tap on a step opens the page's window; the shell can go to a Workspace. */
         public boolean jobTaken, jobShows, jobOpens;
+        /** What the agents that got work in its steps do now, by step; none for one that has ended. */
+        @NonNull public java.util.Map<Integer, Conversation.Work> work = Collections.emptyMap();
         /** The pictures a USER or QUEUED row was sent with, by their paths. */
         @NonNull public List<String> pictures = Collections.emptyList();
         /** The Workspace it worked in, by name, while that is open. */
@@ -183,9 +185,23 @@ public final class AssistantRows {
             row.jobGoesToPane = away == null ? 0 : away.pane;
             row.jobGoesTo = away != null && context.stillThere.test(away.pane, away.workspace) ? away.workspace : null;
             // What a terminal takes is no part of the row: that stays as it is while a finger is on it.
+            row.work = work(job, context.work);
             row.cardSignature = job.signature(!row.jobTaken) + " " + live + " " + row.jobTaken + " " + row.jobOpens
-                + " " + row.jobShows + " " + row.jobGoesTo + " " + row.planElsewhere;
+                + " " + row.jobShows + " " + row.jobGoesTo + " " + row.planElsewhere + " " + row.work;
             return row;
+        }
+
+        /** What the agents the steps are about do now, each at the last step that gave it work. */
+        @NonNull
+        private static java.util.Map<Integer, Conversation.Work> work(@NonNull AssistantJob job, @NonNull java.util.Map<Long, Conversation.Work> all) {
+            java.util.Map<Integer, Conversation.Work> out = new java.util.TreeMap<>();
+            java.util.Set<Long> had = new java.util.HashSet<>();
+            for (int i = job.steps.size() - 1; i >= 0; i--) {
+                AssistantJob.Step step = job.steps.get(i);
+                Conversation.Work work = step.chat > 0L && step.changes() && had.add(step.chat) ? all.get(step.chat) : null;
+                if (work != null) out.put(i, work);
+            }
+            return out;
         }
 
         @NonNull
@@ -302,6 +318,8 @@ public final class AssistantRows {
         @NonNull public String status = "";
         /** The model that reads what a command prints. */
         @NonNull public String modelName = "";
+        /** The chats at work. */
+        @NonNull java.util.Map<Long, Conversation.Work> work = Collections.emptyMap();
         /** The ended answers whose work the user has open. */
         @NonNull public java.util.Set<Long> unfolded = Collections.emptySet();
         /** The summary the running answer is, with the lines that have come; null for any other answer. */
@@ -570,6 +588,7 @@ public final class AssistantRows {
         if (code == null) return ErrorKind.OTHER;
         if (code.startsWith(AssistantMessage.ERROR_FREE_LIMIT)) return ErrorKind.FREE_LIMIT;
         if (code.startsWith(AssistantMessage.ERROR_SAID + "@")) return ErrorKind.SAID;
+        if (code.startsWith(AssistantMessage.ERROR_AGENT + "@")) return ErrorKind.AGENT;
         switch (code) {
             case AssistantMessage.ERROR_RUNTIME_DIED: return ErrorKind.MODEL_STOPPED;
             case AssistantMessage.ERROR_TIMEOUT: return ErrorKind.TIMEOUT;
@@ -600,6 +619,7 @@ public final class AssistantRows {
             case MODEL_GONE: return R.string.assistant_error_model_gone;
             case KEY_REFUSED: return R.string.assistant_error_key_refused;
             case SAID: return R.string.assistant_error_said;
+            case AGENT: return R.string.assistant_error_agent;
             case OFFLINE: return R.string.assistant_error_offline;
             default: return R.string.assistant_error_other;
         }
@@ -608,7 +628,7 @@ public final class AssistantRows {
     /**
      * A second line for the errors that have one, or 0. A free limit's line takes the time it lifts
      * when {@link AssistantMessage#freeLimitLiftsAt} knows it ({@code assistant_error_free_limit_body_at}); a
-     * {@link ErrorKind#SAID} one's line is {@link AssistantMessage#serverWords}.
+     * {@link ErrorKind#SAID} or {@link ErrorKind#AGENT} one's line is {@link AssistantMessage#serverWords}.
      */
     @StringRes
     public static int errorBody(@NonNull ErrorKind kind, boolean offerE2b) {

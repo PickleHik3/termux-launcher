@@ -620,4 +620,24 @@ public class AssistantRowsTest {
         assertEquals("I look. | [1/2 Look] | I build. | [make, 2/2 Build] | ", told(ended));
         for (AssistantRows.Row row : ended) assertNull(row.plan);
     }
+
+    /** One line for each step about an agent; what it does now stands at the last that gave it work. */
+    @Test
+    public void whatAnAgentDoesStandsAtItsLastStep() {
+        AssistantJob job = agentStep(agentStep(agentStep(AssistantJob.NONE, 7, com.termux.app.assistant.agent.Risk.CHANGE), 7,
+            com.termux.app.assistant.agent.Risk.CHANGE), 7, com.termux.app.assistant.agent.Risk.READ);
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.work = java.util.Collections.singletonMap(7L, Conversation.Work.ASKS);
+        List<AssistantMessage> chat = Arrays.asList(user(1, "go"), worked("Started.", AssistantMessage.STATE_COMPLETE, job));
+        AssistantRows.Row asks = build(chat, -1, context).get(2), rests = build(chat, -1, new AssistantRows.Context()).get(2);
+        assertEquals(java.util.Collections.singletonMap(1, Conversation.Work.ASKS), asks.work);
+        assertTrue(rests.work.isEmpty());
+        assertFalse("its line is drawn again once that changes", asks.equals(rests));
+    }
+
+    private static AssistantJob agentStep(AssistantJob job, long chat, com.termux.app.assistant.agent.Risk risk) {
+        return job.with("Codex \u00b7 tests\nRun them", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.AGENT, risk, 8, false)
+            .about(job.steps.size(), chat).lastBecame(AssistantJob.State.DONE, 0, "");
+    }
+
 }

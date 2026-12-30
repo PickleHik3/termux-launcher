@@ -37,6 +37,8 @@ final class ConversationFakes {
         boolean refuseCreate;
         /** How often a chat's messages were read. */
         int reads;
+        /** The chat of an agent, and the one that started it. */
+        final Map<Long, Long> startedBy = new LinkedHashMap<>();
 
         long add(String title) {
             long id = nextId++;
@@ -80,6 +82,13 @@ final class ConversationFakes {
         @Override public void deleteChat(long chatId) {
             chats.remove(chatId);
             messages.remove(chatId);
+            startedBy.remove(chatId);
+        }
+
+        @NonNull @Override public java.util.Set<Long> withAgents(@NonNull java.util.Collection<Long> of) {
+            java.util.Set<Long> all = new java.util.LinkedHashSet<>(of);
+            for (Map.Entry<Long, Long> each : startedBy.entrySet()) if (of.contains(each.getValue())) all.add(each.getKey());
+            return all;
         }
     }
 
@@ -119,6 +128,10 @@ final class ConversationFakes {
         }
 
         Conversation.Waits waits = Conversation.Waits.FOR_MODEL;
+        /** What agents' answers broke off with, by their chat. */
+        Map<Long, Conversation.Work> offWork = new HashMap<>();
+
+        @NonNull @Override public Map<Long, Conversation.Work> offWork(long parent) { return new HashMap<>(offWork); }
 
         void ends() {
             generating = false;
@@ -158,6 +171,13 @@ final class ConversationFakes {
         boolean refusesFolders;
 
         @Nullable @Override public String folder(long chatId) { return folders.get(chatId); }
+
+        /** The coding agents that answer in chats of their own. */
+        final Map<Long, StartedAgent> agents = new HashMap<>();
+
+        @Nullable @Override public StartedAgent agentOf(long chatId) { return agents.get(chatId); }
+
+        @Nullable @Override public StartedAgent answering(long chatId) { return isGenerating(chatId) ? agents.get(chatId) : null; }
 
         final java.util.Set<Long> inSandbox = new java.util.HashSet<>();
         boolean sandboxRefused;

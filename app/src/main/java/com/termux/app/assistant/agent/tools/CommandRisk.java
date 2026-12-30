@@ -308,7 +308,7 @@ final class CommandRisk {
         switch (group) {
             case "run":
             case "start":
-                return runs(rest, here);
+                return givesWork(rest) ? Risk.CHANGE : runs(rest, here);
             case "send":
                 return sends(rest, here);
             // A program's own terminals. Whose they are, the launcher sees to.
@@ -349,6 +349,17 @@ final class CommandRisk {
             default:
                 return Risk.CHANGE;
         }
+    }
+
+    /** {@code start NAME --agent CODEX -- WORDS} runs no command: the agent is asked about each of its own steps. */
+    private static boolean givesWork(String[] rest) {
+        boolean agent = false;
+        for (int i = 1; i < rest.length && rest[0].equals("start"); i++) {
+            if (rest[i].equals("--")) return agent;
+            if (!rest[i].matches("[\\w.,=:/~+@-]+")) return false;
+            agent |= rest[i].equals("--agent") || rest[i].startsWith("--agent=");
+        }
+        return false;
     }
 
     /** What {@code run NAME -- CMD} runs, in a terminal that may stand in any folder: one word is a shell's line, several a program's. */

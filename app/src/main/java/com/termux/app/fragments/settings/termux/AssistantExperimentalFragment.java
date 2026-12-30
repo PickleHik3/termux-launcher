@@ -19,6 +19,7 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.assistant.AssistantSandbox;
+import com.termux.app.assistant.OtherAgentSettings;
 import com.termux.app.assistant.phone.PhoneSettings;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
@@ -27,6 +28,8 @@ import com.termux.app.fragments.settings.SettingsValuePreference;
 import com.termux.privileged.PrivilegedPolicyStore;
 import com.termux.privileged.lane.PrivilegedLaneBinding;
 
+import java.util.List;
+
 /**
  * Settings › AI › Experimental. The one place its switches are changed: none is a launcher setting, which commands and
  * the Assistant could change.
@@ -34,7 +37,8 @@ import com.termux.privileged.lane.PrivilegedLaneBinding;
 @Keep
 public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
     private static final String KEY_PHONE = "assistant_phone_control", KEY_LANE = "assistant_phone_lane",
-        KEY_OVERLAY = "assistant_phone_overlay", KEY_CLOSED = "assistant_phone_closed", KEY_SANDBOX = "assistant_sandbox";
+        KEY_OVERLAY = "assistant_phone_overlay", KEY_CLOSED = "assistant_phone_closed", KEY_SANDBOX = "assistant_sandbox",
+        KEY_AGENTS = "assistant_agents", KEY_INSTALLED = "assistant_agents_installed";
 
     @Override
     protected boolean wantsSectionChips() {
@@ -55,6 +59,12 @@ public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
             // Its process runs for this too, or no longer. One that stays is left alone: programs may run in it.
             if (runs != PrivilegedPolicyStore.isLaneWanted(row.getContext())) PrivilegedLaneBinding.getInstance().applyPolicy();
             showPhone(Boolean.TRUE.equals(on));
+            return true;
+        });
+        SwitchPreferenceCompat agents = findPreference(KEY_AGENTS);
+        if (agents != null) agents.setOnPreferenceChangeListener((row, on) -> {
+            new OtherAgentSettings(row.getContext()).setOn(Boolean.TRUE.equals(on));
+            showAgents(Boolean.TRUE.equals(on));
             return true;
         });
         SwitchPreferenceCompat sandbox = findPreference(KEY_SANDBOX);
@@ -97,6 +107,19 @@ public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
         SwitchPreferenceCompat sandbox = findPreference(KEY_SANDBOX);
         if (sandbox != null) sandbox.setChecked(new AssistantSandbox(activity).isOn());
         showPhone(on);
+        boolean gives = new OtherAgentSettings(activity).isOn();
+        SwitchPreferenceCompat agents = findPreference(KEY_AGENTS);
+        if (agents != null) agents.setChecked(gives);
+        showAgents(gives);
+    }
+
+    /** Which of them there are to give work to, once it is on. */
+    private void showAgents(boolean on) {
+        visible(KEY_INSTALLED, on);
+        Preference row = findPreference(KEY_INSTALLED);
+        if (row == null || !on) return;
+        List<String> there = OtherAgentSettings.installed();
+        row.setSummary(there.isEmpty() ? getString(R.string.assistant_agents_none) : String.join(", ", there));
     }
 
     /** What it still needs, and what it may not use, once it is on. */

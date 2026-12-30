@@ -1,0 +1,274 @@
+package com.termux.app.assistant.link;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.json.JSONObject;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The links against what the real agents said, on tape: Claude Code 2.1.358, Codex 0.180.0, OpenCode 2.7.0 and
+ * 1.19.4, and pi 1.12.0.
+ * {@code scripts/agent-links/record.py} makes the tapes again for newer ones.
+ */
+public class AgentLinkTest {
+    @Rule public final TemporaryFolder own = new TemporaryFolder();
+
+    /** Writes down what it is told, and allows all or nothing. */
+    private static final class Notes implements AgentHost {
+        final List<String> events = new ArrayList<>();
+        final StringBuilder words = new StringBuilder();
+        final boolean allows;
+        final List<String> steers = new ArrayList<>();
+        String session = "";
+
+        Notes(boolean allows) {
+            this.allows = allows;
+        }
+
+        @Override public void session(@NonNull String id) {
+            session = id;
+        }
+
+        @Override public void says(@NonNull String more) {
+            words.append(more);
+        }
+
+        @Override public void thinks(@NonNull String words) {
+        }
+
+        @Override public void begins(@NonNull String id, @NonNull AgentCall call) {
+            events.add("begins " + said(call));
+        }
+
+        @Nullable @Override public String refuses(@NonNull String id, @NonNull AgentCall call) {
+            events.add("asks " + said(call));
+            return allows ? null : "The user did not allow this.";
+        }
+
+        @Override public void ends(@NonNull String id, @NonNull String printed, @Nullable Integer exit, boolean failed) {
+            events.add("ends" + (failed ? " failed" : "") + (exit == null ? "" : " " + exit));
+        }
+
+        @NonNull @Override public List<String> heard() {
+            List<String> out = new ArrayList<>(steers);
+            steers.clear();
+            return out;
+        }
+
+        private static String said(AgentCall call) {
+            return call.tool + " " + (call.tool.equals("bash") ? call.args.optString("command")
+                : call.args.optString("path") + (call.args.has("content") ? " " + call.args.optString("content").replace("\n", "|") : ""));
+        }
+    }
+
+    private AgentLink link(CodingAgent agent, TapedAgent tape, @Nullable String model) throws Exception {
+        return AgentLink.start(agent, new File("/bin/" + agent.program), new File("/work"), model, null, own.getRoot(), tape, Process::destroy);
+    }
+
+    /** As the tapes have it: a look, a command, a file, and the last words. */
+    private void makes(CodingAgent agent, @Nullable String model, String... events) throws Exception {
+        TapedAgent tape = new TapedAgent(agent.program + "-make");
+        AgentLink link = link(agent, tape, model);
+        Notes notes = new Notes(true);
+        AgentEnd end = link.turn("MAKE the files", notes);
+        assertEquals(end.why, AgentEnd.How.DONE, end.how);
+        assertEquals(Arrays.asList(events), notes.events);
+        assertEquals("I look first.The files are made.", notes.words.toString().replace("\n", ""));
+        assertFalse("its conversation has a name to go on with", notes.session.isEmpty());
+        asTaped(tape);
+        link.close();
+        assertTrue(tape.ended());
+        assertFalse(link.alive());
+    }
+
+    private void isRefused(CodingAgent agent, @Nullable String model, String after) throws Exception {
+        TapedAgent tape = new TapedAgent(agent.program + "-refused");
+        Notes notes = new Notes(false);
+        AgentEnd end = link(agent, tape, model).turn("DELETE it", notes);
+        assertEquals(end.why, AgentEnd.How.DONE, end.how);
+        assertTrue(notes.events + "", notes.events.contains("asks bash rm -rf ../other"));
+        assertEquals(after, notes.words.toString().trim());
+        asTaped(tape);
+    }
+
+    /** The launcher says today what it said to the real one, word for word. */
+    private static void asTaped(TapedAgent tape) throws Exception {
+        List<String> then = tape.shouldBeTold();
+        assertEquals(then.size(), tape.told.size());
+        for (int i = 0; i < then.size(); i++) assertEquals(sorted(new JSONObject(then.get(i))), sorted(new JSONObject(tape.told.get(i))));
+    }
+
+    /** Its text with the keys in order: which comes first says nothing. */
+    private static String sorted(Object value) throws Exception {
+        if (value instanceof JSONObject) {
+            JSONObject object = (JSONObject) value;
+            java.util.TreeMap<String, String> out = new java.util.TreeMap<>();
+            for (java.util.Iterator<String> keys = object.keys(); keys.hasNext(); ) {
+                String key = keys.next();
+                // A name made for the occasion.
+                if (!key.equals("uuid")) out.put(key, sorted(object.get(key)));
+            }
+            return out.toString();
+        }
+        if (!(value instanceof org.json.JSONArray)) return String.valueOf(value);
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < ((org.json.JSONArray) value).length(); i++) out.add(sorted(((org.json.JSONArray) value).get(i)));
+        return out.toString();
+    }
+
+    @Test
+    public void claudeCodeIsAskedForEachStep() throws Exception {
+        makes(CodingAgent.CLAUDE, null, "begins bash ls -la", "asks bash ls -la", "ends",
+            "begins bash echo hi > made.txt && rm -f gone.txt", "asks bash echo hi > made.txt && rm -f gone.txt", "ends",
+            "begins write note.txt one|two|", "asks write note.txt one|two|", "ends");
+        isRefused(CodingAgent.CLAUDE, null, "Deleted, or not.");
+    }
+
+    @Test
+    public void codexIsAskedForEachStep() throws Exception {
+        makes(CodingAgent.CODEX, null, "begins bash ls -la", "asks bash ls -la", "ends 0",
+            "begins bash echo hi > made.txt && rm -f gone.txt", "asks bash echo hi > made.txt && rm -f gone.txt", "ends 0",
+            "begins bash printf 'one\\ntwo\\n' > note.txt", "asks bash printf 'one\\ntwo\\n' > note.txt", "ends 0");
+        isRefused(CodingAgent.CODEX, null, "Deleted, or not.");
+    }
+
+    /** Keys for a program that runs come with that program's command: allowing it again would allow whatever they say. */
+    @Test
+    public void codexTypesNothingIntoWhatRuns() throws Exception {
+        CodexWire wire = new CodexWire(new AgentWire.Start(new File("/work"), null, null, 0));
+        List<JSONObject> told = new ArrayList<>();
+        wire.out = told::add;
+        Notes notes = new Notes(true);
+        wire.read(new JSONObject("{\"method\":\"item/started\",\"params\":{\"item\":{\"id\":\"i\",\"type\":\"commandExecution\",\"command\":\"bash\"}}}"), notes);
+        for (String kind : new String[] {"command", "writeStdin", "humanCommand"}) {
+            wire.read(new JSONObject("{\"id\":1,\"method\":\"item/commandExecution/requestApproval\",\"params\":{\"itemId\":\"i\",\"command\":\"bash\",\"kind\":\"" + kind + "\"}}"), notes);
+        }
+        List<String> decisions = new ArrayList<>();
+        for (JSONObject each : told) decisions.add(each.getJSONObject("result").getString("decision"));
+        assertEquals(Arrays.asList("accept", "decline", "decline"), decisions);
+        assertEquals(Arrays.asList("begins bash bash", "asks bash bash"), notes.events);
+    }
+
+    @Test
+    public void openCodeIsAskedForEachStep() throws Exception {
+        makes(CodingAgent.OPENCODE, null, "begins bash ls -la", "asks bash ls -la", "ends 0",
+            "begins bash echo hi > made.txt && rm -f gone.txt", "asks bash echo hi > made.txt && rm -f gone.txt", "ends 0",
+            "begins write note.txt one|two|", "asks write note.txt one|two|", "ends");
+        // A no ends its turn.
+        isRefused(CodingAgent.OPENCODE, null, "");
+    }
+
+    /** Its first version is asked in another form, and says the same. */
+    @Test
+    public void openCodeOfBeforeIsAskedToo() throws Exception {
+        for (boolean allows : new boolean[] {true, false}) {
+            TapedAgent tape = new TapedAgent(allows ? "opencode1-make" : "opencode1-refused");
+            tape.version = "1.19.4";
+            Notes notes = new Notes(allows);
+            assertEquals(AgentEnd.How.DONE, link(CodingAgent.OPENCODE, tape, null).turn(allows ? "MAKE the files" : "DELETE it", notes).how);
+            assertEquals(allows ? Arrays.asList("begins bash ls -la", "asks bash ls -la", "ends 0",
+                "begins bash echo hi > made.txt && rm -f gone.txt", "asks bash echo hi > made.txt && rm -f gone.txt", "ends 0",
+                "begins write note.txt one|two|", "asks write note.txt one|two|", "ends")
+                : Arrays.asList("begins bash rm -rf ../other", "asks bash rm -rf ../other", "ends failed"), notes.events);
+            asTaped(tape);
+        }
+    }
+
+    @Test
+    public void anOpenCodeNobodyTriedIsNotStarted() throws Exception {
+        for (String each : new String[] {"opencode v3.0.1", "", "2027.1.4"}) {
+            TapedAgent tape = new TapedAgent("opencode-make");
+            tape.version = each;
+            try {
+                link(CodingAgent.OPENCODE, tape, null);
+                org.junit.Assert.fail(each);
+            } catch (java.io.IOException e) {
+                assertTrue(e.getMessage(), e.getMessage().startsWith("OpenCode "));
+            }
+            assertTrue("only its version was asked", tape.argv.isEmpty());
+        }
+    }
+
+    /** What its rules should have it ask about and it did all the same. */
+    @Test
+    public void anOpenCodeThatDoesNotAskIsStopped() throws Exception {
+        TapedAgent tape = new TapedAgent("opencode-make").without("request_permission", "optionId");
+        Notes notes = new Notes(true);
+        AgentEnd end = link(CodingAgent.OPENCODE, tape, null).turn("MAKE the files", notes);
+        assertEquals(AgentEnd.How.FAILED, end.how);
+        assertTrue(end.why, end.why.endsWith("ls -la"));
+        assertTrue(tape.told.get(tape.told.size() - 1).contains("session/cancel"));
+    }
+
+    @Test
+    public void piIsAskedForEachStep() throws Exception {
+        makes(CodingAgent.PI, "fake/fake-agent", "begins bash ls -la", "asks bash ls -la", "ends 0",
+            "begins bash echo hi > made.txt && rm -f gone.txt", "asks bash echo hi > made.txt && rm -f gone.txt", "ends 0",
+            "begins write note.txt one|two|", "asks write note.txt one|two|", "ends");
+        isRefused(CodingAgent.PI, "fake/fake-agent", "Deleted, or not.");
+    }
+
+    /** What may do everything unasked in the user's own settings asks here. */
+    @Test
+    public void theyAreStartedSoThatTheyAsk() throws Exception {
+        TapedAgent claude = new TapedAgent("claude-make");
+        AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/work"), "opus", "s1", own.getRoot(), claude, Process::destroy).close();
+        String said = String.join(" ", claude.argv);
+        assertTrue(said, said.startsWith("/bin/claude -p ") && said.contains("--permission-prompt-tool stdio --permission-mode default")
+            && said.contains("{\"permissions\":{\"ask\":[\"Bash\",\"Write\",\"Edit\",\"MultiEdit\",\"NotebookEdit\",\"mcp__*\"]}}") && said.endsWith("--model opus --resume s1"));
+        // In a terminal it would type into a program that runs, unasked.
+        TapedAgent codex = new TapedAgent("codex-make");
+        link(CodingAgent.CODEX, codex, null).close();
+        assertTrue(codex.argv.toString(), String.join(" ", codex.argv).contains("--disable unified_exec_tty"));
+        TapedAgent open = new TapedAgent("opencode-make");
+        link(CodingAgent.OPENCODE, open, null).close();
+        JSONObject config = new JSONObject(open.more.get("OPENCODE_CONFIG_CONTENT"));
+        String rules = config.getJSONArray("permissions").toString();
+        assertEquals("ask", config.getJSONArray("permissions").getJSONObject(0).getString("effect"));
+        assertFalse(rules, rules.contains("shell") || rules.contains("edit"));
+        assertEquals("for the one that answers too", rules, config.getJSONObject("agents").getJSONObject("build").getJSONArray("permissions").toString());
+        TapedAgent pi = new TapedAgent("pi-make");
+        link(CodingAgent.PI, pi, null).close();
+        assertTrue(pi.argv + "", pi.argv.containsAll(Arrays.asList("--mode", "rpc", "--extension")) && new File(own.getRoot(), "ask.js").isFile());
+    }
+
+    @Test
+    public void aProgramThatEndsAtOnceSaysWhy() throws Exception {
+        Process dies = new ProcessBuilder("sh", "-c", "echo 'Please sign in first' >&2; exit 1").start();
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), (argv, folder, more) -> dies, Process::destroy);
+        AgentEnd end = link.turn("Hello", new Notes(true));
+        assertEquals(AgentEnd.How.FAILED, end.how);
+        assertEquals("Please sign in first", end.why);
+        assertFalse(link.alive());
+    }
+
+    @Test
+    public void oneThatDoesNotStopIsEnded() throws Exception {
+        Process deaf = new ProcessBuilder("sh", "-c", "cat >/dev/null").start();
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), (argv, folder, more) -> deaf, Process::destroy);
+        new Thread(() -> {
+            try {
+                Thread.sleep(300L);
+            } catch (InterruptedException e) {
+                return;
+            }
+            link.interrupt();
+        }).start();
+        assertEquals(AgentEnd.How.STOPPED, link.turn("Hello", new Notes(true)).how);
+        assertFalse(link.alive());
+        assertEquals(Collections.emptyList(), new Notes(true).heard());
+    }
+}

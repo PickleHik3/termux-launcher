@@ -15,6 +15,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
@@ -69,6 +70,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         /** Goes to the chat a waiting question waits for. */
         default void openChat(long chatId) {
+        }
+
+        /** Goes to the chat of an agent the open one gave work to; Back comes back. */
+        default void openAgent(long chatId) {
         }
 
         /** Stops the answer a waiting question waits for. */
@@ -1009,7 +1014,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantUi.bodySmall(said, p.onSurfaceVariant);
             String title = context.getString(AssistantRows.errorTitle(kind));
             // The field no longer has it once it stands here: the server's own words and the way to ask again are the line's.
-            String words = kind == AssistantRows.ErrorKind.SAID ? AssistantMessage.serverWords(r.text) : "";
+            String words = kind == AssistantRows.ErrorKind.SAID || kind == AssistantRows.ErrorKind.AGENT ? AssistantMessage.serverWords(r.text) : "";
             row = r;
             AssistantUi.setVisible(retry, r.retry);
             AssistantUi.tint(retry, p.onSurfaceVariant);
@@ -1418,10 +1423,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             // Under a folded answer's line the steps are not folded once more.
             boolean folds = r.folds || !r.jobLive && !r.inFold && job.steps.size() >= AssistantRows.FOLDS_FROM;
             boolean unfolded = r.folds ? r.unfolded : folds && expanded.contains(r.key);
-            // The newest are enough to follow it by; all of them are there once it is done.
+            // The newest are enough to follow it by, beside the agents that are not done; all of them are there once it is done.
             int count = job.steps.size() - (asking ? 1 : 0), newest = count;
             for (int i = count - 1, works = 0; r.jobLive && i >= 0 && works < LIVE_STEPS; i--) {
-                if (job.steps.get(i).kind == AssistantJob.Kind.PLAN) continue;
+                if (job.steps.get(i).kind == AssistantJob.Kind.PLAN || r.work.containsKey(i)) continue;
                 works++;
                 newest = i;
             }
@@ -1432,7 +1437,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             for (int i = 0; i < count; i++) {
                 AssistantJob.Step step = job.steps.get(i);
                 boolean plan = step.kind == AssistantJob.Kind.PLAN;
-                boolean stands = r.jobLive ? !plan && (i >= newest || step.loses())
+                boolean stands = r.jobLive ? !plan && (i >= newest || step.loses() || r.work.containsKey(i))
                     : r.folds ? !unfolded && step.loses() : !folds || unfolded || step.loses();
                 if (!stands || plan && r.planElsewhere) continue;
                 if (steps.getChildCount() == shown) steps.addView(new StepView(context), under(context));
@@ -1443,8 +1448,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 boolean shows = r.jobLive && typed && r.jobShows;
                 String key = r.key + "#" + i;
                 boolean isOpen = !r.jobLive && expanded.contains(key);
-                view.show(step, p, runs, runs && !r.jobTaken, isOpen, leads && !r.jobLive && i == count - 1, shows,
-                    r.jobLive ? shows ? actions::showTerminal : null : () -> toggle(key));
+                // An agent's line leads to its chat, and says what it does there now.
+                Conversation.Work work = r.work.get(i);
+                // One that was not started has none.
+                view.agent(work != null ? saysOf(work) : step.kind == AssistantJob.Kind.AGENT && step.failed() ? R.string.assistant_inbox_failed : 0, step.chat > 0L);
+                view.show(step, p, runs || work == Conversation.Work.WORKS, runs && !r.jobTaken, isOpen, leads && !r.jobLive && i == count - 1, shows,
+                    step.chat > 0L ? () -> actions.openAgent(step.chat) : r.jobLive ? shows ? actions::showTerminal : null : () -> toggle(key));
                 looksIn |= isOpen;
             }
             if (steps.getChildCount() > shown) steps.removeViews(shown, steps.getChildCount() - shown);
@@ -1520,6 +1529,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             private final TextView state;
             private AssistantStepLook look;
             private boolean refused;
+            private int says;
+            private boolean leadsToChat;
             /** What it stands on, which what opens under it goes on with. */
             private int fill;
 
@@ -1532,6 +1543,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 state = AssistantUi.text(context);
                 addView(printed, wide());
                 addView(state, wide());
+            }
+
+            /** What the agent the next {@link #show} is about does now, 0 for nothing; {@code there}: a tap goes to its chat. */
+            void agent(@StringRes int says, boolean there) {
+                this.says = says;
+                leadsToChat = there;
             }
 
             /**
@@ -1551,7 +1568,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 fill = refused ? p.bubble : look.fill;
                 String output = refused ? "" : step.output.trim();
                 boolean longer = !step.builds() && step.command.trim().indexOf('\n') >= 0;
-                line.show(step, look, p, live, open, leads || longer || !output.isEmpty() || step.failed()
+                line.agent(says, leadsToChat);
+                line.show(step, look, p, live, open, leadsToChat || leads || longer || !output.isEmpty() || step.failed()
                     || step.state == AssistantJob.State.STOPPED, shows, tap);
                 boolean prints = !output.isEmpty() && (open || bare && step.kind == AssistantJob.Kind.PROGRAM);
                 AssistantUi.setVisible(printed, prints);
@@ -1598,6 +1616,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             private boolean shows;
             private boolean opens;
             private boolean open;
+            private int says;
+            private boolean leadsToChat;
 
             StepLine(@NonNull Context context) {
                 super(context);
@@ -1624,6 +1644,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 LayoutParams rp = new LayoutParams(AssistantUi.dp(context, 14), AssistantUi.dp(context, 14));
                 rp.setMarginStart(AssistantUi.dp(context, 12));
                 addView(runs, rp);
+            }
+
+            /** As {@link StepView#agent}. */
+            void agent(@StringRes int says, boolean there) {
+                this.says = says;
+                leadsToChat = there;
             }
 
             /**
@@ -1653,11 +1679,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 }
                 for (int i = 0; i < count; i++) {
                     TextView line = (TextView) words.getChildAt(i);
-                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING || step.kind == AssistantJob.Kind.PHONE || plan ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
+                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING || step.kind == AssistantJob.Kind.PHONE || step.kind == AssistantJob.Kind.AGENT || plan ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
                     line.setTextColor(p.onSurface);
                     line.setMaxLines(open ? Integer.MAX_VALUE : told ? TOLD_LINES : live && !panes && !plan ? 2 : 1);
                     line.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);
-                    if (panes) line.setText((i + 1) + "  " + lines[i]);
+                    if (step.kind == AssistantJob.Kind.AGENT) agentLine(line, lines, says == 0 ? "" : context.getString(says),
+                        says == R.string.assistant_chat_asks ? p.primary : says == R.string.assistant_inbox_failed ? p.error : 0, p);
+                    else if (panes) line.setText((i + 1) + "  " + lines[i]);
                     else if (plan && open) line.setText(checklist(context, command, p));
                     else if (open || told || live && !plan) AssistantAskView.words(step, line);
                     else line.setText(lines[0]);
@@ -1687,7 +1715,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             @Override
             public void onInitializeAccessibilityNodeInfo(@NonNull AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);
-                if (shows) sayTap(this, info, R.string.assistant_job_show_terminal);
+                if (leadsToChat) sayTap(this, info, R.string.assistant_agent_open);
+                else if (shows) sayTap(this, info, R.string.assistant_job_show_terminal);
                 else sayTap(this, info, open);
             }
 
@@ -1698,6 +1727,26 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 if (hasOnClickListeners()) setClickable(opens || isCut());
             }
 
+            /**
+             * Who it is, and under that what it does now, or else what it was given.
+             *
+             * @param marked the colour in which the list of chats marks what it says; 0 where that needs no look
+             */
+            private static void agentLine(@NonNull TextView line, @NonNull String[] lines, @NonNull String says, int marked,
+                                          @NonNull AssistantUi.Palette p) {
+                String under = !says.isEmpty() ? says : lines.length > 1 ? lines[1].trim().split("\n", 2)[0] : "";
+                line.setMaxLines(under.isEmpty() ? 1 : 2);
+                android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder(lines[0]);
+                if (!under.isEmpty()) {
+                    int from = out.append('\n').length();
+                    out.append(under).setSpan(new android.text.style.ForegroundColorSpan(marked != 0 ? marked : p.onSurfaceVariant), from, out.length(),
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    if (marked != 0) out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), from, out.length(),
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                line.setText(out);
+            }
+
             private boolean isCut() {
                 for (int i = 0; i < words.getChildCount(); i++) {
                     android.text.Layout text = ((TextView) words.getChildAt(i)).getLayout();
@@ -1705,6 +1754,17 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 }
                 return false;
             }
+        }
+    }
+
+    @StringRes
+    private static int saysOf(@NonNull Conversation.Work work) {
+        switch (work) {
+            case ASKS: return R.string.assistant_chat_asks;
+            case WAITS: return R.string.assistant_chat_waits;
+            case STOPPED: return R.string.assistant_stopped;
+            case FAILED: return R.string.assistant_inbox_failed;
+            default: return R.string.assistant_chat_works;
         }
     }
 

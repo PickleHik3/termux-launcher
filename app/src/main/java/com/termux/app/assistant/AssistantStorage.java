@@ -121,6 +121,7 @@ public final class AssistantStorage {
     private final Map<Kind, File> roots = new EnumMap<>(Kind.class);
     private final LongPredicate works;
     private final File sandbox;
+    @Nullable private volatile OtherAgents.Git git;
 
     /** {@code works}: whether the chat of that id writes an answer now. */
     AssistantStorage(@NonNull AssistantChatStore store, @NonNull File home, @Nullable File pictures, @NonNull LongPredicate works) {
@@ -132,10 +133,15 @@ public final class AssistantStorage {
         if (pictures != null) roots.put(Kind.PICTURES, pictures);
     }
 
+    /** What tells a project that an agent's copy of it was deleted. */
+    void setGit(@NonNull OtherAgents.Git git) {
+        this.git = git;
+    }
+
     @NonNull
     public Kept read() {
         Map<Long, String> titles = new HashMap<>();
-        for (AssistantChat chat : store.listChats(null)) titles.put(chat.id, chat.title);
+        for (AssistantChat chat : store.allChats()) titles.put(chat.id, chat.title);
         Kept kept = new Kept();
         for (Kind kind : roots.keySet()) {
             List<Item> items = new ArrayList<>();
@@ -169,10 +175,10 @@ public final class AssistantStorage {
         kept.items.put(kind, items);
     }
 
-    /** What was made in {@code chats}, null for all there ever were; counted for {@code mostMs} at most. */
+    /** What was made in {@code chats} and by the agents they started, null for all there ever were; counted for {@code mostMs} at most. */
     @NonNull
     public Tally files(@Nullable Collection<Long> chats, long mostMs) {
-        return count(Kind.FILES, chats == null ? folders(Kind.FILES) : chats, mostMs);
+        return count(Kind.FILES, chats == null ? folders(Kind.FILES) : store.withAgents(chats), mostMs);
     }
 
     @NonNull
@@ -204,7 +210,7 @@ public final class AssistantStorage {
 
     /** Removes the sandbox, with what was installed and saved in it; not while a chat works there. */
     void deleteSandbox() {
-        for (AssistantChat chat : store.listChats(null)) if (works.test(chat.id) && store.inSandbox(chat.id)) return;
+        for (AssistantChat chat : store.allChats()) if (works.test(chat.id) && store.inSandbox(chat.id)) return;
         AssistantSandbox.delete(sandbox);
     }
 
@@ -220,12 +226,20 @@ public final class AssistantStorage {
         // A command left running goes on, and keeps the file it writes.
         if (kind == Kind.OUTPUT) SavedOutput.trim(root, 0, Long.MAX_VALUE, each -> !each.equals(name));
         // Its terminal may stand in the folder of a chat that is still there.
+        else if (kind == Kind.FILES) clearFiles(new File(root, name), there);
         else clear(new File(root, name), there);
     }
 
     /** Removes what was made in a chat that is being deleted. */
     void deleteFiles(long chatId) {
-        clear(new File(roots.get(Kind.FILES), String.valueOf(chatId)), false);
+        clearFiles(new File(roots.get(Kind.FILES), String.valueOf(chatId)), false);
+    }
+
+    private void clearFiles(File folder, boolean keepFolder) {
+        OtherAgents.Git git = this.git;
+        AgentCopies copies = new AgentCopies(folder);
+        clear(folder, keepFolder);
+        if (git != null) copies.forget(git);
     }
 
     /** Removes what is left of chats that are no more. Ids are not given twice: one begun meanwhile keeps its own. */

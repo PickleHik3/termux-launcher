@@ -1,5 +1,10 @@
 package com.termux.app.assistant;
 
+import android.content.Context;
+import android.content.Intent;
+
+import androidx.annotation.NonNull;
+
 import com.termux.shared.termux.TermuxConstants;
 
 /**
@@ -22,4 +27,12 @@ public final class AssistantEntry {
     public static final long CHATS = -1L;
 
     private AssistantEntry() {}
+
+    /** Opens chat {@code chatId} on the Assistant page, from anywhere. */
+    @NonNull
+    static Intent chat(@NonNull Context app, long chatId) {
+        // By name: the launcher's activity is not imported here, and the class keeps its name in every edition.
+        return new Intent().setClassName(app, "com.termux.app.TermuxActivity").setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .setAction(ACTION_OPEN_ASSISTANT).putExtra(EXTRA_CHAT, chatId);
+    }
 }

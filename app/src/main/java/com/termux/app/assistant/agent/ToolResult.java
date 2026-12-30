@@ -28,14 +28,18 @@ public final class ToolResult {
     /** What it printed, without the words added for the model; null when that is the text. */
     @Nullable public final String printed;
 
+    /** The chat it is about, for the user to go to; 0 for none. */
+    public final long chat;
+
     /** Pictures the model is to see with it. */
     @NonNull public final List<AgentImage> images;
 
     private ToolResult(@NonNull String text, boolean error, @Nullable Integer exitCode, @NonNull Ran ran, @Nullable String printed) {
-        this(text, error, exitCode, ran, printed, Collections.emptyList());
+        this(text, error, exitCode, ran, printed, Collections.emptyList(), 0L);
     }
 
-    private ToolResult(String text, boolean error, Integer exitCode, Ran ran, String printed, List<AgentImage> images) {
+    private ToolResult(String text, boolean error, Integer exitCode, Ran ran, String printed, List<AgentImage> images, long chat) {
+        this.chat = chat;
         this.images = images;
         this.text = text;
         this.error = error;
@@ -47,12 +51,17 @@ public final class ToolResult {
     /** The same result with other words, as when it is cut to fit. */
     @NonNull
     public ToolResult withText(@NonNull String text) {
-        return new ToolResult(text, error, exitCode, ran, printed, images);
+        return new ToolResult(text, error, exitCode, ran, printed, images, chat);
+    }
+
+    @NonNull
+    public ToolResult about(long chat) {
+        return new ToolResult(text, error, exitCode, ran, printed, images, chat);
     }
 
     @NonNull
     public ToolResult withImage(@NonNull AgentImage image) {
-        return new ToolResult(text, error, exitCode, ran, printed, Collections.singletonList(image));
+        return new ToolResult(text, error, exitCode, ran, printed, Collections.singletonList(image), chat);
     }
 
     @NonNull

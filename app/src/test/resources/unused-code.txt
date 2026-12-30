@@ -195,8 +195,6 @@ com.termux.app.assistant.face.BotDirector.setIdleLife(boolean)
 com.termux.app.assistant.face.BotDirector.speechJaw()
 com.termux.app.assistant.face.BotRaster.mouthPointY(int)
 com.termux.app.assistant.face.BotRaster.mouthStart
-com.termux.app.assistant.face.DotSheetView.cellPx()
-com.termux.app.assistant.face.DotSheetView.faceY()
 com.termux.app.assistant.mood.MoodChemicals.NAMES
 com.termux.app.assistant.mood.MoodChemicals.parse(String)
 com.termux.app.assistant.mood.MoodEngine.timeSeconds()
@@ -1133,7 +1131,6 @@ com.termux.app.launcher.popup.AppMenuGeometry.place(Rect, Rect, int, int, int, i
 com.termux.app.launcher.popup.AppMenuRowDrawable.isHighlighted()
 com.termux.app.launcher.popup.AppMenuRowDrawable.shade()
 com.termux.app.launcher.popup.ConfirmCard.isShowing()
-com.termux.app.launcher.popup.ConfirmCard.new(View)
 com.termux.app.launcher.popup.MenuHighlightTracker.highlighted()
 com.termux.app.launcher.popup.MenuRowFactory.theme
 com.termux.app.launcher.popup.PopupGlass.Slab.mBackdrop
@@ -1656,7 +1653,6 @@ com.termux.app.terminal.shellwatch.ShellActivityTracker.clear()
 com.termux.app.terminal.shellwatch.ShellActivityTracker.forget(int)
 com.termux.app.terminal.shellwatch.ShellActivityTracker.isActive(int, long)
 com.termux.app.terminal.shellwatch.ShellActivityTracker.noteActivity(int, long)
-com.termux.app.terminal.shellwatch.ShellPhaseTracker.phaseOf(int)
 com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo.cpuFraction
 com.termux.app.theme.TermuxThemeManager.markThemed(Activity, Integer)
 com.termux.app.theme.TermuxThemeManager.recreateOwed(Activity)
@@ -1976,7 +1972,6 @@ com.termux.privileged.lane.RootLaneCommands.spawnArgv(String, String[], String[]
 # A line goes once the page uses it, like any other here.
 com.termux.app.assistant.AssistantEngine.clearSteers(long)
 com.termux.app.assistant.AssistantEngine.queuedSteers(long)
-com.termux.app.assistant.AssistantEngine.steer(long, String)
 com.termux.app.assistant.AssistantEngine.steered(long)
 com.termux.app.assistant.agent.knowledge.AgentCommand.argumentHint
 com.termux.app.assistant.agent.knowledge.AgentCommand.description

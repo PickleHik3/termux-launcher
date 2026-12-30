@@ -48,6 +48,11 @@ final class Conversation {
         /** Chats newest first, those whose title or text holds {@code query} when it is not null. */
         @NonNull List<AssistantChat> listChats(@Nullable String query);
 
+        /** Every chat, those too that {@link #listChats} leaves out. */
+        @NonNull default List<AssistantChat> allChats() {
+            return listChats(null);
+        }
+
         @NonNull List<AssistantChat> latestChats(int n);
 
         /** The chat's messages, oldest first. */
@@ -56,6 +61,11 @@ final class Conversation {
         @Nullable AssistantMessage message(long messageId);
 
         void deleteChat(long chatId);
+
+        /** {@code chats}, and the chats of the coding agents they gave work to: these are part of them. */
+        @NonNull default Set<Long> withAgents(@NonNull Collection<Long> chats) {
+            return new LinkedHashSet<>(chats);
+        }
 
         /** How chats ended that their user has not looked at since, the newest first. */
         @NonNull default List<AssistantChatStore.End> ends() {
@@ -111,6 +121,11 @@ final class Conversation {
             return false;
         }
 
+        /** The coding agent that answers in the chat; null where the Assistant does. Off the main thread. */
+        @Nullable default StartedAgent agentOf(long chatId) {
+            return null;
+        }
+
         /** Whether the chat's commands run in the sandbox. Off the main thread. */
         default boolean inSandbox(long chatId) {
             return false;
@@ -155,6 +170,16 @@ final class Conversation {
         /** What a waiting answer waits for. */
         @NonNull default Waits waits(long messageId) {
             return Waits.FOR_MODEL;
+        }
+
+        /** The coding agent that is answering in the chat now; null for the Assistant, and for none. */
+        @Nullable default StartedAgent answering(long chatId) {
+            return null;
+        }
+
+        /** Those of the agents chat {@code parent} started that are at no work and not done with it either, and why. Off the main thread. */
+        @NonNull default Map<Long, Work> offWork(long parent) {
+            return Collections.emptyMap();
         }
 
         /** What an answer being written has done in the Assistant's terminal; null when it is none. */
@@ -208,8 +233,8 @@ final class Conversation {
         }
     }
 
-    /** What a chat that is being answered does. */
-    enum Work { WORKS, ASKS }
+    /** What a chat that is being answered does; and how an agent's last answer broke off, which its line in the chat that gave it work says. */
+    enum Work { WORKS, ASKS, WAITS, STOPPED, FAILED }
 
     /** Where the open chat is remembered between launches. */
     interface Memory {
@@ -259,6 +284,12 @@ final class Conversation {
         @Nullable String folder;
         /** The chat's commands run in the sandbox. */
         boolean sandbox;
+        /** The coding agent that answers here; null where the Assistant does. */
+        @Nullable StartedAgent agent;
+        /** The title of the chat that started it; null for none. */
+        @Nullable String startedIn;
+        /** The chats at work. */
+        @NonNull Map<Long, Work> work = Collections.emptyMap();
         /** What was sent into an answer and is with its model, by answer. */
         @NonNull Map<Long, List<AssistantEngine.Steered>> steered = Collections.emptyMap();
         /** The message being written in this chat, or 0. */
@@ -393,6 +424,8 @@ final class Conversation {
     @Nullable private String folder;
     /** The same for the sandbox. */
     private boolean sandbox;
+    @Nullable private StartedAgent agent;
+    @Nullable private String startedIn;
     /** Chats that are being made for a question. */
     private int beginning;
     private int cutIndex = -1;
@@ -404,6 +437,8 @@ final class Conversation {
     private boolean modelReady;
     /** The {@link #work()} the page was last told of. */
     private Map<Long, Work> toldWork = Collections.emptyMap();
+    /** The agents the open chat started whose last answer broke off. */
+    private Map<Long, Work> offWork = Collections.emptyMap();
     /** The answer last seen being written here, until the store was read after its end. */
     private long wroteId;
     /** The stale answer the store was last read again for ({@link #rereadStale}); 0 for none. */
@@ -492,6 +527,10 @@ final class Conversation {
         now.beginning = beginning > 0;
         now.folder = folder;
         now.sandbox = sandbox;
+        now.agent = agent;
+        now.startedIn = startedIn;
+        now.work = new LinkedHashMap<>(offWork);
+        now.work.putAll(work());
         now.steered = steered;
         if (here) now.queued = queued;
         AssistantMessage waiting = firstWaiting(messages);
@@ -546,6 +585,19 @@ final class Conversation {
 
     // ---------------------------------------------------------------------- engine events
 
+    /** A chat that is not open is not being answered: when that is an agent's, its line here says that it waits, or how it went. */
+    private void readOffWork() {
+        final long id = chatId;
+        io.execute(() -> {
+            Map<Long, Work> now = runner.offWork(id);
+            main.execute(() -> {
+                if (id != chatId || now.equals(offWork)) return;
+                offWork = now;
+                changed(Change.STREAMED);
+            });
+        });
+    }
+
     private void onMessageChanged(long changedChat, long messageId) {
         Map<Long, Work> work = work();
         if (!work.equals(toldWork)) {
@@ -553,7 +605,10 @@ final class Conversation {
             changed(Change.LISTS);
             if (changedChat != chatId) changed(Change.STREAMED);
         }
-        if (changedChat != chatId) return;
+        if (changedChat != chatId) {
+            if (chatId > 0L && !work.containsKey(changedChat)) readOffWork();
+            return;
+        }
         if (messageId == runner.generatingMessageId(chatId) && contains(messageId)) changed(Change.STREAMED);
         else reload();
     }
@@ -603,6 +658,9 @@ final class Conversation {
         queued = Collections.emptyList();
         folder = null;
         sandbox = false;
+        agent = null;
+        offWork = Collections.emptyMap();
+        startedIn = null;
         cutIndex = -1;
         title = "";
         pending = Collections.emptyList();
@@ -637,6 +695,9 @@ final class Conversation {
             List<AssistantEngine.Sent> waits = id > 0 ? runner.queued(id) : Collections.<AssistantEngine.Sent>emptyList();
             String works = id > 0 ? runner.folder(id) : null;
             boolean boxed = id > 0 && runner.inSandbox(id);
+            StartedAgent answers = id > 0 ? runner.agentOf(id) : null;
+            AssistantChat parent = answers == null || answers.parent <= 0L ? null : store.chat(answers.parent);
+            Map<Long, Work> broken = id > 0 ? runner.offWork(id) : Collections.<Long, Work>emptyMap();
             Map<Long, List<AssistantEngine.Steered>> asked = id > 0 ? runner.steeredIn(id)
                 : Collections.<Long, List<AssistantEngine.Steered>>emptyMap();
             List<AssistantMessage> loaded = id > 0 ? store.messages(id) : Collections.<AssistantMessage>emptyList();
@@ -665,6 +726,9 @@ final class Conversation {
                     if (id > 0) {
                         folder = works;
                         sandbox = boxed;
+                        agent = answers;
+                        offWork = broken;
+                        startedIn = parent == null ? null : parent.title;
                     }
                     cutIndex = cutResult;
                     if (!writing) wroteId = 0L;
@@ -799,12 +863,12 @@ final class Conversation {
             return;
         }
         // A chat has one answer at a time: a question that meets it waits as a held one and goes out when it ends.
-        if (modelReady && !hasWaiting() && !runner.isGenerating(id)) {
+        if ((modelReady || agent != null) && !hasWaiting() && !runner.isGenerating(id)) {
             accepted = runner.send(id, text, images);
             if (accepted) notePending(id, text);
         } else {
             accepted = runner.hold(id, text, images);
-            if (accepted && !modelReady) awaitingModel = true;
+            if (accepted && !modelReady && agent == null) awaitingModel = true;
         }
         sent(text, images, accepted);
     }
@@ -909,9 +973,22 @@ final class Conversation {
     void delete(@NonNull Collection<Long> ids, boolean files) {
         commitDelete();
         deletedFiles = files;
-        deleted = new LinkedHashSet<>(ids);
+        deletedOpen = -1L;
+        takeOut(new LinkedHashSet<>(ids));
+        final Set<Long> these = deleted;
+        io.execute(() -> {
+            Set<Long> all = store.withAgents(these);
+            if (all.size() > these.size()) main.execute(() -> {
+                // Unless they are back, or gone for good.
+                if (deleted == these) takeOut(all);
+            });
+        });
+    }
+
+    private void takeOut(Set<Long> chats) {
+        deleted = chats;
         boolean open = deleted.contains(chatId);
-        deletedOpen = open ? chatId : -1L;
+        if (open) deletedOpen = chatId;
         // Their answers go with them: nothing keeps writing into a chat that is gone, nor starts to in one
         // whose question waits for the place this frees.
         runner.setAside(deleted, true);
@@ -951,8 +1028,11 @@ final class Conversation {
         if (gone.isEmpty()) return;
         deleted = Collections.emptySet();
         io.execute(() -> {
+            // With those that were started, or not yet known of, as the chats were taken out.
+            Set<Long> all = store.withAgents(gone), late = new LinkedHashSet<>(all);
+            late.removeAll(gone);
             try {
-                for (long id : gone) {
+                for (long id : all) {
                     AssistantCards.shared().forget(store.messages(id));
                     store.deleteChat(id);
                 }
@@ -961,6 +1041,12 @@ final class Conversation {
                 android.util.Log.w("Conversation", "Could not delete: " + e.getMessage());
             }
             runner.setAside(gone, false);
+            if (!late.isEmpty()) main.execute(() -> {
+                for (long id : late) {
+                    if (runner.isGenerating(id)) runner.stop(id);
+                    runner.chatDeleted(id, files);
+                }
+            });
         });
         for (long id : gone) runner.chatDeleted(id, files);
         loadRecent();
@@ -1012,7 +1098,8 @@ final class Conversation {
             List<AssistantChat> newest = newest(AssistantChatGroups.NEWEST, gone);
             boolean any = !newest.isEmpty(), whole = !history && query.isEmpty();
             Map<Long, AssistantChat> byId = new HashMap<>();
-            if (whole) for (AssistantChat chat : chats) byId.put(chat.id, chat);
+            // What waits may be an agent's, whose chat is not in the list.
+            if (whole) for (AssistantChat chat : without(gone, store.allChats())) byId.put(chat.id, chat);
             List<AssistantChatStore.End> ends = whole ? store.ends() : Collections.emptyList();
             int older = 0;
             if (history) {
