@@ -218,6 +218,26 @@ public class KittyFrameBurstTest {
         assertArrayEquals(new int[] {RED, RED, BLUE}, frame(2));
     }
 
+    /** A picture too large for one piece, and a frame, split the way kitten sends them over ssh. */
+    @Test public void piecesWithoutALastMarkMakeOnePicture() {
+        sendPieces("i=5,a=T,f=32,s=6,v=1,q=2", "a=T,q=2", RED, RED, RED, RED, RED, RED);
+        sendPieces("i=5,a=f,f=32,s=3,v=1,x=1,c=1,q=2", "a=f,q=2", GREEN, BLUE, WHITE);
+        runWorker();
+        assertArrayEquals(new int[] {RED, RED, RED, RED, RED, RED}, frame(1));
+        assertArrayEquals(new int[] {RED, GREEN, BLUE, WHITE, RED, RED}, frame(2));
+    }
+
+    /** Eight characters to a piece, which is whole base64, and {@code m=1} on all but the last. */
+    private void sendPieces(String first, String next, int... argb) {
+        String data = Base64.getEncoder().encodeToString(rgba(argb));
+        for (int at = 0; at < data.length(); at += 8) {
+            boolean last = at + 8 >= data.length();
+            byte[] piece = ("\033_G" + (at == 0 ? first : next) + (last ? "" : ",m=1") + ";"
+                + data.substring(at, Math.min(data.length(), at + 8)) + "\033\\").getBytes(StandardCharsets.US_ASCII);
+            mTerminal.append(piece, piece.length);
+        }
+    }
+
     /** Playback set to start after the last frame starts there, not while the first still decode. */
     @Test public void controlsWaitForTheFramesBeforeThem() {
         send("a=T,f=32,s=2,v=1,q=2", RED, RED);

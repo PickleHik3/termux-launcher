@@ -2347,12 +2347,15 @@ final class KittyGraphicsProtocol {
             return new Command(values);
         }
 
+        /**
+         * Whether this is the next piece of an upload under way. kitten repeats the action on every
+         * piece and leaves {@code m} off the last. With no size or format it can be nothing else.
+         */
         boolean isContinuation() {
-            // Frame-data chunks must repeat a=f, so it is allowed alongside m and q.
             for (Character key : values.keySet()) {
-                if (key != 'm' && key != 'q' && !(key == 'a' && action == 'f')) return false;
+                if (key != 'm' && key != 'q' && key != 'a') return false;
             }
-            return values.containsKey('m');
+            return action == 't' || action == 'T' || action == 'f';
         }
 
         private static char character(Map<Character, String> values, char key, char fallback) {
