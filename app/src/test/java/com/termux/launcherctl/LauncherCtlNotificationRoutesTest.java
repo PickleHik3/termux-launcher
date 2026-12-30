@@ -174,7 +174,7 @@ public class LauncherCtlNotificationRoutesTest {
         for (String key : new String[]{"GET:/v1/notifications", "GET:/v1/notifications/apps",
             "GET:/v1/notifications/active", "POST:/v1/notifications/clear"}) {
             assertTrue(key, limiters.containsKey(key));
-            assertTrue(key, limiters.containsKey(LauncherCtlApiServer.rateLimitKey(
+            assertTrue(key, limiters.containsKey(PaneRoutes.rateLimitKey(
                 key.substring(0, key.indexOf(':')), key.substring(key.indexOf(':') + 1))));
         }
     }

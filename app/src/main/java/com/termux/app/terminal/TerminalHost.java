@@ -312,34 +312,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     // --- Panes opened through the local API ---
 
-    /**
-     * Split the focused pane with a new one running {@code command} (argv; empty for a plain
-     * shell) through the user's login shell, or null when no pane can be added (no session,
-     * terminal limit reached, service not ready). The shell stays behind once the command exits.
-     */
-    @Nullable default TerminalSession openCommandPane(@NonNull List<String> command,
-                                                      @Nullable String cwd, @Nullable String title,
-                                                      boolean focus) {
-        return null;
-    }
-
-    /**
-     * Open a NEW full-size window (not a split) running {@code command} through the user's login
-     * shell, the way tapping the window strip's + does — or null when none can be opened (no
-     * session, terminal limit reached, service not ready, split panes disabled by compatibility
-     * mode, or the window could never actually start; see the implementation's own doc). Unlike
-     * {@link #openCommandPane}, the window is the command's: it closes when the command exits
-     * (unless it is the last window, which becomes the empty home as any last window does).
-     * {@code title} names the window, i.e. its chip. {@code focus} switches the window strip to
-     * it; false leaves whichever window is on screen alone, with the new one still running behind
-     * it.
-     */
-    @Nullable default TerminalSession openCommandWindow(@NonNull List<String> command,
-                                                         @Nullable String cwd, @Nullable String title,
-                                                         boolean focus) {
-        return null;
-    }
-
     /** The shell whose {@link TerminalSession#mHandle} is {@code id}, in any session, or null. */
     @Nullable default TerminalSession findPaneById(@NonNull String id) {
         return null;
@@ -448,15 +420,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     default boolean tilingDesktopRunsTool(@NonNull String toolName) { return false; }
 
-    /**
-     * Under the tiling desktop, whether the window showing {@code session} is a Float (a tile is
-     * not); null when no tiling window shows it. Every Trmx window is a hosted float to the pane
-     * controller, so its own float mark says nothing of the pane's.
-     */
-    @Nullable
-    default Boolean tilingPaneFloats(@NonNull TerminalSession session) { return null; }
-
-    /** The desktop's windows for the window routes. */
+    /** The Workspaces, windows and panes for the local API. */
     @NonNull default TrmxPanes trmxPanes() { return TrmxPanes.NONE; }
 
     /**

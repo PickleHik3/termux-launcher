@@ -165,7 +165,7 @@ final class AssistantAgent {
             + "The launcher's user guide, one file a topic (read it when the user asks about the launcher itself or how to do "
             + "something in it, and before you drive it): " + guide.getPath() + "\n"
             + "- Its settings: the launcher tool. Search first, then set.\n"
-            + "- Apps, panes, Workspaces, the clipboard and the rest: the launcherctl command in bash (LauncherCtl.md there).\n"
+            + "- Apps, panes, Workspaces, the clipboard and the rest: the launcherctl command in bash (launcherctl --help).\n"
             + "- When you tell the user how to do something, name keys, buttons and menus as the guide does.\n"
             + "</launcher>";
     }

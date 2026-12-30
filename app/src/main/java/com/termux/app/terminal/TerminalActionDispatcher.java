@@ -69,11 +69,8 @@ public final class TerminalActionDispatcher {
     private static final int APP_MATCH_TOLERANCE = 70;
 
     /**
-     * A whole new window (not a split) opened and driven through the local API, the same way
-     * {@link #TOOL_PANE_OPEN} opens a pane; ownership is the same {@link AgentPaneRegistry}. Not
-     * to be confused with {@link #TOOL_WINDOW_NEW}, the window strip's own + (Ctrl+Alt+C): that
-     * one starts a plain shell for the person in front of the screen and needs the Activity
-     * visible; this one runs a given command for a script and works with another app in front.
+     * A new window running a command ({@code POST /v1/windows}, {@code launcherctl window open}). Not
+     * {@link #TOOL_WINDOW_NEW}, the person's own new terminal, which needs the launcher on screen.
      */
     public static final String TOOL_WINDOW_OPEN = "window.open";
     /**
@@ -93,28 +90,23 @@ public final class TerminalActionDispatcher {
     /** A text field inside a pane's program took or lost focus: the keyboard follows it. */
     public static final String TOOL_PANE_TEXT_FIELD = "pane.text_field";
     private final PaneTextFieldPolicy textFields = new PaneTextFieldPolicy();
-    /** Bring a window of the current session up by id ({@code POST /v1/windows/{id}/focus}). */
+    /** Go to a window by its id ({@code POST /v1/windows/{id}/focus}). */
     public static final String TOOL_WINDOW_FOCUS = "window.focus";
     /**
-     * Close a window the API opened, by id ({@code POST /v1/windows/{id}/close}). Not
+     * Close a window whose panes the API opened, by its id ({@code POST /v1/windows/{id}/close}). Not
      * {@link #TOOL_WINDOW_CLOSE}, the close key's tool, which closes whichever window is on screen.
      */
     public static final String TOOL_WINDOW_CLOSE_BY_ID = "window.close_by_id";
     /**
-     * One pane of the current session by id, with its window ({@code GET /v1/panes/{id}}): how
+     * One pane by its id, with its window ({@code GET /v1/panes/{id}}): how
      * {@code launcherctl pane current} tells a program where it runs and how big its pane is.
      * Read-only like {@link #TOOL_PANE_LIST}, so it reaches every pane, owned or not.
      */
     public static final String TOOL_PANE_INFO = "pane.info";
-    /**
-     * What this launcher's pane API can do beyond opening, listing and driving panes, listed by
-     * {@code pane.list} so a caller can tell an older launcher (no list at all) from this one.
-     * {@code wait} and {@code print-id} belong to the local API server ({@code POST
-     * /v1/panes/{id}/wait}, {@code "print":"id"} on an open) and are listed here because this is
-     * the list callers read.
-     */
-    static final String[] PANE_API_FEATURES =
-        {"placement", "resize", "geometry", "windows", "info", "wait", "print-id"};
+    /** The Workspaces, and going to one or naming it: {@link PaneTools}. */
+    public static final String TOOL_WORKSPACES = PaneTools.TOOL_WORKSPACES;
+    public static final String TOOL_WORKSPACE_FOCUS = PaneTools.TOOL_WORKSPACE_FOCUS;
+    public static final String TOOL_WORKSPACE_NAME = PaneTools.TOOL_WORKSPACE_NAME;
     public static final String TOOL_AGENT_STATUS = "agent.status";
     public static final String TOOL_AGENT_SESSION = "agent.session";
     /**
@@ -127,12 +119,6 @@ public final class TerminalActionDispatcher {
     public static final String TOOL_SHELL_PROGRESS = "shell.progress";
     public static final String TOOL_CLIPBOARD_WRITE = "clipboard.write";
     public static final String TOOL_CLIPBOARD_READ = "clipboard.read";
-    /** Most transcript lines one pane.read returns; enough to see a screen and its recent past. */
-    static final int PANE_READ_MAX_LINES = 500;
-    static final int PANE_READ_DEFAULT_LINES = 60;
-    /** Most bytes one pane.write may type; a paste, not a file transfer. */
-    static final int PANE_WRITE_MAX_BYTES = 16 * 1024;
-
     private static final TerminalActionDispatcher INSTANCE = new TerminalActionDispatcher();
 
     @NonNull
@@ -215,17 +201,9 @@ public final class TerminalActionDispatcher {
      */
     private static boolean backgroundSafe(@NonNull String toolName) {
         switch (toolName) {
-            case TOOL_PANE_OPEN:
-            case TOOL_PANE_LIST:
-            case TOOL_PANE_FOCUS:
-            case TOOL_PANE_CLOSE:
-            case TOOL_PANE_WRITE:
-            case TOOL_PANE_READ:
-            case TOOL_WINDOW_OPEN:
-            case TOOL_PANE_SET_SIZE:
-            case TOOL_WINDOW_FOCUS:
-            case TOOL_WINDOW_CLOSE_BY_ID:
-            case TOOL_PANE_INFO:
+            // An agent reports on the pane it runs in whether or not anyone is looking.
+            case TOOL_AGENT_STATUS:
+            case TOOL_AGENT_SESSION:
             // The signals decide for themselves what a stopped launcher may do: a notification
             // goes to the shade precisely when nobody is looking, a progress report is state on
             // the shell for the chip to read when the terminal is next seen, and the clipboard
@@ -236,7 +214,7 @@ public final class TerminalActionDispatcher {
             case TOOL_CLIPBOARD_READ:
                 return true;
             default:
-                return false;
+                return PaneTools.handles(toolName);
         }
     }
 
@@ -247,7 +225,7 @@ public final class TerminalActionDispatcher {
         toolName = ToolAliases.canonical(toolName);
         if (toolName == null) return false;
         // The actions only the Trmx desktop runs all arrive here and go to it first.
-        if (LauncherToolRegistry.isTrmxOnlyTool(toolName)) return true;
+        if (LauncherToolRegistry.isTrmxOnlyTool(toolName) || PaneTools.handles(toolName)) return true;
         switch (toolName) {
             case TOOL_TERMINAL_STATE:
             case TOOL_WORKSPACE_SAVE:
@@ -269,18 +247,7 @@ public final class TerminalActionDispatcher {
             case TOOL_PANE_FOCUS_DOWN:
             case TOOL_PANE_RENAME:
             case TOOL_PANE_RENAME_PROMPT:
-            case TOOL_PANE_OPEN:
-            case TOOL_PANE_LIST:
-            case TOOL_PANE_FOCUS:
-            case TOOL_PANE_CLOSE:
-            case TOOL_PANE_WRITE:
-            case TOOL_PANE_READ:
-            case TOOL_WINDOW_OPEN:
             case TOOL_PANE_TEXT_FIELD:
-            case TOOL_PANE_SET_SIZE:
-            case TOOL_WINDOW_FOCUS:
-            case TOOL_WINDOW_CLOSE_BY_ID:
-            case TOOL_PANE_INFO:
             case TOOL_AGENT_STATUS:
             case TOOL_AGENT_SESSION:
             // Classic plumbing (the classic palette's rows, scripts).
@@ -499,16 +466,17 @@ public final class TerminalActionDispatcher {
         TerminalHost host = currentHost();
         if (host == null) {
             return error(409, "activity_not_running",
-                "The terminal UI is not in the foreground, so '" + toolName + "' cannot run");
+                "The launcher is not running right now, so '" + toolName + "' cannot run");
         }
         if (!host.isVisible() && !backgroundSafe(toolName)) {
             return error(409, "activity_not_running",
-                "The terminal is not in the foreground, so '" + toolName + "' cannot run");
+                "Another app is in front, and '" + toolName + "' only works on the launcher's own screen");
         }
         // With the tiling desktop on, its windows answer the window and session tools (#418).
         if (host.tilingDesktopRunsTool(toolName)) return ok();
 
         try {
+            if (PaneTools.handles(toolName)) return PaneTools.run(host, toolName, arguments);
             switch (toolName) {
                 case TOOL_TERMINAL_STATE:
                     if (arguments.optBoolean("resetPerformance", false)) {
@@ -569,49 +537,6 @@ public final class TerminalActionDispatcher {
                         ? error(409, "not_applicable", "Nothing to do: Trackpad works in a Workspace")
                         : ok().put("mouseMode", on.booleanValue());
                 }
-                case TOOL_PANE_OPEN: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    List<String> command = new java.util.ArrayList<>();
-                    Object rawCommand = arguments.opt("command");
-                    if (rawCommand instanceof JSONArray) {
-                        JSONArray array = (JSONArray) rawCommand;
-                        for (int i = 0; i < array.length(); i++) {
-                            if (!(array.get(i) instanceof String)) {
-                                return error(400, "bad_request", "'command' must be an array of strings");
-                            }
-                            command.add(array.getString(i));
-                        }
-                    } else if (rawCommand instanceof String) {
-                        // A command line rather than argv: hand it to sh so quoting and pipes work.
-                        String line = ((String) rawCommand).trim();
-                        if (!line.isEmpty()) {
-                            command.add("sh");
-                            command.add("-c");
-                            command.add(line);
-                        }
-                    } else if (rawCommand != null && rawCommand != JSONObject.NULL) {
-                        return error(400, "bad_request", "'command' must be a string or an array of strings");
-                    }
-                    String cwd = arguments.optString("cwd", "").trim();
-                    String title = arguments.optString("title", "").trim();
-                    boolean focus = arguments.optBoolean("focus", true);
-                    // side, size, columns, rows and from are accepted and ignored: Auto tile picks the split.
-                    TerminalSession opened = host.openCommandPane(command,
-                        cwd.isEmpty() ? null : cwd, title.isEmpty() ? null : title, focus);
-                    if (opened == null) {
-                        return error(409, "pane_open_failed",
-                            "No pane could be opened: there is no active terminal session, or the terminal limit is reached");
-                    }
-                    AgentPaneRegistry.getInstance().register(opened.mHandle,
-                        arguments.optString("tag", "").trim(), command);
-                    // "id" and "windowId" as window.open answers, the stack's ids.
-                    TrmxPanes openedPanes = host.trmxPanes();
-                    int openedIndex = trmxIndexOfShell(openedPanes, opened.mHandle);
-                    return ok().put("id", opened.mHandle)
-                        .put("windowId", openedIndex < 0 ? JSONObject.NULL : openedPanes.panes().get(openedIndex).id)
-                        .put("pane", paneRecord(host, opened))
-                        .put("layout", JSONObject.NULL);
-                }
                 case TOOL_DEVICE_RESTART:
                 case TOOL_DEVICE_RESTART_RECOVERY:
                 case TOOL_DEVICE_RESTART_BOOTLOADER: {
@@ -629,76 +554,6 @@ public final class TerminalActionDispatcher {
                             : com.termux.privileged.RootSystemCommands.rebootBootloader());
                     return ok();
                 }
-                case TOOL_WINDOW_OPEN: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    List<String> command = new java.util.ArrayList<>();
-                    Object rawCommand = arguments.opt("command");
-                    if (rawCommand instanceof JSONArray) {
-                        JSONArray array = (JSONArray) rawCommand;
-                        for (int i = 0; i < array.length(); i++) {
-                            if (!(array.get(i) instanceof String)) {
-                                return error(400, "bad_request", "'command' must be an array of strings");
-                            }
-                            command.add(array.getString(i));
-                        }
-                    } else if (rawCommand instanceof String) {
-                        // A command line rather than argv: hand it to sh so quoting and pipes work.
-                        String line = ((String) rawCommand).trim();
-                        if (!line.isEmpty()) {
-                            command.add("sh");
-                            command.add("-c");
-                            command.add(line);
-                        }
-                    } else if (rawCommand != null && rawCommand != JSONObject.NULL) {
-                        return error(400, "bad_request", "'command' must be a string or an array of strings");
-                    }
-                    // Unlike pane.open, a window with nothing to run is not a useful primitive: a
-                    // plain new window already exists as window.new (Ctrl+Alt+C / the strip's +).
-                    if (command.isEmpty()) return error(400, "bad_request", "Missing 'command'");
-                    String title = arguments.optString("title", "").trim();
-                    String cwd = arguments.optString("cwd", "").trim();
-                    boolean focus = arguments.optBoolean("focus", true);
-                    TerminalSession opened = host.openCommandWindow(command, cwd.isEmpty() ? null : cwd,
-                        title.isEmpty() ? null : title, focus);
-                    if (opened == null) {
-                        return error(409, "window_open_failed",
-                            "No window could be opened: there is no active terminal session, the"
-                                + " terminal limit is reached, or the window could never be given a size");
-                    }
-                    // Tagged like pane.open's, so pane.list finds the window's pane again (a
-                    // Terminal=true Linux app's second tap).
-                    AgentPaneRegistry.getInstance().register(opened.mHandle,
-                        arguments.optString("tag", "").trim(), command);
-                    int columns = 0, rows = 0;
-                    if (opened.getEmulator() != null) {
-                        columns = opened.getEmulator().mColumns;
-                        rows = opened.getEmulator().mRows;
-                    }
-                    // The ids are the stack's: what window list and window focus take.
-                    TrmxPanes trmx = host.trmxPanes();
-                    int index = trmxIndexOfShell(trmx, opened.mHandle);
-                    return ok().put("id", opened.mHandle)
-                        .put("pane", opened.mHandle)
-                        .put("window", index)
-                        .put("windowId", index < 0 ? JSONObject.NULL : trmx.panes().get(index).id)
-                        .put("columns", columns)
-                        .put("rows", rows);
-                }
-                case TOOL_PANE_LIST:
-                    return trmxPaneList(host, host.trmxPanes());
-                case TOOL_PANE_INFO: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    TerminalSession target = paneArgument(host, arguments);
-                    if (target == null) return paneNotFound(arguments);
-                    TrmxPanes trmx = host.trmxPanes();
-                    int index = trmxIndexOfShell(trmx, target.mHandle);
-                    if (index >= 0) {
-                        return ok().put("pane", paneRecord(host, target).put("window", trmx.panes().get(index).id));
-                    }
-                    // A shell no window holds (a scratchpad's, a Terminal widget's) has nothing to report.
-                    return error(404, "pane_not_found", "No pane with id "
-                        + arguments.optString("id", "") + " in the current session");
-                }
                 case TOOL_PANE_TEXT_FIELD: {
                     // Any caller of any pane: it only moves the keyboard, and only for the pane
                     // that is focused and on screen.
@@ -707,124 +562,6 @@ public final class TerminalActionDispatcher {
                     if (!(arguments.opt("focused") instanceof Boolean))
                         return error(400, "bad_request", "'focused' must be true or false");
                     return ok().put("action", applyTextField(host, target, arguments.optBoolean("focused")));
-                }
-                case TOOL_PANE_SET_SIZE: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    TerminalSession target = paneArgument(host, arguments);
-                    if (target == null) return paneNotFound(arguments);
-                    JSONObject refused = requireOwned(target, toolName);
-                    if (refused != null) return refused;
-                    float size = Float.NaN;
-                    int columns = 0, rows = 0;
-                    if (isGiven(arguments, "size")) {
-                        Double parsed = numberArgument(arguments.opt("size"));
-                        if (parsed == null || !PanePlacementPolicy.isValidShare(parsed)) return badSize();
-                        size = parsed.floatValue();
-                    } else if (isGiven(arguments, "columns")) {
-                        columns = cellsArgument(arguments.opt("columns"));
-                        if (columns <= 0) return badCells("columns");
-                    } else if (isGiven(arguments, "rows")) {
-                        rows = cellsArgument(arguments.opt("rows"));
-                        if (rows <= 0) return badCells("rows");
-                    } else {
-                        return error(400, "bad_request", "Missing 'size', 'columns' or 'rows'");
-                    }
-                    TerminalPaneController controller = host.paneController();
-                    if (controller == null) return noSession(toolName);
-                    if (controller.isFloating(target)) return paneNotTiled();
-                    return error(409, "no_split", columns > 0
-                        ? "That pane has no pane beside it to resize against"
-                        : rows > 0 ? "That pane has no pane above or below it to resize against"
-                        : "That pane is alone in its window, so there is nothing to resize against");
-                }
-                case TOOL_WINDOW_FOCUS: {
-                    TrmxPanes trmx = host.trmxPanes();
-                    int index = trmxPaneArgument(trmx, arguments);
-                    if (index < 0 || !trmx.focus(trmx.panes().get(index).id)) return windowNotFound(arguments);
-                    return ok().put("window", trmxPaneRecord(host, trmx.panes(), index));
-                }
-                case TOOL_WINDOW_CLOSE_BY_ID: {
-                    // The id is the stack's window (or a pane in it); only a window window.open made
-                    // closes. It leaves the stack now, its shell killed, even before the shell has a
-                    // process; closed is said only once it has gone, and the window stays owned
-                    // until then.
-                    TrmxPanes trmx = host.trmxPanes();
-                    int index = trmxPaneArgument(trmx, arguments);
-                    if (index < 0) return windowNotFound(arguments);
-                    TrmxPanes.Pane pane = trmx.panes().get(index);
-                    TerminalSession shell = pane.shell;
-                    if (shell == null || !AgentPaneRegistry.getInstance().isOwned(shell.mHandle)) {
-                        return error(403, "not_owned",
-                            "'" + toolName + "' only applies to windows opened through window.open");
-                    }
-                    if (!trmx.close(pane.id)) {
-                        return error(409, "not_closed", "The window could not be closed");
-                    }
-                    AgentPaneRegistry.getInstance().forget(shell.mHandle);
-                    return ok().put("id", pane.id).put("closed", true).put("panes", 1);
-                }
-                case TOOL_PANE_FOCUS: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    TerminalSession target = paneArgument(host, arguments);
-                    if (target == null) return paneNotFound(arguments);
-                    // A pane of the stack is focused by the stack, which goes to its place.
-                    TrmxPanes trmx = host.trmxPanes();
-                    int index = trmxIndexOfShell(trmx, target.mHandle);
-                    if (index >= 0) {
-                        TrmxPanes.Pane pane = trmx.panes().get(index);
-                        if (!pane.current && !trmx.focus(pane.id)) return paneNotFound(arguments);
-                        return ok().put("pane", paneRecord(host, target).put("window", pane.id))
-                            .put("changed", !pane.current);
-                    }
-                    // activateSessionInPanes reports whether focus CHANGED, so a redundant focus on
-                    // the already-focused pane returns false. Only a pane that is genuinely not on
-                    // screen afterwards is a refusal.
-                    boolean changed = host.activateSessionInPanes(target);
-                    if (!changed && host.currentSession() != target) {
-                        return error(409, "pane_not_shown", "That pane is not in any window");
-                    }
-                    return ok().put("pane", paneRecord(host, target)).put("changed", changed);
-                }
-                case TOOL_PANE_CLOSE: {
-                    TerminalSession target = paneArgument(host, arguments);
-                    if (target == null) return paneNotFound(arguments);
-                    JSONObject refused = requireOwned(target, toolName);
-                    if (refused != null) return refused;
-                    target.finishIfRunning();
-                    AgentPaneRegistry.getInstance().forget(target.mHandle);
-                    return ok().put("id", target.mHandle).put("closed", true);
-                }
-                case TOOL_PANE_WRITE: {
-                    TerminalSession target = paneArgument(host, arguments);
-                    if (target == null) return paneNotFound(arguments);
-                    JSONObject refused = requireOwned(target, toolName);
-                    if (refused != null) return refused;
-                    if (!arguments.has("text")) return error(400, "bad_request", "Missing 'text'");
-                    String text = arguments.optString("text", "");
-                    if (arguments.optBoolean("enter", false)) text += "\r";
-                    byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                    if (bytes.length > PANE_WRITE_MAX_BYTES) {
-                        return error(413, "text_too_long",
-                            "'text' may be at most " + PANE_WRITE_MAX_BYTES + " bytes per call");
-                    }
-                    if (!target.isRunning()) {
-                        return error(409, "pane_not_running", "The shell in that pane has exited");
-                    }
-                    target.write(bytes, 0, bytes.length);
-                    return ok().put("id", target.mHandle).put("bytes", bytes.length);
-                }
-                case TOOL_PANE_READ: {
-                    TerminalSession target = paneArgument(host, arguments);
-                    if (target == null) return paneNotFound(arguments);
-                    JSONObject refused = requireOwned(target, toolName);
-                    if (refused != null) return refused;
-                    int lines = arguments.optInt("lines", PANE_READ_DEFAULT_LINES);
-                    lines = Math.max(1, Math.min(PANE_READ_MAX_LINES, lines));
-                    String tail = target.getEmulator() == null ? ""
-                        : tailText(target.getEmulator().getContent(), lines);
-                    return ok().put("id", target.mHandle)
-                        .put("text", tail)
-                        .put("running", target.isRunning());
                 }
                 case TOOL_AGENT_STATUS: {
                     TerminalSession target = paneArgument(host, arguments);
@@ -1376,21 +1113,28 @@ public final class TerminalActionDispatcher {
             state.put("splitPanesEnabled", host.isSplitPanesEnabled());
             state.put("drawerSessions", host.sessions().count());
             state.put("hasCurrentSession", host.currentSession() != null);
-            List<TrmxPanes.Pane> panes = host.trmxPanes().panes();
+            TrmxPanes desktop = host.trmxPanes();
+            List<TrmxPanes.Window> windows = desktop.windows();
             int current = -1;
             int visible = 0;
             int floating = 0;
-            for (int i = 0; i < panes.size(); i++) {
-                TrmxPanes.Pane pane = panes.get(i);
-                if (pane.current) current = i;
-                if (!pane.onScreen) continue;
-                visible++;
-                if (pane.floating) floating++;
+            boolean focusedFloats = false;
+            for (int i = 0; i < windows.size(); i++) {
+                for (TrmxPanes.Pane pane : windows.get(i).panes) {
+                    if (pane.current) {
+                        current = i;
+                        focusedFloats = pane.floating;
+                    }
+                    if (!pane.onScreen) continue;
+                    visible++;
+                    if (pane.floating) floating++;
+                }
             }
+            state.put("front", desktop.front());
             state.put("visiblePanes", visible);
             state.put("floatingPanes", floating);
-            state.put("focusedPaneFloating", current >= 0 && panes.get(current).floating);
-            state.put("windows", panes.size());
+            state.put("focusedPaneFloating", focusedFloats);
+            state.put("windows", windows.size());
             state.put("currentWindow", current);
             state.put("wallpaperEnabled", host.isWallpaperModeEnabled());
             state.put("cursorTrailEnabled", host.isCursorTrailEnabled());
@@ -1545,7 +1289,7 @@ public final class TerminalActionDispatcher {
     @Nullable
     private static TerminalSession paneArgument(@NonNull TerminalHost host, @NonNull JSONObject arguments) {
         String id = arguments.optString("id", "").trim();
-        return id.isEmpty() ? null : host.findPaneById(id);
+        return id.isEmpty() ? null : PaneTools.shell(host, host.trmxPanes(), id);
     }
 
     /**
@@ -1557,7 +1301,7 @@ public final class TerminalActionDispatcher {
     @Nullable
     private static TerminalSession signalTarget(@NonNull TerminalHost host, @NonNull JSONObject arguments) {
         String id = arguments.optString("pane", "").trim();
-        return id.isEmpty() ? host.currentSession() : host.findPaneById(id);
+        return id.isEmpty() ? host.currentSession() : PaneTools.shell(host, host.trmxPanes(), id);
     }
 
     @NonNull
@@ -1627,202 +1371,12 @@ public final class TerminalActionDispatcher {
     }
 
     /**
-     * Null when the API opened {@code session} itself; otherwise the refusal. Typing into, reading
-     * and closing are reserved for panes the caller opened, so the token never reaches the user's
-     * own shells.
-     */
-    @Nullable
-    private static JSONObject requireOwned(@NonNull TerminalSession session, @NonNull String toolName) {
-        if (AgentPaneRegistry.getInstance().isOwned(session.mHandle)) return null;
-        return error(403, "not_owned",
-            "'" + toolName + "' only applies to panes opened through pane.open");
-    }
-
-    @NonNull
-    static JSONObject paneRecord(@NonNull TerminalHost host, @NonNull TerminalSession session) throws JSONException {
-        JSONObject record = new JSONObject();
-        record.put("id", session.mHandle);
-        String title = session.getTitle();
-        record.put("title", title == null ? JSONObject.NULL : title);
-        String name = session.mSessionName;
-        record.put("name", name == null ? JSONObject.NULL : name);
-        String cwd = session.getCwd();
-        record.put("cwd", cwd == null ? JSONObject.NULL : cwd);
-        record.put("pid", session.getPid());
-        record.put("running", session.isRunning());
-        if (session.getEmulator() != null) {
-            record.put("columns", session.getEmulator().mColumns);
-            record.put("rows", session.getEmulator().mRows);
-        }
-        record.put("focused", host.currentSession() == session);
-        TerminalPaneController controller = host.paneController();
-        TerminalPaneController.Window window = controller == null ? null : controller.windowOf(session);
-        record.put("window", window == null ? JSONObject.NULL : window.id);
-        // A Trmx pane is a hosted float to the controller: the tiling desktop says what it is (round 3).
-        Boolean tiling = host.tilingPaneFloats(session);
-        record.put("floating", tiling != null ? tiling : controller != null && controller.isFloating(session));
-        int[] geometry = controller == null ? null : controller.paneCellGeometry(session);
-        record.put("geometry", geometry == null ? JSONObject.NULL : new JSONObject()
-            .put("left", geometry[0]).put("top", geometry[1])
-            .put("columns", geometry[2]).put("rows", geometry[3]));
-        AgentPaneRegistry.Record owned = AgentPaneRegistry.getInstance().get(session.mHandle);
-        if (owned == null) {
-            record.put("agent", JSONObject.NULL);
-        } else {
-            JSONObject agent = new JSONObject();
-            agent.put("tag", owned.tag);
-            agent.put("command", new JSONArray(owned.command));
-            agent.put("openedAt", owned.openedAtEpochMs);
-            record.put("agent", agent);
-        }
-        return record;
-    }
-
-    /** Whether {@code key} is present with a value; an explicit JSON null counts as absent. */
-    private static boolean isGiven(@NonNull JSONObject arguments, @NonNull String key) {
-        Object value = arguments.opt(key);
-        if (value == null || value == JSONObject.NULL) return false;
-        return !(value instanceof String) || !((String) value).trim().isEmpty();
-    }
-
-    /** A JSON number, or a string holding one (as a query parameter arrives); null otherwise. */
-    @Nullable
-    static Double numberArgument(@Nullable Object raw) {
-        if (raw instanceof Number) {
-            double value = ((Number) raw).doubleValue();
-            return Double.isNaN(value) || Double.isInfinite(value) ? null : value;
-        }
-        if (raw instanceof String) {
-            try {
-                double value = Double.parseDouble(((String) raw).trim());
-                return Double.isNaN(value) || Double.isInfinite(value) ? null : value;
-            } catch (NumberFormatException e) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    /** A whole, positive cell count from a number or numeric string; 0 for anything else. */
-    static int cellsArgument(@Nullable Object raw) {
-        Double value = numberArgument(raw);
-        if (value == null || value < 1 || value > 10_000 || value != Math.floor(value)) return 0;
-        return value.intValue();
-    }
-
-    @NonNull
-    private static JSONObject badSize() {
-        return error(400, "bad_request", "'size' must be a number from "
-            + PanePlacementPolicy.MIN_SHARE + " to " + PanePlacementPolicy.MAX_SHARE);
-    }
-
-    @NonNull
-    private static JSONObject badCells(@NonNull String key) {
-        return error(400, "bad_request", "'" + key + "' must be a whole number of cells, at least 1");
-    }
-
-    @NonNull
-    private static JSONObject paneNotTiled() {
-        return error(409, "pane_not_tiled", "That pane floats; only a tiled pane can be split or resized");
-    }
-
-    // ---- the stack's panes on the window routes ----
-
-    /** {@code pane.list} (and {@code window list}): the stack's windows, each with its shell. */
-    @NonNull
-    private static JSONObject trmxPaneList(@NonNull TerminalHost host, @NonNull TrmxPanes trmx)
-            throws JSONException {
-        forgetEndedShells(host);
-        List<TrmxPanes.Pane> all = trmx.panes();
-        JSONArray windows = new JSONArray();
-        TerminalSession active = null;
-        for (int i = 0; i < all.size(); i++) {
-            windows.put(trmxPaneRecord(host, all, i));
-            if (all.get(i).current && all.get(i).shell != null) active = all.get(i).shell;
-        }
-        return ok().put("windows", windows)
-            .put("activePane", active == null ? JSONObject.NULL : active.mHandle)
-            .put("layout", JSONObject.NULL)
-            .put("features", new JSONArray(java.util.Arrays.asList(PANE_API_FEATURES)));
-    }
-
-    /** Drops what was opened through the API and has since ended, whoever closed it. */
-    private static void forgetEndedShells(@NonNull TerminalHost host) {
-        if (host.service() == null) return;
-        List<String> live = new java.util.ArrayList<>();
-        for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession termuxSession
-                : host.service().getTermuxSessions()) {
-            TerminalSession shell = termuxSession.getTerminalSession();
-            if (shell != null) live.add(shell.mHandle);
-        }
-        AgentPaneRegistry.getInstance().prune(live);
-    }
-
-    /** Pane {@code index} of {@code all} as the window routes report one. */
-    @NonNull
-    private static JSONObject trmxPaneRecord(@NonNull TerminalHost host, @NonNull List<TrmxPanes.Pane> all,
-                                               int index) throws JSONException {
-        TrmxPanes.Pane pane = all.get(index);
-        JSONObject record = new JSONObject();
-        record.put("index", index);
-        record.put("rowIndex", index);
-        record.put("id", pane.id);
-        record.put("name", pane.name == null ? JSONObject.NULL : pane.name);
-        record.put("place", pane.place);
-        record.put("kind", pane.kind);
-        record.put("current", pane.current);
-        record.put("focusedPane", pane.shell == null ? JSONObject.NULL : pane.shell.mHandle);
-        record.put("owned", pane.shell != null
-            && AgentPaneRegistry.getInstance().get(pane.shell.mHandle) != null);
-        record.put("layout", JSONObject.NULL);
-        JSONArray panes = new JSONArray();
-        if (pane.shell != null) panes.put(paneRecord(host, pane.shell).put("window", pane.id));
-        record.put("panes", panes);
-        return record;
-    }
-
-    /** The index of the window whose shell has handle {@code handle}, or -1. */
-    static int trmxIndexOfShell(@NonNull TrmxPanes trmx, @Nullable String handle) {
-        if (handle == null) return -1;
-        List<TrmxPanes.Pane> all = trmx.panes();
-        for (int i = 0; i < all.size(); i++) {
-            TerminalSession shell = all.get(i).shell;
-            if (shell != null && handle.equals(shell.mHandle)) return i;
-        }
-        return -1;
-    }
-
-    /** The window an {@code id} argument names under Trmx (a window id, or a pane id in it), or -1. */
-    static int trmxPaneArgument(@NonNull TrmxPanes trmx, @NonNull JSONObject arguments) {
-        String id = arguments.optString("id", "").trim();
-        if (id.isEmpty()) return -1;
-        try {
-            long windowId = Long.parseLong(id);
-            List<TrmxPanes.Pane> all = trmx.panes();
-            for (int i = 0; i < all.size(); i++) if (all.get(i).id == windowId) return i;
-            return -1;
-        } catch (NumberFormatException notAWindowId) {
-            return trmxIndexOfShell(trmx, id);
-        }
-    }
-
-    @NonNull
-    private static JSONObject windowNotFound(@NonNull JSONObject arguments) {
-        if (arguments.optString("id", "").trim().isEmpty()) {
-            return error(400, "bad_request", "Missing 'id'");
-        }
-        return error(404, "window_not_found",
-            "No window with id " + arguments.optString("id", "") + " in the current session");
-    }
-
-    /** The last {@code count} lines of {@code text}, with trailing blank lines dropped. */
-    @NonNull
-    /**
      * {@link #lastLines} of the whole transcript, one line per row, reading only as many rows from
      * the bottom as it takes: the Ghostty core reads each history row natively, and a pane read asks
      * for 60 lines of a transcript that may hold thousands. The window doubles until it holds
      * {@code count} lines or reaches the oldest row, where the transcript's own trim applies.
      */
+    @NonNull
     static String tailText(@NonNull TerminalContent content, int count) {
         final int first = -content.historyRows();
         final int last = content.screenRows() - 1;
@@ -1842,6 +1396,8 @@ public final class TerminalActionDispatcher {
         return lines;
     }
 
+    /** The last {@code count} lines of {@code text}, with trailing blank lines dropped. */
+    @NonNull
     static String lastLines(@NonNull String text, int count) {
         int end = text.length();
         while (end > 0 && (text.charAt(end - 1) == '\n' || text.charAt(end - 1) == ' ')) end--;
@@ -1870,7 +1426,7 @@ public final class TerminalActionDispatcher {
     }
 
     @NonNull
-    private static JSONObject splitsDisabled() {
+    static JSONObject splitsDisabled() {
         return error(409, "splits_disabled",
             "Split panes are disabled while compatibility mode is on");
     }
@@ -1904,7 +1460,7 @@ public final class TerminalActionDispatcher {
     }
 
     @NonNull
-    private static JSONObject ok() {
+    static JSONObject ok() {
         JSONObject json = new JSONObject();
         try {
             json.put("ok", true);
@@ -1915,7 +1471,7 @@ public final class TerminalActionDispatcher {
     }
 
     @NonNull
-    private static JSONObject error(int statusCode, @NonNull String code, @NonNull String message) {
+    static JSONObject error(int statusCode, @NonNull String code, @NonNull String message) {
         JSONObject json = new JSONObject();
         try {
             json.put("ok", false);

@@ -16,7 +16,9 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.R;
 import com.termux.app.notice.AppNotice;
+import com.termux.app.terminal.PaneRequest;
 import com.termux.app.terminal.TerminalFocus;
+import com.termux.app.terminal.TerminalNamePolicy;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.terminal.WorkspaceRestore;
@@ -1945,19 +1947,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         int window = mDestroyed ? -1 : windowHolding(windows, pane);
         if (window < 0) return false;
         // A window's leaf is its tab group's active tab: every tab of the group goes with it.
-        TilingWorkspace workspace = mStack.workspace(currentLevel());
         java.util.LinkedHashSet<Long> panes = new java.util.LinkedHashSet<>();
-        for (long id : windows.get(window).ids) {
-            panes.add(id);
-            if (workspace == null) continue;
-            for (TileGroup group : workspace.groups()) {
-                // Only tabs hide behind a leaf: a stack's members are panes of their own, maybe of another window.
-                if (group.mode() != TileGroup.Mode.TABS) continue;
-                boolean holds = false;
-                for (TilingPane w : group.panes()) holds |= w.id() == id;
-                if (holds) for (TilingPane w : group.panes()) panes.add(w.id());
-            }
-        }
+        for (long id : windows.get(window).ids) panes.addAll(tabsOf(id));
         for (long id : panes) closePaneAsked(id);
         return true;
     }
@@ -2687,23 +2678,195 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * A new terminal running {@code command} in {@code cwd} (null: the focused terminal's
-     * directory), titled {@code title} ({@code launcherctl window open} under Trmx). Its shell is
-     * started first, so a refusal (the terminal limit, shells not ready yet) inserts nothing and
-     * answers null. With {@code focus} the pane opens as a new terminal does (from Home in the
-     * waiting Workspace, on a Workspace after the focused pane) and is gone to; without it, it
-     * opens where a pane nobody asked for joins ({@link #quietPlace}) and the focus stays where it
-     * was. With {@code stayBehind} false the pane closes when the command exits.
+     * Opens the terminal a program asks for ({@code launcherctl pane open} and {@code window open},
+     * the Files widget's editor) and answers its shell; null, with nothing opened, when none could
+     * start or the Workspace it names is gone.
+     *
+     * <p>It starts from the pane {@code request} names, else the focused one of the Workspace in
+     * front, and stands in that pane's Workspace: a pane beside or under it, a window right of its
+     * window. A pane with no room there gets a window of its own, as does one nothing can split. In a
+     * Workspace named without a pane it takes half of the roomiest one. From Home, the Display place
+     * and what is not the user's ({@link #keepApart}) it opens in a new Workspace. Unless the request
+     * asks for the focus, the place in front, its focus and a pane in full screen stay.
      */
     @Nullable
-    public TerminalSession openCommandTerminal(@NonNull java.util.List<String> command, @Nullable String cwd,
-                                               @Nullable String title, boolean focus, boolean stayBehind) {
+    public TerminalSession open(@NonNull PaneRequest request) {
         if (mDestroyed || !mHost.shellsReady()) return null;
-        String dir = cwd != null ? cwd : focusedShellDirectory();
-        TerminalSession shell = mHost.createCommandShell(command, dir, title, stayBehind);
+        long start = startOf(request);
+        int number = numberFor(request, start);
+        TilingWorkspace workspace = mStack.workspace(number);
+        if (workspace == null) return null;
+        String dir = request.cwd != null ? request.cwd : shellDirectory(start);
+        TerminalSession shell = mHost.createCommandShell(request.command, dir, request.title, request.stays);
         if (shell == null) return null;
-        placeShell(shell, dir, focus);
+        if (mView.isResizingGap()) endDragOnChange();
+        Windows.Metrics metrics = metrics();
+        Windows.State windows = windowsOf(workspace, metrics);
+        TilingPane kept = request.focus ? null : workspace.focusedPane();
+        TilingPane fullScreen = kept == null ? null : mStack.fullScreenPane(number);
+        Place front = mStack.current();
+        long id = switchedOn(mStack.openIn(Place.workspace(number), PaneSpec.shell(dir), false));
+        mShells.put(id, shell.mHandle);
+        // Its command runs only once it has a size, and one out of view is never laid out.
+        if (!borrowSize(shell)) shell.updateSize(80, 24, 10, 20);
+        String title = TerminalNamePolicy.normalize(request.title, TerminalNamePolicy.WINDOW_MAX_CODE_POINTS);
+        if (title != null) mStack.renamePane(id, title);
+        if (request.newWorkspace && request.workspaceName != null) mStack.renameWorkspace(number, request.workspaceName);
+        Windows.State placed = placed(request, windows, shownTabOf(start), id, metrics);
+        if (kept != null && mStack.focusInWorkspace(kept.id())) {
+            placed = Windows.focus(placed, kept.id());
+            if (fullScreen != null) mStack.setFullScreen(fullScreen.id(), true);
+        }
+        mWindows.put(workspace, placed);
+        if (request.focus) mStack.focusPane(id);
+        if (!front.equals(mStack.current())) placeChanged();
+        else focusChanged();
         return shell;
+    }
+
+    /** The pane {@code request} starts from, or {@link TilingStack#NO_PANE}. */
+    private long startOf(@NonNull PaneRequest request) {
+        if (request.from != PaneRequest.NONE) return mStack.pane(request.from) == null ? TilingStack.NO_PANE : request.from;
+        boolean here = !request.newWorkspace && request.workspace == PaneRequest.NONE && isWorkspaceInFront();
+        return here ? mStack.focusedPaneId() : TilingStack.NO_PANE;
+    }
+
+    /** The number of the Workspace {@code request} opens in; the waiting one for a new one, 0 for one that is gone. */
+    private int numberFor(@NonNull PaneRequest request, long start) {
+        int waiting = mStack.workspaceCount();
+        int number;
+        if (request.newWorkspace) return waiting;
+        if (request.workspace != PaneRequest.NONE) {
+            number = numberOf(request.workspace);
+        } else {
+            Place at = start == TilingStack.NO_PANE ? mStack.current() : mStack.placeOf(start);
+            if (at == null || at.isHome()) return waiting;
+            number = at.workspaceNumber();
+        }
+        // The Display place holds its one pane, and nothing joins what is about to close.
+        return number != 0 && (mStack.isDisplayPlace(number) || number == numberOf(sApart)) ? waiting : number;
+    }
+
+    /** {@code windows} with the new pane {@code id} where {@code request} wants it, from the tile {@code start}. */
+    @NonNull
+    private Windows.State placed(@NonNull PaneRequest request, @NonNull Windows.State windows, long start, long id,
+                                 @NonNull Windows.Metrics metrics) {
+        long beside = windows.windowOf(start) >= 0 ? start : TilingStack.NO_PANE;
+        if (!request.window) {
+            // A Float, a minimised pane, or a Workspace named without a pane.
+            long target = beside != TilingStack.NO_PANE ? beside : roomiest(windows, metrics);
+            Windows.State split = target == TilingStack.NO_PANE || !sharesWindow(target) ? null
+                : split(request, windows, target, id, metrics);
+            if (split != null) return split;
+        }
+        return beside == TilingStack.NO_PANE ? Windows.newWindow(windows, id)
+            : Windows.newWindowBeside(windows, beside, id, false, metrics);
+    }
+
+    /** {@code target}'s tile split as {@code request} asks; null where it has no room. */
+    @Nullable
+    private Windows.State split(@NonNull PaneRequest request, @NonNull Windows.State windows, long target, long id,
+                                @NonNull Windows.Metrics metrics) {
+        int side;
+        if (request.side == null) {
+            boolean across = request.columns > 0 || request.rows <= 0 && goesBeside(false, windows, metrics, target);
+            side = across ? Windows.SIDE_RIGHT : Windows.SIDE_BOTTOM;
+        } else {
+            switch (request.side) {
+                case LEFT: side = Windows.SIDE_LEFT; break;
+                case UP: side = Windows.SIDE_TOP; break;
+                case DOWN: side = Windows.SIDE_BOTTOM; break;
+                default: side = Windows.SIDE_RIGHT;
+            }
+        }
+        boolean across = side == Windows.SIDE_LEFT || side == Windows.SIDE_RIGHT;
+        int cells = across ? request.columns : request.rows;
+        float share = request.share;
+        if (cells > 0) {
+            float extent = Windows.extentOf(windows, target, across, metrics);
+            share = pxFor(target, across, cells, extent) / Math.max(1f, extent - metrics.gap);
+        }
+        return Windows.splitToward(windows, target, id, side, share, metrics);
+    }
+
+    /** The largest tile of {@code windows} with room for another beside or under it, or {@link TilingStack#NO_PANE}. */
+    private long roomiest(@NonNull Windows.State windows, @NonNull Windows.Metrics metrics) {
+        long roomiest = TilingStack.NO_PANE;
+        float most = 0f;
+        for (Windows.Placed at : Windows.arrange(windows, metrics).placed) {
+            float room = (at.right - at.left) * (at.bottom - at.top);
+            if (room <= most || !sharesWindow(at.id)
+                || Windows.split(windows, at.id, SPLIT_PROBE, goesBeside(false, windows, metrics, at.id), metrics) == null) continue;
+            most = room;
+            roomiest = at.id;
+        }
+        return roomiest;
+    }
+
+    /** Whether another pane may open beside {@code id}: not beside a Linux app, with One Linux app at a time. */
+    private boolean sharesWindow(long id) {
+        TilingPane pane = mStack.pane(id);
+        return pane != null && (pane.kind() != PaneKind.LINUX_APP || !mLook.linuxAppsAlone());
+    }
+
+    /**
+     * How wide ({@code across}) or tall a pane is that shows {@code cells} columns or rows, px: with the
+     * frame, the title line and the rest of a cell that terminal {@code like}, {@code extent} px, has now.
+     */
+    private float pxFor(long like, boolean across, int cells, float extent) {
+        float[] cell = cellSize();
+        TerminalPaneController panes = mHost.panes();
+        TerminalSession shell = paneShell(like);
+        TerminalView view = shell == null || panes == null ? null : panes.getViewForSession(shell);
+        float round = 0f;
+        if (view != null && view.isLaidOut() && view.mEmulator != null && view.mRenderer != null) {
+            cell = new float[] {view.mRenderer.getFontWidth(), view.mRenderer.getFontLineSpacing()};
+            round = extent - (across ? view.mEmulator.mColumns * cell[0] : view.mEmulator.mRows * cell[1]);
+            // The keyboard shortens a terminal, not its pane.
+            if (round < 0f || round > 4 * cell[1]) round = 0f;
+        }
+        return cells * cell[across ? 0 : 1] + round;
+    }
+
+    /** What became of {@link #sizePane}. */
+    public enum Sized {
+        DONE,
+        /** It is no tile: a Float, a minimised pane, the Display place's. */
+        NOT_TILED,
+        /** Nothing stands beside it, or above and below it, to give or take the room. */
+        ALONE
+    }
+
+    /**
+     * Gives tile {@code id} the part {@code share} of the room it splits with its neighbour, or with 0
+     * that many {@code columns}, else {@code rows}; as far as the least pane allows. Any Workspace's;
+     * the place in front stays.
+     */
+    @NonNull
+    public Sized sizePane(long id, float share, int columns, int rows) {
+        TilingPane pane = mStack.pane(id);
+        Place at = mStack.placeOf(id);
+        TilingWorkspace workspace = mDestroyed || pane == null || at == null || at.isHome() ? null
+            : mStack.workspace(at.workspaceNumber());
+        if (workspace == null || workspace.isDisplayPlace() || pane.isFloat() || pane.isMinimised()) return Sized.NOT_TILED;
+        if (mView.isResizingGap()) endDragOnChange();
+        Windows.Metrics metrics = metrics(workspace);
+        Windows.State windows = windowsOf(workspace, metrics);
+        long tile = shownTabOf(id);
+        Windows.State next;
+        if (share > 0f) {
+            if (!Windows.hasNeighbour(windows, tile, metrics)) return Sized.ALONE;
+            next = Windows.sized(windows, tile, share, metrics);
+        } else {
+            boolean across = columns > 0;
+            if (!Windows.hasNeighbour(windows, tile, across, metrics)) return Sized.ALONE;
+            float extent = Windows.extentOf(windows, tile, across, metrics);
+            next = Windows.nudge(windows, tile, across, pxFor(tile, across, across ? columns : rows, extent) - extent, metrics);
+        }
+        mWindows.put(workspace, next);
+        mResizes++;
+        focusChanged();
+        return Sized.DONE;
     }
 
     /**
@@ -2759,43 +2922,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (keptPlace != null && keptPlace.equals(mStack.placeOf(id))) mStack.focusPane(kept);
             focusChanged();
         }
-    }
-
-    /**
-     * {@link #openCommandTerminal} as the Split command opens a pane ({@code pane.open}): the focused
-     * tile of the Workspace in front splits with the new terminal, Auto tile choosing the size and
-     * the longer side the direction. Where nothing can split (Home in front, a Float, the Display
-     * place, nothing focused) it opens as {@link #openCommandTerminal} does, a new tile. Null,
-     * with nothing opened, when the shell cannot start or either half would fall under the
-     * minimum pane. The shell stays behind when the command exits. Without {@code focus} the focus stays.
-     */
-    @Nullable
-    public TerminalSession splitCommandTerminal(@NonNull java.util.List<String> command, @Nullable String cwd,
-                                                @Nullable String title, boolean focus) {
-        if (mDestroyed || !mHost.shellsReady()) return null;
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        long focused = workspace == null ? TilingStack.NO_PANE : mStack.focusedPaneId();
-        TilingPane pane = focused == TilingStack.NO_PANE ? null : mStack.pane(focused);
-        if (workspace == null || pane == null || pane.isFloat() || pane.isMinimised()
-            || workspace.isDisplayPlace() || isApartInFront()) {
-            return openCommandTerminal(command, cwd, title, focus, true);
-        }
-        if (mView.isResizingGap()) endDragOnChange();
-        Windows.Metrics metrics = metrics();
-        Windows.State before = windowsOf(workspace, metrics);
-        boolean beside = goesBeside(false, before, metrics, focused);
-        // Refused before a shell exists: a split that cannot fit leaves nothing behind.
-        if (Windows.split(before, focused, SPLIT_PROBE, beside, metrics) == null) return null;
-        String dir = cwd != null ? cwd : focusedShellDirectory();
-        TerminalSession shell = mHost.createCommandShell(command, dir, title, true);
-        if (shell == null) return null;
-        boolean opened = splitThe(beside, workspace, before, metrics, focused, () -> {
-            long id = openTiled(PaneSpec.shell(dir));
-            mShells.put(id, shell.mHandle);
-            if (!focus) mStack.focusPane(focused);
-            return id;
-        });
-        return opened ? shell : null;
     }
 
     // ---- a Workspace made ready ----------------------------------------------------------------
@@ -2924,14 +3050,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         Windows.Metrics metrics = metrics();
         Windows.State windows = uid == 0L ? Windows.State.EMPTY : windowsOf(workspace, metrics);
         TilingPane kept = workspace.focusedPane();
-        long roomiest = TilingStack.NO_PANE;
-        float most = 0f;
-        for (Windows.Placed at : Windows.arrange(windows, metrics).placed) {
-            float room = (at.right - at.left) * (at.bottom - at.top);
-            if (room <= most || Windows.split(windows, at.id, SPLIT_PROBE, goesBeside(false, windows, metrics, at.id), metrics) == null) continue;
-            most = room;
-            roomiest = at.id;
-        }
+        long roomiest = roomiest(windows, metrics);
         long id = switchedOn(mStack.openIn(Place.workspace(number), PaneSpec.shell(shell.getCwd()), false));
         mShells.put(id, shell.mHandle);
         borrowSize(shell);
@@ -3014,10 +3133,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The focused terminal's directory, or null for the home directory. */
     @Nullable
     private String focusedShellDirectory() {
-        long focused = mStack.focusedPaneId();
-        TilingPane pane = focused == TilingStack.NO_PANE ? null : mStack.pane(focused);
+        return shellDirectory(mStack.focusedPaneId());
+    }
+
+    /** The directory of pane {@code id}'s terminal; null when it is none. */
+    @Nullable
+    private String shellDirectory(long id) {
+        TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
         if (pane == null || pane.kind() != PaneKind.SHELL) return null;
-        TerminalSession shell = shellOf(focused);
+        TerminalSession shell = shellOf(id);
         return shell != null ? shell.getCwd() : pane.workingDirectory();
     }
 
@@ -3087,14 +3211,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             String name = paneName(id);
             out.pane(name == null ? "" : name, left, top, right, bottom, radius);
         });
-    }
-
-    /** The ids {@link #forEachPaneOnScreen} walks: no minimised pane, no tab behind another. */
-    @NonNull
-    public java.util.Set<Long> paneIdsOnScreen() {
-        java.util.Set<Long> ids = new java.util.HashSet<>();
-        mView.forEachPaneOnScreen((id, left, top, right, bottom, radius) -> ids.add(id));
-        return ids;
     }
 
     /** What pane {@code paneId} is called on its strip (its name, its shell's title, else its kind); null when gone. */
@@ -5978,6 +6094,37 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return state == null ? Collections.<Windows.Shape>emptyList() : Windows.shapes(state, metrics());
     }
 
+    /** The windows of Workspace {@code number}, in front or not, as {@link #frontWindows} has them; empty for none. */
+    @NonNull
+    public List<Windows.Shape> windowsIn(int number) {
+        TilingWorkspace workspace = mStack.workspace(number);
+        if (workspace == null || workspace.isEmpty()) return Collections.emptyList();
+        Windows.Metrics metrics = metrics(workspace);
+        return Windows.shapes(windowsOf(workspace, metrics), metrics);
+    }
+
+    /** The panes that share tile {@code id}'s tabs, in order, itself among them; it alone when it has none. */
+    @NonNull
+    public List<Long> tabsOf(long id) {
+        Place at = mStack.placeOf(id);
+        TilingWorkspace workspace = at == null || at.isHome() ? null : mStack.workspace(at.workspaceNumber());
+        return workspace == null ? Collections.singletonList(id) : tabOrderOf(workspace, id);
+    }
+
+    /** How many columns and rows of text a window has room for, frames and title lines counted as text. */
+    @NonNull
+    public int[] windowCells() {
+        Windows.Metrics metrics = metrics();
+        float[] cell = cellSize();
+        return new int[] {(int) (metrics.windowWidth() / cell[0]), (int) (metrics.height / cell[1])};
+    }
+
+    /** Who Workspace {@code number} is ({@link TilingWorkspace#uid()}); 0 for none. */
+    public long uidOf(int number) {
+        TilingWorkspace workspace = mStack.workspace(number);
+        return workspace == null ? 0L : workspace.uid();
+    }
+
     /** Asks the person for a pane's name ({@link #setNameAsker}). */
     public interface NameAsker {
         /**
@@ -6507,13 +6654,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return all;
     }
 
-    /**
-     * Whether the pane showing {@code shell} is in front: a tile of the window in front, or a Float
-     * over what is in front. False in another window or place, under another tab, beside the one
-     * pane a folded, maximised or full-screen window shows, minimised, or with no pane.
-     */
+    /** {@link #inFront(long)} of the pane showing {@code shell}. */
     public boolean shellInFront(@NonNull TerminalSession shell) {
-        long id = paneOfShell(shell);
+        return inFront(paneOfShell(shell));
+    }
+
+    /**
+     * Whether pane {@code id} is in front: a tile of the window in front, or a Float
+     * over what is in front. False in another window or place, under another tab, beside the one
+     * pane a folded, maximised or full-screen window shows, minimised, or gone.
+     */
+    public boolean inFront(long id) {
         TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
         if (pane == null || pane.isMinimised()) return false;
         com.termux.app.tiling.Place place = mStack.current();
@@ -6527,14 +6678,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (state == null) return true;
         boolean oneShown = maximisedOf(workspace) != TilingStack.NO_PANE || !frontFoldTabs().isEmpty();
         return oneShown ? id == state.front(metrics()) : state.windowOf(id) == state.windowOf(state.focused);
-    }
-
-    /** Whether the pane showing {@code shell} is a Float (a tile is not); null when no pane shows it. */
-    @Nullable
-    public Boolean shellPaneFloats(@NonNull TerminalSession shell) {
-        long id = paneOfShell(shell);
-        TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
-        return pane == null ? null : pane.isFloat();
     }
 
     /** The pane showing {@code shell}, shown or parked, or {@link TilingStack#NO_PANE}. */

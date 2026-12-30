@@ -197,6 +197,22 @@ public class ToolsTest {
         assertEquals("got:\n", run(bash(), "command", "read answer; echo got:$answer").text);
     }
 
+    /** launcherctl keeps one chat's panes together by it (ADR 0083). */
+    @Test
+    public void bashStartsTheCommandForItsChat() throws Exception {
+        BashTool told = new BashTool(new BashTool.Starter() {
+            @Override public Process start(String command, File directory) {
+                throw new AssertionError("the chat was left out");
+            }
+
+            @Override public Process start(String command, File directory, long chatId) throws java.io.IOException {
+                return new ProcessBuilder("/bin/sh", "-c", "echo chat " + chatId + "; " + command).directory(directory)
+                    .redirectErrorStream(true).start();
+            }
+        }, null);
+        assertEquals("chat " + context.chatId + "\ndone\n", run(told, "command", "echo done").text);
+    }
+
     /** What the user watches is the program's own output; the model is told the words of it, and the same with nobody watching. */
     @Test(timeout = 20_000)
     public void bashShowsTheColoursAndTellsTheWords() throws Exception {

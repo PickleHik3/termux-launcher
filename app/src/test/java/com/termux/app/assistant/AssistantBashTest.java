@@ -42,6 +42,12 @@ public class AssistantBashTest {
         assertEquals("dumb", sets.get("TERM"));
     }
 
+    /** What a chat opens with launcherctl is told from another chat's by it (ADR 0083). */
+    @Test
+    public void eachChatIsACallerOfItsOwn() {
+        assertEquals("assistant-7", AssistantBash.caller(7));
+    }
+
     /** Without XDG_RUNTIME_DIR herdr opens a second, empty core. */
     @Test
     public void itHasWhatTheLauncherAndPackagesGiveEveryShell() throws Exception {

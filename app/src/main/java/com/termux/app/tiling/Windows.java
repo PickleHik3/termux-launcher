@@ -232,7 +232,7 @@ public final class Windows {
             return windowWidth() > height - passing;
         }
 
-        float windowWidth() {
+        public float windowWidth() {
             int n = shown();
             return Math.max(0f, (width - (n - 1) * gap) / n);
         }
@@ -952,6 +952,48 @@ public final class Windows {
         List<Window> windows = new ArrayList<>(without.windows);
         windows.set(b, window.derive(replaceLeaf(window.root, target, split), window.recent));
         return withFirst(focus(without.derive(windows, without.focused, without.first), id), metrics.shown());
+    }
+
+    /**
+     * {@link #split} as a script asks for it: {@code newId} takes {@code side} of {@code target} and
+     * {@code share} of its room (0: half). Neither part gets smaller than the least pane, so a share
+     * past that stops there; null where not even two halves have room.
+     */
+    @Nullable
+    public static State splitToward(@NonNull State state, long target, long newId, int side, float share,
+                                    @NonNull Metrics metrics) {
+        boolean across = side == SIDE_LEFT || side == SIDE_RIGHT;
+        if (split(state, target, newId, across, metrics) == null) return null;
+        State placed = placeBeside(state, target, newId, side, metrics);
+        return share <= 0f ? placed : sized(placed, newId, share, metrics);
+    }
+
+    /** {@link #withSize}, but neither part of the split gets smaller than the least pane. */
+    @NonNull
+    public static State sized(@NonNull State state, long id, float share, @NonNull Metrics metrics) {
+        Edge edge = ownEdge(state, id, metrics, -1);
+        if (edge == null) return state;
+        float room = edge.extent - metrics.gap;
+        float least = room <= 0f ? 0.5f : Math.min(0.5f, (edge.horizontal ? metrics.minHeight : metrics.minWidth) / room);
+        return withSize(state, id, Math.max(least, Math.min(1f - least, share)), metrics);
+    }
+
+    /** How wide ({@code across}) or tall pane {@code id} is laid out, px; 0 when it is in no window. */
+    public static float extentOf(@NonNull State state, long id, boolean across, @NonNull Metrics metrics) {
+        for (Placed p : arrange(state, metrics).placed) {
+            if (p.id == id) return across ? p.right - p.left : p.bottom - p.top;
+        }
+        return 0f;
+    }
+
+    /** Whether pane {@code id} shares an edge with another in its window: one it can be sized by. */
+    public static boolean hasNeighbour(@NonNull State state, long id, @NonNull Metrics metrics) {
+        return ownEdge(state, id, metrics, -1) != null;
+    }
+
+    /** {@link #hasNeighbour}, of those beside it ({@code sideways}) or those above and below it. */
+    public static boolean hasNeighbour(@NonNull State state, long id, boolean sideways, @NonNull Metrics metrics) {
+        return ownEdge(state, id, metrics, sideways ? 0 : 1) != null;
     }
 
     /** A dropped pane {@code id} becomes a window of its own left ({@code left}) or right of {@code target}'s window. */

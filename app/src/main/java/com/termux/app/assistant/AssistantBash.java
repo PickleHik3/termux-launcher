@@ -142,6 +142,26 @@ public final class AssistantBash implements BashTool.Starter {
     @NonNull
     @Override
     public Process start(@NonNull String command, @NonNull File directory) throws IOException {
+        return start(command, directory, null);
+    }
+
+    @NonNull
+    @Override
+    public Process start(@NonNull String command, @NonNull File directory, long chatId) throws IOException {
+        return start(command, directory, caller(chatId));
+    }
+
+    /**
+     * What a chat's launcherctl says it is ({@code LAUNCHERCTL_CALLER}), as it has no pane of its own to
+     * name: the panes it opens then stand together in one Workspace, and the user stays where they are.
+     */
+    @NonNull
+    static String caller(long chatId) {
+        return "assistant-" + chatId;
+    }
+
+    @NonNull
+    private Process start(@NonNull String command, @NonNull File directory, @Nullable String caller) throws IOException {
         List<String> argv = new ArrayList<>();
         if (new File(SETSID).canExecute()) argv.add(SETSID);
         argv.addAll(argv(shell(), command));
@@ -149,6 +169,7 @@ public final class AssistantBash implements BashTool.Starter {
         Map<String, String> environment = builder.environment();
         environment.clear();
         environment.putAll(environment(new TermuxShellEnvironment().getEnvironment(appContext, false), directory));
+        if (caller != null) environment.put("LAUNCHERCTL_CALLER", caller);
         return builder.start();
     }
 

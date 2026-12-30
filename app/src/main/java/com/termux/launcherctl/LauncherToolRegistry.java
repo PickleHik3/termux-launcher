@@ -743,31 +743,34 @@ public final class LauncherToolRegistry {
         // every one of them takes an argument the palette cannot ask for, and they exist so a
         // process in a shell can show its work in a pane of its own, not for a finger.
         add(map, TOOL_PANE_OPEN,
-            "Split the focused pane with a new one, optionally running a command through the user's login shell. The pane is owned by the caller: only panes opened this way can be written to, read or closed through the API.",
+            "Open a new pane beside another, or in a window of its own where there is no room, optionally running a command through the user's login shell. Only panes opened this way can be written to, read or closed through the API.",
             schemaObject()
                 .withString("command", "Command line (run via sh -c) or, as a JSON array, an argv; omit for a plain shell.", false)
-                .withString("cwd", "Working directory; defaults to the user's home.", false)
-                .withString("title", "Session name shown on the pane.", false)
-                .withBoolean("focus", "Give the new pane keyboard focus.", false, true)
+                .withString("cwd", "Working directory; defaults to that of the pane it splits.", false)
+                .withString("title", "What the pane's title bar says.", false)
+                .withString("direction", "The side it takes: left, right, up or down; defaults to the longer one.", false)
+                .withString("size", "Its share of the room, 0.1 to 0.9; defaults to half.", false)
+                .withString("workspace", "The Workspace it opens in: a number, a name, or new.", false)
+                .withBoolean("focus", "Go to the new pane.", false, true)
                 .withString("tag", "Free-form label identifying the opener (agent name, task id).", false)
                 .build(),
             ToolRisk.MEDIUM, false, ToolExecutor.TERMINAL);
         add(map, TOOL_PANE_LIST,
-            "List the windows and panes of the current session with their ids, titles, working directories and which were opened through the API.",
+            "List every window of every Workspace with its panes: ids, names, titles, working directories, places and which were opened through the API.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         add(map, TOOL_PANE_FOCUS,
-            "Bring a pane to the front by id: switch to its window and focus it.",
-            schemaObject().withString("id", "Pane id from pane.list or pane.open.", true).build(),
+            "Go to a pane: to its Workspace and its window, with the focus on it.",
+            schemaObject().withString("id", "A pane's id or number, from pane.list or pane.open.", true).build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         add(map, TOOL_PANE_CLOSE,
-            "Close a pane the API opened, by id.",
-            schemaObject().withString("id", "Pane id from pane.open.", true).build(),
+            "Close a pane the API opened.",
+            schemaObject().withString("id", "The pane's id or number, from pane.open.", true).build(),
             ToolRisk.MEDIUM, false, ToolExecutor.TERMINAL);
         add(map, TOOL_PANE_WRITE,
             "Type text into a pane the API opened.",
             schemaObject()
-                .withString("id", "Pane id from pane.open.", true)
+                .withString("id", "The pane's id or number, from pane.open.", true)
                 .withString("text", "Text to type, at most 16 KiB per call.", true)
                 .withBoolean("enter", "Press Enter after the text.", false, false)
                 .build(),
@@ -775,7 +778,7 @@ public final class LauncherToolRegistry {
         add(map, TOOL_PANE_READ,
             "Read the last lines of a pane the API opened.",
             schemaObject()
-                .withString("id", "Pane id from pane.open.", true)
+                .withString("id", "The pane's id or number, from pane.open.", true)
                 .withInteger("lines", "How many transcript lines, newest last.", 1, 500, 60, false)
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL);

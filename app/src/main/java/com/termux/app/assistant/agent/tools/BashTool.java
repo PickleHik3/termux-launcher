@@ -35,6 +35,11 @@ public final class BashTool implements AgentTool {
     public interface Starter {
         @NonNull Process start(@NonNull String command, @NonNull File directory) throws IOException;
 
+        /** {@link #start(String, File)} for an answer in chat {@code chatId}, which the command may be told. */
+        @NonNull default Process start(@NonNull String command, @NonNull File directory, long chatId) throws IOException {
+            return start(command, directory);
+        }
+
         /** Ends the program and what it started. */
         default void end(@NonNull Process process) {
             process.destroy();
@@ -211,7 +216,7 @@ public final class BashTool implements AgentTool {
             return ToolResult.error(context.inOwnDir(context.workDir) ? "Cannot make the chat's folder " + context.workDir
                 : "The folder this chat works in is not there: " + context.workDir);
         }
-        Process process = starter.start(command, context.workDir);
+        Process process = starter.start(command, context.workDir, context.chatId);
         // Nothing is ever typed: a program that reads finds the end at once.
         process.getOutputStream().close();
         Kept kept = new Kept(new SavedOutput(context.outputDir, name()));

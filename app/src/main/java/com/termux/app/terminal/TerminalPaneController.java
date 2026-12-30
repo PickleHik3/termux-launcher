@@ -126,18 +126,6 @@ public class TerminalPaneController {
     static final class Leaf {
         TerminalSession session;
         /**
-         * Host-relative fractional bounds (0..1 left/top/right/bottom) while this leaf floats,
-         * null while it is tiled. Fractions rather than pixels so rotation and host resizes keep
-         * the pane proportionally where the user left it.
-         */
-        @Nullable RectF floatFrac;
-        /**
-         * What {@link #floatFrac} was clamped to for the host size it was last laid out against —
-         * a projection onto the current host, not user intent. Transient: never saved or restored,
-         * because remembering a shape the user did not ask for is the ratchet this replaced.
-         */
-        @Nullable transient RectF appliedFloatFrac;
-        /**
          * This pane's pinned font size, or 0 while it follows the app-wide default. Set the first
          * time the pane is zoomed (and inherited by panes split off it), never by the default
          * changing — so zooming one pane can't move any other.
@@ -820,59 +808,6 @@ public class TerminalPaneController {
     // --- Linux panes (#387) ---
 
     // --- Pane operations (act on the active window) ---
-
-    /** Whether the pane showing {@code session} floats above its window's tiled tree. */
-    public boolean isFloating(@Nullable TerminalSession session) {
-        Window window = windowOf(session);
-        if (window == null) return false;
-        for (Leaf leaf : window.floating) if (leaf.session == session) return true;
-        return false;
-    }
-
-    /**
-     * Where the pane showing {@code session} sits in its window, in cells: {left, top, columns,
-     * rows}, relative to the window's pane area and measured in the cells of the window's first
-     * sized pane. Derived from the tree (or a float's bounds), so it is answered for windows off
-     * screen too and neighbours agree on the divider between them. Null when the pane is in no
-     * window or nothing in its window has been given a size yet.
-     */
-    @Nullable
-    public int[] paneCellGeometry(@Nullable TerminalSession session) {
-        Window window = windowOf(session);
-        Leaf leaf = window == null ? null : findLeafInWindow(window, session);
-        if (leaf == null) return null;
-        float[] fraction = paneFraction(window, leaf);
-        if (fraction == null) return null;
-        int[] area = areaCells(window);
-        return PanePlacementPolicy.cellGeometry(fraction, area[0], area[1]);
-    }
-
-    /** A leaf's bounds as fractions of its window's pane area (left, top, right, bottom). */
-    @Nullable
-    private float[] paneFraction(@NonNull Window window, @NonNull Leaf leaf) {
-        if (window.floating.contains(leaf)) {
-            RectF f = leaf.appliedFloatFrac != null ? leaf.appliedFloatFrac : leaf.floatFrac;
-            return f == null ? null : new float[]{f.left, f.top, f.right, f.bottom};
-        }
-        return null;
-    }
-
-    /**
-     * The window's pane area in cells, columns by rows: the host's size over the cell size of the
-     * window's first pane whose terminal has one. {0, 0} until any has.
-     */
-    @NonNull
-    private int[] areaCells(@NonNull Window window) {
-        for (Leaf leaf : allLeavesOf(window)) {
-            TerminalEmulator emulator = leaf.session == null ? null : leaf.session.getEmulator();
-            if (emulator == null || emulator.getCellWidthPixels() <= 0
-                || emulator.getCellHeightPixels() <= 0) continue;
-            return new int[]{
-                PanePlacementPolicy.cellsIn(mHostView.getWidth(), emulator.getCellWidthPixels()),
-                PanePlacementPolicy.cellsIn(mHostView.getHeight(), emulator.getCellHeightPixels())};
-        }
-        return new int[]{0, 0};
-    }
 
     /** The place in front when the active pane last changed, for {@link #snapTrailOnPlaceChange}. */
     @Nullable private Object mTrailPlace;
