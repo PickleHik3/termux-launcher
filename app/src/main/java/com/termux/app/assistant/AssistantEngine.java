@@ -443,6 +443,10 @@ public final class AssistantEngine implements Conversation.Runner {
             @Override public void end(@NonNull Process process) {
                 bash.end(process);
             }
+
+            @Nullable @Override public String tells() {
+                return LauncherctlBrowser.tells(app);
+            }
         }, new File(app.getFilesDir(), "assistant/agents"), clock);
         // Each is a program of some hundred megabytes.
         setLinks(links, com.termux.ai.TaiDeviceTier.from(com.termux.ai.TaiDeviceTier.deviceRamClassBytes(app)) == com.termux.ai.TaiDeviceTier.TIER_1 ? 2 : 4);

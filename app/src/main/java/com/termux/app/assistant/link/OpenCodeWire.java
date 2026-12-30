@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
@@ -34,8 +35,14 @@ final class OpenCodeWire extends AgentWire {
     /** The turn had a no, which ends it. */
     private boolean refused;
 
-    OpenCodeWire(@NonNull Start start) {
+    /** The file with what it is told. */
+    static final String TELLS = "tell.md";
+    private final File telling;
+
+    /** {@code telling}: where {@link #TELLS} lies. */
+    OpenCodeWire(@NonNull Start start, @NonNull File telling) {
         super(start);
+        this.telling = telling;
     }
 
     @NonNull @Override List<String> words() {
@@ -65,6 +72,8 @@ final class OpenCodeWire extends AgentWire {
             AgentCall.put(config, "policies", new JSONArray().put(json("action", "experimental.permission.save", "resource", "*", "effect", "deny")));
         }
         AgentCall.put(config, "default_agent", "build");
+        // Added to those the user's own settings name.
+        if (start.told != null) AgentCall.put(config, "instructions", new JSONArray().put(telling.getPath()));
         // Read after the user's own settings and the project's.
         out.put("OPENCODE_CONFIG_CONTENT", config.toString());
         return out;

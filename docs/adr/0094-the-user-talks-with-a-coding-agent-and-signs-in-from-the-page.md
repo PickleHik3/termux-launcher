@@ -17,10 +17,11 @@ settings) is as in t3code, its own.
 
 1. **The agents stand in the model list**, above the models, while "Other agents" is on, and only those that are installed.
    What is picked answers in new chats from then on, also after a restart. A chat stays with whom it began: a pick in one that
-   has begun opens a new chat.
+   has begun opens a new chat. The model in use, or used before an agent, is the first one under them: in its own place among a
+   service's hundreds, the list went there as soon as it was known, away from the agents and under the finger.
 2. **It is a chat like any other.** It is an `agent_runs` row with no name and no parent. So its chat is called by its first
-   question, stands in the Chats list and counts for the folders used last. The agent gets the user's words and nothing besides:
-   what 0091 tells an agent that works in the background is left out. All of 0091's rules on questions, Stop and "Open in
+   question, stands in the Chats list and counts for the folders used last. The agent gets the user's words, and nothing
+   besides but point 11: what 0091 tells an agent that works in the background is left out. All of 0091's rules on questions, Stop and "Open in
    terminal" hold.
 3. **It needs no model of the launcher's.** Its folder is chosen before the first question, for an agent's conversation belongs
    to the folder it began in. If that folder is gone the question is not sent. The sandbox is not for agents.
@@ -45,9 +46,15 @@ settings) is as in t3code, its own.
    by a command: `launcherctl browser`. It is the same tool with all its rules, called inside the answer the agent is making
    (`AssistantAgentTurn.browses`), so the questions stand in the agent's chat and the chat has one page. The command line itself is
    judged as harmless: what `click e12` does is known only where the page is. The step shows the tool's words in place of the
-   command's. No MCP server: each agent would need its own set-up, and all four can run a command. An agent learns of it from the
-   launcher's skill. "Web browser" on the Experimental page counts for agents too. Only an agent that is answering in a chat can
-   use it: a pane outside any chat has nowhere to ask, and has terminal-browser.
+   command's. No MCP server: each agent would need its own set-up, and all four can run a command. "Web browser" on the
+   Experimental page counts for agents too. Only an agent that is answering in a chat can use it: a pane outside any chat has
+   nowhere to ask, and has terminal-browser.
+11. **While the browser is on, an agent is told of it as it starts** (`LauncherctlBrowser.tells`). The launcher's skill was not
+   enough: terminal-browser installs a skill of its own, and pi went by that one, also with the command named in the description
+   of ours. It is the only thing an agent is told besides the user's words, and it is added to the user's own instructions: each
+   agent has a way that replaces those (Codex's `developerInstructions`, pi's `--append-system-prompt`), so Codex is first asked
+   what they are, and pi is told by an extension. When the browser is switched on or off, the next message starts the program again.
+   Claude Code keeps what it was told as the conversation began until it compacts it, so an older chat of its has only the skill.
 
 ## Accounts
 

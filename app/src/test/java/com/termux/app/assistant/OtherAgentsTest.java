@@ -57,6 +57,7 @@ import java.util.stream.Collectors;
 @Config(application = Application.class)
 public class OtherAgentsTest {
     private final PuppetAgent puppet = new PuppetAgent();
+    private volatile String tells;
     private final AssistantApprovals approvals = new AssistantApprovals();
     private final ExecutorService stream = Executors.newCachedThreadPool(), control = Executors.newSingleThreadExecutor(),
         main = Executors.newSingleThreadExecutor();
@@ -105,6 +106,10 @@ public class OtherAgentsTest {
 
             @Override public void end(@NonNull Process process) {
                 process.destroy();
+            }
+
+            @Nullable @Override public String tells() {
+                return tells;
             }
         }, new File(home, "own"), clock);
         engine.setLinks(links, 2);
@@ -287,6 +292,22 @@ public class OtherAgentsTest {
         says("Yes.");
         ask("Did it work?");
         assertTrue(sent.get(sent.size() - 1) + "", String.join("\n", sent.get(sent.size() - 1)).contains("agent writer (Claude Code) is done. It said:]\nI was told"));
+    }
+
+    /** The browser was switched on between two messages: the program that is kept was started without knowing of it. */
+    @Test
+    public void whatAnAgentIsToldHoldsFromTheNextMessageOn() throws Exception {
+        long own = engine.beginWith(CodingAgent.CLAUDE, null);
+        assertTrue(engine.send(own, "say One"));
+        untilEnded(own);
+        tells = "There is a browser.";
+        for (int i = 2; i < 4; i++) {
+            int told = i;
+            assertTrue(engine.send(own, "say Next"));
+            until("it answered", () -> puppet.told.size() == told && !engine.isGenerating(own));
+            assertEquals("once is enough", 2, puppet.starts.size());
+        }
+        assertTrue("it goes on with the conversation: " + puppet.starts, puppet.starts.get(1).contains(" session-"));
     }
 
     /** Codex reads its account when it starts, and a program stays for two minutes: "Try again" would fail again. */

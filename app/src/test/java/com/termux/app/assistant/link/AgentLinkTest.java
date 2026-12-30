@@ -75,7 +75,7 @@ public class AgentLinkTest {
     }
 
     private AgentLink link(CodingAgent agent, TapedAgent tape, @Nullable String model) throws Exception {
-        return AgentLink.start(agent, new File("/bin/" + agent.program), new File("/work"), model, null, own.getRoot(), tape, Process::destroy);
+        return AgentLink.start(agent, new File("/bin/" + agent.program), new File("/work"), model, null, own.getRoot(), null, tape, Process::destroy);
     }
 
     /** As the tapes have it: a look, a command, a file, and the last words. */
@@ -148,7 +148,7 @@ public class AgentLinkTest {
     /** Keys for a program that runs come with that program's command: allowing it again would allow whatever they say. */
     @Test
     public void codexTypesNothingIntoWhatRuns() throws Exception {
-        CodexWire wire = new CodexWire(new AgentWire.Start(new File("/work"), null, null, 0));
+        CodexWire wire = new CodexWire(new AgentWire.Start(new File("/work"), null, null, 0, null));
         List<JSONObject> told = new ArrayList<>();
         wire.out = told::add;
         Notes notes = new Notes(true);
@@ -225,7 +225,7 @@ public class AgentLinkTest {
     @Test
     public void theyAreStartedSoThatTheyAsk() throws Exception {
         TapedAgent claude = new TapedAgent("claude-make");
-        AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/work"), "opus", "s1", own.getRoot(), claude, Process::destroy).close();
+        AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/work"), "opus", "s1", own.getRoot(), null, claude, Process::destroy).close();
         String said = String.join(" ", claude.argv);
         assertTrue(said, said.startsWith("/bin/claude -p ") && said.contains("--permission-prompt-tool stdio --permission-mode default")
             && said.contains("{\"permissions\":{\"ask\":[\"Bash\",\"Write\",\"Edit\",\"MultiEdit\",\"NotebookEdit\",\"mcp__*\"]}}") && said.endsWith("--model opus --resume s1"));
@@ -245,10 +245,54 @@ public class AgentLinkTest {
         assertTrue(pi.argv + "", pi.argv.containsAll(Arrays.asList("--mode", "rpc", "--extension")) && new File(own.getRoot(), "ask.js").isFile());
     }
 
+    /** Each by a way that adds to the user's own instructions: a flag or setting that replaces them would lose those. */
+    @Test
+    public void whereTheyAnswerIsToldBesideTheUsersOwnInstructions() throws Exception {
+        String told = "Use \"this\" browser.";
+        List<String> claude = started(CodingAgent.CLAUDE, told).argv;
+        assertEquals(told, claude.get(claude.indexOf("--append-system-prompt") + 1));
+        List<String> pi = started(CodingAgent.PI, told).argv;
+        assertFalse(pi + "", pi.contains("--append-system-prompt"));
+        File tells = new File(pi.get(pi.lastIndexOf("--extension") + 1));
+        assertTrue(new String(java.nio.file.Files.readAllBytes(tells.toPath())), new String(java.nio.file.Files.readAllBytes(tells.toPath()))
+            .contains("event.systemPrompt + \"\\n\\n\" + \"Use \\\"this\\\" browser.\""));
+        JSONObject config = new JSONObject(started(CodingAgent.OPENCODE, told).more.get("OPENCODE_CONFIG_CONTENT"));
+        assertEquals(told + "\n", new String(java.nio.file.Files.readAllBytes(new File(config.getJSONArray("instructions").getString(0)).toPath())));
+        assertEquals(told, codexIsTold(told, "{\"result\":{\"config\":{\"developer_instructions\":null}}}"));
+        assertEquals("Mine.\n\n" + told, codexIsTold(told, "{\"result\":{\"config\":{\"developer_instructions\":\"Mine.\"}}}"));
+        // Not known, so they stay as they are.
+        assertEquals("", codexIsTold(told, "{\"error\":{\"message\":\"no such method\"}}"));
+        // With nothing to say nothing is read or given.
+        assertFalse(started(CodingAgent.CLAUDE, null).argv.contains("--append-system-prompt"));
+        assertEquals("", codexIsTold(null, null));
+    }
+
+    private TapedAgent started(CodingAgent agent, @Nullable String told) throws Exception {
+        TapedAgent tape = new TapedAgent(agent.program + "-make");
+        AgentLink.start(agent, new File("/bin/" + agent.program), new File("/work"), null, null, own.getRoot(), told, tape, Process::destroy).close();
+        return tape;
+    }
+
+    /** What Codex's conversation begins with, once it has said {@code settings} of the user's. */
+    private static String codexIsTold(@Nullable String told, @Nullable String settings) throws Exception {
+        CodexWire wire = new CodexWire(new AgentWire.Start(new File("/work"), null, null, 0, told));
+        List<JSONObject> sent = new ArrayList<>();
+        wire.out = sent::add;
+        wire.open();
+        JSONObject last = sent.get(sent.size() - 1);
+        if (settings != null) {
+            assertEquals("config/read", last.getString("method"));
+            wire.read(new JSONObject(settings).put("id", last.getInt("id")), new Notes(true));
+            last = sent.get(sent.size() - 1);
+        }
+        assertEquals("thread/start", last.getString("method"));
+        return last.getJSONObject("params").optString("developerInstructions");
+    }
+
     @Test
     public void aProgramThatEndsAtOnceSaysWhy() throws Exception {
         Process dies = new ProcessBuilder("sh", "-c", "echo 'Please sign in first' >&2; exit 1").start();
-        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), (argv, folder, more) -> dies, Process::destroy);
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), null, (argv, folder, more) -> dies, Process::destroy);
         AgentEnd end = link.turn("Hello", new Notes(true));
         assertEquals(AgentEnd.How.FAILED, end.how);
         assertEquals("Please sign in first", end.why);
@@ -258,7 +302,7 @@ public class AgentLinkTest {
     @Test
     public void oneThatDoesNotStopIsEnded() throws Exception {
         Process deaf = new ProcessBuilder("sh", "-c", "cat >/dev/null").start();
-        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), (argv, folder, more) -> deaf, Process::destroy);
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), null, (argv, folder, more) -> deaf, Process::destroy);
         new Thread(() -> {
             try {
                 Thread.sleep(300L);
