@@ -980,29 +980,35 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
 
     /** Removes a chat and its messages. */
     public synchronized void deleteChat(long chatId) {
-        SQLiteDatabase database = getDb();
-        if (database == null) return;
         // Explicit, so it does not depend on foreign keys being enforced.
-        database.delete("messages", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("agent_steps", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("steers", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("chat_memory", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("extension_entries", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("input_due", "chat_id = ?", new String[]{String.valueOf(chatId)});
-        database.delete("chats", "id = ?", new String[]{String.valueOf(chatId)});
+        String[] chat = {String.valueOf(chatId)};
+        atOnce(database -> {
+            for (String table : OF_A_CHAT) database.delete(table, "chat_id = ?", chat);
+            database.delete("chats", "id = ?", chat);
+        });
     }
 
     /** Removes every chat. */
     public synchronized void deleteAllChats() {
+        atOnce(database -> {
+            for (String table : OF_A_CHAT) database.delete(table, null, null);
+            database.delete("chats", null, null);
+        });
+    }
+
+    private static final String[] OF_A_CHAT = {"messages", "agent_steps", "steers", "chat_memory", "extension_entries", "input_due"};
+
+    /** All of it or nothing: with no room left halfway, a chat keeps its words. */
+    private void atOnce(@NonNull java.util.function.Consumer<SQLiteDatabase> work) {
         SQLiteDatabase database = getDb();
         if (database == null) return;
-        database.delete("messages", null, null);
-        database.delete("agent_steps", null, null);
-        database.delete("steers", null, null);
-        database.delete("chat_memory", null, null);
-        database.delete("extension_entries", null, null);
-        database.delete("input_due", null, null);
-        database.delete("chats", null, null);
+        database.beginTransaction();
+        try {
+            work.accept(database);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
     }
 
     /** First line of the text, whitespace collapsed, at most {@link #TITLE_MAX_CHARS} characters. */

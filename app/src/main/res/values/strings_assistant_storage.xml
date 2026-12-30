@@ -14,7 +14,7 @@
     <string name="assistant_storage_keep_30">30 days after a chat was last used</string>
     <string name="assistant_storage_keep_7">7 days after a chat was last used</string>
     <string name="assistant_storage_keep_all">Until I delete it</string>
-    <string name="assistant_storage_keep_note">Once a day, while the phone charges and isn’t in use, older tool output is cut to its first and last lines. Your questions, the answers and your files stay. Long output goes after 7 days, or past 100 MB.</string>
+    <string name="assistant_storage_keep_note">Once a day, while the phone charges and isn’t in use, older tool output is cut to its first and last lines. Your questions, the answers and your files stay. Long output goes after 7 days, past 100 MB, or past 20 in one chat.</string>
     <string name="assistant_storage_keep_all_note">Nothing is deleted by itself, but a chat keeps only its 20 newest long outputs.</string>
     <string name="assistant_storage_delete_data">Delete all Assistant data</string>
     <string name="assistant_storage_delete_data_line">Settings, keys, memory and skills stay.</string>

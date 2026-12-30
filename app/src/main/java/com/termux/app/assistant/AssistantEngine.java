@@ -658,10 +658,14 @@ public final class AssistantEngine implements Conversation.Runner {
         approvals.forgetChat(chatId);
         AssistantStorage storage = this.storage;
         AssistantAgent agent = this.agent;
-        // In line behind what stops the chat's commands: one that still ran would write into what is being removed.
+        // In line behind what stops the chat's commands, and once its answer has ended: it would write into what is
+        // being removed. What a command left in the background still writes until it is ended stays, and can be deleted.
         controlExecutor.execute(() -> {
             if (agent != null) agent.chatDeleted(chatId);
-            if (files && storage != null) removeFiles(() -> storage.deleteFiles(chatId));
+            if (files && storage != null) removeFiles(() -> {
+                for (int i = 0; i < 25 && works(chatId); i++) android.os.SystemClock.sleep(200L);
+                storage.deleteFiles(chatId);
+            });
         });
         deleteImages(chatId);
         AssistantExtensions extensions = this.extensions;

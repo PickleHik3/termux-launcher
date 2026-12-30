@@ -105,7 +105,17 @@ public class AssistantStorageFragment extends MaterialPreferenceFragment {
             showKept(days);
             picked = true;
             Context app = row.getContext().getApplicationContext();
-            worker.execute(() -> AssistantEngine.getInstance(app).setKeepDays(days));
+            worker.execute(() -> {
+                try {
+                    AssistantEngine.getInstance(app).setKeepDays(days);
+                } catch (RuntimeException e) {
+                    // No room left to write it: the row goes back to what holds.
+                    handler.post(() -> {
+                        picked = false;
+                        refresh();
+                    });
+                }
+            });
             return true;
         });
         SettingsLayoutUtils.applyScreenLayout(this);

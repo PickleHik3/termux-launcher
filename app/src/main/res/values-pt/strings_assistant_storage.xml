@@ -13,7 +13,7 @@
     <string name="assistant_storage_keep_30">30 dias após o último uso do chat</string>
     <string name="assistant_storage_keep_7">7 dias após o último uso do chat</string>
     <string name="assistant_storage_keep_all">Até eu excluir</string>
-    <string name="assistant_storage_keep_note">Uma vez por dia, com o celular carregando e sem uso, a saída antiga das ferramentas é reduzida às primeiras e últimas linhas. Suas perguntas, as respostas e seus arquivos ficam. As saídas longas saem após 7 dias, ou quando passam de 100 MB.</string>
+    <string name="assistant_storage_keep_note">Uma vez por dia, com o celular carregando e sem uso, a saída antiga das ferramentas é reduzida às primeiras e últimas linhas. Suas perguntas, as respostas e seus arquivos ficam. As saídas longas saem após 7 dias, ao passar de 100 MB ou de 20 em um chat.</string>
     <string name="assistant_storage_keep_all_note">Nada é excluído sozinho, mas um chat guarda só as 20 saídas longas mais recentes.</string>
     <string name="assistant_storage_delete_data">Excluir todos os dados do Assistente</string>
     <string name="assistant_storage_delete_data_line">Configurações, chaves, memória e skills ficam.</string>
