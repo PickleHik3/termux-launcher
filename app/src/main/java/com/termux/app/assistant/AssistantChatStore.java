@@ -24,7 +24,8 @@ import java.util.Set;
 /**
  * The Assistant's chats, in an app-private SQLite file that nothing outside the app process can
  * read (model requests never see it). Same shape as the notification store: a raw database opened
- * lazily, no open helper.
+ * lazily, no open helper. It is opened with a write-ahead log, so saving an answer as it comes costs the
+ * phone little; what a power cut can lose is the last moment of it.
  *
  * <p>A message left {@code streaming} by a process that died is {@code stopped} the next time the
  * file is opened, keeping whatever text had been saved. A {@code waiting} answer (a question held
@@ -311,12 +312,22 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         values.put("state", state);
         if (errorCode == null) values.putNull("error_code");
         else values.put("error_code", errorCode);
-        if (database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) == 0) {
-            return false;
+        return updateWithChat(database, values, messageId, "id = ?", new String[]{String.valueOf(messageId)}, nowMs);
+    }
+
+    /** Sets {@code values} of a message and bumps its chat, in one write. False when no message was {@code where}. */
+    private static boolean updateWithChat(SQLiteDatabase database, ContentValues values, long messageId, String where,
+                                          String[] args, long nowMs) {
+        database.beginTransaction();
+        try {
+            if (database.update("messages", values, where, args) == 0) return false;
+            database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
+                + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
+            database.setTransactionSuccessful();
+            return true;
+        } finally {
+            database.endTransaction();
         }
-        database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
-            + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
-        return true;
     }
 
     /** Keeps what an answer has said so far; one that has ended, by a Stop say, stays as it ended. */
@@ -325,10 +336,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         if (database == null) return;
         ContentValues values = new ContentValues();
         values.put("text", text);
-        if (database.update("messages", values, "id = ? AND state = ?",
-            new String[]{String.valueOf(messageId), AssistantMessage.STATE_STREAMING}) == 0) return;
-        database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
-            + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
+        updateWithChat(database, values, messageId, "id = ? AND state = ?",
+            new String[]{String.valueOf(messageId), AssistantMessage.STATE_STREAMING}, nowMs);
     }
 
     /**
@@ -352,12 +361,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         else values.put("ttft_ms", ttftMs);
         if (outputTokens == null) values.putNull("output_tokens");
         else values.put("output_tokens", outputTokens);
-        if (database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) == 0) {
-            return false;
-        }
-        database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
-            + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
-        return true;
+        return updateWithChat(database, values, messageId, "id = ?", new String[]{String.valueOf(messageId)}, nowMs);
     }
 
     /** Sets what the model thought and for how long (null clears each). */
