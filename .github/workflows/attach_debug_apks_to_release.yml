@@ -53,7 +53,7 @@ jobs:
       - name: Install cargo-ndk
         run: command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
 
-      - name: Build and attach APKs to release
+      - name: Build the APKs
         shell: bash {0}
         env:
           PACKAGE_VARIANT: ${{ matrix.package_variant }}
@@ -96,10 +96,10 @@ jobs:
             fi
           done
           if [ "$HAS_RELEASE_SIGNING" -eq 0 ]; then
-            # Published APKs are signed with the repository's test key: it is the certificate every
-            # earlier release and every companion app (…api, …styling, …boot) carries, so a release
-            # build installs over them and keeps the sharedUserId pairing. The password is the one
-            # in app/build.gradle's debug signing config.
+            # Gradle signs with the repository's test key: it is the certificate every earlier release
+            # and companion app (…api, …styling, …boot) carries, and the one the X11 loader inside the
+            # APK trusts. The release key goes over it in the step below (ADR 0088). The password is
+            # the one in app/build.gradle's debug signing config.
             echo "Release signing secrets not set; signing with app/testkey_untrusted.jks."
             TERMUX_RELEASE_STORE_FILE="$PWD/app/testkey_untrusted.jks"
             TERMUX_RELEASE_STORE_PASSWORD="xrj45yWGLbsO7W0v"
@@ -181,6 +181,29 @@ jobs:
               exit_on_error "Failed to find built APK at '$APK_DIR_PATH/${APK_BASENAME_PREFIX}_$abi.apk'. Files found: "$'\n'"$files_found"
             fi
           done
+
+          # Used by the steps below
+          for name in RELEASE_VERSION_NAME EDITION APK_DIR_PATH APK_VERSION_TAG APK_BASENAME_PREFIX; do
+            echo "$name=${!name}" >> "$GITHUB_ENV"
+          done
+
+      # A step of its own, so that the key is never in Gradle's environment. A stable needs this as much as
+      # a pre-release: without the lineage it is refused by everybody who comes from an older release.
+      - name: Sign with the release key
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: scripts/sign-apk.sh --edition "$EDITION" "$APK_DIR_PATH/$APK_BASENAME_PREFIX"_*.apk
+
+      - name: Attach the APKs to the release
+        shell: bash {0}
+        run: |
+          exit_on_error() {
+              echo "$1"
+              echo "Release workflow aborted. Existing release/tag (if any) were left unchanged."
+              exit 1
+          }
 
           echo "Generating sha25sums file"
           if ! (cd "$APK_DIR_PATH"; sha256sum \

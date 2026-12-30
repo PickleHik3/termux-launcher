@@ -101,9 +101,10 @@ jobs:
               GITHUB_SHA="${{ github.event.pull_request.head.sha }}" # Do not use last merge commit set in GITHUB_SHA
           fi
 
-          # A release build is signed with the repository's test key, as published APKs are
-          # (attach_debug_apks_to_release.yml), so it installs over a nightly or a release, and
-          # is split per ABI like a nightly. Its version says "rel" where a nightly says "dev".
+          # A release build is signed with the repository's test key here, as published APKs are
+          # (attach_debug_apks_to_release.yml), and with the release key in the step below, so it
+          # installs over a nightly or a release, and is split per ABI like a nightly. Its version
+          # says "rel" where a nightly says "dev".
           case "$BUILD_TYPE" in
             release)
               # The app's task only, as the release workflow runs it: the root task also verifies
@@ -147,6 +148,7 @@ jobs:
           echo "APK_DIR_PATH=$APK_DIR_PATH" >> $GITHUB_ENV
           echo "APK_VERSION_TAG=$APK_VERSION_TAG" >> $GITHUB_ENV
           echo "APK_BASENAME_PREFIX=$APK_BASENAME_PREFIX" >> $GITHUB_ENV
+          echo "EDITION=$EDITION" >> $GITHUB_ENV
 
           echo "Building APKs for 'APK_VERSION_TAG' build"
           export TERMUX_APP_VERSION_NAME="$NIGHTLY_VERSION_NAME" # Used by app/build.gradle
@@ -172,6 +174,18 @@ jobs:
             > "${APK_BASENAME_PREFIX}_sha256sums"); then
             exit_on_error "Generate sha25sums failed for '$APK_VERSION_TAG' release."
           fi
+
+      # So that a tester can put it over a release (ADR 0088). A pull request's build keeps the test key.
+      - name: Sign with the release key
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          scripts/sign-apk.sh --edition "$EDITION" "$APK_DIR_PATH/$APK_BASENAME_PREFIX"_*.apk
+          cd "$APK_DIR_PATH"
+          sha256sum "$APK_BASENAME_PREFIX"_{universal,arm64-v8a,armeabi-v7a,x86_64}.apk > "${APK_BASENAME_PREFIX}_sha256sums"
 
       - name: Attach universal APK file
         uses: actions/upload-artifact@v6
