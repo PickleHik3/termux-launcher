@@ -1450,7 +1450,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 boolean isOpen = !r.jobLive && expanded.contains(key);
                 // An agent's line leads to its chat, and says what it does there now.
                 Conversation.Work work = r.work.get(i);
-                view.agent(work == null ? 0 : saysOf(work), step.chat > 0L);
+                // One that was not started has none.
+                view.agent(work != null ? saysOf(work) : step.kind == AssistantJob.Kind.AGENT && step.failed() ? R.string.assistant_inbox_failed : 0, step.chat > 0L);
                 view.show(step, p, runs || work == Conversation.Work.WORKS, runs && !r.jobTaken, isOpen, leads && !r.jobLive && i == count - 1, shows,
                     step.chat > 0L ? () -> actions.openAgent(step.chat) : r.jobLive ? shows ? actions::showTerminal : null : () -> toggle(key));
                 looksIn |= isOpen;

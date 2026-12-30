@@ -104,9 +104,9 @@ final class OtherAgentTools {
                 .put("agent", new JSONObject().put("type", "string").put("enum", new JSONArray(agents.installed())))
                 .put("name", text("A short name to call it by, such as tests"))
                 .put("task", text("What to do, what it needs to know, and what to tell you at the end"))
-                .put("folder", text("Where it works; the chat's folder unless given"))
+                .put("folder", text("The path of the project or folder it works in; without it, this chat's own folder"))
                 .put("model", text("Only when the user named one, as that agent calls it"))
-                .put("own_copy", new JSONObject().put("type", "boolean").put("description", "In a Git project: work in a worktree on a branch of its own. "
+                .put("own_copy", new JSONObject().put("type", "boolean").put("description", "Work in a worktree of the Git project in folder, on a branch of its own. "
                     + "Set it when you start several there; a second one gets it anyway"));
             return object(properties, "agent", "name", "task");
         }

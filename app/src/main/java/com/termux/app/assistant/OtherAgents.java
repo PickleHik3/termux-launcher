@@ -157,7 +157,7 @@ final class OtherAgents {
         if (own ? !folder.isDirectory() && !folder.mkdirs() : !folder.isDirectory()) throw new Refused("There is no folder " + folder);
         File project = projectOf(folder);
         boolean copy = project != null && (ownCopy || worksIn(project));
-        if (ownCopy && project == null) throw new Refused(folder + " is in no Git project, so there is nothing to copy");
+        if (ownCopy && project == null) throw new Refused(folder + " is in no Git project. Give the path of the project as folder");
         StartedAgent made = store.startAgent(which, name, model == null || model.trim().isEmpty() ? null : model.trim(), Math.max(0L, owner),
             folder.getPath(), System.currentTimeMillis());
         if (made == null) throw new Refused("It could not be stored. Is the phone's storage full?");
