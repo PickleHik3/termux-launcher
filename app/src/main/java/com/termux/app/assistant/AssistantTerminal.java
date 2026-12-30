@@ -140,6 +140,11 @@ interface AssistantTerminal {
         return 1;
     }
 
+    /** Whether a shell that reaches past the app, adb's or root's, was opened in {@code pane} and not left. Any thread. */
+    default boolean reaches(long chatId, int pane) {
+        return false;
+    }
+
     /** Whether {@code pane} is a terminal of the user's, shared with the chat; not one the Assistant set up. */
     boolean isShared(long chatId, int pane);
 

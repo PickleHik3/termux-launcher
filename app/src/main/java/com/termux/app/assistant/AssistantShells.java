@@ -7,6 +7,8 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.agent.tools.BashRisk;
+import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.ShellForeground;
@@ -190,6 +192,19 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         @Nullable String command;
         @Nullable AssistantCommandEnd.Look began;
         long beganMs;
+
+        /** A command is being run in it: another one waits its turn, or is told so. */
+        final java.util.concurrent.atomic.AtomicBoolean taken = new java.util.concurrent.atomic.AtomicBoolean();
+        /** A shell of adb's or root's was opened in it, and not left. */
+        volatile boolean reaching;
+        /** What the call that ran its last command was let do. */
+        @NonNull Risk let = Risk.READ;
+
+        /** {@code line} was typed in it, with Enter. */
+        void typed(@NonNull String line) {
+            if (BashRisk.opensReaching(line)) reaching = true;
+            else if (line.trim().matches("(?i)exit|logout")) reaching = false;
+        }
 
         /** {@code typed} is run at the prompt {@code from}. */
         void begins(@NonNull String typed, @NonNull AssistantCommandEnd.Look from) {
@@ -735,6 +750,29 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     Result run(long chatId, int pane, @NonNull String command, long timeoutMs, boolean patient, @NonNull BooleanSupplier cancelled) {
         waitForPrograms(chatId, pane, cancelled);
         Shell shell = pane == 0 ? open(chatId, cancelled) : onMain(() -> running(chatId, pane));
+        if (shell != null && !take(shell, cancelled)) return Result.problem(cancelled.getAsBoolean() ? STOPPED : BUSY);
+        try {
+            return run(shell, chatId, pane, command, timeoutMs, patient, cancelled);
+        } finally {
+            if (shell != null) shell.taken.set(false);
+        }
+    }
+
+    /** One command at a time: false when another one is still being waited for in {@code shell} after a moment. */
+    private static boolean take(@NonNull Shell shell, @NonNull BooleanSupplier cancelled) {
+        long until = now() + TURN_MS;
+        while (!shell.taken.compareAndSet(false, true)) {
+            if (cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS)) return false;
+        }
+        return true;
+    }
+
+    /** How long a command waits for one that is about to end. */
+    private static final long TURN_MS = 1_000L;
+
+    @NonNull
+    private Result run(@Nullable Shell shell, long chatId, int pane, @NonNull String command, long timeoutMs, boolean patient,
+                       @NonNull BooleanSupplier cancelled) {
         AssistantCommandEnd.Look before = shell == null ? null : look(shell);
         if (before == null) {
             Shell there = onMain(() -> running(chatId, pane));
@@ -752,8 +790,12 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             if (before == null) return Result.problem(NOT_READY);
         }
         AssistantCommandEnd.Look from = before;
+        boolean reached = shell.reaching;
+        Integer front = onMain(() -> frontOf(shell));
         Boolean typed = onMain(() -> {
             if (cancelled.getAsBoolean()) return false;
+            shell.typed(command);
+            shell.let = letNow(chatId);
             shell.going = from;
             shell.interrupted = false;
             shell.begins(command, from);
@@ -765,13 +807,18 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (!Boolean.TRUE.equals(typed)) return Result.problem(cancelled.getAsBoolean() ? STOPPED : NOT_READY);
         if (shell.name != null) workedIn.put(chatId, new Worked(shell.name, shell.number));
         AssistantCommandEnd end = new AssistantCommandEnd(before, now(), patient);
-        long until = now() + timeoutMs;
+        long until = now() + timeoutMs, asked = 0L;
         while (true) {
+            long looked = now();
             boolean slept = sleep(LOOK_MS);
             AssistantCommandEnd.Look is = look(shell);
             if (is == null || !is.alive) return closing(shell, PRINTED_ROWS);
-            switch (end.at(is, now())) {
+            // What the user takes to answer a question of its launcherctl is no time of the command's.
+            if (asksUser(chatId)) asked += now() - looked;
+            switch (end.at(is, now() - asked)) {
                 case ENDED:
+                    // "su" that was refused leaves no shell of root's behind.
+                    if (!reached && front != null && front.equals(onMain(() -> frontOf(shell)))) shell.reaching = false;
                     if (is.refused(before, command)) {
                         dropLine(shell, is);
                         String said = onMain(() -> AssistantShellText.tail(shell.session.getEmulator(), REFUSAL_LINES));
@@ -786,9 +833,36 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 case RUNNING:
                     return leftRunning(shell, command, before, cancelled);
                 default:
-                    if (!slept || cancelled.getAsBoolean() || now() >= until) return leftRunning(shell, command, before, cancelled);
+                    if (!slept || cancelled.getAsBoolean() || now() - asked >= until) return leftRunning(shell, command, before, cancelled);
             }
         }
+    }
+
+    /** Whether a command of {@code chatId}'s has the user asked something now. */
+    private static boolean asksUser(long chatId) {
+        AssistantAgentTurn answer = AssistantAgentTurn.live(chatId);
+        return answer != null && answer.asksWithin();
+    }
+
+    /** What the answer {@code chatId} is making was let do by the calls that run now. */
+    @NonNull
+    private static Risk letNow(long chatId) {
+        AssistantAgentTurn answer = AssistantAgentTurn.live(chatId);
+        return answer == null ? Risk.READ : answer.let();
+    }
+
+    @Nullable
+    private Integer frontOf(@NonNull Shell shell) {
+        Host host = hostRef.get();
+        return host == null ? null : host.inFront(shell.session);
+    }
+
+    @Override
+    public boolean reaches(long chatId, int pane) {
+        return Boolean.TRUE.equals(onMain(() -> {
+            Shell shell = running(chatId, pane);
+            return shell != null && shell.reaching;
+        }));
     }
 
     @NonNull
@@ -828,7 +902,12 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 shell.going = is;
                 shell.interrupted = false;
                 if (keys.length() > 1 && keys.endsWith("\r")) shell.begins(keys, is);
+                shell.let = Risk.READ;
             }
+            Risk let = letNow(chatId);
+            if (let.compareTo(shell.let) > 0) shell.let = let;
+            if (keys.endsWith("\r")) shell.typed(keys);
+            else if (keys.equals("\004")) shell.reaching = false;
             shell.session.write(keys);
             return at;
         });
@@ -836,7 +915,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         long until = now() + KEYS_MS;
         AssistantCommandEnd.Look is = null;
         // Looked at all the while: a prompt that came meanwhile is known to stand then.
-        while (now() < until && !cancelled.getAsBoolean() && sleep(LOOK_MS)) is = look(shell);
+        while ((now() < until || asksUser(chatId)) && !cancelled.getAsBoolean() && sleep(LOOK_MS)) is = look(shell);
         if (keys.equals("\u0003") && is != null && is.marks && is.running && Boolean.TRUE.equals(is.idle)) {
             // A shell that marks its prompts gives one after ctrl+c: this is another, started in its place.
             unmarked(shell, is.prompts);
@@ -855,8 +934,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (is == null) return Result.problem(NONE_OPEN);
         long until = now() + waitMs, stoodSince = now();
         String place = is.place;
-        while (is != null && is.alive && is.busy() && now() < until && !cancelled.getAsBoolean()
-            && !(is.midLine && now() - stoodSince >= AssistantCommandEnd.ASKS_MS) && sleep(LOOK_MS)) {
+        while (is != null && is.alive && is.busy() && !cancelled.getAsBoolean()
+            && (asksUser(chatId) || now() < until && !(is.midLine && now() - stoodSince >= AssistantCommandEnd.ASKS_MS)) && sleep(LOOK_MS)) {
             is = look(shell);
             if (is == null || is.place.equals(place)) continue;
             place = is.place;
@@ -1135,6 +1214,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         @NonNull String says = "";
         /** The folder its shell is in; null when that cannot be read. */
         @Nullable String cwd;
+        /** A shell of adb's or root's is open in it. */
+        boolean reaches;
         /** A terminal of the user's, which they share. */
         boolean shared;
         /** It stands in a Workspace. */
@@ -1230,14 +1311,40 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         return owner == null ? 0L : owner;
     }
 
-    /** Whether the shell {@code handle} is a chat's that the user took to a Workspace: what is typed there may be theirs. */
-    boolean isPlaced(@NonNull String handle) {
-        return Boolean.TRUE.equals(onMain(() -> {
-            List<Shell> all = new ArrayList<>(shells.values());
-            for (List<Shell> each : panes.values()) all.addAll(each);
-            for (Shell each : all) if (each != null && handle.equals(each.session.mHandle)) return each.moved;
-            return false;
-        }));
+    /** Who stands behind a program that runs in some terminal. */
+    static final class Behind {
+        /** Whose terminal it is, as {@link #ownerOf} counts them; 0 for nobody's here. */
+        final long owner;
+        /** The user took it to a Workspace, and what runs there is their own. */
+        final boolean usersOwn;
+        /** What the call was let do that ran the command there. */
+        @NonNull final Risk let;
+
+        private Behind(long owner, boolean usersOwn, @NonNull Risk let) {
+            this.owner = owner;
+            this.usersOwn = usersOwn;
+            this.let = let;
+        }
+    }
+
+    /** Who stands behind what runs in the shell {@code handle}; null when that could not be seen now. */
+    @Nullable
+    Behind behind(@NonNull String handle) {
+        return onMain(() -> {
+            Map<Shell, Long> all = new HashMap<>();
+            for (Map.Entry<Long, Shell> each : shells.entrySet()) all.put(each.getValue(), each.getKey());
+            for (Map.Entry<Long, List<Shell>> each : panes.entrySet()) {
+                for (Shell one : each.getValue()) if (one != null && one.name != null) all.put(one, each.getKey());
+            }
+            for (Map.Entry<Shell, Long> each : all.entrySet()) {
+                Shell shell = each.getKey();
+                if (!handle.equals(shell.session.mHandle)) continue;
+                AssistantCommandEnd.Look is = lookNow(shell);
+                boolean own = shell.moved && (shell.began == null || !is.busy() || is.endedSince(shell.began));
+                return new Behind(each.getValue(), own, shell.let);
+            }
+            return new Behind(0L, false, Risk.READ);
+        });
     }
 
     /** Every terminal {@code owner} works in, its own first. */
@@ -1271,6 +1378,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         TerminalEmulator emulator = shell.session.getEmulator();
         seen.name = shell.name != null ? shell.name : shell.number == 0 ? OWN : String.valueOf(shell.number);
         seen.shared = shell.usersOwn();
+        seen.reaches = shell.reaching;
         seen.placed = shell.moved;
         seen.cwd = shell.session.getCwd();
         seen.command = shell.usersOwn() && shell.command == null ? shell.workspace : shell.command;
@@ -1298,18 +1406,27 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     /** Waits until what runs in {@code pane} has ended, has a question, or printed {@code text} (null for none), or {@code waitMs}. */
     @NonNull
     Came awaitCalled(long owner, int pane, @Nullable String text, long waitMs, @NonNull BooleanSupplier cancelled) {
-        long until = now() + waitMs;
+        long until = now() + waitMs, asked = 0L, askedAt = 0L;
+        AssistantTextWatch watch = text == null ? null : new AssistantTextWatch(text);
         while (true) {
+            long looked = now(), answered = askedAt;
             Came came = onMain(() -> {
                 Shell shell = running(owner, pane);
                 if (shell == null) return Came.GONE;
                 AssistantCommandEnd.Look is = lookNow(shell);
-                if (text != null && printed(shell, is).contains(text)) return Came.SAID;
+                TerminalEmulator emulator = shell.session.getEmulator();
+                if (watch != null && emulator != null && watch.finds(emulator, shell.command == null ? "" : shell.command, !is.busy(),
+                    () -> printed(shell, is), now())) return Came.SAID;
                 if (!is.busy()) return Came.ENDED;
-                return AssistantCommandEnd.asks(is) && now() - shell.standsSince >= AssistantCommandEnd.ASKS_MS ? Came.ASKS : Came.TIME;
+                return AssistantCommandEnd.asks(is) && now() - Math.max(shell.standsSince, answered) >= AssistantCommandEnd.ASKS_MS ? Came.ASKS : Came.TIME;
             });
-            if (came != null && came != Came.TIME) return came;
-            if (now() >= until || cancelled.getAsBoolean() || !sleep(LOOK_MS)) return Came.TIME;
+            boolean asks = asksUser(owner);
+            if (came != null && came != Came.TIME && !(asks && came == Came.ASKS)) return came;
+            if (now() - asked >= until || cancelled.getAsBoolean() || !sleep(LOOK_MS)) return Came.TIME;
+            if (asks) {
+                askedAt = now();
+                asked += askedAt - looked;
+            }
         }
     }
 

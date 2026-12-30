@@ -17,7 +17,8 @@ stays in the chat until it is opened.
 
 1. **A terminal has a name its caller chose.** `run`, `start`, `status`, `read`, `wait`, `send`, `stop` and `show` take it.
    The first use opens it, and it keeps its folder and variables. Names belong to the caller, a pane or a chat, so two agents
-   may both have `tests`, and neither reaches the other's or the user's.
+   may both have `tests`, and neither reaches the other's or the user's. A terminal that a pane opened is a pane itself, with
+   names of its own; one that a chat opened speaks for that chat.
 2. **`run` answers with the output and the command's exit code**, and `--` before the command is required, so nothing
    of the command is ever read as an option. After a minute it gives 124 and the command goes on. 125 is launcherctl's own.
    A command that takes its shell along (`exit 4`) still gives its code.
@@ -29,14 +30,16 @@ stays in the chat until it is opened.
    the tools take a name too.
 6. **There are two checks.** The first reads the command before it runs, as before. The second is new: the script tells the
    launcher its real words when a chat's program calls it, and what goes beyond what was allowed is asked about then, with
-   those words. The time the user takes does not count against the command. A terminal the user has taken to a Workspace is
-   theirs, and its commands are not asked about.
+   those words. The time the user takes does not count against the command, nor against what waits for it. What a call was
+   let do holds for the command it started, also after the call has ended: "make; launcherctl notify done" was read and
+   allowed as a whole. What the user runs themselves in a terminal they took to a Workspace is theirs, and not asked about.
 7. **The short help shows about fifteen commands**, `--help all` every one. Nothing was removed.
 
 ## Limits
 
 - The second check is in the script. A program that talks to the local API itself is not held by it, as before.
 - What the user said yes to covers whatever is no worse in the same command.
+- The panes of a Workspace the Assistant set up are the user's, and what runs there is not asked about a second time.
 
 ## Rejected
 

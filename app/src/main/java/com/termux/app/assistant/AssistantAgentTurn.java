@@ -108,13 +108,20 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         return asksWithin;
     }
 
+    /** What the calls that run now were let do. */
+    @NonNull
+    Risk let() {
+        return runs.values().stream().max(java.util.Comparator.naturalOrder()).orElse(Risk.READ);
+    }
+
     /**
      * Whether launcherctl may do what {@code line}, its own words, says, for a command of this answer: why not, or
-     * null when it may. What the running call was let do covers what is no worse; for the rest the user is asked,
-     * as for any call, and this waits for them. {@code gone}: nobody waits for it any more.
+     * null when it may. What the running call was let do covers what is no worse, and so does {@code had}, what the
+     * terminal it runs in was let do; for the rest the user is asked, as for any call, and this waits for them.
+     * {@code gone}: nobody waits for it any more.
      */
     @Nullable
-    String refuses(@NonNull String line, @Nullable String cwd, @NonNull BooleanSupplier gone) {
+    String refuses(@NonNull String line, @Nullable String cwd, @NonNull Risk had, @NonNull BooleanSupplier gone) {
         ToolContext here = context.get();
         // Judged as the command it stands in was.
         boolean inChatFolder = cwd != null && here.resolve(cwd).equals(here.resolve("."));
@@ -123,8 +130,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         Risk risk = BashRisk.of(line, inChatFolder, here);
         if (risk == Risk.NEVER) return LauncherctlCheck.NEVER;
         String call = called;
-        Risk let = runs.values().stream().max(java.util.Comparator.naturalOrder()).orElse(Risk.READ);
-        if (risk.compareTo(let) <= 0 || !mode.get().asks(risk)) return null;
+        if (risk.compareTo(let()) <= 0 || risk.compareTo(had) <= 0 || !mode.get().asks(risk)) return null;
         if (runs.isEmpty()) return LauncherctlCheck.NOBODY;
         boolean once = risk == Risk.ALWAYS || BashRisk.setsLauncher(line) || BashTool.savesLasting(line, inChatFolder, here);
         int kept = once ? NEVER_KEPT : place("files") - (risk == Risk.DESTRUCTIVE ? LOSES : 0);

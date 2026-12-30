@@ -126,7 +126,8 @@ stderr how it ended, as in: exit 2 after 14 s. It exits with CMD's own code.
 NAME is one you choose: up to 32 letters, digits, dots and dashes, with a letter among them. When
 you have no terminal of that name one opens, in this folder or in --cwd DIR. After that the
 terminal stays as CMD left it, folder and variables included, so cd and export hold for the next
-run. The line on stderr says so when it is in another folder than you are.
+run. The line on stderr says so when it is in another folder than you are, or when the terminal had
+closed meanwhile and this is a new one.
 
 One word after -- is a line for the shell, with pipes, && and variables: quote it. Several words
 are a program and its arguments, just as they stand.
@@ -868,6 +869,8 @@ a_name() {
 # named VERB: asks for VERB with BODY. The answer is what a program printed and one line more, with
 # the exit code and how it stands: that line goes to stderr, without the code.
 named() {
+  # In a chat of the Assistant's the user may be asked something meanwhile, and that takes as long as it takes.
+  [ -z "${LAUNCHERCTL_CALLER:-}" ] || API_MAX_TIME=$((API_MAX_TIME + 3600))
   text caller "${TERMUX_LAUNCHER_PANE:-${LAUNCHERCTL_CALLER:-}}"
   text format text
   answer=$(post "/v1/terminals/$(urlenc "$NAME")/$1") || {

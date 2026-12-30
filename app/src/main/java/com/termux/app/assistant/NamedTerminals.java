@@ -69,13 +69,14 @@ public final class NamedTerminals implements TerminalsByName {
         if (command.trim().isEmpty()) return refused("bad_request", "Run what? launcherctl " + (start ? "start " : "run ") + name + " -- CMD");
         long owner = owner(caller);
         int pane;
-        boolean opened = false;
+        boolean opened = false, again = false;
         synchronized (locks.computeIfAbsent(owner + " " + name, key -> new Object())) {
             pane = shells.paneCalled(owner, name);
             AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
             if (seen == null && pane != 0) {
                 String wrong = wrongName(name);
                 if (wrong != null) return refused("bad_name", wrong);
+                again = shells.goneWith(owner, name) != null;
                 pane = shells.openCalled(owner, name, folder(cwd), caller.isEmpty() ? null : caller, gone);
                 if (pane == AssistantShells.NO_ROOM) return refused("too_many_terminals", "The launcher already runs as many terminals as it can: stop one first");
                 if (pane < 0) return refused("not_ready", "The launcher's terminal is not ready yet: try again in a moment");
@@ -85,6 +86,9 @@ public final class NamedTerminals implements TerminalsByName {
                 opened = true;
             } else if (seen.shared) {
                 return refused("not_yours", "Terminal " + name + " is the person's: only the Assistant's own terminal tools ask them before typing in it");
+            } else if (owner > 0 && seen.reaches) {
+                return refused("asks_the_person", REACHES + name + ": only terminal_type may type there, which asks the person. launcherctl stop "
+                    + name + " ends it");
             } else if (seen.running) {
                 return refused("busy", name + " is busy" + (seen.command == null ? "" : " with " + brief(seen.command) + " (" + time(seen.ranMs) + ")")
                     + ": launcherctl wait " + name + ", stop it, or use another name");
@@ -99,7 +103,7 @@ public final class NamedTerminals implements TerminalsByName {
             AssistantTerminal.Result ending = result.closed ? null : shells.goneWith(owner, name);
             return closed(name, ending == null ? result : ending);
         }
-        String in = opened || cwd == null || same(cwd, seen.cwd) ? "" : ", in " + home(seen.cwd);
+        String in = again ? "; " + name + " had closed, so this is a new one" : opened || cwd == null || same(cwd, seen.cwd) ? "" : ", in " + home(seen.cwd);
         String printed = cut(shells.printedBy(owner, pane, READ_LINES), name);
         if (!result.running) return ended(name, seen, printed, start ? name + " ended at once: " : "", in);
         return start ? answer(name, "running", 0, printed, name + " is running" + in) : goesOn(name, seen, printed, in);
@@ -190,8 +194,8 @@ public final class NamedTerminals implements TerminalsByName {
         AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
         if (seen == null) return none(owner, name);
         if (seen.shared) return refused("not_yours", "Terminal " + name + " is the person's: only the Assistant's own terminal tools ask them before typing in it");
-        if (owner > 0 && seen.command != null && com.termux.app.assistant.agent.tools.BashRisk.opensReaching(seen.command)) {
-            return refused("asks_the_person", "A shell of root's or adb's is open in " + name + ": only terminal_type may type there, which asks the person");
+        if (owner > 0 && seen.reaches) {
+            return refused("asks_the_person", REACHES + name + ": only terminal_type may type there, which asks the person");
         }
         if (!seen.running) return refused("not_running", "Nothing runs in " + name + " to send it to: launcherctl run " + name + " -- CMD runs a command");
         AssistantTerminal.Result result = shells.type(owner, pane, AssistantTerminalTools.keys(key != null ? key : text), gone);
@@ -203,6 +207,8 @@ public final class NamedTerminals implements TerminalsByName {
         if (!now.running) shows = shows.substring(0, Math.max(0, shows.lastIndexOf('\n')));
         return answer(name, state(now), 0, cut(shows, name), how(now));
     }
+
+    private static final String REACHES = "A shell of root's or adb's is open in ";
 
     /** What {@link #send} has a name for. */
     private static final List<String> KEYS = java.util.Arrays.asList("ctrl+c", "ctrl+d", "enter", "esc", "up", "down");
@@ -257,10 +263,10 @@ public final class NamedTerminals implements TerminalsByName {
 
     /** The number {@code caller}'s terminals are kept under: a chat's own; for any other one below every chat's. */
     private long owner(@NonNull String caller) {
-        // What a script run in one of them asks, whoever named that terminal asks.
+        // What runs in a chat's terminal asks for that chat. One that a pane opened is a pane, with names of its own.
         long owner = caller.isEmpty() ? 0L : shells.ownerOf(caller);
-        if (owner == 0L) owner = AssistantBash.chatOf(caller);
-        if (owner != 0L) return owner;
+        if (owner <= 0L) owner = AssistantBash.chatOf(caller);
+        if (owner > 0L) return owner;
         synchronized (others) {
             return others.computeIfAbsent(caller, key -> nextOther--);
         }

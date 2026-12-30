@@ -81,8 +81,6 @@ final class AssistantTerminalTools {
 
     /** A tool of this class: the page is told where each call works. */
     abstract static class Tool implements AgentTool {
-        /** The terminals with a shell of adb's or root's open in them; it ends with the process, as they do. */
-        private static final java.util.Set<String> REACHING = java.util.concurrent.ConcurrentHashMap.newKeySet();
         @NonNull final AssistantTerminal terminal;
 
         Tool(@NonNull AssistantTerminal terminal) {
@@ -131,17 +129,7 @@ final class AssistantTerminalTools {
         /** What the words would do, whoever's terminal it is. */
         @NonNull
         private Risk judged(@NonNull String text, @NonNull JSONObject args, @NonNull ToolContext context) {
-            return BashRisk.typed(text, REACHING.contains(where(pane(args, context), context)), context);
-        }
-
-        private static String where(int pane, ToolContext context) {
-            return context.chatId + ":" + pane;
-        }
-
-        /** What was typed may have opened a shell that reaches past the app, or left it. */
-        void typedInto(@NonNull String text, int pane, @NonNull ToolContext context) {
-            if (BashRisk.opensReaching(text)) REACHING.add(where(pane, context));
-            else if (text.trim().matches("(?i)exit|logout|ctrl\\+d")) REACHING.remove(where(pane, context));
+            return BashRisk.typed(text, terminal.reaches(context.chatId, pane(args, context)), context);
         }
 
         /** What is typed, for {@link #asksEachTime}; empty where nothing is. */
@@ -255,7 +243,6 @@ final class AssistantTerminalTools {
                 boolean own = pane <= 0 || !called(args).isEmpty() || terminal.isShared(context.chatId, pane);
                 if (pane < 0) pane = terminal.openCalled(context.chatId, called(args), context.cancelled);
                 if (pane < 0) return ToolResult.error("No terminal could be opened, and nothing ran. Try again, or use bash.");
-                typedInto(command(args), pane, context);
                 return told(terminal.run(context.chatId, pane, command(args), !args.optBoolean("wait", true) ? START_WAIT_MS
                     : own ? COMMAND_WAIT_MS : PANE_WAIT_MS, context.cancelled), context);
             }
@@ -287,7 +274,6 @@ final class AssistantTerminalTools {
 
             @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
                 int pane = pane(args, context);
-                typedInto(text(args), pane, context);
                 return told(terminal.type(context.chatId, pane, keys(text(args)), context.cancelled), context);
             }
 

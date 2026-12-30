@@ -25,23 +25,26 @@ public final class LauncherctlCheck {
     static final String NOBODY = "Not run: it needs the person's yes, and no answer of yours is running to ask them in. "
         + "Run it yourself, in your next answer";
 
+    static final String NOT_NOW = "Not run: the launcher did not answer in time. Try again in a moment";
+
     private LauncherctlCheck() {
     }
 
     /** Why {@code caller} may not have launcherctl do what {@code words} say; null when it may. Off the main thread: it may wait for the user. */
     @Nullable
     static String refusal(@NonNull Context app, @NonNull String caller, @NonNull List<String> words, @Nullable String cwd,
-                                 @NonNull BooleanSupplier gone) {
-        AssistantShells shells = AssistantShells.shared();
-        if (caller.isEmpty() || shells.isPlaced(caller)) return null;
-        long owner = shells.ownerOf(caller);
-        long chatId = owner != 0L ? owner : AssistantBash.chatOf(caller);
-        if (chatId <= 0L) return null;
+                          @NonNull BooleanSupplier gone) {
+        if (caller.isEmpty()) return null;
+        AssistantShells.Behind behind = AssistantShells.shared().behind(caller);
+        if (behind == null) return NOT_NOW;
+        long chatId = behind.owner != 0L ? behind.owner : AssistantBash.chatOf(caller);
+        if (chatId <= 0L || behind.usersOwn) return null;
         String line = line(words);
         AssistantAgentTurn answer = AssistantAgentTurn.live(chatId);
-        if (answer != null) return answer.refuses(line, cwd, gone);
+        if (answer != null) return answer.refuses(line, cwd, behind.let, gone);
         Risk risk = BashRisk.of(line, false);
-        return risk == Risk.NEVER ? NEVER : new AssistantAgentSettings(app).mode().asks(risk) ? NOBODY : null;
+        return risk == Risk.NEVER ? NEVER
+            : risk.compareTo(behind.let) > 0 && new AssistantAgentSettings(app).mode().asks(risk) ? NOBODY : null;
     }
 
     /** The command as it would be typed. */
