@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_storage_title">Stockage</string>
+    <string name="assistant_storage_line">Ce qu’il garde sur ce téléphone.</string>
+    <string name="assistant_storage_total">L’Assistant utilise %1$s.</string>
+    <string name="assistant_storage_files">Fichiers créés dans les chats</string>
+    <string name="assistant_storage_chats">Chats</string>
+    <string name="assistant_storage_pictures">Images</string>
+    <string name="assistant_storage_output">Longues sorties</string>
+    <string name="assistant_storage_mostly_tools">La sortie des outils en prend la plus grande part.</string>
+    <string name="assistant_storage_none">Rien</string>
+    <string name="assistant_storage_keep">Garder la sortie des outils</string>
+    <string name="assistant_storage_keep_30">30 jours après la dernière utilisation du chat</string>
+    <string name="assistant_storage_keep_7">7 jours après la dernière utilisation du chat</string>
+    <string name="assistant_storage_keep_all">Jusqu’à ce que je la supprime</string>
+    <string name="assistant_storage_keep_note">Une fois par jour, quand le téléphone charge et n’est pas utilisé, l’ancienne sortie des outils est réduite à ses premières et dernières lignes. Vos questions, les réponses et vos fichiers restent. Les longues sorties partent après 7 jours, ou au-delà de 100 Mo.</string>
+    <string name="assistant_storage_keep_all_note">Rien n’est supprimé tout seul.</string>
+    <string name="assistant_storage_delete_data">Supprimer toutes les données de l’Assistant</string>
+    <string name="assistant_storage_delete_data_line">Les paramètres, les clés, la mémoire et les skills restent.</string>
+    <string name="assistant_storage_delete_data_title">Supprimer toutes les données de l’Assistant ?</string>
+    <string name="assistant_storage_delete_data_body">Chats : %1$s\nImages : %2$s\nLongues sorties : %3$s\n\nC’est irréversible.</string>
+    <string name="assistant_storage_files_stay">Les fichiers qui y ont été créés restent.</string>
+    <string name="assistant_storage_files_lede">Fichiers que l’Assistant a créés dans le dossier propre à un chat. Ils restent quand le chat est supprimé, sauf si vous choisissez de les supprimer aussi.</string>
+    <string name="assistant_storage_pictures_lede">Copies des images de vos chats. Les originaux ne sont pas ici.</string>
+    <string name="assistant_storage_output_lede">Quand un programme affiche plus que ce que le modèle peut lire, tout est enregistré ici.</string>
+    <string name="assistant_storage_nothing">Il n’y a rien ici.</string>
+    <string name="assistant_storage_gone">Chat supprimé</string>
+    <string name="assistant_storage_works">Travaille en ce moment</string>
+    <string name="assistant_storage_chat_stays">Le chat reste. C’est irréversible.</string>
+    <string name="assistant_storage_no_undo">C’est irréversible.</string>
+    <plurals name="assistant_storage_file_count">
+        <item quantity="one">%1$d fichier</item>
+        <item quantity="many">%1$d fichiers</item>
+        <item quantity="other">%1$d fichiers</item>
+    </plurals>
+    <plurals name="assistant_storage_picture_count">
+        <item quantity="one">%1$d image</item>
+        <item quantity="many">%1$d images</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_files_title">
+        <item quantity="one">Supprimer %1$d fichier ?</item>
+        <item quantity="many">Supprimer %1$d fichiers ?</item>
+        <item quantity="other">Supprimer %1$d fichiers ?</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_pictures_title">
+        <item quantity="one">Supprimer %1$d image ?</item>
+        <item quantity="many">Supprimer %1$d images ?</item>
+        <item quantity="other">Supprimer %1$d images ?</item>
+    </plurals>
+    <plurals name="assistant_storage_more_files">
+        <item quantity="one">et %1$d de plus</item>
+        <item quantity="many">et %1$d de plus</item>
+        <item quantity="other">et %1$d de plus</item>
+    </plurals>
+    <plurals name="assistant_delete_files_there">
+        <item quantity="one">Supprimer aussi %1$d fichier qui y a été créé (%2$s)</item>
+        <item quantity="many">Supprimer aussi les %1$d fichiers qui y ont été créés (%2$s)</item>
+        <item quantity="other">Supprimer aussi les %1$d fichiers qui y ont été créés (%2$s)</item>
+    </plurals>
+    <plurals name="assistant_delete_files_in_chats">
+        <item quantity="one">Supprimer aussi %1$d fichier créé dans les chats (%2$s)</item>
+        <item quantity="many">Supprimer aussi les %1$d fichiers créés dans les chats (%2$s)</item>
+        <item quantity="other">Supprimer aussi les %1$d fichiers créés dans les chats (%2$s)</item>
+    </plurals>
+    <string name="assistant_delete_files_uncounted">Supprimer aussi les fichiers qui y ont été créés</string>
+</resources>

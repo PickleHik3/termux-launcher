@@ -64,6 +64,7 @@ final class AssistantAgentRows {
         opens(page, "assistant_skills", AssistantSkillsFragment.class, R.string.assistant_skills_title);
         opens(page, "assistant_projects", AssistantProjectsFragment.class, R.string.assistant_projects_title);
         opens(page, "assistant_extensions", AssistantExtensionsFragment.class, R.string.assistant_extensions_title);
+        opens(page, "assistant_storage", AssistantStorageFragment.class, R.string.assistant_storage_title);
         Preference instructions = page.findPreference(KEY_INSTRUCTIONS);
         if (instructions != null) instructions.setOnPreferenceClickListener(row -> {
             editInstructions(context, () -> refresh(page));

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_storage_title">Almacenamiento</string>
+    <string name="assistant_storage_line">Lo que guarda en este teléfono.</string>
+    <string name="assistant_storage_total">El Asistente usa %1$s.</string>
+    <string name="assistant_storage_files">Archivos hechos en los chats</string>
+    <string name="assistant_storage_chats">Chats</string>
+    <string name="assistant_storage_pictures">Imágenes</string>
+    <string name="assistant_storage_output">Salidas largas</string>
+    <string name="assistant_storage_mostly_tools">La mayor parte es salida de las herramientas.</string>
+    <string name="assistant_storage_none">Nada</string>
+    <string name="assistant_storage_keep">Guardar la salida de las herramientas</string>
+    <string name="assistant_storage_keep_30">30 días desde el último uso del chat</string>
+    <string name="assistant_storage_keep_7">7 días desde el último uso del chat</string>
+    <string name="assistant_storage_keep_all">Hasta que yo la elimine</string>
+    <string name="assistant_storage_keep_note">Una vez al día, con el teléfono cargando y sin usar, la salida antigua de las herramientas se reduce a sus primeras y últimas líneas. Tus preguntas, las respuestas y tus archivos se quedan. Las salidas largas se van a los 7 días, o al pasar de 100 MB.</string>
+    <string name="assistant_storage_keep_all_note">Nada se elimina solo.</string>
+    <string name="assistant_storage_delete_data">Eliminar todos los datos del Asistente</string>
+    <string name="assistant_storage_delete_data_line">Los ajustes, las claves, la memoria y los skills se quedan.</string>
+    <string name="assistant_storage_delete_data_title">¿Eliminar todos los datos del Asistente?</string>
+    <string name="assistant_storage_delete_data_body">Chats: %1$s\nImágenes: %2$s\nSalidas largas: %3$s\n\nNo se puede deshacer.</string>
+    <string name="assistant_storage_files_stay">Los archivos hechos en ellos se quedan.</string>
+    <string name="assistant_storage_files_lede">Archivos que el Asistente hizo en la carpeta propia de un chat. Se quedan cuando se elimina el chat, salvo que elijas eliminarlos también.</string>
+    <string name="assistant_storage_pictures_lede">Copias de las imágenes de tus chats. Los originales no están aquí.</string>
+    <string name="assistant_storage_output_lede">Cuando un programa escribe más de lo que el modelo puede leer, todo se guarda aquí.</string>
+    <string name="assistant_storage_nothing">No hay nada aquí.</string>
+    <string name="assistant_storage_gone">Chat eliminado</string>
+    <string name="assistant_storage_works">Trabajando ahora</string>
+    <string name="assistant_storage_chat_stays">El chat se queda. No se puede deshacer.</string>
+    <string name="assistant_storage_no_undo">No se puede deshacer.</string>
+    <plurals name="assistant_storage_file_count">
+        <item quantity="one">%1$d archivo</item>
+        <item quantity="many">%1$d archivos</item>
+        <item quantity="other">%1$d archivos</item>
+    </plurals>
+    <plurals name="assistant_storage_picture_count">
+        <item quantity="one">%1$d imagen</item>
+        <item quantity="many">%1$d imágenes</item>
+        <item quantity="other">%1$d imágenes</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_files_title">
+        <item quantity="one">¿Eliminar %1$d archivo?</item>
+        <item quantity="many">¿Eliminar %1$d archivos?</item>
+        <item quantity="other">¿Eliminar %1$d archivos?</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_pictures_title">
+        <item quantity="one">¿Eliminar %1$d imagen?</item>
+        <item quantity="many">¿Eliminar %1$d imágenes?</item>
+        <item quantity="other">¿Eliminar %1$d imágenes?</item>
+    </plurals>
+    <plurals name="assistant_storage_more_files">
+        <item quantity="one">y %1$d más</item>
+        <item quantity="many">y %1$d más</item>
+        <item quantity="other">y %1$d más</item>
+    </plurals>
+    <plurals name="assistant_delete_files_there">
+        <item quantity="one">Eliminar también %1$d archivo hecho ahí (%2$s)</item>
+        <item quantity="many">Eliminar también los %1$d archivos hechos ahí (%2$s)</item>
+        <item quantity="other">Eliminar también los %1$d archivos hechos ahí (%2$s)</item>
+    </plurals>
+    <plurals name="assistant_delete_files_in_chats">
+        <item quantity="one">Eliminar también %1$d archivo hecho en los chats (%2$s)</item>
+        <item quantity="many">Eliminar también los %1$d archivos hechos en los chats (%2$s)</item>
+        <item quantity="other">Eliminar también los %1$d archivos hechos en los chats (%2$s)</item>
+    </plurals>
+    <string name="assistant_delete_files_uncounted">Eliminar también los archivos hechos ahí</string>
+</resources>

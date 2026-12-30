@@ -397,7 +397,29 @@ the list opens the older ones.
 - **Delete the older ones**: tap the trash can on the **History** page. The 15 newest stay.
 - **Undo a delete**: tap the message that shows at the top for a few seconds.
 
-To delete every chat, use **Delete all chats** at the end of **Settings › AI › Assistant**.
+When the Assistant made files in a chat, the question before it is deleted offers to delete them too. Leave that empty
+and the files stay in `~/.assistant/chats`. To delete every chat, use **Delete all chats** in
+[Storage](#see-and-free-the-room-the-assistant-takes).
+
+## See and free the room the Assistant takes
+<!-- asked: how much storage does the assistant use | the assistant takes too much space | delete the assistant's data without losing my settings | where are the files the assistant made | does the assistant delete old chats | free up space from ai chats -->
+
+**Settings › AI › Assistant › Storage** shows how much the Assistant keeps on your phone, in four kinds. Tap one to see
+which chats it comes from, the largest first, and tap a chat there to delete what it has.
+
+- **Files made in chats** are yours: only you delete them. They stay when a chat is deleted unless you tick them.
+- **Chats** are your questions, the answers, and what the Assistant's tools printed, which is most of it in a long chat.
+- **Pictures** are copies of the ones in your chats, and **Long output** is the whole of what a program printed when it
+  was too long for the model. Both go with their chat.
+
+**Keep tool output** says how long the printed text stays after a chat was last used: 30 days, 7 days, or until you
+delete it. After that its first and last lines stay. Your questions, the answers and your files are never shortened.
+Long output goes after 7 days, or earlier when all of it passes 100 MB. The launcher does this once a day, while the
+phone charges and nobody uses it. If you had the Assistant before this page came, it keeps everything until you choose.
+
+**Delete all Assistant data** deletes all four kinds, and asks about the files with a tick of their own. Your settings,
+sign-ins and keys, instructions, memory, skills, extensions, answers about projects, usage totals and AI models stay,
+and so does everything else in your home folder.
 
 ## Give the Assistant a terminal, a picture or a folder
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal | send a photo to the assistant | ask about a screenshot | make the assistant work in my project | does the assistant read AGENTS.md of my project -->

@@ -1,0 +1,195 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.termux.app.assistant.AssistantStorage.Kind;
+
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+
+/** What the Assistant keeps on the phone: counted, let go after its time, and deleted when the user says so. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class AssistantStorageTest {
+    private final File cache = ApplicationProvider.getApplicationContext().getCacheDir();
+    private final File db = new File(cache, "storage_" + System.nanoTime() + ".db");
+    private final File home = new File(cache, "home_" + System.nanoTime());
+    private final File pictures = new File(cache, "pictures_" + System.nanoTime());
+    private final AtomicLong clock = new AtomicLong(TimeUnit.DAYS.toMillis(100));
+    private final List<Integer> planned = new ArrayList<>();
+    private final AssistantChatStore store = new AssistantChatStore(db);
+    private final AssistantStorage storage = new AssistantStorage(store, home, pictures, id -> false);
+    private AssistantEngine engine;
+    private long chat;
+
+    @Before
+    public void setUp() {
+        engine = new AssistantEngine(store, (body, sink) -> null, () -> 4096, Runnable::run, Runnable::run, Runnable::run,
+            clock::get, null, new AssistantCards(), () -> "remote/model");
+        engine.setStorage(storage, planned::add);
+        chat = store.createChat(1);
+    }
+
+    @After
+    public void tearDown() {
+        store.close();
+    }
+
+    private File file(File root, String name, int bytes) throws Exception {
+        File file = new File(root, name);
+        assertTrue(file.getParentFile().isDirectory() || file.getParentFile().mkdirs());
+        Files.write(file.toPath(), new byte[bytes]);
+        return file;
+    }
+
+    private File made(long chat, String name, int bytes) throws Exception {
+        return file(home, ".assistant/chats/" + chat + "/" + name, bytes);
+    }
+
+    @Test
+    public void whatIsKeptIsCountedByKindAndChat() throws Exception {
+        long other = store.createChat(2);
+        store.appendMessage(chat, AssistantMessage.ROLE_USER, "Fix it", AssistantMessage.STATE_COMPLETE, 3);
+        store.appendAgentStep(chat, 1, "0123456789");
+        made(chat, "small.txt", 10);
+        for (int i = 1; i <= 6; i++) made(other, "deep/f" + i, 100 * i);
+        made(999, "left.txt", 50);
+        made(other, "../notes/mine.txt", 5000);
+        file(pictures, other + "/a.jpg", 7);
+        file(home, ".assistant/output/" + chat + "/1-bash-2.txt", 8);
+
+        AssistantStorage.Kept kept = storage.read();
+        assertEquals(2160, kept.bytes(Kind.FILES));
+        List<AssistantStorage.Item> files = kept.of(Kind.FILES);
+        assertEquals(Arrays.asList(other, 999L, chat), Arrays.asList(files.get(0).chatId, files.get(1).chatId, files.get(2).chatId));
+        assertEquals(6, files.get(0).files);
+        assertEquals(Arrays.asList("deep/f6", "deep/f5", "deep/f4", "deep/f3", "deep/f2"), files.get(0).largest);
+        assertEquals("", files.get(0).title);
+        assertNull(files.get(1).title);
+        assertEquals("Fix it", files.get(2).title);
+        assertEquals(7, kept.bytes(Kind.PICTURES));
+        assertEquals(8, kept.bytes(Kind.OUTPUT));
+        // A chat with nothing in it is a chat all the same.
+        assertEquals(2, kept.of(Kind.CHATS).size());
+        assertEquals(16, kept.bytes(Kind.CHATS));
+        assertTrue(kept.mostlyTools);
+        assertEquals(2160 + 7 + 8 + 16, kept.bytes());
+        assertEquals(1, storage.files(Collections.singleton(chat), Long.MAX_VALUE).files);
+        assertEquals(8, storage.files(null, Long.MAX_VALUE).files);
+    }
+
+    /** A project the chat linked to is not the chat's, and what a tool write-protected is. */
+    @Test
+    public void deletingWhatWasMadeFollowsNoLinkAndLeavesTheChatItsFolder() throws Exception {
+        File project = file(home, "project/main.c", 20);
+        File locked = made(chat, "go/pkg/mod/x.go", 30).getParentFile();
+        assertTrue(locked.setWritable(false));
+        Files.createSymbolicLink(new File(home, ".assistant/chats/" + chat + "/project").toPath(), project.getParentFile().toPath());
+
+        assertEquals(2, storage.files(Collections.singleton(chat), Long.MAX_VALUE).files);
+        storage.delete(Kind.FILES, chat);
+        assertTrue(project.exists());
+        assertEquals(0, new File(home, ".assistant/chats/" + chat).list().length);
+        // The chat itself is a link: that goes, and nothing behind it.
+        long linked = store.createChat(3);
+        Files.createSymbolicLink(new File(home, ".assistant/chats/" + linked).toPath(), project.getParentFile().toPath());
+        storage.deleteFiles(linked);
+        assertTrue(project.exists());
+        assertFalse(Files.isSymbolicLink(new File(home, ".assistant/chats/" + linked).toPath()));
+    }
+
+    @Test
+    public void aChatIsDeletedWithItsFilesOnlyWhenAsked() throws Exception {
+        File stays = made(chat, "a.txt", 1);
+        engine.deleteChat(chat, false);
+        assertNull(store.chat(chat));
+        assertTrue(stays.exists());
+
+        long other = store.createChat(2);
+        File goes = made(other, "b.txt", 1);
+        engine.deleteChat(other, true);
+        gone(goes.getParentFile());
+        assertTrue(stays.exists());
+    }
+
+    @Test
+    public void allOfItGoesWithTheFilesOfChatsDeletedBefore() throws Exception {
+        File before = made(77, "old.txt", 1), now = made(chat, "new.txt", 1);
+        File notes = file(home, ".assistant/chats/notes/mine.txt", 1), memory = file(home, ".assistant/memory.md", 1);
+        File picture = file(pictures, "77/a.jpg", 1), output = file(home, ".assistant/output/77/1-bash-1.txt", 1);
+        engine.deleteAllChats(false);
+        assertTrue(before.exists() && now.exists());
+        assertFalse(picture.exists() || output.exists());
+
+        long later = store.createChat(5);
+        File kept = made(later, "c.txt", 1);
+        engine.deleteAllChats(true);
+        gone(before.getParentFile());
+        gone(now.getParentFile());
+        gone(kept.getParentFile());
+        assertTrue(notes.exists() && memory.exists());
+    }
+
+    private static void gone(File file) throws Exception {
+        long until = System.currentTimeMillis() + 10_000;
+        while (file.exists() && System.currentTimeMillis() < until) Thread.sleep(10);
+        assertFalse(file.exists());
+    }
+
+    @Test
+    public void oldToolOutputKeepsItsEndsOnceItsTimeIsOver() throws Exception {
+        String lines = String.join("\n", Collections.nCopies(2000, "a line"));
+        String result = new JSONObject().put("role", "tool").put("tool_call_id", "a").put("content", lines).toString();
+        long recent = store.createChat(2);
+        for (long each : new long[] {chat, recent}) {
+            store.appendMessage(each, AssistantMessage.ROLE_USER, lines, AssistantMessage.STATE_COMPLETE,
+                each == chat ? 5 : clock.get() - TimeUnit.DAYS.toMillis(8));
+            store.appendAgentStep(each, 1, result);
+        }
+        File orphan = file(pictures, "77/a.jpg", 1);
+
+        // The user keeps everything.
+        engine.setKeepDays(0);
+        engine.cleanUp(() -> false);
+        assertEquals(result, store.agentSteps(chat).get(1L).get(0));
+        assertTrue(orphan.exists());
+
+        engine.setKeepDays(30);
+        assertEquals(Arrays.asList(0, 30), planned);
+        engine.cleanUp(() -> false);
+        String cut = new JSONObject(store.agentSteps(chat).get(1L).get(0)).getString("content");
+        assertTrue(cut, cut.length() < 2200 && cut.startsWith("a line\n") && cut.endsWith("\na line"));
+        assertEquals(result, store.agentSteps(recent).get(1L).get(0));
+        assertEquals(lines, store.messages(chat).get(0).text);
+        assertFalse(orphan.exists());
+        assertTrue(store.longSteps(Long.MAX_VALUE, 4000).equals(Collections.singletonList(recent)));
+
+        engine.setKeepDays(7);
+        engine.cleanUp(() -> true);
+        assertEquals(result, store.agentSteps(recent).get(1L).get(0));
+        engine.cleanUp(() -> false);
+        assertTrue(store.agentSteps(recent).get(1L).get(0).length() < 2500);
+    }
+}

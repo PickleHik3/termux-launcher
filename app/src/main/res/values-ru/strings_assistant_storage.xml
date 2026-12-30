@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_storage_title">Хранилище</string>
+    <string name="assistant_storage_line">Что он хранит на этом телефоне.</string>
+    <string name="assistant_storage_total">Ассистент занимает %1$s.</string>
+    <string name="assistant_storage_files">Файлы из чатов</string>
+    <string name="assistant_storage_chats">Чаты</string>
+    <string name="assistant_storage_pictures">Картинки</string>
+    <string name="assistant_storage_output">Длинный вывод</string>
+    <string name="assistant_storage_mostly_tools">Больше всего занимает вывод инструментов.</string>
+    <string name="assistant_storage_none">Нет</string>
+    <string name="assistant_storage_keep">Хранить вывод инструментов</string>
+    <string name="assistant_storage_keep_30">30 дней после последнего использования чата</string>
+    <string name="assistant_storage_keep_7">7 дней после последнего использования чата</string>
+    <string name="assistant_storage_keep_all">Пока я не удалю</string>
+    <string name="assistant_storage_keep_note">Раз в день, когда телефон заряжается и не используется, от старого вывода инструментов остаются первые и последние строки. Ваши вопросы, ответы и файлы остаются. Длинный вывод удаляется через 7 дней или когда его больше 100 МБ.</string>
+    <string name="assistant_storage_keep_all_note">Само ничего не удаляется.</string>
+    <string name="assistant_storage_delete_data">Удалить все данные Ассистента</string>
+    <string name="assistant_storage_delete_data_line">Настройки, ключи, память и навыки останутся.</string>
+    <string name="assistant_storage_delete_data_title">Удалить все данные Ассистента?</string>
+    <string name="assistant_storage_delete_data_body">Чаты: %1$s\nКартинки: %2$s\nДлинный вывод: %3$s\n\nЭто нельзя отменить.</string>
+    <string name="assistant_storage_files_stay">Созданные в них файлы останутся.</string>
+    <string name="assistant_storage_files_lede">Файлы, которые Ассистент создал в собственной папке чата. При удалении чата они остаются, если вы не решите удалить и их.</string>
+    <string name="assistant_storage_pictures_lede">Копии картинок из ваших чатов. Оригиналов здесь нет.</string>
+    <string name="assistant_storage_output_lede">Если программа вывела больше, чем модель может прочитать, весь вывод сохраняется здесь.</string>
+    <string name="assistant_storage_nothing">Здесь ничего нет.</string>
+    <string name="assistant_storage_gone">Удалённый чат</string>
+    <string name="assistant_storage_works">Сейчас работает</string>
+    <string name="assistant_storage_chat_stays">Чат останется. Это нельзя отменить.</string>
+    <string name="assistant_storage_no_undo">Это нельзя отменить.</string>
+    <plurals name="assistant_storage_file_count">
+        <item quantity="one">%1$d файл</item>
+        <item quantity="few">%1$d файла</item>
+        <item quantity="many">%1$d файлов</item>
+        <item quantity="other">%1$d файла</item>
+    </plurals>
+    <plurals name="assistant_storage_picture_count">
+        <item quantity="one">%1$d картинка</item>
+        <item quantity="few">%1$d картинки</item>
+        <item quantity="many">%1$d картинок</item>
+        <item quantity="other">%1$d картинки</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_files_title">
+        <item quantity="one">Удалить %1$d файл?</item>
+        <item quantity="few">Удалить %1$d файла?</item>
+        <item quantity="many">Удалить %1$d файлов?</item>
+        <item quantity="other">Удалить %1$d файла?</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_pictures_title">
+        <item quantity="one">Удалить %1$d картинку?</item>
+        <item quantity="few">Удалить %1$d картинки?</item>
+        <item quantity="many">Удалить %1$d картинок?</item>
+        <item quantity="other">Удалить %1$d картинки?</item>
+    </plurals>
+    <plurals name="assistant_storage_more_files">
+        <item quantity="one">и ещё %1$d</item>
+        <item quantity="few">и ещё %1$d</item>
+        <item quantity="many">и ещё %1$d</item>
+        <item quantity="other">и ещё %1$d</item>
+    </plurals>
+    <plurals name="assistant_delete_files_there">
+        <item quantity="one">Удалить и созданный там %1$d файл (%2$s)</item>
+        <item quantity="few">Удалить и созданные там %1$d файла (%2$s)</item>
+        <item quantity="many">Удалить и созданные там %1$d файлов (%2$s)</item>
+        <item quantity="other">Удалить и созданные там %1$d файла (%2$s)</item>
+    </plurals>
+    <plurals name="assistant_delete_files_in_chats">
+        <item quantity="one">Удалить и созданный в чатах %1$d файл (%2$s)</item>
+        <item quantity="few">Удалить и созданные в чатах %1$d файла (%2$s)</item>
+        <item quantity="many">Удалить и созданные в чатах %1$d файлов (%2$s)</item>
+        <item quantity="other">Удалить и созданные в чатах %1$d файла (%2$s)</item>
+    </plurals>
+    <string name="assistant_delete_files_uncounted">Удалить и созданные там файлы</string>
+</resources>

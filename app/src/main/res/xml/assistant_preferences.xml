@@ -140,10 +140,9 @@
 
     <PreferenceCategory app:key="assistant_chats_category">
         <Preference
-            app:key="tai_delete_all_chats"
-            app:title="@string/tai_delete_all_chats_title"
-            app:summary="@string/tai_chats_none"
-            app:enabled="false"
+            app:key="assistant_storage"
+            app:title="@string/assistant_storage_title"
+            app:summary="@string/assistant_storage_line"
             app:persistent="false"/>
     </PreferenceCategory>
 </PreferenceScreen>

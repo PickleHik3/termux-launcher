@@ -166,8 +166,8 @@ final class Conversation {
         default void chatBegun(long chatId) {
         }
 
-        /** A chat was deleted for good: what was kept for it goes. */
-        default void chatDeleted(long chatId) {
+        /** A chat was deleted for good: what was kept for it goes, and what was made in it when {@code files}. */
+        default void chatDeleted(long chatId, boolean files) {
         }
     }
 
@@ -398,6 +398,8 @@ final class Conversation {
     private Set<Long> deleted = Collections.emptySet();
     /** The one of them that was open, or -1. */
     private long deletedOpen = -1L;
+    /** What was made in them goes too, once they do. */
+    private boolean deletedFiles;
 
     Conversation(@NonNull Store store, @NonNull Runner runner, @NonNull Memory memory,
                  @NonNull IntSupplier windowTokens, @NonNull Executor io, @NonNull Executor main,
@@ -845,9 +847,13 @@ final class Conversation {
 
     // ------------------------------------------------------------------------ delete, undo
 
-    /** The chats leave the open page and the lists at once; the store keeps them until {@link #commitDelete()}. */
-    void delete(@NonNull Collection<Long> ids) {
+    /**
+     * The chats leave the open page and the lists at once; the store keeps them until {@link #commitDelete()}, and so
+     * does what was made in them, which goes with them when {@code files}.
+     */
+    void delete(@NonNull Collection<Long> ids, boolean files) {
         commitDelete();
+        deletedFiles = files;
         deleted = new LinkedHashSet<>(ids);
         boolean open = deleted.contains(chatId);
         deletedOpen = open ? chatId : -1L;
@@ -886,6 +892,7 @@ final class Conversation {
     /** Removes the chats waiting to be deleted from storage, for good. */
     void commitDelete() {
         final Set<Long> gone = deleted;
+        final boolean files = deletedFiles;
         if (gone.isEmpty()) return;
         deleted = Collections.emptySet();
         io.execute(() -> {
@@ -895,7 +902,7 @@ final class Conversation {
             }
             runner.setAside(gone, false);
         });
-        for (long id : gone) runner.chatDeleted(id);
+        for (long id : gone) runner.chatDeleted(id, files);
         loadRecent();
         changed(Change.LISTS);
     }

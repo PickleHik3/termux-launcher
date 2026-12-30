@@ -441,6 +441,12 @@
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
+        <!-- Once a day, on the charger and out of use: lets go what the Assistant's tools printed long ago. -->
+        <service
+            android:name=".app.assistant.AssistantCleanUp"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <service
             android:name=".app.launcher.data.LauncherCategorySortService"
             android:exported="false"

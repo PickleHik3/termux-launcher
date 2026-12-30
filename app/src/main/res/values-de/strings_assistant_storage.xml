@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_storage_title">Speicher</string>
+    <string name="assistant_storage_line">Was er auf diesem Handy aufbewahrt.</string>
+    <string name="assistant_storage_total">Der Assistent belegt %1$s.</string>
+    <string name="assistant_storage_files">In Chats erstellte Dateien</string>
+    <string name="assistant_storage_chats">Chats</string>
+    <string name="assistant_storage_pictures">Bilder</string>
+    <string name="assistant_storage_output">Lange Ausgaben</string>
+    <string name="assistant_storage_mostly_tools">Das meiste davon sind Ausgaben der Werkzeuge.</string>
+    <string name="assistant_storage_none">Nichts</string>
+    <string name="assistant_storage_keep">Ausgaben der Werkzeuge behalten</string>
+    <string name="assistant_storage_keep_30">30 Tage nach der letzten Nutzung eines Chats</string>
+    <string name="assistant_storage_keep_7">7 Tage nach der letzten Nutzung eines Chats</string>
+    <string name="assistant_storage_keep_all">Bis ich sie lösche</string>
+    <string name="assistant_storage_keep_note">Einmal am Tag, wenn das Handy lädt und nicht benutzt wird, werden ältere Ausgaben der Werkzeuge auf ihre ersten und letzten Zeilen gekürzt. Deine Fragen, die Antworten und deine Dateien bleiben. Lange Ausgaben gehen nach 7 Tagen oder über 100 MB.</string>
+    <string name="assistant_storage_keep_all_note">Von selbst wird nichts gelöscht.</string>
+    <string name="assistant_storage_delete_data">Alle Daten des Assistenten löschen</string>
+    <string name="assistant_storage_delete_data_line">Einstellungen, Schlüssel, Gedächtnis und Skills bleiben.</string>
+    <string name="assistant_storage_delete_data_title">Alle Daten des Assistenten löschen?</string>
+    <string name="assistant_storage_delete_data_body">Chats: %1$s\nBilder: %2$s\nLange Ausgaben: %3$s\n\nDas lässt sich nicht rückgängig machen.</string>
+    <string name="assistant_storage_files_stay">Die darin erstellten Dateien bleiben.</string>
+    <string name="assistant_storage_files_lede">Dateien, die der Assistent im eigenen Ordner eines Chats erstellt hat. Sie bleiben, wenn der Chat gelöscht wird, außer du wählst, sie mit zu löschen.</string>
+    <string name="assistant_storage_pictures_lede">Kopien der Bilder aus deinen Chats. Die Originale sind nicht hier.</string>
+    <string name="assistant_storage_output_lede">Gibt ein Programm mehr aus, als das Modell lesen kann, wird alles davon hier gespeichert.</string>
+    <string name="assistant_storage_nothing">Hier ist nichts.</string>
+    <string name="assistant_storage_gone">Gelöschter Chat</string>
+    <string name="assistant_storage_works">Arbeitet gerade</string>
+    <string name="assistant_storage_chat_stays">Der Chat bleibt. Das lässt sich nicht rückgängig machen.</string>
+    <string name="assistant_storage_no_undo">Das lässt sich nicht rückgängig machen.</string>
+    <plurals name="assistant_storage_file_count">
+        <item quantity="one">%1$d Datei</item>
+        <item quantity="other">%1$d Dateien</item>
+    </plurals>
+    <plurals name="assistant_storage_picture_count">
+        <item quantity="one">%1$d Bild</item>
+        <item quantity="other">%1$d Bilder</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_files_title">
+        <item quantity="one">%1$d Datei löschen?</item>
+        <item quantity="other">%1$d Dateien löschen?</item>
+    </plurals>
+    <plurals name="assistant_storage_delete_pictures_title">
+        <item quantity="one">%1$d Bild löschen?</item>
+        <item quantity="other">%1$d Bilder löschen?</item>
+    </plurals>
+    <plurals name="assistant_storage_more_files">
+        <item quantity="one">und %1$d weitere</item>
+        <item quantity="other">und %1$d weitere</item>
+    </plurals>
+    <plurals name="assistant_delete_files_there">
+        <item quantity="one">Auch die %1$d dort erstellte Datei löschen (%2$s)</item>
+        <item quantity="other">Auch die %1$d dort erstellten Dateien löschen (%2$s)</item>
+    </plurals>
+    <plurals name="assistant_delete_files_in_chats">
+        <item quantity="one">Auch die %1$d in Chats erstellte Datei löschen (%2$s)</item>
+        <item quantity="other">Auch die %1$d in Chats erstellten Dateien löschen (%2$s)</item>
+    </plurals>
+    <string name="assistant_delete_files_uncounted">Auch die dort erstellten Dateien löschen</string>
+</resources>

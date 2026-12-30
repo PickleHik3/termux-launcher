@@ -505,7 +505,7 @@ public class AssistantTerminalLoopTest {
     @Test
     public void allChatsDeletedWhileACommandWaitsLeavesTheAssistantFree() throws Exception {
         word = null;
-        whileAsked = engine::deleteAllChats;
+        whileAsked = () -> engine.deleteAllChats(false);
         replies.addAll(java.util.Arrays.asList(run("rm -r notes"), "never sent"));
         agent.activated(chat).addAll(AssistantTerminalTools.NAMES);
         assertTrue(engine.send(chat, "clean up"));
