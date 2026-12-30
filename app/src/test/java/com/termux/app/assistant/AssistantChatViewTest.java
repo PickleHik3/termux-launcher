@@ -475,6 +475,26 @@ public class AssistantChatViewTest {
         assertEquals(closed, said(chat, "cat <<E\nmore\nE"));
     }
 
+    /** Seen on a phone: over a bright wallpaper a card that is an edge alone cannot be read. */
+    @Test
+    public void whatIsAnEdgeStandsOnSolidGroundToo() {
+        AssistantRows.Context context = new AssistantRows.Context();
+        AssistantChatView chat = worked(ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "rm -r x", AssistantJob.State.REFUSED, ""), context);
+        ArrayList<View> found = new ArrayList<>();
+        chat.thread().findViewsWithText(found, "rm -r x", View.FIND_VIEWS_WITH_TEXT);
+        View card = found.get(0);
+        while (!(card.getBackground() instanceof AssistantGround)) card = (View) card.getParent();
+        assertEquals(255, android.graphics.Color.alpha(((AssistantGround) card.getBackground()).fill()));
+
+        Work work = new Work(2);
+        work.context.queued = java.util.Collections.singletonList(new AssistantEngine.Sent("and this?", java.util.Collections.emptyList()));
+        work.shows("Now.", false);
+        found.clear();
+        work.chat.thread().findViewsWithText(found, "and this?", View.FIND_VIEWS_WITH_TEXT);
+        android.graphics.drawable.GradientDrawable bubble = (android.graphics.drawable.GradientDrawable) found.get(0).getBackground();
+        assertEquals(255, android.graphics.Color.alpha(bubble.getColor().getDefaultColor()));
+    }
+
     /** Seen in a review: only a step that printed something could be opened, and the way to the terminal is under it. */
     @Test
     public void theNewestStepLeadsToTheTerminalWhateverItWas() {

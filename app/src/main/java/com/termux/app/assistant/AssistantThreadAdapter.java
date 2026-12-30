@@ -614,7 +614,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
-    /** What you sent while an answer is written: an outline until its model has it, and an × that takes it back. */
+    /** What you sent while an answer is written: its colour is at the edge alone until its model has it, and an × that takes it back. */
     private static final class QueuedHolder extends Holder {
         private final TextView text;
         private final TextView when;
@@ -663,7 +663,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             this.row = row;
             Context context = itemView.getContext();
             pictures.bind(row.pictures, actions::showPicture, p.surfaceHigh);
-            bubble.setColor(android.graphics.Color.TRANSPARENT);
+            bubble.setColor(p.bubble);
             bubble.setStroke(AssistantUi.dp(context, 1.5f), androidx.core.graphics.ColorUtils.setAlphaComponent(p.primary, 150));
             text.setTextColor(p.onSurface);
             text.setText(row.text);
@@ -1467,7 +1467,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 steps.getChildAt(i).setLayoutParams(at);
             }
 
-            if (r.opensUnder) under.accept(shown == 0 ? p.stepLook : ((StepView) steps.getChildAt(shown - 1)).look.fill);
+            if (r.opensUnder) under.accept(shown == 0 ? p.stepLook : ((StepView) steps.getChildAt(shown - 1)).fill);
 
             // An open terminal has it itself.
             boolean opens = !asking && (r.jobGoesTo != null || r.jobOpens && !r.jobLive && !r.opensUnder && looksIn);
@@ -1520,6 +1520,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             private final TextView state;
             private AssistantStepLook look;
             private boolean refused;
+            /** What it stands on, which what opens under it goes on with. */
+            private int fill;
 
             StepView(@NonNull Context context) {
                 super(context);
@@ -1546,6 +1548,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 printed.setPaddingRelative(in, 0, end, under);
                 state.setPaddingRelative(in, 0, end, under);
                 refused = step.state == AssistantJob.State.REFUSED;
+                fill = refused ? p.bubble : look.fill;
                 String output = refused ? "" : step.output.trim();
                 boolean longer = !step.builds() && step.command.trim().indexOf('\n') >= 0;
                 line.show(step, look, p, live, open, leads || longer || !output.isEmpty() || step.failed()
@@ -1570,10 +1573,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 state.setText(said);
             }
 
-            /** Where it stands in its answer. One that never ran has no more than an edge. */
+            /** Where it stands in its answer. One that never ran has its colour at the edge alone, on a ground like the answer's. */
             void stand(boolean starts, boolean ends, boolean opens) {
                 float[] radii = cardCorners(this, starts, ends, opens);
-                ground(this, refused ? android.graphics.Color.TRANSPARENT : look.fill,
+                ground(this, fill,
                     refused ? androidx.core.graphics.ColorUtils.setAlphaComponent(look.ink, 150) : 0, radii);
                 line.setBackground(pressed(this, radii));
             }

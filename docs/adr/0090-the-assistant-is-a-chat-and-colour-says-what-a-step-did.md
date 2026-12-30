@@ -27,6 +27,8 @@ three working mock-ups.
    No words on the card say it: "just a red will be enough" (the developer). TalkBack says it, and the icon differs,
    so colour is never alone. A red step stays in view when the others fold, and the fold has a mark for each step in
    its colour.
+   One that was not run has the answer's own ground, and its colour at the edge alone: the edge says that nothing
+   happened, the ground keeps it readable over any wallpaper.
 4. **A question is the card it will become.** It stands in the field in its step's colour, with Run in red where
    something is lost, and moves up into the chat once it is answered. The phone ticks once when a question comes while
    the page is in front.

@@ -485,6 +485,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (follow) chatView.followEnd();
         else chatView.updateJump();
         chatView.composer().setGenerating(snap.generatingHere);
+        if (!snap.beginning) chatView.composer().setSending(false);
         meter.show(snap.chatId, model == null ? null : model.defaultModel.modelId);
         renderShares();
         renderExtras(snap);
@@ -1167,6 +1168,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         attached = java.util.Collections.emptyList();
         renderExtras(conversation.snapshot());
         conversation.send(text, with);
+        // The field is empty already, and a new chat takes a moment: the microphone would flash there.
+        chatView.composer().setSending(conversation.snapshot().beginning);
     }
 
     @Override
