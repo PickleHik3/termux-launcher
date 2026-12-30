@@ -522,4 +522,84 @@ public class AgentLoopTest {
             transcript, context, (tool, args, risk) -> true, new AgentLoop.Listener() { }, changes);
         assertFalse(transcript.measured());
     }
+
+    private static final String PLAN = "{\"plan\":[{\"step\":\"Look\",\"status\":\"completed\"},{\"step\":\"Build\",\"status\":\"in_progress\"}]}";
+    private static final String DONE = "{\"plan\":[{\"step\":\"Look\",\"status\":\"completed\"},{\"step\":\"Build\",\"status\":\"completed\"}]}";
+    private static final String STANDS = "[Your plan, as you last sent it with update_plan]\n- completed: Look\n- in_progress: Build";
+
+    private static int count(String text, String part) {
+        return text.split(java.util.regex.Pattern.quote(part), -1).length - 1;
+    }
+
+    @Test
+    public void aPlanOutlivesTheSummariesOfTheChatWordForWordUntilItIsDone() throws Exception {
+        tools.add(new com.termux.app.assistant.agent.tools.PlanTool());
+        window = 12_000;
+        List<JSONObject> kept = new ArrayList<>();
+        transcript.keepWith(kept::add);
+        String[] questions = {"build it " + "a".repeat(15000), "go on " + "c".repeat(15000), "and on " + "d".repeat(15000), "last"};
+        java.util.function.Consumer<String> ask = question -> {
+            transcript.addUser(question);
+            try {
+                kept.add(new JSONObject().put("role", "user").put("content", question));
+            } catch (JSONException e) {
+                throw new AssertionError(e);
+            }
+        };
+        ask.accept(questions[0]);
+        replies.add(calls("update_plan", PLAN));
+        replies.add("Working " + "b".repeat(15000));
+        run(ApprovalMode.AUTO, 10);
+
+        // The first summary says nothing of the plan; the second is made of the first, with no newer plan between.
+        for (int i = 1; i <= 2; i++) {
+            ask.accept(questions[i]);
+            replies.add("Summary " + i + ".");
+            replies.add("More " + "e".repeat(15000));
+            run(ApprovalMode.AUTO, 10);
+            String sent = sent(bodies.size() - 1).getJSONObject(1).getString("content");
+            assertTrue(sent, sent.startsWith(AgentCompaction.SUMMARY + "Summary " + i + ".\n\n" + STANDS + "\n\n"));
+            assertEquals("said once", 1, count(sent, "Your plan, as you last"));
+            assertEquals("SYSTEM", sent(bodies.size() - 1).getJSONObject(0).getString("content"));
+        }
+        String writer = bodies.get(bodies.size() - 2).toString();
+        assertTrue(writer.contains("Summary 1."));
+        assertFalse("the summary's writer is not given what the app carries over", writer.contains("Your plan, as you last"));
+
+        AgentTranscript again = new AgentTranscript();
+        for (JSONObject each : kept) again.addKept(new JSONObject(each.toString()));
+        again.keepWith(null);
+        assertEquals(transcript.fit(100_000, 0, "m").messages.toString(), again.fit(100_000, 0, "m").messages.toString());
+
+        // Once all of it is done nothing stands any more.
+        ask.accept(questions[3]);
+        replies.add("Summary 3.");
+        replies.add(calls("update_plan", DONE));
+        replies.add("Done " + "f".repeat(30000));
+        run(ApprovalMode.AUTO, 10);
+        ask.accept("thanks " + "g".repeat(15000));
+        replies.add("Summary 4.");
+        replies.add("Welcome.");
+        run(ApprovalMode.AUTO, 10);
+        assertFalse(sent(bodies.size() - 1).toString().contains("Your plan, as you last"));
+    }
+
+    @Test
+    public void aPlanThatIsCutOrLeftOutIsSaidInThePrompt() throws Exception {
+        tools.add(new com.termux.app.assistant.agent.tools.PlanTool());
+        compaction = new AgentCompaction.Settings(false, 0, 0, 0);
+        transcript.addUser("build it");
+        replies.add(calls("update_plan", PLAN));
+        replies.add("Working.");
+        run(ApprovalMode.AUTO, 10);
+        // While the chat fits, the call itself is sent and nothing is said twice.
+        assertFalse(bodies.get(1).toString().contains("Your plan, as you last"));
+
+        window = 6000;
+        transcript.addUser("go on " + "a".repeat(14000));
+        replies.add("On it.");
+        run(ApprovalMode.AUTO, 10);
+        String system = sent(2).getJSONObject(0).getString("content");
+        assertTrue(system, system.endsWith("was left out.)\n\n" + STANDS));
+    }
 }

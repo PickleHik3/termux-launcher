@@ -13,6 +13,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 def call(name, **args):
     return {"call": (name, args)}
 
+def plan(done):
+    steps = ["Look at what is there", "Write the report, with a line for each part that was looked at and what came of it", "Check it"]
+    return [{"step": step, "status": "completed" if i < done else "in_progress" if i == done else "pending"}
+            for i, step in enumerate(steps)]
+
 SCRIPTS = {
     "check": [
         call("bash", command="echo hello from bash; pwd; command -v launcherctl; ls ~/.assistant; echo $PREFIX"),
@@ -81,6 +86,22 @@ SCRIPTS = {
     "bootloader": [
         call("bash", command="adb reboot bootloader"),
         "I could not do that myself.",
+    ],
+    # A checklist kept up to date over a job of several parts, slow enough to watch.
+    "plan": [
+        call("update_plan", plan=plan(0)),
+        call("bash", command="ls -la ~; sleep 3"),
+        call("bash", command="uname -a; sleep 3"),
+        call("update_plan", plan=plan(1)),
+        call("write", path="report.md", content="# Report\n\n- one\n- two\n"),
+        call("bash", command="wc report.md; sleep 3"),
+        call("bash", command="cat report.md; sleep 3"),
+        call("bash", command="sort report.md; sleep 3"),
+        call("bash", command="date; sleep 3"),
+        call("update_plan", plan=plan(2)),
+        call("bash", command="echo checked; sleep 4"),
+        call("update_plan", plan=plan(3)),
+        "The report is written and checked.",
     ],
     "skill": [
         call("write", path="~/.assistant/skills/photo-renamer/SKILL.md", content="---\nname: photo-renamer\n"

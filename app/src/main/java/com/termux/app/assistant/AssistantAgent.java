@@ -16,6 +16,7 @@ import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.knowledge.AgentMemory;
 import com.termux.app.assistant.agent.knowledge.ProjectTrust;
+import com.termux.app.assistant.agent.tools.PlanTool;
 import com.termux.app.assistant.agent.tools.RememberTool;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EditTool;
@@ -109,6 +110,7 @@ final class AssistantAgent {
         AssistantChatStore chats = AssistantChatStore.getInstance(app);
         AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats), new AgentMemory(home, chats::memoryOn));
         tools.add(new RememberTool(knowledge.memory()));
+        tools.add(new PlanTool());
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
         File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");

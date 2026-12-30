@@ -241,6 +241,20 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     out is not refused. A parameter a model or server refuses is left out and asked again. Not taken over from pi:
     `prompt_cache_key`, `phase` on messages, custom (grammar) tools and tool search. No subscription logins.
 
+30. **A longer job may have a checklist** (`PlanTool`, `update_plan`; asked for by the developer, 2026-12-30). Pi has none
+    built in, so §13 does not settle it. Codex and Claude Code each had one, and by now offer it only to older models or
+    where it is switched on: newer ones keep track without it, and its text and reminders take up the chat. What is left
+    for it to do here is to show the user where long work stands, and to outlive a summary. So it is one tool of Codex's
+    shape, the whole list with each call, its words of use in its description and none in the prompt, and nobody is
+    reminded of it. It is offered to every agent, since the app does not guess from a name what a model can do, and it
+    reads what other models call the same things.
+
+    Nothing is stored beside the chat: the newest call is the plan. The app, not the summary's writer, carries it over
+    word for word when the call is summed up (`AgentTool.standing`), until all of it is done; where a chat is cut to fit
+    instead, the prompt says it. On the page it is one line, "2/5 Write the tests", over the newest steps while the
+    answer works, which opens to the list; afterwards each stands as a quiet line where it was written, as a step does,
+    and is not counted as one.
+
 ## Consequences
 
 - `AssistantEngine` loses its online branches once the agent answers for those models; the guide

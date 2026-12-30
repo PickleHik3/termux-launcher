@@ -11,6 +11,7 @@ import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
 import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.assistant.agent.tools.PlanTool;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -174,7 +175,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         types = place != null && !AssistantTerminalTools.READ.equals(tool.name());
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
-            : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
+            : tool instanceof PlanTool ? AssistantJob.Kind.PLAN : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
         String said = tool.summary(args, context.get());
         become(job -> {
             stepOf.put(callId, job.steps.size());

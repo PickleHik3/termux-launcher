@@ -107,7 +107,14 @@ final class AssistantChatView extends LinearLayout {
         addView(band, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
 
         threadFrame = new FrameLayout(context);
-        adapter = new AssistantThreadAdapter(actions, palette, this::keepInPlace);
+        adapter = new AssistantThreadAdapter(actions, palette, (key, change, newest) -> {
+            if (!newest || !followsEnd()) {
+                keepInPlace(key, change);
+                return;
+            }
+            change.run();
+            followSoon();
+        });
         // What scrolls out under the face or the composer fades into the sheet, the thread's own padding too.
         class Thread extends RecyclerView implements Covered {
             Thread(@NonNull Context context) {
