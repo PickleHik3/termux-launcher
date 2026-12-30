@@ -481,6 +481,16 @@ public class AssistantShellsTest {
         }
     }
 
+    /** A question that stands for ten minutes takes none of the command's time, however much passes between two looks. */
+    @Test
+    public void aQuestionThatStandsLongTakesNoTimeAtAll() {
+        AssistantShells.OwnTime time = new AssistantShells.OwnTime(1_000);
+        assertEquals(1_100, time.at(1_100, false));
+        long now = 1_100;
+        for (int i = 0; i < 6_000; i++) assertEquals(1_100, time.at(now += 100 + i % 7, true));
+        assertEquals("and goes on after it", 1_200, time.at(now + 100, false));
+    }
+
     /** Each row is read once while it runs, and none is missed: neither what rushed by nor what wraps. */
     @Test
     public void aTextIsFoundInWhatAProgramPrintsAsItRuns() {

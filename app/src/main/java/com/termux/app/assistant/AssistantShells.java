@@ -807,15 +807,14 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (!Boolean.TRUE.equals(typed)) return Result.problem(cancelled.getAsBoolean() ? STOPPED : NOT_READY);
         if (shell.name != null) workedIn.put(chatId, new Worked(shell.name, shell.number));
         AssistantCommandEnd end = new AssistantCommandEnd(before, now(), patient);
-        long until = now() + timeoutMs, asked = 0L;
+        OwnTime time = new OwnTime(now());
+        long until = now() + timeoutMs;
         while (true) {
-            long looked = now();
             boolean slept = sleep(LOOK_MS);
             AssistantCommandEnd.Look is = look(shell);
             if (is == null || !is.alive) return closing(shell, PRINTED_ROWS);
-            // What the user takes to answer a question of its launcherctl is no time of the command's.
-            if (asksUser(chatId)) asked += now() - looked;
-            switch (end.at(is, now() - asked)) {
+            long at = time.at(now(), asksUser(chatId));
+            switch (end.at(is, at)) {
                 case ENDED:
                     // "su" that was refused leaves no shell of root's behind.
                     if (!reached && front != null && front.equals(onMain(() -> frontOf(shell)))) shell.reaching = false;
@@ -833,8 +832,26 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 case RUNNING:
                     return leftRunning(shell, command, before, cancelled);
                 default:
-                    if (!slept || cancelled.getAsBoolean() || now() - asked >= until) return leftRunning(shell, command, before, cancelled);
+                    if (!slept || cancelled.getAsBoolean() || at >= until) return leftRunning(shell, command, before, cancelled);
             }
+        }
+    }
+
+    /**
+     * The time as a command has it: what the user takes to answer a question of its launcherctl is none of it. Each
+     * look counts from the one before, so nothing between two of them adds up while a question stands for minutes.
+     */
+    static final class OwnTime {
+        private long asked, last;
+
+        OwnTime(long nowMs) {
+            last = nowMs;
+        }
+
+        long at(long nowMs, boolean asks) {
+            if (asks) asked += nowMs - last;
+            last = nowMs;
+            return nowMs - asked;
         }
     }
 
@@ -1406,10 +1423,11 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     /** Waits until what runs in {@code pane} has ended, has a question, or printed {@code text} (null for none), or {@code waitMs}. */
     @NonNull
     Came awaitCalled(long owner, int pane, @Nullable String text, long waitMs, @NonNull BooleanSupplier cancelled) {
-        long until = now() + waitMs, asked = 0L, askedAt = 0L;
+        OwnTime time = new OwnTime(now());
+        long until = now() + waitMs, askedAt = 0L;
         AssistantTextWatch watch = text == null ? null : new AssistantTextWatch(text);
         while (true) {
-            long looked = now(), answered = askedAt;
+            long answered = askedAt;
             Came came = onMain(() -> {
                 Shell shell = running(owner, pane);
                 if (shell == null) return Came.GONE;
@@ -1422,11 +1440,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             });
             boolean asks = asksUser(owner);
             if (came != null && came != Came.TIME && !(asks && came == Came.ASKS)) return came;
-            if (now() - asked >= until || cancelled.getAsBoolean() || !sleep(LOOK_MS)) return Came.TIME;
-            if (asks) {
-                askedAt = now();
-                asked += askedAt - looked;
-            }
+            if (time.at(now(), asks) >= until || cancelled.getAsBoolean() || !sleep(LOOK_MS)) return Came.TIME;
+            if (asks) askedAt = now();
         }
     }
 

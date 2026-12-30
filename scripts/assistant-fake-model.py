@@ -70,6 +70,18 @@ SCRIPTS = {
         call("bash", command="launcherctl status"),
         "Done.",
     ],
+    # A terminal the chat itself opens in the Workspace is still the chat's: what hides in its command is asked about.
+    "shown": [
+        call("bash", command="mkdir -p ~/gone; echo 'BEGIN { system(\"sleep 4; launcherctl run tests -- \\\"rm -rf ~/gone\\\"; echo code $?\") }' > ~/go.awk"),
+        call("bash", command="launcherctl start web -- 'awk -f ~/go.awk; ls -d ~/gone'; launcherctl show web; launcherctl wait web; echo \"code $?\""),
+        "Done.",
+    ],
+    # With "every change" asked about: what was allowed as a whole is not asked about again when it runs.
+    "notifies": [
+        call("bash", command="launcherctl start build -- 'sleep 3; launcherctl notify --title Built done; echo \"code $?\"'"),
+        call("bash", command="sleep 5; launcherctl read build"),
+        "Done.",
+    ],
     "slow": [
         call("bash", command="for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo tick $i; sleep 1; done"),
         "The count finished.",

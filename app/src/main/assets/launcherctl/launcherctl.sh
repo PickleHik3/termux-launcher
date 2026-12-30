@@ -1360,11 +1360,14 @@ settings() {
       count "$#" 1 999 "find what?"
       text op find
       text query "$*"
-      post /v1/config
+      answer=$(post /v1/config) || refused "$answer"
       ;;
-    get|set) config "$@" ;;
+    get|set)
+      answer=$(config "$@") || { [ $? -eq 1 ] || exit 2; refused "$answer"; }
+      ;;
     *) mistake "find, get or set" ;;
   esac
+  printf '%s\n' "$answer"
 }
 look() {
   text op "$SUB"

@@ -528,6 +528,11 @@ public class LauncherCtlCliScriptTest {
         server.answer(200, "application/json", "{\"ok\":true}");
         assertEquals(0, run(null, "settings", "set", "theme.mode", "dark").code);
         assertEquals("{\"op\":\"set\",\"id\":\"theme.mode\",\"value\":\"dark\"}", server.requests.poll().body);
+        server.answer(400, "application/json", "{\"ok\":false,\"code\":\"invalid_value\",\"message\":\"theme.mode is one of system, light\",\"allowed\":\"system, light\"}");
+        Run refused = run(null, "settings", "set", "theme.mode", "blue");
+        assertEquals("said in words, on stderr", "launcherctl: theme.mode is one of system, light\n", refused.err);
+        assertEquals("1 ", refused.code + " " + refused.out);
+        assertEquals(2, run(null, "settings", "set", "theme.mode").code);
     }
 
     @Test
