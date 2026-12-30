@@ -26,7 +26,7 @@ it works is a round Stop button and no more.
    uses Android's `UiAutomation`, asks the app for the tap or touches the screen where that does not do, and lets go
    of the screen 20 seconds after the last step. No accessibility service: it would have to be switched on for good.
 5. **Asked about each time, in every mode**: what sends, calls, buys, deletes or changes a setting. The app's own
-   words on the button decide, in 18 languages (`phone-words.txt`), then the app's internal name for it, then what
+   words on the button decide, in 18 languages (`act-words.txt`), then the app's internal name for it, then what
    the model says. The model can add to a judgement and never take from it. In Android's settings every switch,
    slider and button counts. The yes is for that one thing: the element, the row it stands in and what is written in
    the fields must be the same when it is pressed, and the whole screen when the user touched it meanwhile or the

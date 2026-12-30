@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.act.Effect;
 import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
@@ -71,7 +72,7 @@ public final class PhoneTool implements AgentTool {
         @NonNull String waits();
 
         /** What a press does in {@code app}; "" for nothing. */
-        @NonNull String does(@NonNull PhoneRules.Effect effect, @NonNull String app);
+        @NonNull String does(@NonNull Effect effect, @NonNull String app);
     }
 
     private final PhoneControl phone;
@@ -276,11 +277,11 @@ public final class PhoneTool implements AgentTool {
 
     /** What the call leads to; never NONE where the user is to be asked. */
     @NonNull
-    private PhoneRules.Effect effect(@NonNull JSONObject args, @NonNull ToolContext context) {
+    private Effect effect(@NonNull JSONObject args, @NonNull ToolContext context) {
         PhoneScreen screen = phone.screen(context.chatId);
-        if (screen == null) return PhoneRules.Effect.NONE;
+        if (screen == null) return Effect.NONE;
         PhoneRules.App app = phone.apps.of(screen.app);
-        PhoneRules.Effect said = phone.rules.said(args.optString("does"), args.optString("what"));
+        Effect said = phone.rules.acts.said(args.optString("does"), args.optString("what"));
         switch (args.optString("action")) {
             case TAP:
             case HOLD:
@@ -292,7 +293,7 @@ public final class PhoneTool implements AgentTool {
             case SCROLL:
                 return phone.rules.scroll(screen, args.has("element") ? screen.node(args.optInt("element", -1)) : null, app, said);
             default:
-                return PhoneRules.Effect.NONE;
+                return Effect.NONE;
         }
     }
 
@@ -302,7 +303,7 @@ public final class PhoneTool implements AgentTool {
             return found.name != null && phone.isOpened(context.chatId, found.name) ? Risk.READ : Risk.ALWAYS;
         }
         // Moving about in an app the user has opened to this chat is what their yes was for.
-        return effect(args, context) == PhoneRules.Effect.NONE ? Risk.READ : Risk.ALWAYS;
+        return effect(args, context) == Effect.NONE ? Risk.READ : Risk.ALWAYS;
     }
 
     /** The first line is what is done; what follows is what the user has to know before they say yes. */
@@ -339,9 +340,9 @@ public final class PhoneTool implements AgentTool {
 
     /** {@code line}, and under it what that does and, where it may send something, what is {@code written} for it. */
     private String asked(String line, JSONObject args, ToolContext context, String app, String written) {
-        PhoneRules.Effect effect = effect(args, context);
-        if (effect == PhoneRules.Effect.NONE) return line;
-        return line + "\n" + words.does(effect, app) + (written.isEmpty() || effect != PhoneRules.Effect.SENDS ? "" : "\n\n" + written);
+        Effect effect = effect(args, context);
+        if (effect == Effect.NONE) return line;
+        return line + "\n" + words.does(effect, app) + (written.isEmpty() || effect != Effect.SENDS ? "" : "\n\n" + written);
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
@@ -376,7 +377,7 @@ public final class PhoneTool implements AgentTool {
             case HOLD:
                 Spot spot = screen == null ? null : spot(args, screen);
                 if (spot == null) return ToolResult.error("It is gone. Look again.");
-                request.put("do", action).put("exact", effect(args, context) != PhoneRules.Effect.NONE);
+                request.put("do", action).put("exact", effect(args, context) != Effect.NONE);
                 if (spot.x < 0) request.put("node", java.util.Objects.requireNonNull(spot.node).number);
                 else request.put("x", spot.x).put("y", spot.y).put("drawn", !spot.sees.isEmpty());
                 break;
@@ -385,11 +386,11 @@ public final class PhoneTool implements AgentTool {
                 break;
             case ENTER:
                 PhoneScreen.Node field = screen == null ? null : screen.focused();
-                request.put("do", ENTER).put("exact", effect(args, context) != PhoneRules.Effect.NONE);
+                request.put("do", ENTER).put("exact", effect(args, context) != Effect.NONE);
                 if (field != null) request.put("node", field.number);
                 break;
             case SCROLL:
-                request.put("do", SCROLL).put("to", args.optString("to", "down")).put("exact", effect(args, context) != PhoneRules.Effect.NONE);
+                request.put("do", SCROLL).put("to", args.optString("to", "down")).put("exact", effect(args, context) != Effect.NONE);
                 if (args.has("element")) request.put("node", args.optInt("element", -1));
                 break;
             case BACK:

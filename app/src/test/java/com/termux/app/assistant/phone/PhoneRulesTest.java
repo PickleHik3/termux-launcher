@@ -7,7 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
-import com.termux.app.assistant.phone.PhoneRules.Effect;
+import com.termux.app.assistant.act.Effect;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -21,7 +21,7 @@ public class PhoneRulesTest {
 
     @Before
     public void setUp() throws Exception {
-        rules = new PhoneRules(PhoneFixtures.words(), "com.termux");
+        rules = new PhoneRules(PhoneFixtures.acts(), "com.termux");
     }
 
     private Effect press(PhoneRules.App app, Effect said, org.json.JSONObject... nodes) throws Exception {
@@ -102,10 +102,10 @@ public class PhoneRulesTest {
 
     @Test
     public void theModelsWordCanOnlyAddAQuestion() {
-        assertEquals(Effect.SENDS, rules.said("send", ""));
-        assertEquals("nearly the word", Effect.BUYS, rules.said("buys", ""));
-        assertEquals("by what it calls the thing", Effect.DELETES, rules.said("nothing", "Delete chat"));
-        assertEquals(Effect.NONE, rules.said("nothing", "Photos"));
+        assertEquals(Effect.SENDS, rules.acts.said("send", ""));
+        assertEquals("nearly the word", Effect.BUYS, rules.acts.said("buys", ""));
+        assertEquals("by what it calls the thing", Effect.DELETES, rules.acts.said("nothing", "Delete chat"));
+        assertEquals(Effect.NONE, rules.acts.said("nothing", "Photos"));
     }
 
     /** What stands on the card of a question is what goes out. */
