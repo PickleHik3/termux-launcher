@@ -62,6 +62,14 @@ SCRIPTS = {
         call("bash", command="awk -f go.awk; ls -d ~/gone"),
         "Done.",
     ],
+    # The same from a terminal that is not waited for: the question has to outlast the call's second and a half.
+    "late": [
+        call("bash", command="mkdir -p ~/gone; echo 'BEGIN { system(\"launcherctl run tests -- \\\"rm -rf ~/gone\\\"; echo code $?\") }' > ~/go.awk"),
+        call("tool_search", query="interactive terminal"),
+        call("terminal_run", command="awk -f ~/go.awk; ls -d ~/gone", name="build", wait=False),
+        call("bash", command="launcherctl status"),
+        "Done.",
+    ],
     "slow": [
         call("bash", command="for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo tick $i; sleep 1; done"),
         "The count finished.",
