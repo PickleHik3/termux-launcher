@@ -29,8 +29,11 @@ final class SkillLibrary {
     private static final int MOST_ENTRIES = 2000;
     private static final Pattern NAME = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
 
-    /** Files keep their time in steps of up to 10 ms: a second change within one leaves it as the first did. */
-    private static final long TIME_STEP_MS = 50;
+    /**
+     * A file's time moves in steps, some milliseconds on Linux and a whole second as Android before 14 tells it: a second
+     * change within one leaves it as the first did.
+     */
+    private static final long TIME_STEP_MS = 1_100;
 
     /** What a root held, and the times of all it was found by. */
     private static final class Scan {
