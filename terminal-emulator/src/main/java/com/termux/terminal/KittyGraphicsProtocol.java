@@ -304,7 +304,8 @@ final class KittyGraphicsProtocol {
                 return null;
             }
             if (command.format != 100
-                && !frameRectFits(entry, command.srcX, command.srcY, command.width, command.height)) {
+                && !frameRectFits(entry.width, entry.height, command.srcX, command.srcY,
+                    command.width, command.height)) {
                 reply(command, "EINVAL:frame rectangle out of bounds", true, false);
                 return null;
             }
@@ -345,9 +346,9 @@ final class KittyGraphicsProtocol {
         appendChunk(target, command, payload);
     }
 
-    private static boolean frameRectFits(KittyImageStore.Entry entry, int x, int y, int w, int h) {
+    private static boolean frameRectFits(int imageWidth, int imageHeight, int x, int y, int w, int h) {
         return x >= 0 && y >= 0 && w > 0 && h > 0
-            && (long) x + w <= entry.width && (long) y + h <= entry.height;
+            && (long) x + w <= imageWidth && (long) y + h <= imageHeight;
     }
 
     private void appendChunk(Upload target, Command chunkCommand, String payload) {
@@ -380,11 +381,18 @@ final class KittyGraphicsProtocol {
     private void dispatchCompleted(Upload target) {
         byte[] transmitted = target.data.toByteArray();
         if (target.command.medium != 'd') {
+            if (target.command.action == 'f') {
+                File taken = takeFrameFile(target.command, transmitted);
+                if (taken != null) {
+                    submitFrame(target.command, null, taken);
+                    return;
+                }
+            }
             transmitted = readTransmissionFile(target.command, transmitted, false);
             if (transmitted == null) return; // readTransmissionFile already answered.
         }
         if (target.command.action == 'f') {
-            submitFrame(target.command, transmitted);
+            submitFrame(target.command, transmitted, null);
         } else if (target.command.format == 100) {
             submitPng(target.command, transmitted);
         } else {
@@ -424,48 +432,67 @@ final class KittyGraphicsProtocol {
         // unsafe path is read and left alone rather than refused: only a file written for this
         // protocol, in a temporary directory, is ever deleted.
         boolean deletable = command.medium == 't' && isProtocolTempFile(file);
-        byte[] data = null;
-        String error = null;
+        // Runs on the terminal thread, inside Terminal.append: named so a trace shows what a t=f
+        // frame costs there.
+        Trace.beginSection("Kitty.fileRead");
         try {
-            if (!file.isFile()) {
-                error = "EBADF:cannot read transmission file";
-            } else {
-                long length = file.length();
-                long offset = command.fileOffset;
-                long wanted = command.fileSize > 0
-                    ? Math.min((long) command.fileSize, Math.max(0, length - offset))
-                    : Math.max(0, length - offset);
-                if (offset < 0 || offset > length || wanted <= 0) {
-                    error = "EINVAL:file transmission window is empty";
-                } else if (wanted > MAX_TRANSMITTED_BYTES) {
-                    error = "ENOSPC:image exceeds transmission limit";
-                } else {
-                    data = new byte[(int) wanted];
-                    // Runs on the terminal thread, inside Terminal.append: named so a trace shows
-                    // what a t=f frame costs there.
-                    Trace.beginSection("Kitty.fileRead");
-                    try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
-                        input.seek(offset);
-                        input.readFully(data);
-                    } finally {
-                        Trace.endSection();
-                    }
-                    traceFileBytes(wanted);
-                }
-            }
-        } catch (IOException | RuntimeException | OutOfMemoryError e) {
-            data = null;
-            error = "EBADF:cannot read transmission file";
+            return readFileWindow(command, file);
+        } catch (UnusableFile e) {
+            reply(command, e.getMessage(), true, always);
+            return null;
         } finally {
+            Trace.endSection();
             // Deleted whether or not it could be read: the client handed the file over.
-            if (deletable) //noinspection ResultOfMethodCallIgnored
-                file.delete();
+            if (deletable) KittyTempFiles.delete(file);
         }
-        if (data == null) {
-            reply(command, error, true, always);
+    }
+
+    /**
+     * The file of a {@code t=t} animation frame, taken off its path and not read yet: a GIF names a
+     * hundred files at once, and unread they cost nothing while they wait for their turn. Null when
+     * the frame has to be read here like any other transmission.
+     */
+    @Nullable
+    private static File takeFrameFile(Command command, byte[] pathBytes) {
+        if (command.medium != 't') return null;
+        try {
+            File file = new File(new String(pathBytes, StandardCharsets.UTF_8)).getCanonicalFile();
+            return isProtocolTempFile(file) ? KittyTempFiles.take(file) : null;
+        } catch (IOException | SecurityException e) {
             return null;
         }
-        return data;
+    }
+
+    /** A transmission file that gives no data; the message is the reply. */
+    private static final class UnusableFile extends Exception {
+        UnusableFile(String reply) {
+            super(reply);
+        }
+    }
+
+    /** The bytes of {@code file} that {@code O=} and {@code S=} ask for. */
+    private static byte[] readFileWindow(Command command, File file) throws UnusableFile {
+        try {
+            if (!file.isFile()) throw new UnusableFile("EBADF:cannot read transmission file");
+            long length = file.length();
+            long offset = command.fileOffset;
+            long wanted = command.fileSize > 0
+                ? Math.min((long) command.fileSize, Math.max(0, length - offset))
+                : Math.max(0, length - offset);
+            if (offset < 0 || offset > length || wanted <= 0)
+                throw new UnusableFile("EINVAL:file transmission window is empty");
+            if (wanted > MAX_TRANSMITTED_BYTES)
+                throw new UnusableFile("ENOSPC:image exceeds transmission limit");
+            byte[] data = new byte[(int) wanted];
+            try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
+                input.seek(offset);
+                input.readFully(data);
+            }
+            traceFileBytes(wanted);
+            return data;
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            throw new UnusableFile("EBADF:cannot read transmission file");
+        }
     }
 
     private static final java.util.concurrent.atomic.AtomicLong FILE_BYTES_READ =
@@ -1128,173 +1155,202 @@ final class KittyGraphicsProtocol {
     }
 
     /**
-     * Frame data transmission ({@code a=f}): decode off-thread, resolve the base canvas on the
-     * update thread strictly after earlier decodes have landed, compose off-thread, commit. The
+     * One command on an image's frames. Each may build on the frame before it, so they run in the
+     * order they came, one at a time, and a number in one always means a frame that is in the store.
+     */
+    private interface FrameTurn {
+        /** On the update thread. True when it goes on elsewhere and calls {@link #runFrameTurns} at its end. */
+        boolean start();
+
+        /** Its terminal closed before its turn came. */
+        default void drop() {}
+    }
+
+    private final java.util.ArrayDeque<FrameTurn> frameTurns = new java.util.ArrayDeque<>();
+    private boolean frameTurnTaken;
+
+    private void inFrameTurn(FrameTurn turn) {
+        frameTurns.add(turn);
+        if (!frameTurnTaken) runFrameTurns();
+    }
+
+    private void runFrameTurns() {
+        frameTurnTaken = false;
+        while (!frameTurnTaken) {
+            FrameTurn turn = frameTurns.poll();
+            if (turn == null) return;
+            // Set first: a turn whose worker answers at once has run the ones behind it by the time
+            // start() returns.
+            frameTurnTaken = true;
+            if (!turn.start()) frameTurnTaken = false;
+        }
+    }
+
+    /**
+     * Frame data transmission ({@code a=f}): in its turn, decode and compose off-thread, commit. The
      * canvas is a previous frame's pixels ({@code c=}), the frame being edited ({@code r=}), or a
      * solid {@code Y=} colour; {@code X=1} replaces instead of alpha blending, and {@code z} is
-     * the frame gap (positive milliseconds, negative gapless, absent defaults to 40 ms).
+     * the frame gap (positive milliseconds, negative gapless, absent defaults to 40 ms). The data is
+     * in {@code data}, or still in {@code file}, which is this frame's to delete.
      */
-    private void submitFrame(Command command, byte[] data) {
+    private void submitFrame(Command command, @Nullable byte[] data, @Nullable File file) {
         final long id = store.resolveId(command.imageId, command.number);
-        KittyImageStore.Entry initial = id == 0 ? null : store.get(id);
-        if (initial == null) {
+        final KittyImageStore.Entry entry = id == 0 ? null : store.get(id);
+        final int transmittedBytes = data == null ? 0 : data.length;
+        if (entry == null) {
+            if (file != null) KittyTempFiles.deleteLater(file);
             reply(command, "ENOENT:image not found", true, false);
             return;
         }
         // r selects an existing frame to edit; anything else appends a new frame, as kitty does.
-        final int frameCountAtAccept = KittyImageStore.frameCount(initial);
-        final int editNumber = (command.displayRows >= 1 && command.displayRows <= frameCountAtAccept)
-            ? command.displayRows : 0;
+        final int newest = entry.lastFrameNumber + entry.pendingFrames;
+        final boolean appends = command.displayRows < 1 || command.displayRows > newest;
         // Only the count is decided here. The byte quota is settled at commit, where the pixels are
         // actually allocated and where a full quota can thin this animation instead of refusing the
         // rest of it — a queued frame holds nothing but its compressed payload, which
-        // MAX_TRANSMITTED_BYTES already bounds.
-        if (editNumber == 0 && store.wouldExceedFrameCount(initial)) {
-            reply(command, "ENOSPC:frame store is full", true, false, id);
+        // MAX_TRANSMITTED_BYTES already bounds, or a file it has not read.
+        String refusal = appends && store.wouldExceedFrameCount(entry) ? "ENOSPC:frame store is full"
+            : decodeBytesInFlight + transmittedBytes > MAX_TRANSMITTED_BYTES
+                ? "ENOSPC:too much image data pending" : null;
+        if (refusal != null) {
+            if (file != null) KittyTempFiles.deleteLater(file);
+            // The client goes on counting: kitten sends a whole GIF without listening for replies.
+            if (appends) inFrameTurn(() -> {
+                entry.lastFrameNumber++;
+                return false;
+            });
+            reply(command, refusal, true, false, id);
             return;
         }
-        if (decodeBytesInFlight + data.length > MAX_TRANSMITTED_BYTES) {
-            reply(command, "ENOSPC:too much image data pending", true, false, id);
-            return;
-        }
-        // The gate above passed, so this frame now owns that slice of the quota until it commits
-        // or fails. Every return below releases it exactly once; an edit replaces pixels in place
-        // and so costs nothing new.
-        final boolean reservedFrame = editNumber == 0;
-        if (reservedFrame) store.reserveFrame(initial);
-        final int transmittedBytes = data.length;
+        // The gate above passed, so this frame now owns that slice of the count until its turn ends.
+        if (appends) store.reserveFrame(entry);
         decodeBytesInFlight += transmittedBytes;
+        inFrameTurn(new FrameTurn() {
+            private boolean waitedForRoot;
 
-        decoder.execute(() -> {
-            int[] pixels = null;
-            int pixelsWidth = 0;
-            int pixelsHeight = 0;
-            String error = null;
-            try {
-                if (command.format == 100) {
-                    BitmapFactory.Options options = new BitmapFactory.Options();
-                    options.inPreferredConfig = Bitmap.Config.ARGB_8888;
-                    Bitmap decoded = BitmapFactory.decodeByteArray(data, 0, data.length, options);
-                    if (decoded == null) throw new IllegalArgumentException("PNG decode failed");
-                    pixelsWidth = decoded.getWidth();
-                    pixelsHeight = decoded.getHeight();
-                    pixels = new int[pixelsWidth * pixelsHeight];
-                    decoded.getPixels(pixels, 0, pixelsWidth, 0, 0, pixelsWidth, pixelsHeight);
-                    decoded.recycle();
-                } else {
-                    byte[] raw = command.compression == 'z'
-                        ? inflate(data, (long) command.width * command.height * (command.format / 8))
-                        : data;
-                    pixels = rawPixelsToArgb(raw, command.width, command.height, command.format);
-                    pixelsWidth = command.width;
-                    pixelsHeight = command.height;
+            @Override public boolean start() {
+                if (entry.bitmap == null && !waitedForRoot && store.get(id) == entry) {
+                    // The root is still on the worker: come back behind it.
+                    waitedForRoot = true;
+                    decoder.execute(() -> output.postTerminalUpdate(() -> {
+                        if (!start()) runFrameTurns();
+                    }));
+                    return true;
                 }
-            } catch (IllegalArgumentException e) {
-                error = "EINVAL:" + printable(e.getMessage());
-            } catch (RuntimeException | OutOfMemoryError e) {
-                error = "ENOMEM:frame decode failed";
-            }
-            final int[] framePixels = pixels;
-            final int frameWidth = pixelsWidth;
-            final int frameHeight = pixelsHeight;
-            final String decodeError = error;
-            output.postTerminalUpdate(() -> {
-                decodeBytesInFlight = Math.max(0, decodeBytesInFlight - transmittedBytes);
-                KittyImageStore.Entry entry = store.get(id);
-                if (decodeError != null || entry == null) {
-                    if (reservedFrame) store.releaseFrame(initial);
-                    reply(command, decodeError != null ? decodeError : "ENOENT:image not found",
-                        true, false, id);
-                    return;
+                final int edited = appends ? 0 : KittyImageStore.positionOf(entry, command.displayRows);
+                final int position = edited != 0 ? edited
+                    : KittyImageStore.positionOf(entry, command.displayColumns);
+                final Bitmap base = position == 0 ? null : KittyImageStore.frameBitmap(entry, position);
+                String error = store.get(id) != entry ? "ENOENT:image not found"
+                    : position != 0 && base == null ? "ENOENT:base frame data unavailable" : null;
+                if (error != null) {
+                    drop();
+                    finish(null, error);
+                    return false;
                 }
-                if (!frameRectFits(entry, command.srcX, command.srcY, frameWidth, frameHeight)) {
-                    if (reservedFrame) store.releaseFrame(initial);
-                    reply(command, "EINVAL:frame rectangle out of bounds", true, false, id);
-                    return;
-                }
-                int frameCount = KittyImageStore.frameCount(entry);
-                final int targetNumber = (editNumber >= 1 && editNumber <= frameCount) ? editNumber : 0;
-                Bitmap base = null;
-                if (targetNumber != 0) {
-                    base = KittyImageStore.frameBitmap(entry, targetNumber);
-                } else if (command.displayColumns >= 1 && command.displayColumns <= frameCount) {
-                    base = KittyImageStore.frameBitmap(entry, command.displayColumns);
-                }
-                if ((targetNumber != 0 || (command.displayColumns >= 1 && command.displayColumns <= frameCount))
-                    && base == null) {
-                    if (reservedFrame) store.releaseFrame(initial);
-                    reply(command, "ENOENT:base frame data unavailable", true, false, id);
-                    return;
-                }
-                final Bitmap canvasSource = base;
-                final long backgroundColor = command.values.containsKey('Y')
-                    ? Command.unsigned(command.values, 'Y') : 0;
-                final int imageWidth = entry.width;
-                final int imageHeight = entry.height;
                 decoder.execute(() -> {
                     Bitmap composed = null;
-                    String composeError = null;
+                    String failure = null;
                     try {
-                        int[] canvas = new int[imageWidth * imageHeight];
-                        if (canvasSource != null) {
-                            canvasSource.getPixels(canvas, 0, imageWidth, 0, 0, imageWidth, imageHeight);
-                        } else if (backgroundColor != 0) {
-                            // The protocol's Y is 32-bit RGBA; ARGB ints are what Bitmap takes.
-                            int rgba = (int) backgroundColor;
-                            int argb = (rgba << 24) | (rgba >>> 8);
-                            java.util.Arrays.fill(canvas, argb);
-                        }
-                        composeRegion(canvas, imageWidth, framePixels, frameWidth,
-                            frameWidth, frameHeight, 0, 0, command.srcX, command.srcY,
-                            command.cellOffsetX == 1);
-                        composed = Bitmap.createBitmap(canvas, imageWidth, imageHeight,
-                            Bitmap.Config.ARGB_8888);
-                        if (composed == null) throw new OutOfMemoryError("frame compose failed");
+                        composed = composeFrame(command, data != null ? data : readFileWindow(command, file),
+                            entry.width, entry.height, base);
+                    } catch (UnusableFile e) {
+                        failure = e.getMessage();
                     } catch (IllegalArgumentException e) {
-                        composeError = "EINVAL:" + printable(e.getMessage());
+                        failure = "EINVAL:" + printable(e.getMessage());
                     } catch (RuntimeException | OutOfMemoryError e) {
-                        composeError = "ENOMEM:frame compose failed";
+                        failure = "ENOMEM:frame decode failed";
                     }
-                    final Bitmap frameBitmap = composed;
-                    final String finalError = composeError;
+                    drop();
+                    final Bitmap frame = composed;
+                    final String answer = failure;
                     output.postTerminalUpdate(() -> {
-                        // From here the frame either takes its bytes for real or takes none, so
-                        // the reservation has done its job either way.
-                        if (reservedFrame) store.releaseFrame(initial);
-                        KittyImageStore.Entry live = store.get(id);
-                        if (finalError != null || live != entry) {
-                            reply(command, finalError != null ? finalError : "ENOENT:image not found",
-                                true, false, id);
-                            return;
-                        }
-                        int byteCount = imageWidth * imageHeight * 4;
-                        if (targetNumber != 0) {
-                            store.replaceFrameBitmap(entry, targetNumber, frameBitmap, byteCount);
-                            if (command.z != 0)
-                                KittyImageStore.setFrameGap(entry, targetNumber, Math.max(0, command.z));
-                            // Inside a posted update, which notifies the client on its own.
-                            if (targetNumber == entry.currentFrame + 1) renderAnimationFrame(entry);
-                        } else {
-                            int gap = command.z > 0 ? command.z
-                                : command.z < 0 ? 0 : KittyImageStore.DEFAULT_FRAME_GAP_MS;
-                            if (!store.makeRoomForFrame(entry, byteCount,
-                                    imageId -> !emulator.kittyPlacementsFor(imageId).isEmpty())) {
-                                reply(command, "ENOSPC:frame store is full", true, false, id);
-                                return;
-                            }
-                            store.addFrame(entry, frameBitmap, byteCount, gap);
-                        }
-                        reply(command, "OK", false, false, id);
-                        scheduleAnimationTick();
+                        finish(frame, answer);
+                        runFrameTurns();
                     });
                 });
-            });
+                return true;
+            }
+
+            @Override public void drop() {
+                if (file != null) KittyTempFiles.deleteLater(file);
+            }
+
+            private void finish(@Nullable Bitmap frame, @Nullable String error) {
+                decodeBytesInFlight = Math.max(0, decodeBytesInFlight - transmittedBytes);
+                if (appends) store.releaseFrame(entry);
+                if (error == null && store.get(id) != entry) error = "ENOENT:image not found";
+                if (error == null) error = commitFrame(command, entry, frame, !appends);
+                // Counted all the same, as when it is refused on arrival.
+                if (appends && error != null) entry.lastFrameNumber++;
+                reply(command, error == null ? "OK" : error, error != null, false, id);
+                if (error == null) scheduleAnimationTick();
+            }
         });
     }
 
+    /** Store a composed frame, in place of the one it edits or as the newest. Null, or why not. */
+    @Nullable
+    private String commitFrame(Command command, KittyImageStore.Entry entry, Bitmap frame, boolean edits) {
+        int byteCount = entry.width * entry.height * 4;
+        int edited = edits ? KittyImageStore.positionOf(entry, command.displayRows) : 0;
+        if (edited != 0) {
+            store.replaceFrameBitmap(entry, edited, frame, byteCount);
+            if (command.z != 0)
+                KittyImageStore.setFrameGap(entry, command.displayRows, Math.max(0, command.z));
+            // Inside a posted update, which notifies the client on its own.
+            if (edited == entry.currentFrame + 1) renderAnimationFrame(entry);
+            return null;
+        }
+        if (!store.makeRoomForFrame(entry, byteCount,
+                imageId -> !emulator.kittyPlacementsFor(imageId).isEmpty()))
+            return "ENOSPC:frame store is full";
+        store.addFrame(entry, frame, byteCount, command.z > 0 ? command.z
+            : command.z < 0 ? 0 : KittyImageStore.DEFAULT_FRAME_GAP_MS);
+        return null;
+    }
+
+    /** A frame's pixels over the frame it builds on, if any; worker thread. */
+    private static Bitmap composeFrame(Command command, byte[] data, int imageWidth, int imageHeight,
+                                       @Nullable Bitmap base) {
+        int[] pixels;
+        int width = command.width;
+        int height = command.height;
+        if (command.format == 100) {
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            Bitmap decoded = BitmapFactory.decodeByteArray(data, 0, data.length, options);
+            if (decoded == null) throw new IllegalArgumentException("PNG decode failed");
+            width = decoded.getWidth();
+            height = decoded.getHeight();
+            pixels = new int[width * height];
+            decoded.getPixels(pixels, 0, width, 0, 0, width, height);
+            decoded.recycle();
+        } else {
+            byte[] raw = command.compression == 'z'
+                ? inflate(data, (long) width * height * (command.format / 8)) : data;
+            pixels = rawPixelsToArgb(raw, width, height, command.format);
+        }
+        if (!frameRectFits(imageWidth, imageHeight, command.srcX, command.srcY, width, height))
+            throw new IllegalArgumentException("frame rectangle out of bounds");
+        int[] canvas = new int[imageWidth * imageHeight];
+        if (base != null) {
+            base.getPixels(canvas, 0, imageWidth, 0, 0, imageWidth, imageHeight);
+        } else if (command.values.containsKey('Y')) {
+            // The protocol's Y is 32-bit RGBA; ARGB ints are what Bitmap takes.
+            int rgba = (int) Command.unsigned(command.values, 'Y');
+            java.util.Arrays.fill(canvas, (rgba << 24) | (rgba >>> 8));
+        }
+        composeRegion(canvas, imageWidth, pixels, width, width, height, 0, 0,
+            command.srcX, command.srcY, command.cellOffsetX == 1);
+        Bitmap composed = Bitmap.createBitmap(canvas, imageWidth, imageHeight, Bitmap.Config.ARGB_8888);
+        if (composed == null) throw new OutOfMemoryError("frame compose failed");
+        return composed;
+    }
+
     /**
-     * Animation control ({@code a=a}): all synchronous state. Matching kitty, a successful
-     * control produces no reply; only a missing image answers.
+     * Animation control ({@code a=a}), behind the frames sent before it. Matching kitty, a
+     * successful control produces no reply; only a missing image answers.
      */
     private void handleAnimationControl(Command command) {
         KittyImageStore.Entry entry = store.get(store.resolveId(command.imageId, command.number));
@@ -1302,17 +1358,23 @@ final class KittyGraphicsProtocol {
             reply(command, "ENOENT:image not found", true, false);
             return;
         }
-        int frameCount = KittyImageStore.frameCount(entry);
+        inFrameTurn(() -> {
+            if (store.get(entry.id) == entry) controlAnimation(command, entry);
+            return false;
+        });
+    }
+
+    private void controlAnimation(Command command, KittyImageStore.Entry entry) {
         // r + z set one frame's gap; out-of-range frame numbers are ignored, as kitty ignores them.
-        if (command.displayRows >= 1 && command.displayRows <= frameCount && command.z != 0)
+        if (command.z != 0)
             KittyImageStore.setFrameGap(entry, command.displayRows, Math.max(0, command.z));
         // c makes a frame current — the client-driven animation primitive.
-        if (command.displayColumns >= 1 && command.displayColumns <= frameCount
-            && command.displayColumns - 1 != entry.currentFrame) {
-            entry.currentFrame = command.displayColumns - 1;
+        int shown = KittyImageStore.positionOf(entry, command.displayColumns);
+        if (shown != 0 && shown - 1 != entry.currentFrame) {
+            entry.currentFrame = shown - 1;
             entry.frameShownAtUptime = SystemClock.uptimeMillis();
             KittyImageStore.notePixelsChanged(entry);
-            // The client asked for this frame in the escape stream, which notifies on its own.
+            // From the escape stream or from a posted update, and both notify on their own.
             renderAnimationFrame(entry);
         }
         String state = command.values.get('s');
@@ -1340,81 +1402,96 @@ final class KittyGraphicsProtocol {
             reply(command, "ENOENT:image not found", true, false);
             return;
         }
-        int frameCount = KittyImageStore.frameCount(entry);
-        // r is the source frame and c the destination; x,y offset the destination rectangle and
-        // X,Y the source one — kitty's implementation, which its own spec prose has backwards.
-        final int sourceNumber = command.displayRows;
-        final int destinationNumber = command.displayColumns;
-        if (sourceNumber < 1 || sourceNumber > frameCount
-            || destinationNumber < 1 || destinationNumber > frameCount) {
-            reply(command, "ENOENT:no such frame", true, false, id);
-            return;
-        }
-        final int width = command.srcW > 0 ? command.srcW : entry.width;
-        final int height = command.srcH > 0 ? command.srcH : entry.height;
-        final int srcX = command.cellOffsetX;
-        final int srcY = command.cellOffsetY;
-        final int dstX = command.srcX;
-        final int dstY = command.srcY;
-        if (!frameRectFits(entry, srcX, srcY, width, height)
-            || !frameRectFits(entry, dstX, dstY, width, height)) {
-            reply(command, "EINVAL:rectangle out of bounds", true, false, id);
-            return;
-        }
-        if (sourceNumber == destinationNumber
-            && Math.max(srcX, dstX) < Math.min(srcX, dstX) + width
-            && Math.max(srcY, dstY) < Math.min(srcY, dstY) + height) {
-            reply(command, "EINVAL:source and destination rectangles overlap", true, false, id);
-            return;
-        }
-        final boolean replace = command.noCursorMovement; // C=1 means replace in a=c
-        final int imageWidth = entry.width;
-        final int imageHeight = entry.height;
+        inFrameTurn(new FrameTurn() {
+            private boolean waitedForRoot;
 
-        decoder.execute(() -> output.postTerminalUpdate(() -> {
-            KittyImageStore.Entry live = store.get(id);
-            if (live != entry) {
-                reply(command, "ENOENT:image not found", true, false, id);
-                return;
-            }
-            final Bitmap source = KittyImageStore.frameBitmap(entry, sourceNumber);
-            final Bitmap destination = KittyImageStore.frameBitmap(entry, destinationNumber);
-            if (source == null || destination == null) {
-                reply(command, "EINVAL:frame data unavailable", true, false, id);
-                return;
-            }
-            decoder.execute(() -> {
-                Bitmap composed = null;
-                String error = null;
-                try {
-                    int[] under = new int[imageWidth * imageHeight];
-                    destination.getPixels(under, 0, imageWidth, 0, 0, imageWidth, imageHeight);
-                    int[] over = new int[imageWidth * imageHeight];
-                    source.getPixels(over, 0, imageWidth, 0, 0, imageWidth, imageHeight);
-                    composeRegion(under, imageWidth, over, imageWidth,
-                        width, height, srcX, srcY, dstX, dstY, replace);
-                    composed = Bitmap.createBitmap(under, imageWidth, imageHeight,
-                        Bitmap.Config.ARGB_8888);
-                    if (composed == null) throw new OutOfMemoryError("compose failed");
-                } catch (RuntimeException | OutOfMemoryError e) {
-                    error = "ENOMEM:frame compose failed";
+            @Override public boolean start() {
+                String error = store.get(id) != entry ? "ENOENT:image not found" : composeError(command, entry);
+                if (error == null && entry.bitmap == null && !waitedForRoot) {
+                    // The root is still on the worker: come back behind it.
+                    waitedForRoot = true;
+                    decoder.execute(() -> output.postTerminalUpdate(() -> {
+                        if (!start()) runFrameTurns();
+                    }));
+                    return true;
                 }
-                final Bitmap result = composed;
-                final String composeError = error;
-                output.postTerminalUpdate(() -> {
-                    KittyImageStore.Entry still = store.get(id);
-                    if (composeError != null || still != entry) {
-                        reply(command, composeError != null ? composeError : "ENOENT:image not found",
-                            true, false, id);
-                        return;
+                final Bitmap source = error != null ? null : KittyImageStore.frameBitmap(entry,
+                    KittyImageStore.positionOf(entry, command.displayRows));
+                final Bitmap destination = error != null ? null : KittyImageStore.frameBitmap(entry,
+                    KittyImageStore.positionOf(entry, command.displayColumns));
+                if (error == null && (source == null || destination == null))
+                    error = "EINVAL:frame data unavailable";
+                if (error != null) {
+                    reply(command, error, true, false, id);
+                    return false;
+                }
+                decoder.execute(() -> {
+                    Bitmap composed = null;
+                    try {
+                        composed = composeFrames(command, source, destination, entry.width, entry.height);
+                    } catch (RuntimeException | OutOfMemoryError e) {
+                        // Answered below.
                     }
-                    store.replaceFrameBitmap(entry, destinationNumber, result,
-                        imageWidth * imageHeight * 4);
-                    if (destinationNumber == entry.currentFrame + 1) renderAnimationFrame(entry);
-                    reply(command, "OK", false, false, id);
+                    final Bitmap result = composed;
+                    output.postTerminalUpdate(() -> {
+                        finish(result);
+                        runFrameTurns();
+                    });
                 });
-            });
-        }));
+                return true;
+            }
+
+            private void finish(@Nullable Bitmap result) {
+                if (result == null || store.get(id) != entry) {
+                    reply(command, result == null ? "ENOMEM:frame compose failed" : "ENOENT:image not found",
+                        true, false, id);
+                    return;
+                }
+                int position = KittyImageStore.positionOf(entry, command.displayColumns);
+                store.replaceFrameBitmap(entry, position, result, entry.width * entry.height * 4);
+                if (position == entry.currentFrame + 1) renderAnimationFrame(entry);
+                reply(command, "OK", false, false, id);
+            }
+        });
+    }
+
+    /**
+     * Why an {@code a=c} cannot be done, or null. {@code r} is the source frame and {@code c} the
+     * destination; {@code x,y} offset the destination rectangle and {@code X,Y} the source one —
+     * kitty's implementation, which its own spec prose has backwards.
+     */
+    @Nullable
+    private static String composeError(Command command, KittyImageStore.Entry entry) {
+        if (KittyImageStore.positionOf(entry, command.displayRows) == 0
+            || KittyImageStore.positionOf(entry, command.displayColumns) == 0) return "ENOENT:no such frame";
+        int width = command.srcW > 0 ? command.srcW : entry.width;
+        int height = command.srcH > 0 ? command.srcH : entry.height;
+        int srcX = command.cellOffsetX;
+        int srcY = command.cellOffsetY;
+        int dstX = command.srcX;
+        int dstY = command.srcY;
+        if (!frameRectFits(entry.width, entry.height, srcX, srcY, width, height)
+            || !frameRectFits(entry.width, entry.height, dstX, dstY, width, height))
+            return "EINVAL:rectangle out of bounds";
+        if (command.displayRows == command.displayColumns
+            && Math.max(srcX, dstX) < Math.min(srcX, dstX) + width
+            && Math.max(srcY, dstY) < Math.min(srcY, dstY) + height)
+            return "EINVAL:source and destination rectangles overlap";
+        return null;
+    }
+
+    /** The pixels of an {@code a=c} that {@link #composeError} let through; worker thread. */
+    private static Bitmap composeFrames(Command command, Bitmap source, Bitmap destination,
+                                        int imageWidth, int imageHeight) {
+        int[] under = new int[imageWidth * imageHeight];
+        destination.getPixels(under, 0, imageWidth, 0, 0, imageWidth, imageHeight);
+        int[] over = new int[imageWidth * imageHeight];
+        source.getPixels(over, 0, imageWidth, 0, 0, imageWidth, imageHeight);
+        composeRegion(under, imageWidth, over, imageWidth,
+            command.srcW > 0 ? command.srcW : imageWidth, command.srcH > 0 ? command.srcH : imageHeight,
+            command.cellOffsetX, command.cellOffsetY, command.srcX, command.srcY,
+            command.noCursorMovement); // C=1 means replace in a=c
+        return Bitmap.createBitmap(under, imageWidth, imageHeight, Bitmap.Config.ARGB_8888);
     }
 
     // ------------------------------------------------------------------ terminal-driven playback
@@ -1533,6 +1610,8 @@ final class KittyGraphicsProtocol {
         cancelAnimationTick();
         upload = null;
         layerSteps.clear();
+        for (FrameTurn turn : frameTurns) turn.drop();
+        frameTurns.clear();
         window = null;
         windowGraceDeadline = 0;
         for (KittyImageStore.Entry entry : store.entries()) {
@@ -1660,6 +1739,19 @@ final class KittyGraphicsProtocol {
         }
     }
 
+    /** {@code d=f}: one frame of an animation, behind the frames sent before it. */
+    private void deleteFrame(Command command, KittyImageStore.Entry entry, boolean free) {
+        if (store.removeFrame(entry, command.displayRows)) {
+            // The frame shown may be another at the same number: the first gives way to the next.
+            renderAnimationFrame(entry);
+        } else if (free) {
+            // No extra frames: d=F deletes the whole image, d=f is a no-op — kitty's rule.
+            changeLayer(() -> emulator.deleteKittyPlacements((placement, row) ->
+                placement.imageId == entry.id, true));
+            store.removeIfNoVirtualPlacements(entry.id);
+        }
+    }
+
     /**
      * The delete forms ({@code a=d}). An uppercase specifier also frees the targeted stored data.
      * Validation, the reply and the store's own side run here, in stream order. Taking placements
@@ -1717,17 +1809,10 @@ final class KittyGraphicsProtocol {
                     reply(command, "ENOENT:image not found", true, true);
                     return;
                 }
-                if (!store.removeFrame(entry, command.displayRows)) {
-                    // No extra frames: d=F deletes the whole image, d=f is a no-op — kitty's rule.
-                    if (free) {
-                        changeLayer(() -> emulator.deleteKittyPlacements((placement, row) ->
-                            placement.imageId == id, true));
-                        store.removeIfNoVirtualPlacements(id);
-                    }
-                } else {
-                    // The frame shown may be another at the same number: the first gives way to the next.
-                    renderAnimationFrame(entry);
-                }
+                inFrameTurn(() -> {
+                    if (store.get(id) == entry) deleteFrame(command, entry, free);
+                    return false;
+                });
                 break;
             }
             case 'p':
@@ -2262,12 +2347,15 @@ final class KittyGraphicsProtocol {
             return new Command(values);
         }
 
+        /**
+         * Whether this is the next piece of an upload under way. kitten repeats the action on every
+         * piece and leaves {@code m} off the last. With no size or format it can be nothing else.
+         */
         boolean isContinuation() {
-            // Frame-data chunks must repeat a=f, so it is allowed alongside m and q.
             for (Character key : values.keySet()) {
-                if (key != 'm' && key != 'q' && !(key == 'a' && action == 'f')) return false;
+                if (key != 'm' && key != 'q' && key != 'a') return false;
             }
-            return values.containsKey('m');
+            return action == 't' || action == 'T' || action == 'f';
         }
 
         private static char character(Map<Character, String> values, char key, char fallback) {

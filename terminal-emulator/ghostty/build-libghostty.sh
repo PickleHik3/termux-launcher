@@ -7,10 +7,12 @@
 #   ABIs: arm64-v8a, x86_64 (Android), host (x86_64 Linux, for JVM tests).
 #
 # Only runs when the build opts in with -Pghostty=true. Sources come from the pinned release
-# tarballs, checked against their SHA-256; downloads, the unpacked tree and Zig's caches live under
-# $GHOSTTY_CACHE_DIR (default ~/.cache/termux-launcher-ghostty), never in the repo.
+# tarballs, checked against their SHA-256, with ghostty/patches/*.patch applied in order (each says
+# at its top what it is for and when to drop it). Downloads, the patched tree and Zig's caches live
+# under $GHOSTTY_CACHE_DIR (default ~/.cache/termux-launcher-ghostty), never in the repo.
 #
-# Needs: zig 0.17.x, curl, sha256sum, and the NDK (ANDROID_NDK_HOME, or the SDK's ndk/<version>).
+# Needs: zig 0.17.x, curl, sha256sum, patch, and the NDK (ANDROID_NDK_HOME, or the SDK's
+# ndk/<version>).
 set -euo pipefail
 
 VERSION=1.1.0
@@ -36,13 +38,22 @@ fetch() {
     echo "$sum  $file" | sha256sum -c --quiet - || { echo "checksum mismatch: $name" >&2; rm -f "$file"; exit 1; }
 }
 
-SRC="$CACHE/src/libghostty-vt-$VERSION"
+# The patched tree and what is built from it carry the patches' hash, so two checkouts with
+# different patches build side by side. The folder appears only once every patch has applied.
+PATCH_ID=$(cat "$HERE"/patches/*.patch | sha256sum | cut -c1-12)
+SRC="$CACHE/src/libghostty-vt-$VERSION-$PATCH_ID"
 DEPS="$CACHE/src/libghostty-vt-$VERSION-deps"
-if [ ! -f "$SRC/LIB_VERSION" ] || [ ! -d "$DEPS" ]; then
+if [ ! -d "$SRC" ] || [ ! -d "$DEPS" ]; then
     fetch "libghostty-vt-$VERSION.tar.gz" "$SRC_SHA256"
     fetch "libghostty-vt-$VERSION-deps.tar.gz" "$DEPS_SHA256"
-    tar -xzf "$CACHE/dl/libghostty-vt-$VERSION.tar.gz" -C "$CACHE/src"
-    tar -xzf "$CACHE/dl/libghostty-vt-$VERSION-deps.tar.gz" -C "$CACHE/src"
+    [ -d "$DEPS" ] || tar -xzf "$CACHE/dl/libghostty-vt-$VERSION-deps.tar.gz" -C "$CACHE/src"
+    UNPACK=$(mktemp -d "$CACHE/src/unpack.XXXXXX")
+    trap 'rm -rf "$UNPACK"' EXIT
+    tar -xzf "$CACHE/dl/libghostty-vt-$VERSION.tar.gz" -C "$UNPACK" --strip-components=1
+    for p in "$HERE"/patches/*.patch; do
+        patch -s -p1 --no-backup-if-mismatch -d "$UNPACK" < "$p" || { echo "patch failed: $p" >&2; exit 1; }
+    done
+    [ -d "$SRC" ] || mv -T "$UNPACK" "$SRC"
 fi
 
 # Wuffs' single-file C release, for the PNG decoder's declarations.
@@ -64,9 +75,9 @@ for ABI in "$@"; do
         *) echo "unsupported ABI: $ABI" >&2; exit 2 ;;
     esac
 
-    PREFIX="$CACHE/out/$ABI"
+    PREFIX="$CACHE/out/$PATCH_ID/$ABI"
     STAMP="$PREFIX/.lib-stamp"
-    WANT="$VERSION $ZIG_TARGET"
+    WANT="$VERSION $PATCH_ID $ZIG_TARGET"
     DEST="$OUT_DIR/$ABI"
     SHIM="$DEST/libtermux-ghostty.so"
 
@@ -99,6 +110,7 @@ for ABI in "$@"; do
         cc -shared -fPIC -O2 -Wall -Wextra -Werror -std=c11 \
             -I"$PREFIX/include" -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
             -o "$DEST/libtermux-ghostty.so" "$HERE/ghostty_jni.c" "$PNG_OBJ" "$PREFIX/lib/libghostty-vt.a" \
+            -Wl,--wrap=unlinkat \
             -lm -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,--no-undefined
     else
         TOOLS="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -107,6 +119,7 @@ for ABI in "$@"; do
         "$TOOLS/clang" --target="$CLANG_TARGET" -shared -fPIC -Os -Wall -Wextra -Werror -std=c11 \
             -I"$PREFIX/include" \
             -o "$DEST/libtermux-ghostty.so" "$HERE/ghostty_jni.c" "$PNG_OBJ" "$PREFIX/lib/libghostty-vt.a" \
+            -Wl,--wrap=unlinkat \
             -lm -llog -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,--no-undefined \
             -Wl,-z,max-page-size=16384
         "$TOOLS/llvm-strip" --strip-unneeded "$DEST/libtermux-ghostty.so"

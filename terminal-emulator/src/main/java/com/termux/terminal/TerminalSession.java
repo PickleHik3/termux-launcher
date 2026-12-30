@@ -822,6 +822,15 @@ public class TerminalSession extends TerminalOutput {
     static final int DRAIN_SLICE_BYTES = 16 * 1024;
 
     /**
+     * The first slice of a turn; each one after it is twice the last, up to
+     * {@link #DRAIN_SLICE_BYTES}. A program that sends pictures as files writes about 150 bytes for
+     * each, and the emulator reads the file as it parses them: a full slice of those is a hundred
+     * pictures, which held the main thread for up to 140 ms on the test phone. Text takes no longer
+     * for it: 11 MB went through there in the same three seconds.
+     */
+    static final int FIRST_DRAIN_SLICE_BYTES = 512;
+
+    /**
      * How long one main-thread turn may spend parsing shell output before it yields to the frame
      * clock and input: half a frame at 120 Hz, so even the fastest panel keeps half of every frame
      * for drawing while a flood lasts.
@@ -837,13 +846,13 @@ public class TerminalSession extends TerminalOutput {
     int mLastTurnBytes;
 
     /**
-     * Parse at most one slice of waiting shell output, without telling the client or, with the
-     * Ghostty core, mirroring it (see {@link #flushBatchedOutput()}). Main thread only.
+     * Parse at most {@code most} bytes of waiting shell output, without telling the client or, with
+     * the Ghostty core, mirroring it (see {@link #flushBatchedOutput()}). Main thread only.
      *
      * @return the bytes parsed, 0 when nothing was waiting
      */
-    private int appendProcessOutputSlice() {
-        int bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false);
+    private int appendProcessOutputSlice(int most) {
+        int bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, most, false);
         if (bytesRead <= 0) return 0;
         // Named in system traces so the parsing's share of the UI thread can be read next to
         // Terminal.render and the frame clock: this is the emulator's only entry point for shell
@@ -881,7 +890,7 @@ public class TerminalSession extends TerminalOutput {
      * @return whether the slice came back full, so more output may still be waiting
      */
     boolean drainProcessOutputSlice() {
-        int bytesRead = appendProcessOutputSlice();
+        int bytesRead = appendProcessOutputSlice(DRAIN_SLICE_BYTES);
         if (bytesRead <= 0) return false;
         flushBatchedOutput();
         onGhosttyOutput();
@@ -902,11 +911,13 @@ public class TerminalSession extends TerminalOutput {
         boolean tracing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Trace.isEnabled();
         long start = mNanoClock.getAsLong();
         int total = 0;
+        int slice = FIRST_DRAIN_SLICE_BYTES;
         boolean more;
         do {
-            int bytesRead = appendProcessOutputSlice();
+            int bytesRead = appendProcessOutputSlice(slice);
             total += bytesRead;
-            more = bytesRead == mReceiveBuffer.length;
+            more = bytesRead == slice;
+            slice = Math.min(slice * 2, DRAIN_SLICE_BYTES);
         } while (more && mNanoClock.getAsLong() - start < DRAIN_BUDGET_NANOS);
         mLastTurnBytes = total;
         if (tracing) traceDrainTurn(total, more);

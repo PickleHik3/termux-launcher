@@ -322,6 +322,33 @@ public class KittyImageStoreTest extends TestCase {
         assertEquals(3 * 64, store.totalFrameBytes());
     }
 
+    /** A client never hears of a fold, so the numbers it uses go on meaning the frames it sent. */
+    public void testFoldedFramesLeaveTheOthersTheirNumbers() {
+        KittyImageStore store = new KittyImageStore(new KittyImageStore.FrameBudget());
+        store.reserve(1, 0, 4, 4, 64);
+        KittyImageStore.Entry entry = store.get(1);
+        for (int i = 2; i <= 6; i++) store.addFrame(entry, null, 64, i);
+        store.foldOneFrame(entry); // frame 2, into the root
+        store.foldOneFrame(entry); // frame 4, into frame 3
+        assertEquals("a folded frame is the one before it", 1, KittyImageStore.positionOf(entry, 2));
+        assertEquals(2, KittyImageStore.positionOf(entry, 3));
+        assertEquals(2, KittyImageStore.positionOf(entry, 4));
+        assertEquals(4, KittyImageStore.positionOf(entry, 6));
+        assertEquals("never sent", 0, KittyImageStore.positionOf(entry, 7));
+        assertEquals(0, KittyImageStore.positionOf(entry, 0));
+        KittyImageStore.setFrameGap(entry, 4, 99);
+        assertEquals("not another frame's gap", 3 + 4, KittyImageStore.frameGap(entry, 2));
+
+        assertTrue(store.removeFrame(entry, 4));
+        assertEquals("it was gone already", 4, KittyImageStore.frameCount(entry));
+        assertEquals("frame 5 is 4 now", 3, KittyImageStore.positionOf(entry, 4));
+        assertTrue(store.removeFrame(entry, 1));
+        assertEquals("the root stands for its folded frame 2", 4, KittyImageStore.frameCount(entry));
+        assertEquals(2, KittyImageStore.positionOf(entry, 2));
+        store.addFrame(entry, null, 64, 10);
+        assertEquals("the next one sent is frame 5", 5, KittyImageStore.positionOf(entry, 5));
+    }
+
     public void testFoldingKeepsTheDisplayedFrameInPlace() {
         KittyImageStore store = new KittyImageStore(new KittyImageStore.FrameBudget());
         store.reserve(1, 0, 4, 4, 64);

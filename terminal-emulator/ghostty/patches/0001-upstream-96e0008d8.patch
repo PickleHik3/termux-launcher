@@ -1,0 +1,2387 @@
+Fixes made in Ghostty's main branch after libghostty-vt 1.1.0, up to 96e0008d8: src/terminal and
+include/ghostty/vt/terminal.h of
+  git diff vt-1.1.0 96e0008d8
+in https://github.com/ghostty-org/ghostty. Drop this file when VERSION moves to a release that has
+them.
+
+  d198135a3 terminal: copy the primary cursor before erasing on mode 1049 entry
+  176823e54 terminal: erase protected cells when switching alt screens
+  859e12586 terminal/kitty: check the storage limit before decoding images
+  078c188f0 terminal: don't grow a capacity to a max that adds no room
+  ef34846e7 fix: implement requested changes
+  567eb0601 terminal: route DECCOLM through window resize requests
+  7a40eebdb terminal: match xterm for DECCOLM erase and RIS, document resize timing
+  67d06e00b terminal/kitty: free anonymous images that leave history
+  b9b80141c terminal/kitty: free anonymous images orphaned by a pruned parent
+  f7944512f terminal/kitty: free anonymous images with their last placement
+  2112fd558 terminal/kitty: free unplaced images on ED3
+  8c5812b5b terminal/kitty: clip scaled images by their displayed size
+  985fc37c2 terminal: scroll images off the top without scrollback
+
+diff --git a/include/ghostty/vt/terminal.h b/include/ghostty/vt/terminal.h
+index 6a27446c9..c65d06740 100644
+--- a/include/ghostty/vt/terminal.h
++++ b/include/ghostty/vt/terminal.h
+@@ -1669,7 +1669,7 @@ typedef void (*GhosttyTerminalResetFn)(GhosttyTerminal terminal,
+ typedef enum GHOSTTY_ENUM_TYPED {
+   /**
+    * Resize the window's text area to a size in rows and columns
+-   * (CSI 8 ; rows ; columns t). The value is in `value.grid`.
++   * (CSI 8 ; rows ; columns t or DECCOLM). The value is in `value.grid`.
+    */
+   GHOSTTY_TERMINAL_RESIZE_WINDOW_GRID = 0,
+   GHOSTTY_TERMINAL_RESIZE_WINDOW_MAX_VALUE = GHOSTTY_ENUM_MAX_VALUE,
+@@ -1715,13 +1715,18 @@ typedef struct {
+  * Callback function type for window resize requests.
+  *
+  * Called synchronously when the running program asks to resize the window,
+- * such as with CSI 8 ; rows ; columns t. Check `request->tag` first, because
+- * more kinds of requests may be reported in later versions. The terminal is
+- * not resized by this: you decide whether to allow the request,
+- * and if so resizes its window and the terminal. Letting any
++ * such as with CSI 8 ; rows ; columns t or DECCOLM. Check `request->tag`
++ * first, because more kinds of requests may be reported in later versions.
++ * The terminal is not resized by this: you decide whether to allow the
++ * request, and if so resize your window and the terminal. Letting any
+  * program resize the window is a nuisance at best, so consider making this
+  * opt-in for users.
+  *
++ * If you allow the request, call ghostty_terminal_resize() from within this
++ * callback. The rest of the same ghostty_terminal_vt_write() then uses the new
++ * size. Programs that use DECCOLM often draw right after it, so resizing
++ * later leaves their output laid out at the old width.
++ *
+  * @param terminal The terminal handle
+  * @param userdata The userdata pointer set via GHOSTTY_TERMINAL_OPT_USERDATA
+  * @param request Borrowed resize request
+@@ -2645,8 +2650,8 @@ typedef enum GHOSTTY_ENUM_TYPED {
+ 
+   /**
+    * Callback invoked when the running program asks to resize the window,
+-   * such as with CSI 8 ; rows ; columns t. Set to NULL to ignore resize
+-   * requests.
++   * such as with CSI 8 ; rows ; columns t or DECCOLM. Set to NULL to ignore
++   * resize requests.
+    *
+    * Input type: GhosttyTerminalResizeWindowFn
+    */
+diff --git a/src/terminal/PageList.zig b/src/terminal/PageList.zig
+index e10a273e3..cfa4a1ef4 100644
+--- a/src/terminal/PageList.zig
++++ b/src/terminal/PageList.zig
+@@ -5131,7 +5131,23 @@ fn grownCapacity(
+                     // Our final doubling would overflow since maxInt is
+                     // 2^N - 1 for an unsignged int of N bits. So, if we overflow
+                     // and we haven't used all the bits, use all the bits.
+-                    if (old < std.math.maxInt(Int)) break :overflow std.math.maxInt(Int);
++                    //
++                    // Page.layout rounds some dimensions up, such as the
++                    // sets and maps to a power of two, so the largest
++                    // value can round to the same storage as `old`. Then
++                    // using all the bits adds no room, and a caller that
++                    // retries its write after growing fails again. Report
++                    // OutOfSpace instead so the caller moves to a new page.
++                    if (old < std.math.maxInt(Int)) {
++                        const field = @field(std.meta.FieldEnum(Capacity), field_name);
++                        var max_cap = cap;
++                        @field(max_cap, field_name) = std.math.maxInt(Int);
++                        if (Page.layout(max_cap).fieldCapacity(field) >
++                            Page.layout(cap).fieldCapacity(field))
++                        {
++                            break :overflow std.math.maxInt(Int);
++                        }
++                    }
+                     return error.OutOfSpace;
+                 };
+             };
+@@ -13645,6 +13661,62 @@ test "PageList increaseCapacity returns OutOfSpace at max capacity" {
+     }
+ }
+ 
++test "PageList increaseCapacity returns OutOfSpace when max capacity adds no room" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++
++    var s = try init(alloc, .{ .cols = 2, .rows = 2, .max_size = 0 });
++    defer s.deinit();
++    const page = s.pages.first.?.page();
++    const max = std.math.maxInt(size.CellCountInt);
++
++    // Doubling each of these overflows, and the largest value rounds
++    // to the same storage as the current one, so there is no room
++    // to gain.
++    {
++        var cap = page.capacity;
++        cap.styles = 40_000;
++        try testing.expectError(
++            error.OutOfSpace,
++            grownCapacity(page, cap, .styles),
++        );
++    }
++
++    // The hyperlink set's field is in bytes. Find the item count whose
++    // table is half the size of the largest one; one more item than that
++    // already rounds up to the largest table.
++    const link_item = @sizeOf(hyperlink.Set.Item);
++    const link_table_max = std.math.ceilPowerOfTwoAssert(usize, max / link_item);
++    const link_half: u16 = @intCast(link_table_max / 2 * link_item);
++    {
++        var cap = page.capacity;
++        cap.hyperlink_bytes = link_half + link_item;
++        try testing.expectError(
++            error.OutOfSpace,
++            grownCapacity(page, cap, .hyperlink_bytes),
++        );
++    }
++    {
++        var cap = page.capacity;
++        cap.hyperlink_cells = 60_000;
++        try testing.expectError(
++            error.OutOfSpace,
++            grownCapacity(page, cap, .hyperlink_cells),
++        );
++    }
++
++    // When the largest value does add room, the last doubling still
++    // takes it.
++    {
++        var cap = page.capacity;
++        cap.hyperlink_bytes = link_half;
++        const grown = try grownCapacity(page, cap, .hyperlink_bytes);
++        try testing.expectEqual(max, grown.hyperlink_bytes);
++        try testing.expect(Page.layout(grown).fieldCapacity(.hyperlink_bytes) >
++            Page.layout(cap).fieldCapacity(.hyperlink_bytes));
++    }
++}
++
+ test "PageList increaseCapacity after col shrink" {
+     const testing = std.testing;
+     const alloc = testing.allocator;
+diff --git a/src/terminal/Screen.zig b/src/terminal/Screen.zig
+index acf927337..7c0f174dd 100644
+--- a/src/terminal/Screen.zig
++++ b/src/terminal/Screen.zig
+@@ -1525,7 +1525,13 @@ pub fn cursorCopy(self: *Screen, other: Cursor, opts: struct {
+ 
+     const old = self.cursor;
+     self.cursor = other;
+-    errdefer self.cursor = old;
++    errdefer {
++        // A failed style update has already released our old style, so
++        // we can't go back to it.
++        self.cursor = old;
++        self.cursor.style = .{};
++        self.cursor.style_id = style.default_id;
++    }
+ 
+     // copied prompt or input content can mark rows on this screen as prompts
+     if (other.semantic_content != .output) self.semantic_prompt.seen = true;
+@@ -2523,6 +2529,10 @@ fn commitStyle(
+     try self.manualStyleUpdate();
+ }
+ 
++const manualStyleUpdate_tw = tripwire.module(enum {
++    add_style,
++}, manualStyleUpdate);
++
+ /// Call this whenever you manually change the cursor style.
+ ///
+ /// This function can NOT fail if the cursor style is changing to the
+@@ -2562,6 +2572,8 @@ pub fn manualStyleUpdate(self: *Screen) PageList.IncreaseCapacityError!void {
+     // clearing our style.
+     self.cursor.style_id = style.default_id;
+ 
++    try manualStyleUpdate_tw.check(.add_style);
++
+     // After setting the style, we need to update our style map.
+     // Note that we COULD lazily do this in print. We should look into
+     // if that makes a meaningful difference. Our priority is to keep print
+@@ -4332,6 +4344,35 @@ test "Screen cursorCopy style copy" {
+     try testing.expectEqual(@as(usize, 1), page.styles.count());
+ }
+ 
++test "Screen cursorCopy style failure falls back to default" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++
++    var s = try Screen.init(io, alloc, .{ .cols = 10, .rows = 10, .max_scrollback_bytes = 0 });
++    defer s.deinit();
++    try s.setAttribute(.{ .italic = {} });
++
++    // Use our style in a cell too, so it outlives the cursor's reference.
++    var s2 = try Screen.init(io, alloc, .{ .cols = 10, .rows = 10, .max_scrollback_bytes = 0 });
++    defer s2.deinit();
++    try s2.setAttribute(.{ .bold = {} });
++    try s2.testWriteString("A");
++    const page = s2.cursor.page_pin.node.page();
++    const id = s2.cursor.style_id;
++    try testing.expectEqual(2, page.styles.refCount(page.memory, id));
++
++    const tw = manualStyleUpdate_tw;
++    defer tw.end(.reset) catch unreachable;
++    tw.errorAlways(.add_style, error.OutOfMemory);
++    try testing.expectError(error.OutOfMemory, s2.cursorCopy(s.cursor, .{}));
++
++    // The old style was released, so the cursor must not use it anymore.
++    try testing.expectEqual(style.default_id, s2.cursor.style_id);
++    try testing.expect(s2.cursor.style.default());
++    try testing.expectEqual(1, page.styles.refCount(page.memory, id));
++}
++
+ test "Screen cursorCopy hyperlink deref" {
+     const testing = std.testing;
+     const alloc = testing.allocator;
+@@ -12290,10 +12331,16 @@ test "Screen clonePartialRowGrowCapacity into a page with a full style set" {
+         try s.setAttribute(.bold);
+ 
+         // Grow the style set as far as it goes, then use up every id.
+-        while (s.cursor.page_pin.node.page().capacity.styles <
+-            std.math.maxInt(size.StyleCountInt))
+-        {
+-            _ = try s.increaseCapacity(s.cursor.page_pin.node, .styles);
++        // The capacity field can stop short of its largest value when
++        // that value would round to the same set.
++        while (true) {
++            _ = s.increaseCapacity(
++                s.cursor.page_pin.node,
++                .styles,
++            ) catch |err| switch (err) {
++                error.OutOfSpace => break,
++                else => return err,
++            };
+         }
+         const node = s.cursor.page_pin.node;
+         {
+diff --git a/src/terminal/Terminal.zig b/src/terminal/Terminal.zig
+index 695504f81..4a7ea12a3 100644
+--- a/src/terminal/Terminal.zig
++++ b/src/terminal/Terminal.zig
+@@ -3159,6 +3159,10 @@ fn indexScrollWithImages(
+     self: *Terminal,
+     comptime op: kitty.graphics.ImageStorage.ScrollOp,
+ ) !void {
++    // Must be deferred first so that it runs after the scroll state ends.
++    const first_page = self.screens.active.pages.pages.first;
++    defer self.kittyScrollReap(first_page);
++
+     var kitty_scroll = self.kittyScrollMarginsBegin(-1, op);
+     defer if (kitty_scroll) |*state| state.end();
+     switch (op) {
+@@ -3179,6 +3183,15 @@ else
+         }
+     };
+ 
++/// Reap kitty image placements if a scroll pruned history. `first_page` is
++/// the first page from before the scroll. Pruning always removes it.
++fn kittyScrollReap(self: *Terminal, first_page: ?*PageList.List.Node) void {
++    @branchHint(.cold);
++    const screen: *Screen = self.screens.active;
++    if (screen.pages.pages.first == first_page) return;
++    screen.kitty_images.reapGarbagePlacements(self.io(), screen);
++}
++
+ /// Begin adjusting kitty image placements for a scroll of the
+ /// scrolling region by delta rows (negative moves content up). If
+ /// adjustment is needed this returns state whose end() must be called
+@@ -3186,7 +3199,8 @@ else
+ /// ImageStorage.scrollMarginsBegin for why this is two phases). This
+ /// returns null when the scrolling region is the full screen, because
+ /// placements then follow their anchored rows via pin tracking which
+-/// matches kitty's marginless behavior.
++/// matches kitty's marginless behavior. The exception is scrolling up
++/// without scrollback, where the anchored rows are lost.
+ ///
+ /// Callers must comptime-gate on build_options.kitty_graphics and
+ /// check that placements exist before calling, which keeps the cost
+@@ -3198,14 +3212,18 @@ fn kittyScrollMarginsBegin(
+ ) ?kitty.graphics.ImageStorage.ScrollMargins {
+     @branchHint(.cold);
+ 
++    const screen: *Screen = self.screens.active;
++
+     // Full-screen scrolls need no adjustment: placements follow their
+     // anchored rows (possibly into the scrollback) via pin tracking.
++    // Without scrollback there's nowhere to follow the top rows to when
++    // they scroll off, so those placements must be clipped or deleted.
+     if (self.scrolling_region.top == 0 and
+         self.scrolling_region.bottom == self.rows - 1 and
+         self.scrolling_region.left == 0 and
+-        self.scrolling_region.right == self.cols - 1) return null;
++        self.scrolling_region.right == self.cols - 1 and
++        (delta > 0 or !screen.no_scrollback)) return null;
+ 
+-    const screen: *Screen = self.screens.active;
+     return screen.kitty_images.scrollMarginsBegin(
+         self.io(),
+         self,
+@@ -3423,6 +3441,16 @@ pub fn scrollUp(self: *Terminal, count: usize) !void {
+     // adjusting around the scroll. Note this wraps scrollUp and NOT
+     // deleteLines: kitty scrolls images for SU/IND but leaves them
+     // alone for IL/DL.
++    //
++    // The reap must be deferred first so that it runs after the scroll
++    // state ends.
++    const first_page = self.screens.active.pages.pages.first;
++    defer if (comptime build_options.kitty_graphics) {
++        if (self.screens.active.kitty_images.placements.count() != 0) {
++            @branchHint(.unlikely);
++            self.kittyScrollReap(first_page);
++        }
++    };
+     var kitty_scroll: ?KittyScrollMargins = null;
+     defer if (kitty_scroll) |*state| state.end();
+     if (comptime build_options.kitty_graphics) {
+@@ -4658,7 +4686,13 @@ pub fn eraseDisplay(
+             assert(!self.screens.active.cursor.pending_wrap);
+         },
+ 
+-        .scrollback => self.screens.active.eraseHistory(null),
++        .scrollback => {
++            const screen = self.screens.active;
++            screen.eraseHistory(null);
++            if (comptime build_options.kitty_graphics) {
++                screen.kitty_images.deleteUnplacedImages(self.io(), screen.alloc);
++            }
++        },
+     }
+ }
+ 
+@@ -4920,37 +4954,39 @@ pub const DeccolmMode = enum(u1) {
+     @"132_cols" = 1,
+ };
+ 
+-/// DECCOLM changes the terminal width between 80 and 132 columns. This
+-/// function call will do NOTHING unless `setDeccolmSupported` has been
+-/// called with "true".
+-///
+-/// This breaks the expectation around modern terminals that they resize
+-/// with the window. This will fix the grid at either 80 or 132 columns.
+-/// The rows will continue to be variable.
+-pub fn deccolm(self: *Terminal, alloc: Allocator, mode: DeccolmMode) !void {
++/// DECCOLM requests a window width of 80 or 132 columns when DEC mode
++/// 40 is enabled. The screen is cleared, margins reset and cursor homed
++/// even if the caller ignores the resize request.
++pub fn deccolm(self: *Terminal, mode: DeccolmMode) ?Stream.Action.ResizeWindow {
+     // If DEC mode 40 isn't enabled, then this is ignored. We also make
+     // sure that we don't have deccolm set because we want to fully ignore
+     // set mode.
+     if (!self.modes.get(.enable_mode_3)) {
+         self.modes.set(.@"132_column", false);
+-        return;
++        return null;
+     }
+ 
+     // Enable it
+     self.modes.set(.@"132_column", mode == .@"132_cols");
+ 
+-    // Resize to the requested size
+-    try self.resize(alloc, .{
+-        .cols = switch (mode) {
++    self.scrolling_region = .{
++        .top = 0,
++        .bottom = self.rows - 1,
++        .left = 0,
++        .right = self.cols - 1,
++    };
++
++    // Erase our display and move our cursor.
++    self.eraseScreen();
++    self.setCursorPos(1, 1);
++
++    return .{
++        .rows = 0,
++        .columns = switch (mode) {
+             .@"132_cols" => 132,
+             .@"80_cols" => 80,
+         },
+-        .rows = self.rows,
+-    });
+-
+-    // Erase our display and move our cursor.
+-    self.eraseDisplay(.complete, false);
+-    self.setCursorPos(1, 1);
++    };
+ }
+ 
+ /// A terminal resize expressed in cells with optional per-cell pixel
+@@ -5865,7 +5901,7 @@ pub fn switchScreenMode(
+         // If we're disabling 1047 and we're on alt screen then
+         // we clear the screen.
+         .@"1047" => if (!enabled and self.screens.active_key == .alternate) {
+-            self.eraseDisplay(.complete, false);
++            self.eraseScreen();
+         },
+ 
+         // 1049 unconditionally saves the cursor on enabling, even
+@@ -5897,11 +5933,13 @@ pub fn switchScreenMode(
+         // we disable it.
+         .@"1049" => if (enabled) {
+             assert(self.screens.active_key == .alternate);
+-            self.eraseDisplay(.complete, false);
+ 
+             // When we enter alt screen with 1049, we always copy the
+             // cursor from the primary screen (if we weren't already
+-            // on it).
++            // on it). This must happen before the erase below: the
++            // erase fills cells with the cursor's bg, and the alt
++            // screen's own cursor may still hold the pen left by the
++            // previous alt screen app.
+             if (old_) |old| {
+                 self.screens.active.cursorCopy(old.cursor, .{
+                     .hyperlink = false,
+@@ -5912,6 +5950,8 @@ pub fn switchScreenMode(
+                     );
+                 };
+             }
++
++            self.eraseScreen();
+         } else {
+             assert(self.screens.active_key == .primary);
+             self.restoreCursor();
+@@ -5919,6 +5959,20 @@ pub fn switchScreenMode(
+     }
+ }
+ 
++/// Erase the whole active screen for a mode 1047 or 1049 switch or DECCOLM.
++///
++/// Unlike ED 2 this also erases protected cells, so nothing an earlier
++/// program protected can show up in the next one. xterm does the same.
++fn eraseScreen(self: *Terminal) void {
++    const screen: *Screen = self.screens.active;
++    screen.clearRows(.{ .active = .{} }, null, false);
++    screen.cursor.pending_wrap = false;
++    if (comptime build_options.kitty_graphics) {
++        screen.kitty_images.clearScreen(self.io(), screen.alloc, self);
++    }
++    self.flags.dirty.clear = true;
++}
++
+ /// Modal screen changes. These map to the literal terminal
+ /// modes to enable or disable alternate screen modes. They each
+ /// have subtle behaviors so we define them as an enum here.
+@@ -19377,21 +19431,24 @@ test "Terminal: DECCOLM without DEC mode 40" {
+     defer t.deinit(alloc);
+ 
+     t.modes.set(.@"132_column", true);
+-    try t.deccolm(alloc, .@"132_cols");
++    try testing.expect(t.deccolm(.@"132_cols") == null);
+     try testing.expectEqual(@as(usize, 5), t.cols);
+     try testing.expectEqual(@as(usize, 5), t.rows);
+     try testing.expect(!t.modes.get(.@"132_column"));
+ }
+ 
+-test "Terminal: DECCOLM unset" {
++test "Terminal: DECCOLM requests a resize without changing the grid" {
+     const alloc = testing.allocator;
+     const io_impl = testing.io;
+     var t = try init(io_impl, alloc, .{ .rows = 5, .cols = 5 });
+     defer t.deinit(alloc);
+ 
+     t.modes.set(.enable_mode_3, true);
+-    try t.deccolm(alloc, .@"80_cols");
+-    try testing.expectEqual(@as(usize, 80), t.cols);
++    try testing.expectEqual(132, t.deccolm(.@"132_cols").?.columns);
++    try testing.expect(t.modes.get(.@"132_column"));
++    try testing.expectEqual(80, t.deccolm(.@"80_cols").?.columns);
++    try testing.expect(!t.modes.get(.@"132_column"));
++    try testing.expectEqual(@as(usize, 5), t.cols);
+     try testing.expectEqual(@as(usize, 5), t.rows);
+ }
+ 
+@@ -19405,12 +19462,27 @@ test "Terminal: DECCOLM resets pending wrap" {
+     try testing.expect(t.screens.active.cursor.pending_wrap);
+ 
+     t.modes.set(.enable_mode_3, true);
+-    try t.deccolm(alloc, .@"80_cols");
+-    try testing.expectEqual(@as(usize, 80), t.cols);
+-    try testing.expectEqual(@as(usize, 5), t.rows);
++    _ = t.deccolm(.@"80_cols");
+     try testing.expect(!t.screens.active.cursor.pending_wrap);
+ }
+ 
++test "Terminal: DECCOLM erases protected cells" {
++    const alloc = testing.allocator;
++    const io_impl = testing.io;
++    var t = try init(io_impl, alloc, .{ .rows = 5, .cols = 5 });
++    defer t.deinit(alloc);
++
++    t.setProtectedMode(.iso);
++    for ("ABC") |c| try t.print(c);
++
++    t.modes.set(.enable_mode_3, true);
++    _ = t.deccolm(.@"132_cols");
++
++    const str = try t.plainString(alloc);
++    defer alloc.free(str);
++    try testing.expectEqualStrings("", str);
++}
++
+ test "Terminal: DECCOLM preserves SGR bg" {
+     const alloc = testing.allocator;
+     const io_impl = testing.io;
+@@ -19423,7 +19495,7 @@ test "Terminal: DECCOLM preserves SGR bg" {
+         .b = 0,
+     } });
+     t.modes.set(.enable_mode_3, true);
+-    try t.deccolm(alloc, .@"80_cols");
++    _ = t.deccolm(.@"80_cols");
+ 
+     {
+         const list_cell = t.screens.active.pages.getCell(.{ .active = .{ .x = 0, .y = 0 } }).?;
+@@ -19444,16 +19516,20 @@ test "Terminal: DECCOLM resets scroll region" {
+ 
+     t.modes.set(.enable_left_and_right_margin, true);
+     t.setTopAndBottomMargin(2, 3);
+-    t.setLeftAndRightMargin(3, 5);
++    t.setLeftAndRightMargin(3, 4);
++    t.modes.set(.origin, true);
++    t.setCursorPos(1, 1);
+ 
+     t.modes.set(.enable_mode_3, true);
+-    try t.deccolm(alloc, .@"80_cols");
++    _ = t.deccolm(.@"80_cols");
+ 
+     try testing.expect(t.modes.get(.enable_left_and_right_margin));
+     try testing.expectEqual(@as(usize, 0), t.scrolling_region.top);
+     try testing.expectEqual(@as(usize, 4), t.scrolling_region.bottom);
+     try testing.expectEqual(@as(usize, 0), t.scrolling_region.left);
+-    try testing.expectEqual(@as(usize, 79), t.scrolling_region.right);
++    try testing.expectEqual(@as(usize, 4), t.scrolling_region.right);
++    try testing.expectEqual(0, t.screens.active.cursor.x);
++    try testing.expectEqual(0, t.screens.active.cursor.y);
+ }
+ 
+ test "Terminal: mode 47 alt screen plain" {
+@@ -19694,6 +19770,109 @@ test "Terminal: mode 1049 alt screen plain" {
+     }
+ }
+ 
++test "Terminal: mode 1049 erases alt screen without stale alt pen" {
++    // An app (btop does this) sets a bg on the alt screen and then
++    // leaves with 1049. The next 1049 entry must not erase the alt
++    // screen with that leftover pen.
++    const alloc = testing.allocator;
++    const io_impl = testing.io;
++    var t = try init(io_impl, alloc, .{ .rows = 5, .cols = 5 });
++    defer t.deinit(alloc);
++
++    try t.switchScreenMode(.@"1049", true);
++    try t.setAttribute(.{ .direct_color_bg = .{ .r = 0, .g = 0, .b = 0 } });
++    try t.switchScreenMode(.@"1049", false);
++    try testing.expectEqual(.primary, t.screens.active_key);
++
++    try t.switchScreenMode(.@"1049", true);
++    for (0..t.rows) |y| for (0..t.cols) |x| {
++        const list_cell = t.screens.active.pages.getCell(.{ .active = .{
++            .x = @intCast(x),
++            .y = @intCast(y),
++        } }).?;
++        try testing.expect(list_cell.cell.isZero());
++    };
++    try testing.expectEqual(style.default_id, t.screens.active.cursor.style_id);
++}
++
++test "Terminal: mode 1049 erases alt screen with primary bg" {
++    // The erase on 1049 entry uses the primary cursor's pen (xterm
++    // shares SGR state between buffers), never the alt screen's own.
++    const alloc = testing.allocator;
++    const io_impl = testing.io;
++    var t = try init(io_impl, alloc, .{ .rows = 5, .cols = 5 });
++    defer t.deinit(alloc);
++
++    try t.switchScreenMode(.@"1049", true);
++    try t.setAttribute(.{ .direct_color_bg = .{ .r = 0xFF, .g = 0, .b = 0 } });
++    try t.switchScreenMode(.@"1049", false);
++
++    try t.setAttribute(.{ .direct_color_bg = .{ .r = 0, .g = 0, .b = 0xFF } });
++    try t.switchScreenMode(.@"1049", true);
++    for (0..t.rows) |y| for (0..t.cols) |x| {
++        const list_cell = t.screens.active.pages.getCell(.{ .active = .{
++            .x = @intCast(x),
++            .y = @intCast(y),
++        } }).?;
++        try testing.expect(list_cell.cell.content_tag == .bg_color_rgb);
++        try testing.expectEqual(Cell.RGB{
++            .r = 0,
++            .g = 0,
++            .b = 0xFF,
++        }, list_cell.cell.content.color_rgb);
++    };
++}
++
++test "Terminal: mode 1049 enter resets pending wrap" {
++    // xterm's 1049 entry ends in ClearScreen, which resets the wrap
++    // flag. Leaving restores it from the saved cursor.
++    const alloc = testing.allocator;
++    const io_impl = testing.io;
++    var t = try init(io_impl, alloc, .{ .rows = 5, .cols = 5 });
++    defer t.deinit(alloc);
++
++    try t.printString("ABCDE");
++    try testing.expect(t.screens.active.cursor.pending_wrap);
++    try t.switchScreenMode(.@"1049", true);
++    try testing.expect(!t.screens.active.cursor.pending_wrap);
++    try t.switchScreenMode(.@"1049", false);
++    try testing.expect(t.screens.active.cursor.pending_wrap);
++}
++
++test "Terminal: mode 1047 and 1049 erase protected cells" {
++    const alloc = testing.allocator;
++    const io_impl = testing.io;
++    for ([_]SwitchScreenMode{ .@"1047", .@"1049" }) |mode| {
++        var t = try init(io_impl, alloc, .{ .rows = 5, .cols = 5 });
++        defer t.deinit(alloc);
++
++        try t.switchScreenMode(mode, true);
++        t.setProtectedMode(.iso);
++        try t.printString("ABC");
++        try t.switchScreenMode(mode, false);
++        try t.switchScreenMode(mode, true);
++
++        const str = try t.plainString(testing.allocator);
++        defer testing.allocator.free(str);
++        try testing.expectEqualStrings("", str);
++    }
++}
++
++test "Terminal: mode 1049 erases again when already on the alt screen" {
++    const alloc = testing.allocator;
++    const io_impl = testing.io;
++    var t = try init(io_impl, alloc, .{ .rows = 5, .cols = 5 });
++    defer t.deinit(alloc);
++
++    try t.switchScreenMode(.@"1049", true);
++    try t.printString("ABC");
++    try t.switchScreenMode(.@"1049", true);
++
++    const str = try t.plainString(testing.allocator);
++    defer testing.allocator.free(str);
++    try testing.expectEqualStrings("", str);
++}
++
+ // Reproduces a crash found by AFL++ fuzzer (afl-out/stream/default/crashes/
+ // id:000007,sig:06,src:004522). The crash is a page integrity violation
+ // "spacer tail not following wide" triggered during scrollUp -> deleteLines
+@@ -20589,3 +20768,65 @@ test "Terminal: row shift into a page with a full hyperlink set" {
+         try testing.expectEqual(link_cells_before, link_cells);
+     }
+ }
++
++test "Terminal: reflow after a hyperlink capacity step that adds no room" {
++    const alloc = testing.allocator;
++    var t: Terminal = try .init(testing.io, alloc, .{
++        .cols = 80,
++        .rows = 24,
++        .max_scrollback_bytes = null,
++        .max_scrollback_lines = 100_000,
++    });
++    defer t.deinit(alloc);
++
++    var stream = t.vtStream();
++    defer stream.deinit();
++    const pages = &t.screens.active.pages;
++
++    // One cell per link. After 51 links, move down 80 rows: the next
++    // capacity step is sized from links per row, and with 81 rows in
++    // the page it lands on a value that isn't a power of two.
++    var buf: [64]u8 = undefined;
++    for (0..1663) |i| {
++        stream.nextSlice(try std.fmt.bufPrint(&buf, "\x1b]8;;https://e/{d}\x07a\x1b]8;;\x07", .{i}));
++        if (i == 50) for (0..80) |_| stream.nextSlice("\r\n");
++    }
++
++    // The set is full, and its capacity is below the largest value but
++    // rounds to the same set, so growing to the largest value adds no
++    // room.
++    {
++        const page = pages.pages.first.?.page();
++        const set = page.usage().hyperlink_set;
++        try testing.expectEqual(set.capacity - 1, set.used);
++        const max = std.math.maxInt(size.HyperlinkCountInt);
++        try testing.expect(page.capacity.hyperlink_bytes < max);
++        var max_cap = page.capacity;
++        max_cap.hyperlink_bytes = max;
++        try testing.expectEqual(
++            set.capacity,
++            Page.layout(max_cap).hyperlink_set_layout.cap,
++        );
++    }
++
++    // More links on a second page.
++    while (pages.pages.first == pages.pages.last) stream.nextSlice("\r\n");
++    for (1663..1763) |i| {
++        stream.nextSlice(try std.fmt.bufPrint(&buf, "\x1b]8;;https://e/{d}\x07a\x1b]8;;\x07", .{i}));
++    }
++
++    // At one column both pages reflow into one page, which starts with
++    // the first page's capacity. Its set fills, and growing it can't
++    // add room, so the reflow must move on to a new page.
++    try t.resize(alloc, .{ .cols = 1, .rows = 24 });
++
++    // Every link survived the reflow.
++    var link_cells: usize = 0;
++    var node_ = pages.pages.first;
++    while (node_) |node| : (node_ = node.next) {
++        const page = node.page();
++        try page.verifyIntegrity(alloc);
++        link_cells += page.hyperlinkCount();
++    }
++    try testing.expectEqual(1763, link_cells);
++}
+diff --git a/src/terminal/c/terminal.zig b/src/terminal/c/terminal.zig
+index dc810f3da..e7433ee35 100644
+--- a/src/terminal/c/terminal.zig
++++ b/src/terminal/c/terminal.zig
+@@ -5890,10 +5890,15 @@ test "set resize_window callback" {
+     try testing.expectEqual(@as(u16, 30), S.last.rows);
+     try testing.expectEqual(@as(u16, 100), S.last.columns);
+ 
++    const deccolm = "\x1B[?40h\x1B[?3h";
++    vt_write(t, deccolm, deccolm.len);
++    try testing.expectEqual(@as(usize, 2), S.count);
++    try testing.expectEqual(ResizeWindowGrid{ .rows = 0, .columns = 132 }, S.last);
++
+     // Removing the callback takes effect immediately.
+     try testing.expectEqual(Result.success, set(t, .resize_window, null));
+     vt_write(t, seq, seq.len);
+-    try testing.expectEqual(@as(usize, 1), S.count);
++    try testing.expectEqual(@as(usize, 2), S.count);
+ }
+ 
+ test "set progress_report callback" {
+diff --git a/src/terminal/kitty/graphics_exec.zig b/src/terminal/kitty/graphics_exec.zig
+index f008d333f..05978ab88 100644
+--- a/src/terminal/kitty/graphics_exec.zig
++++ b/src/terminal/kitty/graphics_exec.zig
+@@ -179,7 +179,7 @@ fn query(
+     // changing image storage.
+     // https://sw.kovidgoyal.net/kitty/graphics-protocol/#querying-support-and-available-transmission-mediums
+     const storage = &terminal.screens.active.kitty_images;
+-    var loading = LoadingImage.init(io, alloc, cmd, storage.image_limits) catch |err| {
++    var loading = LoadingImage.init(io, alloc, cmd, storage.image_limits, storage.total_limit) catch |err| {
+         encodeError(&result, err);
+         return result;
+     };
+@@ -252,7 +252,11 @@ fn transmit(
+ 
+     // If the loaded image was assigned its ID automatically, not based
+     // on a number or explicitly specified ID, then we don't respond.
+-    if (load.image.metadata.implicit_id) return .{};
++    // If it also wasn't placed then nothing can ever show it, so drop it.
++    if (load.image.metadata.implicit_id) {
++        storage.deleteIfUnusedAnonymous(alloc, load.image.id);
++        return .{};
++    }
+ 
+     // After the image is added, set the ID in case it changed.
+     // The resulting image number and placement ID never change.
+@@ -289,8 +293,11 @@ fn display(
+         return result;
+     }
+ 
+-    // Verify the requested image exists if we have an ID
++    // Anything pruned from history must be reported as missing.
+     const storage = &terminal.screens.active.kitty_images;
++    storage.reapGarbagePlacements(io, terminal.screens.active);
++
++    // Verify the requested image exists if we have an ID
+     const img_: ?Image = if (d.image_id != 0)
+         storage.imageById(d.image_id)
+     else
+@@ -335,8 +342,6 @@ fn display(
+         } else null;
+ 
+         const parent = storage.resolveParent(
+-            io,
+-            terminal.screens.active,
+             child,
+             d.parent_id,
+             d.parent_placement_id,
+@@ -534,6 +539,7 @@ fn transmitAnimationFrame(
+         alloc,
+         cmd,
+         storage.image_limits,
++        storage.total_limit,
+     ) catch |err| {
+         encodeError(&result, err);
+         return result;
+@@ -548,11 +554,6 @@ fn transmitAnimationFrame(
+     // frame parameters above are saved with it; continuation chunks
+     // contribute only payload bytes.
+     if (t.more_chunks) {
+-        if (loading.data.items.len > storage.total_limit) {
+-            loading.deinit(alloc);
+-            encodeError(&result, error.OutOfMemory);
+-            return result;
+-        }
+         const loading_ptr = alloc.create(LoadingImage) catch |err| {
+             loading.deinit(alloc);
+             encodeError(&result, err);
+@@ -1070,10 +1071,7 @@ fn abandonLoad(
+ }
+ 
+ /// Abandon the load in progress if adding `data` would take it past the
+-/// storage limit. The limit is otherwise only checked when the image is
+-/// complete, so a chunked transmission that never sends its final chunk
+-/// could hold up to max_size bytes regardless of the limit. The first
+-/// chunk is checked where the load starts.
++/// storage limit. LoadingImage.init checks the first chunk.
+ fn checkLoadLimit(
+     io: std.Io,
+     alloc: Allocator,
+@@ -1156,7 +1154,7 @@ fn loadAndAddImage(
+             deleteReplacedImage(io, alloc, terminal, t.image_id);
+         };
+ 
+-        break :loading try .init(io, alloc, cmd, storage.image_limits);
++        break :loading try .init(io, alloc, cmd, storage.image_limits, storage.total_limit);
+     };
+ 
+     // We only want to deinit on error. If we're chunking, then we don't
+@@ -1183,8 +1181,6 @@ fn loadAndAddImage(
+     // If this is chunked, this is the beginning of a new chunked transmission.
+     // (We checked for an in-progress chunk above.)
+     if (t.more_chunks) {
+-        if (loading.data.items.len > storage.total_limit) return error.OutOfMemory;
+-
+         // We allocate the pointer on the heap because its rare and we
+         // don't want to always pay the memory cost to keep it around.
+         const loading_ptr = try alloc.create(LoadingImage);
+@@ -1203,6 +1199,7 @@ fn loadAndAddImage(
+     var img = try loading.complete(alloc);
+     errdefer img.deinit(alloc);
+     if (replaced) |id| deleteReplacedImage(io, alloc, terminal, id);
++    storage.reapGarbagePlacements(io, terminal.screens.active);
+     try storage.addImage(io, alloc, terminal.screens.active, img);
+ 
+     // Get our display settings
+@@ -1789,6 +1786,50 @@ test "kittygfx replacing chunked load past the storage limit is abandoned" {
+     try testing.expect(storage.imageById(1) == null);
+ }
+ 
++test "kittygfx storage limit raised during a chunked load" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++
++    var t = try Terminal.init(io, alloc, .{ .rows = 5, .cols = 5 });
++    defer t.deinit(alloc);
++
++    const first = try command.Parser.parseString(alloc, "a=t,f=24,s=1,v=2,i=1,m=1;AAAA");
++    defer first.deinit(alloc);
++    t.setKittyGraphicsSizeLimit(alloc, 3);
++    try testing.expect(execute(io, alloc, &t, &first) == null);
++
++    const last = try command.Parser.parseString(alloc, "m=0;AAAA");
++    defer last.deinit(alloc);
++    t.setKittyGraphicsSizeLimit(alloc, 6);
++    try testing.expect(execute(io, alloc, &t, &last).?.ok());
++}
++
++test "kittygfx storage limit applies to encoded data on transmit and query" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++
++    var t = try Terminal.init(io, alloc, .{ .rows = 5, .cols = 5 });
++    defer t.deinit(alloc);
++
++    // One RGB pixel takes more space compressed than decoded.
++    for ([_][]const u8{
++        "a=t,f=24,s=1,v=1,i=1,o=z;eJxjZ2cHAAAtABY=",
++        "a=q,f=24,s=1,v=1,i=1,o=z;eJxjZ2cHAAAtABY=",
++    }) |input| {
++        const cmd = try command.Parser.parseString(alloc, input);
++        defer cmd.deinit(alloc);
++
++        t.setKittyGraphicsSizeLimit(alloc, cmd.data.len - 1);
++        const resp = execute(io, alloc, &t, &cmd).?;
++        try testing.expectEqualStrings("ENOMEM: out of memory", resp.message);
++
++        t.setKittyGraphicsSizeLimit(alloc, cmd.data.len);
++        try testing.expect(execute(io, alloc, &t, &cmd).?.ok());
++    }
++}
++
+ test "kittygfx non-direct transmission abandons chunked image load" {
+     const testing = std.testing;
+     const alloc = testing.allocator;
+@@ -2590,19 +2631,19 @@ test "kittygfx implicit id assignment does not replace client image" {
+         try testing.expect(execute(io, alloc, &t, &cmd).?.ok());
+     }
+ 
+-    // Transmit without an ID or number: no response, and the counter
++    // Transmit and place without an ID or number: no response, and the counter
+     // skips over the in-use ID instead of replacing that image.
+     {
+         const cmd = try command.Parser.parseString(
+             alloc,
+-            "a=t,f=24,s=1,v=1;AAD/",
++            "a=T,f=24,s=1,v=1,C=1;AAD/",
+         );
+         defer cmd.deinit(alloc);
+         try testing.expect(execute(io, alloc, &t, &cmd) == null);
+     }
+ 
+     try testing.expectEqual(@as(usize, 2), storage.images.count());
+-    try testing.expectEqual(@as(usize, 1), storage.placements.count());
++    try testing.expectEqual(@as(usize, 2), storage.placements.count());
+     try testing.expectEqualSlices(
+         u8,
+         &.{ 255, 0, 0 },
+@@ -2613,6 +2654,66 @@ test "kittygfx implicit id assignment does not replace client image" {
+     try testing.expectEqualSlices(u8, &.{ 0, 0, 255 }, implicit.data.bytes().?);
+ }
+ 
++test "kittygfx anonymous image is freed with its last placement" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++
++    // Each command leaves the anonymous image without a placement.
++    for ([_][]const u8{
++        "a=d,d=a",
++        "a=d,d=c",
++        "a=d,d=p,x=1,y=1",
++        "a=d,d=q,x=1,y=1,z=0",
++        "a=d,d=x,x=1",
++        "a=d,d=y,y=1",
++        "a=d,d=z,z=0",
++    }) |delete_cmd| {
++        var t = try Terminal.init(io, alloc, .{ .rows = 5, .cols = 5 });
++        defer t.deinit(alloc);
++        t.width_px = 50;
++        t.height_px = 50;
++        const storage = &t.screens.active.kitty_images;
++
++        // Image 1 has an ID, so it must survive without a placement.
++        for ([_][]const u8{
++            "a=T,f=24,s=1,v=1,i=1,C=1;/wAA",
++            "a=T,f=24,s=1,v=1,C=1;AAD/",
++            delete_cmd,
++        }) |str| {
++            const cmd = try command.Parser.parseString(alloc, str);
++            defer cmd.deinit(alloc);
++            _ = execute(io, alloc, &t, &cmd);
++        }
++
++        try testing.expectEqual(@as(usize, 0), storage.placements.count());
++        try testing.expectEqual(@as(usize, 1), storage.images.count());
++        try testing.expect(storage.imageById(1) != null);
++        try testing.expectEqual(@as(usize, 3), storage.total_bytes);
++    }
++}
++
++test "kittygfx anonymous image that is never placed is not stored" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++
++    var t = try Terminal.init(io, alloc, .{ .rows = 5, .cols = 5 });
++    defer t.deinit(alloc);
++
++    for ([_][]const u8{
++        "a=t,f=24,s=1,v=1;/wAA",
++        "a=T,f=24,s=1,v=1,P=9,Q=1;/wAA", // missing parent
++    }) |str| {
++        const cmd = try command.Parser.parseString(alloc, str);
++        defer cmd.deinit(alloc);
++        try testing.expect(execute(io, alloc, &t, &cmd) == null);
++        const storage = &t.screens.active.kitty_images;
++        try testing.expectEqual(@as(usize, 0), storage.images.count());
++        try testing.expectEqual(@as(usize, 0), storage.total_bytes);
++    }
++}
++
+ test "kittygfx relative placement with missing parent image" {
+     const testing = std.testing;
+     const alloc = testing.allocator;
+diff --git a/src/terminal/kitty/graphics_image.zig b/src/terminal/kitty/graphics_image.zig
+index d25afa6ec..ec09379ff 100644
+--- a/src/terminal/kitty/graphics_image.zig
++++ b/src/terminal/kitty/graphics_image.zig
+@@ -56,6 +56,9 @@ pub const LoadingImage = struct {
+     /// temporary directory transmission is disabled).
+     temporary_directory: ?[]const u8,
+ 
++    /// A copy of `ImageStorage.total_limit`, kept current by `setLimit`.
++    storage_limit: usize,
++
+     pub const FrameContext = struct {
+         /// The frame parameters from the initial a=f command. Chunked
+         /// continuations only contribute payload bytes; all parameters
+@@ -113,6 +116,7 @@ pub const LoadingImage = struct {
+         alloc: Allocator,
+         cmd: *const command.Command,
+         limits: Limits,
++        storage_limit: usize,
+     ) !LoadingImage {
+         // Build our initial image from the properties sent via the control.
+         // These can be overwritten by the data loading process. For example,
+@@ -144,10 +148,12 @@ pub const LoadingImage = struct {
+                 .enabled => |d| d.directory,
+                 .disabled => null,
+             },
++            .storage_limit = storage_limit,
+         };
+ 
+         // Special case for the direct medium, we just add the chunk directly.
+         if (t.medium == .direct) {
++            if (cmd.data.len > storage_limit) return error.OutOfMemory;
+             try result.addData(alloc, cmd.data);
+             return result;
+         }
+@@ -291,27 +297,12 @@ pub const LoadingImage = struct {
+         t: command.Transmission,
+         stat_size: usize,
+     ) error{
++        OutOfMemory,
+         InvalidData,
++        DimensionsRequired,
+         DimensionsTooLarge,
+     }!SharedMemoryRange {
+-        const expected_size: ?usize = switch (self.image.format) {
+-            // PNG dimensions come from the decoded data.
+-            .png => null,
+-
+-            // Validate before multiplying because protocol dimensions are
+-            // u32 values and may otherwise overflow in safe builds.
+-            .gray, .gray_alpha, .rgb, .rgba => size: {
+-                if (self.image.width > max_dimension or
+-                    self.image.height > max_dimension)
+-                {
+-                    return error.DimensionsTooLarge;
+-                }
+-
+-                const bpp: usize = command.Transmission.formatBpp(self.image.format);
+-                break :size @as(usize, self.image.width) *
+-                    @as(usize, self.image.height) * bpp;
+-            },
+-        };
++        const expected_size: ?usize = if (self.image.format == .png) null else try self.expectedLen();
+ 
+         // Get our start offset and validate its within the range of
+         // the statted data.
+@@ -330,6 +321,7 @@ pub const LoadingImage = struct {
+         if (data_size > max_size or data_size > available) {
+             return error.InvalidData;
+         }
++        if (data_size > self.storage_limit) return error.OutOfMemory;
+ 
+         // data_size <= available guarantees this addition cannot overflow.
+         return .{ .start = start, .end = start + data_size };
+@@ -452,6 +444,7 @@ pub const LoadingImage = struct {
+             const size = std.math.cast(usize, t.size) orelse
+                 return error.InvalidData;
+             if (size > max_size) return error.InvalidData;
++            if (size > self.storage_limit) return error.OutOfMemory;
+ 
+             // Read exact size
+             const data = reader.readAlloc(alloc, size) catch |err| {
+@@ -463,10 +456,15 @@ pub const LoadingImage = struct {
+             };
+             managed = .fromOwnedSlice(data);
+         } else {
+-            reader.appendRemaining(alloc, &managed, .limited(max_size)) catch {
+-                log.warn("failed to read image file: {?}", .{buf_reader.err});
+-                return error.InvalidData;
++            const limit = @min(max_size, self.storage_limit);
++            const data = reader.allocRemaining(alloc, .limited(limit)) catch |err| switch (err) {
++                error.OutOfMemory, error.StreamTooLong => return error.OutOfMemory,
++                error.ReadFailed => {
++                    log.warn("failed to read image file: {?}", .{buf_reader.err});
++                    return error.InvalidData;
++                },
+             };
++            managed = .fromOwnedSlice(data);
+         }
+ 
+         // Set our data
+@@ -569,13 +567,9 @@ pub const LoadingImage = struct {
+         // Decode the png if we have to
+         if (img.format == .png) try self.decodePng(alloc);
+ 
+-        // Validate our dimensions.
+-        if (img.width == 0 or img.height == 0) return error.DimensionsRequired;
+-        if (img.width > max_dimension or img.height > max_dimension) return error.DimensionsTooLarge;
+-
+         // Data length must be what we expect.
+         const bpp = command.Transmission.formatBpp(img.format);
+-        const expected_len = img.width * img.height * bpp;
++        const expected_len = try self.expectedLen();
+         const actual_len = self.data.items.len;
+         if (self.frame != null) {
+             // Kitty allows animation frames to exceed their expected length
+@@ -605,6 +599,17 @@ pub const LoadingImage = struct {
+         return result;
+     }
+ 
++    fn expectedLen(self: *const LoadingImage) !usize {
++        const img = &self.image;
++        if (img.width == 0 or img.height == 0) return error.DimensionsRequired;
++        if (img.width > max_dimension or img.height > max_dimension) return error.DimensionsTooLarge;
++
++        const bpp = command.Transmission.formatBpp(img.format);
++        const len = @as(usize, img.width) * img.height * bpp;
++        if (len > self.storage_limit) return error.OutOfMemory;
++        return len;
++    }
++
+     /// Debug function to write the data to a file. This is useful for
+     /// capturing some test data for unit tests.
+     pub fn debugDump(io: std.Io, self: LoadingImage) !void {
+@@ -639,32 +644,15 @@ pub const LoadingImage = struct {
+     }
+ 
+     fn decompressZlib(self: *LoadingImage, alloc: Allocator) !void {
+-        // Provide a bounded size hint based on image metadata for the initial allocation
+-        const size_hint: ?usize = hint: {
+-            if (self.image.format == .png or
+-                self.image.width == 0 or self.image.height == 0 or
+-                self.image.width > max_dimension or self.image.height > max_dimension)
+-                break :hint null;
+-            const pixels = std.math.mul(
+-                usize,
+-                self.image.width,
+-                self.image.height,
+-            ) catch break :hint null;
+-            const bytes = std.math.mul(
+-                usize,
+-                pixels,
+-                command.Transmission.formatBpp(self.image.format),
+-            ) catch break :hint null;
+-            break :hint if (bytes <= max_size) bytes else null;
+-        };
++        const size_hint: ?usize = if (self.image.format == .png) null else try self.expectedLen();
+         const decompressed = wuffs.zlib.decode(
+             alloc,
+             self.data.items,
+-            max_size,
++            @min(max_size, self.storage_limit),
+             size_hint,
+         ) catch |err| switch (err) {
+-            error.OutOfMemory => return error.OutOfMemory,
+-            error.WuffsError, error.Overflow => return error.DecompressionFailed,
++            error.OutOfMemory, error.Overflow => return error.OutOfMemory,
++            error.WuffsError => return error.DecompressionFailed,
+         };
+ 
+         self.data.deinit(alloc);
+@@ -681,6 +669,11 @@ pub const LoadingImage = struct {
+         const decode_png_fn = sys.decode_png orelse
+             return error.UnsupportedFormat;
+ 
++        // The allocator below can't enforce the storage limit because the
++        // decoder's working memory may be larger than the decoded image.
++        const decoded_len = pngDecodedLen(self.data.items) orelse return error.InvalidData;
++        if (decoded_len > self.storage_limit) return error.OutOfMemory;
++
+         var limited: LimitedAllocator = .init(alloc, max_size);
+         const decode_alloc = limited.allocator();
+         const result = decode_png_fn(
+@@ -711,6 +704,18 @@ pub const LoadingImage = struct {
+         self.image.height = result.height;
+         self.image.format = .rgba;
+     }
++
++    /// The length in bytes of a PNG once decoded to RGBA, or null if the data
++    /// doesn't start with a PNG header.
++    ///
++    /// https://www.w3.org/TR/png-3/#11IHDR
++    fn pngDecodedLen(data: []const u8) ?u64 {
++        if (data.len < 24) return null;
++        if (!std.mem.startsWith(u8, data, "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR")) return null;
++        const width: u64 = std.mem.readInt(u32, data[16..20], .big);
++        const height: u64 = std.mem.readInt(u32, data[20..24], .big);
++        return width * height *| 4;
++    }
+ };
+ 
+ /// Image represents a single image whose metadata is fully known.
+@@ -990,6 +995,8 @@ test "shared memory names" {
+     try testing.expect(!validSharedMemoryName("/12345678", 8));
+ }
+ 
++const unlimited = std.math.maxInt(usize);
++
+ test "image load rejects shared memory names containing NUL" {
+     if (comptime builtin.target.abi.isAndroid() or
+         builtin.target.os.tag == .windows or
+@@ -1019,7 +1026,7 @@ test "image load rejects shared memory names containing NUL" {
+             .file = false,
+             .temporary_file = .disabled,
+             .shared_memory = true,
+-        }),
++        }, unlimited),
+     );
+ }
+ 
+@@ -1096,7 +1103,7 @@ test "image load accepts shared memory names without a leading slash" {
+         .file = false,
+         .temporary_file = .disabled,
+         .shared_memory = true,
+-    });
++    }, unlimited);
+     defer loading.deinit(alloc);
+     try testing.expectEqualSlices(u8, data, loading.data.items);
+ 
+@@ -1122,6 +1129,7 @@ test "shared memory range with offset and size" {
+         },
+         .quiet = .no,
+         .temporary_directory = null,
++        .storage_limit = 3,
+     };
+ 
+     const explicit = try loading.sharedMemoryRange(.{
+@@ -1136,6 +1144,7 @@ test "shared memory range with offset and size" {
+     }, 5);
+     try testing.expectEqual(@as(usize, 2), implicit.start);
+     try testing.expectEqual(@as(usize, 5), implicit.end);
++    try testing.expectError(error.OutOfMemory, loading.sharedMemoryRange(.{ .size = 4 }, 5));
+ }
+ 
+ test "shared memory range rejects out of bounds offset" {
+@@ -1147,6 +1156,7 @@ test "shared memory range rejects out of bounds offset" {
+         },
+         .quiet = .no,
+         .temporary_directory = null,
++        .storage_limit = unlimited,
+     };
+ 
+     try std.testing.expectError(
+@@ -1164,6 +1174,7 @@ test "shared memory range validates dimensions before multiplication" {
+         },
+         .quiet = .no,
+         .temporary_directory = null,
++        .storage_limit = unlimited,
+     };
+ 
+     try std.testing.expectError(
+@@ -1190,7 +1201,7 @@ test "image load with invalid RGB data" {
+         .data = try alloc.dupe(u8, "AAAA"),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+ }
+ 
+@@ -1209,7 +1220,7 @@ test "image load with image too wide" {
+         .data = try alloc.dupe(u8, "AAAA"),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+     try testing.expectError(error.DimensionsTooLarge, loading.complete(alloc));
+ }
+@@ -1229,7 +1240,7 @@ test "image load with image too tall" {
+         .data = try alloc.dupe(u8, "AAAA"),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+     try testing.expectError(error.DimensionsTooLarge, loading.complete(alloc));
+ }
+@@ -1254,8 +1265,15 @@ test "image load: rgb, zlib compressed, direct" {
+         ),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    const decoded_len = 128 * 96 * 3;
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, decoded_len - 1);
+     defer loading.deinit(alloc);
++
++    var failing: testing.FailingAllocator = .init(alloc, .{ .fail_index = 0 });
++    try testing.expectError(error.OutOfMemory, loading.complete(failing.allocator()));
++    try testing.expect(!failing.has_induced_failure);
++
++    loading.storage_limit = decoded_len;
+     var img = try loading.complete(alloc);
+     defer img.deinit(alloc);
+ 
+@@ -1287,7 +1305,7 @@ test "image load: rgba, zlib compressed, inflates past the deflate window" {
+         ),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+     var img = try loading.complete(alloc);
+     defer img.deinit(alloc);
+@@ -1319,7 +1337,7 @@ test "image load: rgb, not compressed, direct" {
+         ),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+     var img = try loading.complete(alloc);
+     defer img.deinit(alloc);
+@@ -1349,7 +1367,7 @@ test "image load: rgb, zlib compressed, direct, chunked" {
+         .data = try alloc.dupe(u8, data[0..1024]),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+ 
+     // Read our remaining chunks
+@@ -1386,7 +1404,7 @@ test "image load: rgb, zlib compressed, direct, chunked with zero initial chunk"
+         } },
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+ 
+     // Read our remaining chunks
+@@ -1437,6 +1455,7 @@ test "image load: temporary file without correct path" {
+         alloc,
+         &cmd,
+         .allWithTempDir(dir_path_buf[0..try tmp_dir.dir.realPath(testing.io, &dir_path_buf)]),
++        unlimited,
+     ));
+ 
+     // Temporary file should still be there
+@@ -1492,7 +1511,7 @@ test "image load: temporary file outside directory prefix is rejected" {
+     defer cmd.deinit(alloc);
+     try testing.expectError(
+         error.TemporaryFileNotInTempDir,
+-        LoadingImage.init(io, alloc, &cmd, .allWithTempDir(trusted_path)),
++        LoadingImage.init(io, alloc, &cmd, .allWithTempDir(trusted_path), unlimited),
+     );
+ 
+     // Rejection must happen before temporary-file cleanup is armed.
+@@ -1537,7 +1556,7 @@ test "image load: temporary file in /tmp on macOS" {
+         .data = try alloc.dupe(u8, path),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .allWithTempDir(dir_path));
++    var loading = try LoadingImage.init(io, alloc, &cmd, .allWithTempDir(dir_path), unlimited);
+     defer loading.deinit(alloc);
+     var img = try loading.complete(alloc);
+     defer img.deinit(alloc);
+@@ -1584,6 +1603,7 @@ test "image load: rgb, not compressed, temporary file" {
+         alloc,
+         &cmd,
+         .allWithTempDir(dir_path_buf[0..try tmp_dir.dir.realPath(testing.io, &dir_path_buf)]),
++        unlimited,
+     );
+     defer loading.deinit(alloc);
+     var img = try loading.complete(alloc);
+@@ -1628,6 +1648,7 @@ test "image load: rgb, not compressed, regular file" {
+         alloc,
+         &cmd,
+         .allWithTempDir(dir_path_buf[0..try tmp_dir.dir.realPath(testing.io, &dir_path_buf)]),
++        unlimited,
+     );
+     defer loading.deinit(alloc);
+     var img = try loading.complete(alloc);
+@@ -1656,11 +1677,13 @@ test "image load: regular file size reads exactly requested bytes" {
+     )];
+ 
+     const cases = [_]struct {
++        size: u32,
+         offset: u32,
+         expected: [3]u8,
+     }{
+-        .{ .offset = 0, .expected = .{ 1, 2, 3 } },
+-        .{ .offset = 3, .expected = .{ 4, 5, 6 } },
++        .{ .size = 3, .offset = 0, .expected = .{ 1, 2, 3 } },
++        .{ .size = 3, .offset = 3, .expected = .{ 4, 5, 6 } },
++        .{ .size = 0, .offset = 3, .expected = .{ 4, 5, 6 } },
+     };
+     for (cases) |case| {
+         var cmd: command.Command = .{
+@@ -1669,7 +1692,7 @@ test "image load: regular file size reads exactly requested bytes" {
+                 .medium = .file,
+                 .width = 1,
+                 .height = 1,
+-                .size = 3,
++                .size = case.size,
+                 .offset = case.offset,
+                 .image_id = 31,
+             } },
+@@ -1677,11 +1700,10 @@ test "image load: regular file size reads exactly requested bytes" {
+         };
+         defer cmd.deinit(alloc);
+ 
+-        var loading = try LoadingImage.init(io, alloc, &cmd, .{
+-            .file = true,
+-            .temporary_file = .disabled,
+-            .shared_memory = false,
+-        });
++        var limits: LoadingImage.Limits = .direct;
++        limits.file = true;
++        try testing.expectError(error.OutOfMemory, LoadingImage.init(io, alloc, &cmd, limits, 2));
++        var loading = try LoadingImage.init(io, alloc, &cmd, limits, 3);
+         defer loading.deinit(alloc);
+         var img = try loading.complete(alloc);
+         defer img.deinit(alloc);
+@@ -1727,7 +1749,7 @@ test "image load: regular file size rejects short data" {
+             .file = true,
+             .temporary_file = .disabled,
+             .shared_memory = false,
+-        }),
++        }, unlimited),
+     );
+ }
+ 
+@@ -1763,7 +1785,7 @@ test "image load: rgb, not compressed, relative regular file" {
+         .file = true,
+         .temporary_file = .disabled,
+         .shared_memory = false,
+-    });
++    }, unlimited);
+     defer loading.deinit(alloc);
+     var img = try loading.complete(alloc);
+     defer img.deinit(alloc);
+@@ -1837,7 +1859,7 @@ test "image load: windows UNC path is rejected before open" {
+                 .file = true,
+                 .temporary_file = .disabled,
+                 .shared_memory = false,
+-            }),
++            }, unlimited),
+         );
+     }
+ }
+@@ -1884,7 +1906,7 @@ test "image load: windows device namespace paths are rejected before open" {
+             defer cmd.deinit(alloc);
+             try testing.expectError(
+                 error.InvalidData,
+-                LoadingImage.init(io, alloc, &cmd, .allWithTempDir(dir_path)),
++                LoadingImage.init(io, alloc, &cmd, .allWithTempDir(dir_path), unlimited),
+             );
+         }
+     }
+@@ -1905,7 +1927,7 @@ test "image load: windows device namespace paths are rejected before open" {
+         defer cmd.deinit(alloc);
+         try testing.expectError(
+             error.InvalidData,
+-            LoadingImage.init(io, alloc, &cmd, .allWithTempDir(dir_path)),
++            LoadingImage.init(io, alloc, &cmd, .allWithTempDir(dir_path), unlimited),
+         );
+     }
+ 
+@@ -1948,7 +1970,7 @@ test "image load: windows reserved device names are rejected before open" {
+                 .file = true,
+                 .temporary_file = .disabled,
+                 .shared_memory = false,
+-            }),
++            }, unlimited),
+         );
+     }
+ }
+@@ -1996,7 +2018,7 @@ test "image load: windows local file accepted in forward slash and upper case sp
+             .file = true,
+             .temporary_file = .disabled,
+             .shared_memory = false,
+-        });
++        }, unlimited);
+         defer loading.deinit(alloc);
+         var img = try loading.complete(alloc);
+         defer img.deinit(alloc);
+@@ -2048,7 +2070,7 @@ test "image load: windows temporary file with differently spelled directory" {
+         .data = try alloc.dupe(u8, path_upper),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .allWithTempDir(dir_upper));
++    var loading = try LoadingImage.init(io, alloc, &cmd, .allWithTempDir(dir_upper), unlimited);
+     defer loading.deinit(alloc);
+     var img = try loading.complete(alloc);
+     defer img.deinit(alloc);
+@@ -2160,6 +2182,7 @@ test "image load: png, not compressed, regular file" {
+         alloc,
+         &cmd,
+         .allWithTempDir(dir_path_buf[0..try tmp_dir.dir.realPath(testing.io, &dir_path_buf)]),
++        50 * 76 * 4,
+     );
+     defer loading.deinit(alloc);
+     var img = try loading.complete(alloc);
+@@ -2187,7 +2210,7 @@ test "image load: png, zlib compressed, direct" {
+         .data = try alloc.dupe(u8, data),
+     };
+     defer cmd.deinit(alloc);
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+     var img = try loading.complete(alloc);
+     defer img.deinit(alloc);
+@@ -2198,6 +2221,50 @@ test "image load: png, zlib compressed, direct" {
+     try testing.expectEqual(@as(u32, 76), img.height);
+ }
+ 
++test "image load: compressed png may not inflate past the storage limit" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++
++    const cmd: command.Command = .{
++        .control = .{ .transmit = .{ .format = .png, .compression = .zlib_deflate } },
++        .data = @embedFile("testdata/image-rgba-zlib_deflate-256x65-2147483647-raw.data"),
++    };
++    var loading = try LoadingImage.init(testing.io, alloc, &cmd, .direct, 1024);
++    defer loading.deinit(alloc);
++    try testing.expectError(error.OutOfMemory, loading.complete(alloc));
++}
++
++test "image load: png decoder is not called for invalid or too large images" {
++    const testing = std.testing;
++
++    const original_decode_png = sys.decode_png;
++    defer sys.decode_png = original_decode_png;
++    sys.decode_png = &struct {
++        fn decode(_: Allocator, _: []const u8) sys.DecodeError!sys.Image {
++            unreachable;
++        }
++    }.decode;
++
++    const header = "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR";
++    for ([_]struct { []const u8, anyerror }{
++        .{ header, error.InvalidData },
++        .{ &@as([24]u8, @splat(0)), error.InvalidData },
++        // A 4x4 image, which is 64 bytes decoded.
++        .{ header ++ "\x00\x00\x00\x04\x00\x00\x00\x04", error.OutOfMemory },
++        // The decoded size, 2^64 bytes, doesn't fit in a u64.
++        .{ header ++ "\x80\x00\x00\x00\x80\x00\x00\x00", error.OutOfMemory },
++    }) |case| {
++        const data, const expected_err = case;
++        const cmd: command.Command = .{
++            .control = .{ .transmit = .{ .format = .png } },
++            .data = data,
++        };
++        var loading = try LoadingImage.init(testing.io, testing.allocator, &cmd, .direct, 63);
++        defer loading.deinit(testing.allocator);
++        try testing.expectError(expected_err, loading.complete(testing.allocator));
++    }
++}
++
+ test "image load: png rejects oversized decoder allocation" {
+     const testing = std.testing;
+ 
+@@ -2230,8 +2297,13 @@ test "image load: png rejects oversized decoder allocation" {
+         .image = .{ .format = .png },
+         .quiet = .no,
+         .temporary_directory = null,
++        .storage_limit = unlimited,
+     };
+     defer loading.deinit(alloc);
++    try loading.data.appendSlice(
++        testing.allocator,
++        @embedFile("testdata/image-png-none-50x76-2147483647-raw.data"),
++    );
+ 
+     try testing.expectError(error.InvalidData, loading.complete(alloc));
+     try testing.expect(!failing.has_induced_failure);
+@@ -2258,7 +2330,7 @@ test "image load: png rejects oversized Wuffs image before allocation" {
+         } },
+         .data = &data,
+     };
+-    var loading = try LoadingImage.init(testing.io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(testing.io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+ 
+     try testing.expectError(error.InvalidData, loading.complete(alloc));
+@@ -2282,7 +2354,7 @@ test "limits: direct medium always allowed" {
+     defer cmd.deinit(alloc);
+ 
+     // Direct medium should work even with the most restrictive limits
+-    var loading = try LoadingImage.init(io, alloc, &cmd, .direct);
++    var loading = try LoadingImage.init(io, alloc, &cmd, .direct, unlimited);
+     defer loading.deinit(alloc);
+ }
+ 
+@@ -2314,7 +2386,7 @@ test "limits: file medium blocked by limits" {
+         .data = try alloc.dupe(u8, path),
+     };
+     defer cmd.deinit(alloc);
+-    try testing.expectError(error.UnsupportedMedium, LoadingImage.init(io, alloc, &cmd, .direct));
++    try testing.expectError(error.UnsupportedMedium, LoadingImage.init(io, alloc, &cmd, .direct, unlimited));
+ }
+ 
+ test "limits: file medium allowed by limits" {
+@@ -2349,7 +2421,7 @@ test "limits: file medium allowed by limits" {
+         .file = true,
+         .temporary_file = .disabled,
+         .shared_memory = false,
+-    });
++    }, unlimited);
+     defer loading.deinit(alloc);
+ }
+ 
+@@ -2385,7 +2457,7 @@ test "limits: temporary file medium blocked by limits" {
+         .file = true,
+         .temporary_file = .disabled,
+         .shared_memory = true,
+-    }));
++    }, unlimited));
+ 
+     // File should still exist since we blocked before reading
+     try tmp_dir.dir.access(testing.io, "tty-graphics-protocol-image.data", .{});
+@@ -2432,6 +2504,7 @@ test "limits: temporary file medium allowed by limits" {
+             },
+             .shared_memory = false,
+         },
++        unlimited,
+     );
+     defer loading.deinit(alloc);
+ }
+diff --git a/src/terminal/kitty/graphics_storage.zig b/src/terminal/kitty/graphics_storage.zig
+index e6d2e0a1e..e45c0d01e 100644
+--- a/src/terminal/kitty/graphics_storage.zig
++++ b/src/terminal/kitty/graphics_storage.zig
+@@ -361,6 +361,7 @@ pub const ImageStorage = struct {
+         }
+ 
+         self.total_limit = limit;
++        if (self.loading) |loading| loading.storage_limit = limit;
+     }
+ 
+     /// Returns the next ID to automatically assign to an image that
+@@ -509,12 +510,6 @@ pub const ImageStorage = struct {
+             p,
+         });
+ 
+-        // When we add a placement, take this opportunity to reap garbage.
+-        // Garbage are placements that disappeared off scrollback (were
+-        // pruned). We don't clear Kitty state in the hot path so we do
+-        // this opportunistically here.
+-        self.reapGarbagePlacements(io, s);
+-
+         // The important piece here is that the placement ID needs to
+         // be marked internal if it is zero. This allows multiple placements
+         // to be added for the same image. If it is non-zero, then it is
+@@ -589,10 +584,12 @@ pub const ImageStorage = struct {
+     /// once the rows have settled, making the result independent of the
+     /// path taken. Every call must be paired with exactly one end().
+     ///
+-    /// Callers must skip this entirely when the scrolling region is the
+-    /// full screen: a full-screen scroll moves placements with their
+-    /// anchored rows (possibly into the scrollback) via pin tracking,
+-    /// which already matches kitty's marginless scroll behavior.
++    /// If the scrolling region is the full screen, every placement moves
++    /// and only the top is clipped, since that's the only edge whose rows
++    /// are lost. Callers only need this to scroll up without scrollback.
++    /// Other full-screen scrolls move placements with their anchored rows
++    /// (possibly into the scrollback) via pin tracking, which already
++    /// matches kitty's marginless scroll behavior.
+     pub fn scrollMarginsBegin(
+         self: *ImageStorage,
+         io: std.Io,
+@@ -606,6 +603,10 @@ pub const ImageStorage = struct {
+ 
+         const top: i64 = t.scrolling_region.top;
+         const bottom: i64 = t.scrolling_region.bottom;
++        const full_screen = t.scrolling_region.top == 0 and
++            t.scrolling_region.bottom == t.rows - 1 and
++            t.scrolling_region.left == 0 and
++            t.scrolling_region.right == t.cols - 1;
+ 
+         var mutated = false;
+         var it = self.placements.iterator();
+@@ -645,25 +646,30 @@ pub const ImageStorage = struct {
+                 const image = self.images.get(entry.key_ptr.image_id) orelse break :inside;
+                 const grid = p.gridSize(image, t);
+ 
+-                // Unknown geometry (e.g. pixel sizes not yet reported)
+-                // means we can't know the extent, so we can't consider
+-                // the placement contained.
+-                if (grid.rows == 0 or grid.cols == 0) break :inside;
++                if (!full_screen) {
++                    // Unknown geometry (e.g. pixel sizes not yet reported)
++                    // means we can't know the extent, so we can't consider
++                    // the placement contained.
++                    if (grid.rows == 0 or grid.cols == 0) break :inside;
+ 
+-                // Only placements entirely within the scrolling region
+-                // move. Kitty only has top/bottom margins so it only
+-                // checks rows; the column check is our generalization
+-                // for left/right margins and is trivially true for
+-                // full-width regions.
+-                if (y < top or y + grid.rows - 1 > bottom) break :inside;
+-                const x: i64 = coord.x;
+-                if (x < t.scrolling_region.left or
+-                    @min(x + grid.cols - 1, @as(i64, t.cols) - 1) > t.scrolling_region.right) break :inside;
++                    // Only placements entirely within the scrolling region
++                    // move. Kitty only has top/bottom margins so it only
++                    // checks rows; the column check is our generalization
++                    // for left/right margins and is trivially true for
++                    // full-width regions.
++                    if (y < top or y + grid.rows - 1 > bottom) break :inside;
++                    const x: i64 = coord.x;
++                    if (x < t.scrolling_region.left or
++                        @min(x + grid.cols - 1, @as(i64, t.cols) - 1) > t.scrolling_region.right) break :inside;
++                }
+ 
+                 const new_y: i64 = y + delta;
+-                const rows: i64 = grid.rows;
++                const rows: i64 = @max(1, grid.rows);
+                 const top_clip: i64 = @max(0, top - new_y);
+-                const bottom_clip: i64 = @max(0, new_y + rows - 1 - bottom);
++                const bottom_clip: i64 = if (full_screen)
++                    0
++                else
++                    @max(0, new_y + rows - 1 - bottom);
+                 const visible: bool = clip: {
+                     if (top_clip >= rows or bottom_clip >= rows) break :clip false;
+ 
+@@ -672,7 +678,7 @@ pub const ImageStorage = struct {
+                             image,
+                             t,
+                             @intCast(top_clip),
+-                            grid.rows,
++                            @intCast(rows),
+                         )) break :clip false;
+                         mutated = true;
+                         final_y = top;
+@@ -684,7 +690,7 @@ pub const ImageStorage = struct {
+                             image,
+                             t,
+                             @intCast(bottom_clip),
+-                            grid.rows,
++                            @intCast(rows),
+                         )) break :clip false;
+                         mutated = true;
+                     }
+@@ -695,7 +701,7 @@ pub const ImageStorage = struct {
+ 
+                 // Scrolled or clipped entirely out of the region: the
+                 // placement is deleted, like kitty. The image itself is
+-                // retained for future placements.
++                // retained for future placements unless it's anonymous.
+                 if (!visible) {
+                     self.removePlacement(s, entry);
+                     mutated = true;
+@@ -732,7 +738,12 @@ pub const ImageStorage = struct {
+     /// Virtual and relative placements have no tracked screen location and
+     /// are never pruned themselves. Kitty removes placements once they
+     /// scroll out of retained history.
+-    fn reapGarbagePlacements(
++    ///
++    /// We don't do this while scrolling because that is a hot path. Call
++    /// it before a command looks up, adds or places an image instead, so
++    /// that the command never sees, or evicts a usable image to make room
++    /// for, something that can't be shown again.
++    pub fn reapGarbagePlacements(
+         self: *ImageStorage,
+         io: std.Io,
+         s: *terminal.Screen,
+@@ -813,17 +824,30 @@ pub const ImageStorage = struct {
+         var it = self.placements.iterator();
+         while (it.next()) |entry| {
+             if (entry.key_ptr.image_id != image_id) continue;
+-            self.removePlacement(s, entry);
++            self.removePlacementKeepImage(s, entry);
+         }
+     }
+ 
+-    /// Remove a placement by its map entry, releasing any tracked pin
+-    /// and keeping the image's placement count in sync. The entry must
++    /// Remove a placement by its map entry. If this was the last placement
++    /// of an anonymous image, the image is deleted too. The entry must
+     /// point into the placements map (via iteration or getEntry).
+     fn removePlacement(
+         self: *ImageStorage,
+         s: *terminal.Screen,
+         entry: PlacementMap.Entry,
++    ) void {
++        const image_id = entry.key_ptr.image_id;
++        self.removePlacementKeepImage(s, entry);
++        self.deleteIfUnusedAnonymous(s.alloc, image_id);
++    }
++
++    /// Remove a placement by its map entry, releasing any tracked pin
++    /// and keeping the image's placement count in sync. Only use this
++    /// when the caller goes on to replace or delete the image itself.
++    fn removePlacementKeepImage(
++        self: *ImageStorage,
++        s: *terminal.Screen,
++        entry: PlacementMap.Entry,
+     ) void {
+         entry.value_ptr.deinit(s);
+         const img = self.images.getPtr(entry.key_ptr.image_id).?;
+@@ -914,19 +938,11 @@ pub const ImageStorage = struct {
+     /// parent itself, and the resulting ancestor chain must be acyclic
+     /// and within parent_chain_limit.
+     pub fn resolveParent(
+-        self: *ImageStorage,
+-        io: std.Io,
+-        s: *terminal.Screen,
++        self: *const ImageStorage,
+         child: ?PlacementKey,
+         parent_image_id: u32,
+         parent_placement_id: u32,
+     ) ParentError!PlacementKey {
+-        // Reap placements whose content has been pruned from history
+-        // before resolving: a pruned parent must be reported as missing,
+-        // not accepted and then immediately reaped by addPlacement's own
+-        // sweep, which would store an orphan.
+-        self.reapGarbagePlacements(io, s);
+-
+         // If the parent doesn't exist we're already failed.
+         if (!self.images.contains(parent_image_id)) {
+             return error.ParentImageNotFound;
+@@ -1381,16 +1397,28 @@ pub const ImageStorage = struct {
+         // their images are reclaimable too.
+         self.deleteVisiblePlacements(alloc, t, true);
+         _ = self.removeOrphans(t.screens.active, null);
+-        var image_it = self.images.iterator();
+-        while (image_it.next()) |entry| {
+-            self.deleteIfUnused(alloc, entry.key_ptr.*);
+-        }
++        self.deleteUnplacedImages(io, alloc);
+ 
+         // Mark mutated only if things changed.
+         if (self.placements.count() != placements_before or
+             self.images.count() != images_before) self.markMutated(io);
+     }
+ 
++    /// Delete every image that has no placement, even if it was sent with
++    /// an ID. Terminal clears (ED2 and ED3) do this, like Kitty.
++    pub fn deleteUnplacedImages(
++        self: *ImageStorage,
++        io: std.Io,
++        alloc: Allocator,
++    ) void {
++        const images_before = self.images.count();
++        var it = self.images.iterator();
++        while (it.next()) |entry| {
++            self.deleteIfUnused(alloc, entry.key_ptr.*);
++        }
++        if (self.images.count() != images_before) self.markMutated(io);
++    }
++
+     /// Delete placements, images.
+     pub fn delete(
+         self: *ImageStorage,
+@@ -1676,6 +1704,7 @@ pub const ImageStorage = struct {
+         // unmatched selector must not free otherwise-unreferenced image data.
+         // https://sw.kovidgoyal.net/kitty/graphics-protocol/#deleting-images
+         if (delete_unused and matched) self.deleteIfUnused(alloc, image_id);
++        self.deleteIfUnusedAnonymous(alloc, image_id);
+     }
+ 
+     /// Delete an animation frame (d=f/F). Deletes never produce
+@@ -1767,6 +1796,14 @@ pub const ImageStorage = struct {
+         }
+     }
+ 
++    /// Delete an image if it is unused and was sent without an ID or
++    /// number. The client never learns the ID we assign to such an image,
++    /// so it can't place it again.
++    pub fn deleteIfUnusedAnonymous(self: *ImageStorage, alloc: Allocator, image_id: u32) void {
++        const img = self.images.getPtr(image_id) orelse return;
++        if (img.metadata.implicit_id) self.deleteIfUnused(alloc, image_id);
++    }
++
+     /// Delete an image if it is unused.
+     fn deleteIfUnused(self: *ImageStorage, alloc: Allocator, image_id: u32) void {
+         const entry = self.images.getEntry(image_id) orelse return;
+@@ -1887,7 +1924,7 @@ pub const ImageStorage = struct {
+             var p_it = self.placements.iterator();
+             while (p_it.next()) |entry| {
+                 if (entry.key_ptr.image_id == c.id) {
+-                    self.removePlacement(s, entry);
++                    self.removePlacementKeepImage(s, entry);
+                 }
+             }
+ 
+@@ -2223,19 +2260,38 @@ pub const ImageStorage = struct {
+         ) bool {
+             assert(count > 0 and count < span);
+             const src = self.sourceRect(image);
+-            const crop: u32 = if (self.rows > 0)
+-                // Scaled placement: each grid row shows an equal
+-                // fraction of the source.
+-                @intCast(@as(u64, src.height) * count / span)
+-            else
+-                // Native size: each grid row shows one cell height of
+-                // source pixels (kitty does the same).
+-                saturatingMul(t.height_px / t.rows, count);
++
++            // Determine how many pixels to crop off the top of our source.
++            // We're clipping rows on the screen but the image may be scaled,
++            // so we need to find how many displayed pixels are in those rows
++            // and then convert that back to source pixels.
++            const crop: u32 = crop: {
++                const displayed = self.pixelSize(image, t).height;
++                const clipped = saturatingMul(
++                    t.height_px / t.rows,
++                    count,
++                ) -| self.cellOffset(t).y;
++
++                // Our height comes from the source, so always remove
++                // something or we'd never get smaller.
++                if (self.rows == 0) break :crop @max(1, scaleDimension(
++                    clipped,
++                    src.height,
++                    displayed,
++                ));
++
++                // Cell size is unknown, so split the source by rows.
++                if (displayed == 0) break :crop @intCast(@as(u64, src.height) * count / span);
++
++                break :crop @intCast(@as(u64, src.height) * clipped / displayed);
++            };
+             if (crop >= src.height) return false;
+             self.source_x = src.x;
+             self.source_y = src.y + crop;
+             self.source_width = src.width;
+             self.source_height = src.height - crop;
++            // The offset was in the first row, which is now clipped.
++            self.y_offset = 0;
+             if (self.rows > 0) self.rows -= count;
+             return true;
+         }
+@@ -2260,13 +2316,23 @@ pub const ImageStorage = struct {
+                 self.source_height = src.height - crop;
+                 self.rows -= count;
+             } else {
+-                // The remaining rows can show this many source pixels,
+-                // with the first cell losing cellOffset pixels to the
+-                // placement's y offset.
+-                const visible = saturatingMul(t.height_px / t.rows, span - count);
+-                const offset = self.cellOffset(t).y;
+-                if (visible <= offset) return false;
+-                self.source_height = @min(src.height, visible - offset);
++                self.source_height = height: {
++                    // The remaining rows can show this many displayed pixels,
++                    // with the first cell losing cellOffset pixels to the
++                    // placement's y offset. The image is scaled if it has
++                    // columns, so convert that to source pixels.
++                    const visible = saturatingMul(
++                        t.height_px / t.rows,
++                        span - count,
++                    ) -| self.cellOffset(t).y;
++                    const height = std.math.divTrunc(
++                        u64,
++                        @as(u64, visible) * src.height,
++                        self.pixelSize(image, t).height,
++                    ) catch return false;
++                    if (height == 0) return false;
++                    break :height @intCast(@min(height, src.height));
++                };
+             }
+             self.source_x = src.x;
+             self.source_y = src.y;
+@@ -2403,7 +2469,7 @@ test "storage: replacing placement releases tracked pin" {
+     );
+ }
+ 
+-test "storage: adding placement reclaims garbage placements" {
++test "storage: reap reclaims garbage placements" {
+     const testing = std.testing;
+     const alloc = testing.allocator;
+     const io = testing.io;
+@@ -2420,6 +2486,7 @@ test "storage: adding placement reclaims garbage placements" {
+         .location = .{ .pin = old_pin },
+     });
+     old_pin.garbage = true;
++    s.reapGarbagePlacements(io, t.screens.active);
+ 
+     const new_pin = try trackPin(&t, .{ .x = 1, .y = 1 });
+     try s.addPlacement(io, alloc, t.screens.active, 1, 0, .{
+@@ -2440,6 +2507,74 @@ test "storage: adding placement reclaims garbage placements" {
+     );
+ }
+ 
++test "storage: reaping a pruned placement frees its anonymous image" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++    var t = try terminal.Terminal.init(io, alloc, .{ .cols = 3, .rows = 3 });
++    defer t.deinit(alloc);
++
++    var s: ImageStorage = .{};
++    defer s.deinit(alloc, t.screens.active);
++
++    // Image 1 was sent with an ID, image 2 without one.
++    try s.addImage(io, alloc, t.screens.active, .{ .id = 1 });
++    try s.addImage(io, alloc, t.screens.active, .{
++        .id = 2,
++        .metadata = .{ .implicit_id = true },
++    });
++    for ([_]u32{ 1, 2 }) |id| {
++        const pin = try trackPin(&t, .{ .x = 0, .y = 0 });
++        try s.addPlacement(io, alloc, t.screens.active, id, 0, .{
++            .location = .{ .pin = pin },
++        });
++        pin.garbage = true;
++    }
++
++    s.reapGarbagePlacements(io, t.screens.active);
++    try testing.expectEqual(@as(usize, 0), s.placements.count());
++    try testing.expect(s.imageById(1) != null);
++    try testing.expect(s.imageById(2) == null);
++}
++
++test "storage: reaping a pruned parent frees anonymous child images" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++    var t = try terminal.Terminal.init(io, alloc, .{ .cols = 3, .rows = 3 });
++    defer t.deinit(alloc);
++
++    var s: ImageStorage = .{};
++    defer s.deinit(alloc, t.screens.active);
++
++    // Image 1 is the parent. Image 2 was sent without an ID and image 3
++    // with one. Their only placements are children of image 1's.
++    for ([_]u32{ 1, 3 }) |id| try s.addImage(io, alloc, t.screens.active, .{ .id = id });
++    try s.addImage(io, alloc, t.screens.active, .{
++        .id = 2,
++        .metadata = .{ .implicit_id = true },
++    });
++    const pin = try trackPin(&t, .{ .x = 0, .y = 0 });
++    try s.addPlacement(io, alloc, t.screens.active, 1, 1, .{
++        .location = .{ .pin = pin },
++    });
++    for ([_]u32{ 2, 3 }) |id| {
++        try s.addPlacement(io, alloc, t.screens.active, id, 1, .{
++            .location = .{ .relative = .{ .parent = .{
++                .image_id = 1,
++                .placement_id = .{ .tag = .external, .id = 1 },
++            } } },
++        });
++    }
++    pin.garbage = true;
++
++    s.reapGarbagePlacements(io, t.screens.active);
++    try testing.expectEqual(@as(usize, 0), s.placements.count());
++    try testing.expect(s.imageById(1) != null);
++    try testing.expect(s.imageById(2) == null);
++    try testing.expect(s.imageById(3) != null);
++}
++
+ test "storage: placement count limit permits replacement" {
+     const testing = std.testing;
+     const io = testing.io;
+@@ -3302,6 +3437,24 @@ test "storage: erase scrollback removes placements in history" {
+     try s.addPlacement(io, alloc, t.screens.active, 1, 1, .{
+         .location = .{ .pin = try trackPin(&t, .{ .y = 0 }) },
+     });
++
++    // Images 3 and 4 were sent without an ID. Image 3 has its own
++    // placement in history and image 4 is a child of image 1's.
++    for ([_]u32{ 3, 4 }) |id| try s.addImage(io, alloc, t.screens.active, .{
++        .id = id,
++        .width = 1,
++        .height = 1,
++        .metadata = .{ .implicit_id = true },
++    });
++    try s.addPlacement(io, alloc, t.screens.active, 3, 1, .{
++        .location = .{ .pin = try trackPin(&t, .{ .x = 1, .y = 0 }) },
++    });
++    try s.addPlacement(io, alloc, t.screens.active, 4, 1, .{
++        .location = .{ .relative = .{ .parent = .{
++            .image_id = 1,
++            .placement_id = .{ .tag = .external, .id = 1 },
++        } } },
++    });
+     try t.scrollUp(1);
+     try s.addImage(io, alloc, t.screens.active, .{ .id = 2, .width = 1, .height = 1 });
+     try s.addPlacement(io, alloc, t.screens.active, 2, 1, .{
+@@ -3316,6 +3469,10 @@ test "storage: erase scrollback removes placements in history" {
+         .image_id = 2,
+         .placement_id = .{ .tag = .external, .id = 1 },
+     }));
++
++    // Unplaced images are freed whether or not they have an ID, like ED2.
++    try testing.expectEqual(@as(usize, 1), s.images.count());
++    try testing.expect(s.imageById(2) != null);
+ }
+ 
+ test "storage: partial history erase keeps later history placements" {
+@@ -4537,6 +4694,156 @@ test "storage: scroll without margins moves placement into scrollback" {
+     try testing.expectEqual(point.Coordinate{ .x = 0, .y = 0 }, pt.coord());
+ }
+ 
++test "storage: scroll that prunes history frees anonymous images" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++
++    // Scroll by index and by SU, and never run another graphics command.
++    for ([_]bool{ true, false }) |index| {
++        var t = try terminal.Terminal.init(io, alloc, .{
++            .cols = 10,
++            .rows = 5,
++            .max_scrollback_lines = 1,
++        });
++        defer t.deinit(alloc);
++        t.width_px = 100;
++        t.height_px = 50;
++
++        const s = &t.screens.active.kitty_images;
++        try s.addImage(io, alloc, t.screens.active, .{
++            .id = 1,
++            .metadata = .{ .implicit_id = true },
++        });
++        try s.addPlacement(io, alloc, t.screens.active, 1, 0, .{
++            .location = .{ .pin = try trackPin(&t, .{}) },
++        });
++
++        const page_rows = t.screens.active.pages.pages.first.?.capacity().rows;
++        t.setCursorPos(5, 1);
++        for (0..@as(usize, page_rows) * 2) |_| {
++            if (index) try t.index() else try t.scrollUp(1);
++        }
++        try testing.expectEqual(@as(usize, 0), s.placements.count());
++        try testing.expectEqual(@as(usize, 0), s.images.count());
++    }
++}
++
++test "storage: scroll without scrollback clips and deletes at the top" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++
++    // The alt screen scrolls in place for index and by window for SU.
++    for ([_]bool{ true, false }) |index| {
++        var t = try terminal.Terminal.init(io, alloc, .{
++            .cols = 10,
++            .rows = 5,
++            .max_scrollback_bytes = 0,
++        });
++        defer t.deinit(alloc);
++        t.width_px = 100;
++        t.height_px = 50;
++
++        // Image 1 is 2 rows and image 2 is 8 rows, more than the screen.
++        const s = &t.screens.active.kitty_images;
++        for ([_]u32{ 1, 2 }, [_]u32{ 20, 80 }) |id, height| {
++            try s.addImage(io, alloc, t.screens.active, .{
++                .id = id,
++                .width = 10,
++                .height = height,
++                .metadata = .{ .implicit_id = id == 2 },
++            });
++            try s.addPlacement(io, alloc, t.screens.active, id, 1, .{
++                .location = .{ .pin = try trackPin(&t, .{ .x = 3, .y = 1 }) },
++            });
++        }
++        t.setCursorPos(5, 1);
++
++        // Each row is the expected y and source y of both images, where
++        // null means that the placement is gone.
++        for ([_][2]?[2]u32{
++            .{ .{ 0, 0 }, .{ 0, 0 } },
++            .{ .{ 0, 10 }, .{ 0, 10 } },
++            .{ null, .{ 0, 20 } },
++            .{ null, .{ 0, 30 } },
++        }) |row| {
++            if (index) try t.index() else try t.scrollUp(1);
++            for ([_]u32{ 1, 2 }, row) |id, expected| {
++                const p_ = s.placements.get(.{
++                    .image_id = id,
++                    .placement_id = .{ .tag = .external, .id = 1 },
++                });
++                const e = expected orelse {
++                    try testing.expect(p_ == null);
++                    continue;
++                };
++                const pt = t.screens.active.pages.pointFromPin(
++                    .active,
++                    p_.?.location.pin.*,
++                ).?;
++                try testing.expectEqual(point.Coordinate{ .x = 3, .y = e[0] }, pt.coord());
++                try testing.expectEqual(e[1], p_.?.source_y);
++            }
++        }
++
++        // Image 1 has an ID so it stays, image 2 goes with its placement.
++        for (0..5) |_| if (index) try t.index() else try t.scrollUp(1);
++        try testing.expectEqual(@as(usize, 0), s.placements.count());
++        try testing.expectEqual(@as(usize, 1), s.images.count());
++        try testing.expect(s.imageById(1) != null);
++    }
++}
++
++test "storage: scroll margins clips a placement scaled by its columns" {
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    const io = testing.io;
++
++    // A 40x80 image shown in 2 columns is 20x40, so 4 rows and every
++    // displayed pixel is 2 source pixels.
++    for ([_]struct {
++        up: bool,
++        y_offset: u32 = 0,
++        source_y: u32,
++        source_height: u32,
++    }{
++        .{ .up = true, .source_y = 20, .source_height = 60 },
++        .{ .up = false, .source_y = 0, .source_height = 60 },
++        // The offset makes it 5 rows. It leaves with the first row.
++        .{ .up = true, .y_offset = 5, .source_y = 10, .source_height = 70 },
++        .{ .up = false, .y_offset = 5, .source_y = 0, .source_height = 70 },
++    }) |c| {
++        var t = try terminal.Terminal.init(io, alloc, .{ .cols = 10, .rows = 8 });
++        defer t.deinit(alloc);
++        t.width_px = 100;
++        t.height_px = 80;
++
++        const s = &t.screens.active.kitty_images;
++        try s.addImage(io, alloc, t.screens.active, .{ .id = 1, .width = 40, .height = 80 });
++        try s.addPlacement(io, alloc, t.screens.active, 1, 1, .{
++            .location = .{ .pin = try trackPin(&t, .{ .x = 0, .y = 1 }) },
++            .columns = 2,
++            .y_offset = c.y_offset,
++        });
++        const key: ImageStorage.PlacementKey = .{
++            .image_id = 1,
++            .placement_id = .{ .tag = .external, .id = 1 },
++        };
++        const rows = s.placements.get(key).?.gridSize(s.imageById(1).?, &t).rows;
++
++        // The region fits the image exactly.
++        t.setTopAndBottomMargin(2, rows + 1);
++        if (c.up) try t.scrollUp(1) else t.scrollDown(1);
++
++        const p = s.placements.get(key).?;
++        try testing.expectEqual(c.source_y, p.source_y);
++        try testing.expectEqual(c.source_height, p.source_height);
++        try testing.expectEqual(if (c.up) 0 else c.y_offset, p.y_offset);
++        try testing.expectEqual(rows - 1, p.gridSize(s.imageById(1).?, &t).rows);
++    }
++}
++
+ test "storage: scroll margins large scroll deletes inside placement" {
+     const testing = std.testing;
+     const alloc = testing.allocator;
+diff --git a/src/terminal/page.zig b/src/terminal/page.zig
+index 282cd1c50..a8baf03dc 100644
+--- a/src/terminal/page.zig
++++ b/src/terminal/page.zig
+@@ -2020,6 +2020,27 @@ pub const Page = struct {
+         hyperlink_set_start: usize,
+         hyperlink_set_layout: hyperlink.Set.Layout,
+         capacity: Capacity,
++
++        /// Returns how much storage this layout has for the capacity
++        /// field `field`, once `layout` has rounded the requested value.
++        /// For example, the sets and maps round up to a power of two, so
++        /// two different requested values can give the same storage.
++        /// Only useful to compare two layouts: the unit depends on the
++        /// field.
++        pub fn fieldCapacity(
++            self: Layout,
++            comptime field: std.meta.FieldEnum(Capacity),
++        ) usize {
++            return switch (field) {
++                .cols => self.capacity.cols,
++                .rows => self.capacity.rows,
++                .styles => self.styles_layout.cap,
++                .grapheme_bytes => self.grapheme_alloc_layout.total_size,
++                .string_bytes => self.string_alloc_layout.total_size,
++                .hyperlink_bytes => self.hyperlink_set_layout.cap,
++                .hyperlink_cells => self.hyperlink_map_layout.capacity,
++            };
++        }
+     };
+ 
+     /// The memory layout for a page given a desired minimum cols
+diff --git a/src/terminal/snapshot/kitty.zig b/src/terminal/snapshot/kitty.zig
+index 7368c9f81..e554ac9dd 100644
+--- a/src/terminal/snapshot/kitty.zig
++++ b/src/terminal/snapshot/kitty.zig
+@@ -1766,6 +1766,7 @@ fn decodeLoading(
+             .enabled => |d| d.directory,
+             .disabled => null,
+         },
++        .storage_limit = storage.total_limit,
+     };
+     errdefer loading.deinit(alloc);
+ 
+diff --git a/src/terminal/stream_terminal.zig b/src/terminal/stream_terminal.zig
+index 9037df1d8..4c9926589 100644
+--- a/src/terminal/stream_terminal.zig
++++ b/src/terminal/stream_terminal.zig
+@@ -405,8 +405,8 @@ pub const Handler = struct {
+     /// More kinds of requests may be added later.
+     pub const ResizeWindow = union(enum) {
+         /// Resize the window's text area to a size in rows and columns
+-        /// (CSI 8 ; rows ; columns t). A zero means the program asked to
+-        /// keep that dimension.
++        /// (CSI 8 ; rows ; columns t or DECCOLM). A zero means the
++        /// program asked to keep that dimension.
+         grid: Grid,
+ 
+         pub const Grid = Action.ResizeWindow;
+@@ -767,9 +767,14 @@ pub const Handler = struct {
+             .full_reset => {
+                 // A reset turns off synchronized output, ending its hold.
+                 const sync = self.terminal.modes.get(.synchronized_output);
++                const was_132 = self.terminal.modes.get(.enable_mode_3) and
++                    self.terminal.modes.get(.@"132_column");
+                 self.terminal.fullReset();
+                 if (sync) self.renderHold(false);
+ 
++                // xterm goes back to 80 columns if DECCOLM had set 132.
++                if (was_132) self.resizeWindow(.{ .rows = 0, .columns = 80 });
++
+                 // Full reset clears grants
+                 self.kitty_clipboard_grants.deinit(self.terminal.gpa());
+                 self.kitty_clipboard_grants = .{};
+@@ -2142,10 +2147,9 @@ pub const Handler = struct {
+ 
+             .enable_mode_3 => {},
+ 
+-            .@"132_column" => try self.terminal.deccolm(
+-                self.terminal.screens.active.alloc,
++            .@"132_column" => if (self.terminal.deccolm(
+                 if (enabled) .@"132_cols" else .@"80_cols",
+-            ),
++            )) |req| self.resizeWindow(req),
+ 
+             // Handled above
+             .synchronized_output => unreachable,
+@@ -4133,6 +4137,46 @@ test "resize_window without effect" {
+     try testing.expectEqual(24, t.rows);
+ }
+ 
++test "DECCOLM resized by the effect lays out the rest of the write" {
++    var t: Terminal = try .init(testing.io, testing.allocator, .{ .cols = 5, .rows = 3 });
++    defer t.deinit(testing.allocator);
++
++    const S = struct {
++        fn resizeWindow(h: *Handler, req: Handler.ResizeWindow) void {
++            h.terminal.resize(testing.allocator, .{
++                .cols = req.grid.columns,
++                .rows = h.terminal.rows,
++            }) catch unreachable;
++        }
++    };
++    var handler: Handler = .init(&t);
++    handler.effects.resize_window = &S.resizeWindow;
++    var s: Stream = .init(.{ .allocator = testing.allocator, .handler = handler });
++    defer s.deinit();
++
++    // The text after DECCOLM is in the same write, so it must already see 132.
++    s.nextSlice("\x1b[?40h\x1b[?3h\x1b[1;132HX");
++    try testing.expectEqual(132, t.cols);
++    try testing.expectEqual(131, t.screens.active.cursor.x);
++
++    // RIS goes back to 80 columns.
++    s.nextSlice("\x1bc");
++    try testing.expectEqual(80, t.cols);
++}
++
++test "DECCOLM without resize_window effect" {
++    var t: Terminal = try .init(testing.io, testing.allocator, .{ .cols = 5, .rows = 3 });
++    defer t.deinit(testing.allocator);
++
++    var s: Stream = .init(.{ .allocator = testing.allocator, .handler = .init(&t) });
++    defer s.deinit();
++
++    s.nextSlice("old\r\ntext\x1b[?40h\x1b[?3h123456");
++    const str = try t.plainString(testing.allocator);
++    defer testing.allocator.free(str);
++    try testing.expectEqualStrings("12345\n6", str);
++}
++
+ test "progress_report effect callback" {
+     var t: Terminal = try .init(testing.io, testing.allocator, .{ .cols = 80, .rows = 24 });
+     defer t.deinit(testing.allocator);
