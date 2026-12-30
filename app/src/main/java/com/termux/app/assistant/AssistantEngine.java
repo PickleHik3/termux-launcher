@@ -64,7 +64,7 @@ import java.util.function.Supplier;
  */
 public final class AssistantEngine implements Conversation.Runner {
     private static final String LOG_TAG = "AssistantEngine";
-    public static final long PERSIST_INTERVAL_MS = 250L;
+    public static final long PERSIST_INTERVAL_MS = 1000L;
     /** Listeners hear of streamed text at most this often. */
     static final long NOTIFY_INTERVAL_MS = 50L;
     /** Used when the serving window cannot be read. */
@@ -250,6 +250,9 @@ public final class AssistantEngine implements Conversation.Runner {
         volatile AnswerPhase phase = AnswerPhase.NONE;
         final AtomicBoolean cancelSent = new AtomicBoolean();
         long lastPersistMs;
+        /** The agent's work as the store has it, by what a user would notice of it, and when that was written. */
+        String keptJob = "";
+        long lastJobPersistMs;
         long lastNotifyMs;
         /** Request start (queue wait and model load excluded), first token and the runtime's token count; -1 when unknown. */
         volatile long startMs = -1L;
@@ -2172,9 +2175,22 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** The answer's work in the terminal moved on: it is kept with the answer and shown. */
+    /**
+     * The answer's work in the terminal moved on: it is kept with the answer and shown. A step that began or
+     * ended is kept at once; what a running one prints only now and then, for it is kept whole at its end.
+     */
     private void onJob(Generation g, @NonNull AssistantJob job) {
-        store.setJob(g.messageId, job.toJson());
+        String moved = job.signature(false);
+        long now = clock.getAsLong();
+        boolean keep;
+        synchronized (g) {
+            keep = !moved.equals(g.keptJob) || now - g.lastJobPersistMs >= PERSIST_INTERVAL_MS;
+            if (keep) {
+                g.keptJob = moved;
+                g.lastJobPersistMs = now;
+            }
+        }
+        if (keep) store.setJob(g.messageId, job.toJson());
         notifyMessage(g.chatId, g.messageId);
     }
 
@@ -2565,6 +2581,15 @@ public final class AssistantEngine implements Conversation.Runner {
     private void clear(Generation g) {
         synchronized (lock) {
             running.remove(g.chatId, g);
+        }
+        AssistantAgent agent = this.agent;
+        if (agent != null && g.agent != null) controlExecutor.execute(() -> agent.trimOutputs(this::works, clock.getAsLong()));
+    }
+
+    /** Whether the chat has an answer, one that was stopped and has not ended yet too. */
+    private boolean works(long chatId) {
+        synchronized (lock) {
+            return running.containsKey(chatId);
         }
     }
 

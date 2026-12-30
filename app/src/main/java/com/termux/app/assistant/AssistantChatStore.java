@@ -24,7 +24,8 @@ import java.util.Set;
 /**
  * The Assistant's chats, in an app-private SQLite file that nothing outside the app process can
  * read (model requests never see it). Same shape as the notification store: a raw database opened
- * lazily, no open helper.
+ * lazily, no open helper. It is opened with a write-ahead log, so saving an answer as it comes costs the
+ * phone little; what a power cut can lose is the last moment of it.
  *
  * <p>A message left {@code streaming} by a process that died is {@code stopped} the next time the
  * file is opened, keeping whatever text had been saved. A {@code waiting} answer (a question held
@@ -38,6 +39,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
     private static final int ROW_BYTES = 1_800_000;
     /** The most of what a chat's extensions kept that is read at once, the newest of it. */
     private static final int EXTENSION_CHARS = 4 * 1024 * 1024;
+    /** How long an install that starts today keeps what the tools printed in a chat nobody uses. */
+    static final int KEEP_DAYS = 30;
     /** Longest chat title, ellipsis included. */
     public static final int TITLE_MAX_CHARS = 60;
 
@@ -81,10 +84,13 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
                 //noinspection ResultOfMethodCallIgnored
                 parent.mkdirs();
             }
-            SQLiteDatabase opened = SQLiteDatabase.openOrCreateDatabase(dbFile, null);
-            opened.execSQL("PRAGMA foreign_keys = ON");
+            SQLiteDatabase opened = SQLiteDatabase.openDatabase(dbFile.getPath(), null,
+                SQLiteDatabase.CREATE_IF_NECESSARY | SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING);
+            // Not a PRAGMA: with the log there are several connections, and one would reach only its own.
+            opened.setForeignKeyConstraintsEnabled(true);
+            boolean first = opened.getVersion() < 1;
             // Nothing reads mood_tag any more; the builds before this one do, on a store they may open again.
-            if (opened.getVersion() < 1) {
+            if (first) {
                 opened.execSQL("CREATE TABLE IF NOT EXISTS chats ("
                     + "id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL DEFAULT '', "
                     + "created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL, folder TEXT)");
@@ -152,6 +158,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("DELETE FROM input_due WHERE chat_id NOT IN (SELECT id FROM chats)");
             // The harness's own switches, one a row; a switch nobody turned has none.
             opened.execSQL("CREATE TABLE IF NOT EXISTS harness_switches (name TEXT PRIMARY KEY, turned_on INTEGER NOT NULL)");
+            // A phone that had chats before this was there keeps everything until its user says otherwise.
+            if (first) opened.execSQL("INSERT OR IGNORE INTO harness_switches (name, turned_on) VALUES ('keep_days', " + KEEP_DAYS + ")");
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
             opened.update("messages", stopped, "state = ?",
@@ -311,12 +319,22 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         values.put("state", state);
         if (errorCode == null) values.putNull("error_code");
         else values.put("error_code", errorCode);
-        if (database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) == 0) {
-            return false;
+        return updateWithChat(database, values, messageId, "id = ?", new String[]{String.valueOf(messageId)}, nowMs);
+    }
+
+    /** Sets {@code values} of a message and bumps its chat, in one write. False when no message was {@code where}. */
+    private static boolean updateWithChat(SQLiteDatabase database, ContentValues values, long messageId, String where,
+                                          String[] args, long nowMs) {
+        database.beginTransaction();
+        try {
+            if (database.update("messages", values, where, args) == 0) return false;
+            database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
+                + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
+            database.setTransactionSuccessful();
+            return true;
+        } finally {
+            database.endTransaction();
         }
-        database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
-            + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
-        return true;
     }
 
     /** Keeps what an answer has said so far; one that has ended, by a Stop say, stays as it ended. */
@@ -325,10 +343,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         if (database == null) return;
         ContentValues values = new ContentValues();
         values.put("text", text);
-        if (database.update("messages", values, "id = ? AND state = ?",
-            new String[]{String.valueOf(messageId), AssistantMessage.STATE_STREAMING}) == 0) return;
-        database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
-            + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
+        updateWithChat(database, values, messageId, "id = ? AND state = ?",
+            new String[]{String.valueOf(messageId), AssistantMessage.STATE_STREAMING}, nowMs);
     }
 
     /**
@@ -352,12 +368,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         else values.put("ttft_ms", ttftMs);
         if (outputTokens == null) values.putNull("output_tokens");
         else values.put("output_tokens", outputTokens);
-        if (database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) == 0) {
-            return false;
-        }
-        database.execSQL("UPDATE chats SET updated_ms = ? WHERE id = "
-            + "(SELECT chat_id FROM messages WHERE id = ?)", new Object[]{nowMs, messageId});
-        return true;
+        return updateWithChat(database, values, messageId, "id = ?", new String[]{String.valueOf(messageId)}, nowMs);
     }
 
     /** Sets what the model thought and for how long (null clears each). */
@@ -620,20 +631,36 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
     }
 
     /** Whether the memory is switched on; it is until the user turns it off. */
-    public synchronized boolean memoryOn() {
+    public boolean memoryOn() {
+        return harnessValue("memory", 1) != 0;
+    }
+
+    public void setMemoryOn(boolean on) {
+        setHarnessValue("memory", on ? 1 : 0);
+    }
+
+    /**
+     * How many days what the tools printed is kept in a chat after its last use; 0 for as long as the chat. With 0
+     * nothing the Assistant keeps goes by itself.
+     */
+    public int keepDays() {
+        return harnessValue("keep_days", 0);
+    }
+
+    private synchronized int harnessValue(String name, int otherwise) {
         SQLiteDatabase database = getDb();
-        if (database == null) return true;
-        try (Cursor c = database.rawQuery("SELECT turned_on FROM harness_switches WHERE name = 'memory'", null)) {
-            return !c.moveToFirst() || c.getInt(0) != 0;
+        if (database == null) return otherwise;
+        try (Cursor c = database.rawQuery("SELECT turned_on FROM harness_switches WHERE name = ?", new String[]{name})) {
+            return c.moveToFirst() ? c.getInt(0) : otherwise;
         }
     }
 
-    public synchronized void setMemoryOn(boolean on) {
+    private synchronized void setHarnessValue(String name, int value) {
         SQLiteDatabase database = getDb();
         if (database == null) return;
         ContentValues values = new ContentValues();
-        values.put("name", "memory");
-        values.put("turned_on", on ? 1 : 0);
+        values.put("name", name);
+        values.put("turned_on", value);
         database.insertWithOnConflict("harness_switches", null, values, SQLiteDatabase.CONFLICT_REPLACE);
     }
 

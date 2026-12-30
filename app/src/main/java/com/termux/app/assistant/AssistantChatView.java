@@ -107,7 +107,10 @@ final class AssistantChatView extends LinearLayout {
         addView(band, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
 
         threadFrame = new FrameLayout(context);
-        adapter = new AssistantThreadAdapter(actions, palette, this::keepInPlace);
+        adapter = new AssistantThreadAdapter(actions, palette, (key, change, whole) -> {
+            showsPlan = whole && followsEnd();
+            keepInPlace(key, change);
+        });
         // What scrolls out under the face or the composer fades into the sheet, the thread's own padding too.
         class Thread extends RecyclerView implements Covered {
             Thread(@NonNull Context context) {
@@ -151,6 +154,7 @@ final class AssistantChatView extends LinearLayout {
             public void onLayoutCompleted(RecyclerView.State state) {
                 super.onLayoutCompleted(state);
                 placing = false;
+                held = null;
             }
         };
         layout.setStackFromEnd(true);
@@ -719,6 +723,7 @@ final class AssistantChatView extends LinearLayout {
         placeSheet();
         if (stoodAtEnd && thread.getHeight() < before && !atBottom()) thread.scrollBy(0, PAST_THE_END_PX);
         standAtItsTop();
+        showPlan();
         cutThread();
         if (footLiftPx != 0) fadeStrips();
     }
@@ -747,7 +752,7 @@ final class AssistantChatView extends LinearLayout {
         return readTopPx(thread);
     }
 
-    private static int readTopPx(@NonNull RecyclerView thread) {
+    static int readTopPx(@NonNull RecyclerView thread) {
         return ((Covered) thread).coveredPx() + thread.getVerticalFadingEdgeLength() * 3 / 4;
     }
 
@@ -766,6 +771,7 @@ final class AssistantChatView extends LinearLayout {
         return starts == null || ends.getBottom() - starts.getTop() > readRoomPx(thread);
     }
 
+    @androidx.annotation.VisibleForTesting
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
 
     @androidx.annotation.VisibleForTesting
@@ -1003,9 +1009,67 @@ final class AssistantChatView extends LinearLayout {
         followsSoon = false;
         thread.removeCallbacks(follow);
         placing = true;
+        held = row == null ? null : key;
+        heldTop = top;
         change.run();
-        int at = adapter.positionOf(key);
-        if (row != null && at >= 0) layout.scrollToPositionWithOffset(at, top);
+        placeHeld();
+    }
+
+    /** The row that keeps its place until that is laid out, and the place. */
+    @Nullable private String held;
+    private int heldTop;
+
+    private void placeHeld() {
+        int at = held == null ? -1 : adapter.positionOf(held);
+        if (at >= 0) layout.scrollToPositionWithOffset(at, heldTop);
+    }
+
+    /** The checklist was opened at the thread's end, and is to be seen as far as there is room. */
+    private boolean showsPlan;
+
+    /** Goes on to the end, but no further than to where the open checklist is read from its top. */
+    private void showPlan() {
+        if (!showsPlan || placing) return;
+        showsPlan = false;
+        String plan = adapter.openPlan();
+        View row = plan == null ? null : layout.findViewByPosition(adapter.positionOf(plan));
+        if (row == null) return;
+        View last = layout.findViewByPosition(adapter.getItemCount() - 1);
+        int by = row.getTop() - readTopPx();
+        if (last != null) by = Math.min(by, last.getBottom() + thread.getPaddingBottom() - thread.getHeight());
+        if (by > 0) thread.scrollBy(0, by);
+    }
+
+    /**
+     * Shows {@code rows}. The open checklist goes from row to row with the newest steps, and may be taller than all else:
+     * unless the end is followed, what is first in view keeps its place, be it the checklist or something over it.
+     */
+    void submit(@NonNull List<AssistantRows.Row> rows) {
+        String plan = adapter.openPlan();
+        // Until the rows before these are laid out, what is on screen is not where the adapter has it.
+        if (held == null && plan != null && !followsEnd() && !thread.hasPendingAdapterUpdates()) {
+            int first = firstRead();
+            if (first >= 0) {
+                held = adapter.keyAt(first);
+                heldTop = layout.getDecoratedTop(layout.findViewByPosition(first)) - thread.getPaddingTop();
+            }
+        }
+        adapter.submit(rows);
+        if (held == null) return;
+        if (held.equals(plan)) held = adapter.openPlan();
+        // The answer is done, and with it the list: on to what it says.
+        if (held == null) scrollToEnd();
+        else placeHeld();
+    }
+
+    /** The first row that shows clear of the face, or -1. */
+    private int firstRead() {
+        for (int i = Math.max(0, layout.findFirstVisibleItemPosition()); i < adapter.getItemCount(); i++) {
+            View row = layout.findViewByPosition(i);
+            if (row == null) return -1;
+            if (row.getBottom() > readTopPx()) return i;
+        }
+        return -1;
     }
 
     void scrollToEnd() {

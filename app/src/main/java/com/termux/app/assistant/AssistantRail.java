@@ -62,6 +62,7 @@ class AssistantRail extends LinearLayout {
         float x = isRtl(this) ? getWidth() - in : in, r = MARK_DP * getResources().getDisplayMetrics().density;
         for (int i = 0; i < getChildCount(); i++) {
             View row = getChildAt(i);
+            if (row.getVisibility() == GONE) continue;
             canvas.drawCircle(x, row.getTop() + markIn(row), r, mark);
         }
     }

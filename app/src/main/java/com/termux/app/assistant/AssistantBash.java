@@ -27,6 +27,12 @@ import java.util.concurrent.TimeUnit;
  */
 public final class AssistantBash implements BashTool.Starter {
     private static final String SETSID = "/system/bin/setsid";
+    /**
+     * Stands before each program, for the lowest priority there is; what the program starts has it too. While the
+     * launcher is on screen Android raises its main thread, and a chat's terminal, begun there, inherits that: a
+     * large build in it took the frames of the launcher's own drawing.
+     */
+    private static final String NICE = "/system/bin/nice";
     /** What a chat's own terminal starts with; installed by {@code TermuxShellIntegrationInstaller}. */
     private static final String SET_UP = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.termux/shell-integration/assistant.bash";
     /**
@@ -70,10 +76,18 @@ public final class AssistantBash implements BashTool.Starter {
      */
     @NonNull
     static List<String> terminal() {
-        List<String> argv = new ArrayList<>();
+        List<String> argv = lowest();
         argv.add(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/env");
         for (Map.Entry<String, String> each : likeLogin().entrySet()) argv.add(each.getKey() + "=" + each.getValue());
         java.util.Collections.addAll(argv, shell(), "--noprofile", "--rcfile", SET_UP, "-i");
+        return argv;
+    }
+
+    @NonNull
+    private static List<String> lowest() {
+        List<String> argv = new ArrayList<>();
+        // From the highest, -20, this many steps are the lowest, 19; from anywhere else it stops there.
+        if (new File(NICE).canExecute()) java.util.Collections.addAll(argv, NICE, "-n", "39");
         return argv;
     }
 
@@ -144,6 +158,7 @@ public final class AssistantBash implements BashTool.Starter {
     public Process start(@NonNull String command, @NonNull File directory) throws IOException {
         List<String> argv = new ArrayList<>();
         if (new File(SETSID).canExecute()) argv.add(SETSID);
+        argv.addAll(lowest());
         argv.addAll(argv(shell(), command));
         ProcessBuilder builder = new ProcessBuilder(argv).directory(directory).redirectErrorStream(true);
         Map<String, String> environment = builder.environment();

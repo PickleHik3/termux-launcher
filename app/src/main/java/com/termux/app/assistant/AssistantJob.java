@@ -33,7 +33,9 @@ public final class AssistantJob {
         /** A change to a launcher setting. */
         SETTING,
         /** Something read or searched: it changes nothing and shows no output. */
-        LOOK
+        LOOK,
+        /** The checklist of the work, as it stood then: a line on where it is, and one for each step. */
+        PLAN
     }
 
     /** The most of a step's output kept with the answer. */
@@ -119,6 +121,26 @@ public final class AssistantJob {
     boolean asks() {
         Step last = last();
         return last != null && last.state == State.ASKING;
+    }
+
+    /** The checklist as it was last written down, or null. */
+    @Nullable
+    Step plan() {
+        for (int i = steps.size() - 1; i >= 0; i--) if (steps.get(i).kind == Kind.PLAN) return steps.get(i);
+        return null;
+    }
+
+    /** Whether steps {@code from} to {@code to} are nothing but the checklist. */
+    boolean onlyPlans(int from, int to) {
+        for (int i = from; i < to; i++) if (steps.get(i).kind != Kind.PLAN) return false;
+        return true;
+    }
+
+    /** How many steps the user is told of: writing the checklist down is none, unless that is all there is. */
+    int counted() {
+        int n = 0;
+        for (Step step : steps) if (step.kind != Kind.PLAN) n++;
+        return n == 0 ? steps.size() : n;
     }
 
     /** The commands that ran, so not the ones refused or still asked about. */

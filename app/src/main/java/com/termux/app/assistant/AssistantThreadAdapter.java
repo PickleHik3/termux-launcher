@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
+import com.termux.app.assistant.agent.tools.PlanTool;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
 
 import java.util.ArrayList;
@@ -113,9 +114,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
-    /** Keeps the row with {@code key} where it is while what a line of it opens comes or goes. */
+    /**
+     * Keeps the row with {@code key} where it is while what a line of it opens comes or goes; {@code whole}: a thread
+     * at its end brings as much of it into view as there is room for.
+     */
     interface InPlace {
-        void keep(@NonNull String key, @NonNull Runnable change);
+        void keep(@NonNull String key, @NonNull Runnable change, boolean whole);
     }
 
     private static final float USER_MAX_FRACTION = 0.84f;
@@ -172,10 +176,25 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
+    @NonNull
+    String keyAt(int position) {
+        return rows.get(position).key;
+    }
+
     /** Where the row with {@code key} is, or -1. */
     int positionOf(@NonNull String key) {
         for (int i = 0; i < rows.size(); i++) if (rows.get(i).key.equals(key)) return i;
         return -1;
+    }
+
+    /** The row the open checklist of an answer at work stands in, or null. It is another one once the next steps begin. */
+    @Nullable
+    String openPlan() {
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            AssistantRows.Row row = rows.get(i);
+            if (row.plan != null) return expandedJobs.contains("p" + row.messageId) ? row.key : null;
+        }
+        return null;
     }
 
     /**
@@ -560,7 +579,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             thinkingHeader.setOnClickListener(v -> {
                 if (row == null) return;
                 if (!expanded.remove(row.messageId)) expanded.add(row.messageId);
-                inPlace.keep(row.key, () -> applyThinkingOpen(row));
+                inPlace.keep(row.key, () -> applyThinkingOpen(row), false);
             });
             column = new LinearLayout(context);
             column.setOrientation(LinearLayout.VERTICAL);
@@ -1149,6 +1168,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
      */
     private static final class JobHolder extends Holder {
         private final LinearLayout column;
+        /** The checklist of an answer at work, over its newest steps. */
+        private final StepView plan;
         private final StepColumn steps;
         private final FoldLine fold;
         /** The way to where it worked. */
@@ -1173,6 +1194,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 else toggle(row.key);
             });
             column.addView(fold, own());
+            plan = new StepView(context);
+            column.addView(plan, wide());
             steps = new StepColumn(context);
             column.addView(steps, wide());
             open = small(context);
@@ -1219,14 +1242,19 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             boolean unfolded = r.folds ? r.unfolded : folds && expanded.contains(r.key);
             AssistantUi.setVisible(fold, folds);
             if (folds) {
-                int count = job.steps.size();
+                int count = job.counted();
                 fold.show(job.ran() == 0 ? context.getString(R.string.assistant_job_refused)
                     : context.getResources().getQuantityString(R.plurals.assistant_job_steps, count, count), p);
                 fold.setOpen(unfolded);
             }
 
             // The newest are enough to follow it by; all of them are there once it is done.
-            int works = !r.jobLive ? 0 : Math.min(LIVE_STEPS, job.steps.size() - (asking ? 1 : 0));
+            int newest = job.steps.size() - (asking ? 1 : 0), works = 0;
+            for (int i = newest - 1; r.jobLive && i >= 0 && works < LIVE_STEPS; i--) {
+                if (job.steps.get(i).kind == AssistantJob.Kind.PLAN) continue;
+                works++;
+                newest = i;
+            }
             boolean lines = !r.jobLive && (!folds || unfolded && !r.folds);
             boolean looksIn = unfolded || r.inFold;
             boolean marks = folds || r.inFold;
@@ -1234,16 +1262,24 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             boolean leads = r.jobOpens && r.jobGoesTo == null && !looksIn;
             // Under a folded answer's line the thin one goes on from row to row: the thread draws it.
             steps.show(works > 0 ? works : lines ? job.steps.size() : 0, marks, folds, p);
-            for (int i = 0, from = job.steps.size() - (asking ? 1 : 0) - works; i < works; i++) {
-                AssistantJob.Step step = job.steps.get(from + i);
+            AssistantUi.setVisible(plan, r.plan != null);
+            if (r.plan != null) {
+                String key = "p" + r.messageId;
+                plan.show(r.plan, p, false, true, false, expanded.contains(key), false, false, () -> toggle(key));
+            }
+            for (int i = 0, at = newest; i < works; at++) {
+                AssistantJob.Step step = job.steps.get(at);
+                if (step.kind == AssistantJob.Kind.PLAN) continue;
                 boolean typed = step.kind == AssistantJob.Kind.COMMAND || step.kind == AssistantJob.Kind.PROGRAM;
                 boolean runs = step.state == AssistantJob.State.RUNNING;
                 boolean shows = typed && r.jobShows;
-                steps.at(i).show(step, p, false, runs, runs && !r.jobTaken, false, false, shows, shows ? actions::showTerminal : null);
+                AssistantUi.setVisible(steps.at(i), true);
+                steps.at(i++).show(step, p, false, runs, runs && !r.jobTaken, false, false, shows, shows ? actions::showTerminal : null);
             }
             for (int i = 0; lines && i < job.steps.size(); i++) {
                 String step = r.key + "#" + i;
                 boolean open = expanded.contains(step);
+                AssistantUi.setVisible(steps.at(i), !r.planElsewhere || job.steps.get(i).kind != AssistantJob.Kind.PLAN);
                 steps.at(i).show(job.steps.get(i), p, marks, false, false, open, leads && i == job.steps.size() - 1, false, () -> toggle(step));
                 looksIn |= open;
             }
@@ -1268,7 +1304,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private void toggle(@NonNull String key) {
             if (row == null) return;
             if (!expanded.remove(key)) expanded.add(key);
-            inPlace.keep(row.key, () -> bind(row, palette));
+            inPlace.keep(row.key, () -> bind(row, palette), row.plan != null && expanded.contains(key));
         }
 
         /** The steps under each other, each with a mark on the thin line where a {@link FoldLine} opened them. */
@@ -1406,19 +1442,20 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 icon.setColorFilter(p.onSurfaceVariant);
                 String command = step.command.trim();
                 // Each pane it sets up has its line; of anything else the first one names it.
-                boolean panes = step.builds() && !open;
+                boolean panes = step.builds() && !open, plan = step.kind == AssistantJob.Kind.PLAN;
                 String[] lines = command.split("\n", panes ? -1 : 2);
                 int count = panes ? lines.length : 1;
                 if (words.getChildCount() > count) words.removeViews(count, words.getChildCount() - count);
                 while (words.getChildCount() < count) words.addView(AssistantUi.mono(context, 13f), wide());
                 for (int i = 0; i < count; i++) {
                     TextView line = (TextView) words.getChildAt(i);
-                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
+                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING || plan ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
                     line.setTextColor(live || open ? p.onSurface : p.onSurfaceVariant);
-                    line.setMaxLines(open ? Integer.MAX_VALUE : live && !panes ? 2 : 1);
+                    line.setMaxLines(open ? Integer.MAX_VALUE : live && !panes && !plan ? 2 : 1);
                     line.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);
                     if (panes) line.setText((i + 1) + "  " + lines[i]);
-                    else if (open || live) AssistantAskView.words(step, line);
+                    else if (plan && open) line.setText(checklist(command, p));
+                    else if (open || live && !plan) AssistantAskView.words(step, line);
                     else line.setText(lines[0]);
                 }
                 // The icon stands beside the first line, however large the words are.
@@ -1440,8 +1477,29 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 setClickable(opens);
             }
 
+            /** How far it is, without the step's name, which is in the list; then each step beside its mark, the one at hand brightest. */
+            private CharSequence checklist(@NonNull String plan, @NonNull AssistantUi.Palette p) {
+                android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder();
+                int in = AssistantUi.dp(getContext(), 22), whole = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+                for (String each : plan.split("\n")) {
+                    int from = out.length();
+                    if (from == 0) {
+                        out.append(each, 0, each.indexOf(' ') < 0 ? each.length() : each.indexOf(' '));
+                        continue;
+                    }
+                    out.append('\n').append(each);
+                    from++;
+                    out.setSpan(new android.text.style.LeadingMarginSpan.Standard(0, in), from, out.length(), whole);
+                    out.setSpan(new android.text.style.TabStopSpan.Standard(in), from, out.length(), whole);
+                    boolean now = each.charAt(0) == PlanTool.MARKS.charAt(1);
+                    if (!now) out.setSpan(new android.text.style.ForegroundColorSpan(p.onSurfaceVariant), from, out.length(), whole);
+                }
+                return out;
+            }
+
             private static int icon(@NonNull AssistantJob.Kind kind) {
                 switch (kind) {
+                    case PLAN: return R.drawable.ic_ms_checklist;
                     case FILE: return R.drawable.ic_ms_description;
                     case SETTING: return R.drawable.ic_ms_tune;
                     case LOOK: return R.drawable.ic_ms_search;

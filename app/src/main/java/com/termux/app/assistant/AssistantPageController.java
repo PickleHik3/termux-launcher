@@ -461,7 +461,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rowsLeaveOut = rc.saidInField = saidInField();
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
         forceFollow = false;
-        chatView.adapter().submit(rows);
+        chatView.submit(rows);
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();

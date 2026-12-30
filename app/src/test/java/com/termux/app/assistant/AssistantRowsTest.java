@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -526,5 +527,50 @@ public class AssistantRowsTest {
         assertEquals(AssistantRows.Type.ANSWER, rows.get(1).type);
         assertEquals(AssistantRows.Type.ERROR, rows.get(2).type);
         assertTrue(rows.get(1).hasThinking());
+    }
+
+    private static AssistantJob plan(AssistantJob job, String command, int at) {
+        return job.with(command, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PLAN, at, false)
+            .lastBecame(AssistantJob.State.DONE, null, "");
+    }
+
+    @Test
+    public void theChecklistStandsOnceOverTheNewestStepsWhileItWorksAndWhereItWasWrittenAfterwards() {
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2L;
+        context.liveText = "I look.";
+        context.job = plan(AssistantJob.NONE, "1/2 Look", 7);
+        List<AssistantMessage> live = Arrays.asList(user(1, "fix it"), answer(2, "", AssistantMessage.STATE_STREAMING, null));
+        List<AssistantRows.Row> first = build(live, -1, context);
+        assertEquals("I look. | *[1/2 Look]", told(first));
+        assertEquals("1/2 Look", first.get(2).plan.command);
+
+        // The work went on after other words: the line went with it, and left none behind.
+        context.liveText = "I look.\n\nI build.";
+        context.job = step(context.job, "make", 17);
+        List<AssistantRows.Row> next = build(live, -1, context);
+        assertEquals("I look. | I build. | *[make]", told(next));
+        assertEquals("1/2 Look", next.get(3).plan.command);
+
+        // While the field asks about a step that stands alone, the line stays.
+        AssistantJob before = context.job;
+        context.liveText = "I look.\n\nI build.\n\nMay I?";
+        context.job = before.with("rm a", AssistantJob.State.ASKING, null, 0, false, AssistantJob.Kind.PROGRAM, 25, false);
+        List<AssistantRows.Row> asks = build(live, -1, context);
+        assertTrue(asks.get(asks.size() - 1).asks());
+        assertEquals("1/2 Look", asks.get(asks.size() - 1).plan.command);
+        context.liveText = "I look.\n\nI build.";
+        context.job = before;
+
+        // Written down anew, the live row is another one.
+        context.job = plan(context.job, "2/2 Build", 17);
+        AssistantRows.Row newer = build(live, -1, context).get(3);
+        assertEquals("2/2 Build", newer.plan.command);
+        assertFalse(newer.equals(next.get(3)));
+
+        List<AssistantRows.Row> ended = build(Arrays.asList(user(1, "fix it"),
+            worked("I look.\n\nI build.", AssistantMessage.STATE_COMPLETE, context.job)), -1, new AssistantRows.Context());
+        assertEquals("I look. | [1/2 Look] | I build. | [make, 2/2 Build] | ", told(ended));
+        for (AssistantRows.Row row : ended) assertNull(row.plan);
     }
 }

@@ -370,6 +370,61 @@ public class ToolsTest {
     }
 
     @Test
+    public void theOldestOutputsGoFirstAndAChatAtWorkKeepsItsOwn() throws Exception {
+        File all = new File(home, "all");
+        long day = 86_400_000L;
+        String[] names = {"1/old.txt", "1/new.txt", "2/older.txt", "3/oldest.txt"};
+        long[] ages = {5, 1, 6, 9};
+        for (int i = 0; i < names.length; i++) assertTrue(file(all, names[i], "0123456789").setLastModified(100 * day - ages[i] * day));
+        // 40 bytes there, 3's counted and kept.
+        SavedOutput.trim(all, 25, 0, "3"::equals);
+        assertFalse(new File(all, "2").exists());
+        assertEquals("[new.txt]", java.util.Arrays.toString(new File(all, "1").list()));
+        assertTrue(new File(all, "3/oldest.txt").exists());
+        // Room enough, and too old all the same.
+        SavedOutput.trim(all, 1000, 92 * day, name -> false);
+        assertFalse(new File(all, "3").exists());
+        assertTrue(new File(all, "1/new.txt").exists());
+    }
+
+    /** It would hold the answer for good; ended, a long build would be lost. */
+    @Test(timeout = 20_000)
+    public void aCommandThatPrintsNothingForLongGoesOnAndTheModelIsTold() throws Exception {
+        File outputs = new File(home, "outputs");
+        ToolContext saving = new ToolContext(1, 2, work, outputs, home, stopped::get, progress::append, activated);
+        BashTool bash = new BashTool((command, dir) -> new ProcessBuilder("sh", "-c", command).directory(dir).redirectErrorStream(true).start(), null, 700);
+        ToolResult result = bash.run(args("command", "echo begun; sleep 2; echo done > done.txt; echo ended"), saving);
+        assertFalse(result.error);
+        assertTrue(result.text, result.text.startsWith("begun\n[still running"));
+        File saved = outputs.listFiles()[0];
+        assertTrue(result.text.contains(saved.getPath()));
+        assertFalse(new File(work, "done.txt").exists());
+        // The model may read it at once, and it stays while it is written, however full the phone.
+        assertEquals("begun\n", text(saved));
+        SavedOutput.trim(home, 0, Long.MAX_VALUE, "none"::equals);
+        while (!text(saved).endsWith("ended\n")) Thread.sleep(50);
+        assertEquals("begun\nended\n", text(saved));
+        assertEquals("begun\n", progress.toString());
+        // Its own limit is the model's to set, and one that prints on is not quiet.
+        assertTrue(bash.run(args("command", "sleep 5", "timeout", 1), saving).text.contains("[stopped: still running after 1 s]"));
+        assertEquals("1\n2\n3\n", bash.run(args("command", "for i in 1 2 3; do echo $i; sleep .4; done"), saving).text);
+    }
+
+    @Test(timeout = 20_000)
+    public void aCommandLeftRunningEndsWithItsChat() throws Exception {
+        File outputs = new File(home, "outputs");
+        ToolContext saving = new ToolContext(1, 2, work, outputs, home, stopped::get, progress::append, activated);
+        Process[] started = new Process[1];
+        BashTool bash = new BashTool((command, dir) -> {
+            return started[0] = new ProcessBuilder("sleep", "60").directory(dir).start();
+        }, null, 200);
+        assertTrue(bash.run(args("command", "sleep 60"), saving).text.startsWith("[still running"));
+        assertTrue(started[0].isAlive());
+        SavedOutput.clear(outputs);
+        started[0].waitFor();
+    }
+
+    @Test
     public void whatAProgramLeftRunningPrintsAfterItsCallIsNobodysProgress() throws Exception {
         bash().run(args("command", "echo now; (sleep 2.5; echo later) &"), context);
         synchronized (progress) {

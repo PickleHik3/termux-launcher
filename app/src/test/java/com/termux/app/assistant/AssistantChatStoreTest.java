@@ -65,6 +65,17 @@ public class AssistantChatStoreTest {
         assertNull(store.chat(chat + 99));
     }
 
+    /** An update takes nothing away: only a phone whose first chat came after it lets old output go by itself. */
+    @Test
+    public void onlyANewStoreLetsOldOutputGo() {
+        assertEquals(AssistantChatStore.KEEP_DAYS, store.keepDays());
+        store.close();
+        try (android.database.sqlite.SQLiteDatabase before = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null)) {
+            before.execSQL("DELETE FROM harness_switches");
+        }
+        assertEquals(0, store.keepDays());
+    }
+
     @Test
     public void titleIsFirstLineTrimmedAndCapped() {
         long chat = store.createChat(1);
