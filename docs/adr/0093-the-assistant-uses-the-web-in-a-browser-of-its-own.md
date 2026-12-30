@@ -13,7 +13,8 @@ developer chose on 2026-12-30 to connect it, behind a switch on the Experimental
 
 1. **One tool, `browser`, with all rules in it** (`assistant/web`). It answers with the page as a list, then only with what
    changed. The browser's own program is started for each step, with its commands on standard input: what is typed is in no
-   command line. A start takes about 1 s on the hub phone.
+   command line. Only the words for a box that asks for some are, as the browser takes them no other way. A start takes
+   about 1 s on the hub phone.
 2. **Each chat has a page of its own**, named by its id in every command, so nothing is ever done in a browser the user has
    open. It closes after five idle minutes, unless it stands in a pane or its chat still writes or waits for an answer to a
    question, and with its chat. The browser's list of tabs holds

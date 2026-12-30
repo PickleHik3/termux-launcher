@@ -321,6 +321,22 @@ public class WebToolTest {
     }
 
     @Test
+    public void aYesIsForTheBoxThatWasReadAndNoOther() throws Exception {
+        does("action", "open", "url", SHOP);
+        web.dialog = "Go on?";
+        web.early = true;
+        does("action", "look");
+        web.afterAsked = () -> web.dialog = "Delete everything?";
+        String told = does("action", "answer", "yes", "true");
+        assertTrue(told, told.contains("The page asks: \"Delete everything?\""));
+        assertEquals("Delete everything?", web.dialog);
+        web.early = false;
+        web.afterAsked = () -> web.dialog = null;
+        told = does("action", "answer", "yes", "true");
+        assertTrue(told, told.startsWith("error: The page asks nothing any more, and the answer was not used."));
+    }
+
+    @Test
     public void aBoxThatHoldsAPageUpIsToldInsteadOfTheWait() throws Exception {
         does("action", "open", "url", SHOP);
         web.whileLoading = "Share your letters?";

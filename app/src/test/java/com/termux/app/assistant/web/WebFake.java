@@ -41,6 +41,8 @@ public final class WebFake implements WebBrowser.Program {
     /** What the page asks while it loads, which holds the next commands up until their time is up. */
     @Nullable String whileLoading;
     boolean slow;
+    /** What happens right after the page's box was asked for. */
+    @Nullable Runnable afterAsked;
     /** Happens once, after a look has the address and before it has the list. */
     @Nullable Runnable between;
     String url = "about:blank";
@@ -126,7 +128,10 @@ public final class WebFake implements WebBrowser.Program {
             + "answer it with: terminal-browser action --browser 12-1 --tab 1 -- dialog accept\n            or: terminal-browser action --browser 12-1 --tab 1 -- dialog dismiss");
         if (in == null && words.contains("status")) {
             try {
-                return new WebBrowser.Ran(0, new JSONObject().put("success", true).put("data", new JSONObject().put("hasDialog", dialog != null).put("type", "confirm").put("message", dialog == null ? "" : dialog)).toString(), "");
+                WebBrowser.Ran told = new WebBrowser.Ran(0, new JSONObject().put("success", true).put("data", new JSONObject().put("hasDialog", dialog != null).put("type", "confirm").put("message", dialog == null ? "" : dialog)).toString(), "");
+                if (afterAsked != null) afterAsked.run();
+                afterAsked = null;
+                return told;
             } catch (JSONException e) {
                 throw new AssertionError(e);
             }

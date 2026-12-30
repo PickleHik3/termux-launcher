@@ -349,8 +349,9 @@ public final class WebBrowser {
         boolean taken = true;
         try {
             List<JSONObject> done = batch(chatId, tab, Collections.singletonList(words), cancelled);
-            // A box that came up before its helper did takes its answer only by itself.
-            taken = done.isEmpty() ? act(tab, words, null, cancelled).exit == 0 : problem(done, 0) == null;
+            // A box its helper does not know takes its answer only by itself. Another may have come up by now.
+            if (done.isEmpty()) taken = (!yes || tab.question != null && stillAsks(chatId, tab.question, cancelled)) && act(tab, words, null, cancelled).exit == 0;
+            else taken = problem(done, 0) == null;
         } catch (Late e) {
             // Never again: another box may be open by now, which nobody has read.
         }
@@ -400,7 +401,7 @@ public final class WebBrowser {
         // It names the command that answers for them, which is not the model's to give.
         if (HELD.matcher(ran.err).find()) {
             return new Failed("Another open page of this site asks something, and this one stands still until that is answered. "
-                + "It may be the user's own or another chat's, so it is not yours to answer: tell the user, or go on without this page.");
+                + "It may be the user's own or another chat's, so it is not yours to answer: tell the user, or call close and go on without this page.");
         }
         if (ran.err.contains("no browser ") || ran.err.contains("no terminal browsers")) {
             synchronized (this) {
