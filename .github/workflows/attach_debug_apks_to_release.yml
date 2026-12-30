@@ -6,7 +6,8 @@ name: Attach APKs To Release
 # those for the libraries.
 #
 # scripts/cut-prerelease.sh starts it on the base branch, for commits whose tags are not pushed yet. By hand,
-# for releases that exist: gh workflow run attach_debug_apks_to_release.yml --ref <branch or tag> -f release_tag="v2.0.0 nix-v2.0.0"
+# for 2.x releases that exist: gh workflow run attach_debug_apks_to_release.yml --ref v2-redesign -f release_tag="v2.0.0 nix-v2.0.0"
+# An older one is built by its own version of this file: --ref <its tag>.
 run-name: ${{ inputs.label || format('APKs {0}', inputs.release_tag) }}
 
 on:
@@ -28,6 +29,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  ZIG_VERSION: 0.17.0
 
 jobs:
   plan:
@@ -61,9 +65,9 @@ jobs:
             git fetch -q --depth 1 --filter=blob:none origin "$ref"
             commit="$(git rev-parse 'FETCH_HEAD^{commit}')"
             # A library's key is what it is built from, so editions that share it share the build.
-            key() { git ls-tree -r "$commit" -- gradle.properties "$@" | sha256sum | cut -c1-16; }
-            wayland="$(key wayland-host scripts/build-wayland-host.sh)"
-            ghostty="$(key terminal-emulator/ghostty)"
+            key() { { echo "$1"; git ls-tree -r "$commit" -- gradle.properties "${@:2}"; } | sha256sum | cut -c1-16; }
+            wayland="$(key rust wayland-host scripts/build-wayland-host.sh)"
+            ghostty="$(key "zig $ZIG_VERSION" terminal-emulator/ghostty)"
             releases="$(jq -c --arg tag "$tag" --arg version "${tag#"${tag%%v[0-9]*}"v}" --arg commit "$commit" \
               --arg edition "$edition" --arg app "$app" --arg abis "$abis" --arg variant "$variant" \
               --arg wayland "$wayland" --arg ghostty "$ghostty" --argjson pushed "$([ "$tag" = "$word" ] && echo true || echo false)" \
@@ -100,7 +104,7 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true' && matrix.lib == 'ghostty'
         uses: mlugg/setup-zig@v2
         with:
-          version: 0.17.0
+          version: ${{ env.ZIG_VERSION }}
           use-cache: false
       - name: Setup Rust
         if: steps.built.outputs.cache-hit != 'true' && matrix.lib == 'wayland'
@@ -145,7 +149,8 @@ jobs:
           path: native/${{ matrix.lib }}
           if-no-files-found: error
           overwrite: true
-          retention-days: 1
+          # Building only a failed edition again takes it from here, maybe days later.
+          retention-days: 7
 
   apks:
     needs: [ plan, native ]

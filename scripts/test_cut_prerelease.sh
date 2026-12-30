@@ -30,6 +30,10 @@ refuse = read("refuse", "")
 if refuse and refuse in line:
     os.remove(root + "/refuse"); sys.exit("HTTP 503")
 what = " ".join(a[:2])
+def attach(run): # a green run leaves its APKs on the releases it was started for
+    if run["conclusion"] == "success":
+        for r in S["releases"]:
+            if r["tagName"] in run["tags"]: r["assets"] = [{"name": "app.apk"}, {"name": "app_sha256sums"}]
 rel = next((r for r in S["releases"] if len(a) > 2 and r["tagName"] == a[2]), None)
 if what == "release view":
     if rel is None: sys.exit("release not found")
@@ -39,7 +43,7 @@ if what == "run list": out([r for r in S["runs"] if r["workflow"] == opt("--work
 open(root + "/calls", "a").write(line.split(" --repo")[0] + (" draft=false" if "--draft=false" in a else "") + "\n")
 if what == "release create":
     S["releases"].append({"tagName": a[2], "isDraft": "--draft" in a, "isPrerelease": True, "createdAt": f"{len(S['releases']):04}",
-                          "body": open(opt("--notes-file")).read(), "targetCommitish": opt("--target")})
+                          "body": open(opt("--notes-file")).read(), "targetCommitish": opt("--target"), "assets": []})
 elif what == "release edit":
     if "--draft=false" in a: rel["isDraft"] = False
     if "--draft" in a: rel["isDraft"] = True
@@ -48,11 +52,14 @@ elif what == "release delete": S["releases"].remove(rel)
 elif what == "workflow run" and a[2] == "unit_tests.yml": open(root + "/suite-now", "w").write(read("suite", "green"))
 elif what == "workflow run":
     result = read("build", "success")
-    S["runs"].append({"databaseId": 100 + len(S["runs"]), "workflow": a[2], "displayTitle": next(x[6:] for x in a if x.startswith("label=")),
+    tags = next(x[12:] for x in a if x.startswith("release_tag="))
+    S["runs"].append({"tags": [t.split("=")[0] for t in tags.split()], "databaseId": 100 + len(S["runs"]), "workflow": a[2], "displayTitle": next(x[6:] for x in a if x.startswith("label=")),
                       "status": "in_progress" if result == "running" else "completed", "conclusion": result})
+    attach(S["runs"][-1])
 elif what in ("run rerun", "run cancel"):
     run = next(r for r in S["runs"] if str(r["databaseId"]) == a[2])
     run.update(status="completed", conclusion="cancelled" if a[1] == "cancel" else read("build", "success"))
+    attach(run)
 else: sys.exit("no such call here: " + line)
 json.dump(S, open(path, "w"))
 PY
@@ -76,7 +83,7 @@ on() { # <branch> <file> <text>: a commit there, on origin too
 setup() { # the working branch v2, pre and the three edition branches, all on origin
     R=$T/$1/repo; export GH=$T/$1/gh; mkdir -p "$R/scripts" "$GH"; git init -q -b v2 "$R"; git init -q --bare "$R.git"; cd "$R" || exit 1
     cp "$SCRIPTS/cut-prerelease.sh" scripts/
-    printf '#!/bin/sh\ncat "$GH/suite-now" 2>/dev/null || echo none\n' > scripts/unit-tests-status.sh
+    printf '#!/bin/sh\n[ ! -e "$GH/no-answer" ] || { rm "$GH/no-answer"; echo none; exit; }\ncat "$GH/suite-now" 2>/dev/null || echo none\n' > scripts/unit-tests-status.sh
     printf '#!/bin/sh\necho "driver $*" >> "$GH/phone"; [ "$1" != smoke ] || [ ! -e "$GH/phone-bad" ] || { echo "FAIL drawer opens"; exit 1; }\n' > scripts/app-driver.sh
     chmod +x scripts/*.sh; mkdir -p app/src docs/en project-docs .github/workflows
     printf '.claude\napp/build/\n' > .gitignore; gradle com.termux 1.0.0; notes first
@@ -158,12 +165,32 @@ case_lint() {
     o=$(cut --publish 1.1.0-pre.2); is "red: exit" $? 1; is "red: origin untouched" "$(refs)" "$before"
     touch "$GH/lint-stuck"; o=$(cut 1.1.0-pre.2); is "Gradle fails: exit" $? 1; has "Gradle fails: says why" "$o" "Timeout waiting to lock"; hasnt "Gradle fails: not the last report" "$o" "no such thing"; rm "$GH/lint-stuck"
     echo green > "$GH/suite-now"; o=$(cut 1.1.0-pre.2); is "CI had it green already: exit" $? 0
+    cut --discard 1.1.0-pre.2 > /dev/null; git worktree remove --force .claude/worktrees/pre; on pre app/src/Pull.java "a pull request"; o=$(cut 1.1.0-pre.2); is "work of pre's own is linted: exit" $? 1
 }
 case_build_fails_then_goes_on() {
     first_drop; echo failure > "$GH/build"
     o=$(cut --publish 1.1.0-pre.2); is "exit" $? 1; has "says so" "$o" "the APK build failed"; hasnt "no tag" "$(refs)" "tags/v1.1.0-pre.2"; is "nothing new is out" "$(out_now)" "nix-v1.1.0-pre.1 trmx-v1.1.0-pre.1 v1.1.0-pre.1 vaj-v1.1.0-pre.1"
     rm "$GH/build"; o=$(cut --publish 1.1.0-pre.2); is "again: exit" $? 0; is "again: only what failed" "$(times 'run rerun' "$GH/calls")" 1
     is "again: one run, four releases" "$(times 'workflow run attach' "$GH/calls") $(times 'release create' "$GH/calls")" "1 4"
+}
+case_a_draft_is_gone() {
+    first_drop; cut --prepare 1.1.0-pre.2 > /dev/null; gh release delete vaj-v1.1.0-pre.2
+    o=$(cut --publish 1.1.0-pre.2); is "exit" $? 0; is "built again" "$(times 'run rerun' "$GH/calls")" 1
+    is "every one has its APKs" "$(jq '[.releases[] | select(.isDraft | not) | .assets | length] | min' "$GH/state.json")" 2
+}
+case_merges_go_on_after_prepare() {
+    first_drop; cut --prepare 1.1.0-pre.2 > /dev/null; was=$(git rev-parse v1.1.0-pre.2 nix-v1.1.0-pre.2)
+    on v2 app/src/Code.java later; on nix-edition app/src/com.termux.launcher.nix.java "nix later"; git worktree remove --force .claude/worktrees/pre-nix
+    o=$(cut --publish 1.1.0-pre.2); is "exit" $? 0; has "says what is not in it" "$o" "v2 has 1 newer commits"
+    is "what was prepared is out" "$(git ls-remote origin refs/tags/v1.1.0-pre.2 refs/tags/nix-v1.1.0-pre.2 | command cut -f1 | sort)" "$(sort <<<"$was")"
+    is "nothing is built or tried twice" "$(times 'workflow run attach' "$GH/calls") $(times 'driver smoke' "$GH/phone")" "1 1"
+}
+case_only_one_edition() {
+    first_drop; o=$(cut --only termux 1.1.0-pre.2); has "the next command keeps it" "$o" "--prepare --base v2 --only termux 1.1.0-pre.2"
+    o=$(cut --publish --only termux 1.1.0-pre.2); is "exit" $? 0; is "only that one" "$(published)" "v1.1.0-pre.2 "
+}
+case_pre_in_the_main_checkout() {
+    git checkout -q pre; o=$(cut 1.1.0-pre.1); is "exit" $? 0; has "cut" "$o" "--edition-diff-ok"
 }
 case_suite_red_while_waiting() {
     first_drop; echo "red url" > "$GH/suite"; echo running > "$GH/build"
@@ -173,7 +200,7 @@ case_suite_red_while_waiting() {
 case_phone_then_publish() {
     first_drop; touch "$GH/phone-bad"
     o=$(cut --prepare 1.1.0-pre.2); is "phone fails: exit" $? 1; has "says what" "$o" "FAIL drawer opens"; hasnt "no tag" "$(refs)" "tags/v1.1.0-pre.2"
-    rm "$GH/phone-bad"; o=$(cut --prepare 1.1.0-pre.2); is "prepare: exit" $? 0; hasnt "prepare: no tag" "$(refs)" "tags/v1.1.0-pre.2"; has "prepare: drafts" "$(drafts)" "v1.1.0-pre.2"
+    rm "$GH/phone-bad"; touch "$GH/no-answer"; o=$(cut --prepare 1.1.0-pre.2); is "prepare: exit" $? 0; hasnt "prepare: no tag" "$(refs)" "tags/v1.1.0-pre.2"; has "prepare: drafts" "$(drafts)" "v1.1.0-pre.2"
     n=$(times 'driver smoke' "$GH/phone"); o=$(cut --publish 1.1.0-pre.2); is "publish: exit" $? 0; is "publish: the phone is not asked again" "$(times 'driver smoke' "$GH/phone")" "$n"
     is "publish: one build" "$(times 'workflow run attach' "$GH/calls")" 1
 }
@@ -181,7 +208,10 @@ case_stopped_while_publishing() {
     first_drop; echo "release edit trmx-v1.1.0-pre.2 --repo PickleHik3/termux-launcher --draft=false" > "$GH/refuse"
     o=$(cut --publish 1.1.0-pre.2); is "exit" $? 1; has "the tags are out" "$(refs)" "tags/v1.1.0-pre.2"; hasnt "the plain one is not" "$(out_now)" " v1.1.0-pre.2"
     o=$(cut --prepare 1.1.0-pre.2); is "prepare is too late: exit" $? 1
-    o=$(cut --publish 1.1.0-pre.2); is "again: exit" $? 0; is "again: all out" "$(out_now)" "nix-v1.1.0-pre.2 trmx-v1.1.0-pre.2 v1.1.0-pre.2 vaj-v1.1.0-pre.2"
+    on v2 app/src/Code.java later; echo "red url" > "$GH/suite-now"; echo "release edit vaj-v1.1.0-pre.1 --repo PickleHik3/termux-launcher --draft" > "$GH/refuse"
+    o=$(cut --publish 1.1.0-pre.2); is "stopped while retiring: exit" $? 1; is "stopped while retiring: all out" "$(published)" "nix-v1.1.0-pre.2 vaj-v1.1.0-pre.2 trmx-v1.1.0-pre.2 v1.1.0-pre.2 "
+    o=$(cut --publish 1.1.0-pre.2); is "again: exit" $? 0; is "again: only it is out" "$(out_now)" "nix-v1.1.0-pre.2 trmx-v1.1.0-pre.2 v1.1.0-pre.2 vaj-v1.1.0-pre.2"
+    hasnt "again: no candidates left" "$(refs)" "heads/cut/"; is "again: no edition worktrees left" "$(git worktree list | grep -c 'pre-')" 0
 }
 case_discard() {
     first_drop; before=$(refs); pre=$(git rev-parse pre); was=$(drafts)
