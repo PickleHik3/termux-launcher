@@ -159,6 +159,8 @@ public class AssistantChatStoreTest {
         store.addEnd(new AssistantChatStore.End(chat, AssistantMessage.STATE_ERROR, 20, 90));
         store.addEnd(new AssistantChatStore.End(other, AssistantMessage.STATE_COMPLETE, 30, 0));
         store.addEnd(new AssistantChatStore.End(999, AssistantMessage.STATE_COMPLETE, 40, 0));
+        // An undo writes over nothing.
+        store.restoreEnd(new AssistantChatStore.End(chat, AssistantMessage.STATE_COMPLETE, 10, 0));
         assertEquals("a chat that is gone gets none", 2, store.ends().size());
         AssistantChatStore.End last = store.ends().get(1);
         assertEquals(chat + " error 20 90", last.chatId + " " + last.state + " " + last.endedMs + " " + last.laterMs);

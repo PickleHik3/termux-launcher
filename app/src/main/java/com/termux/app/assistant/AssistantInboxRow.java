@@ -140,6 +140,12 @@ final class AssistantInboxRow extends LinearLayout {
         });
     }
 
+    /** What its chat is called. */
+    @NonNull
+    String title() {
+        return title.getText().toString();
+    }
+
     private void answer(@NonNull Actions actions, boolean yes) {
         AssistantStatus.Asked asked = shown == null ? null : shown.row.asked;
         if (asked != null && SystemClock.uptimeMillis() - since >= READ_MS) actions.answer(asked, yes);
@@ -209,7 +215,8 @@ final class AssistantInboxRow extends LinearLayout {
     @VisibleForTesting
     static boolean answeredHere(@NonNull AssistantInbox.Row row) {
         AssistantJob.Step what = row.asked == null ? null : row.asked.what;
-        return what != null && !what.once && !what.usersOwn && !what.builds()
+        // One for a Workspace is asked with its name, in the chat.
+        return what != null && !what.once && !what.usersOwn && what.workspace == null
             && (what.kind == AssistantJob.Kind.COMMAND || what.kind == AssistantJob.Kind.PROGRAM)
             && what.command.length() <= SHORT_CHARS && what.command.trim().indexOf('\n') < 0;
     }

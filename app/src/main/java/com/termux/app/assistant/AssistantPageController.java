@@ -1050,6 +1050,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                     AssistantInbox.shared().later(row, when.atMs);
                 });
             }
+            // Its row in its day, which is held to select it, is not there meanwhile.
+            if (row.pane == null) times.row(R.drawable.ic_symbol_delete, context.getString(R.string.assistant_inbox_delete), null, 0, () -> {
+                popup.dismiss();
+                onDelete(java.util.Collections.singletonList(row.chatId), at.title());
+            });
             popup.show(times.view, AssistantPopupCard.Anchor.of(at), LATER_DP, title, palette, null);
         }
     };

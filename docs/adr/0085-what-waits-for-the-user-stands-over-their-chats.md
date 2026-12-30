@@ -22,15 +22,17 @@ Assistant said nothing at all.
    or is done, and that its user looked; the list asks it again only when a mark changes. A program that is no agent
    is not listed.
 3. **A question about one command is answered in the row**, with the whole command to read. A question that needs more
-   to judge, such as a changed file, opens its chat. The chat on the page has its question in the Dock and no second
+   to judge, such as a changed file or a command for a Workspace, opens its chat. The chat on the page has its question in the Dock and no second
    pair of buttons.
 4. **The button has a number**, of what needs the user. What is finished does not count: it can wait.
 5. **A row goes by itself** when it is answered, or when its chat or pane was looked at. A swipe takes it off with an
    undo, and holding it offers **Later**: in an hour, this evening, tomorrow. The next question of the same chat comes
-   back at once. The chat itself stays in its day, and says there that it waits.
+   back at once. A chat stands in one place: over the days while it waits, and in its day again after that. The rows
+   above cannot be selected, so holding one of a chat offers **Delete chat** as well.
 6. **How a chat ended is kept with the chats**, so a restart still shows it, and says so of an answer the restart cut
    off. Questions end with the launcher's process, and so does what was put aside of them.
-7. **In another app the Assistant uses Android's notifications**: an alert for each question, and one quiet line after
+7. **In another app the Assistant uses Android's notifications**: one alert for each question, however often the user
+   comes home and leaves again before they answer it, and one quiet line after
    five seconds of work that then says how it ended. Both go when the launcher is in front. A tap opens the chat. They
    have two channels, so one can be turned off without the other, and a locked screen shows no command.
 8. **A notification has no Run button.** A command is allowed where it can be read whole.

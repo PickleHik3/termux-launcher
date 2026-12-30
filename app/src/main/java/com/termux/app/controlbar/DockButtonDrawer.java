@@ -681,7 +681,8 @@ final class DockButtonDrawer {
         int ink = mKit.litInk();
         mPlatePaint.setStyle(Paint.Style.FILL);
         mPlatePaint.setColor(ink);
-        float x = cell.centerX() + glyph, y = cell.centerY() - glyph + dp(3.5f);
+        // Beside the glyph more than on it, and within its button.
+        float x = Math.min(cell.centerX() + glyph + dp(4f), cell.right - half), y = cell.centerY() - glyph + dp(2.5f);
         canvas.drawCircle(x, y, half, mPlatePaint);
         mWaitsText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         mWaitsText.setTextAlign(Paint.Align.CENTER);

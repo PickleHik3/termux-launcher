@@ -400,7 +400,8 @@ Codex in your terminals.
 - **Finished** has the chats and agents that ended while you looked elsewhere.
 - **The number on the Chats button** counts what needs you, without the chat you are looking at.
 - **A row goes away** when you answer or look. Swipe it off to be rid of it sooner, or hold it for **Later**: in an
-  hour, this evening or tomorrow. The chat or terminal itself stays, and a new question brings the row back.
+  hour, this evening or tomorrow. The chat or terminal itself stays, and a new question brings the row back. Holding a
+  chat's row also offers **Delete chat**.
 
 **While you use another app** the Assistant uses notifications: one for each question, and a quiet one while it works
 that then says how it ended. Tap one to open the chat. They need the launcher's **App notifications** permission under

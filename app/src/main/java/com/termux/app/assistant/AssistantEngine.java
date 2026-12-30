@@ -368,6 +368,13 @@ public final class AssistantEngine implements Conversation.Runner {
                     });
                 }
 
+                @Override public void restore(@NonNull AssistantChatStore.End end, @NonNull Runnable written) {
+                    control.execute(() -> {
+                        onDisk(() -> store.restoreEnd(end));
+                        main.post(written);
+                    });
+                }
+
                 @Override public void remove(long chatId, @NonNull Runnable written) {
                     control.execute(() -> {
                         onDisk(() -> store.removeEnd(chatId));

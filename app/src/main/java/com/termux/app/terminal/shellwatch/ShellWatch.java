@@ -10,8 +10,11 @@ import com.termux.app.terminal.PaneAttention;
 import com.termux.app.terminal.WindowStateMark;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -82,7 +85,7 @@ public final class ShellWatch {
     }
 
     public interface Listener {
-        /** A shell's mark changed: redraw the marks and the rims. */
+        /** A shell's mark changed, or what {@link #waiting} says of it: redraw the marks and the rims. */
         void marksChanged();
 
         /** A look happened: redraw what shows a shell's title or program. */
@@ -116,6 +119,9 @@ public final class ShellWatch {
      * output, which arrives on every screen update, does not list the desktop's shells each time.
      */
     private final Set<Integer> mNotOwned = new HashSet<>();
+
+    /** The agents that wait, as the listener last knew them: with a question or done. */
+    private final Map<Integer, Boolean> mWaits = new HashMap<>();
 
     private final Runnable mLook = this::look;
     private final Runnable mWake = this::look;
@@ -372,6 +378,13 @@ public final class ShellWatch {
     }
 
     private void flushMarks() {
+        // A bell raises the mark at once; what the agent rang it for is read after.
+        for (int pid : mOwned) {
+            Waiting now = waiting(pid);
+            Boolean asks = now == null ? null : now.asks;
+            if (!Objects.equals(asks, asks == null ? mWaits.remove(pid) : mWaits.put(pid, asks))) mMarksMoved = true;
+        }
+        mWaits.keySet().retainAll(mOwned);
         if (!mMarksMoved) return;
         mMarksMoved = false;
         mListener.marksChanged();

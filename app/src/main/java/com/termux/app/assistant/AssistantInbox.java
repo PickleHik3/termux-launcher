@@ -60,12 +60,17 @@ public final class AssistantInbox implements AssistantEngine.Listener {
         /** {@code written} runs on the main thread once it is kept. */
         void add(@NonNull AssistantChatStore.End end, @NonNull Runnable written);
 
+        /** As {@link #add}, unless the chat ended again since. */
+        void restore(@NonNull AssistantChatStore.End end, @NonNull Runnable written);
+
         void remove(long chatId, @NonNull Runnable written);
     }
 
     public interface Listener {
         void onInbox();
     }
+
+    private static final String PANE = "pane ";
 
     /** One that waits: of a chat, or of a pane. */
     static final class Row {
@@ -104,7 +109,7 @@ public final class AssistantInbox implements AssistantEngine.Listener {
         /** Whose it is: the next question of the same chat has the same one. */
         @NonNull
         String key() {
-            return pane != null ? "pane " + pane.id : "chat " + chatId;
+            return pane != null ? PANE + pane.id : "chat " + chatId;
         }
 
         /** What waits there: another question is another. */
@@ -143,6 +148,16 @@ public final class AssistantInbox implements AssistantEngine.Listener {
     private final Map<String, Long> since = new HashMap<>();
     @Nullable private Ends ends;
     @Nullable private Panes panes;
+    /**
+     * Whether a pane that is not among them waits no more: an activity that was built again, as for another
+     * theme, first has to read what its shells show.
+     */
+    private boolean panesKnown;
+    static final long PANES_READ_MS = 15_000L;
+    private final Runnable panesRead = () -> {
+        panesKnown = true;
+        look();
+    };
     /** What they had when a mark last changed: an answer being written is told of many times a second. */
     private List<Pane> waiting = Collections.emptyList();
     /** What waits, but for how chats ended, and what is put aside of it. */
@@ -174,6 +189,9 @@ public final class AssistantInbox implements AssistantEngine.Listener {
 
     public void setPanes(@Nullable Panes panes) {
         this.panes = panes;
+        panesKnown = false;
+        main.removeCallbacks(panesRead);
+        if (panes != null) main.postDelayed(panesRead, PANES_READ_MS);
         panesChanged();
     }
 
@@ -273,7 +291,7 @@ public final class AssistantInbox implements AssistantEngine.Listener {
         if (row.end != null) {
             if (ends != null) ends.remove(row.chatId, this::tell);
             return () -> {
-                if (ends != null) ends.add(row.end, this::tell);
+                if (ends != null && !isSeen(row.chatId)) ends.restore(row.end, this::tell);
             };
         }
         putAside(row, Long.MAX_VALUE);
@@ -349,8 +367,8 @@ public final class AssistantInbox implements AssistantEngine.Listener {
             long from = Objects.requireNonNull(since.get(id));
             shown.add(row.pane != null ? new Row(row.pane, from) : new Row(Objects.requireNonNull(row.asked), from));
         }
-        since.keySet().retainAll(news);
-        aside.keySet().retainAll(keys);
+        since.keySet().removeIf(id -> !news.contains(id) && (panesKnown || !id.startsWith(PANE)));
+        aside.keySet().removeIf(key -> !keys.contains(key) && (panesKnown || !key.startsWith(PANE)));
         now = shown;
         main.removeCallbacks(due);
         if (next != Long.MAX_VALUE) main.postDelayed(due, next - at);

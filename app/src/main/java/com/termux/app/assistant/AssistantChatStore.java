@@ -1041,9 +1041,18 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
 
     /** Takes the place of the chat's last one; a chat that is gone gets none. */
     synchronized void addEnd(@NonNull End end) {
+        writeEnd("REPLACE", end);
+    }
+
+    /** The same, unless the chat has one again. */
+    synchronized void restoreEnd(@NonNull End end) {
+        writeEnd("IGNORE", end);
+    }
+
+    private void writeEnd(@NonNull String or, @NonNull End end) {
         SQLiteDatabase database = getDb();
         if (database == null) return;
-        database.execSQL("INSERT OR REPLACE INTO ends (chat_id, state, ended_ms, later_ms) SELECT id, ?, ?, ? FROM chats WHERE id = ?",
+        database.execSQL("INSERT OR " + or + " INTO ends (chat_id, state, ended_ms, later_ms) SELECT id, ?, ?, ? FROM chats WHERE id = ?",
             new Object[] {end.state, end.endedMs, end.laterMs, end.chatId});
     }
 

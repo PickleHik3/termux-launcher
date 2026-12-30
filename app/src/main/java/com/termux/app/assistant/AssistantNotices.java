@@ -35,7 +35,8 @@ final class AssistantNotices implements AssistantInbox.Listener {
 
     /** The notifications themselves. Off the main thread. */
     interface Shade {
-        void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what);
+        /** {@code again}: the user was told of it before, and it makes no sound. */
+        void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what, boolean again);
 
         void takeBackAsk(long chatId);
 
@@ -64,6 +65,11 @@ final class AssistantNotices implements AssistantInbox.Listener {
     private final Runnable work = () -> showWork(true);
     /** The questions the shade has, by chat. */
     private final Map<Long, String> asked = new HashMap<>();
+    /**
+     * The questions the user was told of, until they are answered: the launcher is their Home, and each time
+     * they leave it the same question is put in the shade again.
+     */
+    private final java.util.Set<String> alerted = new java.util.HashSet<>();
     /** What the quiet line says; "" for none. */
     private String line = "";
     private boolean waits;
@@ -79,13 +85,21 @@ final class AssistantNotices implements AssistantInbox.Listener {
     @Override
     public void onInbox() {
         List<AssistantInbox.Row> asks = new ArrayList<>();
-        if (!inbox.isInFront()) for (AssistantInbox.Row row : inbox.rows(java.util.Collections.emptyList())) if (row.asked != null) asks.add(row);
+        java.util.Set<String> open = new java.util.HashSet<>();
+        for (AssistantInbox.Row row : inbox.rows(java.util.Collections.emptyList())) {
+            if (row.asked == null) continue;
+            open.add(row.key() + " " + row.what());
+            if (!inbox.isInFront()) asks.add(row);
+        }
+        // One put off for later alerts again when it is back.
+        alerted.retainAll(open);
         List<Long> still = new ArrayList<>();
         for (AssistantInbox.Row row : asks) {
             still.add(row.chatId);
             if (row.what().equals(asked.put(row.chatId, row.what()))) continue;
             AssistantJob.Step what = java.util.Objects.requireNonNull(row.asked).what;
-            titled(row.chatId, title -> shade.ask(row.chatId, title, what));
+            boolean again = !alerted.add(row.key() + " " + row.what());
+            titled(row.chatId, title -> shade.ask(row.chatId, title, what, again));
         }
         for (long chat : new ArrayList<>(asked.keySet())) {
             if (still.contains(chat)) continue;
@@ -161,11 +175,11 @@ final class AssistantNotices implements AssistantInbox.Listener {
         }
 
         @Override
-        public void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what) {
+        public void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what, boolean again) {
             String says = AssistantInboxRow.asks(app, what).toString();
             asks.add(chatId);
             post(TAG_ASK + chatId, builder(CHANNEL_ASKS, chatId, title, says, R.string.assistant_notice_asks)
-                .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_MESSAGE).build());
+                .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_MESSAGE).setSilent(again).build());
         }
 
         @Override

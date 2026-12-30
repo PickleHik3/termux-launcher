@@ -27,6 +27,17 @@ public class AssistantInboxTest {
     private final List<AssistantChatStore.End> ends = new ArrayList<>();
     private final List<AssistantInbox.Pane> waiting = new ArrayList<>();
     private int panesRead, told;
+    private final AssistantInbox.Panes panes = new AssistantInbox.Panes() {
+        @NonNull @Override public List<AssistantInbox.Pane> waiting() {
+            panesRead++;
+            return new ArrayList<>(waiting);
+        }
+
+        @Override public boolean goTo(int id) {
+            for (AssistantInbox.Pane pane : waiting) if (pane.id == id) return true;
+            return false;
+        }
+    };
 
     @Before
     public void setUp() {
@@ -37,22 +48,17 @@ public class AssistantInboxTest {
                 written.run();
             }
 
+            @Override public void restore(@NonNull AssistantChatStore.End end, @NonNull Runnable written) {
+                if (ends.stream().noneMatch(each -> each.chatId == end.chatId)) ends.add(end);
+                written.run();
+            }
+
             @Override public void remove(long chatId, @NonNull Runnable written) {
                 ends.removeIf(each -> each.chatId == chatId);
                 written.run();
             }
         });
-        inbox.setPanes(new AssistantInbox.Panes() {
-            @NonNull @Override public List<AssistantInbox.Pane> waiting() {
-                panesRead++;
-                return new ArrayList<>(waiting);
-            }
-
-            @Override public boolean goTo(int id) {
-                for (AssistantInbox.Pane pane : waiting) if (pane.id == id) return true;
-                return false;
-            }
-        });
+        inbox.setPanes(panes);
         inbox.setInFront(true);
         inbox.addListener(() -> told++);
     }
@@ -184,6 +190,44 @@ public class AssistantInboxTest {
     }
 
     @Test
+    public void whatIsPutOffOfAPaneOutlastsTheActivity() {
+        waiting.add(pane(41, true));
+        inbox.panesChanged();
+        inbox.later(inbox.rows(ends).get(0), now + 3_600_000L);
+        // Built again: at first the new one has read nothing.
+        inbox.dropPanes(panes);
+        waiting.clear();
+        inbox.setPanes(panes);
+        waiting.add(pane(41, true));
+        inbox.panesChanged();
+        assertEquals("", rows());
+        // Answered, and it asks again: that is another question.
+        ShadowLooper.idleMainLooper(AssistantInbox.PANES_READ_MS, TimeUnit.MILLISECONDS);
+        waiting.clear();
+        inbox.panesChanged();
+        waiting.add(pane(41, true));
+        inbox.panesChanged();
+        assertEquals("! pane 41, ", rows());
+    }
+
+    @Test
+    public void undoDoesNotWriteOverWhatCameSince() {
+        ends(5, AssistantMessage.STATE_COMPLETE);
+        Runnable undo = inbox.remove(inbox.rows(ends).get(0));
+        ends(5, AssistantMessage.STATE_ERROR);
+        undo.run();
+        assertEquals(AssistantMessage.STATE_ERROR, inbox.rows(ends).get(0).end.state);
+    }
+
+    @Test
+    public void aCommandForAWorkspaceIsAnsweredInItsChat() {
+        runner.answering(5, 50);
+        runner.job = AssistantJob.NONE.with("make clean", AssistantJob.State.ASKING, "Tests", 1, false);
+        inbox.onMessageChanged(5, 50);
+        assertFalse(AssistantInboxRow.answeredHere(inbox.rows(ends).get(0)));
+    }
+
+    @Test
     public void onlyAShortCommandIsAnsweredInTheList() {
         asks(5, 50, "git push");
         assertTrue(AssistantInboxRow.answeredHere(inbox.rows(ends).get(0)));
@@ -207,7 +251,9 @@ public class AssistantInboxTest {
             inbox.addListener(new AssistantNotices(inbox, this, Runnable::run, chat -> chat == 9 ? null : "Chat " + chat));
         }
 
-        @Override public void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what) { shade.add(title + " asks " + what.command); }
+        @Override public void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what, boolean again) {
+            shade.add(title + " asks " + what.command + (again ? " again" : ""));
+        }
         @Override public void takeBackAsk(long chatId) { shade.add("take back " + chatId); }
         @Override public void work(int chats, long chatId, @NonNull String title) { shade.add(title + " works, of " + chats); }
         @Override public void ended(int chats, long chatId, @NonNull String title, boolean failed) { shade.add(title + (failed ? " failed" : " ended") + ", of " + chats); }
@@ -236,6 +282,24 @@ public class AssistantInboxTest {
         runner.job = asks("make").lastBecame(AssistantJob.State.RUNNING, null, "");
         inbox.onMessageChanged(5, 50);
         assertEquals(Arrays.asList("Chat 5 asks make", "take back 5"), shade);
+    }
+
+    @Test
+    public void theSameQuestionMakesNoSecondSound() {
+        notices();
+        asks(5, 50, "make");
+        for (int i = 0; i < 2; i++) {
+            inbox.setInFront(false);
+            inbox.setInFront(true);
+        }
+        assertEquals(Arrays.asList("Chat 5 asks make", "take back 5", "Chat 5 asks make again", "take back 5"), shade);
+        // Put off, it is told of anew when its time has come.
+        inbox.later(inbox.rows(ends).get(0), now + 60_000L);
+        inbox.setInFront(false);
+        shade.clear();
+        now += 60_000L;
+        ShadowLooper.idleMainLooper(60, TimeUnit.SECONDS);
+        assertEquals("Chat 5 asks make", shade.get(0));
     }
 
     @Test

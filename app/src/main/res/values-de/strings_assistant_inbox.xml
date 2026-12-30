@@ -15,6 +15,7 @@
     <string name="assistant_inbox_hour">In einer Stunde</string>
     <string name="assistant_inbox_tonight">Heute Abend</string>
     <string name="assistant_inbox_tomorrow">Morgen</string>
+    <string name="assistant_inbox_delete">Chat löschen</string>
     <string name="assistant_notice_asks">Hat eine Frage an dich</string>
     <string name="assistant_notice_channel_asks">Fragen</string>
     <string name="assistant_notice_channel_work">Bei der Arbeit</string>
