@@ -552,13 +552,13 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         }
     }
 
-    /** The folders the user gave chats to work in, the one of the newest chat first. An agent's is the one its chat was given. */
+    /** The folders the user gave chats to work in, the one of the newest chat first. That of an agent they did not choose themselves is none. */
     @NonNull
     synchronized List<String> folders() {
         List<String> out = new ArrayList<>();
         SQLiteDatabase database = getDb();
         if (database == null) return out;
-        try (Cursor c = database.rawQuery("SELECT folder FROM chats WHERE folder IS NOT NULL AND id NOT IN (SELECT chat_id FROM agent_runs)"
+        try (Cursor c = database.rawQuery("SELECT folder FROM chats WHERE folder IS NOT NULL AND id NOT IN (SELECT chat_id FROM agent_runs WHERE name <> '')"
             + " GROUP BY folder ORDER BY MAX(updated_ms) DESC", null)) {
             while (c.moveToNext()) out.add(c.getString(0));
         }
@@ -573,14 +573,17 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return database.update("chats", values, "id = ?", new String[]{String.valueOf(chatId)}) > 0;
     }
 
-    /** A new chat for the agent {@code name}, which works in {@code folder}. {@code parent}: the chat that starts it, 0 for none. Returns it, or null. */
+    /**
+     * A new chat for the agent {@code name}, which works in {@code folder}. {@code parent}: the chat that starts it, 0 for none.
+     * One without a name is the user's own to talk with, and its chat is called by their first question. Returns it, or null.
+     */
     @Nullable
     synchronized StartedAgent startAgent(@NonNull CodingAgent kind, @NonNull String name, @Nullable String model, long parent, @Nullable String folder,
                                          long nowMs) {
         long[] made = {-1L};
         atOnce(database -> {
             ContentValues chat = new ContentValues();
-            chat.put("title", titleFrom(StartedAgent.title(kind, name)));
+            chat.put("title", name.isEmpty() ? "" : titleFrom(StartedAgent.title(kind, name)));
             chat.put("created_ms", nowMs);
             chat.put("updated_ms", nowMs);
             chat.put("folder", folder);

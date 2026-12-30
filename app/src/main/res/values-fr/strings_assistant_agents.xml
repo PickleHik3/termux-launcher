@@ -2,7 +2,8 @@
 <!-- Work given to coding agents (ADR 0091): the switch, and the chat each of them has. -->
 <resources>
     <string name="assistant_agents_title">Autres agents</string>
-    <string name="assistant_agents_line">L’Assistant peut confier du travail à Claude Code, Codex, OpenCode et pi.</string>
+    <string name="assistant_agents_line">Discutez avec Claude Code, Codex, OpenCode ou pi sur la page de l’Assistant, ou laissez l’Assistant leur confier du travail.</string>
+    <string name="assistant_agents_header">Agents</string>
     <string name="assistant_agents_installed">Installés</string>
     <string name="assistant_agents_none">Aucun</string>
     <string name="assistant_agent_open">ouvrir son chat</string>
@@ -13,4 +14,15 @@
     <string name="assistant_agent_from">Le chat qui l’a lancé</string>
     <string name="assistant_error_agent">L’agent s’est terminé par une erreur.</string>
     <string name="assistant_job_ask_agent">Confier ce travail à un autre agent ?</string>
+    <string name="assistant_agent_not_signed_in">Non connecté</string>
+    <string name="assistant_agent_signed_out">%s n’est pas connecté</string>
+    <string name="assistant_agent_sign_in">Se connecter</string>
+    <string name="assistant_agent_sign_in_starts">Ouverture de la page de connexion…</string>
+    <string name="assistant_agent_sign_in_browser">Connectez-vous à %s dans votre navigateur</string>
+    <string name="assistant_agent_sign_in_code">Si la page affiche un code, copiez-le et revenez ici.</string>
+    <string name="assistant_agent_paste_code">Coller le code</string>
+    <string name="assistant_agent_no_code">Copiez d’abord le code de la page.</string>
+    <string name="assistant_agent_open_again">Rouvrir</string>
+    <string name="assistant_agent_sign_in_failed">La connexion n’a pas abouti</string>
+    <string name="assistant_agent_account">Avec votre compte %s</string>
 </resources>

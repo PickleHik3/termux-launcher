@@ -12,6 +12,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.termux.app.assistant.link.CodingAgent;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -82,7 +84,75 @@ public class AssistantModelCardTest {
         AssistantModelStatus.State away = new AssistantModelStatus.State(AssistantModelStatus.Kind.NOT_DOWNLOADED, -1);
         menu.show(activity, AssistantPopupCard.Anchor.of(page), new AssistantModelStatus.Snapshot(remote,
             new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E2B, away),
-            new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E4B, away)), online, null, AssistantUi.Palette.read(page));
+            new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E4B, away)), online, AssistantModelMenu.Agents.NONE, null, null, AssistantUi.Palette.read(page));
+    }
+
+    @Test
+    public void theAgentsStandOverTheModelsAndOnlyOneOfAllIsChosen() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_Light);
+        FrameLayout page = new FrameLayout(activity);
+        activity.setContentView(page);
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        Host host = new Host();
+        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page), host);
+        open(menu, activity, page, online(java.util.Arrays.asList("model-" + IN_USE)));
+        assertEquals("[Models, model-60*, Gemma]", said(settled(menu)));
+        List<CodingAgent> both = java.util.Arrays.asList(CodingAgent.CLAUDE, CodingAgent.CODEX);
+        menu.onAgents(new AssistantModelMenu.Agents(both, null, Collections.emptySet()));
+        assertEquals("[Agents, Claude Code, Codex, Models, model-60*, Gemma]", said(settled(menu)));
+        menu.onAgents(new AssistantModelMenu.Agents(both, CodingAgent.CODEX, Collections.singleton(CodingAgent.CLAUDE)));
+        RecyclerView list = settled(menu);
+        assertEquals("[Agents, Claude Code, Codex*, Models, model-60, Gemma]", said(list));
+        assertEquals("and it says who is signed out", "Not signed in", second(list, 1));
+        assertEquals("", second(list, 2));
+        row(list, 1).performClick();
+        assertEquals(CodingAgent.CLAUDE, host.agent);
+    }
+
+    /** The rows' names, the chosen one with a star, and the phone's own as one. */
+    private static String said(RecyclerView list) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < list.getAdapter().getItemCount(); i++) {
+            View row = row(list, i);
+            String name = name(row).toLowerCase(java.util.Locale.ROOT);
+            if (name.contains("gemma")) {
+                if (!out.contains("Gemma")) out.add("Gemma");
+            } else {
+                out.add(name(row).replace("Model 60", "model-60") + (row.isSelected() ? "*" : ""));
+            }
+        }
+        return out.toString();
+    }
+
+    /** The row at {@code at}, once the list was taken there. */
+    private static View row(RecyclerView list, int at) {
+        list.scrollToPosition(at);
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));
+        return list.findViewHolderForAdapterPosition(at).itemView;
+    }
+
+    private static String second(RecyclerView list, int row) {
+        android.view.ViewGroup words = (android.view.ViewGroup) row(list, row);
+        StringBuilder out = new StringBuilder();
+        collect(words, out);
+        String all = out.toString();
+        return all.contains("Not signed in") ? "Not signed in" : "";
+    }
+
+    private static void collect(View view, StringBuilder out) {
+        if (view.getVisibility() != View.VISIBLE) return;
+        if (view instanceof android.widget.TextView) out.append(((android.widget.TextView) view).getText()).append('\n');
+        if (view instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) view).getChildCount(); i++) collect(((android.view.ViewGroup) view).getChildAt(i), out);
+    }
+
+    private static String name(View row) {
+        while (!(row instanceof android.widget.TextView)) {
+            android.view.ViewGroup in = (android.view.ViewGroup) row;
+            // A heading's line stands before its name.
+            row = in.getChildAt(in.getChildAt(0) instanceof android.view.ViewGroup || in.getChildAt(0) instanceof android.widget.TextView ? 0 : 1);
+        }
+        return ((android.widget.TextView) row).getText().toString();
     }
 
     private static boolean shows(RecyclerView list, int row) {
@@ -102,6 +172,8 @@ public class AssistantModelCardTest {
         @NonNull @Override public Map<String, AssistantModelPresenter.Failure> failures() { return new HashMap<>(); }
         @Override public void choose(@NonNull String modelId) { }
         @Override public void chooseOnline(@NonNull String id) { }
+        CodingAgent agent;
+        @Override public void chooseAgent(@NonNull CodingAgent agent) { this.agent = agent; }
         @Override public void download(@NonNull String modelId) { }
         @Override public void cancelDownload(@NonNull String modelId) { }
         @Override public void loadAgain(@NonNull String modelId) { }

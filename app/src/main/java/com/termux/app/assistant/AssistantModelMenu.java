@@ -24,12 +24,14 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.ai.TaiModelNames;
+import com.termux.app.assistant.link.CodingAgent;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 /**
@@ -44,6 +46,9 @@ final class AssistantModelMenu {
         @NonNull Map<String, AssistantModelPresenter.Failure> failures();
 
         void choose(@NonNull String modelId);
+
+        /** New chats are held with it. */
+        void chooseAgent(@NonNull CodingAgent agent);
 
         /** {@code id}: as the service names it. */
         void chooseOnline(@NonNull String id);
@@ -101,6 +106,22 @@ final class AssistantModelMenu {
         }
     }
 
+    /** The coding agents that can answer instead of a model, and the one that does; none where they are switched off. */
+    static final class Agents {
+        static final Agents NONE = new Agents(Collections.emptyList(), null, Collections.emptySet());
+
+        @NonNull final List<CodingAgent> all;
+        @Nullable final CodingAgent chosen;
+        /** Those that say the user is not signed in. */
+        @NonNull final Set<CodingAgent> signedOut;
+
+        Agents(@NonNull List<CodingAgent> all, @Nullable CodingAgent chosen, @NonNull Set<CodingAgent> signedOut) {
+            this.all = all;
+            this.chosen = chosen;
+            this.signedOut = signedOut;
+        }
+    }
+
     /** What stands in one row of the list. */
     private static final class Row {
         @NonNull final String name;
@@ -130,6 +151,7 @@ final class AssistantModelMenu {
     @Nullable private AssistantUi.Palette palette;
     @Nullable private AssistantModelStatus.Snapshot models;
     @Nullable private Online online;
+    @NonNull private Agents agents = Agents.NONE;
     @NonNull private List<Row> rows = Collections.emptyList();
     /** What the rows were made for. */
     @Nullable private AssistantModelStatus.Snapshot made;
@@ -155,15 +177,18 @@ final class AssistantModelMenu {
         return list;
     }
 
+    /** {@code about}: what there is to say and do about the agent that answers in the open chat; null for none. */
     void show(@NonNull Context context, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantModelStatus.Snapshot models, @NonNull Online online,
-              @Nullable AssistantChatMeter.Reading chat, @NonNull AssistantUi.Palette p) {
+              @NonNull Agents agents, @Nullable View about, @Nullable AssistantChatMeter.Reading chat, @NonNull AssistantUi.Palette p) {
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         palette = p;
         this.models = models;
         this.online = online;
+        this.agents = agents;
         this.chat = chat;
         content.addView(context(context));
+        if (about != null) content.addView(about);
         content.addView(line(context));
         RecyclerView list = (RecyclerView) LayoutInflater.from(context).inflate(R.layout.assistant_model_list, content, false);
         list.setLayoutManager(new LinearLayoutManager(context));
@@ -240,6 +265,12 @@ final class AssistantModelMenu {
             : c.getString(R.string.assistant_model_state_downloading, state.percent);
     }
 
+    void onAgents(@NonNull Agents agents) {
+        if (this.agents.all.equals(agents.all) && this.agents.chosen == agents.chosen && this.agents.signedOut.equals(agents.signedOut)) return;
+        this.agents = agents;
+        remake();
+    }
+
     void onOnline(@NonNull Online online) {
         // One that was there already stays where it is.
         boolean known = this.online != null && this.online.all != null && !this.online.all.isEmpty();
@@ -276,7 +307,8 @@ final class AssistantModelMenu {
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = AssistantUi.text(c);
         AssistantUi.typeWeight(title, 16f, 22f, 600, palette.onSurface);
-        title.setText(R.string.assistant_context);
+        if (agents.chosen != null) title.setText(agents.chosen.title);
+        else title.setText(R.string.assistant_context);
         ViewCompat.setAccessibilityHeading(title, true);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.setMarginStart(side);
@@ -360,9 +392,22 @@ final class AssistantModelMenu {
     private List<Row> rows(@NonNull Context c) {
         made = models;
         madeWith = new HashMap<>(host.failures());
-        String chosen = models.defaultModel.modelId;
+        String chosen = agents.chosen != null ? "" : models.defaultModel.modelId;
         boolean remote = AssistantModelPresenter.isRemote(chosen);
         List<Row> rows = new ArrayList<>();
+        if (!agents.all.isEmpty()) {
+            Row over = new Row(c.getString(R.string.assistant_agents_header));
+            over.heading = true;
+            rows.add(over);
+        }
+        for (CodingAgent agent : agents.all) {
+            Row row = new Row(agent.title);
+            row.chosen = agent == agents.chosen;
+            if (row.chosen) row.icon = R.drawable.ic_rl_check;
+            if (agents.signedOut.contains(agent)) row.told = c.getString(R.string.assistant_agent_not_signed_in);
+            row.tap = () -> host.chooseAgent(agent);
+            rows.add(row);
+        }
         Row heading = new Row(c.getString(R.string.tai_sources_header));
         heading.heading = true;
         rows.add(heading);
@@ -489,25 +534,39 @@ final class AssistantModelMenu {
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-            return type == 1 ? new RecyclerView.ViewHolder(heading(parent.getContext())) { } : new Line(parent.getContext());
+            return type == 1 ? new RecyclerView.ViewHolder(new Heading(parent.getContext())) { } : new Line(parent.getContext());
         }
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             if (holder instanceof Line) ((Line) holder).show(rows.get(position));
-            else ((TextView) holder.itemView).setText(rows.get(position).name);
+            else ((Heading) holder.itemView).show(rows.get(position).name, position > 0);
         }
     }
 
-    @NonNull
-    private View heading(@NonNull Context c) {
-        TextView v = AssistantUi.text(c);
-        AssistantUi.type(v, 13f, 18f, true, palette.onSurfaceVariant);
-        int side = AssistantUi.dp(c, SIDE_DP);
-        v.setPadding(side, AssistantUi.dp(c, 16), side, AssistantUi.dp(c, 4));
-        ViewCompat.setAccessibilityHeading(v, true);
-        v.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return v;
+    /** The name over a group, under a line where another group stands before it. */
+    private final class Heading extends LinearLayout {
+        private final View line;
+        private final TextView name;
+
+        Heading(@NonNull Context c) {
+            super(c);
+            setOrientation(VERTICAL);
+            line = line(c);
+            addView(line);
+            name = AssistantUi.text(c);
+            AssistantUi.type(name, 13f, 18f, true, palette.onSurfaceVariant);
+            int side = AssistantUi.dp(c, SIDE_DP);
+            name.setPadding(side, AssistantUi.dp(c, 16), side, AssistantUi.dp(c, 4));
+            ViewCompat.setAccessibilityHeading(name, true);
+            addView(name);
+            setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        void show(@NonNull String words, boolean after) {
+            AssistantUi.setVisible(line, after);
+            name.setText(words);
+        }
     }
 
     /** The view of a model's row: its name, whether it is one of the phone's, a second line, and an icon at the end. */

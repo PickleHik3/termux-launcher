@@ -494,13 +494,40 @@ The Assistant itself and its sign-ins stay outside, and so do its [extensions](#
 they run is not in the sandbox. The chat cannot use your terminals or [your apps](#let-the-assistant-use-your-apps)
 meanwhile. [Storage](#see-and-free-the-room-the-assistant-takes) shows how large the sandbox is, and deletes it.
 
+## Chat with Claude Code, Codex, OpenCode or pi
+<!-- asked: use my claude subscription in the assistant | sign in to claude code from the launcher | chat with codex without an api key | log in with chatgpt | use the assistant without a model | claude code is not signed in | where do i paste the code -->
+
+If you have Claude Code, Codex, OpenCode or pi in Termux, you can talk with it on the Assistant page. You need no online
+model and no API key for that: it answers with its own account. This is new and may not work well yet, so turn it on first
+in **Settings › AI › Experimental › Other agents**.
+
+Tap the model's name on the Dock. The agents you have stand at the top of the list, under **Agents**. New chats are held with
+the one you pick until you pick another agent or a model. A chat that has begun stays with whom it began.
+
+**Sign in.** When Claude Code or Codex is not signed in, it says so above your message, with a **Sign in** button. For OpenCode
+and pi, **Sign in** stands in the card that opens when you tap the name.
+
+1. Tap **Sign in**. The page of Claude or ChatGPT opens in your browser.
+2. Sign in there, and come back to the launcher. Most often that is all.
+3. If the page shows a code instead, copy it, come back and tap **Paste code**.
+
+The agent itself signs in and keeps the account, as it does in a terminal, so one you use there is signed in here too. The
+launcher does not see your password and keeps nothing of the sign-in. If you use an API key or another service with an agent,
+set that up with the agent's own command in a terminal.
+
+- **It asks before it acts**, as the Assistant does, and **Ask before** holds for it.
+- **Project folder** in **Add** is where it works. Choose it before your first message: it stays for the whole chat.
+- **Open in terminal**, in the card at its name, goes on with the same conversation in the agent's own window.
+- **Its memory, skills and settings are its own**, the same as in a terminal. Agents do not know of each other's chats.
+- What it uses counts towards your plan with Claude or ChatGPT, by their rules.
+
 ## Let the Assistant give work to other agents
 <!-- asked: use claude code from the assistant | let the assistant run codex | several ai agents at once on the phone | assistant start opencode or pi | an agent asks for permission where do I answer | continue the assistant's claude code session in a terminal -->
 
 If you have Claude Code, Codex, OpenCode or pi in Termux, the Assistant can hand them parts of a job, go on with its own
 work, and use what they come back with. This is new and may not work well yet, so turn it on first in **Settings › AI ›
-Experimental › Other agents**. The page then lists the agents it found. Sign in to each one in a terminal first: the
-launcher starts it as you would, with its own account and model, and never sees the sign-in.
+Experimental › Other agents**. The page then lists the agents it found. [Sign in to each
+one](#chat-with-claude-code-codex-opencode-or-pi) first: the launcher starts it as you would, with its own account and model.
 
 It needs an [online model](#online-model). Then just ask, such as "have Codex write the tests while you fix the bug".
 
@@ -522,8 +549,8 @@ An agent in one of your terminals can do the same with
 chat in the [sandbox](#let-a-chat-work-in-a-sandbox) cannot start any.
 
 **If one fails at once**, open its chat to see what it said. Most often it is not signed in, or its key is set only in a
-file that your shell reads, such as `~/.bashrc`: the launcher does not run a shell for it, so sign in with the agent's own
-command instead. This was made with Claude Code 2.1.358, Codex 0.180.0, OpenCode 2.7.0 and 1.19.4, and pi 1.12.0; a later
+file that your shell reads, such as `~/.bashrc`: the launcher does not run a shell for it, so tap **Sign in**, or use the
+agent's own command in a terminal. This was made with Claude Code 2.1.358, Codex 0.180.0, OpenCode 2.7.0 and 1.19.4, and pi 1.12.0; a later
 version may need a newer launcher. An OpenCode newer than version 2 is not started until the launcher knows it.
 
 ## Let the Assistant use your apps

@@ -225,7 +225,7 @@ public final class AssistantBash implements BashTool.Starter {
         ProcessBuilder builder = new ProcessBuilder(argv).directory(directory).redirectErrorStream(true);
         Map<String, String> environment = builder.environment();
         environment.clear();
-        environment.putAll(environment(new TermuxShellEnvironment().getEnvironment(appContext, false), directory));
+        environment.putAll(environment(directory));
         if (caller != null) environment.put("LAUNCHERCTL_CALLER", caller);
         return builder.start();
     }
@@ -248,7 +248,7 @@ public final class AssistantBash implements BashTool.Starter {
         ProcessBuilder builder = new ProcessBuilder(all).directory(directory);
         Map<String, String> environment = builder.environment();
         environment.clear();
-        environment.putAll(environment(new TermuxShellEnvironment().getEnvironment(appContext, false), directory));
+        environment.putAll(environment(directory));
         environment.put("LAUNCHERCTL_CALLER", caller(chatId));
         environment.putAll(more);
         return builder.start();
@@ -290,6 +290,21 @@ public final class AssistantBash implements BashTool.Starter {
             String why = said.toString().trim();
             return why.isEmpty() ? "it ended with " + process.exitValue() : why;
         }
+    }
+
+    /** What programs that work in {@code directory} run with. */
+    @NonNull
+    Map<String, String> environment(@NonNull File directory) {
+        return environment(new TermuxShellEnvironment().getEnvironment(appContext, false), directory);
+    }
+
+    /** {@code argv} for who starts it straight from the app: through a program of Termux's, without which no script is started. */
+    @NonNull
+    static List<String> loaded(@NonNull List<String> argv) {
+        List<String> all = new ArrayList<>();
+        all.add(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/env");
+        all.addAll(argv);
+        return all;
     }
 
     /** {@code termux}, Termux's environment, made a command's. */
