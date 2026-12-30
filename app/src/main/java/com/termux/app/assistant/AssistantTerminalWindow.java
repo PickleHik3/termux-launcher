@@ -2,7 +2,6 @@ package com.termux.app.assistant;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -14,23 +13,22 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
-import com.termux.app.assistant.face.DotSheetView;
-import com.termux.app.assistant.face.SheetWindow;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.PaneContentFrame;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
 /**
- * The window in the AI page's sheet through which the user watches the Assistant's terminal: a slot
- * the terminal pane controller draws the shell in, as it does in a Terminal widget. Its header has
- * the small face, the folder and the two things that can be done with the window.
+ * The Assistant's terminal as a card in the chat, under the command that runs in it: a slot the terminal pane controller
+ * draws the shell in, as it does in a Terminal widget. Its header is a line of the command's card: the folder, where that
+ * says something, and the two things that can be done with it. What is under that is for watching: a finger there scrolls the chat.
  */
-final class AssistantTerminalWindow extends SheetWindow implements HostedFloatSlot {
+final class AssistantTerminalWindow extends FrameLayout implements HostedFloatSlot {
 
+    /** The header's height; and the card's, as this share of the screen's, within these, dp. */
+    private static final float HEADER_DP = 40f, SHARE = .27f, LEAST_DP = 148f, MOST_DP = 248f;
     private static final float CORNER_DP = 20f;
     /** About the room the terminal leaves round its text, dp. */
     private static final float TEXT_INSET_DP = 8f;
@@ -40,8 +38,9 @@ final class AssistantTerminalWindow extends SheetWindow implements HostedFloatSl
     private final TextView folder;
     private final ImageButton open, hide;
     private final float density;
-    private int ground;
     @Nullable private TerminalSession shell;
+    private final android.graphics.Path outline = new android.graphics.Path();
+    private float[] corners = new float[8];
 
     AssistantTerminalWindow(@NonNull Context context) {
         super(context);
@@ -56,19 +55,12 @@ final class AssistantTerminalWindow extends SheetWindow implements HostedFloatSl
         // Its words are in the thread as the commands and their output; here is only that it is a terminal.
         frame.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         LayoutParams under = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
-        int high = AssistantUi.dp(context, DotSheetView.WINDOW_HEADER_DP);
+        int high = AssistantUi.dp(context, HEADER_DP);
         under.topMargin = high;
         addView(frame, under);
-        head = new LinearLayout(context) {
-            @Override protected void dispatchDraw(@NonNull Canvas canvas) {
-                super.dispatchDraw(canvas);
-                line.setColor(ink(.14f));
-                canvas.drawRect(0f, getHeight() - Math.max(1f, density), getWidth(), getHeight(), line);
-            }
-        };
+        head = new LinearLayout(context);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        // Down from the face, which is drawn over it.
-        head.setPaddingRelative(AssistantUi.dp(context, DotSheetView.FACE_ROOM_DP), 0, AssistantUi.dp(context, 4), 0);
+        head.setPaddingRelative(AssistantUi.dp(context, 14), 0, AssistantUi.dp(context, 1), 0);
         folder = AssistantUi.text(context);
         folder.setTypeface(Typeface.MONOSPACE);
         folder.setTextSize(13f);
@@ -76,12 +68,11 @@ final class AssistantTerminalWindow extends SheetWindow implements HostedFloatSl
         folder.setEllipsize(TextUtils.TruncateAt.START);
         folder.setTextDirection(TEXT_DIRECTION_LTR);
         head.addView(folder, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-        open = AssistantUi.iconButton(context, R.drawable.ic_ms_splitscreen, R.string.assistant_job_open, 0, 20f, 44f);
+        open = AssistantUi.iconButton(context, R.drawable.ic_ms_splitscreen, R.string.assistant_job_open, 0, 20f, HEADER_DP);
         head.addView(open);
-        hide = AssistantUi.iconButton(context, R.drawable.ic_assistant_terminal_hide, R.string.assistant_job_hide_terminal, 0, 20f, 44f);
+        hide = AssistantUi.iconButton(context, R.drawable.ic_assistant_terminal_hide, R.string.assistant_job_hide_terminal, 0, 20f, HEADER_DP);
         head.addView(hide);
-        setHead(head, high);
-        wear(0xFF101514);
+        addView(head, new LayoutParams(LayoutParams.MATCH_PARENT, high));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         setContentDescription(context.getString(R.string.assistant_terminal));
     }
@@ -91,26 +82,20 @@ final class AssistantTerminalWindow extends SheetWindow implements HostedFloatSl
         hide.setOnClickListener(v -> hides.run());
     }
 
-    /** Where the work goes on, or a word for the terminal where that says nothing. */
+    /** Where the work goes on; null for nowhere worth a word. */
     void setFolder(@Nullable String where) {
-        AssistantUi.setText(folder, where == null ? getContext().getString(R.string.assistant_terminal) : where);
+        AssistantUi.setText(folder, where == null ? "" : where);
     }
 
-    private final Paint line = new Paint();
-
-    /** What is read on the terminal's ground, {@code strong} of it. */
-    private int ink(float strong) {
-        int full = ColorUtils.calculateLuminance(ground) < .4 ? 0xFFFFFFFF : 0xFF000000;
-        return ColorUtils.blendARGB(ground, full, strong);
+    /** The ground of the card it is a part of. */
+    void setGround(int fill) {
+        head.setBackgroundColor(fill);
     }
 
-    /** The header is of the terminal's colours, a little lighter or darker: it is one thing with it. */
-    private void wear(int argb) {
-        ground = argb | 0xFF000000;
-        head.setBackgroundColor(ink(.05f));
-        folder.setTextColor(ink(.8f));
-        AssistantUi.tint(open, ink(.8f));
-        AssistantUi.tint(hide, ink(.8f));
+    void setInk(int ink) {
+        folder.setTextColor(ink);
+        AssistantUi.tint(open, ink);
+        AssistantUi.tint(hide, ink);
     }
 
     void setShell(@Nullable TerminalSession shell) {
@@ -128,13 +113,50 @@ final class AssistantTerminalWindow extends SheetWindow implements HostedFloatSl
     }
 
     float textY(@NonNull TerminalEmulator emulator, float row) {
-        return (DotSheetView.WINDOW_HEADER_DP + TEXT_INSET_DP) * density + (row + .5f) * emulator.getCellHeightPixels();
+        return (HEADER_DP + TEXT_INSET_DP) * density + (row + .5f) * emulator.getCellHeightPixels();
+    }
+
+    /** How tall it stands in the chat, px; it stays that with the keyboard up, so the shell keeps its lines. */
+    int highPx() {
+        float screen = getResources().getConfiguration().screenHeightDp;
+        return Math.round(Math.max(LEAST_DP, Math.min(MOST_DP, SHARE * screen)) * density);
+    }
+
+    /** Its corners, as a path takes them. */
+    void setCorners(@NonNull float[] radii) {
+        corners = radii;
+        shape();
+    }
+
+    private void shape() {
+        outline.rewind();
+        outline.addRoundRect(0f, 0f, getWidth(), getHeight(), corners, android.graphics.Path.Direction.CW);
+        invalidate();
     }
 
     @Override
-    protected float contentBottom() {
-        TerminalEmulator emulator = shell == null ? null : shell.getEmulator();
-        return emulator == null ? getHeight() : textY(emulator, emulator.getCursorRow() + 1.5f);
+    protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        super.onSizeChanged(w, h, oldW, oldH);
+        shape();
+    }
+
+    @Override
+    protected void dispatchDraw(@NonNull Canvas canvas) {
+        int save = canvas.save();
+        canvas.clipPath(outline);
+        super.dispatchDraw(canvas);
+        canvas.restoreToCount(save);
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(@NonNull android.view.MotionEvent ev) {
+        return ev.getY() >= head.getBottom();
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(@NonNull android.view.MotionEvent event) {
+        return false;
     }
 
     @Override @NonNull public FrameLayout paneFrame() {
@@ -153,7 +175,6 @@ final class AssistantTerminalWindow extends SheetWindow implements HostedFloatSl
         return 255;
     }
 
-    @Override public void woreGround(int argb) {
-        wear(argb);
-    }
+    /** Its header is the card's. */
+    @Override public void woreGround(int argb) { }
 }

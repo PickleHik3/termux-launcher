@@ -5,8 +5,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.Context;
-import android.view.View;
-import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -41,8 +39,8 @@ public class AssistantTerminalStageTest {
 
     private final TerminalSession shell = new TerminalSession("/bin/bash", "/", new String[0], new String[0], 100, null);
     private final AssistantJob runs = job(false), shown = job(true);
-    private AssistantChatView chat;
     private AssistantTerminalStage stage;
+    private int hidden;
 
     private static AssistantJob job(boolean show) {
         return AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, -1, show);
@@ -52,36 +50,21 @@ public class AssistantTerminalStageTest {
     public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Context context = new android.view.ContextThemeWrapper(activity, com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-        chat = new AssistantChatView(context, AssistantUi.Palette.read(new View(context)), new AssistantThreadAdapter.Actions() {
-            @Override public void copy(@NonNull String text) { }
-            @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
-            @Override public void retry(long messageId) { }
-        });
-        FrameLayout page = new FrameLayout(context);
-        activity.setContentView(page);
-        page.addView(chat.sheet());
-        page.addView(chat);
-        float d = context.getResources().getDisplayMetrics().density;
-        stage = new AssistantTerminalStage(chat.sheet(), new AssistantTerminalWindow(context),
+        stage = new AssistantTerminalStage(new AssistantTerminalWindow(context),
             new BotDirector(STILL, new Random(1), new MoodEngine(MoodEngine.PAGE_HALF_LIFE_SCALE)), new AssistantTerminalStage.Shells() {
                 @Override public TerminalSession shellOf(long chatId) { return shell; }
                 @Override public boolean takesPrograms(long chatId) { return true; }
                 @Override public boolean isPrinting(long chatId) { return false; }
                 @Override public void setOpened(@Nullable Runnable opened) { }
                 @Override public boolean show(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { return true; }
-                @Override public void hide(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { }
-            }, () -> { });
-        for (int i = 0; i < 2; i++) {
-            page.measure(View.MeasureSpec.makeMeasureSpec(Math.round(392 * d), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(Math.round(692 * d), View.MeasureSpec.EXACTLY));
-            page.layout(0, 0, page.getMeasuredWidth(), page.getMeasuredHeight());
-        }
+                @Override public void hide(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { hidden++; }
+            }, (x, y, out) -> { }, () -> { });
         stage.onShown();
     }
 
     /** What the user sees of the terminal of answer {@code id}. */
     private String seen(long id) {
-        return (chat.sheet().isWindowOpen() ? "open" : "closed") + (stage.canShow(id) ? ", opens" : "");
+        return (stage.at() != 0L ? "open" : "closed") + (stage.canShow(id) ? ", opens" : "");
     }
 
     @Test
@@ -146,6 +129,30 @@ public class AssistantTerminalStageTest {
         stage.render(1, 0, null);
         stage.render(1, 4, runs);
         assertEquals("closed, opens", seen(4));
+    }
+
+    /** Its picture is still seen while the chat closes over it. */
+    @Test
+    public void theShellIsLetGoOnlyOnceTheChatWasDrawnWithoutIt() {
+        stage.render(1, 2, shown);
+        assertEquals(2L, stage.at());
+        stage.dismiss();
+        assertEquals(0, hidden);
+        stage.onDrawn();
+        assertEquals(1, hidden);
+        stage.onDrawn();
+        assertEquals(1, hidden);
+    }
+
+    @Test
+    public void itGoesToTheNextAnswerOnceThatWorksInIt() {
+        stage.render(1, 2, runs);
+        stage.show();
+        stage.render(1, 0, null);
+        stage.render(1, 4, AssistantJob.NONE.with("~/a.txt", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.FILE, -1, false));
+        assertEquals(2L, stage.at());
+        stage.render(1, 4, runs);
+        assertEquals(4L, stage.at());
     }
 
     @Test

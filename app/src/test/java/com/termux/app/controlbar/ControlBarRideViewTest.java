@@ -849,6 +849,101 @@ public class ControlBarRideViewTest {
         }
     }
 
+    /**
+     * Seen on a phone: a question opened in the Assistant's field as the keyboard went, the Dock was that much taller in
+     * one frame, and the chat over it jumped up and came down again.
+     */
+    @Test public void aFieldThatGrowsAsTheKeyboardGoesTakesTheRoomItLeaves() {
+        fieldGrows(0);
+    }
+
+    /** It grows a few frames before the keyboard sets out, which is what the phone did. */
+    @Test public void aFieldThatGrowsJustBeforeTheKeyboardGoesHangsFromTheCardsEdgeAllTheWay() {
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class, "setDurationScale",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, 1f));
+        try {
+            fieldGrows(3);
+        } finally {
+            org.robolectric.shadows.ShadowValueAnimator.reset();
+            org.robolectric.shadows.ShadowChoreographer.reset();
+        }
+    }
+
+    private void fieldGrows(int framesBefore) {
+        homeFront = true;
+        bar.setAiPage(new com.termux.app.page.AiPageReach() {
+            @Override public boolean shows() { return true; }
+            @Override public boolean inFront() { return true; }
+            @Override public boolean show() { return true; }
+        });
+        View field = new View(host.getContext());
+        DockFieldHolder holder = new DockFieldHolder(host.getContext(), bar.barView(), bar::fieldSized);
+        assertTrue(holder.standIn(host));
+        holder.addView(field, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48));
+        bar.setField(holder, () -> { }, alone -> { });
+        keyboardUp = true;
+        bar.onFrontChanged();
+        layout.sync();
+        for (int i = 0; i < 3; i++) {
+            settle();
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            runPosted();
+        }
+        drawStack(1f);
+        float before = layout.drawnOutlineTopAbovePx();
+        // As tall as the keyboard is, near enough.
+        field.getLayoutParams().height = 260;
+        field.requestLayout();
+        List<Float> tops = new ArrayList<>();
+        // Frames come when the time does, or one idle runs the Dock's own move to its end.
+        org.robolectric.shadows.ShadowChoreographer.setPaused(framesBefore > 0);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(8));
+        for (int i = 0; i < framesBefore; i++) {
+            settle();
+            layout.ride(0f);
+            org.robolectric.shadows.ShadowLooper.shadowMainLooper().idleFor(java.time.Duration.ofMillis(8));
+            runPosted();
+            tops.add(layout.drawnOutlineTopAbovePx());
+        }
+        for (float reveal = 0.98f; reveal > 0f; reveal -= 0.07f) {
+            // The parts of a frame, and what it posted: whatever is drawn after any of them has the field on the card's edge.
+            float ty = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
+            accessory.setTranslationY(ty);
+            layout.ride(ty);
+            assertFieldOnEdge(holder, "ride " + reveal);
+            settle();
+            assertFieldOnEdge(holder, "layout " + reveal);
+            org.robolectric.shadows.ShadowLooper.shadowMainLooper().idle();
+            assertFieldOnEdge(holder, "field " + reveal);
+            runPosted();
+            assertFieldOnEdge(holder, "posted " + reveal);
+            settle();
+            assertFieldOnEdge(holder, "layout after " + reveal);
+            tops.add(layout.drawnOutlineTopAbovePx());
+        }
+        keyboardUp = false;
+        drawStack(0f);
+        layout.sync();
+        settle();
+        float after = layout.drawnOutlineTopAbovePx();
+        String way = before + " to " + after + " by " + tops;
+        if (framesBefore > 0) {
+            // It was on its way up, and had not got there.
+            before = tops.get(framesBefore - 1);
+            assertTrue(way, before > after + 20f && before < 560f);
+        }
+        float least = Math.min(before, after), most = Math.max(before, after);
+        for (float top : tops) assertTrue(way, top >= least - 25f && top <= most + 1f);
+        for (int i = framesBefore + 1; i < tops.size(); i++) {
+            assertTrue("in one step: " + way, Math.abs(tops.get(i) - tops.get(i - 1)) < 30f);
+        }
+        assertEquals("it lands without a step: " + tops, after, tops.get(tops.size() - 1), 12f);
+    }
+
+    private void assertFieldOnEdge(DockFieldHolder holder, String when) {
+        assertEquals(when, bar.view().getY() + bar.barView().fieldEdgePx(), holder.getY(), 1f);
+    }
+
     @Test public void aRevealThatEndsBeforeTheBarIsLaidOutCountsTheKeyboardOnce() {
         // Round 2: the keyboard came up on frames that rode the bar from its down layout; the
         // layout for the up rest followed with no frame of the stack, and the bar stood a

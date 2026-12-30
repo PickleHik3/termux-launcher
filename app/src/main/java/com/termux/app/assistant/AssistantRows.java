@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB, MISSED, QUEUED }
+    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB, MISSED, QUEUED, TERMINAL, TAIL }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
@@ -59,12 +59,20 @@ public final class AssistantRows {
         @NonNull public String copies;
         /** It goes on with the answer the row above is of. */
         public boolean goesOn;
+        /** The terminal stands under it, in the same card. */
+        public boolean opensUnder;
+        /** It is the first, or the last, of the bubbles and cards that stand close together as one answer. */
+        public boolean starts, ends;
+        /** By this it is found again when the list is made anew: for what the user said its place among that. */
+        @NonNull public String piece = "";
+        /** The small face stands on it: the newest answer's buttons, or the {@link Type#TAIL}. */
+        public boolean face;
         /** A JOB row's commands, and whether they still go on. */
         @Nullable public AssistantJob job;
         public boolean jobLive;
-        /** On the live row: the answer's checklist, wherever in it that was last written down; null for none. */
+        /** On the TAIL of an answer being written: its checklist, wherever in it that was last written down; null for none. */
         @Nullable public AssistantJob.Step plan;
-        /** The answer is being written: its checklist stands on the live row, and not once more where it was written down. */
+        /** The answer is being written: its checklist stands on the TAIL, and not once more where it was written down. */
         public boolean planElsewhere;
         /** Which step of the answer its newest is, from 1. */
         public int jobStep;
@@ -133,7 +141,8 @@ public final class AssistantRows {
                 && retry == r.retry && error == r.error && offerE2b == r.offerE2b && key.equals(r.key)
                 && durationMs == r.durationMs && ttftMs == r.ttftMs && tokens == r.tokens
                 && thinking.equals(r.thinking) && thinkingMs == r.thinkingMs && thinkingLive == r.thinkingLive
-                && cardSignature.equals(r.cardSignature) && inFold == r.inFold && pictures.equals(r.pictures);
+                && cardSignature.equals(r.cardSignature) && inFold == r.inFold && pictures.equals(r.pictures)
+                && starts == r.starts && ends == r.ends && face == r.face && opensUnder == r.opensUnder;
         }
 
         /** Its last step waits for the user's word, which the field asks for. */
@@ -161,7 +170,6 @@ public final class AssistantRows {
             row.jobStep = to;
             row.jobLive = live;
             row.planElsewhere = messageId == context.generatingId && context.generatingId != 0L;
-            row.plan = live ? whole.plan() : null;
             row.jobTaken = live && context.terminalTakes;
             row.jobShows = live && context.terminalShows;
             boolean elsewhere = live && job.last() != null && job.last().workspace != null;
@@ -176,7 +184,7 @@ public final class AssistantRows {
             row.jobGoesTo = away != null && context.stillThere.test(away.pane, away.workspace) ? away.workspace : null;
             // What a terminal takes is no part of the row: that stays as it is while a finger is on it.
             row.cardSignature = job.signature(!row.jobTaken) + " " + live + " " + row.jobTaken + " " + row.jobOpens
-                + " " + row.jobShows + " " + row.jobGoesTo + " " + row.planElsewhere + (row.plan == null ? "" : row.plan.command);
+                + " " + row.jobShows + " " + row.jobGoesTo + " " + row.planElsewhere;
             return row;
         }
 
@@ -196,6 +204,21 @@ public final class AssistantRows {
             row.missed = missed;
             row.cardSignature = missed.toJson();
             return row;
+        }
+
+        /** What the chat ends with while nothing else has room for the face: how far the answer is, beside it. */
+        @NonNull
+        static Row ofTail(@NonNull Context context, @Nullable AssistantJob job, boolean live) {
+            Row row = new Row(Type.TAIL, live ? context.generatingId : 0L, live ? context.status : "", live, false, false, false, null, false, "tail");
+            row.plan = live && job != null ? job.plan() : null;
+            row.face = true;
+            row.cardSignature = row.plan == null ? "" : row.plan.command;
+            return row;
+        }
+
+        /** Whether something can be done with the answer under its words, or is said there. */
+        boolean hasActions() {
+            return !streaming && (stopped || copyShare || retry || durationMs > 0L);
         }
 
         /** The one line for steps {@code from} to {@code to} of {@code whole} and the words between them, in part {@code part} of the answer. */
@@ -268,11 +291,15 @@ public final class AssistantRows {
         @Nullable public AssistantJob job;
         /** As {@link Row#jobTaken}, {@link Row#jobShows} and {@link Row#jobOpens}. */
         public boolean terminalTakes, terminalShows, terminalOpens;
+        /** The answer the open terminal stands in, 0 for none. */
+        public long terminalAt;
         /** Whether a pane the chat worked in is still there, by its number (0: the Workspace set up last) and name. */
         @NonNull public java.util.function.BiPredicate<Integer, String> stillThere = (pane, name) -> false;
         /** What the chat's waiting questions wait for, null for the model; and the title of the chat it names. */
         @Nullable Conversation.Waits waits;
         @NonNull String waitsTitle = "";
+        /** What the running answer waits for before its first word or step, as the chat says it; "" once it has one. */
+        @NonNull public String status = "";
         /** The model that reads what a command prints. */
         @NonNull public String modelName = "";
         /** The ended answers whose work the user has open. */
@@ -297,6 +324,7 @@ public final class AssistantRows {
     public static List<Row> build(@NonNull List<AssistantMessage> messages, int cutIndex, @NonNull Context context) {
         List<Row> rows = new ArrayList<>(messages.size() + 2);
         int last = messages.size() - 1;
+        boolean tailed = false;
         for (int i = 0; i <= last; i++) {
             AssistantMessage m = messages.get(i);
             if (i == cutIndex && cutIndex >= 0) {
@@ -387,8 +415,13 @@ public final class AssistantRows {
             List<AssistantEngine.Steered> sent = context.steered.get(m.id);
             if (sent == null || AssistantMessage.STATE_WAITING.equals(state)) sent = Collections.emptyList();
             if (job.isAmongWords() || !sent.isEmpty() && job.isEmpty()) placeSteps(rows, before, m.id, text, job, sent, live, context);
-            else if (!job.isEmpty() && !onlyAsks(job, 0, live)) rows.add(Row.ofJob(m.id, job, 0, job.steps.size(), live, context));
+            else if (!job.isEmpty() && !onlyAsks(job, 0, live) && !(live && job.onlyPlans(0, job.steps.size()))) rows.add(Row.ofJob(m.id, job, 0, job.steps.size(), live, context));
             if (missed != null && missed.shows(newest) && m.id != context.saidInField) rows.add(Row.ofMissed(m.id, missed, text, live, newest));
+            if (m.id == context.terminalAt) placeTerminal(rows, before, m.id);
+            if (live) {
+                rows.add(Row.ofTail(context, job, true));
+                tailed = true;
+            }
         }
         for (int i = 0; i < context.queued.size(); i++) {
             List<String> paths = new ArrayList<>();
@@ -398,7 +431,31 @@ public final class AssistantRows {
         for (int i = 0; i < context.sending.size(); i++) {
             rows.add(new Row(Type.USER, 0, context.sending.get(i), false, false, false, false, null, false, "s" + i));
         }
+        if (!tailed && !rows.isEmpty()) {
+            Row ends = rows.get(rows.size() - 1);
+            if (ends.type == Type.ANSWER && ends.hasActions()) ends.face = true;
+            else rows.add(Row.ofTail(context, null, false));
+        }
+        int said = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            // While it is sent it has another key than once it is kept.
+            row.piece = row.type == Type.USER ? "u" + said++ : row.key;
+            row.starts = !row.goesOn;
+            row.ends = i + 1 == rows.size() || !rows.get(i + 1).goesOn;
+        }
         return rows;
+    }
+
+    /** Under what the answer ran last; {@code from}: where its rows begin. */
+    private static void placeTerminal(@NonNull List<Row> rows, int from, long messageId) {
+        int at = rows.size();
+        while (at > from && rows.get(at - 1).type != Type.JOB) at--;
+        boolean under = at > from;
+        Row row = new Row(Type.TERMINAL, messageId, "", false, false, false, false, null, false, AssistantThreadRide.OPENS);
+        row.goesOn = under;
+        if (under) rows.get(at - 1).opensUnder = true;
+        rows.add(under ? at : rows.size(), row);
     }
 
     /** What the user said, with its pictures. */
@@ -455,9 +512,7 @@ public final class AssistantRows {
                 rows.add(said);
                 thinks = false;
             }
-            // The checklist stays in sight while the field asks.
-            if (onlyAsks(job, from, live) && job.plan() == null) continue;
-            if (live && to < job.steps.size() && job.onlyPlans(from, to)) continue;
+            if (onlyAsks(job, from, live) || live && job.onlyPlans(from, to)) continue;
             Row steps = Row.ofJob(messageId, job, from, to, live && to == job.steps.size(), context);
             steps.goesOn = !rows.isEmpty();
             rows.add(steps);

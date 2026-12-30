@@ -119,16 +119,18 @@
     <string name="assistant_job_ask_setting">Change this setting?</string>
     <string name="assistant_job_change">Change</string>
     <string name="assistant_job_refuse_change">Don’t change</string>
-    <string name="assistant_job_sent">What it prints is sent to %1$s.</string>
     <string name="assistant_job_run">Run</string>
     <string name="assistant_job_refuse">Don’t run</string>
-    <string name="assistant_job_allow_chat">Allow for this chat</string>
+    <string name="assistant_job_allow_chat">Always allow</string>
     <string name="assistant_job_open">Open in Workspace</string>
     <string name="assistant_job_go">Go to “%1$s”</string>
     <string name="assistant_job_show">Show</string>
     <string name="assistant_job_hide">Hide</string>
     <string name="assistant_job_hide_terminal">Hide terminal</string>
     <string name="assistant_job_show_terminal">Show terminal</string>
+    <!-- Said for a step's colour, which has no words on the screen. -->
+    <string name="assistant_step_own">Touches something of yours</string>
+    <string name="assistant_step_lose">Hard to undo</string>
     <string name="assistant_job_failed">Failed with code %1$d</string>
     <string name="assistant_job_refused">Not run</string>
     <plurals name="assistant_job_steps">

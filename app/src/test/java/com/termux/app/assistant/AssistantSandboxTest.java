@@ -184,7 +184,8 @@ public class AssistantSandboxTest extends AgentHarness {
             + "*/armv7/latest-releases.yaml) printf -- '---\\n-\\n  flavor: alpine-netboot\\n  file: n.tar.gz\\n  sha256: 0\\n-\\n  title: \"Mini root filesystem\"\\n"
             + "  flavor: alpine-minirootfs\\n  file: alpine-minirootfs-3.25.1-armv7.tar.gz\\n  size: 10\\n  sha256: %s\\n  sha512: 1\\n' \"" + sum + "\" > \"$out\";; "
             + "*/armv7/alpine-minirootfs-3.25.1-armv7.tar.gz) cp '" + home + "/alpine.tar.gz' \"$out\";; *) exit 22;; esac");
-        run("tar -czf alpine.tar.gz -C source etc");
+        // With no time in it: packed a second later, it would have another sum.
+        run("tar --mtime=@0 -czf alpine.tar.gz -C source etc");
         String script = AssistantSandbox.setUp(folder).replace("/data/data/com.termux/files/usr/bin/proot", bin + "/proot");
         return run("export PATH='" + bin + "':$PATH PREFIX=/nowhere; " + script);
     }

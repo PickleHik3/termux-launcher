@@ -127,6 +127,7 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void showTerminal() { holder[0].showTerminal(); }
             @Override public void goToWorkspace(int pane) { holder[0].goToWorkspace(pane); }
         });
+        if (host.frames() != null) chat.setFrames(host.frames());
         chats = new AssistantChatsView(context, palette);
         addView(chat.sheet(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));

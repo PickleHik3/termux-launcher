@@ -420,7 +420,8 @@ final class AssistantComposer extends FrameLayout {
         boolean asks = ask.asks();
         AssistantUi.setVisible(ask, asks);
         notice.show(asks ? null : says != null ? says : offers);
-        AssistantUi.setVisible(rule, asks || notice.getVisibility() == VISIBLE);
+        // A question on a ground of its own is apart from the field already.
+        AssistantUi.setVisible(rule, asks ? !ask.hasGround() : notice.getVisibility() == VISIBLE);
     }
 
     @androidx.annotation.VisibleForTesting

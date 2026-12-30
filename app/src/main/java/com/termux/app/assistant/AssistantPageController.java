@@ -224,11 +224,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void say(@NonNull String message) { AppNotice.show(context, message); }
         });
         AssistantTerminalWindow terminal = new AssistantTerminalWindow(context);
-        stage = new AssistantTerminalStage(chatView.sheet(), terminal, bot, AssistantShells.shared(), () -> {
-            chatView.onWindowChanged();
-            // A tap on a step opens the window while it is closed.
-            scheduleRender();
-        });
+        stage = new AssistantTerminalStage(terminal, bot, AssistantShells.shared(), (x, y, out) -> chatView.face().lookTo(terminal, x, y, out),
+            this::scheduleRender);
+        chatView.setTerminal(terminal);
         terminal.setActions(this::openTerminal, stage::dismiss);
         away = new AssistantAway(context, engine, AssistantShells.shared(), this.faceClock, new AssistantAway.Host() {
             @Override public android.view.ViewGroup layer() {
@@ -275,6 +273,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void onShown() {
         if (shown) return;
         shown = true;
+        arrives = true;
         stopFaceTail();
         away.end();
         AssistantStatus.shared().setOnPage(true);
@@ -418,6 +417,14 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final java.util.Set<Long> unfolded = new java.util.HashSet<>();
     /** The answer that was being written at the last render, 0 for none, and the chat that was open then. */
     private long written, writtenIn;
+    /** The page just came: what it asks stood there already. */
+    private boolean arrives;
+    /** The questions that were felt, or stood there already: going from one chat to another and back is no news. */
+    private final java.util.Set<String> ticked = new java.util.HashSet<>();
+    /** The chat whose rows are shown. */
+    private long rowsOf;
+    /** What stands beside the face, as last shown. */
+    @NonNull private String answerSays = "";
     /** The thread is not to go to its end: rows come under one that was tapped. */
     private boolean staysPut;
 
@@ -440,7 +447,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.offerE2b = model != null && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
             && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.DOWNLOADING
             && !AssistantModelStatus.sameModel(model.defaultModel.modelId, AssistantModelStatus.MODEL_E2B);
-        // The window first: the rows open it while it is closed.
+        // The terminal first: it has its place among the rows.
         stage.render(snap.chatId, snap.generatingHere ? snap.generatingId : 0L, snap.job);
         rc.job = snap.job;
         rc.missed = snap.missed;
@@ -448,6 +455,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.waitsTitle = snap.waitsTitle;
         rc.terminalTakes = stage.takes(snap.generatingId);
         rc.terminalShows = stage.canShow(snap.generatingId);
+        rc.terminalAt = stage.at();
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
         rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
@@ -460,14 +468,21 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         writtenIn = snap.chatId;
         rc.unfolded = unfolded;
         answerNotice = answerNotice(snap, rc.offerE2b);
+        rc.status = answerSays = answerStatus(snap);
         rowsLeaveOut = rc.saidInField = saidInField();
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
         forceFollow = false;
+        if (snap.chatId != rowsOf) {
+            // A new chat has no number (below 0) until its first question is kept: that is the same chat still.
+            if (rowsOf > 0L && snap.chatId > 0L) chatView.startOver();
+            rowsOf = snap.chatId;
+        }
         chatView.submit(rows);
+        stage.onDrawn();
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
-        if (follow) chatView.followSoon();
+        if (follow) chatView.followEnd();
         else chatView.updateJump();
         chatView.composer().setGenerating(snap.generatingHere);
         meter.show(snap.chatId, model == null ? null : model.defaultModel.modelId);
@@ -477,10 +492,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
         chatView.composer().setQuestion(asked == null ? null
             : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName));
+        if (asked != null) {
+            chatView.setAsked(snap.generatingId, snap.job.steps.size() - 1);
+            String question = snap.generatingId + "." + snap.job.steps.size();
+            // Felt once, by who has the page before them.
+            if (ticked.add(question) && shown && !arrives && page.hasWindowFocus()) page.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
+        }
+        arrives = false;
         makeRoomToAnswer(snap);
         updateChip();
         updateNotice();
-        updateAnswerStatus(snap);
         updateFace(snap);
         // An answer the store still calls streaming that nobody is writing: read it as the store has it.
         if (!renderScheduled) conversation.rereadStale(snap);
@@ -776,15 +797,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         renderShares();
     }
 
-    /** The quiet line under the chat: loading, waiting or thinking, until the answer has a word or a step. */
-    private void updateAnswerStatus(@NonNull Conversation.Snapshot snap) {
+    /** What stands beside the face until the answer has a word or a step: that the model loads, or it waits or thinks. */
+    @NonNull
+    private String answerStatus(@NonNull Conversation.Snapshot snap) {
         AssistantModelStatus.Snapshot model = snapshot;
         AssistantModelStatus.Kind kind = model == null ? AssistantModelStatus.Kind.NONE : model.defaultModel.state.kind;
         AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(snap.generatingHere,
             snap.liveEmpty(), kind, snap.phase);
-        stage = AssistantModelPresenter.stage(stage, snap.job);
-        String name = model == null ? "" : modelName(model.defaultModel.modelId, false);
-        chatView.setAnswerStatus(stage, name);
+        switch (AssistantModelPresenter.stage(stage, snap.job)) {
+            case LOADING_MODEL: return context.getString(R.string.assistant_status_loading, model == null ? "" : modelName(model.defaultModel.modelId, false));
+            case WAITING: return context.getString(R.string.assistant_status_waiting);
+            case THINKING: return context.getString(R.string.assistant_status_thinking);
+            // Its words, its steps and the field say the rest.
+            default: return "";
+        }
     }
 
     // ---------------------------------------------------------------------------- face
@@ -1324,12 +1350,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         stage.show();
     }
 
-    /** What they read is what they want to see: the face takes the terminal back. */
-    @Override
-    public void onThreadDragged() {
-        stage.dismiss();
-    }
-
     @Override
     public void openSettingsSearch(@NonNull String query) {
         SettingsActivity.openSearch(context, query);
@@ -1509,7 +1529,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatsView.setVisibility(View.VISIBLE);
         chatsView.setTranslationX(-width);
         chatsView.setAlpha(0f);
-        chatView.sheet().lightFace(false, CHATS_SLIDE_MS);
+        chatView.face().setCovered(true, CHATS_SLIDE_MS);
         // The chat moves out as far as the list moves in, on the same curve: the two headers stand
         // side by side and only one title is ever over the other's place.
         chatView.animate().translationX(width).setDuration(CHATS_SLIDE_MS)
@@ -1527,7 +1547,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         screen.setChatsOpen(false);
         tellInbox();
         chatView.setVisibility(View.VISIBLE);
-        chatView.sheet().lightFace(true, CHATS_SLIDE_MS);
+        chatView.face().setCovered(false, CHATS_SLIDE_MS);
         bot.setActive(page.isShown());
         int width = Math.max(page.getWidth(), 1);
         chatView.animate().translationX(0f).setDuration(CHATS_SLIDE_MS)
@@ -1656,7 +1676,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateNotice();
         offerSummary();
         Conversation.Snapshot snap = conversation.snapshot();
-        updateAnswerStatus(snap);
+        if (!answerStatus(snap).equals(answerSays)) scheduleRender();
         updateFace(snap);
         conversation.setModelReady(AssistantModelPresenter.canAnswer(next));
     }

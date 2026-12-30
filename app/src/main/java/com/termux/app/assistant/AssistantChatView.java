@@ -19,6 +19,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
+import com.termux.app.window.FramePipeline;
+import com.termux.app.window.FrameStep;
 import com.termux.app.assistant.face.BotBand;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.DotSheetView;
@@ -41,9 +43,6 @@ final class AssistantChatView extends LinearLayout {
 
         /** Summarise, on the offer over the recent chats. */
         void onSumUp();
-
-        /** The user reads up or down in the chat. */
-        void onThreadDragged();
     }
 
     /** The most Recent chats rows the empty state shows. */
@@ -83,11 +82,14 @@ final class AssistantChatView extends LinearLayout {
     private final AssistantComposer composer;
     /** Where the field stands while no Dock holds it. */
     private final Foot foot;
-    private final LinearLayout answerStatus;
-    private final ProgressBar answerSpinner;
-    private final TextView answerStatusText;
-    private AssistantModelPresenter.Stage answerStage = AssistantModelPresenter.Stage.NONE;
-    private String answerModelName = "";
+    private final AssistantChatFace face;
+    private AssistantThreadRide ride;
+    /** Runs {@link #frame} before each frame the window draws. */
+    @Nullable private FramePipeline frames;
+    /** The rows were laid out since the last frame. */
+    private boolean laidOut;
+    /** There is something to read: the thread has the whole page, and the face goes small with it. */
+    private boolean inChat;
     private AssistantUi.Palette palette;
     @Nullable private Listener listener;
     private List<Recent> recent = java.util.Collections.emptyList();
@@ -97,8 +99,6 @@ final class AssistantChatView extends LinearLayout {
         super(context);
         this.palette = palette;
         setOrientation(VERTICAL);
-        int size = AssistantUi.dp(context, 44);
-
         density = context.getResources().getDisplayMetrics().density;
         // The band is 0 high until the first measure. The face it keeps room for is drawn by the sheet.
         band = new FrameLayout(context);
@@ -112,28 +112,20 @@ final class AssistantChatView extends LinearLayout {
             keepInPlace(key, change);
         });
         // What scrolls out under the face or the composer fades into the sheet, the thread's own padding too.
-        class Thread extends RecyclerView implements Covered {
+        class Thread extends RecyclerView {
             Thread(@NonNull Context context) {
                 super(context);
             }
 
-            @Override public int coveredPx() { return threadTopPx(); }
-
-            /** What is under the window is not there to be touched. */
-            @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-                if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && ev.getY() < threadTopPx()) return false;
-                return super.dispatchTouchEvent(ev);
-            }
-
             @Override protected boolean isPaddingOffsetRequired() { return true; }
             // Lifted with the foot, it fades where its room starts, not at its own top above that.
-            @Override protected int getTopPaddingOffset() { return footLiftPx + threadTopPx() - getPaddingTop(); }
+            @Override protected int getTopPaddingOffset() { return footLiftPx - getPaddingTop(); }
             @Override protected int getBottomPaddingOffset() { return getPaddingBottom(); }
             // As strong as what is hidden there is tall: a message that is hardly cut is hardly faded.
             @Override protected float getTopFadingEdgeStrength() {
                 View first = getChildAt(0);
                 if (first == null) return 0f;
-                return getChildAdapterPosition(first) > 0 ? 1f : hidden(footLiftPx + threadTopPx() - first.getTop());
+                return getChildAdapterPosition(first) > 0 ? 1f : hidden(footLiftPx - first.getTop());
             }
             @Override protected float getBottomFadingEdgeStrength() {
                 View last = getChildAt(getChildCount() - 1);
@@ -155,6 +147,15 @@ final class AssistantChatView extends LinearLayout {
                 super.onLayoutCompleted(state);
                 placing = false;
                 held = null;
+                laidOut = true;
+            }
+
+            @Override
+            protected void calculateExtraLayoutSpace(@NonNull RecyclerView.State state, @NonNull int[] extra) {
+                super.calculateExtraLayoutSpace(state, extra);
+                if (ride == null || !ride.reaches()) return;
+                extra[0] = Math.max(extra[0], getHeight());
+                extra[1] = Math.max(extra[1], getHeight());
             }
         };
         layout.setStackFromEnd(true);
@@ -162,6 +163,8 @@ final class AssistantChatView extends LinearLayout {
         thread.setAdapter(adapter);
         thread.setItemAnimator(null);
         thread.addItemDecoration(new AssistantThreadAdapter.Gap());
+        ride = new AssistantThreadRide(thread);
+        thread.addItemDecoration(ride);
         thread.setClipToPadding(false);
         thread.setPadding(AssistantUi.dp(context, 16), AssistantUi.dp(context, 8), AssistantUi.dp(context, 16),
             AssistantUi.dp(context, 16));
@@ -230,29 +233,16 @@ final class AssistantChatView extends LinearLayout {
 
         jump = AssistantUi.iconButton(context, R.drawable.ic_assistant_down, R.string.assistant_jump_latest, 0, 24f);
         jump.setVisibility(GONE);
-        FrameLayout.LayoutParams jp = new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        // The face is on it, over the arrow.
+        jump.setPadding(0, AssistantUi.dp(context, 28), 0, AssistantUi.dp(context, 8));
+        int size = AssistantUi.dp(context, 52);
+        FrameLayout.LayoutParams jp = new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.END);
         jp.bottomMargin = AssistantUi.dp(context, 8);
+        jp.setMarginEnd(AssistantUi.dp(context, 12));
         threadFrame.addView(jump, jp);
         addView(threadFrame, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         int inset = AssistantUi.dp(context, 8);
-        answerStatus = new LinearLayout(context);
-        answerStatus.setOrientation(LinearLayout.HORIZONTAL);
-        answerStatus.setGravity(Gravity.CENTER_VERTICAL);
-        answerSpinner = new ProgressBar(context);
-        answerSpinner.setIndeterminate(true);
-        int spin = AssistantUi.dp(context, 14);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(spin, spin);
-        sp.setMarginEnd(AssistantUi.dp(context, 8));
-        answerStatus.addView(answerSpinner, sp);
-        answerStatusText = AssistantUi.text(context);
-        answerStatusText.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        answerStatus.addView(answerStatusText, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        answerStatus.setVisibility(GONE);
-        LayoutParams ap = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ap.setMargins(inset * 2, 0, inset * 2, AssistantUi.dp(context, 14));
-        addView(answerStatus, ap);
         composer = new AssistantComposer(context, palette);
         foot = new Foot(context);
         foot.setPadding(inset, 0, inset, inset);
@@ -279,13 +269,30 @@ final class AssistantChatView extends LinearLayout {
             }
 
             @Override public void onScrollStateChanged(@NonNull RecyclerView rv, int state) {
-                if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
-                    headsForEnd = false;
-                    if (listener != null) listener.onThreadDragged();
-                }
-                if (state == RecyclerView.SCROLL_STATE_DRAGGING && layout.findViewByPosition(adapter.getItemCount() - 1) != null) {
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING) headsForEnd = false;
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING && layout.findViewByPosition(adapter.lastRead()) != null) {
                     scrolledPast = adapter.readAtEnd();
                 }
+            }
+        });
+        face = new AssistantChatFace(this, thread, sheet, new AssistantChatFace.Chat() {
+            @Override public boolean large(@NonNull AssistantChatFace.Place out) {
+                if (sheet.cellPx() == 0f) return false;
+                out.stand(getWidth() / 2f, sheet.faceY(), sheet.cellPx(), 1f, 1f);
+                return true;
+            }
+
+            @Override @Nullable public View row() {
+                int at = adapter.facePosition();
+                return at < 0 ? null : layout.findViewByPosition(at);
+            }
+
+            @Override @Nullable public View jump() {
+                return jump.getVisibility() == VISIBLE ? jump : null;
+            }
+
+            @Override public void shown(@NonNull android.graphics.RectF out) {
+                out.set(0f, threadFrame.getTop() + threadTopPx(), getWidth(), threadFrame.getBottom() - footLiftPx);
             }
         });
         applyPalette(palette);
@@ -323,52 +330,25 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.setVisible(foot, false);
     }
 
-    /** What gives way over the foot when the room is short. */
-    @Nullable private View[] strips;
-    private final int[] stripBottomMarginsPx = new int[1];
-    private final int[] stripPx = new int[1];
-    private final boolean[] stripShown = new boolean[1];
     /** Further than any thread is long: the list stops at its end, whose place it only guesses while it is not laid out. */
     private static final int PAST_THE_END_PX = 1 << 24;
     /** Whether the thread was read to its end when this pass began. */
     private boolean stoodAtEnd;
-    /** The chat's room and what always stands in it at the last measure, px. */
+    /** The chat's room at the last measure, px. */
     private int roomPx;
-    private int fixedPx;
-    /** How far short of its room a strip is gone while a keyboard rides, dp. */
-    private static final int STRIP_FADE_DP = 48;
 
     /**
      * The field keeps its full height in any room (landscape with the keyboard up, emulator
-     * 12-03: squeezed to 10 px): the thread takes only what is left, and the line over it that does not
-     * fit stands at no height this measure ({@link AssistantFootFit}). Their params are written in
+     * 12-03: squeezed to 10 px): the thread takes only what is left. The band's params are written in
      * place, inside the measure that reads them, so no layout is asked for.
      */
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         // Asked before the list has its new height; a second measure in the same pass is too late.
         if (layout.getHeight() == thread.getHeight()) stoodAtEnd = atBottom();
-        if (strips == null) {
-            strips = new View[] {answerStatus};
-            for (int i = 0; i < strips.length; i++)
-                stripBottomMarginsPx[i] = ((LayoutParams) strips[i].getLayoutParams()).bottomMargin;
-        }
         if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
-            int width = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
-            applyBand(width, MeasureSpec.getSize(heightMeasureSpec));
-            int fixed = getPaddingTop() + getPaddingBottom() + desiredPx(band, width, -1) + footPx;
-            for (int i = 0; i < strips.length; i++)
-                stripPx[i] = desiredPx(strips[i], width, stripBottomMarginsPx[i]);
             roomPx = MeasureSpec.getSize(heightMeasureSpec);
-            fixedPx = fixed;
-            AssistantFootFit.fit(roomPx, fixed, stripPx, stripShown);
-        } else {
-            java.util.Arrays.fill(stripShown, true);
-        }
-        for (int i = 0; i < strips.length; i++) {
-            LayoutParams lp = (LayoutParams) strips[i].getLayoutParams();
-            lp.height = stripShown[i] ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
-            lp.bottomMargin = stripShown[i] ? stripBottomMarginsPx[i] : 0;
+            applyBand(MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight(), roomPx);
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
@@ -397,15 +377,6 @@ final class AssistantChatView extends LinearLayout {
     private int upHeightPx;
     /** The share of the page's height a keyboard is taken to cover before one was seen. */
     private static final float FIRST_RIDE_FRACTION = 0.42f;
-    /**
-     * An open window's room: this share of the page, and at least its header and about four lines of text, dp,
-     * as long as this much stays under it.
-     */
-    private static final float WINDOW_SHARE = .5f, WINDOW_BAND_DP = 158f, UNDER_WINDOW_DP = 190f;
-    private static final long WINDOW_ROOM_MS = 420L;
-    /** How far the thread has made room for the window: 0 it reaches up to the face, 1 the window stands over its top. */
-    private float windowRoom;
-    @Nullable private android.animation.ValueAnimator windowEase;
     private final Runnable settleFace = () -> {
         stopSettling();
         standFace(small() ? 1f : 0f);
@@ -456,11 +427,11 @@ final class AssistantChatView extends LinearLayout {
         BotBand.compute(widthPx / density, downPx / density, true, bandUp);
         int room = heightPx - getPaddingTop() - getPaddingBottom();
         foot.most = Math.max(0, room - Math.round(bandUp.bandDp * density));
-        footPx = desiredPx(foot, widthPx, -1);
+        footPx = desiredPx(foot, widthPx);
         boolean was = drawnIn;
         // On the Dock's way back the thread keeps the room it has, which the face takes once it is there.
-        drawnIn = needsDrawIn(room) || riding && drawnIn;
-        ((LayoutParams) band.getLayoutParams()).height = Math.round((small() ? bandUp : bandDown).bandDp * density);
+        drawnIn = !inChat && (needsDrawIn(room) || riding && drawnIn);
+        ((LayoutParams) band.getLayoutParams()).height = inChat ? 0 : Math.round((small() ? bandUp : bandDown).bandDp * density);
         // In the Dock the field takes the page's room with the Dock's edge, which carries the face.
         if (was != drawnIn && facePlaced && !riding && isShown() && !composer.isDocked()) {
             float from = faceUp;
@@ -479,7 +450,7 @@ final class AssistantChatView extends LinearLayout {
 
     /** The field in the Dock is as tall as it asks now; the page follows with the Dock's edge. */
     private void fieldSized() {
-        if (facePx > 0 && !keyboardUp && needsDrawIn(roomPx) && !drawnIn) post(this::requestLayout);
+        if (facePx > 0 && !inChat && !keyboardUp && needsDrawIn(roomPx) && !drawnIn) post(this::requestLayout);
     }
 
     /**
@@ -489,52 +460,8 @@ final class AssistantChatView extends LinearLayout {
     private void placeSheet() {
         if (facePx == 0) return;
         BotBand.Result down = bandDown, up = bandUp;
-        sheet.setPage(getWidth(), facePx, faceYPx(down), down.cellDp * density, faceYPx(up), up.cellDp * density,
-            0f, windowBandDp(down, facePx / density) * density, windowBandDp(up, upPageDp()) * density);
+        sheet.setPage(getWidth(), facePx, faceYPx(down), down.cellDp * density, faceYPx(up), up.cellDp * density);
         sheet.standAt(faceUp);
-    }
-
-    /** The page's height over the keyboard. */
-    private float upPageDp() {
-        return (upHeightPx > 0 ? upHeightPx : (1f - FIRST_RIDE_FRACTION) * facePx) / density;
-    }
-
-    /** The room a window gets on a page {@code pageDp} high where the face has {@code face}'s; 0 on one too low for it. */
-    private static float windowBandDp(@NonNull BotBand.Result face, float pageDp) {
-        float most = pageDp - UNDER_WINDOW_DP;
-        if (!face.visible() || most < WINDOW_BAND_DP) return 0f;
-        return Math.min(most, Math.max(WINDOW_BAND_DP, WINDOW_SHARE * pageDp));
-    }
-
-    /**
-     * The sheet's window opened or closed: the thread gives it the room over its top, or takes that back. It is cut there
-     * and laid out no lower, so what is read stays where it is.
-     */
-    void onWindowChanged() {
-        float to = sheet.isWindowOpen() ? 1f : 0f;
-        if (windowEase != null) {
-            windowEase.cancel();
-            windowEase = null;
-        }
-        if (windowRoom == to) return;
-        if (!isShown() || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            setWindowRoom(to);
-            return;
-        }
-        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(windowRoom, to).setDuration(WINDOW_ROOM_MS);
-        a.setInterpolator(new android.view.animation.DecelerateInterpolator());
-        a.addUpdateListener(v -> setWindowRoom((float) v.getAnimatedValue()));
-        // Not over a window that is still seen.
-        if (to == 0f) a.setStartDelay(DotSheetView.WINDOW_COVERED_MS);
-        windowEase = a;
-        a.start();
-    }
-
-    private void setWindowRoom(float room) {
-        windowRoom = room;
-        cutThread();
-        // A question is measured for the room it is read in.
-        if ((room == 0f || room == 1f) && adapter.readAtEnd() != null) thread.requestLayout();
     }
 
     private float faceYPx(@NonNull BotBand.Result r) {
@@ -617,9 +544,50 @@ final class AssistantChatView extends LinearLayout {
         standFace(drawnIn && !composer.isDocked() ? 1f : Math.max(0f, Math.min(1f, (down - roomPx + cutPx) / span)));
     }
 
+    /** What the terminal's row shows. */
+    void setTerminal(@NonNull AssistantTerminalWindow terminal) {
+        adapter.setTerminal(terminal);
+    }
+
+    /** The rows first: the face goes with the one it stands on. */
+    private void frame() {
+        long time = ride.clock(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+        ride.frame(time);
+        face.frame(time);
+        if (!laidOut) return;
+        laidOut = false;
+        updateJump();
+    }
+
+    /** The window's frames, which what moves here goes with. */
+    void setFrames(@NonNull FramePipeline pipeline) {
+        frames = pipeline;
+        pipeline.bind(FrameStep.ASSISTANT_THREAD, this::frame);
+        pipeline.arm(FrameStep.ASSISTANT_THREAD, isAttachedToWindow());
+    }
+
+    /** What is shown next is another chat. */
+    void startOver() {
+        ride.startOver();
+        face.startOver();
+    }
+
+    /** Step {@code index} of the answer {@code messageId} is what the field asks about: it leaves that for the thread. */
+    void setAsked(long messageId, int index) {
+        ride.setAsked(AssistantThreadAdapter.pieceOf(messageId, index));
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (frames != null) frames.arm(FrameStep.ASSISTANT_THREAD, true);
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        if (frames != null) frames.arm(FrameStep.ASSISTANT_THREAD, false);
+        face.startOver();
         stopSettling();
         easeEnd();
     }
@@ -631,24 +599,16 @@ final class AssistantChatView extends LinearLayout {
     /** The page's ground: the sheet of dots with the face in it, for the page to put behind this view. */
     @NonNull DotSheetView sheet() { return sheet; }
 
-    /**
-     * {@code child}'s height with its margins at {@code width}, as it asks for it: a strip
-     * ({@code stripBottomPx} at least 0, its own bottom margin) at its content's height whatever
-     * the last measure gave it, anything else at its own params; 0 when it is gone.
-     */
-    private static int desiredPx(@NonNull View child, int width, int stripBottomPx) {
+    /** {@code child}'s height with its margins at {@code width}, as it asks for it; 0 when it is gone. */
+    private static int desiredPx(@NonNull View child, int width) {
         if (child.getVisibility() == GONE) return 0;
         LayoutParams lp = (LayoutParams) child.getLayoutParams();
-        boolean strip = stripBottomPx >= 0;
-        int heightSpec = !strip && lp.height > 0
-            ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY)
-            : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-        child.measure(MeasureSpec.makeMeasureSpec(Math.max(0, width - lp.leftMargin - lp.rightMargin),
-            MeasureSpec.EXACTLY), heightSpec);
-        return child.getMeasuredHeight() + lp.topMargin + (strip ? stripBottomPx : lp.bottomMargin);
+        child.measure(MeasureSpec.makeMeasureSpec(Math.max(0, width - lp.leftMargin - lp.rightMargin), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        return child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
     }
 
-    /** How far the foot (the answer's line and the field) is lifted over the thread, px. */
+    /** How far the foot (the field) is lifted over the thread, px. */
     private int footLiftPx;
     private final android.graphics.Rect threadShown = new android.graphics.Rect();
 
@@ -656,30 +616,18 @@ final class AssistantChatView extends LinearLayout {
      * Lifts the foot {@code px} above where it is laid out, over the thread's bottom, so it stays
      * on the pane's drawn bottom while the keyboard and the bar ride under it
      * ({@code PageKeyboardRide}); 0 puts it back. The thread ends where the foot starts, so none of
-     * it shows between the strips or under them. A translation and a cut: nothing is laid out.
+     * it shows under that. A translation and a cut: nothing is laid out.
      */
     void setFootLiftPx(int px) {
         int lift = Math.max(0, px);
         if (lift == footLiftPx) return;
         footLiftPx = lift;
         // The thread goes with the composer: it stands on its end, so the layout at the ride's landing
-        // moves it as far. The top bar and the thread's room stay; every strip below moves together.
+        // moves it as far. The top bar and the thread's room stay.
         thread.setTranslationY(-lift);
         jump.setTranslationY(-lift);
-        for (int i = indexOfChild(threadFrame) + 1; i < getChildCount(); i++) {
-            getChildAt(i).setTranslationY(-lift);
-        }
+        foot.setTranslationY(-lift);
         cutThread();
-        fadeStrips();
-    }
-
-    /** Each strip as far as it has room above the lifted foot; whole at rest, where the measure decides. */
-    private void fadeStrips() {
-        if (strips == null) return;
-        for (int i = 0; i < strips.length; i++) {
-            strips[i].setAlpha(footLiftPx == 0 ? 1f
-                : AssistantFootFit.shown(roomPx - footLiftPx, fixedPx, stripPx, i, STRIP_FADE_DP * density));
-        }
     }
 
     /** The thread as far as the lifted foot; a layout under the lift moves its bottom. */
@@ -695,23 +643,15 @@ final class AssistantChatView extends LinearLayout {
         thread.invalidate();
     }
 
-    /** How far below its room's top the thread starts: while the face is still larger than its band, and under a window, px. */
+    /** How far below its room's top the empty page's words start while the face is still larger than its band, px. */
     private int threadTopPx() {
-        if (density == 0f || bandDown == null) return 0;
+        if (density == 0f || bandDown == null || inChat) return 0;
         BotBand.Result down = bandDown, up = bandUp;
-        float face = mix(down.bandDp, up.bandDp, faceUp);
-        float window = windowRoom == 0f ? 0f : mix(windowBandDp(down, facePx / density), windowBandDp(up, upPageDp()), faceUp);
-        float wanted = window > face ? mix(face, window, windowRoom) : face;
-        return Math.max(0, Math.round((wanted - (small() ? up.bandDp : down.bandDp)) * density));
+        return Math.max(0, Math.round((mix(down.bandDp, up.bandDp, faceUp) - (small() ? up.bandDp : down.bandDp)) * density));
     }
 
     private static float mix(float a, float b, float t) {
         return a + (b - a) * t;
-    }
-
-    /** What stands over a thread's top. */
-    private interface Covered {
-        int coveredPx();
     }
 
     @Override
@@ -725,7 +665,6 @@ final class AssistantChatView extends LinearLayout {
         standAtItsTop();
         showPlan();
         cutThread();
-        if (footLiftPx != 0) fadeStrips();
     }
 
     /**
@@ -743,7 +682,10 @@ final class AssistantChatView extends LinearLayout {
             return;
         }
         // The sentence over a long card is only laid out once the card's own top is in view.
-        if (layout.findViewByPosition(adapter.readFrom()) == null) thread.scrollBy(0, ends.getTop() - readTopPx());
+        if (layout.findViewByPosition(adapter.readFrom()) == null) {
+            View card = layout.findViewByPosition(adapter.lastRead());
+            if (card != null) thread.scrollBy(0, card.getTop() - readTopPx());
+        }
         View starts = layout.findViewByPosition(adapter.readFrom());
         if (starts != null) thread.scrollBy(0, starts.getTop() - readTopPx());
     }
@@ -753,7 +695,7 @@ final class AssistantChatView extends LinearLayout {
     }
 
     static int readTopPx(@NonNull RecyclerView thread) {
-        return ((Covered) thread).coveredPx() + thread.getVerticalFadingEdgeLength() * 3 / 4;
+        return thread.getVerticalFadingEdgeLength() * 3 / 4;
     }
 
     /** How tall a row may be and still be seen whole, clear of the fade at the thread's top. */
@@ -778,30 +720,9 @@ final class AssistantChatView extends LinearLayout {
     @NonNull RecyclerView thread() { return thread; }
 
     @androidx.annotation.VisibleForTesting
-    @NonNull View answerStatus() { return answerStatus; }
+    @NonNull AssistantChatFace face() { return face; }
 
     @NonNull AssistantComposer composer() { return composer; }
-
-    /** The quiet line under the thread while an answer has no word or step yet to show; gone after that. */
-    void setAnswerStatus(@NonNull AssistantModelPresenter.Stage stage, @NonNull String modelName) {
-        boolean sameName = stage != AssistantModelPresenter.Stage.LOADING_MODEL || answerModelName.equals(modelName);
-        if (stage == answerStage && sameName) return;
-        answerStage = stage;
-        answerModelName = modelName;
-        Context c = getContext();
-        String line;
-        switch (stage) {
-            case LOADING_MODEL: line = c.getString(R.string.assistant_status_loading, modelName); break;
-            case WAITING: line = c.getString(R.string.assistant_status_waiting); break;
-            case THINKING: line = c.getString(R.string.assistant_status_thinking); break;
-            // Its words, its steps and the field say the rest.
-            default:
-                AssistantUi.setVisible(answerStatus, false);
-                return;
-        }
-        AssistantUi.setText(answerStatusText, line);
-        AssistantUi.setVisible(answerStatus, true);
-    }
 
     void applyPalette(@NonNull AssistantUi.Palette p) {
         palette = p;
@@ -812,29 +733,29 @@ final class AssistantChatView extends LinearLayout {
         // Light ink on a dark page shows at less than dark ink on a light one.
         boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > 0.5;
         sheet.setColors(androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, lightInk ? 26 : 33), p.primary);
-        GradientDrawable ring = new GradientDrawable();
-        ring.setShape(GradientDrawable.OVAL);
-        ring.setColor(p.surfaceHighest);
+        face.setColors(p.onSurfaceVariant, p.primary, p.bubble);
         AssistantUi.tint(jump, p.onSecondaryContainer);
         GradientDrawable disc = AssistantUi.disc(p.secondaryContainer);
         disc.setStroke(AssistantUi.dp(this, 1), p.outlineVariant);
-        disc.setSize(AssistantUi.dp(this, 40), AssistantUi.dp(this, 40));
-        jump.setBackground(new android.graphics.drawable.InsetDrawable(disc, AssistantUi.dp(this, 4)));
+        jump.setBackground(disc);
         adapter.setPalette(p);
-        AssistantUi.bodySmall(answerStatusText, p.onSurfaceVariant);
-        answerSpinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(p.primary));
         setRecent(recent);
         fillMissed();
     }
 
     void showEmpty(boolean show) {
         emptyWanted = show;
+        if (inChat == show) {
+            inChat = !show;
+            face.setInChat(inChat);
+            requestLayout();
+        }
         applyEmptyState();
     }
 
-    /** Binds the sheet's face to the page's director; null lets it go. */
+    /** Has the page's director move the face; null lets it go. */
     void bindBot(@Nullable BotDirector director) {
-        sheet.bind(director);
+        face.bind(director);
     }
 
     /**
@@ -979,23 +900,12 @@ final class AssistantChatView extends LinearLayout {
         return !placing && (headsForEnd || atBottom() || readsFromTop());
     }
 
-    /** {@link #followEnd} is on its way: what is below the thread's end now is no reason to offer the way there. */
-    private boolean followsSoon;
-    private final Runnable follow = this::followEnd;
     /** What a tapped line opened has no place yet: until it has, that the thread is at its end says nothing. */
     private boolean placing;
 
-    /** {@link #followEnd} once the new rows are taken in. */
-    void followSoon() {
-        followsSoon = true;
-        thread.post(follow);
-    }
-
-    /** To the end after new rows, unless what is there is still being read. */
+    /** To the end after new rows. What is there and still being read is stood at its top again as they are laid out. */
     void followEnd() {
-        followsSoon = false;
-        if (readsFromTop()) updateJump();
-        else scrollToEnd();
+        scrollToEnd();
     }
 
     /**
@@ -1005,9 +915,8 @@ final class AssistantChatView extends LinearLayout {
     void keepInPlace(@NonNull String key, @NonNull Runnable change) {
         View row = layout.findViewByPosition(adapter.positionOf(key));
         int top = row == null ? 0 : layout.getDecoratedTop(row) - thread.getPaddingTop();
+        ride.before(true);
         headsForEnd = false;
-        followsSoon = false;
-        thread.removeCallbacks(follow);
         placing = true;
         held = row == null ? null : key;
         heldTop = top;
@@ -1041,13 +950,19 @@ final class AssistantChatView extends LinearLayout {
     }
 
     /**
-     * Shows {@code rows}. The open checklist goes from row to row with the newest steps, and may be taller than all else:
-     * unless the end is followed, what is first in view keeps its place, be it the checklist or something over it.
+     * Shows {@code rows}. Unless the end is followed, what is first in view keeps its place: by itself the list would hold
+     * the lower end of an answer that grows. That may be the open checklist, which goes from row to row with the newest steps.
      */
     void submit(@NonNull List<AssistantRows.Row> rows) {
+        if (adapter.getItemCount() == 0 && !rows.isEmpty()) {
+            // A question that is on its way out has this key until it is kept.
+            if (rows.get(0).key.equals("s0")) ride.begin();
+            else startOver();
+        }
+        ride.before(adapter.loses(rows));
         String plan = adapter.openPlan();
         // Until the rows before these are laid out, what is on screen is not where the adapter has it.
-        if (held == null && plan != null && !followsEnd() && !thread.hasPendingAdapterUpdates()) {
+        if (held == null && !followsEnd() && !thread.hasPendingAdapterUpdates()) {
             int first = firstRead();
             if (first >= 0) {
                 held = adapter.keyAt(first);
@@ -1055,6 +970,8 @@ final class AssistantChatView extends LinearLayout {
             }
         }
         adapter.submit(rows);
+        // Nothing is laid out again for this.
+        if (!thread.hasPendingAdapterUpdates()) held = null;
         if (held == null) return;
         if (held.equals(plan)) held = adapter.openPlan();
         // The answer is done, and with it the list: on to what it says.
@@ -1079,12 +996,14 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.setVisible(jump, false);
     }
 
-    /** Jump to latest shows once the newest message is more than a screen of thread below. */
+    /** Jump to latest shows once this much of the thread is below, dp: about when the face has gone out of sight. */
+    private static final int JUMP_FROM_DP = 96;
+
     void updateJump() {
-        if (followsSoon) return;
         int range = thread.computeVerticalScrollRange();
-        int offset = thread.computeVerticalScrollOffset();
+        // A chat shorter than its room stands at the lower end of it: that is less than nothing scrolled.
+        int offset = Math.max(0, thread.computeVerticalScrollOffset());
         int extent = thread.computeVerticalScrollExtent();
-        AssistantUi.setVisible(jump, extent > 0 && range - offset - extent > extent);
+        AssistantUi.setVisible(jump, extent > 0 && range - offset - extent > JUMP_FROM_DP * density);
     }
 }

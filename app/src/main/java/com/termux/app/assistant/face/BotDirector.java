@@ -173,6 +173,7 @@ public final class BotDirector {
     private long driftPeriodMs = DRIFT_MIN_MS;
     private boolean driftArmed;
     private Sink sink;
+    private boolean brows = true;
     private int draws;
 
     private final Runnable frameTask = this::frame;
@@ -204,6 +205,15 @@ public final class BotDirector {
             renderNow();
             deliver(s);
         }
+    }
+
+    /** As small as in a chat brows run into the eyes under them: without. */
+    public void setBrows(boolean are) {
+        if (brows == are) return;
+        brows = are;
+        if (sink == null) return;
+        renderNow();
+        deliver(sink);
     }
 
     /**
@@ -631,6 +641,7 @@ public final class BotDirector {
     private void renderNow() {
         System.arraycopy(cur, 0, eff, 0, eff.length);
         eff[MoodProjection.JAW_OPEN] = Math.min(1f, cur[MoodProjection.JAW_OPEN] + speechJaw);
+        if (!brows) eff[MoodProjection.BROW_INNER_RAISE] = eff[MoodProjection.BROW_OUTER_RAISE] = eff[MoodProjection.BROW_LOWER] = 0f;
         shut = asleep ? 1f : blinkPhase >= 0f ? lids(blinkPhase) : 0f;
         // The dots stand still; the light moves over them.
         raster.render(eff, shut, gx, gy, coverage);

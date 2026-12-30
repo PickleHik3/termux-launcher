@@ -383,7 +383,7 @@ public class AssistantAgentLoopTest {
         assertTrue(cards.undo(answer().id, registry, applier));
         assertEquals(before, registry.get("home.label_size"));
 
-        // "Allow for this chat" on a setting is "don't ask again" for settings, not for the user's files.
+        // "Always allow" on a setting is "don't ask again" for settings, not for the user's files.
         word = AssistantApprovals.Answer.ALLOW_CHAT;
         java.nio.file.Files.write(new File(home, "mine.txt").toPath(), "x".getBytes(StandardCharsets.UTF_8));
         replies.add(new String[] {"", "launcher", "{\"action\":\"settings_set\",\"id\":\"home.label_size\",\"value\":\"up\"}"});

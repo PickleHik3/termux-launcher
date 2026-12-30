@@ -190,41 +190,17 @@ public class AssistantPageRideTest {
         view.layout(0, 0, WIDTH, height);
     }
 
-    @Test public void aStripWithNoRoomOverTheKeyboardComesAndGoesWithTheRide() {
+    @Test public void aShortRoomKeepsTheFieldWhole() {
         AssistantPageView view = page();
         AssistantChatView chat = first(view, AssistantChatView.class);
         assertNotNull(chat);
-        chat.setAnswerStatus(AssistantModelPresenter.Stage.THINKING, "");
-        View strip = chat.answerStatus();
-        strip.setMinimumHeight(290);
-        relayout(view);
-        int spare = chat.thread().getHeight();
-
-        view.setKeyboardRidePx(spare);
-        assertEquals("it has room as far as the face", 1f, strip.getAlpha(), 0f);
-        view.setKeyboardRidePx(spare + 290);
-        assertEquals("not over the face", 0f, strip.getAlpha(), 0f);
-        assertEquals("the field always stands", 1f, chat.composer().getAlpha(), 0f);
-        view.setKeyboardRidePx(0);
-        assertEquals(1f, strip.getAlpha(), 0f);
-    }
-
-    @Test public void aShortRoomKeepsTheFieldWholeAndTheAnswersLineGivesWay() {
-        AssistantPageView view = page();
-        AssistantChatView chat = first(view, AssistantChatView.class);
-        assertNotNull(chat);
-        chat.setAnswerStatus(AssistantModelPresenter.Stage.THINKING, "");
-        View strip = chat.answerStatus();
-        strip.setMinimumHeight(290);
         relayout(view);
         int tall = chat.composer().getHeight();
-        // Landscape with the keyboard up: the face and the field fit, the line over the field does not.
+        // Landscape with the keyboard up: little more than the field fits.
         relayout(view, tall + 100);
         assertEquals("the field keeps its height", tall, chat.composer().getHeight());
-        assertEquals("the line gave way", 0, strip.getHeight());
         relayout(view);
         assertEquals(tall, chat.composer().getHeight());
-        org.junit.Assert.assertTrue("the line is back", strip.getHeight() >= 290);
     }
 
     @Test public void theChatMovesOutAsTheChatsListMovesInAndBack() {

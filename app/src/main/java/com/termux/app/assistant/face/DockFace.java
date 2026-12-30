@@ -177,7 +177,7 @@ public final class DockFace implements DockAssistantFace {
             if (t > SHINE_FROM && t < SHINE_ENDS) shineAt = (t - SHINE_FROM) / (SHINE_ENDS - SHINE_FROM);
         }
         float y = cy - (hop - (bare ? BARE_DOWN : 0f)) * cell;
-        painter.draw(canvas, cx, y, cell, coverage, bare ? null : head, bare ? 0f : now[GAZE_X] * .6f,
+        painter.draw(canvas, cx, y, cell, coverage, bare ? null : head, 1f, bare ? 0f : now[GAZE_X] * .6f,
             bare ? 0f : (now[GAZE_Y] - BotDirector.REST_GAZE_Y) * .4f, false, shineAt < 0f ? null : this::shine, plain, litAt(time));
     }
 

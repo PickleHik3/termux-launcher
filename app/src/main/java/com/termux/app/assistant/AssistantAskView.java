@@ -8,6 +8,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -19,8 +20,9 @@ import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 
 /**
- * A step the agent asks the user about, over the text field ({@link AssistantComposer}): what it is, all of it,
- * and the three answers. A long command scrolls between the question and its buttons, which stay in view.
+ * A step the agent asks the user about, over the text field ({@link AssistantComposer}): its icon, all of it, and the
+ * answers in one row, which say what is asked. Over it stands only where it would run, if that is not the
+ * Assistant's own terminal. A long command scrolls over the buttons, which stay in view.
  */
 final class AssistantAskView extends LinearLayout {
 
@@ -33,7 +35,7 @@ final class AssistantAskView extends LinearLayout {
         final long messageId;
         final int step;
         @NonNull final AssistantJob.Step what;
-        /** The model that reads what a command prints. */
+        /** The model that gets to see what an app shows. */
         @NonNull final String model;
 
         Question(long messageId, int step, @NonNull AssistantJob.Step what, @NonNull String model) {
@@ -44,16 +46,22 @@ final class AssistantAskView extends LinearLayout {
         }
 
         boolean same(@Nullable Question o) {
-            return o != null && messageId == o.messageId && step == o.step && what.command.equals(o.what.command) && model.equals(o.model);
+            return o != null && messageId == o.messageId && step == o.step && what.command.equals(o.what.command);
         }
     }
 
+    /** Its ground stands in the field's, with the same round corner. */
+    private static final int GROUND_INSET_DP = 5, GROUND_RADIUS_DP = 20;
+    /** How far in from its sides the buttons stand, dp. */
+    static final int SIDE_DP = GROUND_INSET_DP + 10;
+    private static final int MARK_DP = 20, WORDS_DOWN_DP = 2;
+    private static final float ANSWER_SP = 14f;
     /** The next question comes in the last one's place: taps meant for that one do nothing yet. */
     private static final long READ_MS = 700L;
 
-    private final TextView heading;
-    /** What a command's output goes to; beside the heading where the screen has no line to spare for it. */
-    private final TextView note, noteBeside;
+    /** Which of the user's terminals or Workspaces it is for; gone where that is neither. */
+    private final TextView place;
+    private final ImageView mark;
     private final TextView command;
     private final Command block;
     private final AssistantAnswerRow answers;
@@ -67,28 +75,27 @@ final class AssistantAskView extends LinearLayout {
     AssistantAskView(@NonNull Context context, @NonNull Answers listener) {
         super(context);
         setOrientation(VERTICAL);
-        int side = AssistantUi.dp(context, 14);
-        setPadding(side, AssistantUi.dp(context, 14), side, AssistantUi.dp(context, 10));
-        LinearLayout title = new LinearLayout(context);
-        heading = AssistantUi.text(context);
-        title.addView(heading, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        noteBeside = AssistantUi.text(context);
-        noteBeside.setSingleLine();
-        noteBeside.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        noteBeside.setGravity(android.view.Gravity.END);
-        LayoutParams bp = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        bp.setMarginStart(AssistantUi.dp(context, 16));
-        title.addView(noteBeside, bp);
-        addView(title, wide());
-        note = AssistantUi.text(context);
-        LayoutParams np = wide();
-        np.topMargin = AssistantUi.dp(context, 2);
-        addView(note, np);
+        LinearLayout asked = new LinearLayout(context);
+        mark = new ImageView(context);
+        mark.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        mark.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int size = AssistantUi.dp(context, MARK_DP);
+        LayoutParams mp = new LayoutParams(size, size);
+        mp.setMarginEnd(AssistantUi.dp(context, 10));
+        asked.addView(mark, mp);
+        LinearLayout words = new LinearLayout(context);
+        words.setOrientation(VERTICAL);
+        // The first line's middle is the icon's.
+        words.setPadding(0, AssistantUi.dp(context, WORDS_DOWN_DP), 0, 0);
+        place = AssistantUi.text(context);
+        LayoutParams pp = wide();
+        pp.bottomMargin = AssistantUi.dp(context, 2);
+        words.addView(place, pp);
         command = AssistantUi.mono(context, 13f);
         block = new Command(context, command);
-        LayoutParams cp = wide();
-        cp.topMargin = AssistantUi.dp(context, 8);
-        addView(block, cp);
+        words.addView(block, wide());
+        asked.addView(words, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        addView(asked, wide());
         answers = new AssistantAnswerRow(context);
         refuse = AssistantUi.pill(context);
         run = AssistantUi.pill(context);
@@ -96,7 +103,7 @@ final class AssistantAskView extends LinearLayout {
         allow.setText(R.string.assistant_job_allow_chat);
         for (MaterialButton b : new MaterialButton[] {refuse, run, allow}) answers.addView(b);
         LayoutParams ap = wide();
-        ap.topMargin = AssistantUi.dp(context, 12);
+        ap.topMargin = AssistantUi.dp(context, 6);
         addView(answers, ap);
         refuse.setOnClickListener(v -> answer(listener, AssistantApprovals.Answer.REFUSE));
         run.setOnClickListener(v -> answer(listener, AssistantApprovals.Answer.RUN));
@@ -136,26 +143,68 @@ final class AssistantAskView extends LinearLayout {
         return question != null;
     }
 
+    /** Whether it stands on the colour of its step. */
+    boolean hasGround() {
+        return getBackground() != null;
+    }
+
     private void fill(@NonNull Question q) {
         Context c = getContext();
         AssistantJob.Step what = q.what;
         boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING, phone = what.kind == AssistantJob.Kind.PHONE;
-        heading.setText(phone ? c.getString(R.string.assistant_phone_ask) : what.kind == AssistantJob.Kind.SETTING ? c.getString(R.string.assistant_job_ask_setting)
-            : what.kind == AssistantJob.Kind.FILE ? c.getString(R.string.assistant_job_ask_file)
-            : what.kind == AssistantJob.Kind.PROGRAM ? c.getString(R.string.assistant_job_ask_command)
-            : what.workspace == null ? c.getString(R.string.assistant_job_ask)
-            : c.getString(what.builds() ? R.string.assistant_job_ask_build
-                : what.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, what.workspace));
+        AssistantUi.setVisible(place, !changes && what.kind != AssistantJob.Kind.PROGRAM && what.workspace != null);
+        place.setText(asks(what));
         // A setting is named as Settings names it, not as something typed.
         command.setTypeface(what.kind == AssistantJob.Kind.SETTING || phone ? Typeface.DEFAULT : Typeface.MONOSPACE);
         words(what, command);
         if (what.kind == AssistantJob.Kind.FILE && palette != null) command.setText(changed(command.getText()));
-        note.setText(c.getString(phone ? R.string.assistant_phone_sent : R.string.assistant_job_sent, q.model));
-        noteBeside.setText(note.getText());
-        placeNote();
+        if (phone) command.setText(android.text.TextUtils.concat(command.getText(), quiet("\n" + c.getString(R.string.assistant_phone_sent, q.model))));
         run.setText(phone ? R.string.assistant_phone_allow : changes ? R.string.assistant_job_change : R.string.assistant_job_run);
         refuse.setText(phone ? R.string.assistant_phone_refuse : changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
         AssistantUi.setVisible(allow, !what.once);
+        dress(what);
+        // After the ground, which sets a padding of its own.
+        fitScreen();
+    }
+
+    /** The question in words: over the command where it names a place, else for the ear alone. */
+    @NonNull
+    private String asks(@NonNull AssistantJob.Step what) {
+        Context c = getContext();
+        return what.kind == AssistantJob.Kind.PHONE ? c.getString(R.string.assistant_phone_ask)
+            : what.kind == AssistantJob.Kind.SETTING ? c.getString(R.string.assistant_job_ask_setting)
+            : what.kind == AssistantJob.Kind.FILE ? c.getString(R.string.assistant_job_ask_file)
+            : what.kind == AssistantJob.Kind.PROGRAM ? c.getString(R.string.assistant_job_ask_command)
+            : what.workspace == null ? c.getString(R.string.assistant_job_ask)
+            : c.getString(what.builds() ? R.string.assistant_job_ask_build
+                : what.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, what.workspace);
+    }
+
+    /** In the colours the step has in the chat, where it goes from here, if it touches what the user has. */
+    private void dress(@NonNull AssistantJob.Step what) {
+        if (palette == null) return;
+        AssistantStepLook look = AssistantStepLook.of(what, palette);
+        boolean marked = look.says != 0;
+        setBackground(marked ? new android.graphics.drawable.InsetDrawable(
+            AssistantUi.fill(look.fill, AssistantUi.dp(this, GROUND_RADIUS_DP)), AssistantUi.dp(this, GROUND_INSET_DP)) : null);
+        mark.setImageResource(look.icon);
+        mark.setColorFilter(look.ink);
+        // The colour and the buttons are for the eye; this is the same for the ear.
+        String said = (marked ? getContext().getString(look.says) + ". " : "") + asks(what);
+        place.setContentDescription(said);
+        command.setContentDescription(place.getVisibility() == VISIBLE ? null : said + " " + command.getText());
+        if (what.loses()) AssistantUi.filledToLose(run, palette);
+        else AssistantUi.filled(run, palette);
+        run.setTextSize(ANSWER_SP);
+    }
+
+    /** Who gets to see an app's screen: said with the question whether they may. */
+    @NonNull
+    private CharSequence quiet(@NonNull String said) {
+        android.text.SpannableString out = new android.text.SpannableString(said);
+        if (palette != null) out.setSpan(new android.text.style.ForegroundColorSpan(palette.onSurfaceVariant), 0, said.length(),
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return out;
     }
 
     /** What a file loses and gets, in the two colours a terminal gives a change. */
@@ -176,22 +225,20 @@ final class AssistantAskView extends LinearLayout {
         return out;
     }
 
-    /** A change sends nothing new: the model wrote it. */
-    private void placeNote() {
-        if (question == null) return;
-        boolean noted = !question.model.isEmpty() && question.what.kind != AssistantJob.Kind.FILE && question.what.kind != AssistantJob.Kind.SETTING;
+    /** The least room round it that the ground and the buttons' reach leave; less yet on a low screen. */
+    private void fitScreen() {
         boolean low = isLow();
-        AssistantUi.setVisible(note, noted && !low);
-        AssistantUi.setVisible(noteBeside, noted && low);
-        answers.setLastApart(!low);
-        int side = AssistantUi.dp(this, 14);
-        setPadding(side, AssistantUi.dp(this, low ? 8 : 14), side, AssistantUi.dp(this, low ? 5 : 10));
-        ((LayoutParams) answers.getLayoutParams()).topMargin = AssistantUi.dp(this, low ? 5 : 12);
+        int side = AssistantUi.dp(this, SIDE_DP);
+        setPadding(side, AssistantUi.dp(this, GROUND_INSET_DP + (low ? 6 : 10)), side, AssistantUi.dp(this, GROUND_INSET_DP + (low ? 2 : 5)));
+        // Beside the first line, however large the words are.
+        android.graphics.Paint.FontMetrics first = (place.getVisibility() == VISIBLE ? place : command).getPaint().getFontMetrics();
+        mark.setTranslationY(Math.max(0f, AssistantUi.dp(this, WORDS_DOWN_DP) + (first.descent - first.ascent - AssistantUi.dp(this, MARK_DP)) / 2f));
+        ((LayoutParams) answers.getLayoutParams()).topMargin = AssistantUi.dp(this, low ? 2 : 6);
         block.leastPx = AssistantUi.dp(this, low ? LEAST_LOW_DP : LEAST_DP);
         block.setFadingEdgeLength(AssistantUi.dp(this, low ? 7 : 28));
     }
 
-    /** Turned on its side: no line to spare, and all three buttons fit beside each other. */
+    /** Turned on its side: no line to spare. */
     private boolean isLow() {
         Configuration screen = getResources().getConfiguration();
         return !narrow && screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
@@ -200,20 +247,17 @@ final class AssistantAskView extends LinearLayout {
     @Override
     protected void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        placeNote();
+        fitScreen();
     }
 
     void setPalette(@NonNull AssistantUi.Palette p) {
         palette = p;
-        AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
-        AssistantUi.bodySmall(note, p.onSurfaceVariant);
-        AssistantUi.bodySmall(noteBeside, p.onSurfaceVariant);
+        AssistantUi.typeWeight(place, 14f, 20f, 600, p.onSurface);
         command.setTextColor(p.onSurface);
-        AssistantUi.outline(refuse, p);
-        AssistantUi.outline(allow, p);
-        allow.setStrokeWidth(0);
-        allow.setTextColor(p.primary);
-        AssistantUi.filled(run, p);
+        for (MaterialButton b : new MaterialButton[] {refuse, allow}) {
+            AssistantUi.tonal(b, p);
+            b.setTextSize(ANSWER_SP);
+        }
         if (question != null) fill(question);
     }
 

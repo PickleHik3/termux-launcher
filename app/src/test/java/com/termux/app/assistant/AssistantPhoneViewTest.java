@@ -70,7 +70,7 @@ public class AssistantPhoneViewTest {
         }
     }
 
-    private static final class Quiet implements AssistantPhoneView.Actions {
+    static final class Quiet implements AssistantPhoneView.Actions {
         @Override public void stop() { }
         @Override public void goOn() { }
         @Override public void openChat() { }

@@ -129,7 +129,7 @@ final class AssistantPhoneView extends LinearLayout {
         round.setColor(alone ? Color.TRANSPARENT : quiet);
         int around = AssistantUi.dp(this, alone ? 1 : 4);
         // Stop ends where the card's own buttons do.
-        line.setPaddingRelative(around, around, question != null ? AssistantUi.dp(this, 14) : around, around);
+        line.setPaddingRelative(around, around, question != null ? AssistantUi.dp(this, AssistantAskView.SIDE_DP) : around, around);
         ask.ask(question);
         AssistantUi.setVisible(ask, question != null);
         ground.setCornerRadius(AssistantUi.dp(this, question != null ? ASK_RADIUS_DP : RADIUS_DP));

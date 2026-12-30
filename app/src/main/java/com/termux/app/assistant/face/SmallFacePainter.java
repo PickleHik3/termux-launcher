@@ -25,10 +25,10 @@ final class SmallFacePainter {
     /**
      * The face around ({@code cx}, {@code cy}), {@code cell} px from dot to dot, its head turned to
      * ({@code headX}, {@code headY}). {@code sheet}: with the faint dots round the head; {@code head} null: the
-     * features alone.
+     * features alone, and {@code headShare} how much of it.
      */
     void draw(@NonNull Canvas canvas, float cx, float cy, float cell, @Nullable float[] coverage, @Nullable float[] head,
-              float headX, float headY, boolean sheet, @Nullable Shine shine, int plain, int accent) {
+              float headShare, float headX, float headY, boolean sheet, @Nullable Shine shine, int plain, int accent) {
         batch.start((shine == null ? 2 : 3) * BotRaster.CELLS);
         // The head turns a little after the eyes, and leans with the turn.
         float turn = headX * .011f;
@@ -44,13 +44,26 @@ final class SmallFacePainter {
                 batch.add(x, y, radius, .3f + .7f * v, true);
                 continue;
             }
-            float h = head == null ? 0f : head[c];
-            float out = sheet ? DotSheetView.smallAlpha(gx, gy) : 0f;
-            DotSheetView.addUnlit(batch, x, y, DotSheetView.mix(.3f * density, DotSheetView.headRadius(cell), h),
+            float h = head == null ? 0f : headShare * head[c];
+            float out = sheet ? sheetAlpha(gx, gy) : 0f;
+            addUnlit(batch, x, y, DotSheetView.mix(.3f * density, DotSheetView.headRadius(cell), h),
                 DotSheetView.mix(out, HEAD_ALPHA, h), h);
             float shines = shine == null || h == 0f ? 0f : h * shine.at((float) Math.sqrt(gx * gx + gy * gy));
             if (shines > 0f) batch.add(x, y, BotView.LIT_RADIUS * cell, .75f * shines, true);
         }
         batch.draw(canvas, plain, accent);
+    }
+
+    /** An unlit dot, {@code head} part of the head: in the two colours laid over each other. */
+    private static void addUnlit(DotBatch to, float x, float y, float radius, float alpha, float head) {
+        float accent = DotSheetView.headTint(head) * alpha;
+        to.add(x, y, radius, (alpha - accent) / (1f - accent), false);
+        if (accent > 0f) to.add(x, y, radius, accent, true);
+    }
+
+    /** The alpha of a dot of the sheet it brings along: it thins out towards the rim. */
+    private static float sheetAlpha(float gx, float gy) {
+        float t = Math.max(0f, Math.min(1f, ((float) Math.hypot(gx / 16.5f, gy / 14.6f) - .3f) / .72f));
+        return .24f * (1f - t * t * t * (t * (t * 6f - 15f) + 10f));
     }
 }

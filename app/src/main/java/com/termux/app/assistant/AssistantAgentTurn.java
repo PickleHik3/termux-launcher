@@ -143,7 +143,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             try {
                 become(job -> {
                     at[0] = job.steps.size();
-                    return job.with(line, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, saidChars, false);
+                    return job.with(line, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, risk, saidChars, false);
                 });
                 approvals.open(messageId, at[0] + 1);
                 become(job -> job.lastAsks(once));
@@ -261,7 +261,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         become(job -> {
             stepOf.put(callId, job.steps.size());
             return job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
-                place == null ? 0 : place.pane, place != null && place.usersOwn, kind, saidChars, args.optBoolean(BashTool.SHOW));
+                place == null ? 0 : place.pane, place != null && place.usersOwn, kind, risk, saidChars, args.optBoolean(BashTool.SHOW));
         });
     }
 
@@ -285,7 +285,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     }
 
     /**
-     * Where {@link AssistantApprovals} keeps "Allow for this chat" for a kind of call. Below zero, where
+     * Where {@link AssistantApprovals} keeps "Always allow" for a kind of call. Below zero, where
      * no pane is: a terminal the user shares keeps its own under the pane's number.
      */
     private static int place(@NonNull String consent) {

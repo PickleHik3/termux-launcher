@@ -45,6 +45,14 @@ final class AssistantUi {
         int errorContainer;
         int onErrorContainer;
         int success;
+        /** Under the words of an answer. */
+        int bubble;
+        /** Under a step that only looks, and one that makes something. */
+        int stepLook, stepMake;
+        /** Under and on a step that touches what is the user's own, and one that loses something. */
+        int stepOwn, stepOwnInk, stepLose, stepLoseInk;
+        /** On {@link #stepLoseInk}, where that fills a button. */
+        int onStepLose;
 
         @NonNull
         static Palette read(@NonNull View view) {
@@ -66,7 +74,27 @@ final class AssistantUi {
             p.errorContainer = role(view, com.google.android.material.R.attr.colorErrorContainer, 0xFF93000A);
             p.onErrorContainer = role(view, com.google.android.material.R.attr.colorOnErrorContainer, 0xFFFFDAD6);
             p.success = ContextCompat.getColor(view.getContext(), R.color.termux_chip_done);
+            boolean dark = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > .5;
+            p.grounds(dark);
+            if (!dark) p.bubble = role(view, com.google.android.material.R.attr.colorSurfaceContainerLowest, 0xFFFFFFFF);
             return p;
+        }
+
+        /** What the chat's bubbles and cards stand on, of the roles this has; {@code dark}: the words on them are pale. */
+        void grounds(boolean dark) {
+            bubble = androidx.core.graphics.ColorUtils.blendARGB(surfaceHigh, surfaceHighest, .5f);
+            stepLook = surfaceHigh;
+            stepMake = androidx.core.graphics.ColorUtils.blendARGB(stepLook, primaryContainer, dark ? .42f : .7f);
+            marks(dark);
+        }
+
+        /** Amber and red say the same whatever the theme's accent is, so they are no roles of it. */
+        void marks(boolean dark) {
+            stepOwn = dark ? 0xFF43351B : 0xFFFBE3B4;
+            stepOwnInk = dark ? 0xFFF5C36C : 0xFF6B4700;
+            stepLose = dark ? 0xFF4C272B : 0xFFFFDAD6;
+            stepLoseInk = dark ? 0xFFFFB4AB : 0xFF9C1C17;
+            onStepLose = dark ? 0xFF561E19 : 0xFFFFFFFF;
         }
 
         private static int role(View view, int attr, int fallback) {
@@ -196,8 +224,14 @@ final class AssistantUi {
 
     @NonNull
     static android.graphics.drawable.Drawable lineRipple(@NonNull Context context, int radiusDp) {
+        return ripple(context, fill(Color.WHITE, dp(context, radiusDp)));
+    }
+
+    /** What lights under a finger, within {@code mask}. */
+    @NonNull
+    static android.graphics.drawable.Drawable ripple(@NonNull Context context, @NonNull android.graphics.drawable.Drawable mask) {
         int color = com.google.android.material.color.MaterialColors.getColor(context, androidx.appcompat.R.attr.colorControlHighlight, 0x33888888);
-        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(color), null, fill(Color.WHITE, dp(context, radiusDp)));
+        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(color), null, mask);
     }
 
     static void tint(@NonNull ImageButton b, int color) {
@@ -239,6 +273,12 @@ final class AssistantUi {
 
     static void filled(@NonNull com.google.android.material.button.MaterialButton b, @NonNull Palette p) {
         dress(b, p.primary, p.onPrimary);
+        b.setStrokeWidth(0);
+    }
+
+    /** What it does cannot be taken back. */
+    static void filledToLose(@NonNull com.google.android.material.button.MaterialButton b, @NonNull Palette p) {
+        dress(b, p.stepLoseInk, p.onStepLose);
         b.setStrokeWidth(0);
     }
 

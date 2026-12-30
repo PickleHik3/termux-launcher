@@ -344,9 +344,50 @@ public final class ControlBarLayout {
         int gap = marginPx();
         int upTop = ControlBarPlacement.settledBottomPx(floorPx(), stackDrawnPx(), 0f, gap) + mRowsUpPx;
         int downTop = downRestBottomPx(floorPx(), gap) + mRowsDownPx;
-        float top = upTop - KeyboardMove.roomLeftPx(offset, upTop - downTop, heldKeysPx());
-        return Math.max(Math.min(mRowsUpPx, mRowsDownPx),
-            Math.min(Math.max(mRowsUpPx, mRowsDownPx), top - mDrawnBottomAbovePx));
+        int least = Math.min(mRowsUpPx, mRowsDownPx), most = Math.max(mRowsUpPx, mRowsDownPx);
+        if (Float.isNaN(mFromRowsPx)) {
+            float top = upTop - KeyboardMove.roomLeftPx(offset, upTop - downTop, heldKeysPx());
+            return Math.max(least, Math.min(most, top - mDrawnBottomAbovePx));
+        }
+        float left = heldKeysPx() - mFromOffsetPx;
+        float top = offset < mFromOffsetPx ? upTop + (mFromTopPx - upTop) * offset / mFromOffsetPx
+            : left <= 0f ? downTop : mFromTopPx + (downTop - mFromTopPx) * Math.min(1f, (offset - mFromOffsetPx) / left);
+        return Math.max(Math.min(least, mFromRowsPx), Math.min(Math.max(most, mFromRowsPx), top - mDrawnBottomAbovePx));
+    }
+
+    /**
+     * The Dock on a frame of the ride at which its rows came to stand for other heights: how tall it was drawn, where its
+     * top was and how far the keyboard had gone, px; NaN on a ride with nothing new. From there it goes on evenly to its
+     * end. A question opens in the Assistant's field as the keyboard goes: the Dock would be all of that taller at once.
+     */
+    private float mFromRowsPx = Float.NaN;
+    private float mFromTopPx;
+    private float mFromOffsetPx;
+
+    /** A ride begins while the Dock still goes to another height at rest: true when it is to go on from where that got. */
+    private boolean setsOutFromDrawn() {
+        boolean fromUp = mStackTranslationPx < heldKeysPx() / 2f;
+        float drawn = mBar.barView().outlineHeightPx();
+        if (drawn <= 0f || Math.abs(drawn - (fromUp ? mRowsUpPx : mRowsDownPx)) <= 1f) return false;
+        int gap = marginPx();
+        mFromRowsPx = drawn;
+        mFromTopPx = drawn + (fromUp ? ControlBarPlacement.settledBottomPx(floorPx(), stackDrawnPx(), 0f, gap)
+            : downRestBottomPx(floorPx(), gap));
+        mFromOffsetPx = fromUp ? 0f : heldKeysPx();
+        return true;
+    }
+
+    /** The Dock's two heights as this pass reads them. */
+    private void readRows(int upPx, int downPx) {
+        if (upPx == mRowsUpPx && downPx == mRowsDownPx) return;
+        float now = rowsRidePx();
+        if (!Float.isNaN(now)) {
+            mFromRowsPx = now;
+            mFromTopPx = now + mDrawnBottomAbovePx;
+            mFromOffsetPx = mStackTranslationPx;
+        }
+        mRowsUpPx = upPx;
+        mRowsDownPx = downPx;
     }
 
     /** Whether the Dock shows its typing rows, {@code ridePx} tall: the taller end's while any more than the lower stands. */
@@ -358,9 +399,11 @@ public final class ControlBarLayout {
     /** The rows of a frame of the ride, swapped in place: its bounds hold either end's. At rest a pass swaps them. */
     private void rideRows() {
         float rows = rowsRidePx();
+        if (Float.isNaN(rows)) mFromRowsPx = Float.NaN;
+        else if (!mBar.barView().ridesRows() && setsOutFromDrawn()) rows = rowsRidePx();
         boolean typing = rowsTyping(rows);
         if (!Float.isNaN(rows)) {
-            mBar.rideRows(rows, Math.max(mRowsUpPx, mRowsDownPx));
+            mBar.rideRows(rows, (int) Math.ceil(Math.max(rows, Math.max(mRowsUpPx, mRowsDownPx))));
             if (typing != mBar.typing()) mBar.setTyping(typing);
         } else if (typing == mBar.typing()) {
             mBar.rideRows(rows, 0);
@@ -1021,8 +1064,7 @@ public final class ControlBarLayout {
         if (!(mBar.view().getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         ControlBarForm before = mBar.form();
         ControlBarForm form = formNow();
-        mRowsUpPx = form.isRail() ? 0 : thicknessPx(formFor(true), true);
-        mRowsDownPx = form.isRail() ? 0 : thicknessPx(formFor(false), false);
+        readRows(form.isRail() ? 0 : thicknessPx(formFor(true), true), form.isRail() ? 0 : thicknessPx(formFor(false), false));
         mBar.setTyping(rowsTyping(rowsRidePx()));
         rideRows();
         mBar.setForm(form);
