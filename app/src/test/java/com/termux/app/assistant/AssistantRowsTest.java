@@ -80,29 +80,20 @@ public class AssistantRowsTest {
         // Commands without a word are an answer too, not an empty bubble.
         rows = build(Arrays.asList(user(1, "look"), worked("", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
         assertEquals(AssistantRows.Type.JOB, rows.get(1).type);
-        assertEquals("the face has a place of its own under them", AssistantRows.Type.TAIL, rows.get(2).type);
-        assertEquals(3, rows.size());
+        assertEquals(2, rows.size());
     }
 
-    /** The bubbles and cards of one answer stand close together, and the face is in one place. */
+    /** The bubbles and cards of one answer stand close together, and before its first word it has none: the field says what it is at. */
     @Test
-    public void anAnswerIsOneGroupAndTheFaceStandsOnItsLastRow() {
+    public void anAnswerIsOneGroupFromItsFirstWordOn() {
         AssistantRows.Context context = new AssistantRows.Context();
         context.generatingId = 2L;
-        context.status = "Thinking";
         List<AssistantMessage> live = Arrays.asList(user(1, "look"), answer(2, "", AssistantMessage.STATE_STREAMING, null));
-        List<AssistantRows.Row> rows = build(live, -1, context);
-        assertEquals("Thinking", rows.get(1).text);
-        assertEquals("tail", rows.get(1).key);
-        assertTrue(rows.get(1).face);
+        assertEquals(1, build(live, -1, context).size());
 
         AssistantJob job = step(AssistantJob.NONE, "ls", 7);
-        rows = build(Arrays.asList(user(1, "look"), worked("I look. Done.", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "look"), worked("I look. Done.", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
         assertEquals("~[I look., ls] | Done.", told(rows));
-        int faces = 0;
-        for (AssistantRows.Row row : rows) if (row.face) faces++;
-        assertEquals(1, faces);
-        assertTrue(rows.get(2).face);
         assertTrue(rows.get(1).starts && !rows.get(1).ends);
         assertTrue(!rows.get(2).starts && rows.get(2).ends);
     }
@@ -138,7 +129,7 @@ public class AssistantRowsTest {
     private static String told(List<AssistantRows.Row> rows) {
         StringBuilder out = new StringBuilder();
         for (AssistantRows.Row row : rows) {
-            if (row.type == AssistantRows.Type.USER || row.type == AssistantRows.Type.TAIL) continue;
+            if (row.type == AssistantRows.Type.USER) continue;
             out.append(out.length() == 0 ? "" : " | ");
             if (row.type != AssistantRows.Type.JOB) {
                 out.append(row.text);
@@ -191,7 +182,6 @@ public class AssistantRowsTest {
                 answer(2, "", AssistantMessage.STATE_STREAMING, null)), -1, context);
             assertEquals(moment[2], told(rows));
             if (moment[1] != null) assertEquals("j2", rows.get(1).key);
-            assertEquals(AssistantRows.Type.TAIL, rows.get(rows.size() - 1).type);
         }
     }
 
@@ -263,7 +253,6 @@ public class AssistantRowsTest {
     private static String asked(List<AssistantRows.Row> rows) {
         StringBuilder out = new StringBuilder();
         for (AssistantRows.Row row : rows.subList(1, rows.size())) {
-            if (row.type == AssistantRows.Type.TAIL) continue;
             out.append(out.length() == 0 ? "" : " | ").append(row.type == AssistantRows.Type.USER ? "> " + row.text
                 : row.type == AssistantRows.Type.QUEUED ? "? " + row.text : told(Collections.singletonList(row)));
         }
@@ -470,7 +459,7 @@ public class AssistantRowsTest {
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "q"),
             answer(2, "The lease asks", AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_RUNTIME_DIED)),
             -1, new AssistantRows.Context());
-        assertEquals(4, rows.size());
+        assertEquals(3, rows.size());
         assertEquals(AssistantRows.Type.ANSWER, rows.get(1).type);
         assertFalse(rows.get(1).copyShare);
         AssistantRows.Row error = rows.get(2);
@@ -483,7 +472,7 @@ public class AssistantRowsTest {
     public void anErrorWithNoTextIsOnlyTheErrorRow() {
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "q"),
             answer(2, "", AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_TIMEOUT)), -1, new AssistantRows.Context());
-        assertEquals(3, rows.size());
+        assertEquals(2, rows.size());
         assertEquals(AssistantRows.ErrorKind.TIMEOUT, rows.get(1).error);
     }
 
@@ -564,7 +553,7 @@ public class AssistantRowsTest {
         List<AssistantMessage> messages = Arrays.asList(user(1, "How long for an egg?"),
             answer(2, "", AssistantMessage.STATE_WAITING, null));
         List<AssistantRows.Row> rows = build(messages, -1, new AssistantRows.Context());
-        assertEquals(3, rows.size());
+        assertEquals(2, rows.size());
         assertEquals(AssistantRows.Type.USER, rows.get(0).type);
         assertEquals(AssistantRows.Type.WAITING, rows.get(1).type);
     }
@@ -595,9 +584,16 @@ public class AssistantRowsTest {
     }
 
     @Test
-    public void thinkingWithoutAnswerYetIsLiveOnAnAnswerRow() {
+    public void whatItThinksBeforeItsFirstWordStandsInTheChatOnlyOnceAskedFor() {
         AssistantRows.Context ctx = new AssistantRows.Context();
         ctx.generatingId = 2;
+        assertEquals("the field says that it does", 1, build(Arrays.asList(user(1, "q"),
+            thinker(2, "", AssistantMessage.STATE_STREAMING, "hmm", null)), -1, ctx).size());
+        ctx.thoughts = Collections.singleton(2L);
+        ctx.liveThinking = "hmm, and more";
+        assertEquals("as it stands now, not as it was stored last", "hmm, and more", build(Arrays.asList(user(1, "q"),
+            thinker(2, "", AssistantMessage.STATE_STREAMING, "hmm", null)), -1, ctx).get(1).thinking);
+        ctx.liveThinking = "";
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "q"),
             thinker(2, "", AssistantMessage.STATE_STREAMING, "hmm", null)), -1, ctx);
         AssistantRows.Row r = rows.get(1);
@@ -644,44 +640,24 @@ public class AssistantRowsTest {
             .lastBecame(AssistantJob.State.DONE, null, "");
     }
 
+    /** While it works the field has the checklist ({@code AssistantComposer.Work}). */
     @Test
-    public void theChecklistStandsBesideTheFaceWhileItWorksAndOnceInTheCardAfterwards() {
+    public void theChecklistStandsInTheCardOnlyOnceTheAnswerIsOver() {
         AssistantRows.Context context = new AssistantRows.Context();
         context.generatingId = 2L;
         context.liveText = "I look.";
         context.job = plan(AssistantJob.NONE, "1/2 Look", 7);
         List<AssistantMessage> live = Arrays.asList(user(1, "fix it"), answer(2, "", AssistantMessage.STATE_STREAMING, null));
-        List<AssistantRows.Row> first = build(live, -1, context);
-        assertEquals("beside the face, and in no row of its own", "I look.", told(first));
-        assertEquals("1/2 Look", first.get(2).plan.command);
+        assertEquals("I look.", told(build(live, -1, context)));
 
-        // The work went on after other words: the line went with it, and left none behind.
+        // The work went on after other words.
         context.liveText = "I look.\n\nI build.";
-        context.job = step(context.job, "make", 17);
-        List<AssistantRows.Row> next = build(live, -1, context);
-        assertEquals("*[I look., I build., make]", told(next));
-        assertEquals("1/2 Look", next.get(2).plan.command);
-
-        // While the field asks about a step that stands alone, the line stays.
-        AssistantJob before = context.job;
-        context.liveText = "I look.\n\nI build.\n\nMay I?";
-        context.job = before.with("rm a", AssistantJob.State.ASKING, null, 0, false, AssistantJob.Kind.PROGRAM, 25, false);
-        List<AssistantRows.Row> asks = build(live, -1, context);
-        assertEquals("the field asks: no row does", "*[I look., I build., make] | May I?", told(asks));
-        assertEquals("1/2 Look", asks.get(asks.size() - 1).plan.command);
-        context.liveText = "I look.\n\nI build.";
-        context.job = before;
-
-        // Written down anew, the face's row is another one.
-        context.job = plan(context.job, "2/2 Build", 17);
-        AssistantRows.Row newer = build(live, -1, context).get(2);
-        assertEquals("2/2 Build", newer.plan.command);
-        assertFalse(newer.equals(next.get(2)));
+        context.job = plan(step(context.job, "make", 17), "2/2 Build", 17);
+        assertEquals("*[I look., I build., make]", told(build(live, -1, context)));
 
         List<AssistantRows.Row> ended = build(Arrays.asList(user(1, "fix it"),
             worked("I look.\n\nI build.", AssistantMessage.STATE_COMPLETE, context.job)), -1, new AssistantRows.Context());
         assertEquals("[I look., I build., make, 2/2 Build] | ", told(ended));
-        for (AssistantRows.Row row : ended) assertNull(row.plan);
     }
 
     /** One line for each step about an agent; what it does now stands at the last that gave it work. */

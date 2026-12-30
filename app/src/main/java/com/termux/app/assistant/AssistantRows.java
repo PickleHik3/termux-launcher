@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB, MISSED, QUEUED, TERMINAL, TAIL }
+    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, JOB, MISSED, QUEUED, TERMINAL }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
@@ -65,13 +65,11 @@ public final class AssistantRows {
         public boolean starts, ends;
         /** By this it is found again when the list is made anew: for what the user said its place among that. */
         @NonNull public String piece = "";
-        /** The small face stands on it: the newest answer's buttons, or the {@link Type#TAIL}. */
-        public boolean face;
+        /** The answer it is a part of; null for one that is all of it. */
+        @Nullable private Row whole;
         /** A JOB row's commands, and whether they still go on. */
         @Nullable public AssistantJob job;
         public boolean jobLive;
-        /** On the TAIL of an answer being written: its checklist, wherever in it that was last written down; null for none. */
-        @Nullable public AssistantJob.Step plan;
         /** Which step of the answer its first is, from 0. */
         int jobFrom;
         /** A JOB row's lines, how much of them stands, and which. */
@@ -142,7 +140,7 @@ public final class AssistantRows {
                 && durationMs == r.durationMs && ttftMs == r.ttftMs && tokens == r.tokens
                 && thinking.equals(r.thinking) && thinkingMs == r.thinkingMs && thinkingLive == r.thinkingLive
                 && cardSignature.equals(r.cardSignature) && pictures.equals(r.pictures)
-                && starts == r.starts && ends == r.ends && face == r.face && opensUnder == r.opensUnder;
+                && starts == r.starts && ends == r.ends && opensUnder == r.opensUnder;
         }
 
         /** Its last step waits for the user's word, which the field asks for. */
@@ -241,17 +239,7 @@ public final class AssistantRows {
             return row;
         }
 
-        /** What the chat ends with while nothing else has room for the face: how far the answer is, beside it. */
-        @NonNull
-        static Row ofTail(@NonNull Context context, @Nullable AssistantJob job, boolean live) {
-            Row row = new Row(Type.TAIL, live ? context.generatingId : 0L, live ? context.status : "", live, false, false, false, null, false, "tail");
-            row.plan = live && job != null ? job.plan() : null;
-            row.face = true;
-            row.cardSignature = row.plan == null ? "" : row.plan.command;
-            return row;
-        }
-
-        /** Whether something can be done with the answer under its words, or is said there. */
+        /** Whether something can be done with the answer at its end, or is said there. */
         boolean hasActions() {
             return !streaming && (stopped || copyShare || retry || durationMs > 0L);
         }
@@ -262,6 +250,7 @@ public final class AssistantRows {
             Row row = new Row(type, messageId, words, streaming, last && stopped, last && copyShare, last && retry, error, offerE2b, key,
                 last ? durationMs : 0L, ttftMs, tokens, first ? thinking : "", thinkingMs, first && thinkingLive);
             row.copies = text;
+            row.whole = this;
             return row;
         }
 
@@ -272,9 +261,19 @@ public final class AssistantRows {
                 durationMs, ttftMs, tokens, thinking, thinkingMs, thinkingLive);
         }
 
-        /** Whether the row shows a thinking line above the answer. */
         public boolean hasThinking() {
             return !thinking.isEmpty();
+        }
+
+        /** It thought and said nothing: that it did is all there is of it. */
+        boolean hasOnlyThoughts() {
+            return hasThinking() && text.isEmpty() && !streaming;
+        }
+
+        /** The answer it is of, with all of its words and how it went. */
+        @NonNull
+        Row whole() {
+            return whole == null ? this : whole;
         }
 
         @Override
@@ -304,8 +303,10 @@ public final class AssistantRows {
         public long saidInField;
         /** Gemma E2B is on the phone and the chat model is not it: memory errors offer it. */
         public boolean offerE2b;
-        /** The message whose error still plays its UNSURE face in a status row above the error card, or 0. */
-        public long unsureRowId;
+        /** What the answer being written thought so far; "" for what the store has of it. */
+        @NonNull public String liveThinking = "";
+        /** The answers whose thinking is seen. */
+        @NonNull public java.util.Set<Long> thoughts = Collections.emptySet();
         /** What the running answer has done in the terminal; null for nothing. */
         @Nullable public AssistantJob job;
         /** As {@link Row#jobTaken}, {@link Row#jobShows} and {@link Row#jobOpens}. */
@@ -317,8 +318,6 @@ public final class AssistantRows {
         /** What the chat's waiting questions wait for, null for the model; and the title of the chat it names. */
         @Nullable Conversation.Waits waits;
         @NonNull String waitsTitle = "";
-        /** What the running answer waits for before its first word or step, as the chat says it; "" once it has one. */
-        @NonNull public String status = "";
         /** The model that reads what a command prints. */
         @NonNull public String modelName = "";
         /** The chats at work. */
@@ -344,7 +343,6 @@ public final class AssistantRows {
     public static List<Row> build(@NonNull List<AssistantMessage> messages, int cutIndex, @NonNull Context context) {
         List<Row> rows = new ArrayList<>(messages.size() + 2);
         int last = messages.size() - 1;
-        boolean tailed = false;
         for (int i = 0; i <= last; i++) {
             AssistantMessage m = messages.get(i);
             if (i == cutIndex && cutIndex >= 0) {
@@ -361,7 +359,7 @@ public final class AssistantRows {
             if (AssistantMessage.STATE_STREAMING.equals(state) && !live) state = AssistantMessage.STATE_STOPPED;
             boolean newest = i == last;
             String key = "a" + m.id;
-            String thinking = m.thinking == null ? "" : m.thinking;
+            String thinking = live && !context.liveThinking.isEmpty() ? context.liveThinking : m.thinking == null ? "" : m.thinking;
             long thinkingMs = m.thinkingMs == null ? -1L : m.thinkingMs;
             boolean thinkingLive = AssistantMessage.STATE_STREAMING.equals(state) && text.isEmpty()
                 && thinkingMs < 0L && !thinking.isEmpty();
@@ -373,7 +371,7 @@ public final class AssistantRows {
             boolean changed = card != null && card.isApplied();
             switch (state) {
                 case AssistantMessage.STATE_STREAMING:
-                    // Before its first word an answer is the line above the composer and the face, no row.
+                    // Before its first word an answer is the field's line and the face, no row.
                     if (!text.isEmpty() || !thinking.isEmpty()) {
                         rows.add(new Row(Type.ANSWER, m.id, text, true, false, false, false, null, false, key));
                     }
@@ -388,9 +386,6 @@ public final class AssistantRows {
                         rows.add(new Row(Type.ANSWER, m.id, text, false, false, false, false, null, false, key));
                     }
                     if (changed) rows.add(Row.ofCard(m.id, text, card, "c" + m.id));
-                    if (m.id == context.unsureRowId) {
-                        rows.add(new Row(Type.UNSURE, m.id, "", false, false, false, false, null, false, "u" + m.id));
-                    }
                     if (m.id == context.saidInField) break;
                     ErrorKind kind = errorKind(m.errorCode);
                     // An error row's text is its code, for what a kind's words need (a limit's time).
@@ -438,10 +433,7 @@ public final class AssistantRows {
             else if (!job.isEmpty()) placeUnder(rows, m.id, job, live, context);
             if (missed != null && missed.shows(newest) && m.id != context.saidInField) rows.add(Row.ofMissed(m.id, missed, text, live, newest));
             if (m.id == context.terminalAt) placeTerminal(rows, before, m.id);
-            if (live) {
-                rows.add(Row.ofTail(context, job, true));
-                tailed = true;
-            }
+            if (live && !context.thoughts.contains(m.id)) leaveThoughts(rows, before);
         }
         for (int i = 0; i < context.queued.size(); i++) {
             List<String> paths = new ArrayList<>();
@@ -450,11 +442,6 @@ public final class AssistantRows {
         }
         for (int i = 0; i < context.sending.size(); i++) {
             rows.add(new Row(Type.USER, 0, context.sending.get(i), false, false, false, false, null, false, "s" + i));
-        }
-        if (!tailed && !rows.isEmpty()) {
-            Row ends = rows.get(rows.size() - 1);
-            if (ends.type == Type.ANSWER && ends.hasActions()) ends.face = true;
-            else rows.add(Row.ofTail(context, null, false));
         }
         int said = 0;
         for (int i = 0; i < rows.size(); i++) {
@@ -465,6 +452,16 @@ public final class AssistantRows {
             row.ends = i + 1 == rows.size() || !rows.get(i + 1).goesOn;
         }
         return rows;
+    }
+
+    /** Leaves out the rows from {@code from} on that have only what the answer thinks: the field says that it does. */
+    private static void leaveThoughts(@NonNull List<Row> rows, int from) {
+        for (int i = rows.size() - 1; i >= from; i--) {
+            Row row = rows.get(i);
+            if (row.type != Type.ANSWER || !row.text.isEmpty() || row.hasActions()) continue;
+            rows.remove(i);
+            if (i < rows.size() && !row.goesOn) rows.get(i).goesOn = false;
+        }
     }
 
     /** Under what the answer ran last; {@code from}: where its rows begin. */
@@ -570,8 +567,8 @@ public final class AssistantRows {
     }
 
     /**
-     * Whether step {@code index} has a line. One the user is asked about is the field's until it runs, and the checklist
-     * stands beside the face while the answer is written: afterwards it is one line, as it was written down last.
+     * Whether step {@code index} has a line. One the user is asked about is the field's until it runs, and so is the checklist
+     * while the answer is written: afterwards it is one line, as it was written down last.
      */
     private static boolean stands(@NonNull AssistantJob job, int index, boolean live) {
         AssistantJob.Step step = job.steps.get(index);

@@ -15,6 +15,7 @@ import com.termux.app.assistant.agent.tools.BashRisk;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EarlierFiles;
 import com.termux.app.assistant.agent.tools.PlanTool;
+import com.termux.app.assistant.agent.tools.Removal;
 import com.termux.app.assistant.phone.PhoneTool;
 
 import org.json.JSONException;
@@ -164,7 +165,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
                     return job.with(line, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, risk, saidChars, false);
                 });
                 approvals.open(messageId, at[0] + 1);
-                become(job -> job.lastAsks(once));
+                become(job -> job.lastAsks(once, null));
                 boolean yes = approvals.await(chatId, kept, messageId, over);
                 become(job -> job.became(at[0], yes ? AssistantJob.State.DONE : AssistantJob.State.REFUSED, null, ""));
                 return yes ? null : over.getAsBoolean() ? LauncherctlCheck.TOO_LATE : LauncherctlCheck.REFUSED;
@@ -334,7 +335,10 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         // Opened before the card shows, so a quick tap finds it.
         approvals.open(messageId, job.steps.size());
         runs.remove(called);
-        become(job -> job.lastAsks(kept == NEVER_KEPT));
+        // A terminal is where the user took it: only what a whole path names is known to be there.
+        Removal takes = risk != Risk.DESTRUCTIVE ? null : Removal.of(tool.summary(args, context.get()),
+            path -> where == null || path.startsWith("/") || path.equals("~") || path.startsWith("~/") ? context.get().resolve(path) : null);
+        become(job -> job.lastAsks(kept == NEVER_KEPT, takes));
         boolean yes = approvals.await(chatId, kept, messageId, stopped);
         if (yes) {
             runs.put(called, risk);

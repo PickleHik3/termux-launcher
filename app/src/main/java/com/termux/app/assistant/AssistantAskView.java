@@ -73,6 +73,8 @@ final class AssistantAskView extends LinearLayout {
     private final ImageView mark;
     private final TextView command;
     private final Command block;
+    /** What a delete takes, at the end of the command's first line. */
+    private final TextView takes;
     private final AssistantAnswerRow answers;
     private final MaterialButton refuse, run, allow;
     /** It stands in a window of its own, which is never as wide as a screen on its side. */
@@ -104,6 +106,10 @@ final class AssistantAskView extends LinearLayout {
         block = new Command(context, command);
         words.addView(block, wide());
         asked.addView(words, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        takes = AssistantUi.text(context);
+        takes.setPaddingRelative(AssistantUi.dp(context, 10), AssistantUi.dp(context, WORDS_DOWN_DP), 0, 0);
+        takes.setFontFeatureSettings("tnum");
+        asked.addView(takes, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         addView(asked, wide());
         answers = new AssistantAnswerRow(context);
         refuse = AssistantUi.pill(context);
@@ -171,6 +177,11 @@ final class AssistantAskView extends LinearLayout {
         run.setText(phone ? R.string.assistant_phone_allow : changes ? R.string.assistant_job_change : R.string.assistant_job_run);
         refuse.setText(phone ? R.string.assistant_phone_refuse : changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
         AssistantUi.setVisible(allow, !what.once);
+        AssistantUi.setVisible(takes, what.takes != null);
+        if (what.takes != null) {
+            takes.setText(c.getString(R.string.assistant_ask_takes, c.getResources().getQuantityString(R.plurals.assistant_storage_file_count, what.takes.files,
+                what.takes.files), android.text.format.Formatter.formatShortFileSize(c, what.takes.bytes)));
+        }
         dress(what);
         // After the ground, which sets a padding of its own.
         fitScreen();
@@ -265,6 +276,9 @@ final class AssistantAskView extends LinearLayout {
         palette = p;
         AssistantUi.typeWeight(place, 14f, 20f, 600, p.onSurface);
         command.setTextColor(p.onSurface);
+        AssistantUi.type(takes, 13f, 18f, false, p.error);
+        // As high as the command's own lines.
+        takes.setLineSpacing(0f, 1f);
         for (MaterialButton b : new MaterialButton[] {refuse, allow}) {
             AssistantUi.tonal(b, p);
             b.setTextSize(ANSWER_SP);

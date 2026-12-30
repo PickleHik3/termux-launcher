@@ -174,6 +174,16 @@ final class Conversation {
 
         @NonNull AssistantEngine.AnswerPhase answerPhase(long chatId);
 
+        /** What the answer being written thought so far; "" for nothing. */
+        @NonNull default String liveThinking(long messageId) {
+            return "";
+        }
+
+        /** When the model began on the answer being written in the chat; 0 while it waits or loads. */
+        default long startedMs(long chatId) {
+            return 0L;
+        }
+
         /** What a waiting answer waits for. */
         @NonNull default Waits waits(long messageId) {
             return Waits.FOR_MODEL;
@@ -310,6 +320,10 @@ final class Conversation {
         @Nullable AssistantJob job;
         /** The summary the running answer of this chat is; null for any other answer. */
         @Nullable AssistantMissed missed;
+        /** What it thought so far; "" for nothing, and when none runs. */
+        @NonNull String liveThinking = "";
+        /** When its model began on it, 0 while it waits or loads. */
+        long startedMs;
         /** The model writing the running answer of this chat says no mood: the face shows what it is doing. */
         boolean moodless;
         /** What this chat's waiting questions wait for, and the title of the chat it names; null when none waits. */
@@ -530,6 +544,8 @@ final class Conversation {
             now.job = runner.liveJob(writing);
             now.missed = runner.liveMissed(writing);
             now.moodless = runner.isMoodless(writing);
+            now.startedMs = runner.startedMs(chatId);
+            now.liveThinking = runner.liveThinking(writing);
         } else {
             now.ending = wroteId != 0L && now.staleStreaming() && messages.get(messages.size() - 1).id == wroteId;
         }

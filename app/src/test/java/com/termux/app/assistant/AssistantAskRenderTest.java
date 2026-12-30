@@ -77,7 +77,6 @@ public class AssistantAskRenderTest {
         AssistantUi.Palette palette = AssistantUi.Palette.read(new View(activity));
         chat = new AssistantChatView(activity, palette, new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { }
-            @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
             @Override public void retry(long messageId) { }
         });
         chat.setBackgroundColor(palette.surface);
@@ -110,7 +109,7 @@ public class AssistantAskRenderTest {
     }
 
     private static AssistantJob asking() throws Exception {
-        return AssistantJob.NONE.with(skill(), AssistantJob.State.ASKING, null, 0, false, AssistantJob.Kind.FILE, 23, false).lastAsks(true);
+        return AssistantJob.NONE.with(skill(), AssistantJob.State.ASKING, null, 0, false, AssistantJob.Kind.FILE, 23, false).lastAsks(true, null);
     }
 
     private void card(String qualifiers, float fontScale, String name) throws Exception {
@@ -173,7 +172,7 @@ public class AssistantAskRenderTest {
                 activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
                 controller.create().start().resume().visible();
                 AssistantPhoneView view = new AssistantPhoneView(activity, new AssistantPhoneViewTest.Quiet());
-                AssistantJob job = asks(asked[i], AssistantJob.Kind.PHONE, com.termux.app.assistant.agent.Risk.ALWAYS).lastAsks(true);
+                AssistantJob job = asks(asked[i], AssistantJob.Kind.PHONE, com.termux.app.assistant.agent.Risk.ALWAYS).lastAsks(true, null);
                 view.show(com.termux.app.assistant.phone.PhoneControl.State.WORKS, false, new AssistantAskView.Question(2, 1, job.last(), "Fake Agent"));
                 android.widget.FrameLayout room = new android.widget.FrameLayout(activity);
                 float d = activity.getResources().getDisplayMetrics().density;

@@ -92,6 +92,12 @@
     <string name="assistant_pictures_most">At most %1$d pictures go with a message</string>
     <string name="assistant_pictures_coming">A picture is still being read</string>
     <string name="assistant_message_actions">Message actions</string>
+    <string name="assistant_work_step">%1$s of %2$s</string>
+    <string name="assistant_work_asks">Waits for you</string>
+    <string name="assistant_select_text">Select text</string>
+    <string name="assistant_ask_about">Ask about this</string>
+    <string name="assistant_answer_actions">Actions for this answer</string>
+    <string name="assistant_ask_takes">%1$s, %2$s</string>
     <string name="assistant_go_back">Go back to here</string>
     <string name="assistant_share_answer">Share this answer</string>
     <string name="assistant_export">Export the chat</string>

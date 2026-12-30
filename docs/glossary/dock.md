@@ -189,8 +189,9 @@ mode, key set, target
 
 **Assistant's text field** (ADR 0079):
 The first line of the Assistant's Dock: a view its page lends the Dock (`PageDock`, `DockFieldHolder`), never an
-item of the layout. A question, an error or an offer opens in it, and the Dock grows by that. Beside a side
-Dock it stands at the foot of the page. In code the view is `AssistantComposer`.
+item of the layout. A question, an error, an offer or the answer's checklist opens in it, and the Dock grows by that.
+In a chat the Assistant's face stands at its start, and while an answer is written the empty field says which step it is
+at (ADR 0092). Beside a side Dock it stands at the foot of the page. In code the view is `AssistantComposer`.
 _Avoid_: message box, composer, input pill
 
 **Folded tabs**, or **capsules** (#487; a mode since 2026-12-16, spec

@@ -871,6 +871,15 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
+    @Override
+    public long startedMs(long chatId) {
+        synchronized (lock) {
+            Generation g = runningIn(chatId);
+            // Load and wait time are not the answer's.
+            return g == null || g.loading || g.phase == AnswerPhase.WAITING || g.phase == AnswerPhase.LOADING ? 0L : Math.max(0L, g.startMs);
+        }
+    }
+
     /** The text of an answer being written, exactly as received so far; null when it is not. */
     @Nullable
     @Override
@@ -883,6 +892,18 @@ public final class AssistantEngine implements Conversation.Runner {
                 if (g.missed != null) return waits(AssistantMissed.read(textOf(g), g.missed.apps, false));
                 // A settings change written as a line becomes a card; the line itself is not for the user.
                 return g.shortlist != null && AssistantSettingsTurn.beginsCallLine(g.shortlist, g.text) ? g.said.toString() : whole(g);
+            }
+        }
+    }
+
+    @NonNull
+    @Override
+    public String liveThinking(long messageId) {
+        synchronized (lock) {
+            Generation g = writing(messageId);
+            if (g == null) return "";
+            synchronized (g) {
+                return g.done ? "" : g.thinking.toString();
             }
         }
     }

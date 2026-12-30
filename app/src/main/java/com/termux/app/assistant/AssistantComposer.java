@@ -27,6 +27,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.ReducedMotion;
 import com.termux.R;
+import com.termux.app.assistant.face.FieldFaceView;
 import com.termux.app.chrome.RetroCase;
 import com.termux.app.chrome.RetroCaseSkin;
 import com.termux.app.page.ModelMark;
@@ -40,9 +41,11 @@ import java.util.List;
  * (three in landscape) and then scrolls inside, with one round button at its end: the microphone, Send once
  * there is text, Stop while an answer is written. What needs the user stands over the line, and the Dock grows
  * upward by it: a question of the agent's ({@link AssistantAskView}), else what the page has to say
- * ({@link AssistantNoticeView}); and the terminals shared with the chat. Alone in the Dock, as while typing,
- * the field also has what the buttons would: sharing a terminal at its start and the model's name at its end,
- * until something is written. While dictating, the Listening row takes the line's place at the same height.
+ * ({@link AssistantNoticeView}); and the terminals shared with the chat. In a chat the face stands at its start
+ * ({@link AssistantChatFace}), and while an answer is written the empty field says what that is at and for how long
+ * ({@link Work}); its checklist opens over the line ({@link AssistantPlanView}). Alone in the Dock, as while typing,
+ * the field also has what the buttons would: sharing a terminal and the model's name, until something is written.
+ * While dictating, the Listening row takes the line's place at the same height.
  */
 final class AssistantComposer extends FrameLayout {
 
@@ -71,6 +74,9 @@ final class AssistantComposer extends FrameLayout {
 
         /** Puts the picture at {@code path} in {@code view}. */
         default void showPicture(@NonNull android.widget.ImageView view, @NonNull String path) { }
+
+        /** What the answer being written thinks is to be seen in the chat, or no more. */
+        default void onThoughts() { }
 
         /** The model's name was tapped. */
         default void onModel(@NonNull View at) { }
@@ -105,9 +111,14 @@ final class AssistantComposer extends FrameLayout {
     /** The chat's folder and the pictures the next question goes with, before the terminals. */
     private final LinearLayout extras;
     private final LinearLayout chipRow;
-    private final LinearLayout line;
+    private final Line line;
     private final LinearLayout listeningRow;
+    private final FieldFaceView face;
+    /** The field, and in its place what an answer is at while nothing is written. */
+    private final FrameLayout words;
     private final EditText field;
+    private final TextView at, took;
+    private final AssistantPlanView plan;
     private final ImageButton share;
     private final TextView model;
     private final ImageButton button;
@@ -149,6 +160,9 @@ final class AssistantComposer extends FrameLayout {
         column.addView(notice, wide());
         rule = new View(context);
         rule.setVisibility(GONE);
+        plan = new AssistantPlanView(context);
+        plan.setOnClickListener(v -> openPlan(false));
+        column.addView(plan, wide());
         column.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, AssistantUi.dp(context, 0.8f))));
 
         chips = new LinearLayout(context);
@@ -172,15 +186,18 @@ final class AssistantComposer extends FrameLayout {
 
         FrameLayout rows = new FrameLayout(context);
         column.addView(rows, wide());
-        line = new LinearLayout(context);
+        line = new Line(context);
         line.setGravity(Gravity.BOTTOM);
         line.setMinimumHeight(AssistantUi.dp(context, LINE_DP));
         rows.addView(line, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         int high = AssistantUi.dp(context, LINE_DP);
-        share = AssistantUi.iconButton(context, R.drawable.ic_assistant_attach, R.string.assistant_add_title, 0, 22f);
-        share.setBackground(pressedDisc());
-        line.addView(share, new LinearLayout.LayoutParams(AssistantUi.dp(context, 44), high));
+        face = new FieldFaceView(context);
+        face.setVisibility(GONE);
+        // As far in from its end as the round button is from the other.
+        line.addView(face, new LinearLayout.LayoutParams(high, high));
+        words = new FrameLayout(context);
+        line.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         field = new EditText(context);
         field.setBackground(null);
         field.setHint(R.string.assistant_composer_hint);
@@ -194,12 +211,31 @@ final class AssistantComposer extends FrameLayout {
         field.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         field.setHorizontallyScrolling(false);
         field.setMinHeight(high);
-        line.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        words.addView(field, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        at = AssistantUi.text(context);
+        at.setGravity(Gravity.CENTER_VERTICAL);
+        at.setSingleLine(true);
+        at.setEllipsize(TextUtils.TruncateAt.END);
+        at.setCompoundDrawablePadding(AssistantUi.dp(context, 2));
+        at.setPaddingRelative(AssistantUi.dp(context, 2), 0, AssistantUi.dp(context, 4), 0);
+        at.setVisibility(GONE);
+        at.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        words.addView(at, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, high, Gravity.BOTTOM | Gravity.START));
+        took = AssistantUi.text(context);
+        took.setGravity(Gravity.CENTER_VERTICAL);
+        took.setSingleLine(true);
+        took.setFontFeatureSettings("tnum");
+        took.setPaddingRelative(AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 8), 0);
+        took.setVisibility(GONE);
+        line.addView(took, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, high));
+        share = AssistantUi.iconButton(context, R.drawable.ic_assistant_attach, R.string.assistant_add_title, 0, 22f);
+        share.setBackground(pressedDisc());
+        line.addView(share, new LinearLayout.LayoutParams(AssistantUi.dp(context, 44), high));
         model = AssistantUi.text(context);
         model.setGravity(Gravity.CENTER_VERTICAL);
         model.setSingleLine(true);
         model.setEllipsize(TextUtils.TruncateAt.END);
-        model.setMaxWidth(AssistantUi.dp(context, 170));
+        model.setMaxWidth(AssistantUi.dp(context, MODEL_MOST_DP));
         model.setCompoundDrawablePadding(AssistantUi.dp(context, 4));
         model.setPaddingRelative(AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 8), 0);
         model.setBackground(AssistantUi.lineRipple(context, 20));
@@ -243,12 +279,17 @@ final class AssistantComposer extends FrameLayout {
             }
         });
         field.setOnFocusChangeListener((v, hasFocus) -> {
-            if (!moving && listener != null) listener.onFieldFocused(hasFocus);
+            if (moving) return;
+            // They write now: what was over the line goes, and the field's own words are back while it is empty.
+            if (hasFocus && work != null) writes = true;
+            if (hasFocus) openPlan(false);
+            if (!hasFocus) writes = false;
+            refreshLine();
+            if (listener != null) listener.onFieldFocused(hasFocus);
         });
-        field.setOnClickListener(v -> {
-            if (!field.hasFocus()) field.requestFocus();
-            if (listener != null) listener.onFieldTapped();
-        });
+        field.setOnClickListener(v -> type());
+        at.setOnClickListener(v -> tapWork());
+        face.setOnClickListener(v -> tapWork());
         button.setOnClickListener(v -> {
             if (listener == null) return;
             if (hasText()) submit();
@@ -285,13 +326,8 @@ final class AssistantComposer extends FrameLayout {
         boolean shared = share.getVisibility() == VISIBLE, named = model.getVisibility() == VISIBLE;
         refreshLine();
         if (!isShown() || !isLaidOut() || ReducedMotion.isEnabled(getContext())) return;
-        // The words make room for the icon, and what is new comes in over them.
         boolean shares = share.getVisibility() == VISIBLE;
-        if (shares != shared) {
-            field.setTranslationX(AssistantUi.dp(this, shares ? -SHARE_ROOM_DP : SHARE_ROOM_DP));
-            field.animate().translationX(0f).setDuration(LINE_MS).start();
-            if (shares) comeIn(share);
-        }
+        if (shares && !shared) comeIn(share);
         if (model.getVisibility() == VISIBLE && !named) comeIn(model);
     }
 
@@ -301,8 +337,6 @@ final class AssistantComposer extends FrameLayout {
     }
 
     private static final long LINE_MS = 160L;
-    /** How much further in the words stand after the share icon: its width, less the start the line has without it. */
-    private static final float SHARE_ROOM_DP = 44f - 12f;
 
     /** Runs {@code reparent}, which moves this view to another parent; what is typed goes on through it. */
     void move(@NonNull Runnable reparent) {
@@ -383,7 +417,7 @@ final class AssistantComposer extends FrameLayout {
         if (chipScroll.getParent() instanceof ViewGroup) ((ViewGroup) chipScroll.getParent()).removeView(chipScroll);
         int start = AssistantUi.dp(this, inLine ? 4 : 10);
         chipRow.setPaddingRelative(start, inLine ? 0 : AssistantUi.dp(this, 8), 0, 0);
-        if (inLine) line.addView(chipScroll, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, AssistantUi.dp(this, LINE_DP)));
+        if (inLine) line.addView(chipScroll, line.indexOfChild(face) + 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, AssistantUi.dp(this, LINE_DP)));
         else column.addView(chipScroll, column.indexOfChild(rule) + 1, wide());
     }
 
@@ -403,7 +437,9 @@ final class AssistantComposer extends FrameLayout {
 
     /** The step the user is asked about; null for none. */
     void setQuestion(@Nullable AssistantAskView.Question question) {
-        if (ask.ask(question)) refreshPanel();
+        if (!ask.ask(question)) return;
+        refreshPanel();
+        refreshLine();
     }
 
     /** What the page has to say, before any offer; null for nothing. */
@@ -420,10 +456,13 @@ final class AssistantComposer extends FrameLayout {
 
     private void refreshPanel() {
         boolean asks = ask.asks();
+        // What the user is asked goes before all else, and what they opened before what is said.
+        if (asks) planOpen = false;
         AssistantUi.setVisible(ask, asks);
-        notice.show(asks ? null : says != null ? says : offers);
+        AssistantUi.setVisible(plan, planOpen);
+        notice.show(asks || planOpen ? null : says != null ? says : offers);
         // A question on a ground of its own is apart from the field already.
-        AssistantUi.setVisible(rule, asks ? !ask.hasGround() : notice.getVisibility() == VISIBLE);
+        AssistantUi.setVisible(rule, asks ? !ask.hasGround() : planOpen || notice.getVisibility() == VISIBLE);
     }
 
     @androidx.annotation.VisibleForTesting
@@ -580,6 +619,163 @@ final class AssistantComposer extends FrameLayout {
         chip.getChildAt(2).setContentDescription(c.getString(R.string.assistant_share_stop, terminal.name));
     }
 
+    // ------------------------------------------------------------------------------- the face, and what an answer is at
+
+    /** What the answer being written is at. */
+    static final class Work {
+        /** Which step of its checklist, "2 of 4", or empty; what that is, or what it waits for; and the list, or null. */
+        @NonNull final String count, says;
+        @Nullable final String plan;
+        /** It has thought something: a tap shows it where there is no list. */
+        final boolean thinks;
+        /** When it began, 0 for a time that says nothing. */
+        final long sinceMs;
+
+        Work(@NonNull String count, @NonNull String says, @Nullable String plan, boolean thinks, long sinceMs) {
+            this.count = count;
+            this.says = says;
+            this.plan = plan;
+            this.thinks = thinks;
+            this.sinceMs = sinceMs;
+        }
+
+        boolean same(@Nullable Work o) {
+            return o != null && count.equals(o.count) && says.equals(o.says) && java.util.Objects.equals(plan, o.plan)
+                && thinks == o.thinks && sinceMs == o.sinceMs;
+        }
+    }
+
+    @Nullable private Work work;
+    private boolean planOpen;
+    /** The user is about to write into the answer: the empty field says what it is for, not what the answer is at. */
+    private boolean writes;
+    private final Runnable tick = this::tellTime;
+
+    @NonNull FieldFaceView face() { return face; }
+
+    /** Whether the face stands in the field. */
+    void setFace(boolean is) {
+        AssistantUi.setVisible(face, is);
+        refreshLine();
+    }
+
+    /** What the answer being written is at, in the empty field's place; null for none. */
+    void setWork(@Nullable Work next) {
+        if (next == null ? work == null : next.same(work)) return;
+        work = next;
+        if (next == null) writes = false;
+        if (next == null || next.plan == null) openPlan(false);
+        else if (planOpen) plan.show(next.plan, palette);
+        refreshLine();
+    }
+
+    /** Whether the empty field says what the answer is at. */
+    private boolean saysWork() {
+        return work != null && !writes && !planOpen && !hasText() && !(work.count + work.says).isEmpty();
+    }
+
+    /** What it is at was tapped, or the face: the checklist opens over the line, or what it thinks in the chat; else they want to write. */
+    private void tapWork() {
+        if (planOpen) openPlan(false);
+        else if (work != null && work.plan != null && !ask.asks()) openPlan(true);
+        else if (work != null && work.thinks && listener != null) listener.onThoughts();
+        else type();
+    }
+
+    private void type() {
+        writes = work != null;
+        openPlan(false);
+        refreshLine();
+        if (!field.hasFocus()) field.requestFocus();
+        if (listener != null) listener.onFieldTapped();
+    }
+
+    private void openPlan(boolean open) {
+        if (open == planOpen || open && (work == null || work.plan == null)) return;
+        planOpen = open;
+        if (open) {
+            plan.show(work.plan, palette);
+            plan.scrollTo(0, 0);
+        }
+        refreshPanel();
+        refreshLine();
+    }
+
+    private void dressWork() {
+        boolean says = saysWork();
+        AssistantUi.setVisible(at, says);
+        // Read by its hint, the field is what it always was.
+        field.setHintTextColor(says ? 0 : palette.onSurfaceVariant);
+        field.setCursorVisible(!says);
+        if (says) {
+            android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder(work.count);
+            if (!work.count.isEmpty()) {
+                out.setSpan(new android.text.style.ForegroundColorSpan(palette.onSurface), 0, out.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                out.setSpan(new android.text.style.TypefaceSpan("sans-serif-medium"), 0, out.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                out.append("  ");
+            }
+            out.append(work.says);
+            AssistantUi.setText(at, out);
+            boolean opens = work.plan != null || work.thinks;
+            android.graphics.drawable.Drawable up = opens ? androidx.core.content.ContextCompat.getDrawable(getContext(), R.drawable.ic_assistant_up) : null;
+            if (up != null) {
+                up = up.mutate();
+                up.setTint(palette.onSurfaceVariant);
+                up.setBounds(0, 0, AssistantUi.dp(this, 18), AssistantUi.dp(this, 18));
+            }
+            at.setCompoundDrawablesRelative(null, null, up, null);
+        }
+        tellTime();
+    }
+
+    /** How long it has been at it, told again each second. */
+    private void tellTime() {
+        removeCallbacks(tick);
+        long ms = work == null || work.sinceMs == 0L ? 0L : System.currentTimeMillis() - work.sinceMs;
+        boolean tells = ms >= 1000L && !hasText() && !ask.asks();
+        AssistantUi.setVisible(took, tells);
+        if (tells) {
+            long whole = ms / 1000L * 1000L;
+            String time = AssistantSpeed.timeWithUnit(whole, getContext().getString(R.string.assistant_speed_seconds));
+            // Whole seconds: a tenth is no news while it goes on.
+            if (whole < 9950L) time = getContext().getString(R.string.assistant_speed_seconds, String.format(java.util.Locale.getDefault(), "%d", whole / 1000L));
+            AssistantUi.setText(took, time);
+        }
+        if (work != null && work.sinceMs != 0L && isShown()) postDelayed(tick, 1000L - Math.floorMod(ms, 1000L));
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (isVisible && work != null) tellTime();
+        else removeCallbacks(tick);
+    }
+
+    /** The field's line. The model's name takes what the field's own words leave of it, so those stay on one line. */
+    private final class Line extends LinearLayout {
+        Line(@NonNull Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            if (model.getVisibility() == VISIBLE && MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED) {
+                float left = MeasureSpec.getSize(widthSpec) - AssistantUi.dp(this, LINE_DP)
+                    - ((LayoutParams) words.getLayoutParams()).getMarginStart() - field.getPaddingStart() - field.getPaddingEnd()
+                    - field.getPaint().measureText(field.getHint().toString()) - 1f;
+                if (face.getVisibility() == VISIBLE) left -= AssistantUi.dp(this, LINE_DP);
+                if (share.getVisibility() == VISIBLE) left -= AssistantUi.dp(this, 44);
+                int most = Math.min(AssistantUi.dp(this, MODEL_MOST_DP), (int) left);
+                // Of less than its mark, five letters and the arrow no name can be read.
+                float least = AssistantUi.dp(this, MODEL_MARKS_DP) + model.getPaint().measureText("Fable");
+                model.setMaxWidth(most < least ? 0 : most);
+            }
+            super.onMeasure(widthSpec, heightSpec);
+        }
+    }
+
+    private static final int MODEL_MOST_DP = 170, MODEL_MARKS_DP = 58;
+
     // ------------------------------------------------------------------------------- the line
 
     /** The model's readable name and how far on it is, for the end of the empty field. */
@@ -614,14 +810,20 @@ final class AssistantComposer extends FrameLayout {
 
     /** What stands in the line for what is written, and what the round button does. */
     private void refreshLine() {
-        boolean text = hasText(), shareShows = alone && shares;
-        AssistantUi.setVisible(share, shareShows);
-        AssistantUi.setVisible(model, alone && !text);
+        boolean text = hasText(), says = saysWork();
+        AssistantUi.setVisible(share, alone && shares && !says);
+        AssistantUi.setVisible(model, alone && !text && work == null);
+        dressWork();
         int over = Math.max(0, (AssistantUi.dp(this, LINE_DP) - field.getLineHeight()) / 2);
-        int start = AssistantUi.dp(this, shareShows ? 2 : 14);
-        if (field.getPaddingStart() != start || field.getPaddingTop() != over) {
-            field.setPaddingRelative(start, over, AssistantUi.dp(this, 4), over);
+        int by = AssistantUi.dp(this, 2);
+        // The inset is a margin, not a padding: the text then moves in the layout that gives the face its room.
+        LinearLayout.LayoutParams inset = (LinearLayout.LayoutParams) words.getLayoutParams();
+        int in = face.getVisibility() == VISIBLE ? 0 : AssistantUi.dp(this, 12);
+        if (inset.getMarginStart() != in) {
+            inset.setMarginStart(in);
+            words.setLayoutParams(inset);
         }
+        if (field.getPaddingStart() != by || field.getPaddingTop() != over) field.setPaddingRelative(by, over, AssistantUi.dp(this, 4), over);
         // One button: what is typed can be sent while an answer is written, and with nothing typed it stops that.
         boolean stops = generating && !text, sends = text || sending && !generating;
         int does = stops ? 1 : sends ? 2 : 3;
@@ -630,10 +832,10 @@ final class AssistantComposer extends FrameLayout {
         buttonDoes = does;
         // Stop is quiet; what goes on from here is the accent's.
         int fill = stops ? ColorUtils.setAlphaComponent(palette.onSurface, 41) : palette.primary;
-        int inset = AssistantUi.dp(this, (LINE_DP - DISC_DP) / 2f);
+        int round = AssistantUi.dp(this, (LINE_DP - DISC_DP) / 2f);
         button.setBackground(new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(stops ? palette.onSurface : palette.onPrimary, 51)),
-            discFill(fill), null), inset));
+            discFill(fill), null), round));
         // After the background, which sets one of its own.
         int pad = AssistantUi.dp(this, (LINE_DP - 22) / 2f);
         button.setPadding(pad, pad, pad, pad);
@@ -702,7 +904,12 @@ final class AssistantComposer extends FrameLayout {
         // Never glass on glass: over the page's pane it is a fill, the Dock's own or one of the page's.
         setBackground(docked ? null : plate != null ? plate : AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(this, LINE_DP / 2f)));
         AssistantUi.body(field, p.onSurface);
-        field.setHintTextColor(p.onSurfaceVariant);
+        AssistantUi.body(at, p.onSurfaceVariant);
+        // Made anew, in these colours.
+        at.setText("");
+        AssistantUi.type(took, 13f, 18f, false, p.onSurfaceVariant);
+        face.setColour(p.primary);
+        if (planOpen) plan.show(work.plan, p);
         field.setHighlightColor(ColorUtils.setAlphaComponent(p.primary, 90));
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && field.getTextCursorDrawable() != null) {
             android.graphics.drawable.Drawable caret = field.getTextCursorDrawable().mutate();
@@ -747,6 +954,7 @@ final class AssistantComposer extends FrameLayout {
     }
 
     void clearText() {
+        writes = false;
         field.setText("");
     }
 
@@ -758,6 +966,13 @@ final class AssistantComposer extends FrameLayout {
     @NonNull
     EditText field() {
         return field;
+    }
+
+    /** {@code quote} goes before what is written, and the user writes on after that. */
+    void quote(@NonNull String quote) {
+        field.getText().insert(0, quote);
+        field.setSelection(field.getText().length());
+        type();
     }
 
     /** Dictated text goes in at the caret, or after the text with one space; the caret ends after it. */

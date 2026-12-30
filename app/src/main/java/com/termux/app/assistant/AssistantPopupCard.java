@@ -23,6 +23,8 @@ public final class AssistantPopupCard {
     private static final float EDGE_DP = 16f, GAP_DP = 8f, CORNER_DP = 24f, MOST_DP = 424f;
     /** Less room than this over what was tapped, and the card stands over that too. */
     private static final float LEAST_DP = 180f;
+    /** So much over and under its point a finger hides, dp. */
+    private static final float FINGER_DP = 12f;
 
     @NonNull private final View owner;
     @Nullable private PopupWindow popup;
@@ -41,6 +43,19 @@ public final class AssistantPopupCard {
                 if (!view.isShown()) return false;
                 view.getLocationInWindow(at);
                 out.set(at[0], at[1], at[0] + view.getWidth(), at[1] + view.getHeight());
+                return true;
+            };
+        }
+
+        /** At a finger on {@code view}, at a point of that. */
+        @NonNull
+        static Anchor of(@NonNull View view, float x, float y) {
+            Anchor whole = of(view);
+            int around = AssistantUi.dp(view, FINGER_DP);
+            return out -> {
+                if (!whole.inWindow(out)) return false;
+                int middle = out.top + Math.round(y), left = out.left + Math.round(x);
+                out.set(left, middle - around, left, middle + around);
                 return true;
             };
         }

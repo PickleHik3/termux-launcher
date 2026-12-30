@@ -22,9 +22,9 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 
 /**
- * What can be done from a message of the chat: held, one of the user's own is gone back to or copied; an
- * answer's share button also writes the chat out or goes on from there in a new one. The chat they were
- * asked in stays as it is.
+ * What can be done from a message of the chat: held, one of the user's own is gone back to or copied; an answer,
+ * held or from the dots at its end, has all there is in one menu (ADR 0092 §10). The chat they were asked in stays
+ * as it is.
  */
 final class AssistantChatActions {
     private static final float WIDTH_DP = 260f;
@@ -48,6 +48,13 @@ final class AssistantChatActions {
 
         /** A chat that its first question makes opens, in the same folder as this one. */
         void openNew();
+
+        /** The answer {@code messageId} is asked for again. */
+        void retry(long messageId);
+
+        void askAbout(@NonNull String words);
+
+        void toggleThoughts(long messageId);
 
         /** What was asked there stands in the field again. */
         void ask(@NonNull AssistantEngine.GoneBack question);
@@ -81,16 +88,57 @@ final class AssistantChatActions {
         card.show(list.view, AssistantPopupCard.Anchor.of(at), WIDTH_DP, context.getString(R.string.assistant_message_actions), host.palette(), null);
     }
 
-    void onShare(@NonNull View at, long messageId, @NonNull String text) {
+    /** The user holds an answer, or opened its menu. While it is written there is not yet all to do with it. */
+    void onAnswer(@NonNull AssistantThreadAdapter.Held held) {
         AssistantCardList list = new AssistantCardList(context, host.palette());
-        list.row(R.drawable.ic_assistant_share, context.getString(R.string.assistant_share_answer), null, 0, () -> {
-            card.dismiss();
-            host.share(text);
-        });
-        list.row(R.drawable.ic_ms_description, context.getString(R.string.assistant_export), null, 0, this::export);
-        if (!host.isHeldWithAgent()) list.row(R.drawable.ic_assistant_fork, context.getString(R.string.assistant_fork), null, 0, () -> fork(messageId));
-        card.show(list.view, AssistantPopupCard.Anchor.of(at), WIDTH_DP, context.getString(R.string.assistant_share), host.palette(), null);
+        AssistantRows.Row answer = held.answer;
+        long id = answer.messageId;
+        String words = held.words.isEmpty() ? answer.text : held.words;
+        if (!answer.text.isEmpty()) {
+            row(list, R.drawable.ic_assistant_copy, R.string.assistant_copy, () -> host.copy(answer.text));
+            if (held.select != null) row(list, R.drawable.ic_ms_text_fields, R.string.assistant_select_text, held.select);
+            row(list, R.drawable.ic_rl_message, R.string.assistant_ask_about, () -> host.askAbout(words));
+        }
+        if (answer.retry) row(list, R.drawable.ic_assistant_refresh, R.string.assistant_try_again, () -> host.retry(id));
+        if (!answer.streaming) {
+            if (list.view.getChildCount() > 0) list.rule();
+            if (!answer.text.isEmpty()) row(list, R.drawable.ic_assistant_share, R.string.assistant_share_answer, () -> host.share(answer.text));
+            row(list, R.drawable.ic_ms_description, R.string.assistant_export, this::export);
+            if (!host.isHeldWithAgent()) row(list, R.drawable.ic_assistant_fork, R.string.assistant_fork, () -> fork(id));
+        }
+        int speed = AssistantSpeed.tokensPerSecond(answer.durationMs, answer.ttftMs, answer.tokens);
+        boolean thought = answer.hasThinking() && !answer.streaming;
+        if (thought || speed > 0) {
+            list.rule();
+            list.foot(thought ? AssistantThreadAdapter.thinkingLabel(context, answer) : "", thought ? () -> {
+                card.dismiss();
+                host.toggleThoughts(id);
+            } : null, speed <= 0 ? "" : context.getString(R.string.assistant_speed_tps, String.format(java.util.Locale.getDefault(), "%d", speed)));
+        }
+        card.show(list.view, held.at, WIDTH_DP, context.getString(R.string.assistant_answer_actions), host.palette(), null);
     }
+
+    private void row(@NonNull AssistantCardList list, @androidx.annotation.DrawableRes int icon, @androidx.annotation.StringRes int name, @NonNull Runnable does) {
+        list.row(icon, context.getString(name), null, 0, () -> {
+            card.dismiss();
+            does.run();
+        });
+    }
+
+    /** {@code words} as the start of a question about them: quoted, and no more than say which are meant. */
+    @VisibleForTesting
+    @NonNull
+    static String quoted(@NonNull String words) {
+        String said = words.trim().replaceAll("\n{2,}", "\n");
+        if (said.codePointCount(0, said.length()) > QUOTE_MOST) {
+            said = said.substring(0, said.offsetByCodePoints(0, QUOTE_MOST));
+            int space = said.lastIndexOf(' ');
+            said = (space > QUOTE_MOST / 2 ? said.substring(0, space) : said).trim() + "\u2026";
+        }
+        return "> " + said.replace("\n", "\n> ") + "\n\n";
+    }
+
+    private static final int QUOTE_MOST = 280;
 
     private void goBack(long messageId) {
         card.dismiss();
@@ -110,7 +158,6 @@ final class AssistantChatActions {
     }
 
     private void fork(long messageId) {
-        card.dismiss();
         long chat = host.openChat();
         long[] made = {-1L};
         host.away(() -> made[0] = engine.fork(chat, messageId), () -> {
@@ -125,7 +172,6 @@ final class AssistantChatActions {
     }
 
     private void export() {
-        card.dismiss();
         long chat = host.openChat();
         String fallback = context.getString(R.string.assistant_chat_title_new);
         Context app = context.getApplicationContext();

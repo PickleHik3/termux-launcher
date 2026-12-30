@@ -438,8 +438,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final java.util.Set<String> ticked = new java.util.HashSet<>();
     /** The chat whose rows are shown. */
     private long rowsOf;
-    /** What stands beside the face, as last shown. */
-    @NonNull private String answerSays = "";
     /** The thread is not to go to its end: rows come under one that was tapped. */
     private boolean staysPut;
 
@@ -451,6 +449,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantRows.Context rc = new AssistantRows.Context();
         rc.generatingId = snap.generatingId;
         rc.liveText = snap.liveText;
+        rc.liveThinking = snap.liveThinking;
         rc.sending = snap.pending;
         rc.queued = snap.queued;
         rc.steered = snap.steered;
@@ -485,7 +484,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.unfolded = unfolded;
         rc.opened = opened;
         answerNotice = answerNotice(snap, rc.offerE2b);
-        rc.status = answerSays = answerStatus(snap);
+        rc.thoughts = chatView.openThoughts();
         rowsLeaveOut = rc.saidInField = saidInField();
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
         forceFollow = false;
@@ -504,6 +503,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         // An agent that waits for a place can be stopped before it has one.
         chatView.composer().setGenerating(snap.generatingHere || snap.agent != null && snap.waits != null);
         if (!snap.beginning) chatView.composer().setSending(false);
+        chatView.composer().setWork(answerWork(snap));
         meter.show(snap.chatId, model == null ? null : model.defaultModel.modelId);
         renderShares();
         renderExtras(snap);
@@ -788,6 +788,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         @NonNull @Override public AssistantUi.Palette palette() { return palette; }
         @Override public void copy(@NonNull String text) { AssistantPageController.this.copy(text); }
         @Override public void share(@NonNull String text) { AssistantPageController.this.share(text); }
+        @Override public void retry(long messageId) { AssistantPageController.this.retry(messageId); }
+        @Override public void askAbout(@NonNull String words) { AssistantPageController.this.askAbout(words); }
+        @Override public void toggleThoughts(long messageId) { AssistantPageController.this.toggleThoughts(messageId); }
         @Override public void open(long chatId) { AssistantPageController.this.openChat(chatId); }
         @Override public void openNew() {
             Conversation.Snapshot now = conversation.snapshot();
@@ -809,8 +812,29 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void share(@NonNull View at, long messageId, @NonNull String text) {
-        chatActions.onShare(at, messageId, text);
+    public void onAnswer(@NonNull AssistantThreadAdapter.Held held) {
+        chatActions.onAnswer(held);
+    }
+
+    @Override
+    public void askAbout(@NonNull String words) {
+        chatView.composer().quote(AssistantChatActions.quoted(words));
+    }
+
+    @Override
+    public void toggleThoughts(long messageId) {
+        staysPut = true;
+        chatView.toggleThoughts(messageId, this::render);
+        staysPut = false;
+    }
+
+    /** The answer being written has no row for them before its first word: they come at the chat's end, which is where they are read. */
+    @Override
+    public void onThoughts() {
+        long id = conversation.snapshot().generatingId;
+        if (id == 0L) return;
+        forceFollow = !chatView.openThoughts().contains(id);
+        chatView.toggleThoughts(id, this::render);
     }
 
     private void shareTerminal(@NonNull AssistantPopupCard.Anchor at) {
@@ -829,7 +853,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         renderShares();
     }
 
-    /** What stands beside the face until the answer has a word or a step: that the model loads, or it waits or thinks. */
+    /** What the empty field says of the answer being written: the step of its checklist, that it asks, or how it begins. */
+    @Nullable
+    private AssistantComposer.Work answerWork(@NonNull Conversation.Snapshot snap) {
+        if (snap.generatingId == 0L) return null;
+        AssistantJob.Step step = snap.job == null ? null : snap.job.plan();
+        String plan = step == null || step.command.trim().isEmpty() ? null : step.command.trim();
+        String[] at = plan == null ? new String[0] : AssistantPlanView.at(plan);
+        boolean asks = snap.job != null && snap.job.asks();
+        return new AssistantComposer.Work(at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]),
+            asks ? context.getString(R.string.assistant_work_asks) : plan != null ? AssistantPlanView.name(plan) : answerStatus(snap),
+            plan, !snap.liveThinking.trim().isEmpty(), asks ? 0L : snap.startedMs);
+    }
+
+    /** What an answer is at until it has a word or a step: its model loads, or it waits or thinks. */
     @NonNull
     private String answerStatus(@NonNull Conversation.Snapshot snap) {
         AssistantModelStatus.Snapshot model = snapshot;
@@ -892,10 +929,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         bot.setAsleep(botAsleep(kind));
         bot.setFieldFocused(screen.fieldFocused());
         long id = snap.generatingId;
+        bot.setWorking(id != 0L && (snap.job == null || !snap.job.asks()));
         if (id == 0L) {
             if (botRequestId != 0L) botRequestGone();
+            frown(answerNotice != null && answerNotice.error);
             return;
         }
+        frowns = false;
         if (id != botRequestId) {
             botRequestId = id;
             botLiveLength = 0;
@@ -913,6 +953,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
         botText(length);
     }
+
+    /** For as long as the field says that the answer failed. */
+    private void frown(boolean is) {
+        if (is) bot.setLook(BotDirector.Bearing.CONCERN);
+        else if (frowns) bot.setLook(null);
+        frowns = is;
+    }
+
+    private boolean frowns;
 
     /** Visible text of the running answer is {@code length} long: the first word ends the waiting, growth flaps the mouth. */
     void botText(int length) {
@@ -941,6 +990,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         // Another answer is being written by now: the face is with that one.
         if (botRequestId != 0L) return;
         botEndLook = null;
+        if (frowns) return;
         if (how == null) bot.setLook(null);
         else bot.showLook(how);
     }
@@ -1578,6 +1628,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         backTo = 0L;
         bot.endSpeech();
         bot.setLook(null);
+        frowns = false;
     }
 
     boolean chatsOpen() { return screen.chatsOpen(); }
@@ -1751,7 +1802,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateNotice();
         offerSummary();
         Conversation.Snapshot snap = conversation.snapshot();
-        if (!answerStatus(snap).equals(answerSays)) scheduleRender();
+        chatView.composer().setWork(answerWork(snap));
         updateFace(snap);
         conversation.setModelReady(AssistantModelPresenter.canAnswer(next));
     }

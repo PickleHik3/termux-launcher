@@ -77,6 +77,8 @@ public final class AssistantJob {
         final int plus, minus;
         /** What the file it changed was before; null where that is not kept. */
         @Nullable final Earlier earlier;
+        /** What it would delete, while it asks and where that can be counted. Not kept. */
+        @Nullable com.termux.app.assistant.agent.tools.Removal takes;
 
         private Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
              @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, @Nullable Risk risk, int at,
@@ -264,10 +266,12 @@ public final class AssistantJob {
         return new AssistantJob(next);
     }
 
-    /** The newest step waits for the user's word; {@code once}: for this step alone. */
+    /** The newest step waits for the user's word; {@code once}: for this step alone; {@code takes}: what it would delete. */
     @NonNull
-    AssistantJob lastAsks(boolean once) {
-        return lastBecame(State.ASKING, null, "", once);
+    AssistantJob lastAsks(boolean once, @Nullable com.termux.app.assistant.agent.tools.Removal takes) {
+        AssistantJob asks = lastBecame(State.ASKING, null, "", once);
+        if (asks != this) asks.last().takes = takes;
+        return asks;
     }
 
     /** The newest step moved on. */

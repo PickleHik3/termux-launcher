@@ -188,7 +188,7 @@ final class AssistantWorkView extends LinearLayout {
     private <T> void toggle(@NonNull Set<T> open, @NonNull T key) {
         if (row == null) return;
         if (!open.remove(key)) open.add(key);
-        inPlace.keep(row.key, () -> show(row, palette), false);
+        inPlace.keep(row.key, () -> show(row, palette));
     }
 
     /** What came of it, how many of the steps failed, and whether the rest is shown. */
@@ -513,7 +513,7 @@ final class AssistantWorkView extends LinearLayout {
                 each.setEllipsize(whole ? null : TextUtils.TruncateAt.MIDDLE);
                 if (step.kind == AssistantJob.Kind.AGENT) agent(each, all, work, step.failed(), p);
                 else if (step.builds() && !open) each.setText((i + 1) + "  " + all[i]);
-                else if (plan && open) each.setText(AssistantThreadAdapter.checklist(context, command, p));
+                else if (plan && open) each.setText(AssistantPlanView.steps(context, command, p, true));
                 else if (open && step.file() == null) AssistantAskView.words(step, each);
                 else each.setText(open || sans ? all[0] : AssistantWork.inShort(step.file() == null ? command : all[0]));
             }

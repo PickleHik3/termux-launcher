@@ -90,6 +90,12 @@
     <string name="assistant_pictures_most">Un message contient au plus %1$d images</string>
     <string name="assistant_pictures_coming">Une image est encore en cours de lecture</string>
     <string name="assistant_message_actions">Actions du message</string>
+    <string name="assistant_work_step">%1$s sur %2$s</string>
+    <string name="assistant_work_asks">Vous attend</string>
+    <string name="assistant_select_text">Sélectionner le texte</string>
+    <string name="assistant_ask_about">Poser une question dessus</string>
+    <string name="assistant_answer_actions">Actions pour cette réponse</string>
+    <string name="assistant_ask_takes">%1$s, %2$s</string>
     <string name="assistant_go_back">Revenir ici</string>
     <string name="assistant_share_answer">Partager cette réponse</string>
     <string name="assistant_export">Exporter le chat</string>
