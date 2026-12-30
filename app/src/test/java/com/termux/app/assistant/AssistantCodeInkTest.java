@@ -56,6 +56,12 @@ public class AssistantCodeInkTest {
         assertEquals("", read("brainfuck", "+-"));
     }
 
+    /** Where commands have prompts, the rest is what came of them: "total 4" is no program called total. */
+    @Test
+    public void whatCameOfACommandIsNoCommand() {
+        assertEquals("comment $ · name echo · comment $ · name ls", read("console", "Here:\n$ echo a \\\n    b\na b\n\n$ ls\ntotal 4"));
+    }
+
     @Test
     public void everyPrefixIsRead() {
         String code = "echo 'it' \"$HOME ${X\" | x \\\n--a=$(b) # `c` '''d''' /* e */ // f -- g\n";

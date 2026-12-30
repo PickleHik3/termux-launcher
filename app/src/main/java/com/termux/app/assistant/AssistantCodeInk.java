@@ -151,11 +151,19 @@ final class AssistantCodeInk {
         boolean shell = family == Family.SHELL;
         // In a shell: the next word is a program.
         boolean starts = true;
+        // Where commands have prompts, a line without one is what came of them.
+        boolean prompts = shell && (s.startsWith("$ ") || s.contains("\n$ ")), line = prompts;
         int i = 0, n = s.length();
         while (i < n) {
             char c = s.charAt(i);
+            if (line && !s.startsWith("$ ", i)) {
+                i = Math.min(n, lineEnd(s, i) + 1);
+                continue;
+            }
+            line = false;
             if (c == '\n') {
                 starts = i == 0 || s.charAt(i - 1) != '\\';
+                line = prompts && starts;
                 i++;
                 continue;
             }

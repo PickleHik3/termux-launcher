@@ -60,6 +60,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         @Nullable Integer inFront(@NonNull TerminalSession shell);
         /** The name of the shell that process {@code pid} is, with nothing given to run; null for a program. */
         @Nullable String shellAt(int pid);
+        /** The name of the shell at its prompt in {@code shell}'s terminal; null while anything runs there, from its start-up file too. */
+        @Nullable String promptOf(@NonNull TerminalSession shell);
         /** The user's terminals, the one they looked at last first. */
         @NonNull List<OpenTerminal> openTerminals();
         /** Draws {@code shell} in {@code slot}, at the slot's size; false when a Workspace has it. */
@@ -566,39 +568,42 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         Host host = hostRef.get();
         List<OpenTerminal> open = host == null ? new ArrayList<>() : host.openTerminals();
         TerminalSession last = open.isEmpty() ? null : open.get(0).shell;
-        boolean waits = last != null && shellInFront(host, last) != null;
-        TerminalSession shell = waits ? last : host == null || !host.shellsReady() ? null : host.createShell(false, null, null, null);
+        // One not seen since the launcher started has yet to start.
+        boolean starts = last != null && last.getEmulator() == null, there = starts || last != null && promptOf(host, last) != null;
+        TerminalSession shell = there ? last : host == null || !host.shellsReady() ? null : host.createShell(false, null, null, null);
         if (shell == null || !host.openInWorkspace(shell)) {
             // One nobody can go to is not left running.
-            if (shell != null && !waits) host.killShell(shell);
+            if (shell != null && !there) host.killShell(shell);
             instead.run();
             return;
         }
-        type(host, shell, command, instead, waits ? 0L : FRESH_PROMPT_MS);
+        type(host, shell, command, instead, there && !starts ? 0L : FRESH_PROMPT_MS);
     }
 
     /**
      * A shell says that it takes a paste as one piece when it stands at its prompt. So do programs, tmux in a start-up
-     * file for one, which hand the lines on one by one: who is in front is looked at each time, and last just before it.
+     * file for one, which hand the lines on one by one: it is looked at each time who is there, and last just before it.
      */
     private void type(@NonNull Host host, @NonNull TerminalSession shell, @NonNull String command, @NonNull Runnable instead, long left) {
         com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
-        String front = emulator == null || !shell.isRunning() ? null : shellInFront(host, shell);
-        boolean whole = front != null && emulator.isBracketedPasteMode();
-        if (!whole && left > 0L && shell.isRunning()) {
+        String name = promptOf(host, shell);
+        boolean whole = name != null && emulator.isBracketedPasteMode();
+        // What has taken the screen is there to stay.
+        boolean taken = emulator != null && emulator.isAlternateBufferActive();
+        if (!whole && !taken && left > 0L && shell.isRunning()) {
             main.postDelayed(() -> type(host, shell, command, instead, left - LOOK_MS), LOOK_MS);
-        } else if (front == null || command.indexOf('\n') >= 0 && !(whole && PASTES_WHOLE.contains(front))) {
+        } else if (name == null || command.indexOf('\n') >= 0 && !(whole && PASTES_WHOLE.contains(name))) {
             instead.run();
         } else {
             emulator.paste(command);
         }
     }
 
-    /** The name of the shell that is in front in {@code shell}'s terminal; null while a program is, or when that cannot be read. */
+    /** The name of the shell that stands at its prompt in {@code shell}'s terminal, null for none. No prompt is on a program's own screen. */
     @Nullable
-    private static String shellInFront(@NonNull Host host, @NonNull TerminalSession shell) {
-        Integer front = host.inFront(shell);
-        return front == null ? null : host.shellAt(front);
+    private static String promptOf(@NonNull Host host, @NonNull TerminalSession shell) {
+        com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
+        return emulator == null || !shell.isRunning() || emulator.isAlternateBufferActive() ? null : host.promptOf(shell);
     }
 
     /** Takes the chat's shell to a Workspace. Main thread. */

@@ -35,6 +35,10 @@ public class AssistantShellsTest {
         private boolean loaded, inFront;
         /** Its process group: 0 for the one the terminal started, another for one that opened in it. */
         private int self;
+        /** For what its start-up file runs, in its own group. */
+        private boolean busyInFile;
+        /** Not seen since the launcher started. */
+        private boolean unseen;
         /** Marks its prompts, and not when a command starts. */
         private boolean silentStarts;
         /** Killed by the page. */
@@ -180,6 +184,7 @@ public class AssistantShellsTest {
         @Override public void onColorsChanged() { }
 
         @Override public TerminalEmulator getEmulator() {
+            if (unseen) return null;
             if (emulator != null) started();
             return emulator;
         }
@@ -224,6 +229,10 @@ public class AssistantShellsTest {
         }
 
         @Nullable @Override public String shellAt(int pid) { return pid == 99 ? null : shellName != null ? shellName : bash != null && bash.fish ? "fish" : "bash"; }
+
+        @Nullable @Override public String promptOf(@NonNull TerminalSession shell) {
+            return ((Bash) shell).busyInFile ? null : shellAt(inFront(shell));
+        }
 
         @NonNull @Override public List<OpenTerminal> openTerminals() { return open; }
 
@@ -1232,15 +1241,45 @@ public class AssistantShellsTest {
         next.add(fresh);
         assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
         assertEquals("", fresh.line.toString());
-        assertEquals("nor is one line typed into it", "copied", typeAtPromptOf(fresh, "ls"));
+        next.add(fresh);
+        assertEquals("nor is one line typed into it", "copied", typeAtPrompt("ls"));
+        // Found on an emulator: bash gives what its start-up file runs no group of its own, so it looked like the shell.
+        fresh.inFront = false;
+        fresh.busyInFile = true;
+        next.add(fresh);
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        // Where the phone does not tell what a shell waits for, a program's own screen does.
+        fresh.busyInFile = false;
+        fresh.print("\033[?1049h");
+        next.add(fresh);
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        open.add(new OpenTerminal(fresh, "tmux", 1, null));
+        Bash other = new Bash(true, 0);
+        other.print(PASTES_WHOLE);
+        next.add(other);
+        assertEquals("typed", typeAtPrompt("ls"));
+        assertEquals("nor is it a prompt later on", "\033[200~ls\033[201~", other.line.toString());
         assertEquals("", fresh.line.toString());
         assertTrue(fresh.ran.isEmpty());
     }
 
-    private String typeAtPromptOf(Bash shell, String command) {
-        next.clear();
-        next.add(shell);
-        return typeAtPrompt(command);
+    /** After a restart a terminal starts when it is first gone to: that one is used, no second one opened beside it. */
+    @Test
+    public void aTerminalThatHasYetToStartIsWaitedFor() {
+        Bash last = new Bash(true, 0);
+        last.unseen = true;
+        open.add(new OpenTerminal(last, "bash", 1, null));
+        main().postDelayed(() -> last.unseen = false, 300L);
+        main().postDelayed(() -> last.print(PASTES_WHOLE), 900L);
+        assertEquals("typed", typeAtPrompt("ls"));
+        assertEquals("once it takes pastes", "\033[200~ls\033[201~", last.line.toString());
+        assertEquals(java.util.Collections.singletonList(last), wentTo);
+        assertTrue("no second one", asked.isEmpty());
+        assertTrue(!last.killed);
+    }
+
+    private static android.os.Handler main() {
+        return new android.os.Handler(android.os.Looper.getMainLooper());
     }
 
     /** What a dropped connection left on does not make a shell take several lines as one piece. */

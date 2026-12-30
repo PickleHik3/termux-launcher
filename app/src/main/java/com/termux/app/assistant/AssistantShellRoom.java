@@ -121,6 +121,12 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
         return ShellForeground.waitingShell(pid);
     }
 
+    @Override @Nullable
+    public String promptOf(@NonNull TerminalSession shell) {
+        Integer front = inFront(shell);
+        return front == null || ShellForeground.waitsForAProgram(front) ? null : shellAt(front);
+    }
+
     @Override @NonNull
     public List<OpenTerminal> openTerminals() {
         List<OpenTerminal> open = new ArrayList<>();

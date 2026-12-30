@@ -92,6 +92,20 @@ public final class ShellForeground {
         return waitingShell(Arrays.asList(line.split("\0")));
     }
 
+    /**
+     * Whether shell {@code pid} waits for something it runs. {@link #front} tells that too, but not of what its start-up
+     * file runs: bash gives that no group of its own, so tmux from there looks like the shell. False when it cannot be told.
+     */
+    public static boolean waitsForAProgram(int pid) {
+        String in = firstLine("/proc/" + pid + "/wchan");
+        return in != null && isWait(in);
+    }
+
+    /** Of the kernel's own names for where a process sleeps: bash waits in the first, zsh and mksh for the signal that it ended. */
+    static boolean isWait(@NonNull String in) {
+        return in.contains("do_wait") || in.contains("wait4") || in.contains("waitid") || in.contains("sigsuspend");
+    }
+
     @Nullable
     private static String firstLine(@NonNull String file) {
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
