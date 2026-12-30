@@ -71,6 +71,19 @@ public final class AgentCall {
         return new AgentCall(tool, args, "", false);
     }
 
+    /** The same, with a file in {@code folder} named as from there. */
+    @NonNull
+    AgentCall from(@NonNull java.io.File folder) {
+        String path = args.optString("path"), within = folder.getPath() + "/";
+        if (tool.isEmpty() || !path.startsWith(within) || path.length() == within.length()) return this;
+        JSONObject shorter = new JSONObject();
+        for (java.util.Iterator<String> keys = args.keys(); keys.hasNext(); ) {
+            String key = keys.next();
+            put(shorter, key, args.opt(key));
+        }
+        return of(tool, put(shorter, "path", path.substring(within.length())));
+    }
+
     /** {@code word} as a shell takes it for one. */
     @NonNull
     static String quoted(@NonNull String word) {

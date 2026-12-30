@@ -98,7 +98,7 @@ abstract class AgentWire {
 
     final void begin(@NonNull AgentHost host, @NonNull String id, @NonNull AgentCall call) {
         spoke = false;
-        host.begins(id, call);
+        host.begins(id, call.from(start.folder));
     }
 
     /** Whether anything was said since the last step. */

@@ -116,10 +116,10 @@ public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
     /** Which of them there are to give work to, once it is on. */
     private void showAgents(boolean on) {
         visible(KEY_INSTALLED, on);
-        SettingsValuePreference row = findPreference(KEY_INSTALLED);
+        Preference row = findPreference(KEY_INSTALLED);
         if (row == null || !on) return;
         List<String> there = OtherAgentSettings.installed();
-        row.setValue(there.isEmpty() ? getString(R.string.assistant_agents_none) : String.join(", ", there), false);
+        row.setSummary(there.isEmpty() ? getString(R.string.assistant_agents_none) : String.join(", ", there));
     }
 
     /** What it still needs, and what it may not use, once it is on. */

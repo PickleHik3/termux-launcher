@@ -37,7 +37,7 @@
             app:title="@string/assistant_agents_title"
             app:summary="@string/assistant_agents_line"
             app:persistent="false"/>
-        <com.termux.app.fragments.settings.SettingsValuePreference
+        <Preference
             app:key="assistant_agents_installed"
             app:title="@string/assistant_agents_installed"
             app:selectable="false"

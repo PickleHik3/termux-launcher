@@ -92,8 +92,8 @@ public class AssistantExperimentalPageTest {
         page = open();
         assertTrue(page.<SwitchPreferenceCompat>findPreference("assistant_agents").isChecked());
         assertTrue(shown(page, "assistant_agents_installed"));
-        SettingsValuePreference there = java.util.Objects.requireNonNull(page.findPreference("assistant_agents_installed"));
-        assertEquals("None", String.valueOf(there.getValue()));
+        androidx.preference.Preference there = java.util.Objects.requireNonNull(page.findPreference("assistant_agents_installed"));
+        assertEquals("None", String.valueOf(there.getSummary()));
     }
 
     /** Someone who switched the tools of that process off gets it for this, and not those tools back. */
