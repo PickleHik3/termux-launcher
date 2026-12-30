@@ -4,6 +4,8 @@
     <item name="assistant_block_kind" type="id" />
     <!-- Where the small face stands in the chat: a row keeps the room, the page draws it there. -->
     <item name="assistant_face_room" type="id" />
+    <!-- What the small face's bubble goes round where it holds more than the face. -->
+    <item name="assistant_face_ground" type="id" />
     <!-- The name of a bubble or card, by which it is found again after a change. -->
     <item name="assistant_piece" type="id" />
     <item name="assistant_code_state" type="id" />

@@ -126,9 +126,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     /** Where the words beside an icon begin, on a line with no card, dp. */
     private static final int BESIDE_ICON_DP = AssistantRail.WORDS_DP;
     /** The corners of a bubble, of a card's end, and of either where it stands close to the next of its answer, dp. */
-    private static final int BUBBLE_DP = 20, CARD_DP = 16, CLOSE_DP = 6;
+    static final int BUBBLE_DP = 20;
+    private static final int CARD_DP = 16, CLOSE_DP = 6;
     /** Between what stands close together, dp. */
     private static final int CLOSE_GAP_DP = 3;
+    /** Between an answer and what stands under it, the face at work or what can be done with it, dp: it ends where it was. */
+    private static final int UNDER_ANSWER_DP = 4;
     /** Around a bubble's words, dp. */
     private static final int WORDS_SIDE_DP = 14, WORDS_OVER_DP = 9;
     /** A card's icon, where it begins and the room after it, and where that puts the words, dp. */
@@ -136,6 +139,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         CARD_WORDS_DP = CARD_START_DP + CARD_ICON_DP + CARD_AFTER_ICON_DP;
     /** The room the small face stands in, dp. */
     static final int FACE_ROOM_WIDE_DP = 52, FACE_ROOM_HIGH_DP = 44;
+    /** The face's bubble stands this far within its row, over and under it, dp. */
+    static final int FACE_GROUND_IN_DP = 2;
     /** As many of a working answer's steps are shown. */
     private static final int LIVE_STEPS = 3;
     /** An app's icon on a summary's card, dp. */
@@ -375,7 +380,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         AssistantRows.Row row = list.get(position), above = list.get(position - 1);
         if (row.type == AssistantRows.Type.QUEUED && above.type == AssistantRows.Type.QUEUED) return 4;
         if (row.goesOn) return above.opensUnder ? 0 : CLOSE_GAP_DP;
-        if (row.type == AssistantRows.Type.TAIL) return 8;
+        if (row.type == AssistantRows.Type.TAIL) return above.type == AssistantRows.Type.USER ? 12 : UNDER_ANSWER_DP;
         return belongsToAbove(list, position) ? 8 : row.type == AssistantRows.Type.USER ? 16 : 12;
     }
 
@@ -727,7 +732,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             actionsRow.setGravity(Gravity.CENTER_VERTICAL);
             face = new View(context);
             face.setId(R.id.assistant_face_room);
-            actionsRow.addView(face, new LinearLayout.LayoutParams(AssistantUi.dp(context, FACE_ROOM_WIDE_DP), AssistantUi.dp(context, FACE_ROOM_HIGH_DP)));
+            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(AssistantUi.dp(context, FACE_ROOM_WIDE_DP), AssistantUi.dp(context, FACE_ROOM_HIGH_DP));
+            // Its bubble begins where the answer's does, and the first picture of a row without it a little further in.
+            fp.setMarginStart(AssistantUi.dp(context, 4));
+            actionsRow.addView(face, fp);
             stopped = AssistantUi.text(context);
             stopped.setText(R.string.assistant_stopped);
             stopped.setPaddingRelative(AssistantUi.dp(context, ANSWER_INSET_DP + 2), 0, AssistantUi.dp(context, 2), 0);
@@ -757,7 +765,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             ap.setMarginStart(-AssistantUi.dp(context, 4));
-            ap.topMargin = AssistantUi.dp(context, 4);
+            ap.topMargin = AssistantUi.dp(context, UNDER_ANSWER_DP);
             root.addView(actionsRow, ap);
             copy.setOnClickListener(v -> {
                 if (row != null) actions.copy(row.copies);
@@ -1691,13 +1699,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         TailHolder(@NonNull Context context, @NonNull InPlace inPlace, @NonNull Set<String> expanded) {
             super(new LinearLayout(context));
             this.expanded = expanded;
-            LinearLayout line = (LinearLayout) itemView;
+            LinearLayout line = new LinearLayout(context);
+            line.setId(R.id.assistant_face_ground);
+            ((LinearLayout) itemView).addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             View face = new View(context);
             face.setId(R.id.assistant_face_room);
-            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(AssistantUi.dp(context, FACE_ROOM_WIDE_DP), AssistantUi.dp(context, FACE_ROOM_HIGH_DP));
-            // The eyes' own edge stands under the bubbles'.
-            fp.setMarginStart(-AssistantUi.dp(context, 4));
-            line.addView(face, fp);
+            line.addView(face, new LinearLayout.LayoutParams(AssistantUi.dp(context, FACE_ROOM_WIDE_DP), AssistantUi.dp(context, FACE_ROOM_HIGH_DP)));
             says = new TextView(context) {
                 @Override
                 public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
@@ -1707,7 +1714,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             };
             says.setMinHeight(AssistantUi.dp(context, FACE_ROOM_HIGH_DP));
             says.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            says.setBackground(AssistantUi.lineRipple(context));
+            int in = AssistantUi.dp(context, FACE_GROUND_IN_DP);
+            says.setBackground(AssistantUi.ripple(context, new android.graphics.drawable.InsetDrawable(
+                AssistantUi.fill(android.graphics.Color.WHITE, AssistantUi.dp(context, BUBBLE_DP)), 0, in, 0, in)));
             says.setOnClickListener(v -> {
                 if (row == null || row.plan == null) return;
                 String key = key(row);
@@ -1734,8 +1743,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             says.setMaxLines(open ? Integer.MAX_VALUE : 1);
             says.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);
             // Its first line stands beside the middle of the face.
-            int over = Math.max(0, (AssistantUi.dp(context, FACE_ROOM_HIGH_DP) - says.getLineHeight()) / 2), side = AssistantUi.dp(context, 8);
-            says.setPaddingRelative(side, over, side, over);
+            int over = Math.max(0, (AssistantUi.dp(context, FACE_ROOM_HIGH_DP) - says.getLineHeight()) / 2), side = AssistantUi.dp(context, WORDS_SIDE_DP);
+            says.setPaddingRelative(AssistantUi.dp(context, 2), over, side, over);
             AssistantUi.setText(says, open ? checklist(context, r.plan.command.trim(), p) : plan ? r.plan.command.trim().split("\n", 2)[0] : r.text);
             says.setClickable(plan);
         }

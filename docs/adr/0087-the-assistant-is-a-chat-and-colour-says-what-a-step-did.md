@@ -18,6 +18,10 @@ three working mock-ups.
 2. **The face is large only on an empty page.** In a chat it is small and stands at the end of it: the sign that an
    answer is being written, then the first thing in the row under the answer, then the button back to the newest when
    that is out of view.
+   It stands on a bubble like the answer's: over a bright wallpaper seen through clear glass the face and "Thinking"
+   were lost. The bubble holds the words beside the face while an answer is written, and the face alone after that. It
+   belongs to the face (`AssistantChatFace`) and is drawn under the rows, so there is one of it, and it goes where the
+   face goes.
 3. **A step's ground says what it did** (`AssistantStepLook`): grey looked, blue made something, amber changed what was
    the user's, red lost something. The colour comes from the same judgement that decides whether a step asks (`Risk`).
    No words on the card say it: "just a red will be enough" (the developer). TalkBack says it, and the icon differs,

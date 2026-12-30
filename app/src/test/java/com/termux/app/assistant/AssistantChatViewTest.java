@@ -711,6 +711,72 @@ public class AssistantChatViewTest {
         assertTrue(work.listTop() >= AssistantChatView.readTopPx(work.chat.thread()) && work.listTop() < work.h / 2);
     }
 
+    /** Over a bright wallpaper the face and the words beside it were lost: they stand on a bubble, wherever the face is. */
+    @Test
+    public void theFaceStandsOnABubbleWithTheWordsBesideIt() {
+        Work work = new Work(4);
+        float d = work.chat.getResources().getDisplayMetrics().density;
+        android.graphics.RectF bubble = work.chat.face().bubble();
+        assertTrue("the empty page has none", bubble.isEmpty());
+        work.chat.showEmpty(false);
+        work.shows("Now.", false);
+        work.chat.followEnd();
+        work.lay();
+        View words = null;
+        for (TextView view : seen(work.chat.thread())) if (view.getText().toString().equals(work.line)) words = view;
+        assertEquals("it holds the step it is at", words.getWidth() + AssistantThreadAdapter.FACE_ROOM_WIDE_DP * d, bubble.width(), 1f);
+        assertEquals((AssistantThreadAdapter.FACE_ROOM_HIGH_DP - 2 * AssistantThreadAdapter.FACE_GROUND_IN_DP) * d, bubble.height(), 1f);
+        assertEquals(topOf(work.chat, words) + AssistantThreadAdapter.FACE_GROUND_IN_DP * d, bubble.top, 1f);
+        float middle = work.chat.face().view().getTranslationX() + work.chat.face().view().getWidth() / 2f, foot = bubble.bottom;
+        tap(work.chat, work.line);
+        work.lay();
+        assertTrue("and every step once they are open", bubble.height() > 3 * AssistantThreadAdapter.FACE_ROOM_HIGH_DP * d / 2f);
+        for (TextView view : seen(work.chat.thread())) if (view.getText().toString().startsWith("1/4\n")) view.performClick();
+        work.lay();
+        work.shows("Now. Done.", true);
+        work.chat.followEnd();
+        work.lay();
+        assertEquals("the face alone, once the answer is there", AssistantThreadAdapter.FACE_ROOM_WIDE_DP * d, bubble.width(), 1f);
+        assertEquals("where it stood", middle, work.chat.face().view().getTranslationX() + work.chat.face().view().getWidth() / 2f, 1f);
+        assertEquals(foot, bubble.bottom, 1f);
+        for (int i = 0; i < 6; i++) drag(work.chat.thread(), -200);
+        work.chat.face().frame(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+        assertTrue("out of view with its row: " + bubble + " of " + work.chat.thread().getHeight(), bubble.isEmpty() || bubble.top >= work.chat.thread().getHeight());
+    }
+
+    /** The words beside the face change at once; its bubble goes to their end, and from there on with the next ones. */
+    @Test
+    public void theBubbleGoesToTheEndOfItsWords() {
+        Work work = new Work(4);
+        AssistantChatFace face = work.chat.face();
+        work.chat.showEmpty(false);
+        work.shows("Now.", false);
+        work.chat.followEnd();
+        work.lay();
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class, "setDurationScale",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, 1f));
+        try {
+            long at = android.view.animation.AnimationUtils.currentAnimationTimeMillis() + 10_000L;
+            face.frame(at);
+            float was = face.bubble().right, foot = face.bubble().bottom;
+            work.job = ran(work.job, AssistantJob.Kind.PLAN, "2/4 Part 2, which has a good deal more to say for itself\n●\tPart 1", AssistantJob.State.DONE, "");
+            work.submit("Now.", false);
+            layout(work.chat, work.w, work.h);
+            face.frame(at + 100L);
+            assertEquals("it sets out from where it ended", was, face.bubble().right, 1f);
+            face.frame(at + 180L);
+            float half = face.bubble().right;
+            face.frame(at + 100L + AssistantChatFace.STEP_MS);
+            float end = face.bubble().right;
+            assertTrue("on its way: " + was + " " + half + " " + end, half > was + 5f && half < end - 5f);
+            face.frame(at + 1000L);
+            assertEquals(end, face.bubble().right, .01f);
+            assertEquals(foot, face.bubble().bottom, 1f);
+        } finally {
+            org.robolectric.shadows.ShadowValueAnimator.reset();
+        }
+    }
+
     /** An answer at work with a checklist, in a chat longer than its page. */
     private static final class Work {
         final AssistantChatView chat = attached();

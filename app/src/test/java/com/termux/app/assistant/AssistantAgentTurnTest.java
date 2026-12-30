@@ -136,6 +136,8 @@ public class AssistantAgentTurnTest {
         assertEquals("the call itself goes on", AssistantJob.State.RUNNING, turn.job().steps.get(0).state);
         assertEquals(AssistantJob.State.DONE, turn.job().steps.get(1).state);
         assertEquals(AssistantJob.State.REFUSED, turn.job().steps.get(2).state);
+        assertEquals("its card is red", Risk.DESTRUCTIVE, turn.job().steps.get(1).risk);
+        assertEquals("also once it worked in a terminal", Risk.DESTRUCTIVE, turn.job().worksIn(1, "tests", 3).steps.get(1).risk);
         assertTrue(!turn.asksWithin());
 
         // Nobody answers, and the command ends meanwhile.

@@ -142,7 +142,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             try {
                 become(job -> {
                     at[0] = job.steps.size();
-                    return job.with(line, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, saidChars, false);
+                    return job.with(line, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, risk, saidChars, false);
                 });
                 approvals.open(messageId, at[0] + 1);
                 become(job -> job.lastAsks(once));

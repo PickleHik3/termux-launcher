@@ -275,7 +275,7 @@ final class AssistantChatView extends LinearLayout {
                 }
             }
         });
-        face = new AssistantChatFace(this, sheet, new AssistantChatFace.Chat() {
+        face = new AssistantChatFace(this, thread, sheet, new AssistantChatFace.Chat() {
             @Override public boolean large(@NonNull AssistantChatFace.Place out) {
                 if (sheet.cellPx() == 0f) return false;
                 out.stand(getWidth() / 2f, sheet.faceY(), sheet.cellPx(), 1f, 1f);
@@ -733,7 +733,7 @@ final class AssistantChatView extends LinearLayout {
         // Light ink on a dark page shows at less than dark ink on a light one.
         boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > 0.5;
         sheet.setColors(androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, lightInk ? 26 : 33), p.primary);
-        face.setColors(p.onSurfaceVariant, p.primary);
+        face.setColors(p.onSurfaceVariant, p.primary, p.bubble);
         AssistantUi.tint(jump, p.onSecondaryContainer);
         GradientDrawable disc = AssistantUi.disc(p.secondaryContainer);
         disc.setStroke(AssistantUi.dp(this, 1), p.outlineVariant);

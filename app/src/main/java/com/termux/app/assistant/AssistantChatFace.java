@@ -1,6 +1,8 @@
 package com.termux.app.assistant;
 
 import android.animation.ValueAnimator;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.View;
 import android.view.animation.Interpolator;
@@ -8,6 +10,7 @@ import android.view.animation.PathInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.app.assistant.face.BotDirector;
@@ -17,7 +20,8 @@ import com.termux.app.assistant.face.DotSheetView;
 /**
  * Where the face is. On the empty page it is the sheet's, large. In a chat it is small: on the row that keeps
  * room for it, or on the way back to the newest once that row is scrolled away. It goes from one of these to
- * the next and is never in two of them.
+ * the next and is never in two of them. On a row it stands on a bubble, with the words beside it, so both are read
+ * over any wallpaper; that goes with it, under the rows.
  *
  * <p>Read before each frame, once everything is laid out and moved: it goes with its row whatever moves that.
  */
@@ -38,11 +42,20 @@ final class AssistantChatFace {
         void shown(@NonNull RectF out);
     }
 
-    /** A place for the face. */
+    /** A place for the face, and how far its bubble reaches from its middle; nowhere, for none. */
     static final class Place {
         float x, y, cell, alpha, head;
+        float left, top, right, bottom;
+
+        void reach(float left, float top, float right, float bottom) {
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+        }
 
         void stand(float x, float y, float cell, float alpha, float head) {
+            reach(0f, 0f, 0f, 0f);
             this.x = x;
             this.y = y;
             this.cell = cell;
@@ -52,11 +65,14 @@ final class AssistantChatFace {
 
         private void set(@NonNull Place p) {
             stand(p.x, p.y, p.cell, p.alpha, p.head);
+            reach(p.left, p.top, p.right, p.bottom);
         }
 
         private void between(@NonNull Place a, @NonNull Place b, float t) {
             stand(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.cell + (b.cell - a.cell) * t,
                 a.alpha + (b.alpha - a.alpha) * t, a.head + (b.head - a.head) * t);
+            reach(a.left + (b.left - a.left) * t, a.top + (b.top - a.top) * t, a.right + (b.right - a.right) * t,
+                a.bottom + (b.bottom - a.bottom) * t);
         }
     }
 
@@ -75,6 +91,7 @@ final class AssistantChatFace {
     private static final float JUMP_CELL_DP = 1.7f;
 
     private final AssistantChatView host;
+    private final RecyclerView thread;
     private final Chat chat;
     private final DotSheetView sheet;
     private final ChatFaceView face;
@@ -90,9 +107,16 @@ final class AssistantChatFace {
     private boolean inChat, covered;
     /** The next place is taken without going there: another chat, or the page only just came. */
     private boolean jumps = true;
+    /** The bubble, in the thread's px, and what it is drawn with. */
+    private final RectF bubble = new RectF(), wasBubble = new RectF();
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** How far from the face's middle the bubble ends. When the words in it change it goes to their end from there. */
+    private float end, endFrom, endTo;
+    private long endSince;
 
-    AssistantChatFace(@NonNull AssistantChatView host, @NonNull DotSheetView sheet, @NonNull Chat chat) {
+    AssistantChatFace(@NonNull AssistantChatView host, @NonNull RecyclerView thread, @NonNull DotSheetView sheet, @NonNull Chat chat) {
         this.host = host;
+        this.thread = thread;
         this.chat = chat;
         this.sheet = sheet;
         density = host.getResources().getDisplayMetrics().density;
@@ -102,10 +126,19 @@ final class AssistantChatFace {
         int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
         face.measure(any, any);
         face.layout(0, 0, face.getMeasuredWidth(), face.getMeasuredHeight());
+        thread.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                if (bubble.isEmpty()) return;
+                float round = Math.min(AssistantThreadAdapter.BUBBLE_DP * density, bubble.height() / 2f);
+                canvas.drawRoundRect(bubble, round, round, paint);
+            }
+        });
     }
 
-    void setColors(int plain, int accent) {
+    void setColors(int plain, int accent, int ground) {
         face.setColors(plain, accent);
+        paint.setColor(ground);
+        thread.invalidate();
     }
 
     void bind(@Nullable BotDirector d) {
@@ -150,8 +183,37 @@ final class AssistantChatFace {
 
     /** Before every frame, with everything laid out and moved. */
     void frame(long time) {
-        if (host.isShown()) place(time);
-        else jumps = true;
+        if (!host.isShown()) {
+            jumps = true;
+            return;
+        }
+        boolean stays = jumps || !ValueAnimator.areAnimatorsEnabled();
+        place(time);
+        ground(time, stays);
+    }
+
+    /** The bubble round the face as that is drawn now; {@code stays}: it ends where its words do at once. */
+    private void ground(long time, boolean stays) {
+        if (spot == Spot.NONE || spot == Spot.LARGE && since == 0L) {
+            bubble.setEmpty();
+            end = endTo = 0f;
+        } else {
+            if (Math.abs(to.right - endTo) >= 1f) {
+                endFrom = end;
+                endTo = to.right;
+                endSince = stays ? 0L : Math.max(1L, time);
+            }
+            float t = endSince == 0L ? 1f : Math.min(1f, (time - endSince) / (STEP_MS * pace()));
+            if (t < 1f) host.postInvalidateOnAnimation();
+            else endSince = 0L;
+            end = endFrom + (endTo - endFrom) * CURVE.getInterpolation(t);
+            middleOf(thread);
+            float x = now.x - at[0] + thread.getWidth() / 2f, y = now.y - at[1] + thread.getHeight() / 2f;
+            bubble.set(x + now.left, y + now.top, x + end, y + now.bottom);
+        }
+        if (bubble.equals(wasBubble)) return;
+        wasBubble.set(bubble);
+        thread.invalidate();
     }
 
     private void place(long time) {
@@ -196,10 +258,20 @@ final class AssistantChatFace {
             middleOf(room);
             chat.shown(shown);
             float half = room.getHeight() / 2f, seen = Math.min(shown.bottom - at[1], at[1] - shown.top) / half;
-            if (seen > 0f) {
+            // Its bubble is seen as long as any of the row is.
+            if (seen > -1f) {
                 key = row.getTag(R.id.assistant_face_room);
                 if (key == null) key = row;
-                to.stand(at[0], at[1], ChatFaceView.CELL_DP * density, Math.min(1f, seen), 0f);
+                to.stand(at[0], at[1], ChatFaceView.CELL_DP * density, Math.max(0f, Math.min(1f, seen)), 0f);
+                View ground = row.findViewById(R.id.assistant_face_ground);
+                if (ground == null) ground = room;
+                float x = at[0], y = at[1], in = AssistantThreadAdapter.FACE_GROUND_IN_DP * density;
+                middleOf(ground);
+                // While the row opens or closes, its lower end is not where it is laid out.
+                android.graphics.Rect cut = row.getClipBounds();
+                float gone = cut == null || ground == room ? 0f : Math.max(0f, row.getHeight() - cut.bottom);
+                to.reach(at[0] - ground.getWidth() / 2f - x, at[1] - ground.getHeight() / 2f + in - y,
+                    at[0] + ground.getWidth() / 2f - x, at[1] + ground.getHeight() / 2f - in - gone - y);
                 return Spot.ROW;
             }
         }
@@ -234,4 +306,8 @@ final class AssistantChatFace {
 
     @androidx.annotation.VisibleForTesting
     @NonNull ChatFaceView view() { return face; }
+
+    /** The bubble it stands on, in the thread's px; empty for none. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull RectF bubble() { return bubble; }
 }

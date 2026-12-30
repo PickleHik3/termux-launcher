@@ -265,7 +265,7 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, workspace, pane, step.usersOwn, step.once,
-            step.kind, step.at, step.shown, step.startedMs, step.tookMs));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs));
         return new AssistantJob(next);
     }
 
