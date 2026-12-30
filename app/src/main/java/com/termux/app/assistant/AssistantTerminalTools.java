@@ -431,7 +431,7 @@ final class AssistantTerminalTools {
         }
         if (output.trim().isEmpty()) output = "(no output)";
         if (result.running) return output + "\n(still running)";
-        return result.exitCode == null ? output : output + "\n(exit code " + result.exitCode + ")";
+        return result.exitCode == null ? output : output + "\n(exit code " + result.exitCode + (result.closed ? ", and the terminal closed with it)" : ")");
     }
 
     /** What is typed for {@code text}: a named key's bytes, or the text and Enter. */

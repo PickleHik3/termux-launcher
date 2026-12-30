@@ -122,9 +122,11 @@ public final class NamedTerminals {
         // Whoever waited for it was stopped, by the user or by its time: what a chat runs stops with it.
         if (result.running && !start && owner > 0 && gone.getAsBoolean()) shells.interrupt(owner, pane);
         AssistantShells.Seen seen = shells.seen(owner, pane);
-        if (result.problem != null && !(result.closed && seen == null)) return problem(name, result);
-        // "exit 3" ends the shell as well, and nobody is left to say with what.
-        if (result.problem != null || seen == null) return answer(name, "closed", 0, "", name + " closed when it ended");
+        if (result.problem != null && !result.closed) return problem(name, result);
+        if (result.closed || seen == null) {
+            AssistantTerminal.Result ending = result.closed ? null : shells.goneWith(owner, name);
+            return closed(name, ending == null ? result : ending);
+        }
         String in = opened || cwd == null || same(cwd, seen.cwd) ? "" : ", in " + home(seen.cwd);
         String printed = cut(shells.printedBy(owner, pane, READ_LINES), name);
         if (!result.running) return ended(name, seen, printed, start ? name + " ended at once: " : "", in);
@@ -137,10 +139,18 @@ public final class NamedTerminals {
                         @NonNull BooleanSupplier gone) throws JSONException {
         long owner = owner(caller);
         int pane = shells.paneCalled(owner, name);
-        if (pane < 0) return none(owner, name);
-        AssistantShells.Came came = shells.awaitCalled(owner, pane, text, waitMs, gone);
-        AssistantShells.Seen seen = shells.seen(owner, pane);
-        if (came == AssistantShells.Came.GONE || seen == null) return answer(name, "closed", 0, "", name + " closed");
+        AssistantShells.Came came = pane < 0 ? AssistantShells.Came.GONE : shells.awaitCalled(owner, pane, text, waitMs, gone);
+        AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
+        if (came == AssistantShells.Came.GONE || seen == null) {
+            AssistantTerminal.Result ending = shells.goneWith(owner, name);
+            if (ending == null) return pane < 0 ? none(owner, name) : closed(name, AssistantTerminal.Result.closed());
+            if (text == null) return closed(name, ending);
+            for (String line : ending.output.split("\n")) {
+                if (line.contains(text)) return answer(name, "said", 0, line, name + " printed it, and is closed");
+            }
+            return answer(name, "closed", 1, cut(ending.output, name), name + " closed without printing that"
+                + (ending.exitCode == null ? "" : ": exit " + ending.exitCode));
+        }
         String printed = shells.printedBy(owner, pane, READ_LINES);
         if (came == AssistantShells.Came.SAID && text != null) {
             for (String line : printed.split("\n")) {
@@ -162,8 +172,12 @@ public final class NamedTerminals {
         long owner = owner(caller);
         int pane = shells.paneCalled(owner, name);
         AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
-        if (seen == null) return none(owner, name);
         int most = Math.max(1, Math.min(READ_LINES_MOST, lines <= 0 ? READ_LINES : lines));
+        AssistantTerminal.Result ending = seen == null ? shells.goneWith(owner, name) : null;
+        if (ending != null && ending.exitCode != null) {
+            return answer(name, "closed", 0, last(ending.output, most, READ_CHARS), "exit " + ending.exitCode + "; " + name + " is closed");
+        }
+        if (seen == null) return none(owner, name);
         return answer(name, state(seen), 0, last(shells.printedBy(owner, pane, most), most, READ_CHARS), how(seen));
     }
 
@@ -302,6 +316,15 @@ public final class NamedTerminals {
     private static Answer answer(@NonNull String name, @NonNull String state, int exit, @NonNull String text, @NonNull String note) throws JSONException {
         return new Answer(null, exit, text, note, new JSONObject().put("ok", true).put("name", name).put("state", state)
             .put("output", text).put("note", note));
+    }
+
+    /** The command took its terminal along, or somebody closed it. */
+    @NonNull
+    private static Answer closed(@NonNull String name, @NonNull AssistantTerminal.Result ending) throws JSONException {
+        if (ending.exitCode == null) return answer(name, "closed", REFUSED, "", name + " was closed, and how its command ended is not known");
+        Answer answer = answer(name, "closed", ending.exitCode, cut(ending.output, name), "exit " + ending.exitCode + "; " + name + " is closed");
+        answer.fields.put("exit", ending.exitCode.intValue());
+        return answer;
     }
 
     @NonNull

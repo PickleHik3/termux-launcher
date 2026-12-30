@@ -39,6 +39,10 @@ public class AssistantShellsTest {
         private boolean silentStarts;
         /** Killed by the page. */
         private boolean killed;
+        private int status;
+
+        @Override public synchronized int getExitStatus() { return status; }
+
         /** What runs has a question, and ends with the answer. */
         private boolean asking;
         /** Its start-up file runs until then; what is typed meanwhile is echoed and waits. */
@@ -128,6 +132,12 @@ public class AssistantShellsTest {
                 if (command.startsWith("serve")) {
                     inFront = true;
                     print("serving on 3000\r\n");
+                    return;
+                }
+                if (command.startsWith("exit ")) {
+                    status = Integer.parseInt(command.substring(5));
+                    print("bye\r\nexit\r\n[Process completed (code " + status + ") - press Enter]");
+                    killed = true;
                     return;
                 }
                 if (command.startsWith("ask")) {
@@ -312,6 +322,33 @@ public class AssistantShellsTest {
         assertEquals(0, named.stop("assistant-1", "web").exit);
         assertTrue(started.get(0).killed);
         assertEquals("no_such_terminal", named.read("assistant-1", "web", 0).code);
+    }
+
+    /** An agent must not read a failure as a success because the shell went with it. */
+    @Test
+    public void aCommandThatEndsItsShellStillGivesItsCode() throws Exception {
+        ready(4);
+        NamedTerminals.Answer left = named("assistant-1", "tests", "exit 4", false);
+        assertEquals(4, left.exit);
+        assertEquals("bye", left.text.trim());
+        assertEquals("exit 4; tests is closed", left.note);
+        assertEquals("whoever comes later is told as well", 4, named.await("assistant-1", "tests", null, 1_000, () -> false).exit);
+        assertEquals("bye", named.await("assistant-1", "tests", "by", 1_000, () -> false).text.trim());
+        assertEquals("not a success", 1, named.await("assistant-1", "tests", "passed", 1_000, () -> false).exit);
+        assertEquals("bye", named.read("assistant-1", "tests", 0).text.trim());
+        assertEquals("another chat never had it", "no_such_terminal", named.await("assistant-2", "tests", null, 1_000, () -> false).code);
+        assertEquals("and the name is free again", 0, named("assistant-1", "tests", "fail 0", false).exit);
+        assertEquals("ran fail 0", named.read("assistant-1", "tests", 0).text.trim());
+
+        started.get(1).status = -9;
+        started.get(1).killed = true;
+        assertEquals("it had ended before the terminal closed", 0, named.await("assistant-1", "tests", null, 1_000, () -> false).exit);
+        assertEquals("web is running", named("assistant-1", "web", "serve", true).note);
+        started.get(2).status = -9;
+        started.get(2).killed = true;
+        assertEquals("killed at work", 137, named.await("assistant-1", "web", null, 1_000, () -> false).exit);
+        String told = AssistantTerminalTools.told(shells.run(1, 0, "exit 3", 5_000, () -> false));
+        assertTrue(told, told.endsWith("(exit code 3, and the terminal closed with it)"));
     }
 
     @Test

@@ -287,7 +287,59 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     /** A pane that was closed keeps its number alone: its terminal holds all it ever printed. */
     private void forgetClosed() {
-        for (List<Shell> all : panes.values()) all.replaceAll(each -> each != null && each.session.isRunning() ? each : null);
+        for (Map.Entry<Long, List<Shell>> owned : panes.entrySet()) {
+            owned.getValue().replaceAll(each -> {
+                if (each == null || each.session.isRunning()) return each;
+                if (each.name != null) endings.put(owned.getKey() + " " + each.name, closing(each, ENDING_ROWS));
+                return null;
+            });
+        }
+    }
+
+    /** How the newest terminals with a name went that closed by themselves, by owner and name: whoever waits for one asks later. */
+    private final Map<String, Result> endings = new java.util.LinkedHashMap<String, Result>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Result> eldest) {
+            return size() > 16;
+        }
+    };
+
+    /** How the terminal went that {@code owner} called {@code name}; null when it is there, or never was. */
+    @Nullable
+    Result goneWith(long owner, @NonNull String name) {
+        return onMain(() -> {
+            forgetClosed();
+            return endings.get(owner + " " + name);
+        });
+    }
+
+    /** What is kept of what those printed. */
+    private static final int ENDING_ROWS = 100;
+
+    /**
+     * What the last command of a shell that has ended printed, its last {@code rows} rows, and its exit code: the
+     * shell's own where the command took it along, as "exit 4" does.
+     */
+    @NonNull
+    private Result closing(@NonNull Shell shell, int rows) {
+        Result how = onMain(() -> {
+            if (shell.takenBack) return Result.takenBack();
+            TerminalEmulator emulator = shell.session.getEmulator();
+            if (emulator == null || shell.command == null || shell.began == null || shell.session.isRunning()) return Result.closed();
+            // It closed later, at its prompt.
+            boolean ended = lookNow(shell).endedSince(shell.began) && emulator.getLastCommandExitCode() != TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN;
+            int code = ended ? emulator.getLastCommandExitCode() : shell.session.getExitStatus();
+            String text = "";
+            try {
+                text = AssistantShellText.output(emulator, shell.command, ended, shell.began.marks, shell.began.words(), rows);
+            } catch (RuntimeException e) {
+                // Its window has gone, and the text with it: the code is what counts.
+                android.util.Log.w("AssistantShells", "No text left of a closed terminal: " + e);
+            }
+            // The terminal's own word on it, and bash's.
+            if (!ended) text = text.replaceFirst("\\s*\\[Process completed[^\\]]*\\]\\s*$", "").replaceFirst("(^|\\n)(exit|logout)\\s*$", "");
+            return Result.closedWith(text, code < 0 ? 128 - code : code);
+        });
+        return how == null ? Result.closed() : how;
     }
 
     @Override
@@ -492,6 +544,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         AssistantShown last = shown.remove(chatId);
         if (last != null) last.drop();
         List<Shell> named = panes.remove(chatId);
+        endings.keySet().removeIf(key -> key.startsWith(chatId + " "));
         Host host = hostRef.get();
         // What the user took to a Workspace is theirs, as the panes set up there are.
         if (named != null && host != null) {
@@ -707,7 +760,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         while (true) {
             boolean slept = sleep(LOOK_MS);
             AssistantCommandEnd.Look is = look(shell);
-            if (is == null || !is.alive) return shell.takenBack ? Result.takenBack() : Result.closed();
+            if (is == null || !is.alive) return closing(shell, PRINTED_ROWS);
             switch (end.at(is, now())) {
                 case ENDED:
                     if (is.refused(before, command)) {
@@ -807,7 +860,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @NonNull
     private Result screen(@NonNull Shell shell, @NonNull java.util.function.Function<TerminalEmulator, String> text) {
         AssistantCommandEnd.Look is = look(shell);
-        if (is == null || !is.alive) return shell.takenBack ? Result.takenBack() : Result.closed();
+        if (is == null || !is.alive) return closing(shell, PRINTED_ROWS);
         AssistantCommandEnd.Look going = shell.going;
         if (going != null && !is.busy() && (!is.marks || is.endedSince(going))) ended(shell);
         String found = onMain(() -> text.apply(shell.session.getEmulator()));
@@ -1119,6 +1172,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             full.add(owner);
             return null;
         }
+        endings.remove(owner + " " + name);
         Shell shell = new Shell(session, own);
         shell.name = shell.workspace = name;
         shell.names.add(name);

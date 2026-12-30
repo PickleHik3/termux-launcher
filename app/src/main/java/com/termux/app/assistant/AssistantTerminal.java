@@ -24,7 +24,7 @@ interface AssistantTerminal {
         final boolean running;
         /** Why nothing could be done, in words for the model; null when it was. */
         @Nullable final String problem;
-        /** The terminal closed under the command: it ran, unlike with every other {@link #problem}. */
+        /** The terminal closed under the command: it ran, unlike with every {@link #problem}. */
         final boolean closed;
 
         Result(@NonNull String output, @Nullable Integer exitCode, boolean running) {
@@ -48,6 +48,12 @@ interface AssistantTerminal {
         @NonNull
         static Result closed() {
             return new Result("", null, false, "The terminal closed.", true);
+        }
+
+        /** The same where its last words are known: the command took the shell along, as {@code exit 4} does. */
+        @NonNull
+        static Result closedWith(@NonNull String output, int exitCode) {
+            return new Result(output, exitCode, false, null, true);
         }
 
         /** The user no longer shares the terminal: what runs there runs on, unread. */
