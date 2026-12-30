@@ -67,6 +67,7 @@ public class OtherAgentsTest {
     /** What it was sent, a request each: every message's role and words. */
     private final List<List<String>> sent = new CopyOnWriteArrayList<>();
     private final List<String> asked = new CopyOnWriteArrayList<>();
+    private final java.util.Set<String> questions = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final List<String> ended = new CopyOnWriteArrayList<>();
     private volatile AssistantApprovals.Answer word = AssistantApprovals.Answer.RUN;
     private volatile ApprovalMode mode = ApprovalMode.AUTO;
@@ -113,7 +114,8 @@ public class OtherAgentsTest {
             @Override public void onMessageChanged(long chatId, long messageId) {
                 AssistantJob job = engine.liveJob(messageId);
                 if (job == null || !job.asks()) return;
-                asked.add(chatId + " " + job.last().command);
+                // It is told of more than once while it waits.
+                if (questions.add(messageId + " " + job.steps.size())) asked.add(chatId + " " + job.last().command);
                 if (word != null) approvals.answer(messageId, job.steps.size(), word);
             }
 

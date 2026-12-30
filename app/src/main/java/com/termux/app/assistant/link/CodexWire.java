@@ -175,7 +175,7 @@ final class CodexWire extends AgentWire {
                     items.put(id, calls);
                 }
                 begins(id, calls, host);
-                for (int i = 0; i < calls.size(); i++) if (host.refuses(id + "#" + i, calls.get(i)) != null) return json("decision", "decline");
+                for (int i = 0; i < calls.size(); i++) if (refused(host, id + "#" + i, calls.get(i)) != null) return json("decision", "decline");
                 return json("decision", "accept");
             case "item/permissions/requestApproval":
                 return json("permissions", new JSONObject(), "scope", "turn");

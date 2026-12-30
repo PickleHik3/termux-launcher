@@ -142,7 +142,7 @@ final class PiWire extends AgentWire {
             String id = text(step, "id"), tool = text(step, "tool");
             JSONObject input = in(step, "input");
             begins(id, tool, input, host);
-            yes = host.refuses(id, call(tool, input)) == null;
+            yes = refused(host, id, call(tool, input)) == null;
         } catch (JSONException e) {
             // What cannot be read is not allowed.
         }

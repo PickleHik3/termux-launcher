@@ -101,6 +101,12 @@ abstract class AgentWire {
         host.begins(id, call.from(start.folder));
     }
 
+    /** Why it may not do that, null when it may; see {@link AgentHost#refuses}. */
+    @Nullable
+    final String refused(@NonNull AgentHost host, @NonNull String id, @NonNull AgentCall call) {
+        return host.refuses(id, call.from(start.folder));
+    }
+
     /** Whether anything was said since the last step. */
     final boolean spoke() {
         return spoke;

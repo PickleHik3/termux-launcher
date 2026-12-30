@@ -134,7 +134,7 @@ final class ClaudeWire extends AgentWire {
         JSONObject input = in(request, "input");
         String step = request.optString("tool_use_id"), tool = request.optString("tool_name");
         begins(step, tool, input, host);
-        String refused = host.refuses(step, call(tool, input));
+        String refused = refused(host, step, call(tool, input));
         JSONObject answer = refused == null ? json("behavior", "allow", "updatedInput", input) : json("behavior", "deny", "message", refused);
         out.send(json("type", "control_response", "response", json("subtype", "success", "request_id", id, "response", answer)));
     }

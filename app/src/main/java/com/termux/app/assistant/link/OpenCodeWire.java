@@ -202,7 +202,7 @@ final class OpenCodeWire extends AgentWire {
         JSONObject of = in(about, "toolCall");
         String id = text(of, "toolCallId");
         if (!begun.contains(id)) begins(id, call(text(of, "kind"), text(of, "title"), in(of, "rawInput")), host);
-        boolean yes = host.refuses(id, calls.get(id)) == null;
+        boolean yes = refused(host, id, calls.get(id)) == null;
         if (yes) allowed.add(id);
         else refused = true;
         if (interrupted) return json("outcome", "cancelled");

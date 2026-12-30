@@ -70,7 +70,7 @@ public class AgentLinkTest {
 
         private static String said(AgentCall call) {
             return call.tool + " " + (call.tool.equals("bash") ? call.args.optString("command")
-                : call.args.optString("path").replaceAll(".*/", "") + (call.args.has("content") ? " " + call.args.optString("content").replace("\n", "|") : ""));
+                : call.args.optString("path") + (call.args.has("content") ? " " + call.args.optString("content").replace("\n", "|") : ""));
         }
     }
 
