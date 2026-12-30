@@ -95,10 +95,28 @@ public class PhoneRulesTest {
 
     @Test
     public void aPlaceInAPictureIsJudgedByItsWords() {
-        assertEquals(Effect.SENDS, rules.press("", "Send", CHAT, Effect.NONE));
-        assertEquals("the app's own word", Effect.BUYS, rules.press("Pay now", "Continue", CHAT, Effect.NONE));
-        assertEquals(Effect.NONE, rules.press("Stopwatch", "Stopwatch", CHAT, Effect.NONE));
-        assertEquals(Effect.SETS, rules.press("Stopwatch", "Stopwatch", SETTINGS, Effect.NONE));
+        assertEquals(Effect.BUYS, rules.press("Pay now", CHAT, Effect.NONE));
+        assertEquals(Effect.NONE, rules.press("Stopwatch", CHAT, Effect.NONE));
+        assertEquals(Effect.SETS, rules.press("Stopwatch", SETTINGS, Effect.NONE));
+    }
+
+    @Test
+    public void theModelsWordCanOnlyAddAQuestion() {
+        assertEquals(Effect.SENDS, rules.said("send", ""));
+        assertEquals("nearly the word", Effect.BUYS, rules.said("buys", ""));
+        assertEquals("by what it calls the thing", Effect.DELETES, rules.said("nothing", "Delete chat"));
+        assertEquals(Effect.NONE, rules.said("nothing", "Photos"));
+    }
+
+    /** What stands on the card of a question is what goes out. */
+    @Test
+    public void whatIsSentIsAllThatIsWrittenButNoBrowsersAddress() throws Exception {
+        assertEquals("hello there", rules.written(screen("a", node("EditText", "e", "https://example.org/a/long/address", "hint", "Search or type URL"),
+            node("EditText", "ef", "hello there", "hint", "Your message"))));
+        assertEquals("See you at five\nanna@example.org\nDinner", rules.written(screen("a", node("EditText", "e", "anna@example.org", "hint", "To"),
+            node("EditText", "e", "Dinner", "hint", "Subject"), node("EditText", "ef", "See you at five", "hint", "Compose"), node("EditText", "ep", "hunter2"))));
+        assertEquals("a nameless button beside an address sends nothing", Effect.NONE,
+            press(CHAT, Effect.NONE, node("View", "c", ""), node("EditText", "e", "example.org", "id", "url_bar")));
     }
 
     @Test

@@ -127,9 +127,16 @@ public final class PhoneScreen {
         return best == null || best.pressed() || best.in < 0 ? best : nodes.get(best.in);
     }
 
-    /** What {@code node} is called: its own words, else those inside it, else the app's name for it. */
+    /** What {@code node} is called: what it says, else the app's name for it. */
     @NonNull
     String label(@NonNull Node node) {
+        String says = says(node);
+        return says.isEmpty() ? node.id.replace('_', ' ') : says;
+    }
+
+    /** What a user reads of it: its own words, else those inside it; "" for none. */
+    @NonNull
+    String says(@NonNull Node node) {
         String own = words(node);
         StringBuilder all = new StringBuilder(own);
         if (node.pressed() || node.switches()) {
@@ -138,7 +145,6 @@ public final class PhoneScreen {
                 if (!says.isEmpty() && all.indexOf(says) < 0) all.append(all.length() == 0 ? "" : " · ").append(says);
             }
         }
-        if (all.length() == 0 && !node.id.isEmpty()) all.append(node.id.replace('_', ' '));
         return all.toString();
     }
 
@@ -156,12 +162,12 @@ public final class PhoneScreen {
         return null;
     }
 
-    /** All that is written in the fields, the longest first: what a press on Send would send. */
+    /** The fields in which something is written, the one with the cursor first; no password's. */
     @NonNull
-    String written() {
-        String longest = "";
-        for (Node node : nodes) if (node.field() && !node.password() && node.text.length() > longest.length()) longest = node.text;
-        return longest;
+    List<Node> filled() {
+        List<Node> out = new ArrayList<>();
+        for (Node node : nodes) if (node.field() && !node.password() && !node.text.isEmpty()) out.add(node.focused() ? 0 : out.size(), node);
+        return out;
     }
 
     @Nullable

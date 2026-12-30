@@ -75,7 +75,7 @@ final class PhoneRules {
         String label = screen.label(node);
         Effect seen = named(node.type.contains("Button") ? label : shortened(label), node.id);
         // A button without a name beside something written may well be the one that sends it.
-        if (seen == Effect.NONE && label.isEmpty() && !screen.written().isEmpty()) seen = Effect.SENDS;
+        if (seen == Effect.NONE && label.isEmpty() && !written(screen).isEmpty()) seen = Effect.SENDS;
         if (seen == Effect.NONE && words.in(PhoneWords.Kind.YES, shortened(label))) seen = about(screen.allWords());
         if (seen == Effect.NONE && app.settings && (screen.switchOf(node) != null || node.type.contains("Button") || node.type.contains("SeekBar"))) {
             seen = Effect.SETS;
@@ -83,11 +83,10 @@ final class PhoneRules {
         return seen != Effect.NONE ? seen : said;
     }
 
-    /** The same for a place in a picture: {@code label} is what the app says stands there, "" for nothing, and {@code what} the model's word. */
+    /** The same for a place in a picture. {@code label}: what the app says stands there, or else the model. */
     @NonNull
-    Effect press(@NonNull String label, @NonNull String what, @NonNull App app, @NonNull Effect said) {
+    Effect press(@NonNull String label, @NonNull App app, @NonNull Effect said) {
         Effect seen = named(shortened(label), "");
-        if (seen == Effect.NONE) seen = named(shortened(what), "");
         // Nothing in Android's settings is unknown to it: a place it does not name is not pressed unasked there.
         return seen != Effect.NONE ? seen : said != Effect.NONE ? said : app.settings ? Effect.SETS : Effect.NONE;
     }
@@ -97,8 +96,19 @@ final class PhoneRules {
     Effect enter(@Nullable PhoneScreen.Node field, @NonNull Effect said) {
         // Whatever takes the keys without being a field, as a terminal does, may run what stands there.
         if (field == null) return said == Effect.NONE ? Effect.SENDS : said;
-        String about = field.hint + " " + field.says + " " + spaced(field.id);
-        return words.in(PhoneWords.Kind.SEARCH, about) ? said : said == Effect.NONE ? Effect.SENDS : said;
+        return looksUp(field) || said != Effect.NONE ? said : Effect.SENDS;
+    }
+
+    private boolean looksUp(@NonNull PhoneScreen.Node field) {
+        return words.in(PhoneWords.Kind.SEARCH, field.hint + " " + field.says + " " + spaced(field.id));
+    }
+
+    /** What a press on Send would send: all that is written, but not where something is looked up, as a browser's address. */
+    @NonNull
+    String written(@NonNull PhoneScreen screen) {
+        StringBuilder out = new StringBuilder();
+        for (PhoneScreen.Node field : screen.filled()) if (!looksUp(field)) out.append(out.length() == 0 ? "" : "\n").append(field.text);
+        return out.toString();
     }
 
     /**
@@ -158,16 +168,13 @@ final class PhoneRules {
         }
     }
 
-    /** What the model says of a press, one of the tool's words. */
+    /** What the model says a step does: {@code does} in one word, and {@code what} it takes the thing for. */
     @NonNull
-    static Effect said(@NonNull String does) {
-        switch (does) {
-            case "send": return Effect.SENDS;
-            case "call": return Effect.CALLS;
-            case "buy": return Effect.BUYS;
-            case "delete": return Effect.DELETES;
-            case "set": return Effect.SETS;
-            default: return Effect.NONE;
+    Effect said(@NonNull String does, @NonNull String what) {
+        for (Object[] each : new Object[][] {{"send", Effect.SENDS}, {"call", Effect.CALLS}, {"buy", Effect.BUYS}, {"delete", Effect.DELETES}, {"set", Effect.SETS}}) {
+            // Some write "sends".
+            if (does.trim().toLowerCase(Locale.ROOT).startsWith((String) each[0])) return (Effect) each[1];
         }
+        return named(shortened(what), "");
     }
 }

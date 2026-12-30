@@ -31,7 +31,7 @@ public class PhoneScreenTest {
         PhoneScreen screen = screen("a.b", node("EditText", "ep", "hunter2", "hint", "Password"));
         assertFalse(screen.forModel("Shop").contains("hunter2"));
         assertFalse(screen.allWords().contains("hunter2"));
-        assertEquals("", screen.written());
+        assertTrue(screen.filled().isEmpty());
     }
 
     /** What turns the reading direction round could show the user another text than the one that is sent. */

@@ -371,11 +371,30 @@ public class PhoneToolTest {
         refused("take a picture", "action", "tap", "x", 5, "y", 5, "what", "Continue");
     }
 
+    /** An app that draws by itself has at most a name of its own for all of it. */
+    @Test
+    public void whatTheModelSeesInAPictureCountsWhereTheAppSaysNothingOfIt() throws Exception {
+        answers.add(shows(CHAT, "", node("Image", "c", "", "id", "canvas")).put("times", 1.0));
+        tool.run(args("action", "open", "app", "Chat"), context);
+        assertEquals(Risk.ALWAYS, tool.risk(args("action", "tap", "x", 5, "y", 5, "what", "Buy", "does", "nothing"), context));
+        assertEquals(Risk.READ, tool.risk(args("action", "tap", "x", 5, "y", 5, "what", "Map", "does", "nothing"), context));
+        String asks = tool.summary(args("action", "tap", "x", 5, "y", 5, "what", "Buy", "does", "buy"), context);
+        assertTrue(asks, asks.contains("Buy") && !asks.contains("canvas"));
+        tool.run(args("action", "tap", "x", 5, "y", 7, "what", "Buy", "does", "buy"), context);
+        JSONObject request = asked.get(asked.size() - 1);
+        assertFalse("not the board as a whole", request.has("node"));
+        assertEquals(7, request.getInt("y"));
+    }
+
     @Test
     public void enterNamesTheFieldItIsFor() throws Exception {
         open(node("Button", "c", "Photos"), node("EditText", "ef", "Two\n lines ", "hint", "Message"));
         tool.run(args("action", "enter"), context);
         assertEquals(1, asked.get(asked.size() - 1).getInt("node"));
+        open(node("EditText", "e", "A much longer text somewhere else", "hint", "Notes"), node("EditText", "ef", "Hi", "hint", "Message"));
+        String asks = tool.summary(args("action", "enter"), context);
+        assertTrue(asks, asks.endsWith("\n\nHi"));
+        tool.run(args("action", "enter"), context);
         assertTrue(asked.get(asked.size() - 1).getBoolean("exact"));
         open(node("View", "f", ""));
         assertEquals("a terminal runs what stands there", Risk.ALWAYS, tool.risk(args("action", "enter"), context));
