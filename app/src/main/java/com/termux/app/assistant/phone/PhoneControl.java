@@ -71,6 +71,8 @@ public final class PhoneControl {
         }
     }
 
+    /** The driver lets go of the screen after 20 s: what is asked later may have to wait until it has it again. */
+    private static final long READY_MS = 15_000L;
     private static final long LOOK_MS = 200L, STANDS_MOST_MS = 10_000L, COVERED_MOST_MS = 20_000L, COVERED_LOOK_MS = 700L;
 
     final Apps apps;
@@ -86,8 +88,12 @@ public final class PhoneControl {
     private State state = State.NONE;
     @Nullable private Listener listener;
     @Nullable private volatile PhoneScreen screen;
-    /** How many of the phone's points one of the last picture's is; 0 when no picture was taken of this app yet. */
+    /** How many of the phone's points one of the picture's is; 0 when the last step took none. */
     private volatile double times;
+    /** Whether the user touched the screen since it was read last. */
+    private boolean theirs;
+    private long answeredMs;
+    private boolean answered;
 
     PhoneControl(@NonNull Screens screens, @NonNull Apps apps, @NonNull PhoneRules rules, @NonNull String own,
                  @NonNull Supplier<String> blocked, @NonNull Supplier<Set<String>> closed) {
@@ -175,27 +181,24 @@ public final class PhoneControl {
         String refused = refuses(chatId);
         if (refused != null) throw new Refused(refused);
         synchronized (this) {
+            // One that was stopped has ended already, and nobody would end it again.
+            if (cancelled.getAsBoolean()) throw new Refused("Stopped.");
             if (chat != chatId) {
                 screen = null;
                 times = 0;
             }
             chat = chatId;
             if (state != State.PAUSED) become(State.WORKS);
-            while (state == State.PAUSED && !cancelled.getAsBoolean()) {
-                try {
-                    wait(LOOK_MS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new Refused("Stopped.");
-                }
-            }
-            if (cancelled.getAsBoolean()) throw new Refused("Stopped.");
         }
-        // The user may have locked it, or used another app, meanwhile.
-        refused = refuses(chatId);
-        if (refused != null) throw new Refused(refused);
-        PhoneScreen before = screen;
+        given(chatId, cancelled);
         try {
+            if (!answered || System.nanoTime() / 1_000_000L - answeredMs > READY_MS) {
+                asked(new JSONObject().put("do", "ready"));
+                given(chatId, cancelled);
+            }
+            synchronized (this) {
+                request.put("theirs", theirs);
+            }
             boolean stood = stopAt != null;
             Screens.Answer answer;
             acts = true;
@@ -219,13 +222,33 @@ public final class PhoneControl {
                     now = new PhoneScreen(answer.says);
                 }
             }
-            screen = now;
-            if (answer.says.has("times")) times = answer.says.optDouble("times");
-            else if (before == null || !before.app.equals(now.app)) times = 0;
+            synchronized (this) {
+                screen = now;
+                times = answer.says.optDouble("times", 0);
+                if (state != State.PAUSED) theirs = false;
+            }
             return answer;
         } catch (JSONException e) {
             throw new IOException("The phone's screen could not be read.", e);
         }
+    }
+
+    /** Waits until the user gives the phone back, when they took it. */
+    private void given(long chatId, @NonNull BooleanSupplier cancelled) throws Refused {
+        synchronized (this) {
+            while (state == State.PAUSED && !cancelled.getAsBoolean()) {
+                try {
+                    wait(LOOK_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new Refused("Stopped.");
+                }
+            }
+            if (cancelled.getAsBoolean()) throw new Refused("Stopped.");
+        }
+        // The user may have locked it, or used another app, meanwhile.
+        String refused = refuses(chatId);
+        if (refused != null) throw new Refused(refused);
     }
 
     @NonNull
@@ -233,6 +256,8 @@ public final class PhoneControl {
         int[] at = stopAt;
         request.put("own", own).put("stopAt", at == null ? null : new JSONArray(at));
         Screens.Answer answer = screens.ask(request);
+        answeredMs = System.nanoTime() / 1_000_000L;
+        answered = !answer.says.optBoolean("broken");
         if (answer.says.optBoolean("broken")) throw new IOException("The phone's screen could not be read: " + answer.says.optString("problem"));
         return answer;
     }
@@ -268,9 +293,14 @@ public final class PhoneControl {
     /** A touch may be its own just now. */
     private volatile boolean acts;
 
-    /** The screen was touched. By the user, it is theirs until they give it back. {@code finger}: it surely was one. */
-    public synchronized void touched(boolean finger) {
-        if (state == State.WORKS && (finger || !acts)) become(State.PAUSED);
+    /**
+     * The screen was touched. By the user, it is theirs until they give it back; not while a question waits for them
+     * ({@code asks}), which they may have to look something up for. {@code finger}: it surely was one.
+     */
+    public synchronized void touched(boolean finger, boolean asks) {
+        if (state != State.WORKS || !finger && acts) return;
+        theirs = true;
+        if (!asks) become(State.PAUSED);
     }
 
     public synchronized void goOn() {
@@ -294,6 +324,12 @@ public final class PhoneControl {
 
     public synchronized boolean works(long chatId) {
         return chat == chatId && (state == State.WORKS || state == State.PAUSED);
+    }
+
+    /** Whether what stands over the apps for that chat was on the screen when it was read last, and still may be. */
+    public synchronized boolean isSeen(long chatId) {
+        PhoneScreen last = screen;
+        return works(chatId) && last != null && last.stop && blocked.get() == null;
     }
 
     /** Lets go of the screen; blocks a moment. */

@@ -17,8 +17,9 @@ final class RootScreen {
     private static final int MOST_BYTES = 32 * 1024 * 1024;
 
     @NonNull private final Context context;
-    @Nullable private Process process;
+    @Nullable private volatile Process process;
     @Nullable private DataInputStream answers;
+    private volatile boolean closed;
 
     RootScreen(@NonNull Context context) {
         this.context = context;
@@ -38,7 +39,9 @@ final class RootScreen {
             answers.readFully(answer);
             return answer;
         } catch (IOException e) {
-            close();
+            Process gone = process;
+            process = null;
+            if (gone != null) gone.destroy();
             throw new IOException("root did not start it: " + e.getMessage(), e);
         }
     }
@@ -52,13 +55,14 @@ final class RootScreen {
         Process started = builder.start();
         process = started;
         answers = new DataInputStream(new java.io.BufferedInputStream(started.getInputStream()));
+        if (closed) throw new IOException("it was let go of");
         return started;
     }
 
-    synchronized void close() {
+    /** For good. It does not wait for a step that is under way, which ends with this: the one who closes it may be the main thread. */
+    void close() {
+        closed = true;
         Process running = process;
-        process = null;
-        answers = null;
         if (running != null) running.destroy();
     }
 }

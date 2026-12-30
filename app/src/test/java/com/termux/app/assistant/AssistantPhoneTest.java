@@ -17,6 +17,7 @@ public class AssistantPhoneTest {
         assertTrue(AssistantPhone.isTold(State.WORKS, false, true, true));
         assertFalse("another page of the launcher has no Stop for it", AssistantPhone.isTold(State.WORKS, false, true, false));
         assertFalse("the chat has no Continue", AssistantPhone.isTold(State.PAUSED, false, true, true));
+        assertTrue("the Dock has what is finished", AssistantPhone.isTold(State.DONE, false, true, false));
         assertTrue("one question at a time on the screen", AssistantPhone.isTold(State.WORKS, true, true, false));
     }
 }

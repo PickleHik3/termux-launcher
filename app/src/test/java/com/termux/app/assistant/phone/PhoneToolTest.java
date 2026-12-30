@@ -50,7 +50,7 @@ public class PhoneToolTest {
     private final AtomicBoolean stopped = new AtomicBoolean();
     private boolean on = true;
     @Nullable private String blocked;
-    @Nullable private Runnable meanwhile;
+    @Nullable private Runnable meanwhile, connecting;
     private PhoneControl phone;
     private PhoneTool tool;
     private ToolContext context;
@@ -72,6 +72,10 @@ public class PhoneToolTest {
             }
         };
         phone = new PhoneControl(request -> {
+            if (request.optString("do").equals("ready")) {
+                if (connecting != null) connecting.run();
+                return new PhoneControl.Screens.Answer(new JSONObject(), new byte[0]);
+            }
             try {
                 asked.add(new JSONObject(request.toString()));
             } catch (org.json.JSONException e) {
@@ -234,7 +238,7 @@ public class PhoneToolTest {
         open(node("Button", "cd", "Save"));
         refused("no element 9", "action", "tap", "element", 9);
         refused("cannot be used now", "action", "tap", "element", 0);
-        refused("in a picture", "action", "tap", "x", 5, "y", 5);
+        refused("take a picture", "action", "tap", "x", 5, "y", 5);
         refused("takes no images", "action", "picture");
         refused("no action", "action", "dance");
         refused("cannot be shown", "action", "type", "element", 0, "text", "a\u202eb");
@@ -268,7 +272,7 @@ public class PhoneToolTest {
     @Test(timeout = 20_000)
     public void aTouchOfTheUsersPausesItUntilTheySayGoOn() throws Exception {
         open(node("Button", "c", "Photos"));
-        phone.touched(true);
+        phone.touched(true, false);
         int before = asked.size();
         Thread waits = new Thread(() -> {
             try {
@@ -288,7 +292,7 @@ public class PhoneToolTest {
     @Test(timeout = 20_000)
     public void stopEndsThePauseWithNothingDone() throws Exception {
         open(node("Button", "c", "Photos"));
-        phone.touched(true);
+        phone.touched(true, false);
         stopped.set(true);
         int before = asked.size();
         assertTrue(tool.run(args("action", "tap", "element", 0), context).error);
@@ -300,10 +304,10 @@ public class PhoneToolTest {
     public void itsOwnTapIsNoTouchOfTheUsers() throws Exception {
         List<PhoneControl.State> states = new ArrayList<>();
         phone.listen((state, chat) -> states.add(state));
-        meanwhile = () -> phone.touched(false);
+        meanwhile = () -> phone.touched(false, false);
         open(node("Button", "c", "Photos"));
         assertEquals(Collections.singletonList(PhoneControl.State.WORKS), states);
-        meanwhile = () -> phone.touched(true);
+        meanwhile = () -> phone.touched(true, false);
         tool.run(args("action", "tap", "element", 0), context);
         assertEquals(PhoneControl.State.PAUSED, states.get(states.size() - 1));
     }
@@ -317,6 +321,92 @@ public class PhoneToolTest {
         assertTrue(result.error);
         assertTrue(result.text, result.text.startsWith("Not done: the screen is no longer as you saw it"));
         assertTrue(result.text, result.text.contains("[0] button \"Delete\""));
+    }
+
+    /** The answer ended while the tool still waited: it must not take the phone again, for nobody would end that. */
+    @Test(timeout = 20_000)
+    public void aStepThatIsLateForStopDoesNotTakeThePhoneAgain() throws Exception {
+        open(node("Button", "c", "Photos"));
+        stopped.set(true);
+        assertTrue(phone.ended(1));
+        int before = asked.size();
+        assertTrue(tool.run(args("action", "wait", "seconds", 1), context).error);
+        assertEquals(before, asked.size());
+        assertFalse(phone.works(1));
+        assertNull("another chat may have it", tool.refusal(args("action", "open", "app", "Chat"), context(7)));
+    }
+
+    /** Shizuku may take seconds to start. */
+    @Test
+    public void aStopWhileThePhoneIsReachedLeavesTheAppClosed() throws Exception {
+        connecting = () -> stopped.set(true);
+        assertTrue(tool.run(args("action", "open", "app", "Chat"), context).error);
+        assertEquals(0, asked.size());
+    }
+
+    @Test
+    public void aTouchWhileAQuestionStandsMakesTheWholeScreenCount() throws Exception {
+        open(node("Button", "c", "Send"));
+        phone.touched(true, true);
+        assertTrue(phone.works(1));
+        tool.run(args("action", "tap", "element", 0), context);
+        assertTrue(asked.get(asked.size() - 1).getBoolean("theirs"));
+        tool.run(args("action", "tap", "element", 0), context);
+        assertFalse(asked.get(asked.size() - 1).getBoolean("theirs"));
+    }
+
+    /** What the app says stands at a place counts, also where it is drawn as a mere text. */
+    @Test
+    public void aPlaceIsCalledWhatTheAppCallsIt() throws Exception {
+        answers.add(shows(CHAT, "", node("TextView", "", "Pay now")).put("times", 1.0));
+        tool.run(args("action", "open", "app", "Chat"), context);
+        JSONObject tap = args("action", "tap", "x", 5, "y", 5, "what", "Continue", "does", "nothing");
+        assertEquals(Risk.ALWAYS, tool.risk(tap, context));
+        String asks = tool.summary(tap, context);
+        assertTrue(asks, asks.contains("Pay now") && !asks.contains("Continue"));
+        answers.clear();
+        answers.add(shows(CHAT, "", node("TextView", "", "Pay now")));
+        tool.run(tap, context);
+        assertTrue(asked.get(asked.size() - 1).getBoolean("exact"));
+        refused("take a picture", "action", "tap", "x", 5, "y", 5, "what", "Continue");
+    }
+
+    @Test
+    public void enterNamesTheFieldItIsFor() throws Exception {
+        open(node("Button", "c", "Photos"), node("EditText", "ef", "Two\n lines ", "hint", "Message"));
+        tool.run(args("action", "enter"), context);
+        assertEquals(1, asked.get(asked.size() - 1).getInt("node"));
+        assertTrue(asked.get(asked.size() - 1).getBoolean("exact"));
+        open(node("View", "f", ""));
+        assertEquals("a terminal runs what stands there", Risk.ALWAYS, tool.risk(args("action", "enter"), context));
+    }
+
+    @Test
+    public void theShadeCanOnlyBeLeft() throws Exception {
+        open(node("Button", "c", "Photos"));
+        answers.clear();
+        answers.add(shows(PhoneRules.SHADE, "", node("TextView", "", "My Bank: 12 000 came in")));
+        ToolResult result = tool.run(args("action", "tap", "element", 0), context);
+        assertFalse(result.text, result.text.contains("12 000"));
+        refused("closed to you", "action", "open", "app", PhoneRules.SHADE);
+        refused("closed to you", "action", "tap", "element", 0);
+        assertNull(tool.refusal(args("action", "back"), context));
+    }
+
+    /** Only then is a question of it left to the card over the app alone. */
+    @Test
+    public void whatStandsOverTheAppsIsSeenWhereStopWas() throws Exception {
+        assertFalse(phone.isSeen(1));
+        open(node("Button", "c", "Photos"));
+        assertTrue(phone.isSeen(1));
+        blocked = "The phone is locked.";
+        assertFalse(phone.isSeen(1));
+        blocked = null;
+        phone.stands(new int[] {400, 60, 500, 160});
+        answers.clear();
+        answers.add(shows(CHAT, "", node("Button", "c", "Photos")).put("stop", false));
+        tool.run(args("action", "look"), context);
+        assertFalse("Android's settings hide it", phone.isSeen(1));
     }
 
     @Test

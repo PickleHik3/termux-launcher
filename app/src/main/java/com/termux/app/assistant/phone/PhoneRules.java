@@ -50,10 +50,14 @@ final class PhoneRules {
         this.own = own;
     }
 
+    /** Android's bars, its shade and its quick settings: what every app tells the user, and switches that ask nobody. */
+    static final String SHADE = "com.android.systemui";
+
     /** Why the app is never used, for the model; null when it may be asked for. {@code users}: those the user added. */
     @Nullable
     String closed(@NonNull App app, @NonNull Set<String> users) {
         if (app.name.equals(own)) return "It is the launcher you work in: use your other tools for it.";
+        if (app.name.equals(SHADE)) return "The notifications and quick settings are closed to you. Go back.";
         if (app.name.matches(GIVES_RIGHTS)) return "It gives out rights on this phone. Tell the user what to do there themselves.";
         if (users.contains(app.name)) return "The user has closed it to you.";
         String id = app.name.toLowerCase(Locale.ROOT);
@@ -67,20 +71,23 @@ final class PhoneRules {
     /** What pressing {@code node} does. {@code said}: what the model says it does. */
     @NonNull
     Effect press(@NonNull PhoneScreen screen, @NonNull PhoneScreen.Node node, @NonNull App app, @NonNull Effect said) {
-        Effect seen = named(screen.label(node), node.id);
+        // A button may say much and still be one, with the price and the day in it.
+        String label = screen.label(node);
+        Effect seen = named(node.type.contains("Button") ? label : shortened(label), node.id);
         // A button without a name beside something written may well be the one that sends it.
-        if (seen == Effect.NONE && screen.label(node).isEmpty() && !screen.written().isEmpty()) seen = Effect.SENDS;
-        if (seen == Effect.NONE && words.in(PhoneWords.Kind.YES, shortened(screen.label(node)))) seen = beside(screen);
+        if (seen == Effect.NONE && label.isEmpty() && !screen.written().isEmpty()) seen = Effect.SENDS;
+        if (seen == Effect.NONE && words.in(PhoneWords.Kind.YES, shortened(label))) seen = beside(screen);
         if (seen == Effect.NONE && app.settings && (screen.switchOf(node) != null || node.type.contains("Button") || node.type.contains("SeekBar"))) {
             seen = Effect.SETS;
         }
         return seen != Effect.NONE ? seen : said;
     }
 
-    /** The same for a place in a picture, where only the model's words say what stands there. */
+    /** The same for a place in a picture: {@code label} is what the app says stands there, "" for nothing, and {@code what} the model's word. */
     @NonNull
-    Effect press(@NonNull String what, @NonNull App app, @NonNull Effect said) {
-        Effect seen = named(what, "");
+    Effect press(@NonNull String label, @NonNull String what, @NonNull App app, @NonNull Effect said) {
+        Effect seen = named(shortened(label), "");
+        if (seen == Effect.NONE) seen = named(shortened(what), "");
         // Nothing in Android's settings is unknown to it: a place it does not name is not pressed unasked there.
         return seen != Effect.NONE ? seen : said != Effect.NONE ? said : app.settings ? Effect.SETS : Effect.NONE;
     }
@@ -88,28 +95,31 @@ final class PhoneRules {
     /** What the keyboard's Enter does in the field with the cursor: it sends, but where something is looked up. */
     @NonNull
     Effect enter(@Nullable PhoneScreen.Node field, @NonNull Effect said) {
-        if (field == null) return said;
+        // Whatever takes the keys without being a field, as a terminal does, may run what stands there.
+        if (field == null) return said == Effect.NONE ? Effect.SENDS : said;
         String about = field.hint + " " + field.says + " " + spaced(field.id);
         return words.in(PhoneWords.Kind.SEARCH, about) ? said : said == Effect.NONE ? Effect.SENDS : said;
     }
 
-    /** A drag in Android's settings may move a slider. */
+    /** Moving a slider, {@code node}, or the page. Where nothing scrolls a finger moves something else, as on a call that is answered so. */
     @NonNull
-    static Effect scroll(@Nullable PhoneScreen.Node node, @NonNull App app) {
-        return node != null && node.type.contains("SeekBar") && app.settings ? Effect.SETS : Effect.NONE;
+    Effect scroll(@NonNull PhoneScreen screen, @Nullable PhoneScreen.Node node, @NonNull App app, @NonNull Effect said) {
+        Effect seen = Effect.NONE;
+        if (node != null && node.slides()) seen = app.settings ? Effect.SETS : named(screen.label(node), node.id);
+        else if (!screen.scrolls()) seen = beside(screen);
+        return seen != Effect.NONE ? seen : said;
     }
 
     @NonNull
     private Effect named(@NonNull String label, @NonNull String id) {
-        String words = shortened(label);
         for (PhoneWords.Kind kind : new PhoneWords.Kind[] {PhoneWords.Kind.BUY, PhoneWords.Kind.DELETE, PhoneWords.Kind.CALL, PhoneWords.Kind.SEND,
             PhoneWords.Kind.SET}) {
-            if (this.words.in(kind, words)) return effect(kind);
+            if (words.in(kind, label)) return effect(kind);
         }
         java.util.regex.Matcher name = java.util.regex.Pattern.compile("(?:^| )" + NAMED + "(?: |$)").matcher(spaced(id));
         if (!name.find()) return Effect.NONE;
         String verb = name.group(1);
-        for (PhoneWords.Kind kind : PhoneWords.Kind.values()) if (this.words.in(kind, verb)) return effect(kind);
+        for (PhoneWords.Kind kind : PhoneWords.Kind.values()) if (words.in(kind, verb)) return effect(kind);
         return Effect.NONE;
     }
 

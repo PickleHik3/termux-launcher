@@ -76,9 +76,9 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
         return sInstance;
     }
 
-    /** Whether the questions of that chat stand over the apps, so that nothing else need tell of them. */
+    /** Whether the user sees the questions of that chat over the app they are about. */
     static synchronized boolean shows(long chatId) {
-        return sInstance != null && sInstance.control.works(chatId);
+        return sInstance != null && sInstance.control.isSeen(chatId);
     }
 
     @Override
@@ -107,8 +107,8 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
 
     @Override
     public void onEnded(long chatId, long messageId, @NonNull String state) {
-        failed = AssistantMessage.STATE_ERROR.equals(state);
         if (!control.ended(chatId)) return;
+        failed = AssistantMessage.STATE_ERROR.equals(state);
         away.execute(control::letGo);
         // Who stopped it knows.
         if (AssistantMessage.STATE_STOPPED.equals(state)) control.seen();
@@ -160,11 +160,11 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
     }
 
     /**
-     * Whether the launcher, when it is {@code inFront}, says all of this itself: it has a place for its questions, and
-     * the chat's own page has Stop. Neither has the way out of a pause.
+     * Whether the launcher, when it is {@code inFront}, says all of this itself: it has a place for its questions and for
+     * what is finished, and the chat's own page has Stop. None has the way out of a pause.
      */
     static boolean isTold(@NonNull PhoneControl.State state, boolean asks, boolean inFront, boolean chatSeen) {
-        return inFront && (asks || state != PhoneControl.State.PAUSED && chatSeen);
+        return inFront && (asks || state == PhoneControl.State.DONE || state != PhoneControl.State.PAUSED && chatSeen);
     }
 
     private void hide(@NonNull WindowManager windows) {
@@ -241,8 +241,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
 
         @Override
         public void touchedElsewhere(boolean finger) {
-            // The answer may be given on the chat's own page.
-            if (question() == null) control.touched(finger);
+            control.touched(finger, question() != null);
         }
 
         @Override

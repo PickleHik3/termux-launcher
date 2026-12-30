@@ -49,7 +49,7 @@ final class PhoneLane implements PhoneControl.Screens {
         } catch (PrivilegedLaneBinding.Unavailable e) {
             throw new IOException("The phone's screen cannot be reached: " + e.getMessage() + ".", e);
         } catch (RemoteException | RuntimeException e) {
-            throw new IOException("The phone's screen cannot be reached: " + e.getClass().getSimpleName() + ".", e);
+            throw new IOException("The phone's screen cannot be reached: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()) + ".", e);
         } catch (JSONException e) {
             throw new IOException("The phone's screen could not be read.", e);
         }

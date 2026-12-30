@@ -64,6 +64,7 @@ public final class PhoneScreen {
         boolean selected() { return is('S'); }
         boolean focused() { return is('f'); }
         boolean off() { return is('d'); }
+        boolean slides() { return type.contains("SeekBar") || type.contains("Slider"); }
 
         boolean covers(int x, int y) {
             return x >= left && x < right && y >= top && y < bottom;
@@ -163,6 +164,11 @@ public final class PhoneScreen {
         return null;
     }
 
+    boolean scrolls() {
+        for (Node node : nodes) if (node.scrolls()) return true;
+        return false;
+    }
+
     /** All it says, for a button that alone says only Yes. */
     @NonNull
     String allWords() {
@@ -180,9 +186,7 @@ public final class PhoneScreen {
         StringBuilder out = new StringBuilder("App: ").append(name);
         if (!title.isEmpty() && !title.equals(name)) out.append(" — ").append(title);
         int lines = 0;
-        boolean scrolls = false;
         for (Node node : nodes) {
-            scrolls |= node.scrolls();
             String line = line(node);
             if (line == null) continue;
             if (++lines > LINES_MOST) {
@@ -192,7 +196,7 @@ public final class PhoneScreen {
             out.append('\n').append(line.length() > LINE_MOST ? line.substring(0, LINE_MOST) + "…" : line);
         }
         if (lines == 0) out.append("\nNothing here can be read as a list. Take a picture.");
-        if (scrolls) out.append("\n(It scrolls.)");
+        if (scrolls()) out.append("\n(It scrolls.)");
         return out.toString();
     }
 
@@ -227,7 +231,7 @@ public final class PhoneScreen {
         if (type.contains("Button")) return "button";
         if (type.contains("Image")) return "icon";
         if (type.contains("Tab")) return "tab";
-        if (type.contains("SeekBar")) return "slider";
+        if (node.slides()) return "slider";
         return "item";
     }
 }

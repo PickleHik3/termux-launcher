@@ -59,7 +59,9 @@ public class PhoneRulesTest {
 
     @Test
     public void aLongTextIsNoButtonsName() throws Exception {
-        assertEquals(Effect.NONE, button("Anna: could you please send me the photos of last summer when you are home?"));
+        String row = "Anna: could you please send me the photos of last summer when you are home?";
+        assertEquals(Effect.NONE, press(CHAT, Effect.NONE, node("LinearLayout", "c", row)));
+        assertEquals("but a button may say much", Effect.BUYS, button("Place order · Total 24.90 € · Arrives Friday between 14:00 and 16:00"));
     }
 
     @Test
@@ -93,16 +95,32 @@ public class PhoneRulesTest {
 
     @Test
     public void aPlaceInAPictureIsJudgedByItsWords() {
-        assertEquals(Effect.SENDS, rules.press("Send", CHAT, Effect.NONE));
-        assertEquals(Effect.NONE, rules.press("Stopwatch", CHAT, Effect.NONE));
-        assertEquals(Effect.SETS, rules.press("Stopwatch", SETTINGS, Effect.NONE));
+        assertEquals(Effect.SENDS, rules.press("", "Send", CHAT, Effect.NONE));
+        assertEquals("the app's own word", Effect.BUYS, rules.press("Pay now", "Continue", CHAT, Effect.NONE));
+        assertEquals(Effect.NONE, rules.press("Stopwatch", "Stopwatch", CHAT, Effect.NONE));
+        assertEquals(Effect.SETS, rules.press("Stopwatch", "Stopwatch", SETTINGS, Effect.NONE));
     }
 
     @Test
     public void enterSendsButWhereSomethingIsLookedUp() throws Exception {
         assertEquals(Effect.SENDS, rules.enter(screen("a", node("EditText", "ef", "hi", "hint", "Message")).focused(), Effect.NONE));
+        assertEquals("keys that go nowhere known", Effect.SENDS, rules.enter(null, Effect.NONE));
         assertEquals(Effect.NONE, rules.enter(screen("a", node("EditText", "ef", "cats", "hint", "Search the web")).focused(), Effect.NONE));
         assertEquals(Effect.NONE, rules.enter(screen("a", node("EditText", "ef", "cats", "id", "url_bar")).focused(), Effect.NONE));
+    }
+
+    private Effect scroll(PhoneRules.App app, Effect said, org.json.JSONObject... nodes) throws Exception {
+        PhoneScreen screen = screen(app.name, nodes);
+        return rules.scroll(screen, screen.nodes.get(0), app, said);
+    }
+
+    @Test
+    public void aPageIsMovedUnaskedAndWhatIsNoPageIsNot() throws Exception {
+        assertEquals(Effect.NONE, scroll(CHAT, Effect.NONE, node("RecyclerView", "s", ""), node("TextView", "", "Delete swiped mail")));
+        assertEquals(Effect.DELETES, scroll(CHAT, Effect.DELETES, node("RecyclerView", "s", "")));
+        assertEquals(Effect.BUYS, scroll(CHAT, Effect.NONE, node("SeekBar", "", "Slide to pay")));
+        assertEquals(Effect.SETS, scroll(SETTINGS, Effect.NONE, node("SeekBar", "", "Brightness")));
+        assertEquals("a call that a finger answers", Effect.CALLS, scroll(CHAT, Effect.NONE, node("TextView", "", "Swipe up to answer")));
     }
 
     private String closed(String name, String label) {
@@ -112,6 +130,7 @@ public class PhoneRulesTest {
     @Test
     public void moneyPasswordsRightsAndTheUsersOwnListAreClosed() {
         assertNotNull(closed("com.termux", "Termux"));
+        assertNotNull(closed("com.android.systemui", "System UI"));
         assertNotNull(closed("moe.shizuku.privileged.api", "Shizuku"));
         assertNotNull(closed("com.topjohnwu.magisk", "Magisk"));
         assertNotNull(closed("com.google.android.permissioncontroller", "Permission controller"));

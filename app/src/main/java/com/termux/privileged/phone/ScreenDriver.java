@@ -41,7 +41,7 @@ import java.util.concurrent.TimeoutException;
  * connected between steps, so a look costs milliseconds and no program is started for it.
  *
  * <p>It decides nothing: which app may be used and what is asked about is the launcher's. It only makes sure that an
- * element is still what it was when it was last read, so a yes to one button never presses another.
+ * element is still what it was when it was last read ({@link ScreenPage}), so a yes to one button never presses another.
  */
 public final class ScreenDriver {
     /** Not to switch off what helps the user use the phone, as the connection does by itself. */
@@ -60,6 +60,8 @@ public final class ScreenDriver {
 
     /** Said when it is no longer there or something else; the caller looks again. */
     static final String CHANGED = "changed";
+    private static final String OVER = "something else lies over it";
+    private static final String BESIDE = "another app stands beside this one or over it, and it would be in the picture. Work from the list";
     private static final String NO_STOP = "the Stop button was not on the screen just then";
 
     private final android.os.Handler idle;
@@ -67,15 +69,24 @@ public final class ScreenDriver {
     @Nullable private UiAutomation automation;
     /** Android's own end of it, which keeps the rotation. */
     @Nullable private Object connection;
-    /** The elements of the last look, by their number in it, in the order they stand: each before what is inside it. */
-    private final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
-    /** What each of them said then, and the number of the first after it that is not inside it. */
-    private final List<String> words = new ArrayList<>();
-    private final List<Integer> ends = new ArrayList<>();
+    /** The last look, which outlives the connection: the user may take their time over a question. */
+    private Look last = new Look();
+    /** The last one's number. */
     private int look;
     /** All that the last look showed. */
     private String shows = "";
     private boolean silent = true;
+
+    /** One look at the screen: its elements by their number, and what they say. */
+    private static final class Look {
+        final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
+        final ScreenPage page = new ScreenPage();
+        final JSONArray list = new JSONArray();
+        /** The app in front; "" when Android does not say. */
+        String app = "", title = "";
+        /** Whether Stop is on the screen, and whether something of Android's lies over it. */
+        boolean stop, covered;
+    }
 
     public ScreenDriver() {
         HandlerThread thread = new HandlerThread("phone-idle");
@@ -86,7 +97,8 @@ public final class ScreenDriver {
     /**
      * Does what {@code request} says and answers with the screen as it is then: a line of JSON, and after it the bytes
      * of a picture when one was asked for. {@code own}: the launcher's package, whose windows are never read or touched.
-     * {@code app}: the one the caller knows to be in front; nothing is done to another.
+     * {@code app}: the one the caller knows to be in front; nothing is done to another. {@code exact}: the user said yes to
+     * this very step; {@code theirs}: and they touched the screen since it was read, so all of it has to be the same.
      */
     @NonNull
     public byte[] ask(@NonNull String request) {
@@ -108,10 +120,16 @@ public final class ScreenDriver {
             JSONObject asked = new JSONObject(request);
             String own = asked.optString("own");
             if (asked.optString("do").equals("end")) {
+                last = new Look();
                 disconnect();
                 return bytes(answer.put("ok", true), picture);
             }
             UiAutomation ua = connect();
+            // It may have been waited for, so the caller asks whether the step is still wanted before it asks for one.
+            if (asked.optString("do").equals("ready")) {
+                idle.postDelayed(letGo, IDLE_MS);
+                return bytes(answer.put("ok", true), picture);
+            }
             Rect stopAt = rect(asked.optJSONArray("stopAt"));
             // To leave is always possible; anything else only with Stop in the user's reach.
             String problem = asked.optString("do").matches("tap|hold|type|enter|scroll") && !stopShows(ua, own) ? NO_STOP : null;
@@ -120,8 +138,14 @@ public final class ScreenDriver {
                     break;
                 case "picture":
                     // Not of a screen where another app stands beside the one that may be seen.
-                    problem = alone(ua, asked, own) ? null : CHANGED;
+                    problem = notAlone(ua, asked, own);
                     if (problem == null) picture = picture(ua, answer, own);
+                    // One that came up meanwhile may be in it.
+                    if (problem == null) problem = notAlone(ua, asked, own);
+                    if (problem != null) {
+                        picture = new byte[0];
+                        answer = new JSONObject();
+                    }
                     break;
                 case "tap":
                     problem = tap(ua, asked, own, false);
@@ -133,7 +157,7 @@ public final class ScreenDriver {
                     problem = type(ua, asked, own);
                     break;
                 case "enter":
-                    problem = enter(ua, asked);
+                    problem = enter(ua, asked, own);
                     break;
                 case "scroll":
                     problem = scroll(ua, asked, own);
@@ -268,7 +292,6 @@ public final class ScreenDriver {
     }
 
     private synchronized void disconnect() {
-        forget();
         UiAutomation ua = automation;
         automation = null;
         if (ua == null) return;
@@ -320,12 +343,6 @@ public final class ScreenDriver {
         }
     }
 
-    private void forget() {
-        nodes.clear();
-        words.clear();
-        ends.clear();
-    }
-
     @Nullable
     private static Rect rect(@Nullable JSONArray sides) {
         return sides == null ? null : new Rect(sides.optInt(0), sides.optInt(1), sides.optInt(2), sides.optInt(3));
@@ -343,58 +360,66 @@ public final class ScreenDriver {
         return false;
     }
 
-    /** The app's windows, topmost first, and which app that is. {@code stopAt}: where the launcher drew Stop. */
+    /** Reads the screen for {@code into}, as the new last look. {@code stopAt}: where the launcher drew Stop. */
     private void read(@NonNull UiAutomation ua, @NonNull String own, @Nullable Rect stopAt, @NonNull JSONObject into) throws JSONException {
-        forget();
-        JSONArray list = new JSONArray();
-        String app = null;
-        boolean stop = false, covered = false;
+        last = seen(ua, own, stopAt);
+        into.put("look", ++look).put("app", last.app).put("title", last.title).put("nodes", last.list).put("stop", last.stop)
+            .put("covered", last.covered && !last.stop);
+    }
+
+    @NonNull
+    private static Look seen(@NonNull UiAutomation ua, @NonNull String own, @Nullable Rect stopAt) throws JSONException {
+        Look out = new Look();
+        List<ScreenPage.Window> windows = new ArrayList<>();
+        List<AccessibilityNodeInfo> roots = new ArrayList<>();
+        List<CharSequence> titles = new ArrayList<>();
         for (AccessibilityWindowInfo window : ua.getWindows()) {
-            if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION && window.getType() != AccessibilityWindowInfo.TYPE_SYSTEM) continue;
+            boolean system = window.getType() == AccessibilityWindowInfo.TYPE_SYSTEM;
+            if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION && !system) continue;
             AccessibilityNodeInfo root = window.getRoot();
             if (root == null || root.getPackageName() == null) continue;
-            String owner = root.getPackageName().toString();
-            if (isStop(window, own)) stop = true;
-            else if (stopAt != null && window.getType() == AccessibilityWindowInfo.TYPE_SYSTEM) {
+            if (isStop(window, own)) out.stop = true;
+            else if (stopAt != null && system) {
                 Rect at = new Rect();
                 window.getBoundsInScreen(at);
-                covered |= at.contains(stopAt);
+                out.covered |= at.contains(stopAt);
             }
-            // Android's bars are no part of an app; a dialog of Android's own is one of the windows with the focus.
-            if (window.getType() == AccessibilityWindowInfo.TYPE_SYSTEM && !window.isActive()) continue;
-            if (app == null && (window.isActive() || window.isFocused())) {
-                app = owner;
-                into.put("title", window.getTitle() == null ? "" : window.getTitle().toString());
-            }
-            if (owner.equals(own)) continue;
-            if (app != null && !owner.equals(app)) continue;
-            walk(root, -1, 0, list);
+            windows.add(new ScreenPage.Window(system, root.getPackageName().toString(), window.isActive(), window.isFocused()));
+            roots.add(root);
+            titles.add(window.getTitle());
         }
-        into.put("look", ++look).put("app", app == null ? "" : app).put("nodes", list).put("stop", stop).put("covered", covered && !stop);
+        ScreenPage.Window front = ScreenPage.front(windows);
+        if (front == null) return out;
+        out.app = front.owner;
+        CharSequence title = titles.get(windows.indexOf(front));
+        out.title = title == null ? "" : title.toString();
+        for (int i = 0; i < windows.size(); i++) if (ScreenPage.isRead(windows.get(i), front, own)) walk(roots.get(i), -1, 0, out);
+        return out;
     }
 
     private boolean saysNothing() {
-        for (AccessibilityNodeInfo node : nodes) if (node.getText() != null && node.getText().length() > 0 || node.getContentDescription() != null) return false;
+        for (AccessibilityNodeInfo node : last.nodes) {
+            if (node.getText() != null && node.getText().length() > 0 || node.getContentDescription() != null) return false;
+        }
         return true;
     }
 
     /** {@code under}: the number of the element it is part of that can be pressed, or -1. */
-    private void walk(@NonNull AccessibilityNodeInfo node, int under, int depth, @NonNull JSONArray into) throws JSONException {
-        if (nodes.size() >= NODES_MOST || depth > DEPTH_MOST) return;
+    private static void walk(@NonNull AccessibilityNodeInfo node, int under, int depth, @NonNull Look into) throws JSONException {
+        if (into.nodes.size() >= NODES_MOST || depth > DEPTH_MOST) return;
         int number = -1;
         if (node.isVisibleToUser()) {
-            number = nodes.size();
-            nodes.add(node);
-            words.add(own(node));
-            ends.add(0);
-            into.put(written(node, under));
+            number = into.page.add(node.getViewIdResourceName() + "|" + node.getText() + "|" + node.getContentDescription() + "\n",
+                node.isEditable(), node.isScrollable());
+            into.nodes.add(node);
+            into.list.put(written(node, under));
         }
         int inside = number >= 0 && (node.isClickable() || node.isCheckable()) ? number : under;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo child = node.getChild(i);
             if (child != null) walk(child, inside, depth + 1, into);
         }
-        if (number >= 0) ends.set(number, nodes.size());
+        if (number >= 0) into.page.ended(number);
     }
 
     @NonNull
@@ -442,54 +467,36 @@ public final class ScreenDriver {
         return text.length() <= TEXT_MOST ? text.toString() : text.subSequence(0, TEXT_MOST) + "…";
     }
 
-    /**
-     * The element of the last look, when it is still there and says the same; null when not. {@code exact}: the user
-     * was asked about it, so every figure counts; else one that only counts, as a clock does, is the same.
-     */
+    /** The element that {@code asked} names of the last look, as it is now; null when it is gone, or says something else. */
     @Nullable
-    private AccessibilityNodeInfo same(@NonNull JSONObject asked) {
+    private AccessibilityNodeInfo same(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) throws JSONException {
         int number = asked.optInt("node", -1);
-        if (asked.optInt("look") != look || number < 0 || number >= nodes.size()) return null;
-        AccessibilityNodeInfo node = nodes.get(number);
-        if (!node.refresh() || !node.isVisibleToUser()) return null;
-        String was = String.join("", words.subList(number, ends.get(number)));
-        StringBuilder is = new StringBuilder();
-        said(node, is, 0);
-        boolean same = asked.optBoolean("exact") ? was.contentEquals(is) : counted(was).equals(counted(is.toString()));
-        return same ? node : null;
+        if (asked.optInt("look") != look || number < 0 || number >= last.nodes.size()) return null;
+        Look now = seen(ua, own, null);
+        // Its place in the app's own tree, which stays when it is read again.
+        int there = now.nodes.indexOf(last.nodes.get(number));
+        boolean exact = asked.optBoolean("exact");
+        if (there < 0 || !last.page.same(number, now.page, there, exact) || exact && asked.optBoolean("theirs") && !last.page.same(now.page)) return null;
+        return now.nodes.get(there);
     }
 
-    @NonNull
-    private static String counted(@NonNull String words) {
-        return words.replaceAll("\\d+", "0");
+    /** Whether the screen is as it was at the last look, for a step that names no element of it. */
+    private boolean isSame(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) throws JSONException {
+        return asked.optInt("look") == look && (!asked.optBoolean("exact") || last.page.same(seen(ua, own, null).page));
     }
 
-    @NonNull
-    private static String own(@NonNull AccessibilityNodeInfo node) {
-        return node.getViewIdResourceName() + "|" + node.getText() + "|" + node.getContentDescription() + "\n";
-    }
-
-    /** All that an element says, with what is inside it: a row that was filled anew says something else. */
-    private static void said(@NonNull AccessibilityNodeInfo node, @NonNull StringBuilder into, int depth) {
-        if (depth > DEPTH_MOST) return;
-        if (node.isVisibleToUser()) into.append(own(node));
-        for (int i = 0; i < node.getChildCount(); i++) {
-            AccessibilityNodeInfo child = node.getChild(i);
-            if (child != null) said(child, into, depth + 1);
-        }
-    }
-
-    /** Whether no other app shows a window of its own beside {@code asked}'s. */
-    private static boolean alone(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) {
-        boolean there = false;
+    /** Why no picture is taken: another app has a window of its own beside {@code asked}'s, or is there instead. Null when it is alone. */
+    @Nullable
+    private static String notAlone(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) {
+        boolean there = false, others = false;
         for (AccessibilityWindowInfo window : ua.getWindows()) {
             if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
             AccessibilityNodeInfo root = window.getRoot();
             String owner = root == null ? "" : String.valueOf(root.getPackageName());
             if (owner.equals(asked.optString("app"))) there = true;
-            else if (!owner.equals(own) || window.isActive()) return false;
+            else if (!owner.equals(own) || window.isActive()) others = true;
         }
-        return there;
+        return !there ? CHANGED : others ? BESIDE : null;
     }
 
     /** Whether what a finger would meet at that point belongs to the app it is meant for. */
@@ -507,15 +514,15 @@ public final class ScreenDriver {
     }
 
     @Nullable
-    private String tap(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own, boolean hold) {
+    private String tap(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own, boolean hold) throws JSONException {
         long held = hold ? 700L : 60L;
         if (asked.has("x")) {
             int x = asked.optInt("x"), y = asked.optInt("y");
-            if (!belongs(ua, asked, own, x, y)) return CHANGED;
+            if (!isSame(ua, asked, own) || !belongs(ua, asked, own, x, y)) return CHANGED;
             touch(ua, x, y, held);
             return null;
         }
-        AccessibilityNodeInfo node = same(asked);
+        AccessibilityNodeInfo node = same(ua, asked, own);
         if (node == null) return CHANGED;
         if (!node.isEnabled()) return "it is switched off now";
         // Asked of the app itself: it reaches the element whatever lies over it.
@@ -523,14 +530,14 @@ public final class ScreenDriver {
             && node.performAction(hold ? AccessibilityNodeInfo.ACTION_LONG_CLICK : AccessibilityNodeInfo.ACTION_CLICK)) return null;
         Rect at = new Rect();
         node.getBoundsInScreen(at);
-        if (!belongs(ua, asked, own, at.centerX(), at.centerY())) return "something else lies over it";
+        if (!belongs(ua, asked, own, at.centerX(), at.centerY())) return OVER;
         touch(ua, at.centerX(), at.centerY(), held);
         return null;
     }
 
     @Nullable
-    private String type(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) {
-        AccessibilityNodeInfo node = same(asked);
+    private String type(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) throws JSONException {
+        AccessibilityNodeInfo node = same(ua, asked, own);
         if (node == null) return CHANGED;
         if (node.isPassword()) return "it is a password field";
         String text = asked.optString("text");
@@ -542,9 +549,10 @@ public final class ScreenDriver {
         if (text.indexOf('\n') >= 0) return "it takes one line at a time";
         Rect at = new Rect();
         node.getBoundsInScreen(at);
-        if (!belongs(ua, asked, own, at.centerX(), at.centerY())) return "something else lies over it";
+        if (!belongs(ua, asked, own, at.centerX(), at.centerY())) return OVER;
         touch(ua, at.centerX(), at.centerY(), 60L);
         settle(ua);
+        if (!stopShows(ua, own)) return NO_STOP;
         AccessibilityNodeInfo field = ua.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if (field == null || field.isPassword() || !asked.optString("app").contentEquals(String.valueOf(field.getPackageName()))) return CHANGED;
         KeyEvent[] keys = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray());
@@ -553,14 +561,14 @@ public final class ScreenDriver {
         return null;
     }
 
-    /** The keyboard's own Enter in the field with the focus. */
+    /** The keyboard's own Enter in the field with the focus, which is the one asked about. */
     @Nullable
-    private String enter(@NonNull UiAutomation ua, @NonNull JSONObject asked) {
+    private String enter(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) throws JSONException {
+        AccessibilityNodeInfo node = asked.has("node") ? same(ua, asked, own) : null;
+        if (asked.has("node") ? node == null : !isSame(ua, asked, own)) return CHANGED;
         AccessibilityNodeInfo field = ua.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if (field == null) return "no field has the focus";
-        if (!asked.optString("app").contentEquals(String.valueOf(field.getPackageName()))) return CHANGED;
-        // What it holds is what the user was asked about.
-        if (asked.has("text") && !asked.optString("text").equals(text(field))) return CHANGED;
+        if (node != null ? !node.equals(field) : !asked.optString("app").contentEquals(String.valueOf(field.getPackageName()))) return CHANGED;
         if (field.isPassword()) return "it is a password field";
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
             && field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())) return null;
@@ -570,50 +578,46 @@ public final class ScreenDriver {
         return null;
     }
 
-    /** Drags the content the way that shows more of it in {@code to}: up, down, left or right. */
+    /**
+     * Shows more of the content in {@code to}: up, down, left or right. Up and down with a finger, as some pages move
+     * by nothing else. Sideways only by asking what moves that way: a finger drawn across a row deletes it in many lists.
+     */
     @Nullable
-    private String scroll(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) {
+    private String scroll(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) throws JSONException {
+        String to = asked.optString("to");
+        boolean sideways = to.equals("left") || to.equals("right"), right = to.equals("right");
+        AccessibilityNodeInfo moves;
+        if (asked.has("node")) {
+            moves = same(ua, asked, own);
+            if (moves == null) return CHANGED;
+            while (moves != null && !(sideways ? aside(moves, right) != 0 : moves.isScrollable())) moves = moves.getParent();
+            if (moves == null) return "nothing there moves that way";
+        } else {
+            if (!isSame(ua, asked, own)) return CHANGED;
+            moves = largest(seen(ua, own, null), sideways, right);
+            if (sideways && moves == null) return "nothing here moves that way";
+        }
+        if (sideways) return moves.performAction(aside(moves, right)) ? null : "it is at its end";
+        if (moves == null) moves = ua.getRootInActiveWindow();
+        if (moves == null) return CHANGED;
         Rect area = new Rect();
-        AccessibilityNodeInfo node = asked.has("node") ? same(asked) : null;
-        if (node == null) node = largest();
-        if (node != null) node.getBoundsInScreen(area);
-        else {
-            AccessibilityNodeInfo root = ua.getRootInActiveWindow();
-            if (root == null) return CHANGED;
-            root.getBoundsInScreen(area);
-        }
-        float w = area.width(), h = area.height(), x = area.exactCenterX(), y = area.exactCenterY();
-        float x2 = x, y2 = y;
-        switch (asked.optString("to")) {
-            case "up":
-                y = area.top + h * 0.3f;
-                y2 = area.bottom - h * EDGE;
-                break;
-            case "left":
-                x = area.left + w * 0.25f;
-                x2 = area.right - w * EDGE;
-                break;
-            case "right":
-                x = area.right - w * 0.25f;
-                x2 = area.left + w * EDGE;
-                break;
-            default:
-                y = area.bottom - h * 0.3f;
-                y2 = area.top + h * EDGE;
-        }
-        if (!belongs(ua, asked, own, x, y)) return "something else lies over it";
-        drag(ua, x, y, x2, y2);
+        moves.getBoundsInScreen(area);
+        float h = area.height(), x = area.exactCenterX();
+        boolean up = to.equals("up");
+        float from = up ? area.top + h * 0.3f : area.bottom - h * 0.3f, end = up ? area.bottom - h * EDGE : area.top + h * EDGE;
+        if (!belongs(ua, asked, own, x, from)) return OVER;
+        drag(ua, x, from, end);
         return null;
     }
 
-    /** The largest of the last look that scrolls. */
+    /** The largest that moves that way. */
     @Nullable
-    private AccessibilityNodeInfo largest() {
+    private static AccessibilityNodeInfo largest(@NonNull Look now, boolean sideways, boolean right) {
         AccessibilityNodeInfo best = null;
         long most = 0L;
         Rect at = new Rect();
-        for (AccessibilityNodeInfo node : nodes) {
-            if (!node.isScrollable()) continue;
+        for (AccessibilityNodeInfo node : now.nodes) {
+            if (sideways ? aside(node, right) == 0 : !node.isScrollable()) continue;
             node.getBoundsInScreen(at);
             long size = (long) at.width() * at.height();
             if (size <= most) continue;
@@ -623,6 +627,24 @@ public final class ScreenDriver {
         return best;
     }
 
+    /** The action that shows more of {@code node} at that side; 0 for one that moves no such way. */
+    private static int aside(@NonNull AccessibilityNodeInfo node, boolean right) {
+        List<AccessibilityNodeInfo.AccessibilityAction> offers = node.getActionList();
+        AccessibilityNodeInfo.AccessibilityAction by = right ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT
+            : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT;
+        if (offers.contains(by)) return by.getId();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            by = right ? AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT : AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT;
+            if (offers.contains(by)) return by.getId();
+        }
+        // Older ones know only on and back, which for a list that goes down is down and up.
+        AccessibilityNodeInfo.CollectionInfo holds = node.getCollectionInfo();
+        String type = String.valueOf(node.getClassName());
+        boolean lies = type.contains("Horizontal") || type.contains("Pager") || type.contains("SeekBar") || holds != null && holds.getRowCount() == 1 && holds.getColumnCount() > 1;
+        by = right ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD;
+        return lies && offers.contains(by) ? by.getId() : 0;
+    }
+
     private static void touch(@NonNull UiAutomation ua, float x, float y, long heldMs) {
         long down = SystemClock.uptimeMillis();
         finger(ua, down, down, MotionEvent.ACTION_DOWN, x, y);
@@ -630,18 +652,18 @@ public final class ScreenDriver {
         finger(ua, down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y);
     }
 
-    /** Slow at its end, so that it does not fling past what is to be read. */
-    private static void drag(@NonNull UiAutomation ua, float x, float y, float x2, float y2) {
+    /** Up or down, slow at its end, so that it does not fling past what is to be read. */
+    private static void drag(@NonNull UiAutomation ua, float x, float y, float y2) {
         int steps = 24;
         long down = SystemClock.uptimeMillis();
         finger(ua, down, down, MotionEvent.ACTION_DOWN, x, y);
         for (int i = 1; i <= steps; i++) {
             float at = 1f - (1f - i / (float) steps) * (1f - i / (float) steps);
-            finger(ua, down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x + (x2 - x) * at, y + (y2 - y) * at);
+            finger(ua, down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x, y + (y2 - y) * at);
             SystemClock.sleep(12L);
         }
         SystemClock.sleep(80L);
-        finger(ua, down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x2, y2);
+        finger(ua, down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y2);
     }
 
     private static void finger(@NonNull UiAutomation ua, long down, long now, int action, float x, float y) {
@@ -667,12 +689,15 @@ public final class ScreenDriver {
         return text.contains("Error") ? text.substring(text.indexOf("Error")).trim() : null;
     }
 
-    /** Where Android's own bars and notifications stand: a message that comes in belongs to another app. */
+    /**
+     * Where Android's own bars, its notifications and the keyboard stand: a message that comes in belongs to another app,
+     * and a keyboard may offer what was copied in one.
+     */
     @NonNull
     private static List<Rect> notTheApps(@NonNull UiAutomation ua, @NonNull String own) {
         List<Rect> out = new ArrayList<>();
         for (AccessibilityWindowInfo window : ua.getWindows()) {
-            if (window.getType() != AccessibilityWindowInfo.TYPE_SYSTEM) continue;
+            if (window.getType() == AccessibilityWindowInfo.TYPE_APPLICATION) continue;
             AccessibilityNodeInfo root = window.getRoot();
             if (root != null && own.contentEquals(String.valueOf(root.getPackageName()))) continue;
             Rect at = new Rect();

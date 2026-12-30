@@ -23,6 +23,7 @@ import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsValuePreference;
+import com.termux.privileged.PrivilegedPolicyStore;
 import com.termux.privileged.lane.PrivilegedLaneBinding;
 
 /**
@@ -48,9 +49,10 @@ public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
         setPreferencesFromResource(R.xml.assistant_experimental_preferences, rootKey);
         SwitchPreferenceCompat phone = findPreference(KEY_PHONE);
         if (phone != null) phone.setOnPreferenceChangeListener((row, on) -> {
+            boolean runs = PrivilegedPolicyStore.isLaneWanted(row.getContext());
             new PhoneSettings(row.getContext()).setOn(Boolean.TRUE.equals(on));
-            // Its process runs for this too, or no longer.
-            PrivilegedLaneBinding.getInstance().applyPolicy();
+            // Its process runs for this too, or no longer. One that stays is left alone: programs may run in it.
+            if (runs != PrivilegedPolicyStore.isLaneWanted(row.getContext())) PrivilegedLaneBinding.getInstance().applyPolicy();
             showPhone(Boolean.TRUE.equals(on));
             return true;
         });

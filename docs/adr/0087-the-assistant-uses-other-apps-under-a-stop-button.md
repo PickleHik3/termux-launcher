@@ -18,21 +18,28 @@ it works is a round Stop button and no more.
    such as `input tap` through `rish` or `su`, is refused then and asked about each time while it is on. This is a
    strong switch and no wall: a program can be written that gets around it, and the guide says so.
 3. **The screen is a list** of what can be read and used, each with a number, and a picture only when the model
-   asks for one and takes images. A list is a few hundred tokens and says exactly what a tap will hit. Android's bars
-   and notifications are painted black in a picture: a message that pops up belongs to another app.
+   asks for one and takes images. A list is a few hundred tokens and says exactly what a tap will hit. Only the
+   windows of the app in front are read, not those of another app above or beside it, and no picture is taken then.
+   Android's bars, its notifications and the keyboard are painted black in a picture: a message that pops up belongs
+   to another app, and a keyboard may offer what was copied in one.
 4. **The helper that reads it is the one that is there already**, the process Shizuku starts (or `su 2000`): it
    uses Android's `UiAutomation`, asks the app for the tap or touches the screen where that does not do, and lets go
    of the screen 20 seconds after the last step. No accessibility service: it would have to be switched on for good.
 5. **Asked about each time, in every mode**: what sends, calls, buys, deletes or changes a setting. The app's own
    words on the button decide, in 18 languages (`phone-words.txt`), then the app's internal name for it, then what
    the model says. The model can add to a judgement and never take from it. In Android's settings every switch,
-   slider and button counts. The yes is for that one thing: if the screen changed since, nothing is pressed and the
-   model is shown the new screen.
+   slider and button counts. The yes is for that one thing: the element, the row it stands in and what is written in
+   the fields must be the same when it is pressed, and the whole screen when the user touched it meanwhile or the
+   place was picked in a picture. Else nothing is pressed and the model is shown the new screen.
+   Sideways nothing is drawn with a finger, which deletes a row in many lists: only what offers to move that way is
+   moved.
 6. **Never**: banking, payment and password apps, what gives out rights on the phone (Shizuku, Magisk, Android's
-   installer and permission dialogs), the launcher itself, password fields, a locked phone, and the apps the user
-   adds. Nothing of a closed or unopened app's screen reaches the model, also when it comes up by itself.
+   installer and permission dialogs), Android's shade with every app's notifications in it, the launcher itself,
+   password fields, a locked phone, and the apps the user adds. Nothing of a closed or unopened app's screen reaches
+   the model, also when it comes up by itself.
 7. **Stop stands over every app while it works.** A touch of the user's anywhere else pauses the work until they
-   tap Continue. A question stands there too, with the same card as in the chat.
+   tap Continue. A question stands there too, with the same card as in the chat, and in the notifications: silently
+   where the card is seen, else with an alert.
 8. **No Stop, no work.** Android lets an app hide the windows of others, and its own Settings does. There the
    Assistant sees and does nothing but go back; it is told to use a command for a setting of the phone. The
    developer option **Allow screen overlays on Settings** brings Stop back there.
