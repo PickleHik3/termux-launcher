@@ -377,6 +377,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.serverAddress = online::baseUrl;
             sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
             AssistantShells.shared().setAtWork(sInstance::isGenerating);
+            AssistantWeb.getInstance(app).setAtWork(sInstance::isGenerating);
             sInstance.setAgent(AssistantAgent.forApp(app, () -> deviceRegistry(app), AssistantCards.shared(),
                 AssistantShells.shared()));
             sInstance.setMeter(new UsageMeter(sInstance.usage(), new PriceFiles(app, new java.io.File(
@@ -388,6 +389,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setEarlier(new EarlierFiles(earlier));
             sInstance.setStorage(new AssistantStorage(sInstance.store, new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH),
                 images, earlier, sInstance::works), keepDays -> AssistantCleanUp.plan(app, keepDays));
+            sInstance.storage().setWeb(() -> AssistantWeb.getInstance(app).delete());
             sInstance.giveWork(app);
             sInstance.setExtensions(AssistantExtensions.forApp(app, sInstance.store, sInstance.extensionsApp()));
             AssistantChatStore store = sInstance.store;
@@ -769,10 +771,13 @@ public final class AssistantEngine implements Conversation.Runner {
         if (shell != null) shell.endChat(chatId);
     }
 
-    /** Ends the program of the chat's agent, which may take a moment: on a thread of its own. */
+    /** Ends the program of the chat's agent and closes its web page, which may take a moment: on a thread of its own. */
     private void closeAgent(long chatId) {
         AgentLinks links = this.links;
-        if (links != null) streamExecutor.execute(() -> links.close(chatId));
+        streamExecutor.execute(() -> {
+            if (links != null) links.close(chatId);
+            AssistantWeb.chatDeleted(chatId);
+        });
     }
 
     /** This process is the home screen's: a phone with no room left keeps what it had, and the list still shows it. */
@@ -850,6 +855,12 @@ public final class AssistantEngine implements Conversation.Runner {
     public void deleteSandbox() {
         AssistantStorage storage = this.storage;
         if (storage != null) controlExecutor.execute(() -> removeFiles(storage::deleteSandbox));
+    }
+
+    /** Deletes the Assistant's own browser profile, and closes its pages. */
+    public void deleteWeb() {
+        AssistantStorage storage = this.storage;
+        if (storage != null) controlExecutor.execute(() -> removeFiles(storage::deleteWeb));
     }
 
     /** The id of the answer being written in the chat, or 0. */

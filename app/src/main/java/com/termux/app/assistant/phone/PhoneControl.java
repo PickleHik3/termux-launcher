@@ -9,13 +9,13 @@ import android.provider.Settings;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.act.Acts;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -110,14 +110,7 @@ public final class PhoneControl {
     public static PhoneControl forApp(@NonNull Context context) {
         Context app = context.getApplicationContext();
         PhoneSettings settings = new PhoneSettings(app);
-        PhoneWords words;
-        try {
-            words = new PhoneWords(new InputStreamReader(app.getAssets().open("assistant/phone-words.txt"), StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            // Part of the app: without it nothing would be asked about.
-            throw new IllegalStateException(e);
-        }
-        return new PhoneControl(new PhoneLane(app), new PhoneApps(app), new PhoneRules(words, app.getPackageName()), app.getPackageName(), () -> {
+        return new PhoneControl(new PhoneLane(app), new PhoneApps(app), new PhoneRules(Acts.of(app), app.getPackageName()), app.getPackageName(), () -> {
             if (!settings.isOn()) return "Phone control is switched off. Only the user can switch it on, in Settings › AI › Experimental.";
             if (!Settings.canDrawOverlays(app)) return "The user has to allow the launcher to display over other apps first, in Settings › AI › Experimental.";
             KeyguardManager lock = app.getSystemService(KeyguardManager.class);

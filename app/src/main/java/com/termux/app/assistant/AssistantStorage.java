@@ -95,6 +95,8 @@ public final class AssistantStorage {
         /** What is installed and saved in the sandbox, and whether a chat works in it now. */
         public long sandboxBytes;
         public boolean sandboxWorks;
+        /** What pages keep in the Assistant's own browser, its sign-ins with it. */
+        public long webBytes;
         /** What the tools printed takes most of the chats' room. */
         public boolean mostlyTools;
 
@@ -111,7 +113,7 @@ public final class AssistantStorage {
         }
 
         public long bytes() {
-            long bytes = sandboxBytes;
+            long bytes = sandboxBytes + webBytes;
             for (Kind each : Kind.values()) bytes += bytes(each);
             return bytes;
         }
@@ -121,6 +123,9 @@ public final class AssistantStorage {
     private final Map<Kind, File> roots = new EnumMap<>(Kind.class);
     private final LongPredicate works;
     private final File sandbox;
+    private final File web;
+    /** Closes its pages and deletes it. */
+    @Nullable private volatile Runnable webDeletes;
     @Nullable private final File earlier;
     @Nullable private volatile OtherAgents.Git git;
 
@@ -130,6 +135,7 @@ public final class AssistantStorage {
         this.store = store;
         this.works = works;
         sandbox = AssistantSandbox.folder(home);
+        web = AssistantWeb.folder(home);
         roots.put(Kind.FILES, new File(home, ".assistant/chats"));
         roots.put(Kind.OUTPUT, new File(home, ".assistant/output"));
         if (pictures != null) roots.put(Kind.PICTURES, pictures);
@@ -138,6 +144,15 @@ public final class AssistantStorage {
     /** What tells a project that an agent's copy of it was deleted. */
     void setGit(@NonNull OtherAgents.Git git) {
         this.git = git;
+    }
+
+    void setWeb(@NonNull Runnable deletes) {
+        webDeletes = deletes;
+    }
+
+    void deleteWeb() {
+        Runnable deletes = webDeletes;
+        if (deletes != null) deletes.run();
     }
 
     @NonNull
@@ -170,6 +185,9 @@ public final class AssistantStorage {
         Tally tally = new Tally();
         count(tally, sandbox.toPath(), Long.MAX_VALUE);
         kept.sandboxBytes = tally.bytes;
+        Tally pages = new Tally();
+        count(pages, web.toPath(), Long.MAX_VALUE);
+        kept.webBytes = pages.bytes;
         for (long chat : titles.keySet()) kept.sandboxWorks |= works.test(chat) && store.inSandbox(chat);
         return kept;
     }

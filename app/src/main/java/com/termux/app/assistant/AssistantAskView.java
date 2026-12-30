@@ -166,14 +166,14 @@ final class AssistantAskView extends LinearLayout {
     private void fill(@NonNull Question q) {
         Context c = getContext();
         AssistantJob.Step what = q.what;
-        boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING, phone = what.kind == AssistantJob.Kind.PHONE;
+        boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING, phone = what.isAbroad();
         AssistantUi.setVisible(place, q.agent != null || !changes && what.kind != AssistantJob.Kind.PROGRAM && what.workspace != null);
         place.setText(q.agent != null ? q.agent : asks(what));
         // A setting is named as Settings names it, not as something typed.
         command.setTypeface(what.kind == AssistantJob.Kind.SETTING || what.kind == AssistantJob.Kind.AGENT || phone ? Typeface.DEFAULT : Typeface.MONOSPACE);
         words(what, command);
         if (what.kind == AssistantJob.Kind.FILE && palette != null) command.setText(changed(command.getText()));
-        if (phone) command.setText(android.text.TextUtils.concat(command.getText(), quiet("\n" + c.getString(R.string.assistant_phone_sent, q.model))));
+        if (phone) command.setText(android.text.TextUtils.concat(command.getText(), quiet("\n" + c.getString(what.kind == AssistantJob.Kind.WEB ? R.string.assistant_web_sent : R.string.assistant_phone_sent, q.model))));
         run.setText(phone ? R.string.assistant_phone_allow : changes ? R.string.assistant_job_change : R.string.assistant_job_run);
         refuse.setText(phone ? R.string.assistant_phone_refuse : changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
         AssistantUi.setVisible(allow, !what.once);
@@ -191,7 +191,7 @@ final class AssistantAskView extends LinearLayout {
     @NonNull
     private String asks(@NonNull AssistantJob.Step what) {
         Context c = getContext();
-        return what.kind == AssistantJob.Kind.PHONE ? c.getString(R.string.assistant_phone_ask)
+        return what.isAbroad() ? c.getString(R.string.assistant_phone_ask)
             : what.kind == AssistantJob.Kind.SETTING ? c.getString(R.string.assistant_job_ask_setting)
             : what.kind == AssistantJob.Kind.FILE ? c.getString(R.string.assistant_job_ask_file)
             : what.kind == AssistantJob.Kind.PROGRAM ? c.getString(R.string.assistant_job_ask_command)

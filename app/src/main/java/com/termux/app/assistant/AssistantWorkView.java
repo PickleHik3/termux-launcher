@@ -498,7 +498,7 @@ final class AssistantWorkView extends LinearLayout {
         private void words(@NonNull AssistantJob.Step step, boolean open, @Nullable Conversation.Work work, int ink, @NonNull AssistantUi.Palette p) {
             Context context = getContext();
             String command = step.command.trim();
-            boolean plan = step.kind == AssistantJob.Kind.PLAN, sans = plan || step.kind == AssistantJob.Kind.SETTING || step.kind == AssistantJob.Kind.PHONE
+            boolean plan = step.kind == AssistantJob.Kind.PLAN, sans = plan || step.kind == AssistantJob.Kind.SETTING || step.isAbroad()
                 || step.kind == AssistantJob.Kind.AGENT;
             // Each pane it sets up has its line; of anything else the first one names it.
             String[] all = command.split("\n", step.builds() && !open ? -1 : 2);

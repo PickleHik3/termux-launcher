@@ -17,6 +17,7 @@ import com.termux.app.assistant.agent.tools.EarlierFiles;
 import com.termux.app.assistant.agent.tools.PlanTool;
 import com.termux.app.assistant.agent.tools.Removal;
 import com.termux.app.assistant.phone.PhoneTool;
+import com.termux.app.assistant.web.WebTool;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -273,7 +274,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         types = place != null && !AssistantTerminalTools.READ.equals(tool.name());
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool || tool instanceof AgentChatHost.Other && risk != Risk.READ ? AssistantJob.Kind.PROGRAM
-            : tool instanceof OtherAgentTools.Tool ? AssistantJob.Kind.AGENT : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof PlanTool ? AssistantJob.Kind.PLAN : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
+            : tool instanceof OtherAgentTools.Tool ? AssistantJob.Kind.AGENT : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof WebTool ? AssistantJob.Kind.WEB : tool instanceof PlanTool ? AssistantJob.Kind.PLAN : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
         called = callId;
         runs.put(callId, risk);
         String said = tool.summary(args, context.get());

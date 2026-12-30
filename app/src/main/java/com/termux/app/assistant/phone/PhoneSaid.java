@@ -5,6 +5,8 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
+import com.termux.app.assistant.act.Acts;
+import com.termux.app.assistant.act.Effect;
 
 /** {@link PhoneTool.Words} in the user's language. */
 final class PhoneSaid implements PhoneTool.Words {
@@ -39,7 +41,7 @@ final class PhoneSaid implements PhoneTool.Words {
     }
 
     @NonNull @Override public String type(@NonNull String text) {
-        return app.getString(R.string.assistant_phone_type, text);
+        return app.getString(R.string.assistant_phone_type, Acts.inOneLine(text));
     }
 
     @NonNull @Override public String enter() {
@@ -58,7 +60,7 @@ final class PhoneSaid implements PhoneTool.Words {
         return app.getString(R.string.assistant_phone_wait);
     }
 
-    @NonNull @Override public String does(@NonNull PhoneRules.Effect effect, @NonNull String name) {
+    @NonNull @Override public String does(@NonNull Effect effect, @NonNull String name) {
         switch (effect) {
             case SENDS: return app.getString(R.string.assistant_phone_sends, name);
             case CALLS: return app.getString(R.string.assistant_phone_calls, name);

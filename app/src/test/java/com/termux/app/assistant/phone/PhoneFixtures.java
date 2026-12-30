@@ -2,6 +2,9 @@ package com.termux.app.assistant.phone;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.assistant.act.ActWords;
+import com.termux.app.assistant.act.Acts;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -16,8 +19,8 @@ final class PhoneFixtures {
     private PhoneFixtures() {
     }
 
-    static PhoneWords words() throws IOException {
-        return new PhoneWords(new InputStreamReader(new FileInputStream("src/main/assets/assistant/phone-words.txt"), StandardCharsets.UTF_8));
+    static Acts acts() throws IOException {
+        return new Acts(new ActWords(new InputStreamReader(new FileInputStream("src/main/assets/assistant/act-words.txt"), StandardCharsets.UTF_8)));
     }
 
     static JSONObject node(@NonNull String type, @NonNull String is, @NonNull String text, Object... more) throws JSONException {
