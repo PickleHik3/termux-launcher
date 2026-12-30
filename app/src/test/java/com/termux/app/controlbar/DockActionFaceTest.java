@@ -105,7 +105,6 @@ public class DockActionFaceTest {
     public void everyActionTheAddSheetOffersHasAGlyphAndNeverFallsBackToText() {
         java.util.List<String> bare = new java.util.ArrayList<>();
         for (String id : com.termux.app.controlbar.dock.DockNames.INSTANCE.actionIds()) {
-            if (LauncherToolRegistry.isPaletteOnly(id)) continue;
             // The sheet offers what has a name or a glyph (nothing nameless).
             DockAct act = DockAct.action(id);
             if (ControlBar.actionName(mContext, id) == null && ControlBar.toolGlyph(mContext, act) == null) continue;

@@ -380,7 +380,7 @@ launcherctl pane close "$id"
 | POST | `/v1/actions/run` | Run one: `{"id": "workspace.go.2", "arguments": {}}` |
 
 Running an action does what picking it in the command palette does. 403 `needs_user` means the
-action is not open to scripts: closing, pasting, copying, sharing, dictation, a restart, and new panes
+action is not open to scripts: closing, pasting, copying, sharing, dictation, and new panes
 and windows, which the pane and window routes open; 404
 `no_action` means there is no such id, which includes the pane routes' own tools. An action that moves
 the screen answers 409 `activity_not_running` while the launcher is not on screen. Rate limits: 60 a

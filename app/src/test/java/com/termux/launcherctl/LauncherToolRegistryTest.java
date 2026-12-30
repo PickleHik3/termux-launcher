@@ -58,7 +58,7 @@ public class LauncherToolRegistryTest {
             assertTrue(name, tool.hasUiMetadata());
         }
         // The action set of action-set-2026-12-08.md. No retired id is listed.
-        assertEquals(137, registry.getUiTools().size());
+        assertEquals(134, registry.getUiTools().size());
         // A retired id is in no list, yet it still resolves by name, to its successor.
         assertEquals(LauncherToolRegistry.TOOL_WINDOW_NEW, registry.getTool("window.new_left").name);
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools())
@@ -295,16 +295,14 @@ public class LauncherToolRegistryTest {
         assertNull(registry.getTool("pane.root_shell"));
     }
 
+    /**
+     * Nothing that restarts the phone is an action: not in the palette, on a key or on the Dock, where a
+     * finger can start it by accident (the developer, 2026-12-30). {@code launcherctl root reboot} does it.
+     */
     @Test
-    public void restartTools_areConfirmedUnboundAndNeedRoot() {
-        for (String name : new String[]{"device.restart", "device.restart_recovery",
-                "device.restart_bootloader"}) {
-            LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
-            assertNotNull(name, tool);
-            assertTrue(name, tool.requiresConfirmation);
-            assertEquals(name, LauncherToolRegistry.ToolRisk.HIGH, tool.risk);
-            assertTrue(name + " has no default key", tool.defaultBindings.isEmpty());
-            assertFalse(name + " needs root", tool.availabilityIn(context(true, true)).available);
+    public void restartingThePhone_isNotAnAction() {
+        for (LauncherToolRegistry.ToolMetadata tool : registry.getTools()) {
+            assertFalse(tool.name, tool.name.startsWith("device."));
         }
     }
 

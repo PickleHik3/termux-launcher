@@ -2131,9 +2131,6 @@
     <string name="tool_pane_new">Nouveau panneau</string>
     <string name="tool_pane_focus_left">Panneau de gauche</string>
     <string name="tool_pane_focus_right">Panneau de droite</string>
-    <string name="tool_device_restart">Redémarrer le téléphone</string>
-    <string name="tool_device_restart_recovery">Redémarrer en recovery</string>
-    <string name="tool_device_restart_bootloader">Redémarrer en bootloader</string>
     <string name="tool_pane_close_focused">Fermer le panneau</string>
     <string name="tool_wall_widgets">Aller à l’accueil</string>
     <string name="tool_wall_terminal">Aller au terminal</string>
@@ -2319,9 +2316,6 @@
     <string name="tool_pane_rename_prompt">Renommer le panneau…</string>
     <string name="tool_desc_pane_split">Divise le panneau actif en deux dans sa longueur.</string>
     <string name="tool_desc_pane_new">Ouvre un nouveau panneau à côté du panneau actif.</string>
-    <string name="tool_desc_device_restart">Redémarre le téléphone maintenant.</string>
-    <string name="tool_desc_device_restart_recovery">Redémarre le téléphone en mode recovery.</string>
-    <string name="tool_desc_device_restart_bootloader">Redémarre le téléphone dans le bootloader.</string>
     <string name="tool_desc_pane_close_focused">Ferme le panneau actif et son shell.</string>
     <string name="tool_desc_wall_widgets">Affiche les pages d’accueil.</string>
     <string name="tool_desc_wall_terminal">Affiche le terminal.</string>
@@ -2524,7 +2518,6 @@
     <string name="session_browser_close_title">Fermer %1$s ?</string>
     <string name="session_browser_close_unnamed">Fermer cette fenêtre ?</string>
     <string name="termux_window_close_running_message">Quelque chose est encore en cours dans cette fenêtre.</string>
-    <string name="palette_unavailable_no_root">Indisponible : l’accès root est désactivé</string>
     <string name="palette_unavailable_no_selection">Indisponible : aucun texte sélectionné</string>
     <string name="palette_unavailable_no_session">Indisponible : aucune session active</string>
     <string name="palette_unavailable_no_in_app_keyboard">Indisponible : le clavier intégré est désactivé</string>

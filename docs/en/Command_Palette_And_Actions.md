@@ -270,9 +270,6 @@ The old id `appearance.glass_lab` still runs **Appearance**.
 | `app.key_inspector` | Key inspector |  |  |
 | `app.open_app_drawer` | App drawer |  |  |
 | `app.launch` | Launch app | `query`: a package name, app label or stable id (required) |  |
-| `device.restart` | Restart phone (needs root) |  |  |
-| `device.restart_recovery` | Restart to recovery (needs root) |  |  |
-| `device.restart_bootloader` | Restart to bootloader (needs root) |  |  |
 
 ### Not in the palette
 <!-- asked: how do I save my current workspace | contact open is missing from the list | save workspace -->

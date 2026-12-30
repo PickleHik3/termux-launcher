@@ -36,13 +36,13 @@ public class ActionRoutesTest {
     @Test
     public void whatReachesTheUsersShellsOrAsksFirstIsRefused() throws Exception {
         for (String id : new String[]{"pane.close_focused", "clipboard.paste", "clipboard.copy_selected",
-            "terminal.share_transcript", "terminal.share_selected", "terminal.reset", "device.restart",
+            "terminal.share_transcript", "terminal.share_selected", "terminal.reset",
             "voice.dictate", "fonts.install"}) {
             assertEquals(id, "needs_user", refusal(id));
         }
         // The pane routes' own tools check who opened the pane; by id they would not be asked.
         for (String id : new String[]{"pane.write", "pane.read", "pane.close", "terminal.state",
-            "workspace.delete", "contact.open", "", "nope"}) {
+            "workspace.delete", "contact.open", "device.restart", "", "nope"}) {
             assertEquals(id, "no_action", refusal(id));
         }
     }
