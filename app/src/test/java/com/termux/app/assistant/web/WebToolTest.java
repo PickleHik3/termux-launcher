@@ -306,6 +306,51 @@ public class WebToolTest {
     }
 
     @Test
+    public void aBoxThatCameUpBeforeTheHelperIsKnownAndAnswered() throws Exception {
+        does("action", "open", "url", SHOP);
+        web.dialog = "Delete your list?";
+        web.early = true;
+        String told = does("action", "look");
+        assertTrue(told, told.contains("The page asks: \"Delete your list?\""));
+        assertEquals("the site is still known", "answer [Delete your list?, true]\ndoes [DELETES, shop.example]", asked("action", "answer", "yes", "true"));
+        assertEquals("refused: The text cannot start with --.", does("action", "answer", "yes", "true", "text", "--follow"));
+        told = does("action", "answer", "yes", "true");
+        assertTrue(told, told.contains("https://shop.example/") && !told.contains("asks"));
+        assertEquals("dialog accept", web.done.get(web.done.size() - 1));
+        assertNull(web.dialog);
+    }
+
+    @Test
+    public void aBoxThatHoldsAPageUpIsToldInsteadOfTheWait() throws Exception {
+        does("action", "open", "url", SHOP);
+        web.whileLoading = "Share your letters?";
+        String told = does("action", "click", "element", "e2");
+        assertTrue(told, told.contains("The page asks: \"Share your letters?\""));
+        web.whileLoading = "Share your photos?";
+        told = does("action", "answer", "yes", "true");
+        assertTrue("the next box is not answered with the yes to the first", told.contains("Share your photos?") && "Share your photos?".equals(web.dialog));
+        does("action", "answer", "yes", "false");
+        web.slow = true;
+        assertTrue(does("action", "look").startsWith("error: The browser did not answer: it took longer than a minute\n"));
+    }
+
+    @Test
+    public void whatAnotherPageOfTheSiteAsksIsNotTheModelsToAnswer() throws Exception {
+        does("action", "open", "url", SHOP);
+        web.held = true;
+        String told = does("action", "click", "element", "e2");
+        assertTrue(told, told.startsWith("error: Another open page of this site asks something") && !told.contains("Ann") && !told.contains("12-1") && !told.contains("dialog"));
+        web.atWork = true;
+        now.addAndGet(6 * 60_000L);
+        browser.closeIdle();
+        assertNotNull("it only stands still", browser.tab(1));
+        web.slow = true;
+        assertTrue("also when it stopped in the middle", does("action", "look").startsWith("error: Another open page of this site asks something"));
+        web.held = false;
+        assertTrue(does("action", "look").contains("Blue mug"));
+    }
+
+    @Test
     public void whatAPageOffersIsAskedAboutUnlessItOnlyReads() throws Exception {
         web.offers.put(SHOP, new JSONArray("[{\"name\":\"add_to_cart\",\"description\":\"Adds a mug\",\"inputSchema\":{\"type\":\"object\"},\"annotations\":{\"readOnly\":false}},"
             + "{\"name\":\"search\",\"description\":\"Finds\",\"annotations\":{\"readOnly\":true}},{\"name\":\"delete_all\",\"annotations\":{\"readOnly\":true}},{\"name\":\"--frame\"}]"));
@@ -380,7 +425,7 @@ public class WebToolTest {
         now.addAndGet(6 * 60_000L);
         browser.closeIdle();
         assertNotNull(browser.tab(1));
-        assertEquals("the browser counts for itself", "action --browser 77-1 -- tab list", web.started.get(web.started.size() - 1));
+        assertEquals("the browser counts for itself", "action --browser 77-1 -- dialog status", web.started.get(web.started.size() - 1));
         web.atWork = false;
         now.addAndGet(6 * 60_000L);
         browser.closeIdle();

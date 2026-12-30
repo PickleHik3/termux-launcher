@@ -1,5 +1,7 @@
 package com.termux.app.assistant.web;
 
+import static org.junit.Assert.assertTrue;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -34,6 +36,11 @@ public final class WebFake implements WebBrowser.Program {
     final List<String> started = new ArrayList<>();
     @Nullable String missing, dialog;
     boolean dies, attached, atWork;
+    /** The box came up before the browser's helper did; one in another page of the site stops this one. */
+    boolean early, held;
+    /** What the page asks while it loads, which holds the next commands up until their time is up. */
+    @Nullable String whileLoading;
+    boolean slow;
     /** Happens once, after a look has the address and before it has the list. */
     @Nullable Runnable between;
     String url = "about:blank";
@@ -95,7 +102,7 @@ public final class WebFake implements WebBrowser.Program {
         if (words.get(0).equals("ls")) {
             JSONArray its = new JSONArray();
             try {
-                for (int i = 1; i <= tabs; i++) its.put(new JSONObject().put("id", i).put("targetId", "T" + i));
+                for (int i = 1; i <= tabs; i++) its.put(new JSONObject().put("id", i).put("targetId", "T" + i).put("active", i == tabs).put("url", url));
                 return new WebBrowser.Ran(0, new JSONObject().put("browsers", new JSONArray().put(new JSONObject().put("key", "12-1").put("tabs", new JSONArray().put(new JSONObject().put("targetId", "OTHER"))))
                     .put(new JSONObject().put("key", "77-" + browsers).put("attached", attached).put("tabs", its))).toString(), "");
             } catch (JSONException e) {
@@ -109,7 +116,31 @@ public final class WebFake implements WebBrowser.Program {
             return new WebBrowser.Ran(0, "{}", "");
         }
         if (dies) return new WebBrowser.Ran(1, "", "no browser 77-1");
+        if (in != null && (slow || whileLoading != null)) {
+            if (whileLoading != null) dialog = whileLoading;
+            whileLoading = null;
+            slow = false;
+            return new WebBrowser.Ran(WebBrowser.Ran.LATE, "", "it took longer than a minute");
+        }
+        if (held) return new WebBrowser.Ran(1, "", "terminal-browser: tab 1 of browser 77-1 is stopped until a question in tab 1 of browser 12-1 is answered: \"Delete it, Ann?\"\n"
+            + "answer it with: terminal-browser action --browser 12-1 --tab 1 -- dialog accept\n            or: terminal-browser action --browser 12-1 --tab 1 -- dialog dismiss");
+        if (in == null && words.contains("status")) {
+            try {
+                return new WebBrowser.Ran(0, new JSONObject().put("success", true).put("data", new JSONObject().put("hasDialog", dialog != null).put("type", "confirm").put("message", dialog == null ? "" : dialog)).toString(), "");
+            } catch (JSONException e) {
+                throw new AssertionError(e);
+            }
+        }
+        if (in == null && words.contains("dialog")) {
+            assertTrue("only then on the command line, where other programs can read it", early);
+            done.add(String.join(" ", words.subList(words.indexOf("dialog"), words.size())));
+            boolean asked = dialog != null;
+            dialog = null;
+            early = false;
+            return new WebBrowser.Ran(asked ? 0 : 1, "", asked ? "" : "No dialog is showing");
+        }
         if (in == null) return new WebBrowser.Ran(0, "{}", "");
+        if (early) return new WebBrowser.Ran(1, "", "terminal-browser: A JavaScript confirm dialog is blocking the page: \"" + dialog + "\". Resolve it with `dialog accept` or `dialog dismiss`, then retry.");
         if (late > 0) {
             late--;
             return new WebBrowser.Ran(1, "", "terminal-browser: agent-browser does not see terminal browser tab 1 (" + url + ") yet");
@@ -176,8 +207,8 @@ public final class WebFake implements WebBrowser.Program {
                 else result.put("output", new JSONObject().put("content", "Added mug"));
                 break;
             case "dialog":
-                if (first.equals("status")) result.put("hasDialog", dialog != null).put("message", dialog == null ? "" : dialog).put("type", "confirm");
-                else dialog = null;
+                if (dialog == null) return out.put("success", false).put("error", "No dialog is showing").put("result", JSONObject.NULL);
+                dialog = null;
                 break;
             case "click":
                 Runnable does = this.does.get(first.substring(1));

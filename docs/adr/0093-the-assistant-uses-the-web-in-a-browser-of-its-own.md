@@ -45,11 +45,14 @@ A click by a place in a picture, uploads and scripts run in the page are left ou
 
 - Between the last look at a page and the act lies the start of the program: a page that changes just then is acted on as
   it was judged.
-- A box that a page opens in the very moment it is read holds the step up for half a minute: the program that reads the page
-  waits that long for it.
+- A box that a page opens while it loads or in the very moment it is read holds the step up for half a minute, at worst a
+  whole one: the program that reads the page waits that long for it. A plain notice it closes by itself.
 - What a button does is guessed by its words. A page can lie, also about which of its actions only read.
 - A site that tells people by a phone's window size gets a page for phones; one that refuses such browsers refuses.
-- On a phone with few packages it takes 1.5 GB and a download of 280 MB (measured on the hub phone, 2026-12-31): Termux's
-  `apt` adds packages that others only recommend, such as clang, which the browser runs without.
+- On a phone with few packages it takes 1.2 GB and a download of 222 MB (measured on the hub phone, 2026-12-31), nearly all of
+  it Termux's Electron and the libraries that needs.
+- Pages of one site share a process, and a question open in one of them stops the others, also a page of the user's own. The
+  browser says so and names the command that answers it. The Assistant is told only that such a question is open: it may be
+  the user's to answer.
 - The store builds the browser for the Termux edition only. Elsewhere the switch is not shown unless the program is there.
 - Downloads go to `~/.assistant/web/downloads`, or in the user's own profile where theirs go. Nobody is asked about them.
