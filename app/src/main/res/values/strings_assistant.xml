@@ -130,6 +130,9 @@
     <string name="assistant_job_hide">Hide</string>
     <string name="assistant_job_hide_terminal">Hide terminal</string>
     <string name="assistant_job_show_terminal">Show terminal</string>
+    <!-- Said for a step's colour, which has no words on the screen. -->
+    <string name="assistant_step_own">Touches something of yours</string>
+    <string name="assistant_step_lose">Hard to undo</string>
     <string name="assistant_job_failed">Failed with code %1$d</string>
     <string name="assistant_job_refused">Not run</string>
     <plurals name="assistant_job_steps">

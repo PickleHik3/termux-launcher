@@ -128,6 +128,8 @@
     <string name="assistant_job_hide">Скрыть</string>
     <string name="assistant_job_hide_terminal">Скрыть терминал</string>
     <string name="assistant_job_show_terminal">Показать терминал</string>
+    <string name="assistant_step_own">Затрагивает ваши данные</string>
+    <string name="assistant_step_lose">Трудно отменить</string>
     <string name="assistant_job_failed">Ошибка, код %1$d</string>
     <string name="assistant_job_refused">Не выполнено</string>
     <plurals name="assistant_job_steps">

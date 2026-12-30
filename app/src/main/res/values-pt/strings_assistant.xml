@@ -128,6 +128,8 @@
     <string name="assistant_job_hide">Ocultar</string>
     <string name="assistant_job_hide_terminal">Ocultar terminal</string>
     <string name="assistant_job_show_terminal">Mostrar terminal</string>
+    <string name="assistant_step_own">Mexe em algo seu</string>
+    <string name="assistant_step_lose">Difícil de desfazer</string>
     <string name="assistant_job_failed">Falhou com o código %1$d</string>
     <string name="assistant_job_refused">Não executado</string>
     <plurals name="assistant_job_steps">

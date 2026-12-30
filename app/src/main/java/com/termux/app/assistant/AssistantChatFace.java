@@ -1,0 +1,241 @@
+package com.termux.app.assistant;
+
+import android.animation.ValueAnimator;
+import android.graphics.RectF;
+import android.view.View;
+import android.view.ViewTreeObserver;
+import android.view.animation.AnimationUtils;
+import android.view.animation.Interpolator;
+import android.view.animation.PathInterpolator;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.R;
+import com.termux.app.assistant.face.BotDirector;
+import com.termux.app.assistant.face.ChatFaceView;
+import com.termux.app.assistant.face.DotSheetView;
+
+/**
+ * Where the face is. On the empty page it is the sheet's, large. In a chat it is small: on the row that keeps
+ * room for it, or on the way back to the newest once that row is scrolled away. It goes from one of these to
+ * the next and is never in two of them.
+ *
+ * <p>Read before each frame, once everything is laid out and moved: it goes with its row whatever moves that.
+ */
+final class AssistantChatFace implements ViewTreeObserver.OnPreDrawListener {
+
+    /** What it finds its places in, all in the chat's px. */
+    interface Chat {
+        /** The sheet's face: its middle and pitch as {@link Place#stand}s; false on a page with no room for it. */
+        boolean large(@NonNull Place out);
+
+        /** The row that has the face, or null while that is not laid out. */
+        @Nullable View row();
+
+        /** The way back to the newest, or null while there is none. */
+        @Nullable View jump();
+
+        /** Where rows are seen. */
+        void shown(@NonNull RectF out);
+    }
+
+    /** A place for the face. */
+    static final class Place {
+        float x, y, cell, alpha, head;
+
+        void stand(float x, float y, float cell, float alpha, float head) {
+            this.x = x;
+            this.y = y;
+            this.cell = cell;
+            this.alpha = alpha;
+            this.head = head;
+        }
+
+        private void set(@NonNull Place p) {
+            stand(p.x, p.y, p.cell, p.alpha, p.head);
+        }
+
+        private void between(@NonNull Place a, @NonNull Place b, float t) {
+            stand(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.cell + (b.cell - a.cell) * t,
+                a.alpha + (b.alpha - a.alpha) * t, a.head + (b.head - a.head) * t);
+        }
+    }
+
+    private enum Spot { NONE, LARGE, ROW, JUMP }
+
+    /** From the empty page into the chat, and from place to place in one. */
+    static final long LARGE_MS = 320L, STEP_MS = 250L;
+    /** Everything in the chat that goes somewhere goes like this: at once, and slowly to its end. */
+    static final Interpolator CURVE = new PathInterpolator(.2f, 0f, 0f, 1f);
+    /** Its pitch on the way back to the newest, dp. */
+    private static final float JUMP_CELL_DP = 1.7f;
+
+    private final AssistantChatView host;
+    private final Chat chat;
+    private final DotSheetView sheet;
+    private final ChatFaceView face;
+    private final float density;
+    private final Place from = new Place(), to = new Place(), now = new Place();
+    private final RectF shown = new RectF();
+    private final float[] at = new float[2];
+    @Nullable private BotDirector director;
+    private Spot spot = Spot.NONE;
+    /** The row it stands on. */
+    @Nullable private Object key;
+    private long since, lasts;
+    private boolean inChat, covered;
+    /** The next place is taken without going there: another chat, or the page only just came. */
+    private boolean jumps = true;
+
+    AssistantChatFace(@NonNull AssistantChatView host, @NonNull DotSheetView sheet, @NonNull Chat chat) {
+        this.host = host;
+        this.chat = chat;
+        this.sheet = sheet;
+        density = host.getResources().getDisplayMetrics().density;
+        face = new ChatFaceView(host.getContext());
+        face.setAlpha(0f);
+        host.getOverlay().add(face);
+        int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        face.measure(any, any);
+        face.layout(0, 0, face.getMeasuredWidth(), face.getMeasuredHeight());
+    }
+
+    void setColors(int plain, int accent) {
+        face.setColors(plain, accent);
+    }
+
+    void bind(@Nullable BotDirector d) {
+        sheet.bind(null);
+        face.bind(null);
+        director = d;
+        give();
+    }
+
+    /** One of the two draws what the director says. */
+    private void give() {
+        boolean large = spot == Spot.LARGE && since == 0L || spot == Spot.NONE && !inChat;
+        if (large) {
+            face.bind(null);
+            sheet.bind(director);
+        } else {
+            sheet.bind(null);
+            face.bind(director);
+        }
+        if (director != null) director.setBrows(large);
+        sheet.lightFace(large && !covered, 0L);
+        if (large) face.setAlpha(0f);
+    }
+
+    /** Whether a chat is read, or the empty page is. */
+    void setInChat(boolean is) {
+        if (inChat == is) return;
+        inChat = is;
+        host.invalidate();
+    }
+
+    /** What is shown next has nothing to do with what was: it goes nowhere. */
+    void startOver() {
+        jumps = true;
+    }
+
+    /** The Chats list slides over the page, or away: the sheet lies under both. */
+    void setCovered(boolean is, long ms) {
+        covered = is;
+        if (spot == Spot.LARGE && since == 0L || spot == Spot.NONE && !inChat) sheet.lightFace(!is, ms);
+    }
+
+    void onAttached() {
+        host.getViewTreeObserver().addOnPreDrawListener(this);
+    }
+
+    void onDetached() {
+        host.getViewTreeObserver().removeOnPreDrawListener(this);
+        jumps = true;
+    }
+
+    @Override
+    public boolean onPreDraw() {
+        if (!host.isShown()) {
+            jumps = true;
+            return true;
+        }
+        place(AnimationUtils.currentAnimationTimeMillis());
+        return true;
+    }
+
+    private void place(long time) {
+        Object was = key;
+        Spot next = find();
+        if (next != spot || next == Spot.ROW && !key.equals(was)) {
+            boolean goes = !jumps && spot != Spot.NONE && next != Spot.NONE && ValueAnimator.areAnimatorsEnabled();
+            if (goes) {
+                from.set(now);
+                lasts = spot == Spot.LARGE || next == Spot.LARGE ? LARGE_MS : STEP_MS;
+                since = Math.max(1L, time);
+            } else {
+                since = 0L;
+            }
+            spot = next;
+            give();
+        }
+        jumps = false;
+        if (since != 0L) {
+            float t = Math.min(1f, (time - since) / (float) lasts);
+            now.between(from, to, CURVE.getInterpolation(t));
+            if (t < 1f) {
+                host.postInvalidateOnAnimation();
+            } else {
+                since = 0L;
+                if (spot == Spot.LARGE) give();
+            }
+        } else {
+            now.set(to);
+        }
+        if (spot == Spot.LARGE && since == 0L) return;
+        face.setAlpha(spot == Spot.NONE ? 0f : now.alpha);
+        if (spot != Spot.NONE) face.stand(now.x, now.y, now.cell, now.head);
+    }
+
+    /** Where it belongs now, in {@link #to}. */
+    @NonNull
+    private Spot find() {
+        if (!inChat) return chat.large(to) ? Spot.LARGE : Spot.NONE;
+        View row = chat.row(), room = row == null ? null : row.findViewById(R.id.assistant_face_room);
+        if (room != null && room.getHeight() > 0) {
+            middleOf(room);
+            chat.shown(shown);
+            float half = room.getHeight() / 2f, seen = Math.min(shown.bottom - at[1], at[1] - shown.top) / half;
+            if (seen > 0f) {
+                key = row.getTag(R.id.assistant_face_room);
+                if (key == null) key = row;
+                to.stand(at[0], at[1], ChatFaceView.CELL_DP * density, Math.min(1f, seen), 0f);
+                return Spot.ROW;
+            }
+        }
+        View jump = chat.jump();
+        if (jump == null || jump.getHeight() == 0) return Spot.NONE;
+        middleOf(jump);
+        to.stand(at[0], at[1] - 4f * density, JUMP_CELL_DP * density, 1f, 0f);
+        return Spot.JUMP;
+    }
+
+    /** The middle of {@code view} as it is drawn, in the chat's px. */
+    private void middleOf(@NonNull View view) {
+        at[0] = view.getWidth() / 2f;
+        at[1] = view.getHeight() / 2f;
+        for (View v = view; v != host; v = (View) v.getParent()) {
+            at[0] += v.getX();
+            at[1] += v.getY();
+            if (!(v.getParent() instanceof View)) return;
+        }
+    }
+
+    /** Where its middle is drawn, in the chat's px, for what it looks at. */
+    float x() { return now.x; }
+
+    float y() { return now.y; }
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull ChatFaceView view() { return face; }
+}

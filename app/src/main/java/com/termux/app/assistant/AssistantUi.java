@@ -45,6 +45,12 @@ final class AssistantUi {
         int errorContainer;
         int onErrorContainer;
         int success;
+        /** Under the words of an answer. */
+        int bubble;
+        /** Under a step that only looks, and one that makes something. */
+        int stepLook, stepMake;
+        /** Under and on a step that touches what is the user's own, and one that loses something. */
+        int stepOwn, stepOwnInk, stepLose, stepLoseInk;
 
         @NonNull
         static Palette read(@NonNull View view) {
@@ -66,6 +72,14 @@ final class AssistantUi {
             p.errorContainer = role(view, com.google.android.material.R.attr.colorErrorContainer, 0xFF93000A);
             p.onErrorContainer = role(view, com.google.android.material.R.attr.colorOnErrorContainer, 0xFFFFDAD6);
             p.success = ContextCompat.getColor(view.getContext(), R.color.termux_chip_done);
+            boolean dark = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > .5;
+            p.bubble = dark ? androidx.core.graphics.ColorUtils.blendARGB(p.surfaceHigh, p.surfaceHighest, .5f) : role(view, com.google.android.material.R.attr.colorSurfaceContainerLowest, 0xFFFFFFFF);
+            p.stepLook = p.surfaceHigh;
+            p.stepMake = androidx.core.graphics.ColorUtils.blendARGB(p.stepLook, p.primaryContainer, dark ? .42f : .7f);
+            p.stepOwn = ContextCompat.getColor(view.getContext(), R.color.assistant_step_own);
+            p.stepOwnInk = ContextCompat.getColor(view.getContext(), R.color.assistant_step_own_ink);
+            p.stepLose = ContextCompat.getColor(view.getContext(), R.color.assistant_step_lose);
+            p.stepLoseInk = ContextCompat.getColor(view.getContext(), R.color.assistant_step_lose_ink);
             return p;
         }
 
@@ -196,8 +210,14 @@ final class AssistantUi {
 
     @NonNull
     static android.graphics.drawable.Drawable lineRipple(@NonNull Context context, int radiusDp) {
+        return ripple(context, fill(Color.WHITE, dp(context, radiusDp)));
+    }
+
+    /** What lights under a finger, within {@code mask}. */
+    @NonNull
+    static android.graphics.drawable.Drawable ripple(@NonNull Context context, @NonNull android.graphics.drawable.Drawable mask) {
         int color = com.google.android.material.color.MaterialColors.getColor(context, androidx.appcompat.R.attr.colorControlHighlight, 0x33888888);
-        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(color), null, fill(Color.WHITE, dp(context, radiusDp)));
+        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(color), null, mask);
     }
 
     static void tint(@NonNull ImageButton b, int color) {

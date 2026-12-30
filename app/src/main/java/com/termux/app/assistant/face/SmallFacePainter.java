@@ -25,10 +25,10 @@ final class SmallFacePainter {
     /**
      * The face around ({@code cx}, {@code cy}), {@code cell} px from dot to dot, its head turned to
      * ({@code headX}, {@code headY}). {@code sheet}: with the faint dots round the head; {@code head} null: the
-     * features alone.
+     * features alone, and {@code headShare} how much of it.
      */
     void draw(@NonNull Canvas canvas, float cx, float cy, float cell, @Nullable float[] coverage, @Nullable float[] head,
-              float headX, float headY, boolean sheet, @Nullable Shine shine, int plain, int accent) {
+              float headShare, float headX, float headY, boolean sheet, @Nullable Shine shine, int plain, int accent) {
         batch.start((shine == null ? 2 : 3) * BotRaster.CELLS);
         // The head turns a little after the eyes, and leans with the turn.
         float turn = headX * .011f;
@@ -44,7 +44,7 @@ final class SmallFacePainter {
                 batch.add(x, y, radius, .3f + .7f * v, true);
                 continue;
             }
-            float h = head == null ? 0f : head[c];
+            float h = head == null ? 0f : headShare * head[c];
             float out = sheet ? DotSheetView.smallAlpha(gx, gy) : 0f;
             DotSheetView.addUnlit(batch, x, y, DotSheetView.mix(.3f * density, DotSheetView.headRadius(cell), h),
                 DotSheetView.mix(out, HEAD_ALPHA, h), h);

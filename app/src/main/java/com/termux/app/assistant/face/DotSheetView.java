@@ -575,6 +575,11 @@ public final class DotSheetView extends FrameLayout {
     /** Lights the face, or lets it go dark and leaves the plain sheet, over {@code ms}. */
     public void lightFace(boolean lit, long ms) {
         if (light != null) light.cancel();
+        light = null;
+        if (ms == 0L) {
+            bot.setLight(lit ? 1f : 0f);
+            return;
+        }
         light = android.animation.ValueAnimator.ofFloat(bot.light(), lit ? 1f : 0f).setDuration(ms);
         light.addUpdateListener(a -> {
             bot.setLight((float) a.getAnimatedValue());

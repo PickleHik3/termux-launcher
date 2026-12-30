@@ -50,7 +50,7 @@ public final class SmallFaceView extends View implements BotDirector.Sink {
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
-        painter.draw(canvas, getWidth() / 2f, getHeight() / 2f, PITCH_DP * density, coverage, head, headX, headY, true, null,
+        painter.draw(canvas, getWidth() / 2f, getHeight() / 2f, PITCH_DP * density, coverage, head, 1f, headX, headY, true, null,
             plain, accent);
     }
 }

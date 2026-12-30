@@ -112,20 +112,6 @@ public class AssistantChatViewTest {
         assertEquals(4, column.getChildCount());
     }
 
-    @Test
-    public void answerStatusShowsTheStageAndHidesWhenNone() {
-        Context context = themed();
-        AssistantUi.Palette palette = AssistantUi.Palette.read(new View(context));
-        AssistantChatView chat = new AssistantChatView(context, palette, NO_ACTIONS);
-        chat.setAnswerStatus(AssistantModelPresenter.Stage.LOADING_MODEL, "Gemma 3n E2B");
-        layout(chat, 1080, 2000);
-        assertEquals("Loading Gemma 3n E2B", visibleText(chat, "Loading Gemma 3n E2B"));
-        chat.setAnswerStatus(AssistantModelPresenter.Stage.THINKING, "Gemma 3n E2B");
-        assertEquals("Thinking", visibleText(chat, "Thinking"));
-        chat.setAnswerStatus(AssistantModelPresenter.Stage.NONE, "Gemma 3n E2B");
-        assertEquals(null, visibleText(chat, "Thinking"));
-    }
-
     /** Closed in the field, a failure stands in the thread with the way to ask again; an older one is only said. */
     @Test
     public void theNewestFailureInTheThreadCanBeTriedAgain() {
@@ -597,7 +583,7 @@ public class AssistantChatViewTest {
         layout(chat, w, h);
         chat.followEnd();
         layout(chat, w, h);
-        View sentence = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 2);
+        View sentence = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().readFrom());
         assertTrue(sentence != null && sentence.getTop() >= 0);
         assertFalse(chat.atBottom());
         for (int i = 0; i < 40 && !chat.atBottom(); i++) drag(chat.thread(), 200);

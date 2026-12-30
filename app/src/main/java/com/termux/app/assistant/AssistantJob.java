@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.termux.app.assistant.agent.Risk;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -54,6 +56,8 @@ public final class AssistantJob {
         /** {@link #workspace} is a terminal of the user's: the question says so. Not kept. */
         public final boolean usersOwn;
         @NonNull public final Kind kind;
+        /** What it does to what the user has, as it was judged before it ran; null where nobody said. */
+        @Nullable public final Risk risk;
         /** Asked about each time: a yes for the whole chat is not offered. Not kept. */
         final boolean once;
         /** How long the answer's words were when it was taken: it stands after those. -1 where nobody said. */
@@ -65,13 +69,14 @@ public final class AssistantJob {
         public final long tookMs;
 
         private Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
-             @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, int at,
+             @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, @Nullable Risk risk, int at,
              boolean shown, long startedMs, long tookMs) {
             this.shown = shown;
             this.startedMs = startedMs;
             this.tookMs = tookMs;
             this.once = once;
             this.kind = kind;
+            this.risk = risk;
             this.at = at;
             this.command = command;
             this.state = state;
@@ -85,6 +90,11 @@ public final class AssistantJob {
         /** Whether it sets a Workspace up. */
         public boolean builds() {
             return workspace != null && pane == 0;
+        }
+
+        /** It lost, or would lose, something that is hard to get back. */
+        public boolean loses() {
+            return risk == Risk.DESTRUCTIVE;
         }
 
         /** It ended and said that it failed. */
@@ -196,11 +206,18 @@ public final class AssistantJob {
         return with(command, state, workspace, pane, usersOwn, Kind.COMMAND, -1, false);
     }
 
+    @VisibleForTesting
     @NonNull
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
                       @NonNull Kind kind, int at, boolean shown) {
+        return with(command, state, workspace, pane, usersOwn, kind, null, at, shown);
+    }
+
+    @NonNull
+    AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
+                      @NonNull Kind kind, @Nullable Risk risk, int at, boolean shown) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, at, shown, System.currentTimeMillis(), -1L));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L));
         return new AssistantJob(next);
     }
 
@@ -237,7 +254,7 @@ public final class AssistantJob {
         long started = state == State.RUNNING && step.state != State.RUNNING ? now : step.startedMs;
         // Of one read back from the store nobody knows when it began.
         boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
-        next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at,
+        next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.risk, step.at,
             step.shown, started, timed ? Math.max(0L, now - started) : -1L));
         return new AssistantJob(next);
     }
@@ -265,6 +282,7 @@ public final class AssistantJob {
                 if (step.exitCode != null) each.put("exit", step.exitCode.intValue());
                 if (step.workspace != null) each.put("workspace", step.workspace).put("pane", step.pane);
                 if (step.kind != Kind.COMMAND) each.put("kind", step.kind.name());
+                if (step.risk != null) each.put("risk", step.risk.name());
                 if (step.at >= 0) each.put("at", step.at);
                 if (step.tookMs >= 0L) each.put("ms", step.tookMs);
                 out.put(each);
@@ -287,7 +305,8 @@ public final class AssistantJob {
                 steps.add(new Step(each.getString("command"), State.valueOf(each.getString("state")),
                     each.has("exit") ? each.getInt("exit") : null, each.optString("output", ""),
                     each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, false,
-                    each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND, each.optInt("at", -1),
+                    each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND,
+                    each.has("risk") ? Risk.valueOf(each.getString("risk")) : null, each.optInt("at", -1),
                     false, -1L, each.optLong("ms", -1L)));
             }
             return new AssistantJob(steps);
