@@ -60,6 +60,11 @@ PY
 "$BT/apksigner" sign --ks "$REPO/app/testkey_untrusted.jks" \
   --ks-key-alias alias --ks-pass pass:xrj45yWGLbsO7W0v --key-pass pass:xrj45yWGLbsO7W0v \
   "$WORK/aligned.apk"
+# A phone that has a release signed with the release key takes only that key (ADR 0088).
+if [ -f "$REPO/app/release-lineage.bin" ]; then
+  if [ -f "${RELEASE_KEYSTORE:-$HOME/.config/trmx-release-key/release.jks}" ]; then "$REPO/scripts/sign-apk.sh" "$WORK/aligned.apk"
+  else echo "no release key here: this build goes over other test builds, not over a release" >&2; fi
+fi
 
 ls -la "$WORK/aligned.apk"
 if [ -n "${SIGNED_APK:-}" ]; then cp "$WORK/aligned.apk" "$SIGNED_APK"; echo "signed APK: $SIGNED_APK"; fi
