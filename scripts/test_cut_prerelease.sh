@@ -209,9 +209,13 @@ case_stopped_while_publishing() {
     o=$(cut --publish 1.1.0-pre.2); is "exit" $? 1; has "the tags are out" "$(refs)" "tags/v1.1.0-pre.2"; hasnt "the plain one is not" "$(out_now)" " v1.1.0-pre.2"
     o=$(cut --prepare 1.1.0-pre.2); is "prepare is too late: exit" $? 1
     on v2 app/src/Code.java later; echo "red url" > "$GH/suite-now"; echo "release edit vaj-v1.1.0-pre.1 --repo PickleHik3/termux-launcher --draft" > "$GH/refuse"
-    o=$(cut --publish 1.1.0-pre.2); is "stopped while retiring: exit" $? 1; is "stopped while retiring: all out" "$(published)" "nix-v1.1.0-pre.2 vaj-v1.1.0-pre.2 trmx-v1.1.0-pre.2 v1.1.0-pre.2 "
+    o=$(cut --publish --only termux 1.1.0-pre.2); is "stopped while retiring: exit" $? 1; is "stopped while retiring: all out" "$(published)" "nix-v1.1.0-pre.2 vaj-v1.1.0-pre.2 trmx-v1.1.0-pre.2 v1.1.0-pre.2 "
     o=$(cut --publish 1.1.0-pre.2); is "again: exit" $? 0; is "again: only it is out" "$(out_now)" "nix-v1.1.0-pre.2 trmx-v1.1.0-pre.2 v1.1.0-pre.2 vaj-v1.1.0-pre.2"
     hasnt "again: no candidates left" "$(refs)" "heads/cut/"; is "again: no edition worktrees left" "$(git worktree list | grep -c 'pre-')" 0
+}
+case_cut_elsewhere_too() {
+    first_drop; cut 1.1.0-pre.2 > /dev/null; git push -q origin v2:refs/tags/v1.1.0-pre.2
+    o=$(cut --publish 1.1.0-pre.2); is "exit" $? 1; has "says why" "$o" "never reused"; is "nothing new is out" "$(out_now)" "nix-v1.1.0-pre.1 trmx-v1.1.0-pre.1 v1.1.0-pre.1 vaj-v1.1.0-pre.1"
 }
 case_discard() {
     first_drop; before=$(refs); pre=$(git rev-parse pre); was=$(drafts)

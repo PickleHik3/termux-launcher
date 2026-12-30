@@ -261,12 +261,14 @@ put_out() {
 # published yet: that one goes on, whatever has moved since.
 TAGS_OUT=0
 for e in "${EDITIONS[@]}"; do
-    git ls-remote --exit-code --tags origin "refs/tags/$(tag_of "$e")" >/dev/null 2>&1 || continue
-    git config --get "$KEEP.before" >/dev/null || die "tag $(tag_of "$e") already exists on origin; N is never reused"
+    there="$(git ls-remote origin "refs/tags/$(tag_of "$e")" "refs/tags/$(tag_of "$e")^{}" | tail -1 | cut -f1)" || die "could not ask origin for its tags"
+    [ -n "$there" ] || continue
+    git config --get "$KEEP.before" >/dev/null && [ "$there" = "$(commit_of "$e")" ] || die "tag $(tag_of "$e") already exists on origin; N is never reused"
     TAGS_OUT=1
 done
 if [ "$TAGS_OUT" -eq 1 ]; then
     [ "$MODE" = publish ] || die "the tags are out already; --publish finishes it"
+    read -ra EDITIONS <<<"$(git config --get "$KEEP.editions")" # all that were tagged, whatever --only says now
     put_out
     exit 0
 fi
@@ -723,6 +725,7 @@ if [ "$MODE" = prepare ]; then
     exit 0
 fi
 TAG_REFS=(); for e in "${EDITIONS[@]}"; do TAG_REFS+=("refs/tags/$(tag_of "$e")"); done
+git config "$KEEP.editions" "${EDITIONS[*]}"
 git push -q --atomic origin "$PRE_HEAD:refs/heads/pre" "${TAG_REFS[@]}"
 
 put_out

@@ -6,7 +6,7 @@ name: Attach APKs To Release
 # those for the libraries.
 #
 # scripts/cut-prerelease.sh starts it on the base branch, for commits whose tags are not pushed yet. By hand,
-# for 2.x releases that exist: gh workflow run attach_debug_apks_to_release.yml --ref v2-redesign -f release_tag="v2.0.0 nix-v2.0.0"
+# for releases that exist, from v2.0.0-pre.18 on: gh workflow run attach_debug_apks_to_release.yml --ref v2-redesign -f release_tag="v2.0.0 nix-v2.0.0"
 # An older one is built by its own version of this file: --ref <its tag>.
 run-name: ${{ inputs.label || format('APKs {0}', inputs.release_tag) }}
 
