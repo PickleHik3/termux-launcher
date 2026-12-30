@@ -47,7 +47,8 @@ v1. That is why `sign-apk.sh` checks the finished APK.
 
 Tried on 2026-12-30 on emulators with Android 9, 12, 13, 14, 15 and 16, with the published APKs of v1.3.0,
 v2.0.0-pre.17, Termux:API and Termux:Boot, upstream's 0.118.3 and a throwaway key. pre.17 signed anew stood in for the
-later pre-release and the stable.
+later pre-release and the stable. Build-tools 35 signed them; 37, which GitHub's runners have, marks the boundary in
+another way, so 13 and 14 were done again with it, with the same results.
 
 - Every row went through with the app's files kept. v1.3.0 and pre.17 to the stable were tried with an add-on still on
   the test key, v1.3.0 also across a restart and with the add-on updated first; launcher and add-on kept one user id.
