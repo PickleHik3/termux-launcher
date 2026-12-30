@@ -69,7 +69,12 @@ public class ConversationTest {
         c.attach();
         c.open(a);
         settle();
+        c.reload();
+        io.runAll();
         c.send("links too");
+        assertEquals("before anything is read again", Collections.singletonList("links too"), texts(c.snapshot().queued));
+        main.runAll();
+        assertEquals("nor does an older reading take it away", Collections.singletonList("links too"), texts(c.snapshot().queued));
         settle();
         assertEquals("steer " + a + " links too", runner.calls.get(runner.calls.size() - 1));
         assertEquals("ok links too", observer.sent.get(0));
@@ -714,6 +719,18 @@ public class ConversationTest {
         runner.answering(a, 55);
         c.delete(Collections.singleton(b), false);
         assertFalse(runner.calls.toString().contains("stop"));
+    }
+
+    @Test public void aNewChatBeginsUntilItsQuestionIsOut() {
+        c.setModelReady(true);
+        assertFalse(c.snapshot().beginning);
+        c.send("hi");
+        assertTrue(c.snapshot().beginning);
+        settle();
+        assertFalse(c.snapshot().beginning);
+        assertEquals("ok hi", observer.sent.get(0));
+        c.send("and then");
+        assertFalse("this one is there already", c.snapshot().beginning);
     }
 
     // ------------------------------------------------------ undo once something new started

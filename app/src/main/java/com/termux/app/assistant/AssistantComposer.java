@@ -121,6 +121,8 @@ final class AssistantComposer extends FrameLayout {
     /** No button of the Dock is under it. */
     private boolean alone;
     private boolean generating;
+    /** What was sent is on its way: the button does nothing more until it is there. */
+    private boolean sending;
     private boolean listening;
     private boolean shares;
     /** Between two parents: the focus it loses and takes there is none of the user's. */
@@ -251,7 +253,7 @@ final class AssistantComposer extends FrameLayout {
             if (listener == null) return;
             if (hasText()) submit();
             else if (generating) listener.onStop();
-            else listener.onMic();
+            else if (!sending) listener.onMic();
         });
         share.setOnClickListener(v -> {
             if (listener != null) listener.onAdd(share);
@@ -621,8 +623,8 @@ final class AssistantComposer extends FrameLayout {
             field.setPaddingRelative(start, over, AssistantUi.dp(this, 4), over);
         }
         // One button: what is typed can be sent while an answer is written, and with nothing typed it stops that.
-        boolean stops = generating && !text;
-        int does = stops ? 1 : text ? 2 : 3;
+        boolean stops = generating && !text, sends = text || sending && !generating;
+        int does = stops ? 1 : sends ? 2 : 3;
         // Asked at every letter, and it changes at the first.
         if (does == buttonDoes) return;
         buttonDoes = does;
@@ -636,8 +638,8 @@ final class AssistantComposer extends FrameLayout {
         int pad = AssistantUi.dp(this, (LINE_DP - 22) / 2f);
         button.setPadding(pad, pad, pad, pad);
         AssistantUi.tint(button, stops ? palette.onSurface : palette.onPrimary);
-        button.setImageResource(stops ? R.drawable.ic_assistant_stop : text ? R.drawable.ic_assistant_send : R.drawable.ic_assistant_mic);
-        button.setContentDescription(getContext().getString(stops ? R.string.assistant_stop : text ? R.string.assistant_send
+        button.setImageResource(stops ? R.drawable.ic_assistant_stop : sends ? R.drawable.ic_assistant_send : R.drawable.ic_assistant_mic);
+        button.setContentDescription(getContext().getString(stops ? R.string.assistant_stop : sends ? R.string.assistant_send
             : R.string.assistant_dictate));
     }
 
@@ -729,6 +731,13 @@ final class AssistantComposer extends FrameLayout {
     void setGenerating(boolean generating) {
         if (this.generating == generating) return;
         this.generating = generating;
+        refreshLine();
+    }
+
+    /** A question went out and its answer has not begun: the button stays what was pressed, and is Stop next. */
+    void setSending(boolean sending) {
+        if (this.sending == sending) return;
+        this.sending = sending;
         refreshLine();
     }
 

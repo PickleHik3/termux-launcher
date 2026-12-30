@@ -277,6 +277,8 @@ final class Conversation {
         /** What this chat's waiting questions wait for, and the title of the chat it names; null when none waits. */
         @Nullable Waits waits;
         @NonNull String waitsTitle = "";
+        /** The chat is being made for its first question, which goes out then. */
+        boolean beginning;
         /** The answer has just ended and the store is being read for how: what is on screen stands till then. */
         boolean ending;
 
@@ -391,6 +393,8 @@ final class Conversation {
     @Nullable private String folder;
     /** The same for the sandbox. */
     private boolean sandbox;
+    /** Chats that are being made for a question. */
+    private int beginning;
     private int cutIndex = -1;
     private String title = "";
     private List<String> pending = Collections.emptyList();
@@ -485,6 +489,7 @@ final class Conversation {
         } else {
             now.ending = wroteId != 0L && now.staleStreaming() && messages.get(messages.size() - 1).id == wroteId;
         }
+        now.beginning = beginning > 0;
         now.folder = folder;
         now.sandbox = sandbox;
         now.steered = steered;
@@ -711,6 +716,7 @@ final class Conversation {
             return;
         }
         startedNew();
+        beginning++;
         final String works = folder;
         final boolean boxed = sandbox;
         io.execute(() -> {
@@ -719,6 +725,7 @@ final class Conversation {
             final long id = made >= 0 && boxed && !runner.setInSandbox(made, true) ? -1L : made;
             boolean there = id >= 0 && works != null && runner.setFolder(id, works);
             main.execute(() -> {
+                beginning--;
                 if (id < 0) {
                     sent(text, images, false);
                     return;
@@ -780,6 +787,11 @@ final class Conversation {
         AssistantMessage waiting = firstWaiting(messages);
         boolean behind = waiting != null && waiting.id != runner.generatingMessageId(id);
         if (!behind && runner.isGenerating(id) && runner.steer(id, text, images)) {
+            if (id == chatId) {
+                // It is in the chat as soon as it left the field. What is being read now does not have it yet: read again.
+                queued = runner.queued(id);
+                reload();
+            }
             sent(text, images, true);
             return;
         }
