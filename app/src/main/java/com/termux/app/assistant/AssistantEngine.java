@@ -2515,7 +2515,8 @@ public final class AssistantEngine implements Conversation.Runner {
         File parents = other.parent > 0L ? agent.folder(other.parent) : null;
         File own = parents != null && parents.getPath().equals(project) ? parents : agent.folder(g.chatId);
         ToolContext context = new ToolContext(g.chatId, g.messageId, own, agent.outputs(g.chatId), agent.home, () -> g.stopped,
-            piece -> { }, agent.activated(g.chatId));
+            piece -> { }, agent.activated(g.chatId))
+            .keepingImagesIn(images == null ? null : new File(images, String.valueOf(g.chatId)));
         if (project != null) context = context.startingIn(new File(project));
         context.asks = turn::asksWithin;
         made[0] = context;

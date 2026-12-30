@@ -18,7 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** A browser that answers as the real one was seen to, over pages written as it lists them. */
-final class WebFake implements WebBrowser.Program {
+public final class WebFake implements WebBrowser.Program {
     private static final Pattern ELEMENT = Pattern.compile("^ *- (\\w+)(?: \"((?:[^\"\\\\]|\\\\.)*)\")? \\[(?:[^\\]]*, )?ref=(e\\d+)");
 
     final Map<String, String> pages = new HashMap<>();
@@ -30,7 +30,8 @@ final class WebFake implements WebBrowser.Program {
     final Map<String, String> raw = new HashMap<>();
     final Map<String, JSONArray> offers = new HashMap<>();
     /** Every command that did something, and every start of the program. */
-    final List<String> done = new ArrayList<>(), started = new ArrayList<>();
+    public final List<String> done = new ArrayList<>();
+    final List<String> started = new ArrayList<>();
     @Nullable String missing, dialog;
     boolean dies, attached, atWork;
     /** Happens once, after a look has the address and before it has the list. */
@@ -45,7 +46,18 @@ final class WebFake implements WebBrowser.Program {
     /** How many of the next looks end in a tab that another browser opened meanwhile. */
     int astray;
 
-    static WebFake shop() {
+    /** The Assistant's tool with all its rules, over {@link #shop}. */
+    public static WebTool tool(@NonNull android.content.Context app, @NonNull WebFake web, @NonNull BooleanSupplier on) {
+        return new WebTool(new WebBrowser(web), com.termux.app.assistant.act.Acts.of(app), said(), on, () -> true);
+    }
+
+    /** Each line says which it is, and with what. */
+    static WebTool.Words said() {
+        return (WebTool.Words) java.lang.reflect.Proxy.newProxyInstance(WebFake.class.getClassLoader(), new Class<?>[] {WebTool.Words.class},
+            (proxy, method, args) -> method.getName() + (args == null ? "" : " " + java.util.Arrays.toString(args)));
+    }
+
+    public static WebFake shop() {
         WebFake web = new WebFake();
         web.pages.put("https://shop.example/", "- banner\n  - searchbox \"Search products\" [ref=e9]\n  - button \"Search\" [ref=e10]\n- main\n  - heading \"Blue mug\" [level=1, ref=e1]\n  - paragraph\n"
             + "    - StaticText \"A mug for 350 ml. 4.500 KD.\"\n  - button \"Add to cart\" [ref=e2]\n  - button \"Buy now\" [ref=e3]\n  - form\n    - LabelText\n      - StaticText \"Your message \"\n"

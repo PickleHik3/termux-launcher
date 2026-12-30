@@ -489,6 +489,11 @@ public class LauncherCtlApiServer {
                     () -> launcherResponse(TerminalRoutes.ask(context, queryParameters(request.query), request.body, new HungUp(socket))));
                 return;
             }
+            if (("POST " + TerminalRoutes.BROWSER).equals(route)) {
+                handedOff = handOff(terminalExecutor, TerminalRoutes.MAX_CONCURRENT, "too_many_waits", socket, output, origin,
+                    () -> replied(TerminalRoutes.browse(context, request.body, new HungUp(socket))));
+                return;
+            }
             if (TerminalRoutes.handles(request.path)) {
                 handedOff = handOff(terminalExecutor, TerminalRoutes.MAX_CONCURRENT, "too_many_waits", socket, output, origin,
                     () -> terminalResponse(context, request, new HungUp(socket)));
@@ -546,7 +551,10 @@ public class LauncherCtlApiServer {
     private HttpResponse terminalResponse(Context context, HttpRequest request, HungUp gone) throws JSONException {
         JSONObject refusal = PaneRoutes.switchedOff(context);
         if (refusal != null) return launcherResponse(refusal);
-        TerminalRoutes.Reply reply = TerminalRoutes.run(request.method, request.path, queryParameters(request.query), request.body, gone);
+        return replied(TerminalRoutes.run(request.method, request.path, queryParameters(request.query), request.body, gone));
+    }
+
+    private HttpResponse replied(TerminalRoutes.Reply reply) throws JSONException {
         return reply.text == null ? launcherResponse(reply.fields) : plainText(reply.text);
     }
 
@@ -1907,6 +1915,7 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/workspaces/*/focus", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/workspaces/*/name", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:" + TerminalRoutes.ASK, new SimpleRateLimiter(240, 60_000));
+        rateLimiters.put("POST:" + TerminalRoutes.BROWSER, new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/v1/terminals", new SimpleRateLimiter(240, 60_000));
         for (String verb : new String[] {"run", "start", "read", "send", "wait", "stop", "show"}) {
             rateLimiters.put("POST:/v1/terminals/*/" + verb, new SimpleRateLimiter(240, 60_000));

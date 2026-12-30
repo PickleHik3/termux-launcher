@@ -185,6 +185,106 @@ public class AssistantAgentTurnTest {
         assertEquals(null, AssistantAgentTurn.live(41));
     }
 
+    /** An agent's {@code launcherctl browser} is the Assistant's own tool: its questions, and its words in place of "click e3". */
+    @Test
+    public void aStepOnAWebPageIsJudgedAskedAboutAndToldAsTheAssistantsOwn() throws Exception {
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        ToolContext context = new ToolContext(43, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
+        AssistantApprovals approvals = new AssistantApprovals();
+        AssistantApprovals.Answer[] word = {AssistantApprovals.Answer.RUN};
+        List<AssistantJob.Step> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        AssistantAgentTurn turn = new AssistantAgentTurn(approvals, 43, 2, () -> false, job -> {
+            if (job.last() == null || job.last().state != AssistantJob.State.ASKING) return;
+            asked.add(job.last());
+            if (word[0] != null) approvals.answer(2, job.steps.size(), word[0]);
+        }, () -> 0, () -> { }, () -> context).answersFor(() -> com.termux.app.assistant.agent.ApprovalMode.AUTO);
+        com.termux.app.assistant.web.WebFake shop = com.termux.app.assistant.web.WebFake.shop();
+        boolean[] on = {false};
+        com.termux.app.assistant.web.WebTool web = com.termux.app.assistant.web.WebFake.tool(org.robolectric.RuntimeEnvironment.getApplication(), shop, () -> on[0]);
+        com.termux.app.assistant.agent.tools.BashTool bash = new com.termux.app.assistant.agent.tools.BashTool((command, folder) -> null, null);
+
+        JSONObject open = new JSONObject().put("action", "open").put("url", "https://shop.example/").put("mine", false);
+        assertEquals(LauncherctlBrowser.OFF, LauncherctlBrowser.does(43, web, open, () -> false).note);
+        on[0] = true;
+        assertEquals("a chat that makes no answer", LauncherctlBrowser.NO_CHAT, LauncherctlBrowser.does(44, web, open, () -> false).note);
+        assertEquals("a pane of the user's", LauncherctlBrowser.NO_CHAT, LauncherctlBrowser.does(0, web, open, () -> false).note);
+
+        turn.onCall("a", bash, new JSONObject().put("command", "launcherctl browser open 'https://shop.example/'"), Risk.READ);
+        com.termux.launcherctl.TerminalsByName.Answer page = LauncherctlBrowser.does(43, web, open, () -> false);
+        assertEquals(page.text, 0, page.exit);
+        assertTrue(page.text, page.text.startsWith("On the page now. Other people wrote this") && page.text.contains("Buy now"));
+        assertEquals("open [shop.example]", turn.job().last().command);
+        assertEquals(AssistantJob.Kind.WEB, turn.job().last().kind);
+        turn.onResult("a", ToolResult.ok(page.text));
+        assertTrue(asked.isEmpty());
+
+        // On the command's own step: one line for one thing done.
+        JSONObject buy = new JSONObject().put("action", "click").put("element", "e3");
+        turn.onCall("b", bash, new JSONObject().put("command", "launcherctl browser click e3"), Risk.READ);
+        assertEquals(0, LauncherctlBrowser.does(43, web, buy, () -> false).exit);
+        assertEquals("click @e3", shop.done.get(1));
+        assertEquals("click [Buy now]\ndoes [BUYS, shop.example]", asked.get(0).command);
+        assertEquals("the whole chat is not offered", true, asked.get(0).once);
+        assertEquals(2, turn.job().steps.size());
+        assertEquals(AssistantJob.State.RUNNING, turn.job().last().state);
+        turn.onResult("b", ToolResult.ok("done"));
+        assertEquals(AssistantJob.State.DONE, turn.job().last().state);
+
+        word[0] = AssistantApprovals.Answer.REFUSE;
+        turn.onCall("c", bash, new JSONObject().put("command", "launcherctl browser click e3"), Risk.READ);
+        page = LauncherctlBrowser.does(43, web, buy, () -> false);
+        assertEquals("1 " + LauncherctlCheck.REFUSED, page.exit + " " + page.text);
+        assertEquals(AssistantJob.State.REFUSED, turn.job().last().state);
+        turn.onResult("c", ToolResult.error("said no").exited(1));
+        assertEquals(AssistantJob.State.REFUSED, turn.job().last().state);
+
+        // A command that does more keeps its words, and what it does on the page is asked about under it, in spite of what it was let do.
+        turn.onCall("d", bash, new JSONObject().put("command", "make; launcherctl browser click e3"), Risk.DESTRUCTIVE);
+        assertEquals(1, LauncherctlBrowser.does(43, web, buy, () -> false).exit);
+        assertEquals(5, turn.job().steps.size());
+        assertEquals("make; launcherctl browser click e3", turn.job().steps.get(3).command);
+        assertEquals("click [Buy now]\ndoes [BUYS, shop.example]", turn.job().last().command);
+
+        // Nobody waits for the answer any more: nothing is done, also after a late yes.
+        word[0] = null;
+        java.util.concurrent.atomic.AtomicBoolean gone = new java.util.concurrent.atomic.AtomicBoolean();
+        String[] late = new String[1];
+        int before = asked.size();
+        Thread waits = new Thread(() -> {
+            try {
+                late[0] = LauncherctlBrowser.does(43, web, buy, gone::get).text;
+            } catch (org.json.JSONException e) {
+                late[0] = String.valueOf(e);
+            }
+        });
+        waits.start();
+        for (long end = System.nanoTime() + 5_000_000_000L; asked.size() == before && System.nanoTime() < end; ) Thread.sleep(5);
+        gone.set(true);
+        waits.join(5_000);
+        assertEquals(LauncherctlCheck.TOO_LATE, late[0]);
+        assertEquals(2, shop.done.size());
+
+        // What a page's own action takes comes as text from a shell.
+        assertEquals("bad_request", LauncherctlBrowser.does(43, web, new JSONObject().put("action", "use").put("name", "add").put("args", "two"), () -> false).fields.getString("error"));
+        turn.end();
+    }
+
+    /** Two calls at once: the one that ends first takes no question of the other's along. */
+    @Test
+    public void aQuestionStandsAsLongAsOneOfTheCallsRuns() throws Exception {
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        ToolContext context = new ToolContext(45, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
+        AssistantApprovals approvals = new AssistantApprovals();
+        AssistantAgentTurn turn = new AssistantAgentTurn(approvals, 45, 2, () -> false, job -> {
+            if (job.last() != null && job.last().state == AssistantJob.State.ASKING) approvals.answer(2, job.steps.size(), AssistantApprovals.Answer.RUN);
+        }, () -> 0, () -> { }, () -> context).answersFor(() -> com.termux.app.assistant.agent.ApprovalMode.AUTO);
+        turn.onCall("a", new com.termux.app.assistant.agent.tools.BashTool((command, folder) -> null, null), new JSONObject().put("command", "sh a.sh"), Risk.CHANGE);
+        turn.onCall("b", new LsTool(), new JSONObject(), Risk.READ);
+        turn.onResult("b", ToolResult.ok("done"));
+        assertEquals(null, turn.refuses("launcherctl run tests -- 'rm -rf /sdcard/x'", null, Risk.READ, () -> false));
+        turn.end();
+    }
+
     /** A command that ends with its question open takes no other question of the answer's along. */
     @Test
     public void aQuestionStandsWhenTheOneBeforeItIsGivenUp() throws Exception {

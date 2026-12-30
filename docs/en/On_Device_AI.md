@@ -520,6 +520,8 @@ set that up with the agent's own command in a terminal.
 - **It asks before it acts**, as the Assistant does, and **Ask before** holds for it.
 - **Project folder** in **Add** is where it works. Choose it before your first message: it stays for the whole chat.
 - **Open in terminal**, in the card at its name, goes on with the same conversation in the agent's own window.
+- **It can use web pages** once **Web browser** is on too, on the same Experimental page. It has the Assistant's browser, with
+  [the same rules and questions](#let-the-assistant-use-the-web), and what a page shows is sent to the agent's service.
 - **Its memory, skills and settings are its own**, the same as in a terminal. Agents do not know of each other's chats.
 - What it uses counts towards your plan with Claude or ChatGPT, by their rules.
 
@@ -605,7 +607,8 @@ download and 1.5 GB on the phone. Only the Termux edition has it.
   else. No model is safe from such tricks, so read what it asks before you allow it.
 
 A page left alone for five minutes is closed. A chat in the [sandbox](#let-a-chat-work-in-a-sandbox) has no browser.
-Commands that use terminal-browser's pages by hand are asked about each time.
+Commands that use terminal-browser's pages by hand are asked about each time. Claude Code, Codex, OpenCode and pi can use this
+browser as well, in [their chats](#chat-with-claude-code-codex-opencode-or-pi).
 [Storage](#see-and-free-the-room-the-assistant-takes) shows what the Assistant's browser keeps, and deletes it.
 
 ## Add something while it works

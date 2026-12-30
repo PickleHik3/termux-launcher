@@ -34,7 +34,8 @@ leave arguments off to see what a command wants: `launcherctl pane open` alone o
 | See what your terminals do, and what the user looks at | `launcherctl status` | the same |
 | Show something in a pane beside you | `id=$(launcherctl pane open --print-id --no-focus)` | `launcherctl.md`, *Showing something in a pane* |
 | Show an image | `sh "<skill dir>/show.sh" out.png` | `terminal.md` |
-| Show or drive a web page | `terminal-browser --help` | *Web pages* below |
+| Read or use a web page yourself, in a chat on the Assistant page | `launcherctl browser open ADDRESS` | *Web pages* below |
+| Show a web page, or drive one from a terminal | `terminal-browser --help` | the same |
 | Tell the user something while they are elsewhere | `launcherctl notify --title Build "42 tests passed"` | `launcherctl.md`, *Notify* |
 | Put text on the clipboard | `cmd \| launcherctl clipboard copy` | the same |
 | Open an app | `launcherctl apps mail`, then `launcherctl launch ID` | `launcherctl.md`, *Apps* |
@@ -67,7 +68,12 @@ leave arguments off to see what a command wants: `launcherctl pane open` alone o
 Show a page when the user would want to look at it: the site you are building, a preview, a page they asked for. To read
 one yourself, `curl` is quicker, unless it needs a sign-in or builds itself with JavaScript.
 
-`terminal-browser` opens a page in a pane beside you and lets you drive it. If `command -v terminal-browser` finds nothing,
+**In a chat on the launcher's Assistant page** (`LAUNCHERCTL_CALLER` is set, `TERMUX_LAUNCHER_PANE` is not) use `launcherctl browser`.
+The user does not see the page, and is asked only where something is sent, bought or deleted; for `terminal-browser` they
+are asked at each command there. `launcherctl.md`, *A web page of your own*, says how. When it answers that it is not switched on,
+tell the user where, and go on without it.
+
+**In a terminal**, `terminal-browser` opens a page in a pane beside you and lets you drive it. If `command -v terminal-browser` finds nothing,
 offer the user `tlstore install terminal-browser`. It brings a skill of its own with its commands; right after an install,
 run `terminal-browser` once so that the skill is there.
 

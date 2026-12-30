@@ -37,7 +37,7 @@ public final class LauncherctlCheck {
         if (caller.isEmpty()) return null;
         AssistantShells.Behind behind = AssistantShells.shared().behind(caller);
         if (behind == null) return NOT_NOW;
-        long chatId = behind.owner != 0L ? behind.owner : AssistantBash.chatOf(caller);
+        long chatId = chat(behind, caller);
         if (chatId <= 0L || behind.usersOwn) return null;
         String line = line(words);
         AssistantAgentTurn answer = AssistantAgentTurn.live(chatId);
@@ -45,6 +45,11 @@ public final class LauncherctlCheck {
         Risk risk = BashRisk.of(line, false);
         return risk == Risk.NEVER ? NEVER
             : risk.compareTo(behind.let) > 0 && new AssistantAgentSettings(app).mode().asks(risk) ? NOBODY : null;
+    }
+
+    /** The chat {@code caller} works for; 0 or less for none. */
+    static long chat(@NonNull AssistantShells.Behind behind, @NonNull String caller) {
+        return behind.owner != 0L ? behind.owner : AssistantBash.chatOf(caller);
     }
 
     /** The command as it would be typed. */

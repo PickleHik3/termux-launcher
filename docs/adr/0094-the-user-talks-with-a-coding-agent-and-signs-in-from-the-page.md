@@ -41,6 +41,14 @@ settings) is as in t3code, its own.
 9. **No Fork in such a chat.** The copy would be the Assistant's, and send what was said with the agent to the service of its
    model.
 
+10. **An agent uses the web through the Assistant's browser** ([ADR 0093](0093-the-assistant-uses-the-web-in-a-browser-of-its-own.md)),
+   by a command: `launcherctl browser`. It is the same tool with all its rules, called inside the answer the agent is making
+   (`AssistantAgentTurn.browses`), so the questions stand in the agent's chat and the chat has one page. The command line itself is
+   judged as harmless: what `click e12` does is known only where the page is. The step shows the tool's words in place of the
+   command's. No MCP server: each agent would need its own set-up, and all four can run a command. An agent learns of it from the
+   launcher's skill. "Web browser" on the Experimental page counts for agents too. Only an agent that is answering in a chat can
+   use it: a pane outside any chat has nowhere to ask, and has terminal-browser.
+
 ## Accounts
 
 This replaces what 0091 said on sign-ins. The launcher starts the unmodified program the user installed, and the user signs in
