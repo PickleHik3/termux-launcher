@@ -22,6 +22,11 @@
     <string name="assistant_skills_lede">A skill teaches the Assistant one kind of work. It is a folder with a SKILL.md in ~/.agents/skills or ~/.assistant/skills.</string>
     <string name="assistant_skills_none">No skills found.</string>
     <string name="assistant_skills_problems">Problems</string>
+    <string name="assistant_skill_own">The launcher writes this skill for coding agents and renews it with each update. If you change it, updates leave it alone.</string>
+    <string name="assistant_skill_changed">It was changed, so updates leave it alone.</string>
+    <string name="assistant_skill_gone">It was deleted, and the launcher won’t write it again by itself.</string>
+    <string name="assistant_skill_put_back">Put back</string>
+    <string name="assistant_skill_put_back_line">Put back replaces it with the launcher’s own, and the changes are lost.</string>
     <string name="assistant_projects_lede">When a folder has instructions or skills of its own, the Assistant asks whether to use them. Change your answer here.</string>
     <string name="assistant_projects_none">You haven’t been asked about a folder yet.</string>
     <string name="assistant_projects_ask">Ask again</string>

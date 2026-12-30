@@ -20,7 +20,7 @@ answers follow, depending on what the escape does:
 - **Anything that draws** (an image, OSC 66 sized text, styled TUI output) must **never** go to
   your own pane — even if you could reach its tty, you'd scribble over whatever your own output
   or a TUI is showing there. Draw in a pane you open for the purpose:
-  `launcherctl pane open --no-focus --title … -- <cmd>` (see `launcherctl.md`). `scripts/show.sh`
+  `launcherctl pane open --no-focus --title … -- <cmd>` (see `launcherctl.md`). `show.sh`
   does this for a single image. For anything more (multiple sequences, a script driving a TUI),
   write a small script to a temp file and run *that* in the opened pane, e.g.:
   ```sh
@@ -49,48 +49,11 @@ your own and others' `TERM_PROGRAM=termux-launcher` checks and makes some tools 
 features that aren't here (shared-memory image transfer, OSC 5113 file transfer, `kitten @`
 remote control — none of those work).
 
-## Notifications
+## Notifications, progress, clipboard
 
-```sh
-launcherctl notify --title "Build" "42 tests passed"       # or: sh "<skill dir>/scripts/notify.sh" ...
-launcherctl notify --id build --urgency critical "needs your approval"   # same --id replaces
-```
-
-Android-level notifications — what OSC 99 posts (title, body, named/replaceable, urgency; the
-command has no icons or buttons, the escape can send buttons), landing in the system shade whether or not the launcher is visible, and
-tapping one returns to the pane it belongs to. From a program that *has* a terminal, the escape
-(`printf '\033]99;i=1:d=1:p=body;%s\033\\' "$body"`) does the identical thing; from a tool call
-use the command.
-
-There is no separate "toast" route worth reaching for by hand: OSC 9 and OSC 777 are one-line
-in-app notices, shown only while the launcher is visible, and are strictly weaker than OSC 99.
-
-## Progress
-
-```sh
-launcherctl progress error         # marks the pane as needing the user until they go to it
-launcherctl progress clear         # no longer
-launcherctl progress error --pane ID  # another pane
-```
-
-The same state ConEmu-style `OSC 9;4;state;pct` sets. Only `error` shows: a percentage is kept with
-the pane and drawn nowhere, so never tell the user to watch one. To say how a long task is going, use
-`launcherctl notify`. Clear it yourself when the task ends (the shell's own prompt mark, OSC 133;D,
-also clears it when a command finishes).
-
-## Clipboard
-
-```sh
-launcherctl clipboard copy "text"          # or: git diff | launcherctl clipboard copy
-launcherctl clipboard paste                # {"ok":true,"text":"…"}
-```
-
-`copy` is what an OSC 52 write does — the Android clipboard, which the in-app keyboard's paste
-key, the terminal and every other app share — and it also lands in the keyboard's clipboard
-history, where the user can pin it or paste it again later. `copy` works whether or not the
-launcher is on screen; `paste` only while it is (409 `launcher_not_visible` otherwise) and with
-**Settings → Workspace → Clipboard & compatibility → Let programs read the clipboard** on (403
-`clipboard_read_disabled`). Don't rely on reading it.
+Use `launcherctl notify`, `progress` and `clipboard` (`launcherctl.md`, *Notify, progress, clipboard*). A program that has
+a terminal can send the escapes instead: OSC 99 for a notification, with buttons if it needs them, OSC 9;4 for progress,
+OSC 52 for the clipboard. OSC 9 and OSC 777 are weaker: a line in the app, seen only while the launcher is on the screen.
 
 ## Graphics
 
@@ -99,7 +62,7 @@ plus sixel and iTerm inline images (OSC 1337). No shared-memory transfer (`t=s` 
 `shm_open`), no kitty file transfer (OSC 5113), no `kitten @` remote control.
 
 ```sh
-sh "<skill dir>/scripts/show.sh" out.png       # opens a pane: kitten icat --hold out.png
+sh "<skill dir>/show.sh" out.png               # opens a pane: kitten icat --hold out.png
 ```
 
 Or directly, always in a pane you open (never your own):
@@ -116,27 +79,22 @@ with a clear message if missing.
 ## Text sizing (OSC 66)
 
 `ESC ] 66 ; s=2 ; Heading ESC \` draws text 2-7x larger. Draw-only — same rule applies: send it in
-a pane you opened, never your own. Full syntax: `Terminal_Kitty_Protocols.md#text-sizing-osc-66`.
+a pane you opened, never your own. Full syntax: `docs/Terminal_Kitty_Protocols.md`, *Text sizing*.
 
-## Links, clipboard, prompts
+## Links and prompts
 
 - **OSC 8 hyperlinks**: only `http`, `https`, `mailto`, `tel`, `sms`, `geo`, `ftp`, `ftps` open on
   tap; other schemes (including `file://`) are copy-only. Emitting one from your own pane is
   safe — it's a link, not a drawn block.
-- **OSC 52 clipboard**: the escape form of `launcherctl clipboard` above — same rules (launcher
-  on screen; reading also needs the setting). From a tool call use the command.
 - **OSC 133 / OSC 7**: prompt marks and cwd reporting, for shell integration — not something you
   need to emit yourself.
 
 ## Kitty keyboard protocol, mouse modes, DECSCUSR, sync output (mode 2026)
 
 All supported if you're driving a TUI; programs negotiate these themselves, nothing to do by hand.
-Mouse 1003 reports as 1002. Details: `Terminal_Kitty_Protocols.md`.
+Mouse 1003 reports as 1002. Details: `docs/Terminal_Kitty_Protocols.md`.
 
 ## What's not here
 
 Kitty file transfer (OSC 5113), shared-memory image transfer, `kitten @` remote control,
-multiple top-level Android windows. Note: despite what `Terminal_Modernization.md`'s "Current
-limitations" section says near its end, Unicode placeholders, file transmission (`t=f`/`t=t`) and
-desktop notification escapes (OSC 99) **are** implemented — that line is stale; trust the kitty
-protocols page and this one.
+multiple top-level Android windows.

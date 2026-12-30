@@ -1,6 +1,6 @@
 # Helping the user: which page answers what
 
-The user guide ships with this skill under `<skill dir>/docs/`. When the user asks how the launcher
+The user guide is at `<skill dir>/docs/`. When the user asks how the launcher
 works or how to set something up:
 
 1. **Read the page before answering.** Open the matching page below, find the section, and answer
@@ -15,20 +15,13 @@ screen's own **Search settings** finds any setting by name. From 2.0, Settings h
 behaviour: how things look and where they sit is changed in edit mode (`docs/Edit_Mode.md`).
 `docs/index.md` is the table of contents.
 
-## Getting started and editions
+## Getting started
 
-- `docs/Get_Started.md` — Which edition do I pick, how do I install or update the APK, what happens on first launch, how do I make it my home app.
+- `docs/Get_Started.md` — How do I install or update the APK, what happens on first launch, how do I make it my home app.
 - `docs/Learn_The_Launcher.md` — What are Home, Terminal and Display, what is on screen, how do I move between them, where are the tour and help.
-- `docs/Launcher_Getting_Started.md` — Old link; points to Get started and Learn the launcher.
-- `docs/Launcher_Usage.md` — Old link; points to the pages that replaced it.
 - `docs/Launcher_Settings.md` — Where is a setting; every top-level Settings row in order with its page; how to open Settings.
 - `docs/Settings_Reference.md` — Every setting `launcherctl config` reads and changes: its id, values and default.
 - `docs/Config_Files.md` — Which files in my home directory does the launcher read or write, and how do I reload them without a restart.
-- `docs/Nix_Getting_Started.md` — I installed the Nix edition and have never used Nix: what to type in the first hour, what is normal.
-- `docs/Nix_Package_Management.md` — How do I install packages on the Nix edition instead of `pkg install`.
-- `docs/Nix_Fork_Differences.md` — How does the Nix edition differ from upstream nix-on-droid.
-- `docs/Moving_To_Trmx.md` — The Nix and VAJ editions retire with 2.0: how do I move to the Trmx edition with my settings, files and programs.
-- `docs/VAJ_To_Nix_Migration.md` — Old link; points to Moving to the Trmx edition.
 - `docs/Developer_Docs.md` — Internals beyond the beginner guide: project shape, launcherctl internals and security, AI runtime notes, model import, Material colours, Shizuku and rish.
 
 ## Home screen, dock, widgets and look
@@ -55,7 +48,6 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 - `docs/Touch_Links_And_Clipboard.md` — How does touch work in the terminal, how do links open, how do I search the scrollback, copy, paste and use clipboard history.
 - `docs/Terminal_Fonts.md` — How do I change the terminal font: install one from the app, use `font.ttf`, or write `fonts.conf` for symbols, fallbacks and features.
 - `docs/Terminal_Kitty_Protocols.md` — Which graphics and protocols work beyond stock Termux: images, kitty keyboard, text sizing, clipboard, cursor trail.
-- `docs/Terminal_Modernization.md` — Old link; points to the terminal pages above.
 - `docs/Programs_Inside_The_Terminal.md` — What can a program or agent in this terminal rely on that stock Termux lacks, and the two things that bite.
 
 ## On-device AI and voice

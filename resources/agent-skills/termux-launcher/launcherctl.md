@@ -315,7 +315,7 @@ launcherctl layout set <kind> FILE
   `look.tint`, `look.film_grain`, `look.edge_width`, and the own values of the Dock
   (`look.control-bar.opacity`, `.blur`), the keyboard (`look.keyboard.*`) and the windows
   (`look.windows.*`); `follow` puts an own value back on the Look.
-- `look`: Global's `depth`, `shine`, `vibrancy`, `corners`, `margin`, `opacity`, `tint`, `colour`;
+- `look`: Global's `depth`, `shine`, `vibrancy`, `corners` and `margin`;
   with `--element background`, the Terminal's `opacity`, `blur` and `dim`. A property that moved to
   `config` is refused with the setting to use.
 - `layout set` replaces the whole document, so start from `layout get` and change one field; a
@@ -372,11 +372,3 @@ launcher's own media helper; do not call it.
   `clipboard_read_disabled` (403): the user turned clipboard reads off. Say so, don't retry.
 - `launcherctl: no ~/.launcherctl/...`: the app hasn't started its local API yet.
 - `429` with `Retry-After`: back off; limits are per-route.
-
-## Manners
-
-- One or two panes, not a wall — open one to show something, close it when done.
-- A question another agent's command puts to the user is theirs to answer: do not `send` a yes for them.
-- Never `write` secrets into a pane; it's visible on screen.
-- Never relaunch the app with `am start -n com.termux/.app.TermuxActivity` — it creates a second
-  instance that fights the running one. Use `launcherctl launch` or `pane focus` instead.

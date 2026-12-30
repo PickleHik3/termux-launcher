@@ -1,6 +1,11 @@
 package com.termux.app.assistant;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
+import androidx.annotation.WorkerThread;
+
+import com.termux.shared.termux.TermuxConstants;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -20,14 +25,37 @@ final class AssistantGuideFiles {
     private AssistantGuideFiles() {
     }
 
+    @NonNull
+    static File folder(@NonNull File home) {
+        return new File(home, ".assistant/guide");
+    }
+
+    /** The app as it is installed: another one brings another guide. */
+    @NonNull
+    static String build(@NonNull Context app) {
+        String apk = String.valueOf(app.getApplicationInfo().sourceDir);
+        return apk + " " + new File(apk).lastModified();
+    }
+
+    /** Makes the guide lie where the Assistant and the launcher's skill look for it. */
+    @WorkerThread
+    static void keep(@NonNull Context app) {
+        try {
+            File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
+            if (!build(app).equals(written(folder(home)))) write(GuideIndex.load(app), folder(home), build(app));
+        } catch (IOException | org.json.JSONException e) {
+            // Without the guide a model still has its tools.
+        }
+    }
+
     /**
      * Makes {@code dir} hold {@code guide}'s pages. {@code version} names the guide (the app's build):
      * with the same one already there nothing is done. False when it could not be written.
      */
-    static boolean write(@NonNull GuideIndex guide, @NonNull File dir, @NonNull String version) {
+    static synchronized boolean write(@NonNull GuideIndex guide, @NonNull File dir, @NonNull String version) {
         File stamp = new File(dir, STAMP);
         try {
-            if (stamp.isFile() && version.equals(read(stamp))) return true;
+            if (version.equals(written(dir))) return true;
             if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) return false;
             Map<String, StringBuilder> pages = new LinkedHashMap<>();
             for (GuideIndex.Section section : guide.sections) {
@@ -61,7 +89,9 @@ final class AssistantGuideFiles {
         }
     }
 
-    private static String read(File file) throws IOException {
-        return new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+    /** Which guide lies in {@code dir}; "" for none. */
+    private static String written(File dir) throws IOException {
+        File stamp = new File(dir, STAMP);
+        return stamp.isFile() ? new String(java.nio.file.Files.readAllBytes(stamp.toPath()), StandardCharsets.UTF_8) : "";
     }
 }

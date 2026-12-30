@@ -130,8 +130,7 @@ final class AssistantAgent {
         PhoneSettings phone = new PhoneSettings(app);
         ScreenCommands.allowedBy(phone::isOn);
         tools.add(AssistantPhone.getInstance(app).control.tool(app, sees));
-        File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");
-        String build = String.valueOf(app.getApplicationInfo().sourceDir) + " " + new File(app.getApplicationInfo().sourceDir).lastModified();
+        File guide = AssistantGuideFiles.folder(home);
         String appName = AgentAnswers.appName(app);
         String system = "Android " + Build.VERSION.RELEASE + ", " + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
         AssistantAgentSettings settings = new AssistantAgentSettings(app);
@@ -144,13 +143,7 @@ final class AssistantAgent {
             model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
             .asking(settings::compaction, settings::options).feeling(settings::moods).seeing(sees).knowing(knowledge, chats)
             .sandboxed(new AssistantSandbox(app), inSandbox)
-            .with(boxed -> docs(guide, boxed), () -> {
-                try {
-                    AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
-                } catch (java.io.IOException | org.json.JSONException e) {
-                    // Without the guide the model still has its tools.
-                }
-            });
+            .with(boxed -> docs(guide, boxed), () -> AssistantGuideFiles.keep(app));
     }
 
     /** The windows of the models the app knows, read from its list when the first answer needs one. */

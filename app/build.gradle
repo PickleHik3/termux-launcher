@@ -740,7 +740,16 @@ tasks.register("bundleGuideIndex") {
     }
 }
 
+// The skill the launcher writes for coding agents (LauncherSkill). Its docs/ is the guide above, which the app has already.
+tasks.register("bundleAgentSkill", Sync) {
+    description = "Copies the launcher's agent skill into build/generated/agentskill/assets/agent-skill."
+    group = "build setup"
+    from(rootProject.file("resources/agent-skills/termux-launcher"))
+    into("$buildDir/generated/agentskill/assets/agent-skill/termux-launcher")
+}
+
 android.sourceSets.all { sourceSet ->
+    sourceSet.assets.srcDir("$buildDir/generated/agentskill/assets")
     sourceSet.assets.srcDir("$buildDir/generated/tlstore/assets")
     sourceSet.assets.srcDir("$buildDir/generated/whatsnew/assets")
     sourceSet.assets.srcDir("$buildDir/generated/guides/assets")
@@ -752,7 +761,7 @@ afterEvaluate {
     }.configureEach {
         // Their outputs are inputs too: an asset folder added with srcDir is not, so a guide or a
         // note that changed would otherwise leave the merged copy stale.
-        ["fetchTlstore", "bundleReleaseNotes", "bundleGuideIndex"].each { name ->
+        ["fetchTlstore", "bundleReleaseNotes", "bundleGuideIndex", "bundleAgentSkill"].each { name ->
             it.dependsOn(tasks.named(name))
             it.inputs.files(tasks.named(name)).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE)
         }

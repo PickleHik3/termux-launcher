@@ -21,6 +21,11 @@
     <string name="assistant_skills_lede">Un skill apprend à l’Assistant un type de travail. C’est un dossier avec un SKILL.md dans ~/.agents/skills ou ~/.assistant/skills.</string>
     <string name="assistant_skills_none">Aucun skill trouvé.</string>
     <string name="assistant_skills_problems">Problèmes</string>
+    <string name="assistant_skill_own">Le launcher écrit ce skill pour les agents de programmation et le renouvelle à chaque mise à jour. Si vous le modifiez, les mises à jour n’y touchent plus.</string>
+    <string name="assistant_skill_changed">Il a été modifié, donc les mises à jour n’y touchent pas.</string>
+    <string name="assistant_skill_gone">Il a été supprimé, et le launcher ne le réécrira pas de lui-même.</string>
+    <string name="assistant_skill_put_back">Rétablir</string>
+    <string name="assistant_skill_put_back_line">Rétablir remet celui du launcher à la place, et les modifications sont perdues.</string>
     <string name="assistant_projects_lede">Quand un dossier a ses propres instructions ou skills, l’Assistant demande s’il doit les utiliser. Modifiez votre réponse ici.</string>
     <string name="assistant_projects_none">Aucun dossier ne vous a encore été soumis.</string>
     <string name="assistant_projects_ask">Redemander</string>
