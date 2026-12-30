@@ -1,0 +1,161 @@
+package com.termux.app.assistant.phone;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * What Phone control may do without asking, what it asks about each time, and what it never does. No list of words
+ * is whole, so the model's own word counts as well: whichever of the two says more is what the user is asked about.
+ */
+final class PhoneRules {
+
+    /** What a press leads to, as the user is asked about it. */
+    enum Effect { NONE, SENDS, CALLS, BUYS, DELETES, SETS }
+
+    /** An app as the phone describes it. */
+    static final class App {
+        @NonNull final String name;
+        @NonNull final String label;
+        /** It offers itself for paying at a till, or keeps passwords for other apps. */
+        final boolean pays, keepsPasswords;
+        /** Android's own settings. */
+        final boolean settings;
+
+        App(@NonNull String name, @NonNull String label, boolean pays, boolean keepsPasswords, boolean settings) {
+            this.name = name;
+            this.label = label;
+            this.pays = pays;
+            this.keepsPasswords = keepsPasswords;
+            this.settings = settings;
+        }
+    }
+
+    /** What gives out rights on the phone: an Assistant that could press there would need nobody's word. */
+    private static final String GIVES_RIGHTS = "(moe\\.shizuku.*|rikka\\.shizuku.*|com\\.topjohnwu\\.magisk|me\\.weishu\\.kernelsu.*|me\\.bmax\\.apatch|"
+        + "eu\\.chainfire\\.supersu|.*\\.permissioncontroller|.*\\.packageinstaller)";
+    /** A label this long is no button's; it is a message or a headline with such a word in it. */
+    private static final int BUTTON_MOST = 48;
+    private static final String NAMED = "(send|post|publish|submit|reply|call|dial|buy|pay|purchase|order|checkout|subscribe|delete|remove|erase|discard|"
+        + "install|uninstall|allow|accept)";
+
+    private final PhoneWords words;
+    private final String own;
+
+    /** {@code own}: the launcher's package. */
+    PhoneRules(@NonNull PhoneWords words, @NonNull String own) {
+        this.words = words;
+        this.own = own;
+    }
+
+    /** Why the app is never used, for the model; null when it may be asked for. {@code users}: those the user added. */
+    @Nullable
+    String closed(@NonNull App app, @NonNull Set<String> users) {
+        if (app.name.equals(own)) return "It is the launcher you work in: use your other tools for it.";
+        if (app.name.matches(GIVES_RIGHTS)) return "It gives out rights on this phone. Tell the user what to do there themselves.";
+        if (users.contains(app.name)) return "The user has closed it to you.";
+        String id = app.name.toLowerCase(Locale.ROOT);
+        if (app.pays || app.keepsPasswords || words.in(PhoneWords.Kind.CLOSED, app.label)
+            || id.matches(".*(bank|wallet|paypal|authenticator|passwordmanager|keepass|bitwarden|lastpass|1password|onepassword|dashlane|coinbase|binance|revolut|venmo).*")) {
+            return "Apps for money or passwords are closed to you.";
+        }
+        return null;
+    }
+
+    /** What pressing {@code node} does. {@code said}: what the model says it does. */
+    @NonNull
+    Effect press(@NonNull PhoneScreen screen, @NonNull PhoneScreen.Node node, @NonNull App app, @NonNull Effect said) {
+        Effect seen = named(screen.label(node), node.id);
+        // A button without a name beside something written may well be the one that sends it.
+        if (seen == Effect.NONE && screen.label(node).isEmpty() && !screen.written().isEmpty()) seen = Effect.SENDS;
+        if (seen == Effect.NONE && words.in(PhoneWords.Kind.YES, shortened(screen.label(node)))) seen = beside(screen);
+        if (seen == Effect.NONE && app.settings && (screen.switchOf(node) != null || node.type.contains("Button") || node.type.contains("SeekBar"))) {
+            seen = Effect.SETS;
+        }
+        return seen != Effect.NONE ? seen : said;
+    }
+
+    /** The same for a place in a picture, where only the model's words say what stands there. */
+    @NonNull
+    Effect press(@NonNull String what, @NonNull App app, @NonNull Effect said) {
+        Effect seen = named(what, "");
+        // Nothing in Android's settings is unknown to it: a place it does not name is not pressed unasked there.
+        return seen != Effect.NONE ? seen : said != Effect.NONE ? said : app.settings ? Effect.SETS : Effect.NONE;
+    }
+
+    /** What the keyboard's Enter does in the field with the cursor: it sends, but where something is looked up. */
+    @NonNull
+    Effect enter(@Nullable PhoneScreen.Node field, @NonNull Effect said) {
+        if (field == null) return said;
+        String about = field.hint + " " + field.says + " " + spaced(field.id);
+        return words.in(PhoneWords.Kind.SEARCH, about) ? said : said == Effect.NONE ? Effect.SENDS : said;
+    }
+
+    /** A drag in Android's settings may move a slider. */
+    @NonNull
+    static Effect scroll(@Nullable PhoneScreen.Node node, @NonNull App app) {
+        return node != null && node.type.contains("SeekBar") && app.settings ? Effect.SETS : Effect.NONE;
+    }
+
+    @NonNull
+    private Effect named(@NonNull String label, @NonNull String id) {
+        String words = shortened(label);
+        for (PhoneWords.Kind kind : new PhoneWords.Kind[] {PhoneWords.Kind.BUY, PhoneWords.Kind.DELETE, PhoneWords.Kind.CALL, PhoneWords.Kind.SEND,
+            PhoneWords.Kind.SET}) {
+            if (this.words.in(kind, words)) return effect(kind);
+        }
+        java.util.regex.Matcher name = java.util.regex.Pattern.compile("(?:^| )" + NAMED + "(?: |$)").matcher(spaced(id));
+        if (!name.find()) return Effect.NONE;
+        String verb = name.group(1);
+        for (PhoneWords.Kind kind : PhoneWords.Kind.values()) if (this.words.in(kind, verb)) return effect(kind);
+        return Effect.NONE;
+    }
+
+    /** What a dialog is about whose button says only Yes. */
+    @NonNull
+    private Effect beside(@NonNull PhoneScreen screen) {
+        String all = screen.allWords();
+        for (PhoneWords.Kind kind : new PhoneWords.Kind[] {PhoneWords.Kind.BUY, PhoneWords.Kind.DELETE, PhoneWords.Kind.CALL, PhoneWords.Kind.SEND}) {
+            if (words.in(kind, all)) return effect(kind);
+        }
+        return Effect.NONE;
+    }
+
+    @NonNull
+    private static String shortened(@NonNull String label) {
+        return label.length() <= BUTTON_MOST ? label : "";
+    }
+
+    /** {@code sendMessageButton} and {@code send_message_btn} as words. */
+    @NonNull
+    private static String spaced(@NonNull String id) {
+        return id.replaceAll("([a-z0-9])([A-Z])", "$1 $2").replaceAll("[^A-Za-z0-9]+", " ").toLowerCase(Locale.ROOT).trim();
+    }
+
+    @NonNull
+    private static Effect effect(@NonNull PhoneWords.Kind kind) {
+        switch (kind) {
+            case SEND: return Effect.SENDS;
+            case CALL: return Effect.CALLS;
+            case BUY: return Effect.BUYS;
+            case DELETE: return Effect.DELETES;
+            case SET: return Effect.SETS;
+            default: return Effect.NONE;
+        }
+    }
+
+    /** What the model says of a press, one of the tool's words. */
+    @NonNull
+    static Effect said(@NonNull String does) {
+        switch (does) {
+            case "send": return Effect.SENDS;
+            case "call": return Effect.CALLS;
+            case "buy": return Effect.BUYS;
+            case "delete": return Effect.DELETES;
+            case "set": return Effect.SETS;
+            default: return Effect.NONE;
+        }
+    }
+}

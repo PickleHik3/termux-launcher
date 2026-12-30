@@ -65,7 +65,8 @@ public final class BashRisk {
      */
     @NonNull
     public static Risk of(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
-        return guess(command, Ground.start(Ground.look(context), inChatFolder, null));
+        Risk risk = guess(command, Ground.start(Ground.look(context), inChatFolder, null));
+        return risk.compareTo(Risk.ALWAYS) < 0 && ScreenCommands.in(command) ? Risk.ALWAYS : risk;
     }
 
     /** One it cannot read asks: this runs in the user's home screen, which must not fall over a strange command. */

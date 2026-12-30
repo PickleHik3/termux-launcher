@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_experimental_title">Экспериментальное</string>
+    <string name="assistant_experimental_note">Это новые функции, они могут пока работать плохо.</string>
+    <string name="assistant_phone_title">Управление телефоном</string>
+    <string name="assistant_phone_line">Ассистент видит экран, нажимает и печатает в ваших приложениях. Нужен Shizuku или root.</string>
+    <string name="assistant_phone_lane">Shizuku и root</string>
+    <string name="assistant_phone_lane_line">Не готово. Для управления телефоном нужно одно из двух.</string>
+    <string name="assistant_phone_overlay">Поверх других приложений</string>
+    <string name="assistant_phone_overlay_line">Пока не разрешено. Нужно для кнопки «Остановить».</string>
+    <string name="assistant_phone_closed">Закрытые приложения</string>
+    <string name="assistant_phone_closed_none">Ничего не добавлено</string>
+    <string name="assistant_phone_never">Никогда не открывает</string>
+    <string name="assistant_phone_closed_note">Приложения для денег и паролей он не открывает никогда, даже если их нет в этом списке.</string>
+    <string name="assistant_phone_ask">Разрешить это Ассистенту?</string>
+    <string name="assistant_phone_allow">Разрешить</string>
+    <string name="assistant_phone_refuse">Не разрешать</string>
+    <string name="assistant_phone_sent">То, что показывает приложение, отправляется в %1$s.</string>
+    <string name="assistant_inbox_phone">Спрашивает: %1$s</string>
+    <string name="assistant_phone_look">Посмотреть на экран</string>
+    <string name="assistant_phone_picture">Снимок экрана: %1$s</string>
+    <string name="assistant_phone_open">Открыть %1$s</string>
+    <string name="assistant_phone_opened">В этом чате он сможет смотреть, нажимать и печатать там, не спрашивая снова.</string>
+    <string name="assistant_phone_tap">Нажать «%1$s»</string>
+    <string name="assistant_phone_hold">Удерживать «%1$s»</string>
+    <string name="assistant_phone_type">Напечатать «%1$s»</string>
+    <string name="assistant_phone_enter">Нажать Enter</string>
+    <string name="assistant_phone_scroll">Прокрутить</string>
+    <string name="assistant_phone_back">Вернуться назад</string>
+    <string name="assistant_phone_wait">Немного подождать</string>
+    <string name="assistant_phone_sends">Это может что-то отправить (%1$s).</string>
+    <string name="assistant_phone_calls">Это может начать звонок (%1$s).</string>
+    <string name="assistant_phone_buys">Это может стоить денег (%1$s).</string>
+    <string name="assistant_phone_deletes">Это может что-то удалить (%1$s).</string>
+    <string name="assistant_phone_sets">Это может изменить настройку (%1$s).</string>
+    <string name="assistant_phone_go_on">Продолжить</string>
+    <string name="assistant_phone_open_chat">Открыть чат</string>
+</resources>

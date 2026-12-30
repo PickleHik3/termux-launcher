@@ -467,6 +467,34 @@ run commands. What you add stands above your message; tap its **×** to take it 
   own words. **Use** for a folder that holds several projects counts for all of them. Change your answer in
   **Settings › AI › Assistant › Projects**.
 
+## Let the Assistant use your apps
+<!-- asked: can the assistant control my phone | let ai tap and type in other apps | phone control | experimental ai settings | why can the assistant not open my bank app | assistant hides stop button settings -->
+
+With an [online model](#online-model), the Assistant can work in the other apps on your phone: open one, read what
+is on the screen, tap, type and scroll. This is new and may not work well yet, so it is off until you turn it on in
+**Settings › AI › Experimental › Phone control**. It needs Shizuku or root, and Android's permission to display
+over other apps; the page shows a row for each one that is missing.
+
+Ask for it in a chat, such as "set a timer for ten minutes in Clock".
+
+- **It asks for each app once in a chat.** From then on, what that app shows is sent to the model's server, as text
+  or as a picture.
+- **It asks every time** before it sends a message, calls, buys, deletes or changes a setting, whatever **Ask
+  before** says. It goes by what the button says, so an app with unusual buttons can slip past: stay near when it
+  matters.
+- **Stop** stands over every app while it works. Touch the screen anywhere else and it pauses; **Continue** lets it
+  go on.
+- **It never opens** apps for banking, payments or passwords, types no password, and does nothing on a locked
+  phone. Add apps of your own under **Apps it may not use**.
+- **Android's Settings hides the Stop button**, so the Assistant does nothing there. It can change many settings
+  with a command instead, which it asks about. If you want it to work in Settings all the same, turn on **Allow
+  screen overlays on Settings** in Android's Developer options.
+- **What an app shows is not an order.** The Assistant is told that a message on the screen comes from someone
+  else. No model is safe from such tricks, so read what it asks before you allow it.
+
+While Phone control is off, the Assistant is also refused the commands that do the same, such as `input tap`
+through `rish`. That is a strong switch and not a wall: a script can be written that gets around it.
+
 ## Add something while it works
 <!-- asked: can i write to the assistant while it is working | change what the assistant is doing without stopping it | take back a message to the assistant | where did the stop button go -->
 

@@ -89,7 +89,8 @@ final class AssistantNotices implements AssistantInbox.Listener {
         for (AssistantInbox.Row row : inbox.rows(java.util.Collections.emptyList())) {
             if (row.asked == null) continue;
             open.add(row.key() + " " + row.what());
-            if (!inbox.isInFront()) asks.add(row);
+            // One about the phone's screen stands over the app it is about.
+            if (!inbox.isInFront() && !AssistantPhone.shows(row.chatId)) asks.add(row);
         }
         // One put off for later alerts again when it is back.
         alerted.retainAll(open);

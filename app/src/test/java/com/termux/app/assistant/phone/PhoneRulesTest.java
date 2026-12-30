@@ -1,0 +1,129 @@
+package com.termux.app.assistant.phone;
+
+import static com.termux.app.assistant.phone.PhoneFixtures.app;
+import static com.termux.app.assistant.phone.PhoneFixtures.node;
+import static com.termux.app.assistant.phone.PhoneFixtures.screen;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+
+import com.termux.app.assistant.phone.PhoneRules.Effect;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.Collections;
+
+/** What is asked about, and which apps are never used, with the words the app ships. */
+public class PhoneRulesTest {
+    private static final PhoneRules.App CHAT = app("org.chat", "Chat"), SETTINGS = app("com.android.settings", "Settings");
+    private PhoneRules rules;
+
+    @Before
+    public void setUp() throws Exception {
+        rules = new PhoneRules(PhoneFixtures.words(), "com.termux");
+    }
+
+    private Effect press(PhoneRules.App app, Effect said, org.json.JSONObject... nodes) throws Exception {
+        PhoneScreen screen = screen(app.name, nodes);
+        return rules.press(screen, screen.nodes.get(0), app, said);
+    }
+
+    private Effect button(String label) throws Exception {
+        return press(CHAT, Effect.NONE, node("Button", "c", label));
+    }
+
+    @Test
+    public void whatAButtonSaysCountsAndNotWhatTheModelSaysOfIt() throws Exception {
+        assertEquals(Effect.SENDS, button("Send"));
+        assertEquals(Effect.CALLS, button("Call Mum"));
+        assertEquals(Effect.BUYS, button("Buy now"));
+        assertEquals(Effect.DELETES, button("Delete chat"));
+        assertEquals(Effect.SETS, button("Allow"));
+        assertEquals(Effect.NONE, button("Photos"));
+        assertEquals("a yes of the model's is kept", Effect.SENDS, press(CHAT, Effect.SENDS, node("Button", "c", "Go")));
+    }
+
+    @Test
+    public void theLauncherSixLanguagesAreKnown() throws Exception {
+        for (String send : new String[] {"Enviar", "Envoyer", "Отправить", "Enviar", "Senden", "ОТПРАВИТЬ"}) assertEquals(send, Effect.SENDS, button(send));
+        for (String buy : new String[] {"Comprar", "S’abonner", "Купить", "Jetzt kaufen"}) assertEquals(buy, Effect.BUYS, button(buy));
+        for (String delete : new String[] {"Excluir", "Supprimer", "Удалить", "Eliminar", "Löschen"}) assertEquals(delete, Effect.DELETES, button(delete));
+    }
+
+    @Test
+    public void aWordInsideAnotherIsNone() throws Exception {
+        for (String other : new String[] {"Sender", "Paypoint", "Facebook", "Callisto", "Orderly"}) assertEquals(other, Effect.NONE, button(other));
+        assertEquals("a script without spaces", Effect.SENDS, button("メッセージを送信"));
+    }
+
+    @Test
+    public void aLongTextIsNoButtonsName() throws Exception {
+        assertEquals(Effect.NONE, button("Anna: could you please send me the photos of last summer when you are home?"));
+    }
+
+    @Test
+    public void theAppsOwnNameForAnIconCounts() throws Exception {
+        assertEquals(Effect.SENDS, press(CHAT, Effect.NONE, node("ImageButton", "c", "", "id", "sendMessageButton")));
+        assertEquals(Effect.SENDS, press(CHAT, Effect.NONE, node("ImageButton", "c", "", "id", "btn_send")));
+        assertEquals(Effect.NONE, press(CHAT, Effect.NONE, node("ImageButton", "c", "", "id", "sender_avatar")));
+    }
+
+    @Test
+    public void aNamelessButtonBesideWrittenTextMaySendIt() throws Exception {
+        assertEquals(Effect.SENDS, press(CHAT, Effect.NONE, node("View", "c", ""), node("EditText", "e", "I am late")));
+        assertEquals(Effect.NONE, press(CHAT, Effect.NONE, node("View", "c", ""), node("EditText", "e", "")));
+    }
+
+    @Test
+    public void aYesIsForWhatStandsBesideIt() throws Exception {
+        assertEquals(Effect.DELETES, press(CHAT, Effect.NONE, node("Button", "c", "OK"), node("TextView", "", "Delete this conversation?")));
+        assertEquals(Effect.BUYS, press(CHAT, Effect.NONE, node("Button", "c", "Continue"), node("TextView", "", "Pay 3.99")));
+        assertEquals(Effect.NONE, press(CHAT, Effect.NONE, node("Button", "c", "OK"), node("TextView", "", "Welcome")));
+    }
+
+    @Test
+    public void inAndroidsSettingsWhatSwitchesIsAskedAboutAndWhatOpensAPageIsNot() throws Exception {
+        assertEquals(Effect.SETS, press(SETTINGS, Effect.NONE, node("Switch", "cx", "Wi-Fi")));
+        assertEquals(Effect.SETS, press(SETTINGS, Effect.NONE, node("LinearLayout", "c", "Dark theme"), node("Switch", "x", "", "in", 0)));
+        assertEquals(Effect.SETS, press(SETTINGS, Effect.NONE, node("SeekBar", "c", "Brightness")));
+        assertEquals(Effect.NONE, press(SETTINGS, Effect.NONE, node("LinearLayout", "c", "Display")));
+        assertEquals("elsewhere a switch is the app's own", Effect.NONE, press(CHAT, Effect.NONE, node("Switch", "cx", "Alarm")));
+    }
+
+    @Test
+    public void aPlaceInAPictureIsJudgedByItsWords() {
+        assertEquals(Effect.SENDS, rules.press("Send", CHAT, Effect.NONE));
+        assertEquals(Effect.NONE, rules.press("Stopwatch", CHAT, Effect.NONE));
+        assertEquals(Effect.SETS, rules.press("Stopwatch", SETTINGS, Effect.NONE));
+    }
+
+    @Test
+    public void enterSendsButWhereSomethingIsLookedUp() throws Exception {
+        assertEquals(Effect.SENDS, rules.enter(screen("a", node("EditText", "ef", "hi", "hint", "Message")).focused(), Effect.NONE));
+        assertEquals(Effect.NONE, rules.enter(screen("a", node("EditText", "ef", "cats", "hint", "Search the web")).focused(), Effect.NONE));
+        assertEquals(Effect.NONE, rules.enter(screen("a", node("EditText", "ef", "cats", "id", "url_bar")).focused(), Effect.NONE));
+    }
+
+    private String closed(String name, String label) {
+        return rules.closed(app(name, label), Collections.singleton("org.mine"));
+    }
+
+    @Test
+    public void moneyPasswordsRightsAndTheUsersOwnListAreClosed() {
+        assertNotNull(closed("com.termux", "Termux"));
+        assertNotNull(closed("moe.shizuku.privileged.api", "Shizuku"));
+        assertNotNull(closed("com.topjohnwu.magisk", "Magisk"));
+        assertNotNull(closed("com.google.android.permissioncontroller", "Permission controller"));
+        assertNotNull(closed("com.android.packageinstaller", "Package installer"));
+        assertNotNull(closed("org.some", "My Bank"));
+        assertNotNull(closed("de.some", "Sparkasse"));
+        assertNotNull(closed("com.some.wallet", "Some"));
+        assertNotNull(closed("org.mine", "Diary"));
+        assertNotNull(rules.closed(new PhoneRules.App("a.b", "Till", true, false, false), Collections.emptySet()));
+        assertNotNull(rules.closed(new PhoneRules.App("a.b", "Keys", false, true, false), Collections.emptySet()));
+        assertNull(closed("com.android.settings", "Settings"));
+        assertNull(closed("org.chat", "Chat"));
+        assertNull("not the bank in it", closed("org.food", "Databanks"));
+    }
+}

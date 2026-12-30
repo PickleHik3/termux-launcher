@@ -114,6 +114,10 @@ public class AssistantTerminalLoopTest {
                 return result;
             }
 
+            @Override public boolean reaches(long id, int pane) {
+                return typed.lastIndexOf("su") > typed.lastIndexOf("exit");
+            }
+
             @NonNull @Override public String shellName() {
                 return "fish";
             }
@@ -470,6 +474,16 @@ public class AssistantTerminalLoopTest {
         ask("serve it", run("npm start"), "It serves.");
         ask("thanks", (Runnable) () -> ConversationFakes.stopAll(engine));
         assertFalse(typed.contains("interrupt"));
+    }
+
+    /** Phone control's switch holds in a terminal too, where the way to the phone's screen was opened a line before. */
+    @Test
+    public void theScreenIsNotUsedByHandWhilePhoneControlIsOff() throws Exception {
+        approvalsForAll();
+        typed.clear();
+        ask("tap it", run("su"), run("input tap 1 2"), run("exit"), run("input tap 1 2"), "Done.");
+        assertTrue(lastToolResult(bodies.size() - 3).contains("Phone control"));
+        assertEquals(java.util.Arrays.asList("su", "exit", "input tap 1 2"), typed);
     }
 
     @Test
