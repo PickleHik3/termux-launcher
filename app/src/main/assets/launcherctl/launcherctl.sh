@@ -412,7 +412,7 @@ Usage:
 
 list prints one line per action, tab separated: its id, its name, and NAME= for each value it
 takes. run does what picking it does, so the launcher must be on the screen. Closing, pasting,
-copying, sharing, dictation and a restart answer needs_user: they are the person's.
+copying, sharing and dictation answer needs_user: they are the person's.
 
   launcherctl action run wall.widgets            # Home
   launcherctl action run app.open_app_drawer
