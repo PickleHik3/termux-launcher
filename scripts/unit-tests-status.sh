@@ -31,7 +31,8 @@ about() {
 }
 failed_steps() {
     timeout 20 gh run view "$id" --repo "$REPO_SLUG" --json jobs \
-        --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name] | join(", ") | select(. != "") | ": " + .' 2>/dev/null
+        --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name] | join(", ")
+            | ": " + if . == "" then "no step failed, GitHub stopped it; start it again" else . end' 2>/dev/null
 }
 case "$status|$conclusion" in
     "completed|success") echo "green $url $(about "$@")" ;;
