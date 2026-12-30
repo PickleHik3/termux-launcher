@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  */
 public final class BashRisk {
     /** Using a web page by hand, the user's own signed-in one too: what the browser tool does with its rules, without them. */
-    private static final Pattern DRIVES_PAGE = Pattern.compile("(?<![\\w.-])(terminal-browser\\b[^;|&\\n]*?[\"',\\s](action|--headless|attach)|agent-browser)(?![\\w/-]|\\.[A-Za-z])");
+    private static final Pattern DRIVES_PAGE = Pattern.compile("(?<![\\w.-])(terminal-browser\\b(?:\\\\\\n|[^;|&\\n])*?[\"',\\s](action|--headless|attach)|agent-browser)(?![\\w/-]|\\.[A-Za-z])");
     private static final Pattern PYTHON = Pattern.compile("python[0-9.]*");
     private static final Pattern ASSIGNS = Pattern.compile("([A-Za-z_][A-Za-z0-9_]*)(\\[[^\\]]*\\])?\\+?=[\\s\\S]*");
     private static final Set<String> SHELLS = set("bash", "sh", "zsh", "dash", "ksh", "fish");

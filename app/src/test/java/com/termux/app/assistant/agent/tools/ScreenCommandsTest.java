@@ -66,7 +66,7 @@ public class ScreenCommandsTest {
         File work = folder.newFolder();
         ToolContext context = new ToolContext(1, 2, work, work, () -> false, said -> { }, new HashSet<>());
         for (String command : new String[] {"terminal-browser action -- click @e3", "terminal-browser action --browser 1-1 -- snapshot", "terminal-browser --headless https://a.b",
-            "cd x && ~/.local/bin/terminal-browser attach 1-1", "agent-browser open https://a.b", "~/.local/lib/terminal-browser/agent-browser/agent-browser click @e1"}) {
+            "cd x && ~/.local/bin/terminal-browser attach 1-1", "terminal-browser \\\n  action -- click @e3", "agent-browser open https://a.b", "~/.local/lib/terminal-browser/agent-browser/agent-browser click @e1"}) {
             assertEquals(command, Risk.ALWAYS, BashRisk.of(command, true, context));
         }
         for (String command : new String[] {"terminal-browser https://a.b/action", "ls ~/.local/lib/terminal-browser", "cat agent-browser.md", "terminal-browser ls; echo action"}) {
