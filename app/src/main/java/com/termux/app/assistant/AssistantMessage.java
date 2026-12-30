@@ -210,7 +210,7 @@ public final class AssistantMessage {
 
     /** The server's words as a code; {@link #ERROR_OTHER} when it sent none, or a web page in their place. */
     @NonNull
-    private static String said(@Nullable String words) {
+    static String said(@Nullable String words) {
         String said = words == null ? "" : words.trim();
         return said.isEmpty() || said.startsWith("<") ? ERROR_OTHER : ERROR_SAID + "@" + said;
     }

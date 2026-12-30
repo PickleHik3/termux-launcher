@@ -1,0 +1,491 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.test.core.app.ApplicationProvider;
+
+import com.termux.ai.FeatureRequest;
+import com.termux.app.assistant.agent.AgentPrompt;
+import com.termux.app.assistant.agent.ApprovalMode;
+import com.termux.app.assistant.agent.ToolRegistry;
+import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.assistant.agent.tools.WriteTool;
+import com.termux.app.assistant.link.AgentLink;
+import com.termux.app.assistant.link.CodingAgent;
+import com.termux.app.assistant.link.PuppetAgent;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
+
+/** Work the Assistant gives to coding agents, on the engine's own threads: a {@link PuppetAgent} is Claude Code, and no other is installed. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class OtherAgentsTest {
+    private final PuppetAgent puppet = new PuppetAgent();
+    private final AssistantApprovals approvals = new AssistantApprovals();
+    private final ExecutorService stream = Executors.newCachedThreadPool(), control = Executors.newSingleThreadExecutor(),
+        main = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor();
+    private final AtomicInteger owed = new AtomicInteger();
+    /** What the Assistant's model does next: words, or a tool and its arguments. */
+    private final BlockingQueue<String[]> model = new LinkedBlockingQueue<>();
+    /** What it was sent, a request each: every message's role and words. */
+    private final List<List<String>> sent = new CopyOnWriteArrayList<>();
+    private final List<String> asked = new CopyOnWriteArrayList<>();
+    private final List<String> ended = new CopyOnWriteArrayList<>();
+    private volatile AssistantApprovals.Answer word = AssistantApprovals.Answer.RUN;
+    private volatile ApprovalMode mode = ApprovalMode.AUTO;
+    private volatile boolean on = true;
+    private File home, db;
+    private AssistantChatStore store;
+    private AssistantEngine engine;
+    private OtherAgents agents;
+    private long chat;
+
+    @Before
+    public void setUp() throws Exception {
+        File cache = ApplicationProvider.getApplicationContext().getCacheDir();
+        db = new File(cache, "agents_" + System.nanoTime() + ".db");
+        home = new File(cache, "agents_home_" + System.nanoTime()).getCanonicalFile();
+        assertTrue(home.mkdirs());
+        store = new AssistantChatStore(db);
+        engine = new AssistantEngine(store, this::start, () -> 4096, counted(stream), counted(control), counted(main), System::currentTimeMillis, null,
+            new AssistantCards(), () -> "remote/one");
+        engine.setTerminal(null, approvals);
+        // Commands are judged here and never run.
+        AssistantAgent agent = new AssistantAgent(new ToolRegistry().add(new WriteTool()).add(new BashTool((command, directory) -> {
+            throw new IOException("not in this test");
+        }, null)), home, () -> mode, () -> null,
+            (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model), model -> 100_000);
+        engine.setAgent(agent);
+        AgentLinks links = new AgentLinks(new AgentLinks.Programs() {
+            @Nullable @Override public File find(@NonNull CodingAgent each) {
+                return each == CodingAgent.CLAUDE ? new File("/bin/claude") : null;
+            }
+
+            @NonNull @Override public AgentLink.Starter starter(long chatId) {
+                return puppet;
+            }
+
+            @Override public void end(@NonNull Process process) {
+                process.destroy();
+            }
+        }, new File(home, "own"), clock);
+        engine.setLinks(links, 2);
+        agents = new OtherAgents(engine, store, agent, links, () -> on, (folder, words, gone) -> git(folder, words.toArray(new String[0])));
+        OtherAgentTools.addTo(agent.tools, agents);
+        engine.addListener(new AssistantEngine.Listener() {
+            @Override public void onMessageChanged(long chatId, long messageId) {
+                AssistantJob job = engine.liveJob(messageId);
+                if (job == null || !job.asks()) return;
+                asked.add(chatId + " " + job.last().command);
+                approvals.answer(messageId, job.steps.size(), word);
+            }
+
+            @Override public void onChatsChanged() {
+            }
+
+            @Override public void onEnded(long chatId, long messageId, @NonNull String state) {
+                ended.add(chatId + " " + state);
+            }
+        });
+        chat = store.createChat(1);
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        rest();
+        for (ExecutorService each : new ExecutorService[] {stream, control, main, clock}) each.shutdownNow();
+        store.close();
+        //noinspection ResultOfMethodCallIgnored
+        db.delete();
+    }
+
+    private void rest() throws InterruptedException {
+        until("the engine rests", () -> {
+            for (long each : engine.generatingChats()) engine.stop(each);
+            if (model.isEmpty()) model.add(new String[] {"never mind"});
+            return owed.get() == 0 && engine.generatingChats().isEmpty();
+        });
+        model.clear();
+    }
+
+    private Executor counted(Executor to) {
+        return work -> {
+            owed.incrementAndGet();
+            to.execute(() -> {
+                try {
+                    work.run();
+                } finally {
+                    owed.decrementAndGet();
+                }
+            });
+        };
+    }
+
+    private ChatTransport.Call start(@NonNull String body, @NonNull FeatureRequest.Sink sink) throws Exception {
+        JSONArray messages = new JSONObject(body).getJSONArray("messages");
+        List<String> all = new ArrayList<>();
+        for (int i = 1; i < messages.length(); i++) all.add(messages.getJSONObject(i).getString("role") + ": " + messages.getJSONObject(i).optString("content"));
+        sent.add(all);
+        String id = "call" + sent.size();
+        return new ChatTransport.Call() {
+            @Override public void cancel() {
+            }
+
+            @Override public void await() throws Exception {
+                String[] does = model.take();
+                if (does.length == 1) {
+                    sink.onEvent(FeatureRequest.Event.text(does[0]));
+                } else {
+                    JSONObject call = new JSONObject().put("index", 0).put("id", id).put("function", new JSONObject().put("name", does[0]).put("arguments", does[1]));
+                    sink.onEvent(FeatureRequest.Event.of(new JSONObject().put("choices", new JSONArray().put(new JSONObject()
+                        .put("delta", new JSONObject().put("tool_calls", new JSONArray().put(call)))))));
+                }
+                sink.onEvent(FeatureRequest.Event.done());
+            }
+        };
+    }
+
+    private static void until(String what, BooleanSupplier done) throws InterruptedException {
+        for (long end = System.currentTimeMillis() + 20_000L; System.currentTimeMillis() < end; Thread.sleep(5)) if (done.getAsBoolean()) return;
+        throw new AssertionError("never: " + what);
+    }
+
+    /** The model says each of {@code words} in turn. */
+    private void says(String... words) {
+        for (String each : words) model.add(new String[] {each});
+    }
+
+    private void calls(String tool, Object... pairs) throws Exception {
+        JSONObject out = new JSONObject();
+        for (int i = 0; i < pairs.length; i += 2) out.put((String) pairs[i], pairs[i + 1]);
+        model.add(new String[] {tool, out.toString()});
+    }
+
+    private AssistantMessage last(long of) {
+        return OtherAgents.last(store, of);
+    }
+
+    private void untilEnded(long of) throws InterruptedException {
+        until("chat " + of + " has its answer", () -> !engine.isGenerating(of) && last(of) != null && !AssistantMessage.STATE_WAITING.equals(last(of).state));
+    }
+
+    private void ask(String question) throws InterruptedException {
+        assertTrue(engine.send(chat, question));
+        untilEnded(chat);
+    }
+
+    private StartedAgent its(String name) {
+        StartedAgent its = agents.called(chat, name);
+        assertNotNull(name, its);
+        return its;
+    }
+
+    private StartedAgent begin(String name, String task) throws OtherAgents.Refused {
+        return agents.start(chat, name, "claude", null, task, home, false, () -> false);
+    }
+
+    private String lastSent() {
+        List<String> all = sent.get(sent.size() - 1);
+        return all.get(all.size() - 1);
+    }
+
+    @Test
+    public void theAssistantGivesWorkAwayAndIsToldWhenItIsDone() throws Exception {
+        calls("agent_start", "agent", "claude", "name", "tests", "task", "hold one");
+        says("It works on it.");
+        assertTrue(engine.send(chat, "Have Claude Code run the tests"));
+        puppet.awaitHeld("one");
+        until("the model has said that", () -> sent.size() == 2);
+        assertTrue(lastSent(), lastSent().startsWith("tool: tests has started, in " + home));
+        Thread.sleep(700);
+        assertTrue("the answer goes on while its agent works", engine.isGenerating(chat));
+        says("The tests are done.");
+        puppet.letGo("one");
+        untilEnded(chat);
+        assertEquals("user: [A note from the launcher, not from the user: agent tests (Claude Code) is done. It said:]\nHolding one.\n\nHeld one.", lastSent());
+        assertEquals("It works on it.\n\nThe tests are done.", last(chat).text.trim());
+        AssistantJob.Step step = AssistantJob.fromJson(last(chat).job).steps.get(0);
+        assertEquals(AssistantJob.Kind.AGENT, step.kind);
+        assertEquals("Claude Code · tests\nhold one", step.command);
+        assertEquals("the step leads to its chat", its("tests").chatId, step.chat);
+        until("told", () -> !ended.isEmpty());
+        assertEquals("the user hears of the answer, not of each agent", Arrays.asList(chat + " complete"), ended);
+        assertTrue(puppet.told.get(0), puppet.told.get(0).startsWith("You work in the background") && puppet.told.get(0).endsWith("Your task:\n\nhold one"));
+        assertEquals("its question is the task as it was given", "hold one", store.messages(its("tests").chatId).get(0).text);
+        // The list has the chat that was asked; the agent's is found by its words.
+        assertEquals(1, store.listChats(null).size());
+        assertEquals(1, store.listChats("Held").size());
+        // A second message goes on in the same program and conversation.
+        calls("agent_send", "name", "tests", "text", "say Again");
+        calls("agent_status", "name", "tests", "wait", 20);
+        says("Told.");
+        ask("Once more");
+        assertEquals("tool: tests: done\n\nAgain", lastSent());
+        assertEquals("say Again", puppet.told.get(1));
+        assertEquals(1, puppet.starts.size());
+    }
+
+    @Test
+    public void itsStepsAreAskedAboutInItsChatAsTheAssistantsAre() throws Exception {
+        File keep = new File(home, "keep.txt");
+        Files.write(keep.toPath(), "old".getBytes(StandardCharsets.UTF_8));
+        calls("agent_start", "agent", "claude", "name", "writer", "task", "write " + keep + " new");
+        says("Started.", "Written.");
+        ask("Write it");
+        assertEquals("new", text(keep));
+        long writer = its("writer").chatId;
+        assertEquals(asked + "", 1, asked.size());
+        assertTrue(asked.get(0), asked.get(0).startsWith(writer + " ") && asked.get(0).contains("keep.txt"));
+        word = AssistantApprovals.Answer.REFUSE;
+        assertTrue(engine.send(writer, "write " + keep + " newer"));
+        untilEnded(writer);
+        assertEquals("a no holds", "new", text(keep));
+        assertTrue(last(writer).text, last(writer).text.contains("I was told: The user did not allow this."));
+        assertEquals(AssistantJob.State.REFUSED, AssistantJob.fromJson(last(writer).job).last().state);
+        until("what the user had it do is news for the user", () -> ended.contains(writer + " complete"));
+        // The Assistant hears of that with the user's next message.
+        says("Yes.");
+        ask("Did it work?");
+        assertTrue(sent.get(sent.size() - 1) + "", String.join("\n", sent.get(sent.size() - 1)).contains("agent writer (Claude Code) is done. It said:]\nI was told"));
+    }
+
+    /** The agent here only asks for it. */
+    @Test
+    public void whatNeverRunsFromAChatNeverRunsFromAnAgent() throws Exception {
+        mode = ApprovalMode.FULL;
+        StartedAgent its = begin("wild", "sh fastboot oem unlock");
+        untilEnded(its.chatId);
+        assertTrue(asked.isEmpty());
+        assertTrue(last(its.chatId).text, last(its.chatId).text.contains("I was told: Not run, and it never will be"));
+    }
+
+    @Test
+    public void stopStopsTheAgentsAnAnswerStarted() throws Exception {
+        calls("agent_start", "agent", "claude", "name", "one", "task", "hold one");
+        says("Started.");
+        assertTrue(engine.send(chat, "Go"));
+        puppet.awaitHeld("one");
+        until("asked twice", () -> sent.size() == 2);
+        engine.stop(chat);
+        untilEnded(chat);
+        long one = its("one").chatId;
+        until("it has stopped", () -> AssistantMessage.STATE_STOPPED.equals(last(one).state));
+        assertEquals("Holding one.", last(one).text.trim());
+        assertTrue("who stopped it knows", store.agentsWithNews(chat).isEmpty());
+        until("its turn is over", () -> owed.get() == 0);
+        assertTrue(engine.send(one, "say Back"));
+        untilEnded(one);
+        assertEquals("Back", last(one).text.trim());
+        assertEquals("in the same conversation", 1, puppet.starts.size());
+    }
+
+    @Test
+    public void whatTheUserSaysWhileItWaitsReachesTheAssistant() throws Exception {
+        calls("agent_start", "agent", "claude", "name", "one", "task", "hold one");
+        says("Started.");
+        assertTrue(engine.send(chat, "Go"));
+        puppet.awaitHeld("one");
+        until("asked twice", () -> sent.size() == 2);
+        calls("agent_send", "name", "one", "text", "use blue");
+        says("I told it.");
+        assertTrue(engine.steer(chat, "It should be blue"));
+        until("it heard", () -> puppet.told.contains("use blue"));
+        says("All done.");
+        puppet.letGo("one");
+        untilEnded(chat);
+        assertTrue(lastSent(), lastSent().contains("Holding one.\n\nHeard use blue.\n\nHeld one."));
+        long one = its("one").chatId;
+        assertEquals("what it was told stands in its chat", "use blue", engine.steered(last(one).id).get(0).text);
+        assertEquals("Holding one.".length(), engine.steered(last(one).id).get(0).at);
+    }
+
+    @Test
+    public void whatIsWrongIsSaidInWords() throws Exception {
+        String[][] wrong = {
+            {"codex", "a", "say x", "", "Codex is not installed. Installed: claude"},
+            {"gemini", "a", "say x", "", "There is no agent called gemini. Installed: claude"},
+            {"claude", "a b", "say x", "", "An agent's name is 1 to 32 letters"},
+            {"claude", "a", " ", "", "Give it a task"},
+            {"claude", "a", "say x", "nowhere", "There is no folder"},
+        };
+        for (String[] each : wrong) {
+            calls("agent_start", "agent", each[0], "name", each[1], "task", each[2], "folder", each[3]);
+            says("No.");
+            ask("Go");
+            assertTrue(lastSent(), lastSent().contains(each[4]));
+        }
+        assertTrue(agents.of(chat).isEmpty());
+        StartedAgent failed = begin("bad", "fail Overloaded"), dead = begin("dead", "die Please sign in");
+        untilEnded(failed.chatId);
+        untilEnded(dead.chatId);
+        assertEquals(AssistantMessage.STATE_ERROR, last(failed.chatId).state);
+        assertEquals("Overloaded", agents.stands(failed).words);
+        assertEquals("Please sign in", agents.stands(dead).words);
+        says("I see.");
+        ask("How are they?");
+        String all = String.join("\n", sent.get(sent.size() - 1));
+        assertTrue(all, all.contains("agent bad (Claude Code) failed: Overloaded]") && all.contains("agent dead (Claude Code) failed: Please sign in]"));
+        assertTrue(refusal(failed.chatId, "c", home, false).startsWith("An agent that was started this way cannot start another"));
+        assertTrue(refusal(chat, "bad", home, false).startsWith("You already have an agent called bad"));
+        on = false;
+        assertEquals(OtherAgents.OFF, refusal(chat, "d", home, false));
+        // Nor is the model offered them then.
+        int starts = puppet.starts.size();
+        calls("agent_start", "agent", "claude", "name", "one", "task", "say x");
+        says("No.");
+        ask("Go");
+        assertEquals(starts, puppet.starts.size());
+    }
+
+    private String refusal(long owner, String name, File folder, boolean copy) {
+        try {
+            agents.start(owner, name, "claude", null, "say x", folder, copy, () -> false);
+            return "";
+        } catch (OtherAgents.Refused e) {
+            return e.why();
+        }
+    }
+
+    @Test
+    public void onlySoManyWorkAtOnce() throws Exception {
+        StartedAgent a = begin("a", "hold a"), b = begin("b", "hold b");
+        puppet.awaitHeld("a");
+        puppet.awaitHeld("b");
+        StartedAgent c = begin("c", "hold c");
+        until("the third waits", () -> agents.stands(c).state == OtherAgents.State.WAITING);
+        // They take no place of the Assistant's.
+        says("Hello.");
+        ask("Hi");
+        assertEquals("Hello.", last(chat).text);
+        puppet.letGo("a");
+        puppet.awaitHeld("c");
+        puppet.letGo("b");
+        puppet.letGo("c");
+        for (StartedAgent each : new StartedAgent[] {a, b, c}) untilEnded(each.chatId);
+    }
+
+    @Test
+    public void theSecondInOneProjectGetsAWorktree() throws Exception {
+        File project = new File(home, "app"), src = new File(project, "src"), a = new File(src, "a.txt");
+        assertTrue(src.mkdirs());
+        Files.write(a.toPath(), "one".getBytes(StandardCharsets.UTF_8));
+        for (String[] each : new String[][] {{"init", "-q"}, {"add", "."}, {"commit", "-qm", "first"}}) assertNull(git(project, each));
+        StartedAgent first = agents.start(chat, "first", "claude", null, "hold first", src, false, () -> false);
+        puppet.awaitHeld("first");
+        assertEquals(src, agents.folder(first));
+        assertNull(agents.branch(first));
+        StartedAgent second = agents.start(chat, "second", "claude", null, "write a.txt two", src, false, () -> false);
+        untilEnded(second.chatId);
+        assertEquals("agent/second-" + second.chatId, agents.branch(second));
+        assertTrue(agents.folder(second).getPath(), agents.folder(second).getPath().endsWith("/" + second.chatId + "/app/src"));
+        assertEquals("one", text(a));
+        assertEquals("two", text(new File(agents.folder(second), "a.txt")));
+        assertEquals("its own copy is its own", new ArrayList<>(), asked);
+        puppet.letGo("first");
+        untilEnded(first.chatId);
+        // Alone, it works in the project itself unless a copy is asked for.
+        StartedAgent third = agents.start(chat, "third", "claude", null, "say x", project, false, () -> false);
+        assertNull(agents.branch(third));
+        untilEnded(third.chatId);
+        StartedAgent fourth = agents.start(chat, "fourth", "claude", null, "say x", project, true, () -> false);
+        assertNotNull(agents.branch(fourth));
+        untilEnded(fourth.chatId);
+        assertTrue(refusal(chat, "fifth", home, true).contains("is in no Git project"));
+        assertNull("one that could not start leaves nothing", agents.called(chat, "fifth"));
+    }
+
+    /** Runs git, and gives what it said when it failed. */
+    @Nullable
+    private static String git(File folder, String... words) throws IOException {
+        List<String> argv = new ArrayList<>(Arrays.asList("git", "-c", "user.name=a", "-c", "user.email=a@example.org", "-c", "commit.gpgsign=false"));
+        argv.addAll(Arrays.asList(words));
+        Process git = new ProcessBuilder(argv).directory(folder).redirectErrorStream(true).start();
+        try (BufferedReader out = new BufferedReader(new InputStreamReader(git.getInputStream(), StandardCharsets.UTF_8))) {
+            String said = out.lines().collect(Collectors.joining("\n"));
+            return git.waitFor() == 0 ? null : said;
+        } catch (InterruptedException e) {
+            return "stopped";
+        }
+    }
+
+    private static String text(File file) throws IOException {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    public void oneThatEndedWithTheLauncherIsToldOfAndGoesOn() throws Exception {
+        StartedAgent one = begin("one", "hold one");
+        puppet.awaitHeld("one");
+        until("its session is kept", () -> its("one").session != null);
+        assertEquals("session-1", its("one").session);
+        // Another launcher over the same store, as after its process was killed.
+        AssistantChatStore next = new AssistantChatStore(db);
+        assertEquals(AssistantMessage.STATE_STOPPED, OtherAgents.last(next, one.chatId).state);
+        assertEquals(1, next.agentsWithNews(chat).size());
+        next.close();
+        rest();
+        for (PuppetAgent.Its each : puppet.running) each.destroy();
+        assertTrue(engine.send(one.chatId, "say Back"));
+        untilEnded(one.chatId);
+        assertEquals("a new program takes up its conversation", home + " session-1", puppet.starts.get(1));
+        assertEquals("say Back", puppet.told.get(puppet.told.size() - 1));
+    }
+
+    @Test
+    public void aChatThatIsDeletedTakesItsAgentsAlong() throws Exception {
+        StartedAgent its = begin("one", "say x");
+        untilEnded(its.chatId);
+        assertEquals(1, puppet.running.size());
+        engine.deleteChat(chat, true);
+        until("both are gone", () -> store.allChats().isEmpty());
+        until("its program has ended", () -> puppet.running.isEmpty());
+        assertNull(store.agentOf(its.chatId));
+    }
+
+    @Test
+    public void whatAPaneStartedIsThatPanesAlone() throws Exception {
+        StartedAgent its = agents.start(-3L, "one", "claude", null, "say x", home, false, () -> false);
+        assertEquals(OtherAgents.State.DONE, agents.await(its, 20_000L, () -> false).state);
+        assertNotNull(agents.called(-3L, "one"));
+        assertNull(agents.called(-4L, "one"));
+        assertNull(agents.called(chat, "one"));
+        assertEquals("it stands in the list, as nothing else leads to it", 2, store.listChats(null).size());
+        assertFalse(store.agentsWithNews(chat).contains(its));
+    }
+}

@@ -1,0 +1,328 @@
+package com.termux.app.assistant;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+import androidx.annotation.WorkerThread;
+
+import com.termux.app.assistant.link.CodingAgent;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Work given to the coding agents that are installed (ADR 0091), by the Assistant's tools and by launcherctl. Each one
+ * works in a chat of its own, which the {@link AssistantEngine} runs; here they have a name for whoever started them, who
+ * reaches no other's. An owner is a chat, or below zero a program in a pane, whose names last as long as the launcher.
+ */
+final class OtherAgents {
+    enum State {
+        RUNNING,
+        /** The user is asked whether it may go on. */
+        ASKS,
+        /** As many work as may. */
+        WAITING, DONE, FAILED, STOPPED
+    }
+
+    /** How one stands, and what it said last. */
+    static final class Stands {
+        @NonNull final State state;
+        /** Its last words, or why it failed. */
+        @NonNull final String words;
+        /** The step it is at; "" for none. */
+        @NonNull final String step;
+
+        Stands(@NonNull State state, @NonNull String words, @NonNull String step) {
+            this.state = state;
+            this.words = words;
+            this.step = step;
+        }
+
+        boolean works() {
+            return state == State.RUNNING || state == State.ASKS || state == State.WAITING;
+        }
+    }
+
+    /** Why nothing was done, in words for whoever asked. */
+    static final class Refused extends Exception {
+        Refused(@NonNull String why) {
+            super(why);
+        }
+
+        @NonNull
+        String why() {
+            return String.valueOf(getMessage());
+        }
+    }
+
+    /** Runs git, and gives what it said when it failed; null when it did not. */
+    interface Git {
+        @Nullable String run(@NonNull File folder, @NonNull List<String> words, @NonNull BooleanSupplier gone) throws IOException;
+    }
+
+    static final int NAME_MOST = 32;
+    private static final long LOOKS_MS = 200L;
+    /** Of its last words, what whoever started it is told unasked. */
+    private static final int NEWS_CHARS = 1_500;
+
+    private final AssistantEngine engine;
+    private final AssistantChatStore store;
+    private final AssistantAgent agent;
+    private final AgentLinks links;
+    private final BooleanSupplier on;
+    private final Git git;
+    /** What the programs in panes started: their number and the name, and the chat. Guarded by itself. */
+    private final Map<String, Long> ofPanes = new HashMap<>();
+
+    OtherAgents(@NonNull AssistantEngine engine, @NonNull AssistantChatStore store, @NonNull AssistantAgent agent, @NonNull AgentLinks links,
+                @NonNull BooleanSupplier on, @NonNull Git git) {
+        this.engine = engine;
+        this.store = store;
+        this.agent = agent;
+        this.links = links;
+        this.on = on;
+        this.git = git;
+    }
+
+    boolean on() {
+        return on.getAsBoolean();
+    }
+
+    /** The ones that are installed, as they are called. */
+    @NonNull
+    List<String> installed() {
+        List<String> out = new ArrayList<>();
+        for (CodingAgent each : CodingAgent.values()) if (links.installed(each) != null) out.add(each.program);
+        return out;
+    }
+
+    /** The owner's agent called {@code name}; null for none. */
+    @Nullable
+    @WorkerThread
+    StartedAgent called(long owner, @NonNull String name) {
+        for (StartedAgent each : of(owner)) if (each.name.equals(name)) return each;
+        return null;
+    }
+
+    /** All the owner's, the first one first. */
+    @NonNull
+    @WorkerThread
+    List<StartedAgent> of(long owner) {
+        if (owner > 0L) return store.agentsStartedBy(owner);
+        List<StartedAgent> out = new ArrayList<>();
+        synchronized (ofPanes) {
+            for (java.util.Iterator<Map.Entry<String, Long>> all = ofPanes.entrySet().iterator(); all.hasNext(); ) {
+                Map.Entry<String, Long> each = all.next();
+                if (!each.getKey().startsWith(owner + " ")) continue;
+                StartedAgent found = store.agentOf(each.getValue());
+                // The user deleted its chat.
+                if (found == null) all.remove();
+                else out.add(found);
+            }
+        }
+        out.sort((a, b) -> Long.compare(a.chatId, b.chatId));
+        return out;
+    }
+
+    /**
+     * Has {@code kind} work on {@code task} in {@code folder}, and returns at once. {@code ownCopy}: in a Git worktree of
+     * its own; it gets one anyway where another agent works in the same project.
+     */
+    @NonNull
+    @WorkerThread
+    StartedAgent start(long owner, @NonNull String name, @NonNull String kind, @Nullable String model, @NonNull String task,
+                       @NonNull File folder, boolean ownCopy, @NonNull BooleanSupplier gone) throws Refused {
+        if (!on()) throw new Refused(OFF);
+        CodingAgent which = CodingAgent.of(kind);
+        if (which == null || links.installed(which) == null) {
+            List<String> there = installed();
+            throw new Refused((which == null ? "There is no agent called " + kind : which.title + " is not installed")
+                + (there.isEmpty() ? ", and no other is installed" : ". Installed: " + String.join(", ", there)));
+        }
+        if (owner > 0L && store.agentOf(owner) != null) throw new Refused("An agent that was started this way cannot start another. Do this part yourself, or say in your last message what else should be done");
+        if (!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*") || name.length() > NAME_MOST) {
+            throw new Refused("An agent's name is 1 to " + NAME_MOST + " letters, digits, dots and dashes, such as tests or web");
+        }
+        if (task.trim().isEmpty()) throw new Refused("Give it a task: all it needs to know, as it has not seen this conversation");
+        if (called(owner, name) != null) throw new Refused("You already have an agent called " + name + ": send it the next message, or use another name");
+        boolean own = owner > 0L && folder.equals(agent.folder(owner));
+        if (own ? !folder.isDirectory() && !folder.mkdirs() : !folder.isDirectory()) throw new Refused("There is no folder " + folder);
+        File project = projectOf(folder);
+        boolean copy = project != null && (ownCopy || worksIn(project));
+        if (ownCopy && project == null) throw new Refused(folder + " is in no Git project, so there is nothing to copy");
+        StartedAgent made = store.startAgent(which, name, model == null || model.trim().isEmpty() ? null : model.trim(), Math.max(0L, owner),
+            folder.getPath(), System.currentTimeMillis());
+        if (made == null) throw new Refused("It could not be stored. Is the phone's storage full?");
+        if (copy) {
+            String wrong = copyFor(made, project, folder, gone);
+            if (wrong != null) {
+                store.deleteChat(made.chatId);
+                throw new Refused("It got no copy of the project of its own" + (ownCopy ? "" : ", which it needs while another agent works there") + ": " + wrong);
+            }
+        }
+        if (owner < 0L) synchronized (ofPanes) {
+            ofPanes.put(owner + " " + name, made.chatId);
+        }
+        else engine.startedBy(owner, made.chatId);
+        engine.send(made.chatId, task);
+        return made;
+    }
+
+    static final String OFF = "The user has not switched this on: Settings, AI, Experimental, Other agents";
+
+    /** Where it works. */
+    @NonNull
+    @WorkerThread
+    File folder(@NonNull StartedAgent its) {
+        String folder = store.folder(its.chatId);
+        return folder == null ? agent.folder(its.chatId) : new File(folder);
+    }
+
+    /** The branch of its own copy of the project; null when it has none. */
+    @Nullable
+    @WorkerThread
+    String branch(@NonNull StartedAgent its) {
+        return folder(its).getPath().startsWith(agent.folder(its.chatId).getPath() + "/") ? branchFor(its) : null;
+    }
+
+    private static String branchFor(StartedAgent its) {
+        return "agent/" + its.name + "-" + its.chatId;
+    }
+
+    @Nullable
+    private String copyFor(StartedAgent made, File project, File folder, BooleanSupplier gone) {
+        File own = agent.folder(made.chatId), copy = new File(own, project.getName());
+        if (!own.isDirectory() && !own.mkdirs()) return "cannot make " + own;
+        try {
+            String wrong = git.run(project, java.util.Arrays.asList("worktree", "add", "-b", branchFor(made), copy.getPath()), gone);
+            if (wrong != null) return wrong;
+        } catch (IOException e) {
+            return "git is not installed";
+        }
+        String below = folder.getPath().substring(project.getPath().length());
+        File in = new File(copy, below);
+        store.setFolder(made.chatId, (in.isDirectory() ? in : copy).getPath());
+        return null;
+    }
+
+    /** The Git project {@code folder} is in; null for none. */
+    @Nullable
+    @VisibleForTesting
+    static File projectOf(@NonNull File folder) {
+        for (File at = folder; at != null; at = at.getParentFile()) if (new File(at, ".git").exists()) return at;
+        return null;
+    }
+
+    /** Whether an agent is at work in {@code project} now, whoever started it. */
+    private boolean worksIn(File project) {
+        List<Long> chats = new ArrayList<>(engine.generatingChats());
+        for (AssistantMessage waits : store.waiting()) chats.add(waits.chatId);
+        for (long chat : chats) {
+            StartedAgent each = store.agentOf(chat);
+            if (each != null && project.equals(projectOf(folder(each)))) return true;
+        }
+        return false;
+    }
+
+    /** Tells it {@code text}: after its step at hand, or with {@code now} in place of what it does. */
+    @WorkerThread
+    void send(@NonNull StartedAgent to, @NonNull String text, boolean now) throws Refused {
+        if (!on()) throw new Refused(OFF);
+        if (text.trim().isEmpty()) throw new Refused("Tell it what?");
+        if (now) engine.stopAgent(to.chatId);
+        if (!engine.steer(to.chatId, text) && !engine.send(to.chatId, text)) throw new Refused(to.name + " did not take it: try again in a moment");
+        if (to.parent > 0L) engine.startedBy(to.parent, to.chatId);
+    }
+
+    void stop(@NonNull StartedAgent its) {
+        engine.stopAgent(its.chatId);
+    }
+
+    /** How it stands now. */
+    @NonNull
+    @WorkerThread
+    Stands stands(@NonNull StartedAgent its) {
+        long writing = engine.isGenerating(its.chatId) ? engine.generatingMessageId(its.chatId) : 0L;
+        AssistantJob job = writing == 0L ? null : engine.liveJob(writing);
+        if (job != null && job.last() != null) return new Stands(job.asks() ? State.ASKS : State.RUNNING, "", job.last().command);
+        if (engine.isGenerating(its.chatId)) return new Stands(State.RUNNING, "", "");
+        AssistantMessage last = last(store, its.chatId);
+        if (last == null) return new Stands(State.STOPPED, "", "");
+        switch (last.state) {
+            case AssistantMessage.STATE_WAITING:
+                return new Stands(State.WAITING, "", "");
+            case AssistantMessage.STATE_ERROR:
+                return new Stands(State.FAILED, why(last), "");
+            case AssistantMessage.STATE_COMPLETE:
+                return new Stands(State.DONE, lastWords(last), "");
+            case AssistantMessage.STATE_STREAMING:
+                return new Stands(State.RUNNING, "", "");
+            default:
+                return new Stands(State.STOPPED, lastWords(last), "");
+        }
+    }
+
+    /**
+     * How it stands once it has ended or asks the user something, after {@code waitMs} at the latest. Who started it
+     * knows then how it ended, and is not told once more.
+     */
+    @NonNull
+    @WorkerThread
+    Stands await(@NonNull StartedAgent its, long waitMs, @NonNull BooleanSupplier gone) {
+        long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitMs);
+        Stands stands = stands(its);
+        while ((stands.state == State.RUNNING || stands.state == State.WAITING) && System.nanoTime() < until && !gone.getAsBoolean()) {
+            try {
+                Thread.sleep(LOOKS_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            stands = stands(its);
+        }
+        if (!stands.works()) store.setAgentNews(its.chatId, false);
+        return stands;
+    }
+
+    /** The newest answer of chat {@code chatId}; null for none. */
+    @Nullable
+    static AssistantMessage last(@NonNull AssistantChatStore store, long chatId) {
+        List<AssistantMessage> all = store.messages(chatId);
+        for (int i = all.size() - 1; i >= 0; i--) if (!all.get(i).isUser()) return all.get(i);
+        return null;
+    }
+
+    /** What it said after its last step; all it said when that is nothing. */
+    @NonNull
+    static String lastWords(@NonNull AssistantMessage answer) {
+        AssistantJob.Step step = AssistantJob.fromJson(answer.job).last();
+        String after = step == null || step.at < 0 || step.at > answer.text.length() ? "" : answer.text.substring(step.at).trim();
+        return after.isEmpty() ? answer.text.trim() : after;
+    }
+
+    @NonNull
+    private static String why(@NonNull AssistantMessage failed) {
+        String said = AssistantMessage.serverWords(failed.errorCode);
+        return !said.isEmpty() ? said : AssistantMessage.ERROR_EMPTY_ANSWER.equals(failed.errorCode) ? "it said nothing" : "it did not say why";
+    }
+
+    /** What the chat that started {@code its} is told of how it ended. */
+    @NonNull
+    static String news(@NonNull StartedAgent its, @Nullable AssistantMessage answer) {
+        String who = "[A note from the launcher, not from the user: agent " + its.name + " (" + its.kind.title + ") ";
+        if (answer == null || AssistantMessage.STATE_STOPPED.equals(answer.state)) {
+            return who + "was stopped by the user, or with the launcher. agent_send lets it go on, if that is still wanted.]";
+        }
+        if (AssistantMessage.STATE_ERROR.equals(answer.state)) return who + "failed: " + why(answer) + "]";
+        String words = lastWords(answer);
+        boolean whole = words.length() <= NEWS_CHARS;
+        return who + "is done. It said" + (whole ? "" : ", from the start (agent_status " + its.name + " gives all of it)") + ":]\n"
+            + (whole ? words : words.substring(0, NEWS_CHARS) + "…");
+    }
+}

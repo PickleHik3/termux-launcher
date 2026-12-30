@@ -121,6 +121,20 @@ public final class AgentLoop {
         @NonNull public final Map<String, Object> options;
 
         @NonNull private Steering steering = java.util.Collections::emptyList;
+        @NonNull private Supplier<List<JSONObject>> notes = java.util.Collections::emptyList;
+        @NonNull private Runnable rests = () -> { };
+
+        /**
+         * {@code notes}: what the model is to know besides the user's words, each as {@link AgentHooks#injected} has them;
+         * taken before each request, and once more when it has answered: it goes on with what came meanwhile.
+         * {@code rests} runs before that, and returns once nothing more is to come for now.
+         */
+        @NonNull
+        public Request told(@NonNull Supplier<List<JSONObject>> notes, @NonNull Runnable rests) {
+            this.notes = notes;
+            this.rests = rests;
+            return this;
+        }
 
         @NonNull
         public Request seeing(@NonNull BooleanSupplier takesImages) {
@@ -226,6 +240,7 @@ public final class AgentLoop {
             // Past its steps it is asked once more with no tools, so the work ends in words on where it stands.
             boolean last = step > request.maxSteps;
             for (JSONObject message : hooks.injected()) transcript.addInjected(message);
+            if (!last) for (JSONObject message : request.notes.get()) transcript.addInjected(message);
             ToolRegistry offered = hooks.tools(tools);
             sumUpIfDue(request, offered, transcript, context, listener, hooks);
             if (context.cancelled.getAsBoolean()) return new Outcome(End.STOPPED, worked);
@@ -313,11 +328,17 @@ public final class AgentLoop {
                 }
                 hooks.turnEnd(step);
                 if (last) return new Outcome(End.OUT_OF_STEPS, worked);
+                request.rests.run();
                 boolean stopping = context.cancelled.getAsBoolean();
                 List<AgentSteer> more = stopping ? java.util.Collections.emptyList() : request.steering.take();
                 // Each turn an extension asks for is paid by the user: past the most, what it added waits.
                 List<JSONObject> added = stopping || addedTurns >= ADDED_TURNS_MOST ? java.util.Collections.emptyList() : hooks.injected();
                 if (!added.isEmpty()) addedTurns++;
+                List<JSONObject> notes = stopping ? java.util.Collections.emptyList() : request.notes.get();
+                if (!notes.isEmpty()) {
+                    added = new java.util.ArrayList<>(added);
+                    added.addAll(notes);
+                }
                 if (!more.isEmpty() || !added.isEmpty()) {
                     // The words are a step's: the answer goes on after them.
                     if (!said.trim().isEmpty()) listener.onStep(said);

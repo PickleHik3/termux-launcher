@@ -135,7 +135,7 @@ public final class AssistantStorage {
     @NonNull
     public Kept read() {
         Map<Long, String> titles = new HashMap<>();
-        for (AssistantChat chat : store.listChats(null)) titles.put(chat.id, chat.title);
+        for (AssistantChat chat : store.allChats()) titles.put(chat.id, chat.title);
         Kept kept = new Kept();
         for (Kind kind : roots.keySet()) {
             List<Item> items = new ArrayList<>();
@@ -204,7 +204,7 @@ public final class AssistantStorage {
 
     /** Removes the sandbox, with what was installed and saved in it; not while a chat works there. */
     void deleteSandbox() {
-        for (AssistantChat chat : store.listChats(null)) if (works.test(chat.id) && store.inSandbox(chat.id)) return;
+        for (AssistantChat chat : store.allChats()) if (works.test(chat.id) && store.inSandbox(chat.id)) return;
         AssistantSandbox.delete(sandbox);
     }
 

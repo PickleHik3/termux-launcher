@@ -227,6 +227,68 @@ public final class AssistantBash implements BashTool.Starter {
         return builder.start();
     }
 
+    /** Where the user has the program {@code name}, as their shell would find it; null for nowhere. */
+    @Nullable
+    public static File program(@NonNull String name) {
+        for (String folder : new String[] {TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin", TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH}) {
+            File file = new File(folder, name);
+            if (file.isFile() && file.canExecute()) return file;
+        }
+        return null;
+    }
+
+    /** Starts a program of chat {@code chatId}'s that is talked with: what it complains of comes apart from what it says. */
+    @NonNull
+    Process converse(@NonNull List<String> argv, @NonNull File directory, @NonNull Map<String, String> more, long chatId) throws IOException {
+        List<String> all = own();
+        all.addAll(argv);
+        ProcessBuilder builder = new ProcessBuilder(all).directory(directory);
+        Map<String, String> environment = builder.environment();
+        environment.clear();
+        environment.putAll(environment(new TermuxShellEnvironment().getEnvironment(appContext, false), directory));
+        environment.put("LAUNCHERCTL_CALLER", caller(chatId));
+        environment.putAll(more);
+        return builder.start();
+    }
+
+    /** Runs {@code argv} to its end. What it printed when it failed, or that it was stopped; null when it did its work. */
+    @Nullable
+    String failure(@NonNull List<String> argv, @NonNull File directory, @NonNull java.util.function.BooleanSupplier gone) throws IOException {
+        Process process = converse(argv, directory, java.util.Collections.emptyMap(), 0L);
+        StringBuilder said = new StringBuilder();
+        Thread reads = new Thread(() -> {
+            try (java.io.InputStream in = process.getErrorStream()) {
+                byte[] some = new byte[4096];
+                for (int n; (n = in.read(some)) >= 0; ) synchronized (said) {
+                    if (said.length() < 4096) said.append(new String(some, 0, n, java.nio.charset.StandardCharsets.UTF_8));
+                }
+            } catch (IOException e) {
+                // Its end.
+            }
+        }, "program-err");
+        reads.setDaemon(true);
+        reads.start();
+        try (java.io.InputStream out = process.getInputStream()) {
+            process.getOutputStream().close();
+            while (!process.waitFor(200, TimeUnit.MILLISECONDS)) {
+                while (out.available() > 0) out.skip(out.available());
+                if (!gone.getAsBoolean()) continue;
+                end(process);
+                return "stopped";
+            }
+            reads.join(500L);
+        } catch (InterruptedException e) {
+            end(process);
+            Thread.currentThread().interrupt();
+            return "stopped";
+        }
+        if (process.exitValue() == 0) return null;
+        synchronized (said) {
+            String why = said.toString().trim();
+            return why.isEmpty() ? "it ended with " + process.exitValue() : why;
+        }
+    }
+
     /** {@code termux}, Termux's environment, made a command's. */
     @NonNull
     static Map<String, String> environment(@NonNull Map<String, String> termux, @NonNull File directory) {

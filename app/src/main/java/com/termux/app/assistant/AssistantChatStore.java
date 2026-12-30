@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.knowledge.ProjectTrust;
+import com.termux.app.assistant.link.CodingAgent;
 import com.termux.app.assistant.usage.UsageLedger;
 
 import java.io.File;
@@ -166,6 +167,12 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             // How a chat's last answer ended, until its user looks at the chat (ADR 0085).
             opened.execSQL("CREATE TABLE IF NOT EXISTS ends (chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, "
                 + "state TEXT NOT NULL, ended_ms INTEGER NOT NULL, later_ms INTEGER NOT NULL DEFAULT 0)");
+            // The coding agents that work in a chat of their own, and whether who started one has yet to hear how it ended (ADR 0091).
+            opened.execSQL("CREATE TABLE IF NOT EXISTS agent_runs (chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, "
+                + "kind TEXT NOT NULL, name TEXT NOT NULL, model TEXT, session TEXT, parent INTEGER NOT NULL DEFAULT 0, news INTEGER NOT NULL DEFAULT 0)");
+            opened.execSQL("CREATE INDEX IF NOT EXISTS agent_runs_parent ON agent_runs(parent)");
+            opened.execSQL("UPDATE agent_runs SET news = 1 WHERE chat_id IN (SELECT chat_id FROM messages WHERE state = '"
+                + AssistantMessage.STATE_STREAMING + "')");
             // The launcher's process went while these were written.
             opened.execSQL("INSERT OR REPLACE INTO ends (chat_id, state, ended_ms) SELECT m.chat_id, '" + AssistantMessage.STATE_STOPPED
                 + "', c.updated_ms FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.state = '" + AssistantMessage.STATE_STREAMING + "'");
@@ -212,7 +219,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
 
     /**
      * Chats newest-updated first. With a query, only those whose title or any message contains it,
-     * ignoring case.
+     * ignoring case. Without one, an agent's that another chat started is left out: it is reached from there.
      */
     @NonNull
     public synchronized List<AssistantChat> listChats(@Nullable String query) {
@@ -222,6 +229,18 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
     @NonNull
     public synchronized List<AssistantChat> latestChats(int n) {
         return listChats(null, n);
+    }
+
+    /** Every chat, the agents' too, newest-updated first. */
+    @NonNull
+    synchronized List<AssistantChat> allChats() {
+        List<AssistantChat> out = new ArrayList<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT id, title, created_ms, updated_ms FROM chats ORDER BY updated_ms DESC, id DESC", null)) {
+            while (c.moveToNext()) out.add(readChat(c));
+        }
+        return out;
     }
 
     @NonNull
@@ -242,7 +261,9 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             }
         }
         try (Cursor c = database.rawQuery(
-            "SELECT id, title, created_ms, updated_ms FROM chats ORDER BY updated_ms DESC, id DESC", null)) {
+            "SELECT id, title, created_ms, updated_ms FROM chats"
+                + (needle.isEmpty() ? " WHERE id NOT IN (SELECT chat_id FROM agent_runs WHERE parent IN (SELECT id FROM chats))" : "")
+                + " ORDER BY updated_ms DESC, id DESC", null)) {
             while (c.moveToNext() && out.size() < limit) {
                 AssistantChat chat = readChat(c);
                 if (!needle.isEmpty() && !chat.title.toLowerCase(Locale.ROOT).contains(needle)
@@ -547,6 +568,83 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         ContentValues values = new ContentValues();
         values.put("folder", folder);
         return database.update("chats", values, "id = ?", new String[]{String.valueOf(chatId)}) > 0;
+    }
+
+    /** A new chat for the agent {@code name}, which works in {@code folder}. {@code parent}: the chat that starts it, 0 for none. Returns it, or null. */
+    @Nullable
+    synchronized StartedAgent startAgent(@NonNull CodingAgent kind, @NonNull String name, @Nullable String model, long parent, @Nullable String folder,
+                                         long nowMs) {
+        long[] made = {-1L};
+        atOnce(database -> {
+            ContentValues chat = new ContentValues();
+            chat.put("title", titleFrom(StartedAgent.title(kind, name)));
+            chat.put("created_ms", nowMs);
+            chat.put("updated_ms", nowMs);
+            chat.put("folder", folder);
+            long id = database.insertOrThrow("chats", null, chat);
+            ContentValues run = new ContentValues();
+            run.put("chat_id", id);
+            run.put("kind", kind.program);
+            run.put("name", name);
+            run.put("model", model);
+            run.put("parent", parent);
+            database.insertOrThrow("agent_runs", null, run);
+            made[0] = id;
+        });
+        return made[0] < 0L ? null : new StartedAgent(made[0], kind, name, model, null, parent);
+    }
+
+    /** The agent whose chat it is; null for a chat of the Assistant's. */
+    @Nullable
+    synchronized StartedAgent agentOf(long chatId) {
+        List<StartedAgent> found = agents("chat_id = ?", chatId);
+        return found.isEmpty() ? null : found.get(0);
+    }
+
+    /** The agents chat {@code parent} started, the first one first. */
+    @NonNull
+    synchronized List<StartedAgent> agentsStartedBy(long parent) {
+        return parent <= 0L ? new ArrayList<>() : agents("parent = ?", parent);
+    }
+
+    /** Those of them it has yet to hear of. */
+    @NonNull
+    synchronized List<StartedAgent> agentsWithNews(long parent) {
+        return parent <= 0L ? new ArrayList<>() : agents("news = 1 AND parent = ?", parent);
+    }
+
+    @NonNull
+    private List<StartedAgent> agents(@NonNull String which, long id) {
+        List<StartedAgent> out = new ArrayList<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT chat_id, kind, name, model, session, parent FROM agent_runs WHERE " + which + " ORDER BY chat_id",
+            new String[]{String.valueOf(id)})) {
+            while (c.moveToNext()) {
+                CodingAgent kind = CodingAgent.of(c.getString(1));
+                if (kind != null) out.add(new StartedAgent(c.getLong(0), kind, c.getString(2), c.getString(3), c.getString(4), c.getLong(5)));
+            }
+        }
+        return out;
+    }
+
+    /** The agent of the chat calls their conversation {@code session}. */
+    synchronized void setAgentSession(long chatId, @NonNull String session) {
+        ContentValues values = new ContentValues();
+        values.put("session", session);
+        updateAgent(chatId, values);
+    }
+
+    /** Whether who started the chat's agent has yet to hear how it ended. */
+    synchronized void setAgentNews(long chatId, boolean news) {
+        ContentValues values = new ContentValues();
+        values.put("news", news ? 1 : 0);
+        updateAgent(chatId, values);
+    }
+
+    private void updateAgent(long chatId, ContentValues values) {
+        SQLiteDatabase database = getDb();
+        if (database != null) database.update("agent_runs", values, "chat_id = ?", new String[]{String.valueOf(chatId)});
     }
 
     /** Whether the chat's commands run in the separate Linux folder ({@link AssistantSandbox}). */
@@ -1023,7 +1121,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         });
     }
 
-    private static final String[] OF_A_CHAT = {"messages", "agent_steps", "steers", "chat_memory", "extension_entries", "input_due", "ends"};
+    private static final String[] OF_A_CHAT = {"messages", "agent_steps", "steers", "chat_memory", "extension_entries", "input_due", "ends", "agent_runs"};
 
     /** All of it or nothing: with no room left halfway, a chat keeps its words. */
     private void atOnce(@NonNull java.util.function.Consumer<SQLiteDatabase> work) {

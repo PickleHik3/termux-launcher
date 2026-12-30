@@ -146,6 +146,12 @@ public final class AgentTranscript {
         onAppend.accept(kept);
     }
 
+    /** What {@link #addSteered} keeps of a question, for an answer that has no transcript of its own. */
+    @NonNull
+    public static JSONObject steered(@NonNull String typed, @NonNull List<AgentImage> images) {
+        return pictured(message("user", typed), images);
+    }
+
     private void joinSteered(String text, List<AgentImage> images) {
         JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
         if (last != null && "user".equals(last.optString("role"))) addUser(text, images);

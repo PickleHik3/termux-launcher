@@ -34,6 +34,8 @@ public final class AssistantJob {
         FILE,
         /** A change to a launcher setting. */
         SETTING,
+        /** Work given to a coding agent, or asked after: {@link Step#chat} is its chat. */
+        AGENT,
         /** Something done in another app of the phone's: a line on what, and under it what the user is asked with. */
         PHONE,
         /** Something read or searched: it changes nothing and shows no output. */
@@ -58,6 +60,8 @@ public final class AssistantJob {
         /** {@link #workspace} is a terminal of the user's: the question says so. Not kept. */
         public final boolean usersOwn;
         @NonNull public final Kind kind;
+        /** The chat it is about; 0 for none. */
+        final long chat;
         /** What it does to what the user has, as it was judged before it ran; null where nobody said. */
         @Nullable public final Risk risk;
         /** Asked about each time: a yes for the whole chat is not offered. Not kept. */
@@ -72,7 +76,8 @@ public final class AssistantJob {
 
         private Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
              @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, @Nullable Risk risk, int at,
-             boolean shown, long startedMs, long tookMs) {
+             boolean shown, long startedMs, long tookMs, long chat) {
+            this.chat = chat;
             this.shown = shown;
             this.startedMs = startedMs;
             this.tookMs = tookMs;
@@ -219,7 +224,7 @@ public final class AssistantJob {
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
                       @NonNull Kind kind, @Nullable Risk risk, int at, boolean shown) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L, 0L));
         return new AssistantJob(next);
     }
 
@@ -257,7 +262,7 @@ public final class AssistantJob {
         // Of one read back from the store nobody knows when it began.
         boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
         next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.risk, step.at,
-            step.shown, started, timed ? Math.max(0L, now - started) : -1L));
+            step.shown, started, timed ? Math.max(0L, now - started) : -1L, step.chat));
         return new AssistantJob(next);
     }
 
@@ -267,7 +272,17 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, workspace, pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat));
+        return new AssistantJob(next);
+    }
+
+    /** Step {@code index} is about chat {@code chat}. */
+    @NonNull
+    AssistantJob about(int index, long chat) {
+        List<Step> next = new ArrayList<>(steps);
+        Step step = next.get(index);
+        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, chat));
         return new AssistantJob(next);
     }
 
@@ -296,6 +311,7 @@ public final class AssistantJob {
                 if (step.kind != Kind.COMMAND) each.put("kind", step.kind.name());
                 if (step.risk != null) each.put("risk", step.risk.name());
                 if (step.at >= 0) each.put("at", step.at);
+                if (step.chat > 0L) each.put("chat", step.chat);
                 if (step.tookMs >= 0L) each.put("ms", step.tookMs);
                 out.put(each);
             }
@@ -319,7 +335,7 @@ public final class AssistantJob {
                     each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, false,
                     each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND,
                     each.has("risk") ? Risk.valueOf(each.getString("risk")) : null, each.optInt("at", -1),
-                    false, -1L, each.optLong("ms", -1L)));
+                    false, -1L, each.optLong("ms", -1L), each.optLong("chat", 0L)));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

@@ -26,6 +26,7 @@ import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.extensions.AssistantExtensions;
 import com.termux.app.assistant.extensions.ExtensionAnswer;
+import com.termux.app.assistant.link.AgentEnd;
 import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.assistant.mood.MoodTagFilter;
 import com.termux.app.settings.LauncherSettings;
@@ -190,8 +191,13 @@ public final class AssistantEngine implements Conversation.Runner {
     private final java.util.Map<Long, Generation> running = new java.util.LinkedHashMap<>();
     /** The answers of a chat that has a thread, which run one after another there: a stopped one ends before the next begins. */
     private final java.util.Map<Long, java.util.ArrayDeque<Generation>> lines = new java.util.HashMap<>();
-    /** The waiting answers that found no place, and whether it was one on the phone. Guarded by {@link #lock}. */
-    private java.util.Map<Long, Boolean> placeless = java.util.Collections.emptyMap();
+    /** The waiting answers that found no place, and where they looked for one. Guarded by {@link #lock}. */
+    private java.util.Map<Long, Room> placeless = java.util.Collections.emptyMap();
+    /** The coding agents that work in chats of their own (ADR 0091); null for none. */
+    @Nullable private volatile AgentLinks links;
+    @Nullable private volatile OtherAgents others;
+    /** How many of those work at once. */
+    private volatile int mostAgents = 2;
     /** The chats whose waiting questions take no turn, under {@link #lock}. */
     private final java.util.Set<Long> aside = new java.util.HashSet<>();
     private volatile boolean modelReady = true;
@@ -199,6 +205,9 @@ public final class AssistantEngine implements Conversation.Runner {
     @Nullable private volatile AssistantStorage storage;
     /** Told how many days old output is kept, when that may be news: the daily clean-up is planned by it. */
     @NonNull private volatile IntConsumer daily = keepDays -> { };
+
+    /** Who makes an answer; each has places of its own. */
+    private enum Room { PHONE, ONLINE, AGENT }
 
     /** Where the running answer is, from the request's events. */
     public enum AnswerPhase { NONE, WAITING, LOADING, STARTED }
@@ -222,6 +231,12 @@ public final class AssistantEngine implements Conversation.Runner {
         /** The model it is answered with, and whether that runs on the phone; set with {@link #placed}. */
         @Nullable String modelId;
         boolean onPhone;
+        /** The coding agent whose chat it is, which makes it; null for the Assistant's own. Set before a place is looked for. */
+        @Nullable volatile StartedAgent other;
+        /** The agents this answer started, by their chats: they stop with it. Guarded by itself. */
+        final java.util.Set<Long> started = new java.util.HashSet<>();
+        /** Who started the agent stopped it, and need not be told. */
+        volatile boolean quiet;
         /** It has one of the places there are. Guarded by the engine's lock. */
         boolean placed;
         final StringBuilder text = new StringBuilder();
@@ -295,6 +310,11 @@ public final class AssistantEngine implements Conversation.Runner {
             this.userText = userText;
             this.retryMessageId = retryMessageId;
         }
+
+        @NonNull
+        Room room() {
+            return other != null ? Room.AGENT : onPhone ? Room.PHONE : Room.ONLINE;
+        }
     }
 
     AssistantEngine(@NonNull AssistantChatStore store, @NonNull ChatTransport transport,
@@ -359,6 +379,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setImages(images);
             sInstance.setStorage(new AssistantStorage(sInstance.store, new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH),
                 images, sInstance::works), keepDays -> AssistantCleanUp.plan(app, keepDays));
+            sInstance.giveWork(app);
             sInstance.setExtensions(AssistantExtensions.forApp(app, sInstance.store, sInstance.extensionsApp()));
             AssistantChatStore store = sInstance.store;
             AssistantInbox.shared().setEnds(new AssistantInbox.Ends() {
@@ -392,6 +413,43 @@ public final class AssistantEngine implements Conversation.Runner {
             for (Listener watcher : WATCHERS) sInstance.addListener(watcher);
         }
         return sInstance;
+    }
+
+    /** Lets the agent of this phone give work to the coding agents that are installed, while the user has that on. */
+    private void giveWork(@NonNull Context app) {
+        AssistantAgent agent = java.util.Objects.requireNonNull(this.agent);
+        AssistantBash bash = new AssistantBash(app);
+        java.util.concurrent.ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "assistant-agents"));
+        AgentLinks links = new AgentLinks(new AgentLinks.Programs() {
+            @Nullable @Override public File find(@NonNull com.termux.app.assistant.link.CodingAgent each) {
+                return AssistantBash.program(each.program);
+            }
+
+            @NonNull @Override public com.termux.app.assistant.link.AgentLink.Starter starter(long chatId) {
+                return (argv, folder, more) -> bash.converse(argv, folder, more, chatId);
+            }
+
+            @Override public void end(@NonNull Process process) {
+                bash.end(process);
+            }
+        }, new File(app.getFilesDir(), "assistant/agents"), clock);
+        // Each is a program of some hundred megabytes.
+        setLinks(links, com.termux.ai.TaiDeviceTier.from(com.termux.ai.TaiDeviceTier.deviceRamClassBytes(app)) == com.termux.ai.TaiDeviceTier.TIER_1 ? 2 : 4);
+        OtherAgents agents = new OtherAgents(this, store, agent, links, new OtherAgentSettings(app)::isOn, (folder, words, gone) -> {
+            File git = AssistantBash.program("git");
+            if (git == null) throw new IOException("git is not installed");
+            List<String> argv = new java.util.ArrayList<>(words);
+            argv.add(0, git.getPath());
+            return bash.failure(argv, folder, gone);
+        });
+        OtherAgentTools.addTo(agent.tools, agents);
+        others = agents;
+    }
+
+    /** The work given to coding agents; null for none. */
+    @Nullable
+    OtherAgents others() {
+        return others;
     }
 
     void setStorage(@NonNull AssistantStorage storage, @NonNull IntConsumer daily) {
@@ -494,6 +552,8 @@ public final class AssistantEngine implements Conversation.Runner {
     @Nullable
     public ContextUsage contextUsage(long chatId) {
         AssistantAgent agent = this.agent;
+        // An agent's own business.
+        if (links != null && store.agentOf(chatId) != null) return null;
         String modelId = modelId();
         if (modelId == null) return null;
         boolean remote = TaiCallerRequests.isRemoteModel(modelId);
@@ -664,11 +724,14 @@ public final class AssistantEngine implements Conversation.Runner {
     public void deleteChat(long chatId, boolean files) {
         // First in line, as in deleteAllChats.
         controlExecutor.execute(() -> {
+            List<StartedAgent> its = store.agentsStartedBy(chatId);
             onDisk(() -> {
                 cards.forget(store.messages(chatId));
                 store.deleteChat(chatId);
                 store.compact();
             });
+            // An agent's chat is part of the one that started it.
+            for (StartedAgent each : its) notifier.execute(() -> deleteChat(each.chatId, files));
             notifyChats();
         });
         stop(chatId);
@@ -683,6 +746,7 @@ public final class AssistantEngine implements Conversation.Runner {
         // In line behind what stops the chat's commands: one that still ran would write into what is being removed.
         controlExecutor.execute(() -> {
             if (agent != null) agent.chatDeleted(chatId);
+            closeAgent(chatId);
             if (files && storage != null) removeFiles(() -> storage.deleteFiles(chatId));
         });
         deleteImages(chatId);
@@ -690,6 +754,12 @@ public final class AssistantEngine implements Conversation.Runner {
         if (extensions != null) extensions.chatDeleted(chatId);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endChat(chatId);
+    }
+
+    /** Ends the program of the chat's agent, which may take a moment: on a thread of its own. */
+    private void closeAgent(long chatId) {
+        AgentLinks links = this.links;
+        if (links != null) streamExecutor.execute(() -> links.close(chatId));
     }
 
     /** This process is the home screen's: a phone with no room left keeps what it had, and the list still shows it. */
@@ -738,12 +808,13 @@ public final class AssistantEngine implements Conversation.Runner {
     public void deleteAllChats(boolean files) {
         // The chats first in line: a question that waits behind an answer stopped below finds none to be asked in.
         controlExecutor.execute(() -> {
-            List<AssistantChat> gone = store.listChats(null);
+            List<AssistantChat> gone = store.allChats();
             onDisk(store::deleteAllChats);
             // One that was begun meanwhile has no chat any more.
             for (long chat : generatingChats()) stop(chat);
             AssistantAgent agent = this.agent;
             if (agent != null) for (AssistantChat chat : gone) agent.chatDeleted(chat.id);
+            for (AssistantChat chat : gone) closeAgent(chat.id);
             for (AssistantChat chat : gone) deleteImages(chat.id);
             store.compact();
             AssistantStorage storage = this.storage;
@@ -1184,7 +1255,7 @@ public final class AssistantEngine implements Conversation.Runner {
         AssistantExtensions extensions = this.extensions;
         AssistantAgent agent = this.agent;
         for (Waiting each : waiting) {
-            if (!each.passed && extensions != null && agent != null && extensions.active()) {
+            if (!each.passed && g.other == null && extensions != null && agent != null && extensions.active()) {
                 String typed = each.text;
                 AssistantExtensions.Input heard = extensions.input(g.chatId, typed, agent.knowledge(),
                     agent.workingFolder(g.chatId), 0L, true, () -> g.stopped);
@@ -1320,13 +1391,17 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** Starts what waits and finds a place, oldest first, one of each chat; and notes what is left waiting for one. */
     private void drainWaiting() {
-        if (!modelReady) return;
+        if (!modelReady && links == null) return;
         controlExecutor.execute(() -> {
-            if (!modelReady) return;
+            boolean ready = modelReady;
             List<AssistantMessage> waiting = store.waiting();
+            java.util.Map<Long, StartedAgent> others = new java.util.HashMap<>();
+            if (links != null) for (AssistantMessage w : waiting) others.computeIfAbsent(w.chatId, store::agentOf);
+            // An agent brings its own model.
+            if (!ready) waiting.removeIf(w -> others.get(w.chatId) == null);
             String modelId = waiting.isEmpty() ? null : modelId();
             java.util.Set<Long> chats = new java.util.HashSet<>();
-            java.util.Map<Long, Boolean> left = new java.util.HashMap<>();
+            java.util.Map<Long, Room> left = new java.util.HashMap<>();
             List<Generation> begun = new java.util.ArrayList<>();
             List<AssistantMessage> told = new java.util.ArrayList<>();
             synchronized (lock) {
@@ -1335,11 +1410,12 @@ public final class AssistantEngine implements Conversation.Runner {
                     // One that was stopped before it ran still ends this very question.
                     if (!chats.add(w.chatId) || running.containsKey(w.chatId)) continue;
                     Generation g = new Generation(w.chatId, null, w.id);
+                    g.other = others.get(w.chatId);
                     if (place(g, modelId)) {
                         put(g);
                         begun.add(g);
                     } else {
-                        left.put(w.id, g.onPhone);
+                        left.put(w.id, g.room());
                         if (!placeless.containsKey(w.id)) told.add(w);
                     }
                 }
@@ -1355,11 +1431,12 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public Conversation.Waits waits(long messageId) {
         synchronized (lock) {
-            Boolean onPhone = modelReady ? placeless.get(messageId) : null;
-            if (onPhone == null) return Conversation.Waits.FOR_MODEL;
+            Room room = placeless.get(messageId);
+            if (room == null || !modelReady && room != Room.AGENT) return Conversation.Waits.FOR_MODEL;
+            boolean onPhone = room == Room.PHONE;
             long asking = -1L;
             for (Generation g : running.values()) {
-                if (g.stopped || !g.placed || g.onPhone != onPhone) continue;
+                if (g.stopped || !g.placed || g.room() != room) continue;
                 if (onPhone) return new Conversation.Waits(Conversation.Waits.What.ANSWER, g.chatId);
                 AssistantJob job = jobOf(g);
                 if (asking < 0L && job != null && job.asks()) asking = g.chatId;
@@ -1412,11 +1489,12 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** Gives it one of the places there are for its model; false when all are taken. Called with the lock held. */
     private boolean place(Generation g, @Nullable String modelId) {
-        g.modelId = modelId;
-        g.onPhone = !TaiCallerRequests.isRemoteModel(modelId);
+        boolean other = g.other != null;
+        g.modelId = other ? null : modelId;
+        g.onPhone = !other && !TaiCallerRequests.isRemoteModel(modelId);
         int taken = 0;
-        for (Generation each : running.values()) if (each != g && each.placed && !each.stopped && each.onPhone == g.onPhone) taken++;
-        g.placed = taken < (g.onPhone ? 1 : MOST_ONLINE);
+        for (Generation each : running.values()) if (each != g && each.placed && !each.stopped && each.room() == g.room()) taken++;
+        g.placed = taken < (other ? mostAgents : g.onPhone ? 1 : MOST_ONLINE);
         return g.placed;
     }
 
@@ -1494,6 +1572,11 @@ public final class AssistantEngine implements Conversation.Runner {
         }
         AssistantExtensions extensions = this.extensions;
         if (extensions != null) extensions.stopped(chatId);
+        List<Long> started;
+        synchronized (g.started) {
+            started = new java.util.ArrayList<>(g.started);
+        }
+        for (long agent : started) stopAgent(agent);
         controlExecutor.execute(() -> {
             cancelCall(g);
             try {
@@ -1517,6 +1600,88 @@ public final class AssistantEngine implements Conversation.Runner {
         });
     }
 
+    /** Stops the agent of chat {@code chatId} for who started it, who need not be told then. */
+    void stopAgent(long chatId) {
+        synchronized (lock) {
+            Generation g = runningIn(chatId);
+            if (g != null) g.quiet = true;
+        }
+        stop(chatId);
+    }
+
+    /** The answer chat {@code parent} is writing gave work to the agent of {@code chatId}, which stops with it. */
+    void startedBy(long parent, long chatId) {
+        Generation g;
+        synchronized (lock) {
+            g = runningIn(parent);
+        }
+        if (g != null) synchronized (g.started) {
+            g.started.add(chatId);
+        }
+    }
+
+    /** The coding agents that work in chats of their own; {@code most} of them at once. */
+    void setLinks(@Nullable AgentLinks links, int most) {
+        this.links = links;
+        mostAgents = most;
+    }
+
+    /**
+     * The model has nothing more to do: while agents this answer started are at work, waits for the next of them to
+     * end, or for the user to say something. An answer is done when the work it gave away is.
+     */
+    private void awaitAgents(@NonNull Generation g) {
+        int working = working(g);
+        while (working > 0 && !g.stopped && working(g) == working) {
+            synchronized (g.queued) {
+                if (!g.queued.isEmpty()) return;
+            }
+            try {
+                Thread.sleep(AGENTS_LOOK_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    private static final long AGENTS_LOOK_MS = 300L;
+
+    /** How many of the agents this answer started are at work, or wait to be. */
+    private int working(@NonNull Generation g) {
+        List<Long> started;
+        synchronized (g.started) {
+            started = new java.util.ArrayList<>(g.started);
+        }
+        int out = 0;
+        for (long chat : started) {
+            if (works(chat)) {
+                out++;
+                continue;
+            }
+            AssistantMessage last = OtherAgents.last(store, chat);
+            if (last != null && AssistantMessage.STATE_WAITING.equals(last.state)) out++;
+        }
+        return out;
+    }
+
+    /** How the agents that chat {@code chatId} started ended since it was told last, for its model; each told once. */
+    @NonNull
+    private List<JSONObject> agentNews(long chatId) {
+        List<JSONObject> out = new java.util.ArrayList<>();
+        if (links == null) return out;
+        for (StartedAgent each : store.agentsWithNews(chatId)) {
+            store.setAgentNews(each.chatId, false);
+            try {
+                out.add(new JSONObject().put("role", AssistantMessage.ROLE_USER).put("content", OtherAgents.news(each, OtherAgents.last(store, each.chatId)))
+                    .put("_tai_custom", new JSONObject().put("type", "agent").put("display", false)));
+            } catch (JSONException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return out;
+    }
+
     private void cancelCall(Generation g) {
         ChatTransport.Call call = g.call;
         if (call == null || !g.cancelSent.compareAndSet(false, true)) return;
@@ -1529,13 +1694,14 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private void run(Generation g) {
         long now = clock.getAsLong();
+        if (g.other == null && links != null) g.other = store.agentOf(g.chatId);
         String modelId = g.placed ? null : modelId();
         boolean placed;
         synchronized (lock) {
             placed = g.placed || g.stopped || place(g, modelId);
         }
         String state = placed ? AssistantMessage.STATE_STREAMING : AssistantMessage.STATE_WAITING;
-        String serving = g.placed ? g.modelId : modelId;
+        String serving = g.placed || g.other != null ? g.modelId : modelId;
         List<AgentImage> pictures = copies(g.chatId, g.files);
         if (pictures == null) {
             holdUndelivered(g);
@@ -1582,7 +1748,7 @@ public final class AssistantEngine implements Conversation.Runner {
         if (!placed) {
             synchronized (lock) {
                 placeless = new java.util.HashMap<>(placeless);
-                placeless.put(g.messageId, g.onPhone);
+                placeless.put(g.messageId, g.room());
                 // A Stop that came while the question was stored found nothing to end yet; until it is, no other
                 // answer begins it again.
                 placed = g.stopped;
@@ -1820,6 +1986,12 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** Asks the model for the answer to what stands before it, and ends it. */
     private void answer(Generation g) {
+        StartedAgent other = g.other;
+        AgentLinks links = this.links;
+        if (other != null && links != null) {
+            otherAgentAnswer(g, other, links);
+            return;
+        }
         List<AssistantMessage> stored = before(g);
         int window = windowSource.servingWindowTokens();
         if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
@@ -2106,7 +2278,7 @@ public final class AssistantEngine implements Conversation.Runner {
             if (more != null) system = more.start(lastUserText(withoutCards(stored, tells)), system);
             outcome = new AgentLoop(watched, aside(g), tools).run(
                 new AgentLoop.Request(chosenModel, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
-                    agent.options()).steeredBy(() -> steered(g)).seeing(agent::takesImages),
+                    agent.options()).steeredBy(() -> steered(g)).told(() -> agentNews(g.chatId), () -> awaitAgents(g)).seeing(agent::takesImages),
                 transcript, context, turn, turn, more != null ? more : AgentHooks.NONE);
             aborted = outcome.end == AgentLoop.End.STOPPED;
         } finally {
@@ -2162,6 +2334,110 @@ public final class AssistantEngine implements Conversation.Runner {
                 deliverMood(g, mood);
                 finish(g, AssistantMessage.STATE_COMPLETE, outcome.end == AgentLoop.End.CUT_OFF ? AssistantMessage.NOTE_CUT_OFF : null);
         }
+    }
+
+    /** What an agent is told before its first task. */
+    private static final String AT_WORK = "You work in the background, started from Termux Launcher on the user's Android phone. Nobody watches while "
+        + "you work. If you cannot go on without an answer, end with the question. When you are done, end with a short summary: what you "
+        + "did, what you found, and what is left.\n\nYour task:\n\n";
+
+    /** Has a coding agent answer in its own chat (ADR 0091), by the rules an answer of the Assistant's has. */
+    private void otherAgentAnswer(Generation g, @NonNull StartedAgent before, @NonNull AgentLinks links) {
+        AssistantAgent agent = this.agent;
+        // As it is by now: the turn before this one may have given its conversation a name.
+        StartedAgent other = store.agentOf(g.chatId);
+        List<AssistantMessage> stored = before(g);
+        AssistantMessage asked = stored.isEmpty() ? null : stored.get(stored.size() - 1);
+        if (agent == null || other == null || asked == null) {
+            finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
+            return;
+        }
+        store.setAgentNews(g.chatId, false);
+        ToolContext[] made = new ToolContext[1];
+        AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
+            job -> onJob(g, job), () -> stepSaid(g), () -> { }, () -> made[0]).answersFor(agent::mode);
+        g.agent = turn;
+        String project = store.folder(g.chatId);
+        // In the folder of the chat that started it, it is at home as that chat is.
+        File parents = other.parent > 0L ? agent.folder(other.parent) : null;
+        File own = parents != null && parents.getPath().equals(project) ? parents : agent.folder(g.chatId);
+        ToolContext context = new ToolContext(g.chatId, g.messageId, own, agent.outputs(g.chatId), agent.home, () -> g.stopped,
+            piece -> { }, agent.activated(g.chatId));
+        if (project != null) context = context.startingIn(new File(project));
+        context.asks = turn::asksWithin;
+        made[0] = context;
+        AgentChatHost host = new AgentChatHost(new AgentChatHost.Chat() {
+            @Override public void session(@NonNull String id) {
+                if (!id.equals(other.session)) store.setAgentSession(g.chatId, id);
+            }
+
+            @Override public void says(@NonNull String words) {
+                if (g.firstTokenMs < 0L) g.firstTokenMs = clock.getAsLong();
+                g.phase = AnswerPhase.STARTED;
+                boolean begins;
+                synchronized (g) {
+                    begins = g.text.length() == 0;
+                }
+                // After a step the answer stands at a new paragraph already.
+                appendDelta(g, begins && words.startsWith("\n\n") ? words.substring(2) : words);
+            }
+
+            @Override public void thinks(@NonNull String words) {
+                g.phase = AnswerPhase.STARTED;
+                appendThinking(g, words);
+            }
+
+            @NonNull @Override public List<String> heard() {
+                List<String> texts = new java.util.ArrayList<>();
+                for (AgentSteer steer : steered(g)) {
+                    // It stands after what the agent has said by then.
+                    turn.onStep("");
+                    keepStep(g, AgentTranscript.steered(steer.typed, steer.images));
+                    texts.add(withPictures(steer.typed, steer.images));
+                }
+                return texts;
+            }
+        }, agent.tools(false), context, agent::mode, turn);
+        String text = withPictures(asked.text, AgentImage.read(asked.images));
+        g.startMs = clock.getAsLong();
+        AgentEnd end;
+        try {
+            if (!context.workDir.isDirectory() && !context.workDir.mkdirs()) throw new IOException("There is no folder " + context.workDir);
+            end = links.turn(other, context.workDir, other.session == null ? AT_WORK + text : text, host, stop -> {
+                g.call = new ChatTransport.Call() {
+                    @Override public void cancel() {
+                        stop.run();
+                    }
+
+                    @Override public void await() {
+                    }
+                };
+                if (g.stopped) cancelCall(g);
+            });
+        } catch (IOException e) {
+            turn.end();
+            Log.w(LOG_TAG, "The agent did not start: " + e.getMessage());
+            failed(g, String.valueOf(e.getMessage()));
+            return;
+        }
+        turn.end();
+        flushMoodTag(g);
+        if (g.stopped || end.how == AgentEnd.How.STOPPED) finish(g, AssistantMessage.STATE_STOPPED, null);
+        else if (end.how == AgentEnd.How.FAILED) failed(g, end.why);
+        else if (textOf(g).trim().isEmpty() && turn.job().isEmpty()) finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
+        else finish(g, AssistantMessage.STATE_COMPLETE, null);
+    }
+
+    private void failed(Generation g, @NonNull String why) {
+        finish(g, AssistantMessage.STATE_ERROR, why.isEmpty() ? AssistantMessage.ERROR_OTHER : AssistantMessage.said(why));
+    }
+
+    /** An agent reads a picture as any file. */
+    @NonNull
+    private static String withPictures(@NonNull String text, @NonNull List<AgentImage> images) {
+        StringBuilder out = new StringBuilder(text);
+        for (AgentImage image : images) out.append("\n\nPicture: ").append(image.path);
+        return out.toString();
     }
 
     /**
@@ -2747,13 +3023,17 @@ public final class AssistantEngine implements Conversation.Runner {
             text = waits(read);
             store.setCard(g.messageId, missed.with(read, false).toJson());
         }
+        StartedAgent other = g.other;
+        // Before it counts as ended: whoever waits for that takes the news back.
+        if (other != null && other.parent > 0L && !g.quiet) store.setAgentNews(g.chatId, true);
         store.updateMessage(g.messageId, text, state, errorCode, now, duration, ttft, tokens);
         store.setThinking(g.messageId, thinking, thinkingMs);
         holdUndelivered(g);
         clear(g);
         // As it was stored: one the user stopped ended stopped, whatever this thread was told.
         String ended = state;
-        notifier.execute(() -> {
+        // One that ends while the chat that started it is at work is that chat's to hear of, and not the user's yet.
+        if (other == null || other.parent <= 0L || !isGenerating(other.parent)) notifier.execute(() -> {
             for (Listener l : listeners) l.onEnded(g.chatId, g.messageId, ended);
         });
         notifyMessage(g.chatId, g.messageId);

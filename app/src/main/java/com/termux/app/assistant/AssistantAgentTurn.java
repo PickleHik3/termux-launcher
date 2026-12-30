@@ -253,8 +253,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             ? ((AssistantTerminalTools.Tool) tool).place(args, context.get()) : null;
         types = place != null && !AssistantTerminalTools.READ.equals(tool.name());
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
-            : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
-            : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof PlanTool ? AssistantJob.Kind.PLAN : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
+            : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool || tool instanceof AgentChatHost.Other && risk != Risk.READ ? AssistantJob.Kind.PROGRAM
+            : tool instanceof OtherAgentTools.Tool ? AssistantJob.Kind.AGENT : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof PlanTool ? AssistantJob.Kind.PLAN : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
         called = callId;
         runs.put(callId, risk);
         String said = tool.summary(args, context.get());
@@ -263,6 +263,27 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             return job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
                 place == null ? 0 : place.pane, place != null && place.usersOwn, kind, risk, saidChars, args.optBoolean(BashTool.SHOW));
         });
+    }
+
+    /** {@link #onCall} of an agent's step, which may come while a command of another step has launcherctl ask. */
+    void began(@NonNull String callId, @NonNull AgentTool tool, @NonNull JSONObject args, @NonNull Risk risk) {
+        // What asks is the newest step: this one stands after it.
+        synchronized (oneAtATime) {
+            onCall(callId, tool, args, risk);
+        }
+    }
+
+    /** {@link #began}, and the user's word on it. */
+    boolean asked(@NonNull String callId, @NonNull AgentTool tool, @NonNull JSONObject args, @NonNull Risk risk) {
+        synchronized (oneAtATime) {
+            onCall(callId, tool, args, risk);
+            boolean yes = allows(tool, args, risk);
+            if (!yes) {
+                runs.remove(callId);
+                stepOf.remove(callId);
+            }
+            return yes;
+        }
     }
 
     @Override
@@ -296,6 +317,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
                 return -3;
             case "terminal":
                 return -4;
+            case "agents":
+                return -6;
             default:
                 if (!consent.startsWith("extension:")) return -5;
                 return EXTENSION_PLACES.computeIfAbsent(consent, name -> NEXT_EXTENSION_PLACE.getAndAdd(-1000));
@@ -342,6 +365,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         // "launcherctl start web": the user is offered the way there, as with the Assistant's own tools.
         AssistantShells.Worked in = last.kind != AssistantJob.Kind.PROGRAM ? null : AssistantShells.shared().workedIn(chatId, last.startedMs);
         if (in != null) job = job.worksIn(at, in.name, in.pane);
+        if (result.chat > 0L) job = job.about(at, result.chat);
         return job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
             !shown ? "" : result.printed != null ? result.printed : result.text);
     }
