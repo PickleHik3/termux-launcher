@@ -250,6 +250,18 @@ public class ShellWatchTest {
         assertTrue("answered in its own terminal", marksChanged > before);
     }
 
+    @Test
+    public void anAgentWhoseShellClosedWaitsNoMore() {
+        watch.start();
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED);
+        ticker.advance(ShellWatch.LOOK_DELAY_MS + 100L);
+        int before = marksChanged;
+        source.shells.clear();
+        ticker.advance(ShellWatch.POLL_MS + ShellWatch.LOOK_DELAY_MS + 100L);
+        assertEquals(null, watch.waiting(PID));
+        assertTrue(marksChanged > before);
+    }
+
     /** Claude Code 2.1's model picker, as it stood on the phone: a highlighted numbered row. */
     private static final String CLAUDE_MODEL_PICKER = "  Select model\n"
         + "  Your pick is the default for new sessions. For other models, use --model.\n\n"

@@ -384,7 +384,8 @@ public final class ShellWatch {
             Boolean asks = now == null ? null : now.asks;
             if (!Objects.equals(asks, asks == null ? mWaits.remove(pid) : mWaits.put(pid, asks))) mMarksMoved = true;
         }
-        mWaits.keySet().retainAll(mOwned);
+        // A shell that closed waits no more.
+        if (mWaits.keySet().retainAll(mOwned)) mMarksMoved = true;
         if (!mMarksMoved) return;
         mMarksMoved = false;
         mListener.marksChanged();
@@ -411,6 +412,8 @@ public final class ShellWatch {
         if (!mStarted) return;
         List<Integer> pids = new ArrayList<>();
         for (Shell shell : mSource.shells()) ResolverPids.add(pids, shell.pid());
+        // One that waits was closed: nothing else may come of that.
+        if (!pids.containsAll(mWaits.keySet())) lookSoon();
         mPolling = !pids.isEmpty();
         if (!mPolling) return;
         mForeground.refresh(pids, mTicker.nowMs());

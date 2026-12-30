@@ -1043,6 +1043,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
         @Override public void putOff(@NonNull AssistantInbox.Row row, @NonNull AssistantInboxRow at) {
             String title = context.getString(R.string.assistant_inbox_later);
+            // Now: while the card is open the row may come to show another chat.
+            String chat = at.title();
             AssistantCardList times = new AssistantCardList(context, palette).title(title);
             for (AssistantInboxLater when : AssistantInboxLater.from(System.currentTimeMillis(), TimeZone.getDefault())) {
                 times.row(when.icon, context.getString(when.name), android.text.format.DateFormat.getTimeFormat(context).format(new Date(when.atMs)), 0, () -> {
@@ -1053,7 +1055,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             // Its row in its day, which is held to select it, is not there meanwhile.
             if (row.pane == null) times.row(R.drawable.ic_symbol_delete, context.getString(R.string.assistant_inbox_delete), null, 0, () -> {
                 popup.dismiss();
-                onDelete(java.util.Collections.singletonList(row.chatId), at.title());
+                onDelete(java.util.Collections.singletonList(row.chatId), chat);
             });
             popup.show(times.view, AssistantPopupCard.Anchor.of(at), LATER_DP, title, palette, null);
         }
