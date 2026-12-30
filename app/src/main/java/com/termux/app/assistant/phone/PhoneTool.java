@@ -19,6 +19,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -139,14 +140,29 @@ public final class PhoneTool implements AgentTool {
         @Nullable final PhoneScreen.Node node;
         /** -1 where {@link #node} is pressed as a whole. */
         final int x, y;
-        @NonNull final String what;
+        /** What the app says stands there, and what the model sees there where the app does not say that; "" for nothing. */
+        @NonNull final String says, sees;
 
-        Spot(@Nullable PhoneScreen.Node node, int x, int y, @NonNull String what) {
+        Spot(@Nullable PhoneScreen.Node node, int x, int y, @NonNull String says, @NonNull String sees) {
             this.node = node;
             this.x = x;
             this.y = y;
-            this.what = what;
+            this.says = says;
+            this.sees = sees;
         }
+
+        /** For the question. */
+        @NonNull
+        String what() {
+            String all = sees.isEmpty() ? says : says.isEmpty() ? sees : says + " · " + sees;
+            return all.isEmpty() ? "?" : all.length() > WHAT_MOST ? all.substring(0, WHAT_MOST) + "…" : all;
+        }
+    }
+
+    /** Whether one of the two is the other with a word more, as "Send button" is for "Send". */
+    private static boolean isNamed(@NonNull String says, @NonNull String sees) {
+        List<String> a = Arrays.asList(says.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")), b = Arrays.asList(sees.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+"));
+        return !says.isEmpty() && (sees.isEmpty() || a.containsAll(b) || b.containsAll(a));
     }
 
     @Nullable
@@ -156,18 +172,17 @@ public final class PhoneTool implements AgentTool {
             if (node == null) return null;
             // A text inside a button is the button.
             if (!node.pressed() && !node.field() && node.in >= 0) node = screen.node(node.in);
-            return node == null ? null : new Spot(node, -1, -1, screen.label(node));
+            return node == null ? null : new Spot(node, -1, -1, screen.label(node), "");
         }
         double times = phone.times();
         if (!args.has("x") || !args.has("y") || times <= 0) return null;
         int x = (int) Math.round(args.optInt("x") * times), y = (int) Math.round(args.optInt("y") * times);
         PhoneScreen.Node node = screen.at(x, y);
-        // What the app says stands there counts, not what the model takes it for.
-        String says = node == null ? "" : screen.says(node), what = says.isEmpty() ? args.optString("what").trim() : says;
-        if (what.length() > WHAT_MOST) what = what.substring(0, WHAT_MOST) + "…";
+        String says = node == null ? "" : screen.says(node), sees = args.optString("what").trim();
         boolean button = node != null && node.pressed();
-        // One that says nothing may be a whole board or map, where the place is what matters.
-        return new Spot(button ? node : null, button && !says.isEmpty() ? -1 : x, y, what);
+        // What the app does not name is drawn there: the element may be a whole board or map, where the place is what matters.
+        boolean drawn = !isNamed(says, sees);
+        return new Spot(button ? node : null, button && !drawn ? -1 : x, y, says, drawn ? sees : "");
     }
 
     /** The one app that {@code open} is for: its package, or what to tell the model. */
@@ -258,7 +273,7 @@ public final class PhoneTool implements AgentTool {
             case HOLD:
                 Spot spot = spot(args, screen);
                 if (spot == null) return said;
-                return spot.node != null ? phone.rules.press(screen, spot.node, app, said) : phone.rules.press(spot.what, app, said);
+                return spot.node != null ? phone.rules.press(screen, spot.node, app, said) : phone.rules.press(spot.says, app, said);
             case ENTER:
                 return phone.rules.enter(screen.focused(), said);
             case SCROLL:
@@ -292,11 +307,11 @@ public final class PhoneTool implements AgentTool {
             case TAP:
             case HOLD:
                 Spot spot = screen == null ? null : spot(args, screen);
-                String what = spot == null || spot.what.isEmpty() ? "?" : spot.what;
+                String what = spot == null ? "?" : spot.what();
                 return asked(action.equals(TAP) ? words.tap(what) : words.hold(what), args, context, app, screen == null ? "" : phone.rules.written(screen));
             case ENTER:
-                PhoneScreen.Node field = screen == null ? null : screen.focused();
-                return asked(words.enter(), args, context, app, field == null || field.password() ? "" : field.text);
+                // A form sends all its fields.
+                return asked(words.enter(), args, context, app, screen == null ? "" : phone.rules.written(screen));
             case TYPE:
                 return words.type(args.optString("text"));
             case SCROLL:
@@ -351,7 +366,7 @@ public final class PhoneTool implements AgentTool {
                 if (spot == null) return ToolResult.error("It is gone. Look again.");
                 request.put("do", action).put("exact", effect(args, context) != PhoneRules.Effect.NONE);
                 if (spot.x < 0) request.put("node", java.util.Objects.requireNonNull(spot.node).number);
-                else request.put("x", spot.x).put("y", spot.y);
+                else request.put("x", spot.x).put("y", spot.y).put("drawn", !spot.sees.isEmpty());
                 break;
             case TYPE:
                 request.put("do", TYPE).put("node", args.optInt("element", -1)).put("text", args.optString("text"));

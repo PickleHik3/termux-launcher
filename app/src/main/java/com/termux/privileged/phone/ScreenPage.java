@@ -88,11 +88,6 @@ final class ScreenPage {
         elements.get(number).end = elements.size();
     }
 
-    /** The number of the first after {@code number} that is not inside it. */
-    int end(int number) {
-        return elements.get(number).end;
-    }
-
     /** What a press at that point is for: the smallest there in the topmost window, or what holds it and can be pressed. -1 for nothing. */
     int at(int x, int y) {
         int best = -1;

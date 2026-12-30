@@ -32,6 +32,9 @@ it works is a round Stop button and no more.
    the fields must be the same when it is pressed, and the whole screen when the user touched it meanwhile or the
    place was picked in a picture. Else nothing is pressed and the model is shown the new screen. Without a question
    what is pressed must still be what the model saw there, or a dialog that came up would be answered unasked.
+   A place that the app has no words for, or other words than the model, is drawn there: it is touched at that place,
+   and the picture around it must be the one the model saw, asked or not. What moves there without a rest cannot be
+   pressed.
    Sideways nothing is drawn with a finger, which deletes a row in many lists: only what offers to move that way is
    moved.
 6. **Never**: banking, payment and password apps, what gives out rights on the phone (Shizuku, Magisk, Android's

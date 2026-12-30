@@ -58,7 +58,7 @@ public final class ScreenDriver {
     /** The screen's edges belong to Android's own gestures. */
     private static final float EDGE = 0.12f;
     /** How much of a picture is compared around a place, and how far its colours may be off, of 255. */
-    private static final int PIECE = 48, PIECE_OFF_MOST = 10;
+    private static final int PIECE = 48, PIECE_OFF_MOST = 3;
     private static final long PIECE_MOST_MS = 1_000L;
 
     /** Said when it is no longer there or something else; the caller looks again. */
@@ -104,6 +104,7 @@ public final class ScreenDriver {
      * of a picture when one was asked for. {@code own}: the launcher's package, whose windows are never read or touched.
      * {@code app}: the one the caller knows to be in front; nothing is done to another. {@code exact}: the user said yes to
      * this very step; {@code theirs}: and they touched the screen since it was read, so all of it has to be the same.
+     * {@code drawn}: the app has no word for what the step is about, so its picture has to be the same.
      */
     @NonNull
     public byte[] ask(@NonNull String request) {
@@ -405,11 +406,7 @@ public final class ScreenDriver {
     }
 
     private boolean saysNothing() {
-        return saysNothing(last.nodes);
-    }
-
-    private static boolean saysNothing(@NonNull List<AccessibilityNodeInfo> nodes) {
-        for (AccessibilityNodeInfo node : nodes) {
+        for (AccessibilityNodeInfo node : last.nodes) {
             if (node.getText() != null && node.getText().length() > 0 || node.getContentDescription() != null) return false;
         }
         return true;
@@ -501,7 +498,7 @@ public final class ScreenDriver {
 
     /**
      * Whether what stands at a point is what stood there at the last look, by its place in the app and its words. When the
-     * user said yes to it the whole screen counts, and where an app has no words for what it draws, the picture does.
+     * user said yes to it the whole screen counts, and what is only {@code drawn} there has to look the same too.
      */
     private boolean isSameAt(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own, int x, int y) throws JSONException {
         if (asked.optInt("look") != look) return false;
@@ -514,21 +511,20 @@ public final class ScreenDriver {
         } else if (was != is) {
             return false;
         }
-        if (!exact || was >= 0 && !saysNothing(last.nodes.subList(was, last.page.end(was)))) return true;
-        return !asked.optBoolean("theirs") && looksSame(ua, x, y);
+        if (!asked.optBoolean("drawn")) return true;
+        return !(exact && asked.optBoolean("theirs")) && looksSame(ua, own, x, y);
     }
 
     /** Whether the piece of the screen around that point looks as in the last picture. The question over it may still be going away. */
-    private boolean looksSame(@NonNull UiAutomation ua, int x, int y) {
+    private boolean looksSame(@NonNull UiAutomation ua, @NonNull String own, int x, int y) {
         Bitmap was = shot;
         if (was == null) return false;
         long until = SystemClock.uptimeMillis() + PIECE_MOST_MS;
         while (true) {
-            Bitmap is = ua.takeScreenshot();
-            if (is != null) {
+            Bitmap is = theApps(ua, own);
+            if (is != null && is.getWidth() * (long) was.getHeight() == is.getHeight() * (long) was.getWidth()) {
                 float by = was.getWidth() / (float) is.getWidth();
-                Bitmap small = Bitmap.createScaledBitmap(is.copy(Bitmap.Config.ARGB_8888, false), was.getWidth(), was.getHeight(), true);
-                is.recycle();
+                Bitmap small = by == 1f ? is : Bitmap.createScaledBitmap(is, was.getWidth(), was.getHeight(), true);
                 if (off(was, small, Math.round(x * by), Math.round(y * by)) <= PIECE_OFF_MOST) return true;
             }
             if (SystemClock.uptimeMillis() > until) return false;
@@ -784,20 +780,28 @@ public final class ScreenDriver {
         return out;
     }
 
-    /** What the app shows as a JPEG; what it keeps from pictures is black in it, and so is what is not its own. */
-    @NonNull
-    private byte[] picture(@NonNull UiAutomation ua, @NonNull JSONObject into, @NonNull String own) throws IOException, JSONException {
+    /** The screen now; what the app keeps from pictures is black in it, and so is what is not its own. */
+    @Nullable
+    private static Bitmap theApps(@NonNull UiAutomation ua, @NonNull String own) {
         List<Rect> others = notTheApps(ua, own);
         Bitmap shot = ua.takeScreenshot();
-        if (shot == null) throw new IOException("Android gave no picture");
+        if (shot == null) return null;
         // One may have come up just then.
         others.addAll(notTheApps(ua, own));
-        float by = Math.min(1f, PICTURE_SIDE / (float) Math.max(shot.getWidth(), shot.getHeight()));
         Bitmap plain = shot.copy(Bitmap.Config.ARGB_8888, true);
         shot.recycle();
         Canvas over = new Canvas(plain);
         Paint black = new Paint();
         for (Rect other : others) over.drawRect(other, black);
+        return plain;
+    }
+
+    /** What the app shows as a JPEG. */
+    @NonNull
+    private byte[] picture(@NonNull UiAutomation ua, @NonNull JSONObject into, @NonNull String own) throws IOException, JSONException {
+        Bitmap plain = theApps(ua, own);
+        if (plain == null) throw new IOException("Android gave no picture");
+        float by = Math.min(1f, PICTURE_SIDE / (float) Math.max(plain.getWidth(), plain.getHeight()));
         Bitmap small = by >= 1f ? plain : Bitmap.createScaledBitmap(plain, Math.round(plain.getWidth() * by), Math.round(plain.getHeight() * by), true);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         small.compress(Bitmap.CompressFormat.JPEG, PICTURE_QUALITY, out);

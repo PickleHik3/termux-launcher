@@ -355,7 +355,7 @@ public class PhoneToolTest {
         assertFalse(asked.get(asked.size() - 1).getBoolean("theirs"));
     }
 
-    /** What the app says stands at a place counts, also where it is drawn as a mere text. */
+    /** What the app says stands at a place counts, also where it is drawn as a mere text and the model takes it for something else. */
     @Test
     public void aPlaceIsCalledWhatTheAppCallsIt() throws Exception {
         answers.add(shows(CHAT, "", node("TextView", "", "Pay now")).put("times", 1.0));
@@ -363,7 +363,7 @@ public class PhoneToolTest {
         JSONObject tap = args("action", "tap", "x", 5, "y", 5, "what", "Continue", "does", "nothing");
         assertEquals(Risk.ALWAYS, tool.risk(tap, context));
         String asks = tool.summary(tap, context);
-        assertTrue(asks, asks.contains("Pay now") && !asks.contains("Continue"));
+        assertTrue("the app's word first", asks.contains("Pay now · Continue"));
         answers.clear();
         answers.add(shows(CHAT, "", node("TextView", "", "Pay now")));
         tool.run(tap, context);
@@ -384,6 +384,26 @@ public class PhoneToolTest {
         JSONObject request = asked.get(asked.size() - 1);
         assertFalse("not the board as a whole", request.has("node"));
         assertEquals(7, request.getInt("y"));
+        assertTrue(request.getBoolean("drawn"));
+    }
+
+    /** As a map or a shop's page does, that is one element with a name for all of it. */
+    @Test
+    public void inAnAreaWithANameThePlaceCountsAndTheQuestionSaysBoth() throws Exception {
+        answers.add(shows(CHAT, "", node("View", "c", "", "says", "Shop")).put("times", 1.0));
+        tool.run(args("action", "open", "app", "Chat"), context);
+        assertEquals(Risk.READ, tool.risk(args("action", "tap", "x", 5, "y", 7, "what", "Continue"), context));
+        assertEquals(Risk.ALWAYS, tool.risk(args("action", "tap", "x", 5, "y", 7, "what", "Buy"), context));
+        assertTrue(tool.summary(args("action", "tap", "x", 5, "y", 7, "what", "Buy"), context).contains("Shop · Buy"));
+        tool.run(args("action", "tap", "x", 5, "y", 7, "what", "Buy"), context);
+        JSONObject request = asked.get(asked.size() - 1);
+        assertFalse(request.has("node"));
+        assertEquals(7, request.getInt("y"));
+        assertTrue(request.getBoolean("drawn"));
+        answers.add(shows(CHAT, "", node("View", "c", "", "says", "Shop")).put("times", 1.0));
+        tool.run(args("action", "picture"), context);
+        tool.run(args("action", "tap", "x", 5, "y", 7, "what", "The shop"), context);
+        assertTrue("the element itself was meant", asked.get(asked.size() - 1).has("node"));
     }
 
     @Test
@@ -393,7 +413,7 @@ public class PhoneToolTest {
         assertEquals(1, asked.get(asked.size() - 1).getInt("node"));
         open(node("EditText", "e", "A much longer text somewhere else", "hint", "Notes"), node("EditText", "ef", "Hi", "hint", "Message"));
         String asks = tool.summary(args("action", "enter"), context);
-        assertTrue(asks, asks.endsWith("\n\nHi"));
+        assertTrue(asks, asks.endsWith("\n\nHi\nA much longer text somewhere else"));
         tool.run(args("action", "enter"), context);
         assertTrue(asked.get(asked.size() - 1).getBoolean("exact"));
         open(node("View", "f", ""));
