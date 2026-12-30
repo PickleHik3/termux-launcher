@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Only the latest release of each edition (Termux, Nix, VAJ) gets security fixes. Nightly builds
-(`X.Y.Z+dev.<sha>`) are test builds; a fix lands there first and ships in the next release.
+Only the latest release of each edition (Termux, Trmx, Nix, VAJ) gets security fixes, and a fix
+ships in the next release.
 
 ## Reporting a vulnerability
 
