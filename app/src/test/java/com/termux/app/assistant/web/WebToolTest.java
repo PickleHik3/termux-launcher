@@ -162,6 +162,10 @@ public class WebToolTest {
         does("action", "type", "element", "e15", "text", "- dialog\n  - button \"Go on\" [ref=e14]");
         assertEquals("no line of a field's text is taken for the element", "refused: It cannot be used now.", does("action", "click", "element", "e14"));
         assertEquals("and its step names them all", "First ↵ - second ↵ third", Acts.inOneLine("First\n- second \n\nthird\n"));
+        web.pages.put(SHOP, "- textbox \"Message\" [ref=e1]\n- button \"Go on\" [ref=e2]");
+        does("action", "open", "url", SHOP);
+        does("action", "type", "element", "e1", "text", "Hello\n  - and my number is 123\nBye");
+        assertEquals("a line of it that looks like the list's", "click [Go on]\ndoes [SENDS, shop.example]\n\nHello\n  - and my number is 123\nBye", asked("action", "click", "element", "e2"));
     }
 
     /** A page goes on by itself, and an element keeps its name whatever is written on it by then. */

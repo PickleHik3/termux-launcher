@@ -296,7 +296,10 @@ public final class WebTool implements AgentTool {
         List<String> out = new ArrayList<>();
         for (Map.Entry<String, String> each : tab.typed.entrySet()) {
             WebPage.Node field = page.holds(each.getKey(), each.getValue());
-            if (field != null && (field == in || !looksUp(field)) && !out.contains(field.value)) out.add(field.value);
+            if (field == null || field != in && looksUp(field)) continue;
+            // A line of the text may look like the list's next one: what was typed is told as far as the list has it, or whole.
+            String typed = each.getValue().trim(), text = typed.startsWith(field.value) ? typed : field.value;
+            if (!out.contains(text)) out.add(text);
         }
         return String.join("\n", out);
     }
