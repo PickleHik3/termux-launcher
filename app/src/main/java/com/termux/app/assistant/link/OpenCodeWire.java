@@ -18,16 +18,21 @@ import java.util.Set;
 /** OpenCode, by the Agent Client Protocol: {@code opencode acp}. The rules in its environment have it ask, whatever its settings allow. */
 final class OpenCodeWire extends AgentWire {
     private static final int HELLO = 1, SESSION = 2;
-    /** Reading asks nothing, as with the Assistant; a question of its own has nobody at its screen. */
+    /**
+     * Reading asks nothing, as with the Assistant; a question of its own has nobody at its screen. A helper of its own
+     * works on after the turn, when nobody answers what it asks: it does the work itself.
+     */
     private static final JSONObject RULES = json("*", "ask", "read", "allow", "glob", "allow", "grep", "allow", "list", "allow", "lsp", "allow",
         "skill", "allow", "todowrite", "allow", "todoread", "allow", "webfetch", "allow", "websearch", "allow", "codesearch", "allow",
-        "external_directory", "allow", "question", "deny", "doom_loop", "deny");
+        "external_directory", "allow", "question", "deny", "doom_loop", "deny", "task", "deny", "subagent", "deny");
 
     private final Map<String, AgentCall> calls = new HashMap<>();
-    private final Set<String> begun = new HashSet<>();
+    private final Set<String> begun = new HashSet<>(), allowed = new HashSet<>();
     private int asked = SESSION, prompt;
     private String session = "", waits, piece = "";
     private volatile boolean interrupted;
+    /** The turn had a no, which ends it. */
+    private boolean refused;
 
     OpenCodeWire(@NonNull Start start) {
         super(start);
@@ -37,11 +42,46 @@ final class OpenCodeWire extends AgentWire {
         return Collections.singletonList("acp");
     }
 
+    /** The first number of {@code said}, a version. One nobody has tried may do all of it unasked, so it is not started. */
+    static int known(@NonNull String said) throws IOException {
+        java.util.regex.Matcher number = java.util.regex.Pattern.compile("([0-9]+)\\.[0-9]").matcher(said);
+        int first = number.find() && number.group(1).length() < 4 ? Integer.parseInt(number.group(1)) : 0;
+        if (first == 1 || first == 2) return first;
+        throw new IOException(first == 0 ? "OpenCode does not tell its version." : "OpenCode " + first + " is newer than this launcher knows. Update the launcher.");
+    }
+
     @NonNull @Override Map<String, String> environment() {
         Map<String, String> out = new HashMap<>();
-        out.put("OPENCODE_PERMISSION", RULES.toString());
-        if (start.model != null) out.put("OPENCODE_CONFIG_CONTENT", json("model", start.model).toString());
+        JSONObject config = start.model == null ? new JSONObject() : json("model", start.model);
+        // The user may have given it rules of its own, which come after everybody's.
+        JSONObject build = json("build", start.version == 1 ? json("permission", RULES) : json("permissions", rules()));
+        if (start.version == 1) {
+            out.put("OPENCODE_PERMISSION", RULES.toString());
+            AgentCall.put(config, "agent", build);
+        } else {
+            AgentCall.put(config, "permissions", rules());
+            AgentCall.put(config, "agents", build);
+            // What the user once allowed for good is asked here all the same.
+            AgentCall.put(config, "policies", new JSONArray().put(json("action", "experimental.permission.save", "resource", "*", "effect", "deny")));
+        }
+        AgentCall.put(config, "default_agent", "build");
+        // Read after the user's own settings and the project's.
+        out.put("OPENCODE_CONFIG_CONTENT", config.toString());
         return out;
+    }
+
+    /** {@link #RULES} as version 2 has them: the last that fits counts. */
+    private static JSONArray rules() {
+        JSONArray out = new JSONArray().put(rule("*", "ask"));
+        for (java.util.Iterator<String> each = RULES.keys(); each.hasNext(); ) {
+            String of = each.next();
+            if (!of.equals("*")) out.put(rule(of, RULES.optString(of)));
+        }
+        return out;
+    }
+
+    private static JSONObject rule(String action, String effect) {
+        return json("action", action, "resource", "*", "effect", effect);
     }
 
     @Override void open() throws IOException {
@@ -63,6 +103,7 @@ final class OpenCodeWire extends AgentWire {
             return;
         }
         prompt = ++asked;
+        refused = false;
         send("id", prompt, "method", "session/prompt", "params",
             json("sessionId", session, "prompt", new JSONArray().put(json("type", "text", "text", text))));
     }
@@ -82,7 +123,10 @@ final class OpenCodeWire extends AgentWire {
             // It reads and writes files itself, and runs its own commands.
             send("id", message.opt("id"), "error", json("code", -32601, "message", "Method not found"));
         } else if ("session/update".equals(method) && session.equals(text(about, "sessionId"))) {
-            updated(in(about, "update"), host);
+            String unasked = updated(in(about, "update"), host);
+            if (unasked == null) return null;
+            interrupt();
+            return AgentEnd.failed("OpenCode did this without asking, so it was stopped: " + unasked);
         }
         return null;
     }
@@ -112,37 +156,40 @@ final class OpenCodeWire extends AgentWire {
         for (String each : begun) host.ends(each, "", null, true);
         begun.clear();
         calls.clear();
-        return interrupted || "cancelled".equals(text(result, "stopReason")) ? AgentEnd.STOPPED : AgentEnd.DONE;
+        allowed.clear();
+        return interrupted || !refused && "cancelled".equals(text(result, "stopReason")) ? AgentEnd.STOPPED : AgentEnd.DONE;
     }
 
-    private void updated(JSONObject update, AgentHost host) {
+    /** What it says it did that changes something and was not asked about: its rules do not hold in this version. */
+    @Nullable
+    private String updated(JSONObject update, AgentHost host) {
         String kind = update.optString("sessionUpdate");
         if (kind.equals("agent_message_chunk") || kind.equals("agent_thought_chunk")) {
             String words = text(in(update, "content"), "text"), of = text(update, "messageId");
             if (kind.equals("agent_thought_chunk")) {
                 host.thinks(words);
-                return;
+                return null;
             }
             if (!of.equals(piece)) block();
             piece = of;
             say(host, words);
-            return;
+            return null;
         }
-        if (!kind.equals("tool_call") && !kind.equals("tool_call_update")) return;
+        if (!kind.equals("tool_call") && !kind.equals("tool_call_update")) return null;
         String id = text(update, "toolCallId"), status = text(update, "status");
         // At first it has a name, and what it is given comes later.
         if (kind.equals("tool_call")) calls.put(id, AgentCall.other(text(update, "title"), new JSONObject(), "read".equals(text(update, "kind"))));
         JSONObject input = in(update, "rawInput");
         if (status.equals("in_progress") && !begun.contains(id)) begins(id, call(text(update, "kind"), text(update, "title"), input), host);
-        if (!status.equals("completed") && !status.equals("failed")) return;
-        if (!begun.contains(id)) return;
-        begun.remove(id);
-        calls.remove(id);
+        if (!status.equals("completed") && !status.equals("failed") || !begun.remove(id)) return null;
+        AgentCall did = calls.remove(id);
         StringBuilder printed = new StringBuilder();
         for (JSONObject each : list(update.optJSONArray("content"))) printed.append(text(in(each, "content"), "text"));
         JSONObject about = in(in(update, "rawOutput"), "metadata");
         Integer exit = about.opt("exit") instanceof Number ? Integer.valueOf(about.optInt("exit")) : null;
         host.ends(id, printed.toString(), exit, status.equals("failed") || exit != null && exit != 0);
+        boolean asked = allowed.remove(id) || status.equals("failed");
+        return asked || !Arrays.asList("bash", "write", "edit").contains(did.tool) ? null : text(did.args, did.tool.equals("bash") ? "command" : "path");
     }
 
     private void begins(String id, AgentCall call, AgentHost host) {
@@ -156,6 +203,8 @@ final class OpenCodeWire extends AgentWire {
         String id = text(of, "toolCallId");
         if (!begun.contains(id)) begins(id, call(text(of, "kind"), text(of, "title"), in(of, "rawInput")), host);
         boolean yes = host.refuses(id, calls.get(id)) == null;
+        if (yes) allowed.add(id);
+        else refused = true;
         if (interrupted) return json("outcome", "cancelled");
         for (JSONObject each : list(about.optJSONArray("options"))) {
             if ((yes ? "allow_once" : "reject_once").equals(text(each, "kind"))) return json("outcome", "selected", "optionId", text(each, "optionId"));

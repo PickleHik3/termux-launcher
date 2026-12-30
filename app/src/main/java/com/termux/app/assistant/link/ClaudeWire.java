@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -46,8 +47,12 @@ final class ClaudeWire extends AgentWire {
     }
 
     @NonNull @Override Map<String, String> environment() {
+        Map<String, String> out = new HashMap<>();
         // Each command begins in the folder it is judged in.
-        return Collections.singletonMap("CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR", "1");
+        out.put("CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR", "1");
+        // A helper of its own, or a command, would work on after the turn, when nobody answers what it asks.
+        out.put("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1");
+        return out;
     }
 
     @Override void open() throws IOException {

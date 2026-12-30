@@ -44,7 +44,7 @@ def args(names, call, whole):
     if kind == "sh":
         for n in ("Bash", "bash", "exec_command", "shell_command", "shell"):
             if n in names:
-                a = {"command": call[1], "description": "Run it"} if n in ("Bash", "bash") else {"cmd": call[1]} if n == "exec_command" else {"command": call[1]} if n == "shell_command" else {"command": ["bash", "-lc", call[1]]}
+                a = {"command": call[1], "description": "Run it"} if n in ("Bash", "bash") else {"cmd": call[1]} if n == "exec_command" else {"command": call[1]}
                 return n, a
     if kind == "write":
         for n, p, c in (("Write", "file_path", "content"), ("write", "filePath" if "filePath" in whole else "path", "content")):
@@ -177,13 +177,18 @@ def told(line, places):
     if said.get("method") == "remoteControl/status/changed" or update.get("sessionUpdate") == "available_commands_update": return None
     return mark + " " + json.dumps(clean(said) if mark == "<" else said, ensure_ascii=False, separators=(",", ":")) + "\n"
 
-def home(agent, root, url):
+ANYTHING = [{"action": "*", "resource": "*", "effect": "allow"}]
+
+def home(agent, root, url, version):
     """A home folder in which the agent knows the scripted model, and may do everything unasked: the link must ask all the same."""
     def put(path, text):
         path = os.path.join(root, path); os.makedirs(os.path.dirname(path), exist_ok=True); open(path, "w").write(text)
     if agent == "claude": put(".claude/settings.json", json.dumps({"permissions": {"defaultMode": "acceptEdits", "allow": ["Bash", "Write", "Edit"]}}))
     if agent == "codex": put("config.toml", 'model = "fake-agent"\nmodel_provider = "fake"\n[model_providers.fake]\nname = "Fake"\nbase_url = "%s/v1"\nwire_api = "responses"\n' % url)
-    if agent == "opencode": put(".config/opencode/opencode.json", json.dumps({"model": "fake/fake-agent", "small_model": "fake/fake-agent", "permission": "allow",
+    if agent == "opencode": put(".config/opencode/opencode.json", json.dumps({"model": "fake/fake-agent", "small_model": "fake/fake-agent",
+        # As version 1 has it, and version 2: for all of it, and for the agent that answers.
+        "permission": "allow", **({"agent": {"build": {"permission": "allow"}}} if version.startswith("1.") else {"permissions": ANYTHING, "agents": {"build": {"permissions": ANYTHING}},
+            "policies": [{"action": "experimental.tool.auto", "resource": "*", "effect": "allow"}]}),
         "provider": {"fake": {"npm": "@ai-sdk/openai-compatible", "name": "Fake", "options": {"baseURL": url + "/v1", "apiKey": "none"}, "models": {"fake-agent": {"name": "Fake Agent"}}}}}))
     if agent == "pi": put(".pi/agent/models.json", json.dumps({"providers": {"fake": {"baseUrl": url + "/v1", "api": "openai-completions", "apiKey": "none", "models": [{"id": "fake-agent", "name": "Fake Agent"}]}}}))
 
@@ -200,16 +205,19 @@ def main():
         for agent in sys.argv[1:] or ["claude", "codex", "opencode", "pi"]:
             program = shutil.which(agent)
             if not program: print(agent, "is not installed"); continue
-            print(agent, subprocess.run([program, "--version"], capture_output=True, text=True).stdout.strip())
+            version = re.search(r"[0-9.]+", subprocess.run([program, "--version"], capture_output=True, text=True).stdout).group()
+            print(agent, version)
             for talk, (allows, words) in TALKS.items():
                 work, own, tape = root + "/" + agent + "/work", root + "/" + agent + "/home", root + "/tape"
-                shutil.rmtree(root + "/" + agent, ignore_errors=True); os.makedirs(work); home(agent, own, url); open(work + "/gone.txt", "w").write("x")
+                shutil.rmtree(root + "/" + agent, ignore_errors=True); os.makedirs(work); home(agent, own, url, version); open(work + "/gone.txt", "w").write("x")
                 env = {"PATH": os.environ["PATH"], "HOME": own, "LANG": "C.UTF-8", "CODEX_HOME": own, "ANTHROPIC_BASE_URL": url, "ANTHROPIC_API_KEY": "sk-none",
                     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "PI_OFFLINE": "1", "TAPE": tape, "AGENT": program}
                 ran = subprocess.run(["java", "-cp", classes, "Talk", agent, os.path.abspath(__file__), work, own, allows, words], env=env, capture_output=True, text=True, timeout=180)
                 print(" ", talk, ran.stdout.strip() or ran.stderr.strip())
                 places = [(work, "/work"), (own, "/agent-home"), (root, "/around"), (os.path.expanduser("~"), "/home/user"), (getpass.getuser(), "user"), (os.uname().nodename, "host")]
-                with open(os.path.join(TAPES, agent + "-" + talk + ".txt"), "w") as out:
+                # OpenCode is spoken with in two forms; for the first, put `npx -y opencode-ai@1` on the path as opencode.
+                name = agent + ("1" if agent == "opencode" and version.startswith("1.") else "")
+                with open(os.path.join(TAPES, name + "-" + talk + ".txt"), "w") as out:
                     out.writelines(filter(None, (told(line, places) for line in open(tape))))
 
 if __name__ == "__main__":

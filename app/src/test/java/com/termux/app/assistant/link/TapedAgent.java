@@ -34,6 +34,9 @@ public final class TapedAgent extends Process implements AgentLink.Starter {
     private final OutputStream hears;
     private volatile boolean ended;
 
+    /** The version of OpenCode's on tape. */
+    public String version = "opencode v2.7.0";
+
     public TapedAgent(@NonNull String name) throws IOException {
         try (InputStream in = TapedAgent.class.getResourceAsStream("/agent-links/" + name + ".txt")) {
             if (in == null) throw new IOException("No tape " + name);
@@ -78,7 +81,15 @@ public final class TapedAgent extends Process implements AgentLink.Starter {
         }
     }
 
-    @NonNull @Override public Process start(@NonNull List<String> argv, @NonNull File folder, @NonNull Map<String, String> more) {
+    /** Leaves out what the real one said, and was told, with {@code words} in it. */
+    @NonNull
+    TapedAgent without(@NonNull String... words) {
+        tape.removeIf(line -> java.util.Arrays.stream(words).anyMatch(line::contains));
+        return this;
+    }
+
+    @NonNull @Override public Process start(@NonNull List<String> argv, @NonNull File folder, @NonNull Map<String, String> more) throws IOException {
+        if (argv.get(argv.size() - 1).equals("--version")) return new ProcessBuilder("echo", version).start();
         this.argv = argv;
         this.more = more;
         return this;

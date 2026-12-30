@@ -25,11 +25,14 @@ abstract class AgentWire {
         @Nullable final String model;
         /** The conversation to go on with; null for a new one. */
         @Nullable final String session;
+        /** The first number of its version; 0 where the kind is spoken with alike in all. */
+        final int version;
 
-        Start(@NonNull File folder, @Nullable String model, @Nullable String session) {
+        Start(@NonNull File folder, @Nullable String model, @Nullable String session, int version) {
             this.folder = folder;
             this.model = model;
             this.session = session;
+            this.version = version;
         }
     }
 

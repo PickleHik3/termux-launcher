@@ -39,6 +39,8 @@ public final class PuppetAgent implements AgentLink.Starter {
     private final Map<String, CountDownLatch> gates = new ConcurrentHashMap<>();
     private final Map<String, CountDownLatch> held = new ConcurrentHashMap<>();
     private int sessions;
+    /** What happens while it starts. */
+    public volatile Runnable starting;
 
     public void letGo(@NonNull String gate) {
         gates.computeIfAbsent(gate, g -> new CountDownLatch(1)).countDown();
@@ -52,6 +54,7 @@ public final class PuppetAgent implements AgentLink.Starter {
     @NonNull @Override public synchronized Process start(@NonNull List<String> argv, @NonNull File folder, @NonNull Map<String, String> more) throws IOException {
         int at = argv.indexOf("--resume");
         starts.add(folder.getPath() + (at < 0 ? "" : " " + argv.get(at + 1)));
+        if (starting != null) starting.run();
         Its its = new Its(folder, at < 0 ? "session-" + ++sessions : argv.get(at + 1));
         running.add(its);
         return its;

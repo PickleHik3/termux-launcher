@@ -37,7 +37,8 @@ final class CodexWire extends AgentWire {
     }
 
     @NonNull @Override List<String> words() {
-        return Arrays.asList("app-server");
+        // Helpers of its own and goals work on after the turn, when nobody answers what they ask.
+        return Arrays.asList("app-server", "--disable", "multi_agent", "--disable", "multi_agent_v2", "--disable", "goals");
     }
 
     @Override void open() throws IOException {

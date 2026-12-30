@@ -35,6 +35,7 @@ public final class AgentLink {
     /** What an agent that was asked to stop gets to do so. */
     private static final long STOPS_MS = 5_000L;
     private static final long LOOKS_MS = 500L;
+    private static final long VERSION_MS = 15_000L;
     /** A line longer than this is no message the launcher needs. */
     private static final int LINE_MOST = 8 * 1024 * 1024;
     private static final int LINES_MOST = 256, WHY_MOST = 600;
@@ -71,7 +72,8 @@ public final class AgentLink {
             // Another one may be reading it.
             if (!asks.isFile() || !java.util.Arrays.equals(text, Files.readAllBytes(asks.toPath()))) Files.write(asks.toPath(), text);
         }
-        AgentWire wire = agent.wire(new AgentWire.Start(folder, model, session), own);
+        int version = agent == CodingAgent.OPENCODE ? OpenCodeWire.known(version(program, folder, starter, kill)) : 0;
+        AgentWire wire = agent.wire(new AgentWire.Start(folder, model, session, version), own);
         List<String> argv = new ArrayList<>();
         argv.add(program.getPath());
         argv.addAll(wire.words());
@@ -85,6 +87,25 @@ public final class AgentLink {
             // It ended at once: the turn tells why.
         }
         return link;
+    }
+
+    /** What {@code program} answers to {@code --version}. */
+    private static String version(File program, File folder, Starter starter, Consumer<Process> kill) throws IOException {
+        Process process = starter.start(java.util.Arrays.asList(program.getPath(), "--version"), folder, Collections.emptyMap());
+        Thread ends = new Thread(() -> {
+            try {
+                if (!process.waitFor(VERSION_MS, TimeUnit.MILLISECONDS)) kill.accept(process);
+            } catch (InterruptedException e) {
+                kill.accept(process);
+            }
+        }, "agent-version");
+        ends.setDaemon(true);
+        ends.start();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            process.getOutputStream().close();
+            String line = in.readLine();
+            return line == null ? "" : line;
+        }
     }
 
     private Thread reads(String name, Runnable run) {
@@ -143,10 +164,17 @@ public final class AgentLink {
         return !closed;
     }
 
-    /** Asks {@code text} and tells {@code host} what the agent makes of it, until it is done. */
+    /** Asks {@code text} and tells {@code host} what the agent makes of it, until it is done. Interrupted before, it asks nothing. */
     @NonNull
     public AgentEnd turn(@NonNull String text, @NonNull AgentHost host) {
-        interruptedMs = 0L;
+        try {
+            return interruptedMs > 0L ? AgentEnd.STOPPED : asked(text, host);
+        } finally {
+            interruptedMs = 0L;
+        }
+    }
+
+    private AgentEnd asked(String text, AgentHost host) {
         List<String> later = new ArrayList<>();
         try {
             // What it said while nobody listened is no part of this turn, and what it asked then has a no.
@@ -208,7 +236,7 @@ public final class AgentLink {
         return AgentEnd.failed(said.length() > WHY_MOST ? "…" + said.substring(said.length() - WHY_MOST) : said);
     }
 
-    /** Asks the agent to stop its turn. One that does not is ended. */
+    /** Asks the agent to stop its turn, the one that comes next if it is at none. One that does not is ended. */
     public void interrupt() {
         if (interruptedMs > 0L) return;
         interruptedMs = Math.max(1L, now());

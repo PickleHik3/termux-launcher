@@ -19,7 +19,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The links against what the real agents said, on tape: Claude Code 2.1.358, Codex 0.180.0, OpenCode 1.19.4 and pi 1.12.0.
+ * The links against what the real agents said, on tape: Claude Code 2.1.358, Codex 0.180.0, OpenCode 2.7.0 and
+ * 1.19.4, and pi 1.12.0.
  * {@code scripts/agent-links/record.py} makes the tapes again for newer ones.
  */
 public class AgentLinkTest {
@@ -152,6 +153,48 @@ public class AgentLinkTest {
         isRefused(CodingAgent.OPENCODE, null, "");
     }
 
+    /** Its first version is asked in another form, and says the same. */
+    @Test
+    public void openCodeOfBeforeIsAskedToo() throws Exception {
+        for (boolean allows : new boolean[] {true, false}) {
+            TapedAgent tape = new TapedAgent(allows ? "opencode1-make" : "opencode1-refused");
+            tape.version = "1.19.4";
+            Notes notes = new Notes(allows);
+            assertEquals(AgentEnd.How.DONE, link(CodingAgent.OPENCODE, tape, null).turn(allows ? "MAKE the files" : "DELETE it", notes).how);
+            assertEquals(allows ? Arrays.asList("begins bash ls -la", "asks bash ls -la", "ends 0",
+                "begins bash echo hi > made.txt && rm -f gone.txt", "asks bash echo hi > made.txt && rm -f gone.txt", "ends 0",
+                "begins write note.txt one|two|", "asks write note.txt one|two|", "ends")
+                : Arrays.asList("begins bash rm -rf ../other", "asks bash rm -rf ../other", "ends failed"), notes.events);
+            asTaped(tape);
+        }
+    }
+
+    @Test
+    public void anOpenCodeNobodyTriedIsNotStarted() throws Exception {
+        for (String each : new String[] {"opencode v3.0.1", "", "2027.1.4"}) {
+            TapedAgent tape = new TapedAgent("opencode-make");
+            tape.version = each;
+            try {
+                link(CodingAgent.OPENCODE, tape, null);
+                org.junit.Assert.fail(each);
+            } catch (java.io.IOException e) {
+                assertTrue(e.getMessage(), e.getMessage().startsWith("OpenCode "));
+            }
+            assertTrue("only its version was asked", tape.argv.isEmpty());
+        }
+    }
+
+    /** What its rules should have it ask about and it did all the same. */
+    @Test
+    public void anOpenCodeThatDoesNotAskIsStopped() throws Exception {
+        TapedAgent tape = new TapedAgent("opencode-make").without("request_permission", "optionId");
+        Notes notes = new Notes(true);
+        AgentEnd end = link(CodingAgent.OPENCODE, tape, null).turn("MAKE the files", notes);
+        assertEquals(AgentEnd.How.FAILED, end.how);
+        assertTrue(end.why, end.why.endsWith("ls -la"));
+        assertTrue(tape.told.get(tape.told.size() - 1).contains("session/cancel"));
+    }
+
     @Test
     public void piIsAskedForEachStep() throws Exception {
         makes(CodingAgent.PI, "fake/fake-agent", "begins bash ls -la", "asks bash ls -la", "ends 0",
@@ -170,9 +213,11 @@ public class AgentLinkTest {
             && said.contains("{\"permissions\":{\"ask\":[\"Bash\",\"Write\",\"Edit\",\"MultiEdit\",\"NotebookEdit\"]}}") && said.endsWith("--model opus --resume s1"));
         TapedAgent open = new TapedAgent("opencode-make");
         link(CodingAgent.OPENCODE, open, null).close();
-        JSONObject rules = new JSONObject(open.more.get("OPENCODE_PERMISSION"));
-        assertEquals("ask", rules.getString("*"));
-        assertEquals("ask", rules.optString("bash", "ask"));
+        JSONObject config = new JSONObject(open.more.get("OPENCODE_CONFIG_CONTENT"));
+        String rules = config.getJSONArray("permissions").toString();
+        assertEquals("ask", config.getJSONArray("permissions").getJSONObject(0).getString("effect"));
+        assertFalse(rules, rules.contains("shell") || rules.contains("edit"));
+        assertEquals("for the one that answers too", rules, config.getJSONObject("agents").getJSONObject("build").getJSONArray("permissions").toString());
         TapedAgent pi = new TapedAgent("pi-make");
         link(CodingAgent.PI, pi, null).close();
         assertTrue(pi.argv + "", pi.argv.containsAll(Arrays.asList("--mode", "rpc", "--extension")) && new File(own.getRoot(), "ask.js").isFile());
